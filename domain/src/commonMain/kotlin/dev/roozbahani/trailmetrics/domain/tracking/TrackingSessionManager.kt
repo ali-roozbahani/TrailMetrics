@@ -107,14 +107,14 @@ class TrackingSessionManager(
             hasPlan = plannedRoute.isNotEmpty()
         )
         _routeProgress.value = null
-        dispatch(TrackingEvent.Start(startPoint, clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Start(startPoint, clock.elapsedRealtimeMillis()))
         observeLocation()
         trackingServiceLauncher.start()
     }
 
     fun pause() {
         locationObservationJob?.cancel()
-        dispatch(TrackingEvent.Pause(clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Pause(clock.elapsedRealtimeMillis()))
     }
 
     /**
@@ -122,7 +122,7 @@ class TrackingSessionManager(
      * and in a live session the launcher is started a second time, which both launchers allow.
      */
     fun resume() {
-        dispatch(TrackingEvent.Resume(clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Resume(clock.elapsedRealtimeMillis()))
         observeLocation()
         trackingServiceLauncher.start()
     }
@@ -133,8 +133,35 @@ class TrackingSessionManager(
         locationObservationJob?.cancel()
         // Before the dispatch: the save of the Finished state that follows must not raise it again.
         unsavedSessionWarning.endSession()
-        dispatch(TrackingEvent.Stop(clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Stop(clock.elapsedRealtimeMillis()))
         trackingServiceLauncher.stop()
+    }
+
+    /**
+     * The Stop of a session whose screen is not shown: the Live Activity's Stop, possibly in a process the
+     * system has just launched for it. When the state is [TrackingState.Idle] it runs [restore] first; a
+     * [TrackingState.Tracking] or [TrackingState.Paused] session is then stopped as [stop] does, and the
+     * function returns only after the [TrackingState.Finished] state has been written to the store (a second,
+     * identical save by the state collector is harmless). Returns the resulting state: [TrackingState.Idle]
+     * when there was nothing to stop, an already [TrackingState.Finished] session unchanged (and not written
+     * again). A failing load or save is thrown; after a failing save the session is Finished in memory.
+     */
+    @Throws(Exception::class, CancellationException::class)
+    suspend fun stopAndSave(): TrackingState {
+        if (_state.value is TrackingState.Idle) restore()
+        val stopped = when (_state.value) {
+            is TrackingState.Tracking, is TrackingState.Paused -> {
+                stop()
+                _state.value
+            }
+            TrackingState.Idle, is TrackingState.Finished -> return _state.value
+        }
+        // The awaited write: the collector's save of the same state runs later, or not at all in a process
+        // the system suspends as soon as the caller returns.
+        storeMutex.withLock {
+            if (stopped != clearedState) trackingSessionStore.save(storedSession(stopped, _sessionDetails.value))
+        }
+        return stopped
     }
 
     /**
@@ -225,17 +252,7 @@ class TrackingSessionManager(
         if (state is TrackingState.Idle) return
         try {
             storeMutex.withLock {
-                if (state != clearedState) {
-                    val details = _sessionDetails.value
-                    trackingSessionStore.save(
-                        StoredTrackingSession(
-                            state,
-                            details?.activityType,
-                            details?.startedAtEpochMillis,
-                            details?.plannedRoute.orEmpty()
-                        )
-                    )
-                }
+                if (state != clearedState) trackingSessionStore.save(storedSession(state, _sessionDetails.value))
             }
         } catch (e: CancellationException) {
             throw e
@@ -261,7 +278,8 @@ class TrackingSessionManager(
                             reportedSpeedMetersPerSecond = update.speedMetersPerSecond,
                             accuracyMeters = update.accuracyMeters
                         )
-                        dispatch(
+                        _state.dispatch(
+                            updateTrackingStateUseCase,
                             TrackingEvent.LocationReceived(
                                 coordinates = update.coordinates,
                                 elapsedRealtimeMillis = clock.elapsedRealtimeMillis(),
@@ -285,10 +303,6 @@ class TrackingSessionManager(
         }
     }
 
-    private fun dispatch(newEvent: TrackingEvent) {
-        _state.update { updateTrackingStateUseCase(it, newEvent) }
-    }
-
     /** One session's [tracker] and whether it has a plan; immutable, so a collector can hold it safely. */
     private class SessionRouteCompletion(val tracker: RouteCompletionTracker, val hasPlan: Boolean)
 
@@ -297,3 +311,16 @@ class TrackingSessionManager(
         const val UNAVAILABLE_THRESHOLD = 3
     }
 }
+
+/** Moves the state on by [newEvent], through [useCase]. */
+private fun MutableStateFlow<TrackingState>.dispatch(useCase: UpdateTrackingStateUseCase, newEvent: TrackingEvent) {
+    update { useCase(it, newEvent) }
+}
+
+/** What the store keeps of a session: its [state] with the session's type, start time and planned route. */
+private fun storedSession(state: TrackingState, details: SessionDetails?) = StoredTrackingSession(
+    state,
+    details?.activityType,
+    details?.startedAtEpochMillis,
+    details?.plannedRoute.orEmpty()
+)
