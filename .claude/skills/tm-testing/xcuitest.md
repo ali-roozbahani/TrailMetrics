@@ -24,12 +24,20 @@ A test starts its scenario with `XCUIApplication.launched(scenario:)` (`Support/
 then calls `doInitKoinIosForUiTest(scenario:)`; without the argument the app runs the normal
 composition root, an unknown name stops it.
 
+`launched(scenario:persistsForLaterLaunches: true)` also passes `-uiTestScenarioPersists YES`: the app then keeps
+the scenario's `scenarioForLaterLaunches` in its own UserDefaults (`uiTestPersistedScenario`), and a later launch
+without arguments (a relaunch, the process the system starts for the Live Activity's Stop) runs that scenario. A
+launch with a scenario and without the flag removes the choice. `PausedSessionInRoomStore`, `RoomStoredSession` and
+`ClearedRoomSessionStore` use the production (Room) session store, so a session outlives the process; a test that
+uses them clears the store in its tear-down with `XCUIApplication.clearPersistedScenarioAndRoomSessionStore()`.
+
 ## Probe
 
 In a scenario launch the app shows a top-centre overlay: text `uitest.probe` (`refreshes=<n>
-directions=<n> directionsDone=<n> saves=<n> deletes=<n> waypoints=<n> warning=<0|1>`: the refresh generation,
+directions=<n> directionsDone=<n> saves=<n> deletes=<n> waypoints=<n> warning=<0|1> prepared=<0|1>`: the refresh generation,
 the fakes' counters, the Route map's waypoint count, read by reflection from the map's delegate in
-`UITestWaypointCount`, -1 if not found, and whether the unsaved-session warning is raised), and three buttons:
+`UITestWaypointCount`, -1 if not found, whether the unsaved-session warning is raised, and whether a scenario on
+the production session store has seeded or cleared it in this launch), and three buttons:
 
 - `uitest.probe.refresh`: re-reads the counters and increments the generation.
 - `uitest.probe.release`: completes every held call, leaves the text alone.
@@ -61,6 +69,7 @@ shard step would be a change of `scripts/ios-ui-tests.sh`.
 The iOS UI tests' fakes are Kotlin and live in `shared-uitest` (package
 `dev.roozbahani.trailmetrics.uitest`, `src/iosMain`), not in `TestSupport`: the app reaches them only
 through the test-only variant of the framework, which UI-test builds alone link (ADR-002,
-"Amendment"). Their tests are `kotlin.test` in `shared-uitest/src/iosTest`, run by
+"Amendment"). The one production part is the session store of the three scenarios on the Room store
+(`UiTestPreparedSessionStore` seeds or clears it before its first use in a launch). Their tests are `kotlin.test` in `shared-uitest/src/iosTest`, run by
 `./gradlew :shared-uitest:iosSimulatorArm64Test` and by the gate's `allTests`; the module has no
 Kover floor (iOS targets only, which Kover can't measure).
