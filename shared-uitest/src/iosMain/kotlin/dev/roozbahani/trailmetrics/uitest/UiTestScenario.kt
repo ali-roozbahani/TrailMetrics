@@ -17,7 +17,8 @@ enum class UiTestScenario(
     internal val failsDelete: Boolean,
     internal val walksRoute: Boolean,
     internal val firstDirectionsHasNoConnection: Boolean = false,
-    internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty
+    internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty,
+    internal val productionSessionStore: UiTestProductionSessionStore? = null
 ) {
     /** One seeded activity; every `deleteActivity` throws. Nothing is held. */
     FailedDelete(seedsHistory = true, heldCall = null, failsDelete = true, walksRoute = false),
@@ -98,7 +99,59 @@ enum class UiTestScenario(
         failsDelete = false,
         walksRoute = false,
         sessionStore = UiTestSessionStore.FailsSavesAfterLocationIssue
+    ),
+
+    /**
+     * Empty history, nothing held. The session store is the production (Room) one, so the session outlives the
+     * process: at launch it replaces what is stored with [UiTestFixtures.pausedSession], so the app offers it.
+     * A launch with the persist flag hands [RoomStoredSession] to the launches without arguments that follow
+     * (see [scenarioForLaterLaunches]), so they read the session this one leaves instead of seeding it again.
+     */
+    PausedSessionInRoomStore(
+        seedsHistory = false,
+        heldCall = null,
+        failsDelete = false,
+        walksRoute = false,
+        productionSessionStore = UiTestProductionSessionStore.ReplacedByPausedSession
+    ),
+
+    /**
+     * Empty history, nothing held. The session store is the production (Room) one, read as an earlier process
+     * left it: what a launch without arguments runs after [PausedSessionInRoomStore] was launched with the
+     * persist flag (the process the system starts for the Live Activity's Stop, a relaunch).
+     */
+    RoomStoredSession(
+        seedsHistory = false,
+        heldCall = null,
+        failsDelete = false,
+        walksRoute = false,
+        productionSessionStore = UiTestProductionSessionStore.AsStored
+    ),
+
+    /**
+     * Empty history, nothing held. The session store is the production (Room) one, cleared at launch
+     * ([UiTestControls.isSessionStorePrepared] once done): the clean-up after a test that left a session in it.
+     */
+    ClearedRoomSessionStore(
+        seedsHistory = false,
+        heldCall = null,
+        failsDelete = false,
+        walksRoute = false,
+        productionSessionStore = UiTestProductionSessionStore.Cleared
     );
+
+    /**
+     * The scenario that the launches without launch arguments run after this one was launched with the persist
+     * flag (`-uiTestScenarioPersists YES`): [RoomStoredSession] after [PausedSessionInRoomStore], which must not
+     * seed again, this scenario itself otherwise.
+     */
+    val scenarioForLaterLaunches: UiTestScenario
+        get() = when (this) {
+            PausedSessionInRoomStore -> RoomStoredSession
+            FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RestoredPausedSession,
+            HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
+            RoomStoredSession, ClearedRoomSessionStore -> this
+        }
 
     /**
      * Whether each location collection first reports the location unavailable (a location issue) and then one fix
@@ -120,6 +173,22 @@ internal enum class UiTestSessionStore {
 
     /** Nothing stored; every save after the location fake has reported its issue throws. */
     FailsSavesAfterLocationIssue
+}
+
+/**
+ * How a scenario uses the production (Room) session store instead of the in-memory fake, so that a session
+ * outlives the process. Only the session store is production; location, directions, history, profile, route
+ * draft and the tracking service launcher stay the scenario's fakes.
+ */
+internal enum class UiTestProductionSessionStore {
+    /** Read and written as it is. */
+    AsStored,
+
+    /** Before its first use in a launch, what is stored is replaced by [UiTestFixtures.pausedSession]. */
+    ReplacedByPausedSession,
+
+    /** Before its first use in a launch, what is stored is cleared. */
+    Cleared
 }
 
 /** The repository call a scenario holds until [UiTestControls.releaseHeldCalls]. */
