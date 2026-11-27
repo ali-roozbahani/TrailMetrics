@@ -29,7 +29,8 @@ enum UITestScenarioArgument {
     static func scenario() -> UiTestScenario? {
         let defaults = UserDefaults.standard
         guard let name = defaults.string(forKey: argumentKey) else {
-            return defaults.string(forKey: persistedKey).map(named)
+            guard let persisted = defaults.string(forKey: persistedKey) else { return nil }
+            return named(persisted)
         }
         let scenario = named(name)
         if defaults.bool(forKey: persistsKey) {
