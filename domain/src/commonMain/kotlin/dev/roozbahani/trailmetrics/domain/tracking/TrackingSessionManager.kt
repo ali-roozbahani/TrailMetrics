@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -85,8 +86,9 @@ class TrackingSessionManager(
     // in the collector below must not bring the cleared session back.
     private var clearedState: TrackingState? = null
 
-    // Set when a Finished session was discarded from memory: a row left behind by a failed clear is for
-    // the next process to restore, not this one, or the saved session would come back as a Finished card.
+    // Set when a session was discarded from memory (a Finished one by clearSession, any by discardLiveOrStored):
+    // this process's restore does not bring it back. A row left behind by a failed clear is for the next
+    // process to restore, not this one, or the saved session would come back as a Finished card.
     private val isSessionDiscarded = MutableStateFlow(false)
 
     init {
@@ -140,27 +142,33 @@ class TrackingSessionManager(
     }
 
     /**
-     * The Stop of a session whose screen is not shown: the Live Activity's Stop, possibly in a process the
-     * system has just launched for it. When the state is [TrackingState.Idle] it runs [restore] first; a
-     * [TrackingState.Tracking] or [TrackingState.Paused] session is then stopped as [stop] does, and the
-     * function returns only after the [TrackingState.Finished] state has been written to the store (a second,
-     * identical save by the state collector is harmless). Returns the resulting state: [TrackingState.Idle]
-     * when there was nothing to stop, an already [TrackingState.Finished] session unchanged (and not written
-     * again). A failing load or save is thrown; after a failing save the session is Finished in memory.
+     * The Live Activity's Stop: discards the session as the in-app Stop does ([discard]), also in a process the
+     * system has just launched for it, where the session is only in the store ([restore] runs first when the
+     * state is [TrackingState.Idle]). With no session it does nothing. Unlike [discard], the stored session is
+     * cleared first, under the store's lock, and a failing load or clear is thrown with the session left as it
+     * was, in memory and in the store, so the next launch offers it. Only after the clear is the session ended
+     * in memory, straight to [TrackingState.Idle] (never through [TrackingState.Finished], so a screen that shows
+     * the session sees it end, not a Finish card), with no [sessionDetails] and no [routeProgress]. Not cancelled
+     * with the caller, as [discard].
      */
     @Throws(Exception::class, CancellationException::class)
-    suspend fun stopAndSave(): TrackingState {
+    suspend fun discardLiveOrStored() {
         if (_state.value is TrackingState.Idle) restore()
-        val current = _state.value
-        if (current is TrackingState.Idle || current is TrackingState.Finished) return current
-        stop()
-        val stopped = _state.value
-        // The awaited write: the collector's save of the same state runs later, or not at all in a process
-        // the system suspends as soon as the caller returns.
-        storeMutex.withLock {
-            if (stopped != clearedState) trackingSessionStore.save(storedSession(stopped, _sessionDetails.value))
+        if (_state.value is TrackingState.Idle) return
+        withContext(NonCancellable) {
+            storeMutex.withLock {
+                trackingSessionStore.clear()
+                locationObservationJob?.cancel()
+                val discarded = _state.getAndUpdate { TrackingState.Idle }
+                // A save of the discarded state still pending in the collector must not bring the session back.
+                clearedState = discarded
+                if (discarded !is TrackingState.Finished) trackingServiceLauncher.stop()
+                unsavedSessionWarning.endSession()
+                isSessionDiscarded.value = true
+                _sessionDetails.value = null
+                _routeProgress.value = null
+            }
         }
-        return stopped
     }
 
     /**
@@ -258,7 +266,11 @@ class TrackingSessionManager(
         if (state is TrackingState.Idle) return
         try {
             storeMutex.withLock {
-                if (state != clearedState) trackingSessionStore.save(storedSession(state, _sessionDetails.value))
+                // A state that is no longer current is not written: the collector saves the current one next, and
+                // an older one it held while a discard cleared the store would bring the session back.
+                if (state != clearedState && state == _state.value) {
+                    trackingSessionStore.save(storedSession(state, _sessionDetails.value))
+                }
             }
         } catch (e: CancellationException) {
             throw e
