@@ -64,7 +64,7 @@ class UiTestEntryTest {
 
     @OptIn(KoinInternalApi::class)
     @Test
-    fun `no database or location repository or HTTP client or user defaults is created in any scenario`() {
+    fun `only a production-store scenario creates the database and none creates location or HTTP or defaults`() {
         UiTestScenario.entries.forEach { scenario ->
             // A scenario on the production session store creates the database, and only that.
             val neverCreated =

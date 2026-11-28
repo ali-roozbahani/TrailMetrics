@@ -17,8 +17,7 @@ enum class UiTestScenario(
     internal val failsDelete: Boolean,
     internal val walksRoute: Boolean,
     internal val firstDirectionsHasNoConnection: Boolean = false,
-    internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty,
-    internal val productionSessionStore: UiTestProductionSessionStore? = null
+    internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty
 ) {
     /** One seeded activity; every `deleteActivity` throws. Nothing is held. */
     FailedDelete(seedsHistory = true, heldCall = null, failsDelete = true, walksRoute = false),
@@ -112,7 +111,7 @@ enum class UiTestScenario(
         heldCall = null,
         failsDelete = false,
         walksRoute = false,
-        productionSessionStore = UiTestProductionSessionStore.ReplacedByPausedSession
+        sessionStore = UiTestSessionStore.ProductionReplacedByPausedSession
     ),
 
     /**
@@ -125,7 +124,7 @@ enum class UiTestScenario(
         heldCall = null,
         failsDelete = false,
         walksRoute = false,
-        productionSessionStore = UiTestProductionSessionStore.AsStored
+        sessionStore = UiTestSessionStore.ProductionAsStored
     ),
 
     /**
@@ -137,8 +136,12 @@ enum class UiTestScenario(
         heldCall = null,
         failsDelete = false,
         walksRoute = false,
-        productionSessionStore = UiTestProductionSessionStore.Cleared
+        sessionStore = UiTestSessionStore.ProductionCleared
     );
+
+    /** How this scenario uses the production (Room) session store; null when it uses the in-memory fake. */
+    internal val productionSessionStore: UiTestProductionSessionStore?
+        get() = sessionStore.production
 
     /**
      * The scenario that the launches without launch arguments run after this one was launched with the persist
@@ -172,7 +175,25 @@ internal enum class UiTestSessionStore {
     FailsEverySave,
 
     /** Nothing stored; every save after the location fake has reported its issue throws. */
-    FailsSavesAfterLocationIssue
+    FailsSavesAfterLocationIssue,
+
+    /** The production (Room) store, its content replaced by [UiTestFixtures.pausedSession] at launch. */
+    ProductionReplacedByPausedSession,
+
+    /** The production (Room) store, read and written as it is. */
+    ProductionAsStored,
+
+    /** The production (Room) store, cleared at launch. */
+    ProductionCleared;
+
+    /** The production store's use for the three `Production` values; null for the in-memory fake. */
+    val production: UiTestProductionSessionStore?
+        get() = when (this) {
+            Empty, StoresPausedSession, FailsEverySave, FailsSavesAfterLocationIssue -> null
+            ProductionReplacedByPausedSession -> UiTestProductionSessionStore.ReplacedByPausedSession
+            ProductionAsStored -> UiTestProductionSessionStore.AsStored
+            ProductionCleared -> UiTestProductionSessionStore.Cleared
+        }
 }
 
 /**
