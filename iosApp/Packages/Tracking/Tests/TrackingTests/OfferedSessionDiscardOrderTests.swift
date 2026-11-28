@@ -157,10 +157,3 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
         )
     }
 }
-
-private extension TrackingUiEvent {
-    var isDismissed: Bool {
-        if case .dismissed = self { return true }
-        return false
-    }
-}

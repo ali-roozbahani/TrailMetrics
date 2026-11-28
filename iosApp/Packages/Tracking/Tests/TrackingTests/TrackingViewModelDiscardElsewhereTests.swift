@@ -94,10 +94,3 @@ final class TrackingViewModelDiscardElsewhereTests: TrackingTestCase {
         XCTAssertFalse(viewModel.isDiscarding)
     }
 }
-
-private extension TrackingUiEvent {
-    var isDismissed: Bool {
-        if case .dismissed = self { return true }
-        return false
-    }
-}

@@ -190,7 +190,7 @@ public class TrackingViewModel: ObservableObject {
             for await state in flow {
                 guard let self else { return }
                 await MainActor.run {
-                    let wasRecording = self.isRecording
+                    let hadLiveSession = self.holdsLiveSession
                     self.trackingState = state
                     self.recomputeCalories()
                     if let metrics = self.currentMetrics {
@@ -208,7 +208,7 @@ public class TrackingViewModel: ObservableObject {
                         self.endLiveActivity()
                     }
                     if case .idle = onEnum(of: state) {
-                        if wasRecording || (self.opensRestoredSession && !self.hasSeenSession) {
+                        if hadLiveSession || (self.opensRestoredSession && !self.hasSeenSession) {
                             self.leaveAfterDiscardElsewhere()
                         }
                     } else {

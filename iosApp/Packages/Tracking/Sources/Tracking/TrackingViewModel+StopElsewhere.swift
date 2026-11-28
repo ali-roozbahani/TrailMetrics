@@ -10,8 +10,8 @@ import SharedKit
 
 extension TrackingViewModel {
 
-    /// Tracking or Paused: a session that records, or can resume recording.
-    var isRecording: Bool {
+    /// Tracking or Paused: a live session, recording or able to resume (a Finished one is over).
+    var holdsLiveSession: Bool {
         switch onEnum(of: trackingState) {
         case .tracking, .paused: return true
         case .idle, .finished: return false
