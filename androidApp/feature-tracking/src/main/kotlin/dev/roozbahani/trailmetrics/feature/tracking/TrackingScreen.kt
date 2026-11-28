@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -43,6 +44,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -50,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,6 +136,9 @@ fun TrackingRoot(
         )
     })
     val state: TrackingScreenState by viewModel.state.collectAsStateWithLifecycle()
+    // Kept as a State and read only in MetricsDisplay (through the lambda below): a tick makes no new screen state,
+    // and nothing above MetricsDisplay reads it.
+    val displayedElapsedMillis: State<Long> = viewModel.displayedElapsedMillis.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
@@ -199,33 +205,38 @@ fun TrackingRoot(
     val platformActions = remember(permissionHandler, context, snapshotDispatcher) {
         TrackingPlatformActions(
             requestLocationPermission = { permissionHandler.launch(LOCATION_PERMISSIONS) },
-            saveSnapshot = { bitmap -> saveSnapshotToFile(context, bitmap, snapshotDispatcher) }
+            saveSnapshot = { bitmap -> saveSnapshotToFile(context, bitmap, snapshotDispatcher) },
+            navigateBack = { currentOnNavigateBack() }
         )
     }
 
     TrackingScreen(
         state = state,
+        elapsedMillis = { state.shownElapsedMillis(displayedElapsedMillis.value) },
         onAction = viewModel::onAction,
         initialStartPoint = initialStartPoint,
         snackBarHostState = snackBarHostState,
-        onNavigateBack = onNavigateBack,
         platformActions = platformActions
     )
 }
 
-/** What the stateless screen asks the platform for; [TrackingRoot] provides both. */
+/**
+ * What the stateless screen asks the platform for (a permission, a snapshot file, the way back); [TrackingRoot]
+ * provides them.
+ */
 class TrackingPlatformActions(
     val requestLocationPermission: () -> Unit,
-    val saveSnapshot: suspend (Bitmap) -> String?
+    val saveSnapshot: suspend (Bitmap) -> String?,
+    val navigateBack: () -> Unit
 )
 
 @Composable
 fun TrackingScreen(
     state: TrackingScreenState,
+    elapsedMillis: () -> Long,
     onAction: (TrackingAction) -> Unit,
     initialStartPoint: Coordinates,
     snackBarHostState: SnackbarHostState,
-    onNavigateBack: () -> Unit,
     platformActions: TrackingPlatformActions
 ) {
     val cameraPositionState = rememberCameraPositionState()
@@ -242,7 +253,7 @@ fun TrackingScreen(
         if (hasActiveSession) {
             showExitConfirmation = true
         } else {
-            onNavigateBack()
+            platformActions.navigateBack()
         }
     }
 
@@ -255,7 +266,7 @@ fun TrackingScreen(
                 TextButton(onClick = {
                     showExitConfirmation = false
                     onAction(TrackingAction.Stop)
-                    onNavigateBack()
+                    platformActions.navigateBack()
                 }) {
                     Text(stringResource(R.string.dialog_exit_tracking_confirm))
                 }
@@ -263,6 +274,37 @@ fun TrackingScreen(
             dismissButton = {
                 TextButton(onClick = { showExitConfirmation = false }) {
                     Text(stringResource(R.string.dialog_exit_tracking_dismiss))
+                }
+            }
+        )
+    }
+
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
+    // A confirmation the session's end closed (a save, a discard elsewhere) is not opened again by the next finish.
+    LaunchedEffect(state.canDiscard) {
+        if (!state.canDiscard) showDiscardConfirmation = false
+    }
+
+    // Only while a finished session can be discarded: a dialog left open over a saved or discarded one does nothing.
+    if (showDiscardConfirmation && state.canDiscard) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text(stringResource(R.string.dialog_discard_finished_title)) },
+            text = { Text(stringResource(R.string.dialog_discard_finished_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardConfirmation = false
+                        onAction(TrackingAction.DiscardFinished)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.dialog_discard_finished_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) {
+                    Text(stringResource(R.string.dialog_discard_finished_dismiss))
                 }
             }
         )
@@ -375,17 +417,25 @@ fun TrackingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 state.currentMetrics?.let { metrics ->
-                    MetricsDisplay(metrics = metrics, calories = state.calories)
+                    MetricsDisplay(
+                        metrics = metrics,
+                        elapsedMillis = elapsedMillis,
+                        calories = state.calories
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
+                // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
+                // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
+                // its change at a Finish updates the card without animating it again.
                 AnimatedContent(
-                    targetState = state.canSave,
+                    targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
+                    contentKey = { (completed, discardable, _) -> completed to discardable },
                     transitionSpec = {
                         (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut()
                     },
                     label = "tracking_controls"
-                ) { completed ->
+                ) { (completed, discardable, saveStarted) ->
                     if (completed) {
                         Card(
                             colors = CardDefaults.cardColors(
@@ -403,38 +453,54 @@ fun TrackingScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Spacer(Modifier.height(12.dp))
-                                Button( // Finish
-                                    onClick = {
-                                        val map = googleMapRef
-                                        val retainedPath = state.retainedSnapshotPath
-                                        if (retainedPath != null) {
-                                            // A failed save kept its file; the retry reuses it.
-                                            onAction(TrackingAction.Finish(retainedPath))
-                                        } else if (map != null) {
-                                            if (!isSnapshotPending) {
-                                                isSnapshotPending = true
-                                                map.snapshot { bitmap ->
-                                                    snapshotScope.launch {
-                                                        val filePath = try {
-                                                            bitmap?.let { platformActions.saveSnapshot(it) }
-                                                        } finally {
-                                                            isSnapshotPending = false
-                                                        }
-                                                        onAction(TrackingAction.Finish(filePath))
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                            onAction(TrackingAction.Finish(null))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    if (discardable) {
+                                        OutlinedButton( // Discard: asks first, the recording is deleted
+                                            onClick = { showDiscardConfirmation = true },
+                                            // Not while a Finish waits for its snapshot or saves the session.
+                                            enabled = !isSnapshotPending && !saveStarted,
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                contentColor = MaterialTheme.colorScheme.error
+                                            )
+                                        ) {
+                                            Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(stringResource(R.string.btn_tracking_discard))
                                         }
                                     }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_finish))
+                                    Button( // Finish
+                                        onClick = {
+                                            val map = googleMapRef
+                                            val retainedPath = state.retainedSnapshotPath
+                                            if (retainedPath != null) {
+                                                // A failed save kept its file; the retry reuses it.
+                                                onAction(TrackingAction.Finish(retainedPath))
+                                            } else if (map != null) {
+                                                if (!isSnapshotPending) {
+                                                    isSnapshotPending = true
+                                                    map.snapshot { bitmap ->
+                                                        snapshotScope.launch {
+                                                            val filePath = try {
+                                                                bitmap?.let { platformActions.saveSnapshot(it) }
+                                                            } finally {
+                                                                isSnapshotPending = false
+                                                            }
+                                                            onAction(TrackingAction.Finish(filePath))
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                onAction(TrackingAction.Finish(null))
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.btn_tracking_finish))
+                                    }
                                 }
                             }
                         }
@@ -490,7 +556,7 @@ fun TrackingScreen(
                                 Button( // Stop
                                     onClick = {
                                         onAction(TrackingAction.Stop)
-                                        onNavigateBack()
+                                        platformActions.navigateBack()
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
@@ -518,6 +584,8 @@ fun TrackingScreen(
 @Composable
 fun MetricsDisplay(
     metrics: TrackingMetrics,
+    /** Read here only (a deferred read): a tick makes no new screen state, so it does not recompose the screen. */
+    elapsedMillis: () -> Long,
     calories: Double?,
     modifier: Modifier = Modifier
 ) {
@@ -536,7 +604,7 @@ fun MetricsDisplay(
                 )
                 MetricCell(
                     label = stringResource(CoreStrings.label_time),
-                    value = formatElapsedTime(metrics.elapsedMillis),
+                    value = formatElapsedTime(elapsedMillis()),
                     icon = Icons.Filled.Timer,
                     modifier = Modifier.weight(1f)
                 )
@@ -592,11 +660,15 @@ private fun TrackingScreenPreview() {
                     lastIndex = 1
                 )
             ),
+            elapsedMillis = { 754_000L },
             onAction = {},
             initialStartPoint = plannedRoute.first(),
             snackBarHostState = remember { SnackbarHostState() },
-            onNavigateBack = {},
-            platformActions = TrackingPlatformActions(requestLocationPermission = {}, saveSnapshot = { null })
+            platformActions = TrackingPlatformActions(
+                requestLocationPermission = {},
+                saveSnapshot = { null },
+                navigateBack = {}
+            )
         )
     }
 }

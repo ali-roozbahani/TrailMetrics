@@ -13,6 +13,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.availableControls
+import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
@@ -25,10 +26,13 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -50,9 +54,10 @@ class TrackingViewModel(
 
     /**
      * Set synchronously by [finish] before the save is launched, so a second Finish (a double tap)
-     * can't save the session again. Cleared by [start] for a new session, and if the save fails.
+     * can't save the session again. Cleared by [start] for a new session, and if the save fails. The screen
+     * reads it as [TrackingScreenState.isSaveStarted]: no Discard while it is set.
      */
-    private var isSessionSaved = false
+    private val isSessionSaved = MutableStateFlow(false)
 
     /**
      * The snapshot file of the Finish whose save is running or has succeeded: a saved activity
@@ -63,7 +68,7 @@ class TrackingViewModel(
     /**
      * The snapshot file kept after a Finish that did not save, so the retry reuses it instead of
      * writing a new one. Deleted by [onCleared] if no retry used it: after a failed save the session stays
-     * Finished, so no new session starts.
+     * Finished, so no new session starts. Deleted by [discardFinished] too: no retry follows a discard.
      */
     private val retainedSnapshotPath = MutableStateFlow<String?>(null)
 
@@ -99,13 +104,46 @@ class TrackingViewModel(
         }
     }
 
+    /**
+     * The elapsed time the screen shows (`displayedElapsedMillis`, `domain`'s rule), apart from [state], so a tick
+     * recomposes only what reads it (the metrics panel), not the whole screen. The session manager emits only on
+     * location events and controls, so while Tracking the time is computed again at each full second of the shown
+     * time; in any other state once. `collectLatest` cancels the ticking at the next state, and it ends with the
+     * last collector (`WhileSubscribed`, [viewModelScope]). Display only; the recorded time is the metrics'
+     * `elapsedMillis`.
+     */
+    private val elapsedTicks: Flow<Long> = channelFlow {
+        trackingSessionManager.currentState.collectLatest { trackingState ->
+            when (trackingState) {
+                is TrackingState.Tracking -> while (true) {
+                    val shown = trackingState.displayedElapsedMillis(clock.elapsedRealtimeMillis())
+                    send(shown)
+                    delay(MILLIS_PER_SECOND - shown % MILLIS_PER_SECOND)
+                }
+                TrackingState.Idle, is TrackingState.Paused, is TrackingState.Finished ->
+                    send(trackingState.displayedElapsedMillis(clock.elapsedRealtimeMillis()))
+            }
+        }
+    }
+
+    /**
+     * [elapsedTicks] for the Root, which reads it only in `MetricsDisplay` (through
+     * [TrackingScreenState.shownElapsedMillis]). It starts from the manager's current state, read once here, so the
+     * first read before the first tick is the session's time, not 0.
+     */
+    val displayedElapsedMillis: StateFlow<Long> = elapsedTicks.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = trackingSessionManager.currentState.value.displayedElapsedMillis(clock.elapsedRealtimeMillis())
+    )
+
     val state: StateFlow<TrackingScreenState> = combine(
         trackingSessionManager.currentState,
         trackingSessionManager.routeProgress,
         _userProfile,
-        retainedSnapshotPath,
+        combine(retainedSnapshotPath, isSessionSaved, ::Pair),
         isRestoring
-    ) { trackingState, routeProgress, userProfile, retainedPath, restoring ->
+    ) { trackingState, routeProgress, userProfile, (retainedPath, saving), restoring ->
         val calories = trackingMetricsUseCase(trackingState, activityType, userProfile?.weightKg).calories
 
         TrackingScreenState(
@@ -114,6 +152,7 @@ class TrackingViewModel(
             plannedRoutePoints = plannedRoutePoints,
             routeProgress = routeProgress,
             retainedSnapshotPath = retainedPath,
+            isSaveStarted = saving,
             isRestoring = restoring
         )
     }.stateIn(
@@ -147,6 +186,7 @@ class TrackingViewModel(
             TrackingAction.Pause -> trackingSessionManager.pause()
             TrackingAction.Resume -> trackingSessionManager.resume()
             TrackingAction.Stop -> stop()
+            TrackingAction.DiscardFinished -> discardFinished()
             is TrackingAction.Finish -> finish(action.snapshotFilePath)
             TrackingAction.SessionNotSavedShown -> trackingSessionManager.unsavedSessionWarning.markShown()
         }
@@ -155,7 +195,7 @@ class TrackingViewModel(
     private fun start(startCoordinates: Coordinates) {
         // A stored or unsaved session is never replaced: its first save would overwrite the stored one.
         if (!trackingSessionManager.currentState.value.availableControls(isRestoring.value).canStart) return
-        isSessionSaved = false
+        isSessionSaved.value = false
         snapshotInUse = null
         viewModelScope.launch {
             trackingSessionManager.start(startCoordinates, activityType, plannedRoutePoints)
@@ -171,12 +211,24 @@ class TrackingViewModel(
         viewModelScope.launch { trackingSessionManager.discard() }
     }
 
+    /**
+     * The user deletes a finished session instead of saving it. The screen stays: the session becomes Idle and Start
+     * is offered again. Nothing happens while a Finish is saving it ([isSessionSaved]): the save then clears it.
+     */
+    private fun discardFinished() {
+        val controls = trackingSessionManager.currentState.value.availableControls(isRestoring.value)
+        if (!controls.canDiscard || isSessionSaved.value) return
+        retainedSnapshotPath.value?.let(::deleteSnapshotFile)
+        retainedSnapshotPath.value = null
+        viewModelScope.launch { trackingSessionManager.discard() }
+    }
+
     private fun finish(snapshotFilePath: String?) {
         val finishedState = trackingSessionManager.currentState.value as? TrackingState.Finished
         val loadedProfile = _userProfile.value
         // The first load is still running: Finish does nothing, as before, and a later tap works.
         val isProfileLoading = loadedProfile == null && initialProfileLoad.isActive
-        if (isSessionSaved || finishedState == null || isProfileLoading) {
+        if (isSessionSaved.value || finishedState == null || isProfileLoading) {
             deleteIfUnreferenced(snapshotFilePath)
             return
         }
@@ -184,7 +236,7 @@ class TrackingViewModel(
         val path = retainedSnapshotPath.value ?: snapshotFilePath
         snapshotInUse = path
         retainedSnapshotPath.value = null
-        isSessionSaved = true
+        isSessionSaved.value = true
         val startedAtEpochMillis = trackingSessionManager.sessionDetails.value?.startedAtEpochMillis
             // A session stored by an older version has no start time: this is an estimate, the wall clock now
             // minus the time the session ran.
@@ -223,7 +275,7 @@ class TrackingViewModel(
     }
 
     private fun keepForRetry(snapshotFilePath: String?) {
-        isSessionSaved = false
+        isSessionSaved.value = false
         snapshotInUse = null
         retainedSnapshotPath.value = snapshotFilePath
     }
@@ -256,6 +308,8 @@ class TrackingViewModel(
         userProfileRepository.getUserProfile().also { _userProfile.value = it }
 }
 
+private const val MILLIS_PER_SECOND = 1_000L
+
 /** Named to avoid colliding with the domain [TrackingState] it wraps. */
 data class TrackingScreenState(
     val trackingState: TrackingState = TrackingState.Idle,
@@ -264,6 +318,11 @@ data class TrackingScreenState(
     val routeProgress: RouteProgress? = null,
     /** Set after a Finish that did not save: the screen sends this file again instead of a new one. */
     val retainedSnapshotPath: String? = null,
+    /**
+     * True from a Finish's save on, until it fails or a new session starts (so also after a save that succeeded, while
+     * the screen leaves): Discard is not offered meanwhile.
+     */
+    val isSaveStarted: Boolean = false,
     /** True until the stored session has been loaded; Start is not offered meanwhile. */
     val isRestoring: Boolean = false
 ) {
@@ -303,6 +362,21 @@ data class TrackingScreenState(
 
     val canSave: Boolean
         get() = controls.canSave
+
+    val canDiscard: Boolean
+        get() = controls.canDiscard
+
+    /**
+     * The time the Time cell shows, given the latest [tick] of `TrackingViewModel.displayedElapsedMillis`. The tick
+     * and this state come from two collectors, so at a state change one can arrive before the other: outside
+     * Tracking the time is this state's own recorded time, and while Tracking the tick, never less than the recorded
+     * time. So a Pause, a Stop or a fix never shows the tick of the state before it.
+     */
+    fun shownElapsedMillis(tick: Long): Long = when (trackingState) {
+        is TrackingState.Tracking -> maxOf(tick, trackingState.metrics.elapsedMillis)
+        TrackingState.Idle, is TrackingState.Paused, is TrackingState.Finished ->
+            trackingState.sessionMetrics()?.elapsedMillis ?: 0L
+    }
 }
 
 private const val MIN_POINTS_FOR_LINE = 2
@@ -329,6 +403,9 @@ sealed interface TrackingAction {
     data object Resume : TrackingAction
     data object Stop : TrackingAction
     data class Finish(val snapshotFilePath: String?) : TrackingAction
+
+    /** The user confirmed deleting the finished session without saving it; the screen stays. */
+    data object DiscardFinished : TrackingAction
 
     /** The screen showed [TrackingEvent.ShowSessionNotSaved]: the warning is not shown again for this session. */
     data object SessionNotSavedShown : TrackingAction
