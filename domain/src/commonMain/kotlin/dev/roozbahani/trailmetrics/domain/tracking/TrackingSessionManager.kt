@@ -151,13 +151,10 @@ class TrackingSessionManager(
     @Throws(Exception::class, CancellationException::class)
     suspend fun stopAndSave(): TrackingState {
         if (_state.value is TrackingState.Idle) restore()
-        val stopped = when (_state.value) {
-            is TrackingState.Tracking, is TrackingState.Paused -> {
-                stop()
-                _state.value
-            }
-            TrackingState.Idle, is TrackingState.Finished -> return _state.value
-        }
+        val current = _state.value
+        if (current is TrackingState.Idle || current is TrackingState.Finished) return current
+        stop()
+        val stopped = _state.value
         // The awaited write: the collector's save of the same state runs later, or not at all in a process
         // the system suspends as soon as the caller returns.
         storeMutex.withLock {
