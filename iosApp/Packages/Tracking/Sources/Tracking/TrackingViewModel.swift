@@ -387,9 +387,9 @@ public class TrackingViewModel: ObservableObject {
 
     // MARK: - Live Activity
 
-    // The Live Activity's Stop button (a best-effort Darwin notification, only heard while this process is
-    // alive) behaves like the in-app Stop. The view's `dismiss` is out of reach here, so it emits
-    // `.dismissed` for TrackingView to act on.
+    // The old Stop path's Darwin notification (a leftover until ios-stop-darwin-notification-removal; the app
+    // target's StopTrackingIntent now does the stop) behaves like the in-app Stop. The view's `dismiss` is
+    // out of reach here, so it emits `.dismissed` for TrackingView to act on.
     private func handleStopNotification() {
         guard canStop else { return }
         onDiscardClicked()
