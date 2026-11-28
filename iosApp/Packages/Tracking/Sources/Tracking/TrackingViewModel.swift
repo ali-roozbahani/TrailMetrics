@@ -76,14 +76,6 @@ public class TrackingViewModel: ObservableObject {
 
     public var canResume: Bool { controls.canResume }
 
-    /// Tracking or Paused: a session that records, or can resume recording.
-    private var isRecording: Bool {
-        switch onEnum(of: trackingState) {
-        case .tracking, .paused: return true
-        case .idle, .finished: return false
-        }
-    }
-
     private var isPaused: Bool {
         if case .paused = onEnum(of: trackingState) { return true }
         return false
@@ -398,26 +390,11 @@ public class TrackingViewModel: ObservableObject {
         return userProfile
     }
 
-    // MARK: - Live Activity
-
-    /// A Tracking or Paused session went straight to Idle: it was discarded outside this screen, by the Live
-    /// Activity's Stop (the app target's `StopTrackingIntent`, `TrackingSessionManager.discardLiveOrStored()`,
-    /// which also ends every Live Activity). Every end this screen makes passes through Finished (Stop, the
-    /// route's end, then Finish or the finish card's Discard), so it never lands here. The screen leaves, as
-    /// after the in-app Stop; the view's `dismiss` is out of reach here, so it emits `.dismissed`.
-    private func leaveAfterDiscardElsewhere() {
-        guard !isDiscarding else { return }
+    /// The screen leaves without the View's own Stop (`TrackingViewModel+StopElsewhere.swift`): the view's `dismiss` is
+    /// out of reach here, so it emits `.dismissed` for TrackingView to act on. The Live Activity is ended already.
+    func markLeaving() {
         isDiscarding = true
         isLiveActivityEnded = true
-        emit(.dismissed)
-    }
-
-    // The old Stop path's Darwin notification (a leftover until ios-stop-darwin-notification-removal; the app
-    // target's StopTrackingIntent now does the stop) behaves like the in-app Stop. The view's `dismiss` is
-    // out of reach here, so it emits `.dismissed` for TrackingView to act on.
-    private func handleStopNotification() {
-        guard canStop else { return }
-        onDiscardClicked()
         emit(.dismissed)
     }
 }

@@ -72,7 +72,10 @@ final class TrackingViewModelDiscardElsewhereTests: TrackingTestCase {
     }
 
     func test_aSavedFinish_doesNotLeaveThisWay() async {
-        let subject = makeSubject(updates: TrackingFixtures.movingUpdates, profile: UserProfile(weightKg: Self.weightKg))
+        let subject = makeSubject(
+            updates: TrackingFixtures.movingUpdates,
+            profile: UserProfile(weightKg: Self.weightKg)
+        )
         let viewModel = subject.viewModel
         let recorder = EventRecorder(viewModel.makeEventsStream())
         viewModel.onStartClicked()
