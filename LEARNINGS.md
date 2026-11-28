@@ -670,8 +670,12 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    description) also compiled into the app target, the system runs the app's
    copy in the app's process: the running one, or one it launches for the
    intent. `iosApp/TrailMetrics/StopTrackingIntent.swift` calls
-   `TrackingSessionManager.stopAndSave()` (restoring the stored session first
-   when the process was just launched) and ends the Live Activities. The
+   `TrackingSessionManager.discardLiveOrStored()` (restoring the stored session
+   first when the process was just launched; Stop discards, as the in-app Stop
+   does) and ends the Live Activities. Because the intent now runs in the app's
+   own process, a shown tracking screen is not told by its own button: it
+   leaves when its session goes from Tracking or Paused straight to Idle
+   (`TrackingViewModel.leaveAfterDiscardElsewhere`). The
    widget's copy and the Darwin notification observer stay until the queue
    entry `ios-stop-darwin-notification-removal`, after the owner's device
    check.
