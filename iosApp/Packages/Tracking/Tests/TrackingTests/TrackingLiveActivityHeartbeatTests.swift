@@ -184,16 +184,22 @@ final class ManualSleeper {
     func sleep(_ duration: Duration) async throws {
         requested.append(duration)
         let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                if Task.isCancelled {
-                    continuation.resume(throwing: CancellationError())
-                } else {
-                    continuations[id] = continuation
+        try await withTaskCancellationHandler(
+            operation: { () async throws -> Void in
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    // The body runs at once, on the caller's actor: the main actor.
+                    MainActor.assumeIsolated { self.store(continuation, id: id) }
                 }
-            }
-        } onCancel: {
-            Task { @MainActor in self.cancel(id) }
+            },
+            onCancel: { Task { @MainActor in self.cancel(id) } }
+        )
+    }
+
+    private func store(_ continuation: CheckedContinuation<Void, Error>, id: UUID) {
+        if Task.isCancelled {
+            continuation.resume(throwing: CancellationError())
+        } else {
+            continuations[id] = continuation
         }
     }
 
