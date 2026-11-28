@@ -76,6 +76,14 @@ public class TrackingViewModel: ObservableObject {
 
     public var canResume: Bool { controls.canResume }
 
+    /// Tracking or Paused: a session that records, or can resume recording.
+    private var isRecording: Bool {
+        switch onEnum(of: trackingState) {
+        case .tracking, .paused: return true
+        case .idle, .finished: return false
+        }
+    }
+
     private var isPaused: Bool {
         if case .paused = onEnum(of: trackingState) { return true }
         return false
@@ -204,6 +212,7 @@ public class TrackingViewModel: ObservableObject {
             for await state in flow {
                 guard let self else { return }
                 await MainActor.run {
+                    let wasRecording = self.isRecording
                     self.trackingState = state
                     self.recomputeCalories()
                     if let metrics = self.currentMetrics {
@@ -219,6 +228,9 @@ public class TrackingViewModel: ObservableObject {
                     // without the View calling `onStopClicked()`.
                     if case .finished = onEnum(of: self.trackingState) {
                         self.endLiveActivity()
+                    }
+                    if wasRecording, case .idle = onEnum(of: state) {
+                        self.leaveAfterDiscardElsewhere()
                     }
                 }
             }
@@ -315,10 +327,10 @@ public class TrackingViewModel: ObservableObject {
     }
 
     /// Stop, then remove the stored session: the user does not want it (the Stop button, Stop & Exit, and the
-    /// leftover Darwin-notification Stop until its removal; the Live Activity's Stop keeps the session as Finished
-    /// through the app target's intent). A session that stops by itself at the route's end uses `onStopClicked`
-    /// and stays stored until it is saved with Finish. The manager logs a failed clear and discards the
-    /// session in memory anyway, so there is nothing more to handle here.
+    /// leftover Darwin-notification Stop until its removal; the Live Activity's Stop discards through the app
+    /// target's intent, see `leaveAfterDiscardElsewhere`). A session that stops by itself at the route's end uses
+    /// `onStopClicked` and stays stored until it is saved with Finish. The manager logs a failed clear and discards
+    /// the session in memory anyway, so there is nothing more to handle here.
     public func onDiscardClicked() {
         isDiscarding = true
         onStopClicked()
@@ -387,6 +399,18 @@ public class TrackingViewModel: ObservableObject {
     }
 
     // MARK: - Live Activity
+
+    /// A Tracking or Paused session went straight to Idle: it was discarded outside this screen, by the Live
+    /// Activity's Stop (the app target's `StopTrackingIntent`, `TrackingSessionManager.discardLiveOrStored()`,
+    /// which also ends every Live Activity). Every end this screen makes passes through Finished (Stop, the
+    /// route's end, then Finish or the finish card's Discard), so it never lands here. The screen leaves, as
+    /// after the in-app Stop; the view's `dismiss` is out of reach here, so it emits `.dismissed`.
+    private func leaveAfterDiscardElsewhere() {
+        guard !isDiscarding else { return }
+        isDiscarding = true
+        isLiveActivityEnded = true
+        emit(.dismissed)
+    }
 
     // The old Stop path's Darwin notification (a leftover until ios-stop-darwin-notification-removal; the app
     // target's StopTrackingIntent now does the stop) behaves like the in-app Stop. The view's `dismiss` is

@@ -173,8 +173,8 @@ final class TrackingLiveActivityController {
 
     // A leftover of the old Stop path: the widget extension's copy of StopTrackingIntent posted a Darwin
     // notification that this observer turned into a stop while this process was alive. The system now runs
-    // the app target's StopTrackingIntent in the app's process, which stops through
-    // `TrackingSessionManager.stopAndSave()`; this observer stays until the queue entry
+    // the app target's StopTrackingIntent in the app's process, which discards through
+    // `TrackingSessionManager.discardLiveOrStored()`; this observer stays until the queue entry
     // ios-stop-darwin-notification-removal (registered in init, unregistered in deinit).
     private func registerStopNotificationObserver() {
         let observer = Unmanaged.passUnretained(self).toOpaque()

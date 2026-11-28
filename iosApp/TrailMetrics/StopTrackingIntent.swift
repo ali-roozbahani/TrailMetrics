@@ -27,9 +27,12 @@ struct StopTrackingIntent: LiveActivityIntent {
     /// The composition root's manager, set by `TrailMetricsApp.init` (main actor) before any intent is performed.
     @MainActor static var trackingSessionManager: TrackingSessionManager?
 
-    /// Stops and saves the session (the live one, or the stored one restored first), then ends every Live
-    /// Activity of the app, also when the save failed: a failed save must not leave a timer ticking on the
-    /// lock screen. That failure is then thrown to the system; the session stays in the store as it was,
+    /// Discards the session as the in-app Stop does (owner decision of 2026-11-28: Stop means "I give this
+    /// tracking up"; nothing is saved and there is no Finish card): the live one, or the stored one restored
+    /// first, through `TrackingSessionManager.discardLiveOrStored()`. A tracking screen that shows the session
+    /// leaves for the Route screen (`TrackingViewModel.leaveAfterDiscardElsewhere`). Then it ends every Live
+    /// Activity of the app, also when the discard failed: a failed discard must not leave a timer ticking on
+    /// the lock screen. That failure is then thrown to the system; the session stays in the store as it was,
     /// and the next launch offers it.
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -38,7 +41,7 @@ struct StopTrackingIntent: LiveActivityIntent {
             guard let trackingSessionManager = Self.trackingSessionManager else {
                 throw StopTrackingIntentError.notStarted
             }
-            _ = try await trackingSessionManager.stopAndSave()
+            try await trackingSessionManager.discardLiveOrStored()
             stopFailure = nil
         } catch {
             stopFailure = error

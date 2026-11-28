@@ -71,7 +71,7 @@ struct ActivityKitLiveActivityClient: LiveActivityClient {
 
 /// Ends every Live Activity of this app at once, the running session's own included. At app launch no session
 /// is live in the new process, so any Activity that exists belongs to a killed process and would otherwise stay
-/// on the lock screen. The app target's `StopTrackingIntent` calls it too, after the session was stopped and saved.
+/// on the lock screen. The app target's `StopTrackingIntent` calls it too, after the session was discarded.
 @MainActor
 public func endAllLiveActivities() async {
     await endAllLiveActivities(client: ActivityKitLiveActivityClient())
