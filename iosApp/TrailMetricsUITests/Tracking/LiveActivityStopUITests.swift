@@ -98,9 +98,14 @@ private struct Springboard {
         liveActivityStop.tap()
     }
 
-    /// Waits until no Stop button of a Live Activity is left in the Notification Center.
+    /// Waits until no Stop button of a Live Activity is left in the Notification Center. First the positive signal
+    /// that the Notification Center is open (its date view, shown only there), then the absence (D5).
     func expectNoLiveActivity() {
         openNotificationCenter()
+        XCTAssertTrue(
+            app.otherElements["lockscreen-date-view"].waitForExistence(timeout: 10),
+            "The Notification Center did not open"
+        )
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
             object: liveActivityStop
