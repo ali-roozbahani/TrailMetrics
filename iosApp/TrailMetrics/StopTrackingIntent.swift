@@ -43,7 +43,7 @@ struct StopTrackingIntent: LiveActivityIntent {
         } catch {
             stopFailure = error
         }
-        await endOrphanedLiveActivities()
+        await endAllLiveActivities()
         if let stopFailure { throw stopFailure }
         return .result()
     }

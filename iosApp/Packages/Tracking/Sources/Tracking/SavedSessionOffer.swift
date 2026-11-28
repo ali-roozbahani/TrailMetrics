@@ -60,7 +60,7 @@ public final class SavedSessionOfferModel: ObservableObject, StoredSessionReadSt
 
     public convenience init(trackingSessionManager: TrackingSessionManager = KoinHelper().trackingSessionManager()) {
         self.init(trackingSessionManager: trackingSessionManager) {
-            await Tracking.endOrphanedLiveActivities()
+            await Tracking.endAllLiveActivities()
         }
     }
 
