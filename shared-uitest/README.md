@@ -21,10 +21,17 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   replace again.
 - **`UiTestScenario.kt`**: the scripted situations (`FailedDelete`,
   `DeleteTwice`, `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
-  `NoConnectionThenRoute`, `FailedSessionSave`, `LocationIssueThenFailedSessionSave`).
+  `NoConnectionThenRoute`, `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
+  session store `PausedSessionInRoomStore`, `RoomStoredSession`, `ClearedRoomSessionStore`), and each
+  one's `scenarioForLaterLaunches`, which a later launch without arguments runs.
 - **`UiTestControls.kt`**: the counters a UI test reads (directions
   requests and completions, saves, deletes), whether the unsaved-session
-  warning is raised (`isSessionWarningRaised`) and `releaseHeldCalls()`.
+  warning is raised (`isSessionWarningRaised`), whether a scenario on the Room
+  session store has seeded or cleared it (`isSessionStorePrepared`) and
+  `releaseHeldCalls()`.
+- **`UiTestPreparedSessionStore.kt`** (`internal`): wraps the production
+  session store of those three scenarios; before the first call of a launch it
+  replaces what is stored with the paused session, or clears it.
 - **`UiTestFakes.kt`**, **`UiTestFixtures.kt`**, **`UiTestModule.kt`**
   (`internal`): in-memory fakes of `LocationRepository`,
   `TrackingServiceLauncher`, `DirectionsRepository`,

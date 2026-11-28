@@ -20,6 +20,7 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
     private val deletes = MutableStateFlow(0)
     private val gate = CompletableDeferred<Unit>()
     private val locationIssueReported = MutableStateFlow(false)
+    private val sessionStorePrepared = MutableStateFlow(false)
 
     /** `getClosedRoute` calls received, counted on entry, before any hold. */
     val directionsRequestCount: Int get() = directionsRequests.value
@@ -37,6 +38,13 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
     val isSessionWarningRaised: Boolean
         get() = KoinPlatform.getKoin().get<TrackingSessionManager>().unsavedSessionWarning.isRaised.value
 
+    /**
+     * Whether the production session store of a scenario that seeds or clears it at launch
+     * ([UiTestScenario.PausedSessionInRoomStore], [UiTestScenario.ClearedRoomSessionStore]) has done so in this
+     * launch; always false in the other scenarios.
+     */
+    val isSessionStorePrepared: Boolean get() = sessionStorePrepared.value
+
     /** Completes every held call. Calls made after this are not held. */
     fun releaseHeldCalls() {
         gate.complete(Unit)
@@ -51,6 +59,10 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
 
     internal fun markLocationIssueReported() {
         locationIssueReported.value = true
+    }
+
+    internal fun markSessionStorePrepared() {
+        sessionStorePrepared.value = true
     }
 
     internal fun countDirectionsRequest() = directionsRequests.update { it + 1 }

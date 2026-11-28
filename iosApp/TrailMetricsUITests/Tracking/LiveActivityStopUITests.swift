@@ -8,19 +8,19 @@ import XCTest
 /// The Live Activity's Stop, tapped in the Notification Center through SpringBoard. The app target's copy of
 /// `StopTrackingIntent` runs in the app's process: the running one, or one the system launches for it.
 ///
-/// Both tests start from scenario RestoredPausedSession (docs/epics/ios-ui-tests.md): the app offers a stored
-/// Paused session, and Resume starts its Live Activity; the scenario's location fake sends no fix, so the
-/// session stays Tracking until Stop.
+/// Background case: scenario RestoredPausedSession (docs/epics/ios-ui-tests.md), whose in-memory store offers a
+/// Paused session; Resume starts its Live Activity, and the scenario's location fake sends no fix, so the session
+/// stays Tracking until Stop.
 ///
-/// What is not automated, and why: in the terminated case the system launches the app for the intent with no
-/// launch arguments, so that process runs the production bindings (the Room store, the iOS location
-/// repository), not the scenario's in-memory fakes, and the session recorded by the first launch lives only in
-/// those fakes, which die with it. Recording a session into the Room store needs a production launch, whose
-/// only way to a session is a route from the real Directions API (network, a key): not deterministic (D5).
-/// So the terminated case shows that Stop ends the Live Activity and leaves the Room store clean (the relaunch
-/// offers nothing), not that the stored session is saved as Finished; that part is covered by
-/// `TrackingSessionManagerStopAndSaveTest` (domain) and by the device check of the PR. The lock-screen
-/// rendering and a real device's termination are the simulator's limits (`tm-testing`, "XCUITest").
+/// Terminated case: the system launches the app for the intent with no launch arguments, so the scenario must
+/// outlive the first launch and the session must outlive its process. The first launch therefore passes the
+/// persist flag with scenario PausedSessionInRoomStore: its session store is the production Room store, seeded at
+/// launch with the same Paused session (400 m); every launch without arguments after it (the intent's process,
+/// the relaunch) runs RoomStoredSession, the same fakes on the Room store as that launch left it. So the relaunch
+/// shows what the intent's process stored: the Finish card with the session's 400 m. The tear-down launches
+/// ClearedRoomSessionStore, which clears the Room session store and removes the persisted choice, so no later
+/// launch or test sees either. The lock-screen rendering and a real device's termination are the simulator's
+/// limits (`tm-testing`, "XCUITest").
 final class LiveActivityStopUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -47,8 +47,11 @@ final class LiveActivityStopUITests: XCTestCase {
     }
 
     @MainActor
-    func test_stopWithTheAppTerminated_endsTheLiveActivity_andLeavesTheStoreClean() {
-        let scenarioApp = XCUIApplication.launched(scenario: "RestoredPausedSession")
+    func test_stopWithTheAppTerminated_savesTheSessionAsFinished_andEndsTheLiveActivity() {
+        addTeardownBlock {
+            try await MainActor.run { try XCUIApplication.clearPersistedScenarioAndRoomSessionStore() }
+        }
+        let scenarioApp = XCUIApplication.launched(scenario: "PausedSessionInRoomStore", persistsForLaterLaunches: true)
         resumeRestoredSession(in: scenarioApp)
         scenarioApp.terminate()
 
@@ -56,15 +59,19 @@ final class LiveActivityStopUITests: XCTestCase {
         springboard.tapLiveActivityStop()
         springboard.expectNoLiveActivity()
 
-        // A production launch, as the intent's process was: it reads the Room store.
+        // A launch without arguments, as the intent's process was: it reads the Room store that process wrote.
         let app = XCUIApplication()
         app.launch()
-        let routeTab = app.tabBars.buttons["Route"]
-        XCTAssertTrue(routeTab.waitForExistence(timeout: 10), "Route tab not shown after the relaunch")
-        // Positive signal first (the Route tab), then the absences: no session is offered.
-        XCTAssertFalse(app.buttons["Finish"].exists, "Nothing was stored, so nothing may be offered")
-        XCTAssertFalse(app.buttons["Resume"].exists, "Nothing was stored, so nothing may be offered")
-        springboard.expectNoLiveActivity()
+        XCTAssertTrue(
+            app.buttons["Finish"].waitForExistence(timeout: 10),
+            "The session the intent's process stopped was not offered as Finished after the relaunch"
+        )
+        let recordedDistance = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "400 m"))
+            .firstMatch
+        XCTAssertTrue(recordedDistance.exists, "The finished session does not show its recorded 400 m")
+        XCTAssertFalse(app.buttons["Pause"].exists, "The session must not be recording after Stop")
+        XCTAssertFalse(app.buttons["Resume"].exists, "A Finished session must not be resumed")
         app.terminate()
     }
 

@@ -86,7 +86,11 @@ class UiTestFakesTest {
     fun `calls a scenario does not hold never wait`() = runTest {
         UiTestScenario.entries.forEach { scenario ->
             val launch = launchUiTest(scenario)
-            UiTestHeldCall.entries.filterNot { it == scenario.heldCall }.forEach { call ->
+            // The production session store's read runs on its own IO dispatcher, not on the test's scheduler.
+            val inMemoryCalls = UiTestHeldCall.entries.filterNot {
+                it == UiTestHeldCall.Load && scenario.productionSessionStore != null
+            }
+            inMemoryCalls.filterNot { it == scenario.heldCall }.forEach { call ->
                 val result = startCall(call, launch.history, launch.directions)
                 testScheduler.runCurrent()
                 assertTrue(result.isCompleted, "$scenario: $call waited without being held")
@@ -186,8 +190,8 @@ class UiTestFakesTest {
     }
 
     @Test
-    fun `only RestoredPausedSession stores a session and it restores as the Paused state`() = runTest {
-        UiTestScenario.entries.filterNot { it == UiTestScenario.RestoredPausedSession }.forEach { scenario ->
+    fun `of the in-memory stores only RestoredPausedSession's stores a session and it restores as Paused`() = runTest {
+        inMemorySessionStoreScenarios().filterNot { it == UiTestScenario.RestoredPausedSession }.forEach { scenario ->
             launchUiTest(scenario).controls.releaseHeldCalls()
             assertNull(KoinPlatform.getKoin().get<TrackingSessionStore>().load(), "$scenario: stored session")
             stopKoin()
@@ -221,8 +225,8 @@ class UiTestFakesTest {
     }
 
     @Test
-    fun `FailedSessionSave throws on every session save and other scenarios save silently`() = runTest {
-        UiTestScenario.entries.forEach { scenario ->
+    fun `FailedSessionSave throws on every session save and other in-memory stores save silently`() = runTest {
+        inMemorySessionStoreScenarios().forEach { scenario ->
             launchUiTest(scenario)
             val store = KoinPlatform.getKoin().get<TrackingSessionStore>()
             val session = UiTestFixtures.pausedSession

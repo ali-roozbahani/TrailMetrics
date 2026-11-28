@@ -56,7 +56,7 @@ class UiTestEntryTest {
             assertIs<UiTestLocationRepository>(koin.get<LocationRepository>(), "$scenario: location binding")
             assertIs<UiTestTrackingServiceLauncher>(koin.get<TrackingServiceLauncher>(), "$scenario: launcher")
             assertIs<UiTestDirectionsRepository>(koin.get<DirectionsRepository>(), "$scenario: directions binding")
-            assertIs<UiTestTrackingSessionStore>(koin.get<TrackingSessionStore>(), "$scenario: session store")
+            assertSessionStoreBinding(scenario, koin.get<TrackingSessionStore>())
             assertIs<UiTestRouteDraftStore>(koin.get<RouteDraftStore>(), "$scenario: route draft store")
             stopKoin()
         }
@@ -66,13 +66,16 @@ class UiTestEntryTest {
     @Test
     fun `no database or location repository or HTTP client or user defaults is created in any scenario`() {
         UiTestScenario.entries.forEach { scenario ->
+            // A scenario on the production session store creates the database, and only that.
+            val neverCreated =
+                if (scenario.productionSessionStore == null) NEVER_CREATED_TYPES else NEVER_CREATED_TYPES - DATABASE
             doInitKoinIosForUiTest(scenario)
             resolveEverythingTheAppReaches()
 
             // The only Koin internal API used: the registry of definitions and their factories.
             val factories = KoinPlatform.getKoin().instanceRegistry.instances.values
             val byType = factories.groupBy { it.beanDefinition.primaryType.qualifiedName }
-            NEVER_CREATED_TYPES.forEach { typeName ->
+            neverCreated.forEach { typeName ->
                 val definitions = byType[typeName].orEmpty()
                 assertTrue(definitions.isNotEmpty(), "$scenario: no definition of $typeName is registered")
                 assertTrue(definitions.none { it.isCreated() }, "$scenario: $typeName was created")
@@ -126,6 +129,26 @@ class UiTestEntryTest {
         }
     }
 
+    @Test
+    fun `the scenario a later launch runs is RoomStoredSession after PausedSessionInRoomStore and itself otherwise`() {
+        UiTestScenario.entries.forEach { scenario ->
+            val expected =
+                if (scenario == UiTestScenario.PausedSessionInRoomStore) UiTestScenario.RoomStoredSession else scenario
+            assertEquals(expected, scenario.scenarioForLaterLaunches, "$scenario")
+        }
+    }
+
+    /** The in-memory fake, the production store as it is, or the production store prepared at launch. */
+    private fun assertSessionStoreBinding(scenario: UiTestScenario, store: TrackingSessionStore) {
+        when (scenario.productionSessionStore) {
+            null -> assertIs<UiTestTrackingSessionStore>(store, "$scenario: session store")
+            UiTestProductionSessionStore.AsStored ->
+                assertEquals(PRODUCTION_SESSION_STORE, store::class.qualifiedName, "$scenario: session store")
+            UiTestProductionSessionStore.ReplacedByPausedSession, UiTestProductionSessionStore.Cleared ->
+                assertIs<UiTestPreparedSessionStore>(store, "$scenario: session store")
+        }
+    }
+
     /**
      * Makes the failing first directions call of a scenario that has one ([UiTestScenario.NoConnectionThenRoute]),
      * so that the next call returns the route; returns how many calls it made.
@@ -167,8 +190,12 @@ class UiTestEntryTest {
 
         // By name: shared-uitest's test classpath doesn't have Room or Ktor, so their class literals
         // can't be used here. Each name must match a registered definition, so a rename fails.
+        const val DATABASE = "dev.roozbahani.trailmetrics.data.local.database.TrailMetricsDatabase"
+        const val PRODUCTION_SESSION_STORE =
+            "dev.roozbahani.trailmetrics.data.local.repository.TrackingSessionStoreImpl"
+
         val NEVER_CREATED_TYPES = listOf(
-            "dev.roozbahani.trailmetrics.data.local.database.TrailMetricsDatabase",
+            DATABASE,
             "dev.roozbahani.trailmetrics.data.location.IosLocationRepositoryImpl",
             "io.ktor.client.HttpClient",
             "dev.roozbahani.trailmetrics.data.common.KeyValueStorage"
