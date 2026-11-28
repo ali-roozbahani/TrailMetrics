@@ -675,7 +675,12 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    does) and ends the Live Activities. Because the intent now runs in the app's
    own process, a shown tracking screen is not told by its own button: it
    leaves when its session goes from Tracking or Paused straight to Idle
-   (`TrackingViewModel.leaveAfterDiscardElsewhere`). The
+   (`TrackingViewModel.leaveAfterDiscardElsewhere`). The intent can also
+   run during the launch's restore and offer, in any order (a real device,
+   2026-11-28: an Idle Tracking screen was left after a Stop): an offer is
+   neither published nor taken while the manager holds no session, and a
+   screen opened for an offer leaves when the first state it sees is Idle
+   (`opensRestoredSession`). The
    widget's copy and the Darwin notification observer stay until the queue
    entry `ios-stop-darwin-notification-removal`, after the owner's device
    check.
