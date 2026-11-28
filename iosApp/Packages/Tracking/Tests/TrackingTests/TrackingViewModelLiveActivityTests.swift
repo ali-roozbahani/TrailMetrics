@@ -42,6 +42,29 @@ final class TrackingViewModelLiveActivityTests: TrackingTestCase {
         XCTAssertNotNil(subject.liveActivityClient.updates.last?.staleDate)
     }
 
+    func test_aRestoredPausedSession_hasNoStaleDateUntilItResumes() async throws {
+        let paused = TrackingStatePaused(metrics: TrackingFixtures.metrics(path: TrackingFixtures.movingPath))
+        let subject = makeSubject(
+            updates: TrackingFixtures.movingUpdates,
+            sessionStore: FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(paused))
+        )
+        let viewModel = subject.viewModel
+        _ = try await subject.trackingSessionManager.restore()
+        await waitUntil { viewModel.canResume }
+        XCTAssertTrue(
+            subject.liveActivityClient.requested.isEmpty && subject.liveActivityClient.updates.isEmpty,
+            "A restored Paused session has no Live Activity, so nothing can turn stale"
+        )
+
+        viewModel.onResumeClicked()
+        await waitUntil { viewModel.trackingState is TrackingStateTracking }
+
+        XCTAssertNotNil(subject.liveActivityClient.requested.last?.staleDate, "Resume sets a stale date again")
+        viewModel.onPauseClicked()
+        await waitUntil { subject.liveActivityClient.updates.last?.state.pausedAt != nil }
+        XCTAssertNil(subject.liveActivityClient.updates.last?.staleDate, "Paused again: the stale date is cleared")
+    }
+
     func test_sessionFinishedByTheManager_endsTheLiveActivityOnce() async {
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
         let viewModel = subject.viewModel

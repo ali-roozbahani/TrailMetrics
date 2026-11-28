@@ -128,9 +128,11 @@ final class TrackingLiveActivityController {
         )
         lastSentState = state
         if isPaused { stopHeartbeat() } else { startHeartbeat() }
+        // Read at the send, not when the Task runs: a Pause clears the date (nil), a fix renews it from now.
+        let staleDate = staleDate(isPaused: isPaused)
 
         Task { [client] in
-            await client.update(id: ownActivityID, state: state, staleDate: staleDate(isPaused: isPaused))
+            await client.update(id: ownActivityID, state: state, staleDate: staleDate)
         }
     }
 

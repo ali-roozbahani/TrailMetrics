@@ -126,6 +126,30 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         XCTAssertEqual(sleeper.cancelled, 1)
     }
 
+    func test_trackingPausedTracking_theStaleDateIsSetClearedAndSetAgain() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        let stale = TrackingLiveActivityController.staleInterval
+
+        pass(seconds: 2)
+        controller.update(distanceMeters: 10, elapsedMillis: 2_000, currentSpeedMetersPerSecond: 5, isPaused: false)
+        let trackingAt = clockNow
+        pass(seconds: 2)
+        controller.update(distanceMeters: 10, elapsedMillis: 4_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        pass(seconds: 2)
+        controller.update(distanceMeters: 10, elapsedMillis: 4_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        let resumedAt = clockNow
+        await settle { client.updates.count == 3 }
+
+        // The Pause update clears the Tracking update's stale date explicitly: kept, it would mark the paused
+        // Activity stale 5 s after the Pause.
+        XCTAssertEqual(
+            client.updates.map(\.staleDate),
+            [trackingAt.addingTimeInterval(stale), nil, resumedAt.addingTimeInterval(stale)]
+        )
+    }
+
     func test_resume_startsTheHeartbeatAgain() async {
         let client = FakeLiveActivityClient()
         let controller = makeController(client)
