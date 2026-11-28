@@ -13,14 +13,19 @@ import Tracking
 /// the intent when the app was terminated (board record `ios-stop-intent-runs-in-the-app-process`). Keep the
 /// name, `title` and `description` the same as the widget's.
 ///
-/// Koin: a process the system launches for the intent still starts through `TrailMetricsApp`, whose `init`
-/// starts Koin before any intent is performed, so `KoinHelper` resolves here in both cases and Koin is never
-/// started a second time. Such a launch has no launch arguments, so in a `Debug-UITest` build it runs the
-/// production bindings, not a UI-test scenario's fakes.
+/// The manager: a process the system launches for the intent still starts through `TrailMetricsApp`, whose `init`
+/// starts Koin and sets [trackingSessionManager] before any intent is performed (`LiveActivityStopUITests`'
+/// terminated case depends on it: the intent's process runs the scenario that `init` chooses). So the intent uses
+/// the composition root's instance and never starts Koin. Not discoverable:
+/// Shortcuts, Siri and Spotlight do not offer it; it is the Live Activity's button only.
 struct StopTrackingIntent: LiveActivityIntent {
     // `title` is a requirement of `AppIntent`: the system reads it, nothing in the code does.
     static var title: LocalizedStringResource = "Stop Tracking"
     static var description = IntentDescription("Stops the current TrailMetrics tracking session.")
+    static var isDiscoverable = false
+
+    /// The composition root's manager, set by `TrailMetricsApp.init` (main actor) before any intent is performed.
+    @MainActor static var trackingSessionManager: TrackingSessionManager?
 
     /// Stops and saves the session (the live one, or the stored one restored first), then ends every Live
     /// Activity of the app, also when the save failed: a failed save must not leave a timer ticking on the
@@ -30,7 +35,10 @@ struct StopTrackingIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         let stopFailure: Error?
         do {
-            _ = try await KoinHelper().trackingSessionManager().stopAndSave()
+            guard let trackingSessionManager = Self.trackingSessionManager else {
+                throw StopTrackingIntentError.notStarted
+            }
+            _ = try await trackingSessionManager.stopAndSave()
             stopFailure = nil
         } catch {
             stopFailure = error
@@ -39,4 +47,10 @@ struct StopTrackingIntent: LiveActivityIntent {
         if let stopFailure { throw stopFailure }
         return .result()
     }
+}
+
+/// The app's composition root had not set the manager when the intent was performed; `TrailMetricsApp.init` always
+/// runs first, so this is not expected. The Live Activity is still ended.
+enum StopTrackingIntentError: Error {
+    case notStarted
 }
