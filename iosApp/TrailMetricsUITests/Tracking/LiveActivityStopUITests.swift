@@ -49,7 +49,7 @@ final class LiveActivityStopUITests: XCTestCase {
     @MainActor
     func test_stopWithTheAppTerminated_savesTheSessionAsFinished_andEndsTheLiveActivity() {
         addTeardownBlock {
-            try await MainActor.run { try XCUIApplication.clearPersistedScenarioAndRoomSessionStore() }
+            await MainActor.run { XCUIApplication.clearPersistedScenarioAndRoomSessionStore() }
         }
         let scenarioApp = XCUIApplication.launched(scenario: "PausedSessionInRoomStore", persistsForLaterLaunches: true)
         resumeRestoredSession(in: scenarioApp)

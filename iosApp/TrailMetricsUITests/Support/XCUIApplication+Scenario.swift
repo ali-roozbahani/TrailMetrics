@@ -29,17 +29,24 @@ extension XCUIApplication {
     /// ClearedRoomSessionStore without the persist flag removes the persisted scenario choice and
     /// clears the session store; it waits until the probe reports the clear done, then terminates.
     @MainActor
-    static func clearPersistedScenarioAndRoomSessionStore() throws {
+    static func clearPersistedScenarioAndRoomSessionStore() {
         let app = launched(scenario: "ClearedRoomSessionStore")
-        let probe = UITestProbe(app: app)
-        // The clear runs at launch, before the app's read of the stored session; a few reads cover a slow one.
-        var counters = try probe.refreshedCounters()
-        var reads = 1
-        while counters.prepared == 0 && reads < 5 {
-            counters = try probe.refreshedCounters()
-            reads += 1
+        let refresh = app.buttons["uitest.probe.refresh"]
+        let probe = app.staticTexts["uitest.probe"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 10), "Probe refresh button not found")
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), "Probe text not found")
+        // The clear runs at launch, before the app's read of the stored session. The probe shows a value only on a
+        // refresh, so the condition refreshes it while `prepared` is not yet 1; the wait is bounded by time (10 s).
+        let cleared = NSPredicate { _, _ in
+            if ProbeCounters(label: probe.label)?.prepared == 1 { return true }
+            refresh.tap()
+            return false
         }
-        XCTAssertEqual(counters.prepared, 1, "The Room session store was not cleared at launch")
+        let expectation = XCTNSPredicateExpectation(predicate: cleared, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [expectation], timeout: 10), .completed,
+            "The Room session store was not cleared at launch (probe: \(probe.label))"
+        )
         app.terminate()
     }
 }
