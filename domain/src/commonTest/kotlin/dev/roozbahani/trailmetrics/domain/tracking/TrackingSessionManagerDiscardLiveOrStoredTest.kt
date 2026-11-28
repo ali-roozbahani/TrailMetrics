@@ -91,7 +91,7 @@ class TrackingSessionManagerDiscardLiveOrStoredTest {
     }
 
     @Test
-    fun `an Idle manager restores a stored Paused session, discards it and leaves nothing to restore`() =
+    fun `an Idle manager restores a stored Paused session and discards it and leaves nothing to restore`() =
         runTest(testScheduler) {
             storeSession(TrackingState.Paused(metrics()))
 
