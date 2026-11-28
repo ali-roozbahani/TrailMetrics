@@ -185,7 +185,7 @@ final class ManualSleeper {
         requested.append(duration)
         let id = UUID()
         try await withTaskCancellationHandler(
-            operation: { () async throws -> Void in
+            operation: { () async throws in
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                     // The body runs at once, on the caller's actor: the main actor.
                     MainActor.assumeIsolated { self.store(continuation, id: id) }
