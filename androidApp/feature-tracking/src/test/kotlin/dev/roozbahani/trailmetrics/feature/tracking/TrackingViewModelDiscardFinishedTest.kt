@@ -40,7 +40,8 @@ import kotlin.test.assertTrue
 
 /**
  * [TrackingAction.DiscardFinished]: offered for a finished session only (`domain`'s `canDiscard`), it deletes the
- * session without saving it and the screen stays, Idle with Start offered.
+ * session without saving it and the screen leaves for the previous screen ([TrackingEvent.Discarded]), as after Stop
+ * (owner decision of 2026-11-28; until then the screen stayed, Idle with Start offered).
  */
 class TrackingViewModelDiscardFinishedTest {
 
@@ -131,11 +132,10 @@ class TrackingViewModelDiscardFinishedTest {
     }
 
     @Test
-    fun `a discarded finished session becomes Idle, its stored copy is cleared and Start is offered`() =
+    fun `a discarded finished session becomes Idle and its stored copy is cleared`() =
         runTest(testScheduler) {
             val viewModel = createViewModel()
             startAndFinishSession(viewModel)
-            assertFalse(viewModel.state.value.canStart)
 
             viewModel.onAction(TrackingAction.DiscardFinished)
             testScheduler.runCurrent()
@@ -144,30 +144,31 @@ class TrackingViewModelDiscardFinishedTest {
             assertNull(store.stored)
             assertEquals(1, store.clearCallCount)
             assertEquals(emptyList(), activityHistoryRepository.savedActivities)
-            assertTrue(viewModel.state.value.canStart)
             assertFalse(viewModel.state.value.canDiscard)
             assertFalse(viewModel.state.value.canSave)
         }
 
-    @Test
-    fun `Start after a discard begins a new session`() = runTest(testScheduler) {
-        val viewModel = createViewModel()
-        startAndFinishSession(viewModel)
-        viewModel.onAction(TrackingAction.DiscardFinished)
-        testScheduler.runCurrent()
-
-        start(viewModel)
-
-        assertIs<TrackingState.Tracking>(store.stored)
-    }
-
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
     @Test
-    fun `a discard emits no event, so the screen stays`() = runTest(testScheduler) {
+    fun `a discard emits Discarded once, so the screen leaves`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = mutableListOf<TrackingEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
         startAndFinishSession(viewModel)
+
+        viewModel.onAction(TrackingAction.DiscardFinished)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf<TrackingEvent>(TrackingEvent.Discarded), events)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
+    @Test
+    fun `a DiscardFinished that does nothing emits no event, so the screen stays`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        val events = mutableListOf<TrackingEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+        start(viewModel)
 
         viewModel.onAction(TrackingAction.DiscardFinished)
         testScheduler.runCurrent()

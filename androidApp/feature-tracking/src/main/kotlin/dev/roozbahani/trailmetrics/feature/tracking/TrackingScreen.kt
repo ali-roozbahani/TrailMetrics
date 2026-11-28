@@ -197,6 +197,8 @@ fun TrackingRoot(
                     }
 
                     is TrackingEvent.Saved -> currentOnNavigateBack()
+
+                    is TrackingEvent.Discarded -> currentOnNavigateBack()
                 }
             }
         }

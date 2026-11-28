@@ -212,8 +212,10 @@ class TrackingViewModel(
     }
 
     /**
-     * The user deletes a finished session instead of saving it. The screen stays: the session becomes Idle and Start
-     * is offered again. Nothing happens while a Finish is saving it ([isSessionSaved]): the save then clears it.
+     * The user deletes a finished session instead of saving it, and the screen leaves for the previous one, as after
+     * Stop ([TrackingEvent.Discarded]; owner decision of 2026-11-28, it used to stay with Start offered). The discard
+     * is started first: its clear is not cancelled when the screen and this ViewModel are gone. Nothing happens, and
+     * the screen stays, while a Finish is saving it ([isSessionSaved]): the save then clears it.
      */
     private fun discardFinished() {
         val controls = trackingSessionManager.currentState.value.availableControls(isRestoring.value)
@@ -221,6 +223,7 @@ class TrackingViewModel(
         retainedSnapshotPath.value?.let(::deleteSnapshotFile)
         retainedSnapshotPath.value = null
         viewModelScope.launch { trackingSessionManager.discard() }
+        viewModelScope.launch { _events.send(TrackingEvent.Discarded) }
     }
 
     private fun finish(snapshotFilePath: String?) {
@@ -418,4 +421,7 @@ sealed interface TrackingEvent {
     /** Saving the in-progress session failed: the recording may not be saved. Once per session. */
     data object ShowSessionNotSaved : TrackingEvent
     data object Saved : TrackingEvent
+
+    /** The finished session was discarded from the finish card: the screen leaves, as after Stop. */
+    data object Discarded : TrackingEvent
 }
