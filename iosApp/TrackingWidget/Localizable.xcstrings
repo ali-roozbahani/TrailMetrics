@@ -21,16 +21,6 @@
         }
       }
     },
-    "Not updating" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not updating"
-          }
-        }
-      }
-    },
     "Open" : {
       "localizations" : {
         "en" : {
@@ -91,12 +81,32 @@
         }
       }
     },
+    "Tap to open TrailMetrics and continue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to open TrailMetrics and continue."
+          }
+        }
+      }
+    },
     "Time" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time"
+          }
+        }
+      }
+    },
+    "Tracking stopped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracking stopped"
           }
         }
       }

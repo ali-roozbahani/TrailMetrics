@@ -1,0 +1,211 @@
+//
+//  TrackingLiveActivityHeartbeatTests.swift
+//  TrackingTests
+//
+//  The heartbeat of a Tracking session's Live Activity (owner decision of 2026-11-28): every `heartbeatInterval`
+//  the last state is sent again with a stale date `staleInterval` ahead, also with no new fix, so a live app that
+//  stands still is never stale, and an Activity whose process is gone goes stale within `staleInterval`. Paused
+//  sends no stale date and no heartbeat. The loop's sleep is the test's (`ManualSleeper`), the clocks are fixed.
+//
+
+import TestSupport
+@testable import Tracking
+import XCTest
+
+@MainActor
+final class TrackingLiveActivityHeartbeatTests: XCTestCase {
+
+    private let origin = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    private var clockNow = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    private let uptimeOrigin = ContinuousClock.now
+    private lazy var uptimeNow = uptimeOrigin
+    private let sleeper = ManualSleeper()
+
+    private func makeController(_ client: FakeLiveActivityClient) -> TrackingLiveActivityController {
+        TrackingLiveActivityController(
+            client: client,
+            now: { [weak self] in self?.clockNow ?? .distantPast },
+            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
+            heartbeatSleep: { [sleeper] duration in try await sleeper.sleep(duration) },
+            onStopRequested: {}
+        )
+    }
+
+    private func pass(seconds: Int) {
+        clockNow = clockNow.addingTimeInterval(TimeInterval(seconds))
+        uptimeNow = uptimeNow.advanced(by: .seconds(seconds))
+    }
+
+    /// Lets the controller's `Task`s run until `condition` holds (a bounded number of yields).
+    private func settle(until condition: () -> Bool) async {
+        for _ in 0..<200 where !condition() {
+            await Task.yield()
+        }
+    }
+
+    func test_theHeartbeatSleepsForTheHeartbeatInterval() async {
+        let controller = makeController(FakeLiveActivityClient())
+        controller.start(activityType: "Running")
+
+        await settle { sleeper.waiting > 0 }
+
+        XCTAssertEqual(sleeper.requested.first, TrackingLiveActivityController.heartbeatInterval)
+        XCTAssertLessThan(
+            Double(TrackingLiveActivityController.heartbeatInterval.components.seconds),
+            TrackingLiveActivityController.staleInterval,
+            "A heartbeat must come before the stale date it renews"
+        )
+    }
+
+    func test_eachHeartbeat_resendsTheLastStateWithAFreshStaleDate() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: 2, isPaused: false)
+        await settle { client.updates.count == 1 }
+        let sentWithTheFix = client.updates[0].state
+
+        pass(seconds: 2)
+        await settle { sleeper.waiting > 0 }
+        sleeper.wakeAll()
+        await settle { client.updates.count == 2 }
+
+        XCTAssertEqual(client.updates[1].state, sentWithTheFix, "The same state: the timer's anchor does not move")
+        XCTAssertEqual(
+            client.updates[1].staleDate,
+            clockNow.addingTimeInterval(TrackingLiveActivityController.staleInterval)
+        )
+    }
+
+    func test_aLiveAppStandingStill_isNeverStale() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        var latestStaleDate = client.requested.last?.staleDate
+
+        // Ten minutes with no fix: the heartbeat alone keeps the Activity current.
+        for beat in 1...300 {
+            pass(seconds: 2)
+            XCTAssertGreaterThan(latestStaleDate ?? .distantPast, clockNow, "stale before heartbeat \(beat)")
+            await settle { sleeper.waiting > 0 }
+            sleeper.wakeAll()
+            await settle { client.updates.count == beat }
+            latestStaleDate = client.updates.last?.staleDate
+        }
+        XCTAssertEqual(client.updates.count, 300)
+    }
+
+    func test_withNoHeartbeatAfterIt_aSentStateIsStaleAfterTheStaleInterval() {
+        let client = FakeLiveActivityClient()
+        let lastSentAt = clockNow
+
+        // A process that is gone sends nothing after this: the system marks the Activity stale at this date.
+        makeController(client).start(activityType: "Running")
+
+        XCTAssertEqual(
+            client.requested.last?.staleDate,
+            lastSentAt.addingTimeInterval(TrackingLiveActivityController.staleInterval)
+        )
+    }
+
+    func test_paused_sendsNoStaleDateAndStopsTheHeartbeat() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        await settle { sleeper.waiting > 0 }
+
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        await settle { client.updates.count == 1 }
+        await settle { sleeper.cancelled > 0 }
+        pass(seconds: 2)
+        controller.sendHeartbeat()
+        await settle { client.updates.count > 1 }
+
+        XCTAssertNil(client.updates.last?.staleDate)
+        XCTAssertEqual(client.updates.count, 1, "No heartbeat while Paused")
+        XCTAssertEqual(sleeper.cancelled, 1)
+    }
+
+    func test_resume_startsTheHeartbeatAgain() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        await settle { sleeper.cancelled > 0 }
+
+        pass(seconds: 2)
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        await settle { sleeper.waiting > 0 }
+        pass(seconds: 2)
+        sleeper.wakeAll()
+        await settle { client.updates.count == 3 }
+
+        XCTAssertNotNil(client.updates.last?.staleDate)
+    }
+
+    func test_end_stopsTheHeartbeat() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        await settle { sleeper.waiting > 0 }
+
+        controller.end(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil)
+        await settle { sleeper.cancelled > 0 }
+        controller.sendHeartbeat()
+        await settle { !client.updates.isEmpty }
+
+        XCTAssertEqual(sleeper.cancelled, 1)
+        XCTAssertTrue(client.updates.isEmpty, "No heartbeat after the end")
+    }
+
+    func test_aHeartbeatRightAfterAFix_isSkipped_theFixCarriedAFreshStaleDate() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running")
+        pass(seconds: 2)
+        controller.update(distanceMeters: 10, elapsedMillis: 2_000, currentSpeedMetersPerSecond: 5, isPaused: false)
+        await settle { client.updates.count == 1 }
+
+        controller.sendHeartbeat()
+        await settle { client.updates.count > 1 }
+
+        XCTAssertEqual(client.updates.count, 1, "Inside the 1 s update budget")
+    }
+}
+
+/// The heartbeat's sleep, woken by the test: each `sleep` waits until `wakeAll()` or its task is cancelled.
+@MainActor
+final class ManualSleeper {
+    private var continuations: [UUID: CheckedContinuation<Void, Error>] = [:]
+    private(set) var requested: [Duration] = []
+    private(set) var cancelled = 0
+    var waiting: Int { continuations.count }
+
+    func sleep(_ duration: Duration) async throws {
+        requested.append(duration)
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    continuations[id] = continuation
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel(id) }
+        }
+    }
+
+    func wakeAll() {
+        let waiting = continuations.values
+        continuations = [:]
+        waiting.forEach { $0.resume() }
+    }
+
+    private func cancel(_ id: UUID) {
+        guard let continuation = continuations.removeValue(forKey: id) else { return }
+        cancelled += 1
+        continuation.resume(throwing: CancellationError())
+    }
+}

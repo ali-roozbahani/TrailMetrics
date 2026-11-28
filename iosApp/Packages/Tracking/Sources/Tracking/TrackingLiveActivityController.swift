@@ -26,16 +26,23 @@ final class TrackingLiveActivityController {
     // `update(...)` call (the first one of a new session) is never throttled.
     private var lastUpdateUptime: ContinuousClock.Instant?
     private var lastUpdateWasPaused = false
+    /// The state last sent to the Activity: the heartbeat sends it again, unchanged, so the timer's anchor
+    /// does not move.
+    private var lastSentState: TrackingActivityAttributes.ContentState?
+    private var heartbeatTask: Task<Void, Never>?
+    private let heartbeatSleep: @Sendable (Duration) async throws -> Void
 
     init(
         client: LiveActivityClient = ActivityKitLiveActivityClient(),
         now: @escaping () -> Date = Date.init,
         uptime: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
+        heartbeatSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         onStopRequested: @escaping () -> Void
     ) {
         self.client = client
         self.now = now
         self.uptime = uptime
+        self.heartbeatSleep = heartbeatSleep
         self.onStopRequested = onStopRequested
         registerStopNotificationObserver()
     }
@@ -52,13 +59,18 @@ final class TrackingLiveActivityController {
         guard client.areActivitiesEnabled else { return }
 
         let orphanIDs = client.existingIDs
+        let initialState = contentState(
+            distanceMeters: 0, elapsedMillis: 0, currentSpeedMetersPerSecond: nil, isPaused: false
+        )
         ownActivityID = client.request(
             activityType: activityType,
-            state: contentState(distanceMeters: 0, elapsedMillis: 0, currentSpeedMetersPerSecond: nil, isPaused: false),
+            state: initialState,
             staleDate: staleDate(isPaused: false)
         )
         lastUpdateUptime = nil
         lastUpdateWasPaused = false
+        lastSentState = initialState
+        startHeartbeat()
 
         Task { [client] in
             for id in orphanIDs {
@@ -82,9 +94,18 @@ final class TrackingLiveActivityController {
     // `end(...)` doesn't go through this method at all, so it's never throttled.
     private static let minimumUpdateInterval: Duration = .seconds(1)
 
-    /// How long a sent state counts as current. The system marks the Activity stale after it, and the widget
-    /// shows the distance and speed as old, until the next update.
-    static let staleInterval: TimeInterval = 120
+    /// How long a sent state counts as current while Tracking. The system marks the Activity stale after it, and
+    /// the widget then hides the time and the metrics and says that tracking stopped, until the next update. A
+    /// live app sends one at least every `heartbeatInterval` (the heartbeat, below), so only a process that is
+    /// gone (killed, or suspended) lets it pass: the shortest window that never marks a live app as stale is
+    /// the heartbeat plus the delays of a process in the background (owner decision of 2026-11-28: seconds,
+    /// not minutes; the floor is measured on a device, the PR of this change says how).
+    static let staleInterval: TimeInterval = 5
+
+    /// While Tracking, the last state is sent again this often with a fresh stale date, also with no new fix
+    /// (standing still, no signal). It runs in the process that background location already keeps running, so
+    /// it adds no wake-up. Above `minimumUpdateInterval`, so it never meets the throttle's budget.
+    static let heartbeatInterval: Duration = .seconds(2)
 
     func update(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?, isPaused: Bool) {
         guard let ownActivityID else { return }
@@ -105,10 +126,45 @@ final class TrackingLiveActivityController {
             currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
             isPaused: isPaused
         )
+        lastSentState = state
+        if isPaused { stopHeartbeat() } else { startHeartbeat() }
 
         Task { [client] in
             await client.update(id: ownActivityID, state: state, staleDate: staleDate(isPaused: isPaused))
         }
+    }
+
+    /// One heartbeat: while Tracking, the last state again with a fresh stale date. Skipped while Paused, with
+    /// no Activity, or right after an update of a fix (which carried a fresh stale date itself).
+    func sendHeartbeat() {
+        guard let ownActivityID, let lastSentState, !lastUpdateWasPaused else { return }
+        let sentAt = uptime()
+        if let lastUpdateUptime, sentAt - lastUpdateUptime < Self.minimumUpdateInterval { return }
+        lastUpdateUptime = sentAt
+        let staleDate = staleDate(isPaused: false)
+        Task { [client] in
+            await client.update(id: ownActivityID, state: lastSentState, staleDate: staleDate)
+        }
+    }
+
+    private func startHeartbeat() {
+        guard heartbeatTask == nil else { return }
+        heartbeatTask = Task { [weak self, heartbeatSleep] in
+            while !Task.isCancelled {
+                do {
+                    try await heartbeatSleep(Self.heartbeatInterval)
+                } catch {
+                    return  // Cancelled: Paused or ended.
+                }
+                guard let self else { return }
+                self.sendHeartbeat()
+            }
+        }
+    }
+
+    private func stopHeartbeat() {
+        heartbeatTask?.cancel()
+        heartbeatTask = nil
     }
 
     /// The timer is anchored to a date, so the system draws the elapsed time on its own: the start is now
@@ -128,8 +184,11 @@ final class TrackingLiveActivityController {
         )
     }
 
-    /// While running, updates arrive about once a second, so one that stops for `staleInterval` means the
-    /// app is not updating (no signal, or the process is gone). A paused session sends none by design.
+    /// While running, the heartbeat sends an update at least every `heartbeatInterval`, so one that stops for
+    /// `staleInterval` means the process is gone. A paused session has none: a backgrounded app that records
+    /// nothing is suspended by the system (no location updates keep it running), so a stale date would mark a
+    /// live paused session stale; and a paused Activity shows the same, process alive or not (a held timer, and
+    /// the app offers Resume when opened).
     private func staleDate(isPaused: Bool) -> Date? {
         isPaused ? nil : now().addingTimeInterval(Self.staleInterval)
     }
@@ -138,6 +197,7 @@ final class TrackingLiveActivityController {
     // advanced to `.finished` — with that state's final metrics, so the Live
     // Activity's last-shown content reflects the session's actual totals.
     func end(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?) {
+        stopHeartbeat()
         let ownID = ownActivityID
         ownActivityID = nil
         let ids = client.existingIDs
