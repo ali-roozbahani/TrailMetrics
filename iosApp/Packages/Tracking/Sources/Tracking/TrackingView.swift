@@ -29,14 +29,16 @@ public struct TrackingView: View {
         activityType: ActivityType,
         plannedRoutePoints: [Coordinates],
         startPoint: Coordinates,
-        savedSessionOffer: SavedSessionOfferModel
+        savedSessionOffer: SavedSessionOfferModel,
+        opensRestoredSession: Bool = false
     ) {
         self.savedSessionOffer = savedSessionOffer
         _viewModel = StateObject(wrappedValue: TrackingViewModel(
             activityType: activityType,
             plannedRoutePoints: plannedRoutePoints,
             startPoint: startPoint,
-            storedSessionReadState: savedSessionOffer
+            storedSessionReadState: savedSessionOffer,
+            opensRestoredSession: opensRestoredSession
         ))
     }
 

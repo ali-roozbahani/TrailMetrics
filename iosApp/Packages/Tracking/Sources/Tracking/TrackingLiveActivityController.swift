@@ -3,8 +3,9 @@
 //  Tracking
 //
 //  Owns the Live Activity's lifecycle (request/update/end) and the Darwin
-//  notification observer for its Stop button. Kept out of TrackingViewModel
-//  so that class stays focused on tracking state itself.
+//  notification observer of the widget's old Stop path (a leftover until the
+//  queued removal). Kept out of TrackingViewModel so that class stays focused
+//  on tracking state itself.
 //
 
 import Foundation
@@ -170,12 +171,11 @@ final class TrackingLiveActivityController {
 
     // MARK: - Stop notification (from the Live Activity's Stop button)
 
-    // The widget extension's StopTrackingIntent runs in its own process and
-    // can't reach TrackingSessionManager directly (it's an in-memory Kotlin
-    // singleton scoped to the main app process) — it signals over a Darwin
-    // notification instead. This observer is what turns that best-effort
-    // signal into a real stop, exactly as long as this controller exists to
-    // observe it (registered in init, unregistered in deinit).
+    // A leftover of the old Stop path: the widget extension's copy of StopTrackingIntent posted a Darwin
+    // notification that this observer turned into a stop while this process was alive. The system now runs
+    // the app target's StopTrackingIntent in the app's process, which discards through
+    // `TrackingSessionManager.discardLiveOrStored()`; this observer stays until the queue entry
+    // ios-stop-darwin-notification-removal (registered in init, unregistered in deinit).
     private func registerStopNotificationObserver() {
         let observer = Unmanaged.passUnretained(self).toOpaque()
         CFNotificationCenterAddObserver(

@@ -9,11 +9,44 @@ extension XCUIApplication {
     /// Launches the app on the in-memory fakes of one scenario: `scenario` is the Kotlin `name`
     /// of a `UiTestScenario` entry (for example "FailedDelete"). The fakes start empty on every
     /// launch, so call this once per test (D5 of docs/epics/ios-ui-tests.md).
+    ///
+    /// With `persistsForLaterLaunches`, the app keeps the scenario's choice for the launches
+    /// without arguments that follow (a process the system starts, `XCUIApplication().launch()`),
+    /// until a launch with a scenario and without the flag removes it: a test that passes it
+    /// removes it in its tear-down (`clearPersistedScenarioAndRoomSessionStore()`).
     @MainActor
-    static func launched(scenario: String) -> XCUIApplication {
+    static func launched(scenario: String, persistsForLaterLaunches: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTestScenario", scenario]
+        if persistsForLaterLaunches {
+            app.launchArguments += ["-uiTestScenarioPersists", "YES"]
+        }
         app.launch()
         return app
+    }
+
+    /// The tear-down of a test on the production (Room) session store: a launch of scenario
+    /// ClearedRoomSessionStore without the persist flag removes the persisted scenario choice and
+    /// clears the session store; it waits until the probe reports the clear done, then terminates.
+    @MainActor
+    static func clearPersistedScenarioAndRoomSessionStore() {
+        let app = launched(scenario: "ClearedRoomSessionStore")
+        let refresh = app.buttons["uitest.probe.refresh"]
+        let probe = app.staticTexts["uitest.probe"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 10), "Probe refresh button not found")
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), "Probe text not found")
+        // The clear runs at launch, before the app's read of the stored session. The probe shows a value only on a
+        // refresh, so the condition refreshes it while `prepared` is not yet 1; the wait is bounded by time (10 s).
+        let cleared = NSPredicate { _, _ in
+            if ProbeCounters(label: probe.label)?.prepared == 1 { return true }
+            refresh.tap()
+            return false
+        }
+        let expectation = XCTNSPredicateExpectation(predicate: cleared, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [expectation], timeout: 10), .completed,
+            "The Room session store was not cleared at launch (probe: \(probe.label))"
+        )
+        app.terminate()
     }
 }

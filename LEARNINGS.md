@@ -661,18 +661,29 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    See `TrackingLiveActivityController.swift`
    (`iosApp/Packages/Tracking/Sources/Tracking/`).
 
-2. **A Live Activity button's `LiveActivityIntent` runs in the widget
-   extension's process, not the main app's.** The Stop button's intent can't
-   touch anything in the main app's memory (here, the in-memory Kotlin
-   `TrackingSessionManager` singleton), so it needs its own cross-process
-   channel. This project uses a Darwin notification
-   (`CFNotificationCenterGetDarwinNotifyCenter()`): the intent posts a
-   no-payload signal, and the controller's observer turns it into a real stop.
-   Deliberately best-effort — it only works while the main app process is
-   alive; cold-launch/terminated-process handling was explicitly out of scope
-   and is not attempted. See `StopTrackingIntent.swift`
-   (`iosApp/TrackingWidget/`) for the poster and
-   `TrackingLiveActivityController.swift` for the observer.
+2. **A Live Activity button's `LiveActivityIntent` runs in the process of the
+   target that has the intent type.** Built into the widget extension only, the
+   Stop button's intent ran in the extension's process (simulator, 2026-11-16),
+   which cannot reach the app's in-memory Kotlin `TrackingSessionManager`; the
+   project then posted a Darwin notification that only a live app heard, so
+   Stop did nothing for a terminated app. With the same type (name, title,
+   description) also compiled into the app target, the system runs the app's
+   copy in the app's process: the running one, or one it launches for the
+   intent. `iosApp/TrailMetrics/StopTrackingIntent.swift` calls
+   `TrackingSessionManager.discardLiveOrStored()` (restoring the stored session
+   first when the process was just launched; Stop discards, as the in-app Stop
+   does) and ends the Live Activities. Because the intent now runs in the app's
+   own process, a shown tracking screen is not told by its own button: it
+   leaves when its session goes from Tracking or Paused straight to Idle
+   (`TrackingViewModel.leaveAfterDiscardElsewhere`). The intent can also
+   run during the launch's restore and offer, in any order (a real device,
+   2026-11-28: an Idle Tracking screen was left after a Stop): an offer is
+   neither published nor taken while the manager holds no session, and a
+   screen opened for an offer leaves when the first state it sees is Idle
+   (`opensRestoredSession`). The
+   widget's copy and the Darwin notification observer stay until the queue
+   entry `ios-stop-darwin-notification-removal`, after the owner's device
+   check.
 
 3. **A full-system hang on Stop was very likely the point-1 update burst,
    not a same-turn `end()` hazard.** Calling `Activity.end()` directly from

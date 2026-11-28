@@ -123,10 +123,10 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         XCTAssertEqual(client.updatedIDs, ["new-1"], "The second update falls inside the 1 s throttle")
     }
 
-    func test_endOrphanedLiveActivities_endsEveryExistingActivityImmediately() async {
+    func test_endAllLiveActivities_endsEveryExistingActivityImmediately() async {
         let client = FakeLiveActivityClient(existingIDs: ["a", "b"])
 
-        await endOrphanedLiveActivities(client: client)
+        await endAllLiveActivities(client: client)
 
         XCTAssertEqual(client.endCalls.map(\.id), ["a", "b"])
         XCTAssertTrue(client.endCalls.allSatisfy { $0.dismissal == .immediate && $0.finalState == nil })
