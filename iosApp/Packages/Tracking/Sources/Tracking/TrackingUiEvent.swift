@@ -17,8 +17,11 @@ public enum TrackingUiEvent {
     case sessionNotSaved
 
     // Emitted only when a stop is triggered from outside the View itself —
-    // currently just the Live Activity's Stop button, relayed through
-    // TrackingViewModel.handleStopNotification(). The in-app Stop button
+    // today only the leftover Darwin-notification path of the widget's Stop
+    // (TrackingViewModel.handleStopNotification(), until
+    // ios-stop-darwin-notification-removal). The Live Activity's Stop runs the
+    // app target's StopTrackingIntent, which keeps the session as Finished and
+    // emits nothing here. The in-app Stop button
     // (TrackingView's own controlsRow/exit alert) already calls `dismiss()`
     // directly at its call site and never emits this.
     case dismissed

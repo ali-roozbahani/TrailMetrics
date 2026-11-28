@@ -55,7 +55,9 @@ class TrackingSessionManagerStopAndSaveTest {
 
             val result = manager.stopAndSave()
 
-            assertEquals(TrackingState.Finished(tracking.metrics), result)
+            // The Stop counts the time since the last update (#411): the clock reads 0 at Start and 1_000 at the Stop.
+            val stopped = tracking.metrics.copy(elapsedMillis = 1_000L, lastUpdateElapsedRealtimeMillis = 1_000L)
+            assertEquals(TrackingState.Finished(stopped), result)
             assertEquals(result, manager.currentState.value)
             assertEquals(listOf<TrackingState>(result), store.savedStates)
             assertEquals(ActivityType.Cycling, store.storedActivityType)
@@ -84,7 +86,8 @@ class TrackingSessionManagerStopAndSaveTest {
 
         val result = manager.stopAndSave()
 
-        assertEquals(TrackingState.Finished(metrics), result)
+        // A restored session has no current speed (#404, #411).
+        assertEquals(TrackingState.Finished(metrics.copy(currentSpeedMetersPerSecond = null)), result)
         assertEquals(result, manager.currentState.value)
         assertEquals(listOf<TrackingState>(result), store.savedStates)
         assertEquals(ActivityType.Walking, store.storedActivityType)
@@ -101,7 +104,7 @@ class TrackingSessionManagerStopAndSaveTest {
 
         val result = manager.stopAndSave()
 
-        assertEquals(TrackingState.Finished(metrics), result)
+        assertEquals(TrackingState.Finished(metrics.copy(currentSpeedMetersPerSecond = null)), result)
         assertEquals(listOf<TrackingState>(result), store.savedStates)
         assertEquals(ActivityType.Walking, store.storedActivityType)
         assertEquals(0, locationRepository.observeCallCount)
@@ -134,7 +137,8 @@ class TrackingSessionManagerStopAndSaveTest {
 
     @Test
     fun `a stored Finished session is returned unchanged and not written again`() = runTest(testScheduler) {
-        val finished = TrackingState.Finished(metrics())
+        // As this version stores it: a Finished session has no current speed (#411).
+        val finished = TrackingState.Finished(metrics().copy(currentSpeedMetersPerSecond = null))
         storeSession(finished)
 
         val result = manager.stopAndSave()

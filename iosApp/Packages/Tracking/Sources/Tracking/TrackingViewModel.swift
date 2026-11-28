@@ -314,8 +314,9 @@ public class TrackingViewModel: ObservableObject {
         )
     }
 
-    /// Stop, then remove the stored session: the user does not want it (the Stop button, Stop & Exit and
-    /// the Live Activity's Stop). A session that stops by itself at the route's end uses `onStopClicked`
+    /// Stop, then remove the stored session: the user does not want it (the Stop button, Stop & Exit, and the
+    /// leftover Darwin-notification Stop until its removal; the Live Activity's Stop keeps the session as Finished
+    /// through the app target's intent). A session that stops by itself at the route's end uses `onStopClicked`
     /// and stays stored until it is saved with Finish. The manager logs a failed clear and discards the
     /// session in memory anyway, so there is nothing more to handle here.
     public func onDiscardClicked() {
