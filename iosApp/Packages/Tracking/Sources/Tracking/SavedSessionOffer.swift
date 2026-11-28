@@ -42,8 +42,9 @@ public protocol StoredSessionReadState: AnyObject {
 }
 
 /// Restores the stored tracking session once per app launch and publishes the Tracking route to offer.
-/// The offer stays published until `offerConsumed()`, so a view that is rebuilt does not lose it, and the
-/// model never offers a second time.
+/// The offer stays published until `takeOffer()`, so a view that is rebuilt does not lose it, and the
+/// model never offers a second time. A session discarded meanwhile (the Live Activity's Stop, which can run in
+/// this process during the launch's read) is neither published nor taken.
 @MainActor
 public final class SavedSessionOfferModel: ObservableObject, StoredSessionReadState {
     @Published public private(set) var offer: AppRouteTracking?
@@ -98,11 +99,11 @@ public final class SavedSessionOfferModel: ObservableObject, StoredSessionReadSt
         do {
             let restored = try await trackingSessionManager.restore()
             let details = trackingSessionManager.sessionDetails.value
-            offer = savedSessionOffer(
+            offer = isSessionHeld ? savedSessionOffer(
                 for: restored,
                 activityType: details?.activityType,
                 plannedRoute: details?.plannedRoute ?? []
-            )
+            ) : nil
             isRestoring = false
         } catch is CancellationError {
             // The launch task was cancelled before the read finished: nothing failed, so no alert, and
@@ -114,8 +115,17 @@ public final class SavedSessionOfferModel: ObservableObject, StoredSessionReadSt
         }
     }
 
-    public func offerConsumed() {
-        offer = nil
+    /// The offer, to open as the Tracking screen, once: it is cleared. Nil when there is none, or when the session
+    /// it offers was discarded after it was published (the manager holds no session any more).
+    public func takeOffer() -> AppRouteTracking? {
+        defer { offer = nil }
+        return isSessionHeld ? offer : nil
+    }
+
+    /// The manager still holds a session: the restored one was not discarded since.
+    private var isSessionHeld: Bool {
+        if case .idle = onEnum(of: trackingSessionManager.currentState.value) { return false }
+        return true
     }
 
     public func restoreFailureAcknowledged() {

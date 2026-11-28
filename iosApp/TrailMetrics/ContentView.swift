@@ -104,14 +104,15 @@ private struct RouteTab: View {
                     activityType: destination.route.selectedActivityType,
                     plannedRoutePoints: destination.route.plannedRoutePoints,
                     startPoint: destination.route.startPoint,
-                    savedSessionOffer: savedSessionOffer
+                    savedSessionOffer: savedSessionOffer,
+                    opensRestoredSession: destination.opensRestoredSession
                 )
                 .toolbar(.hidden, for: .tabBar)
             }
             .onChange(of: savedSessionOffer.offer, initial: true) { _, offer in
-                guard let offer else { return }
-                path.append(TrackingDestination(route: offer))
-                savedSessionOffer.offerConsumed()
+                // Not for a session discarded since the offer was published (the Live Activity's Stop).
+                guard offer != nil, let route = savedSessionOffer.takeOffer() else { return }
+                path.append(TrackingDestination(route: route, opensRestoredSession: true))
             }
         }
     }
@@ -129,6 +130,9 @@ private struct RouteTab: View {
 private struct TrackingDestination: Hashable {
     let id = UUID()
     let route: AppRouteTracking
+    /// Opened for the restored session the app offered, not with Start: its screen leaves when that session is
+    /// gone by its first look (`TrackingViewModel.opensRestoredSession`).
+    var opensRestoredSession = false
 
     static func == (lhs: TrackingDestination, rhs: TrackingDestination) -> Bool {
         lhs.id == rhs.id

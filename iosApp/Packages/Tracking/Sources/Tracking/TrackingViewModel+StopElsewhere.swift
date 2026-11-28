@@ -18,10 +18,11 @@ extension TrackingViewModel {
         }
     }
 
-    /// A Tracking or Paused session went straight to Idle: it was discarded outside this screen, by the Live
-    /// Activity's Stop (the app target's `StopTrackingIntent`, `TrackingSessionManager.discardLiveOrStored()`,
-    /// which also ends every Live Activity). Every end this screen makes passes through Finished (Stop, the
-    /// route's end, then Finish or the finish card's Discard), so it never lands here.
+    /// The session was discarded outside this screen, by the Live Activity's Stop (the app target's
+    /// `StopTrackingIntent`, `TrackingSessionManager.discardLiveOrStored()`, which also ends every Live Activity):
+    /// a Tracking or Paused session went straight to Idle, or a screen opened for an offered session first saw
+    /// Idle (the discard came before its first look, `opensRestoredSession`). Every end this screen makes passes
+    /// through Finished (Stop, the route's end, then Finish or the finish card's Discard), so it never lands here.
     func leaveAfterDiscardElsewhere() {
         guard !isDiscarding else { return }
         markLeaving()
