@@ -156,15 +156,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The assets exist for the stores the owner publishes to, and are named in the release plan of `ios-release-readiness`.
 - Refs: `ios-release-readiness`; `figma-design-system`.
 
-### ios-stop-intent-runs-in-the-app-process
-- Type: task
-- Area: iosApp/TrackingWidget, iosApp/TrailMetrics
-- Order: 78
-- Source: PR feature/ios-route-map-incremental-update
-- Problem: Experiment of 2026-11-16 (simulator, iPhone, iOS 26.5, UI test tapping Stop on the lock screen, the intent logging its process): `StopTrackingIntent` as shipped, a type of the widget extension target only, ran `perform()` in the `TrackingWidgetExtension` process (pid 14322, bundle `dev.roozbahani.TrailMetrics.TrackingWidget`), which is why it posts a Darwin notification that only a live app process hears. With the same intent also compiled into the app target it ran in the app process (`TrailMetrics`, pid 14974); and with the app terminated first it ran in a new app process (pid 15728). The Stop button therefore does nothing when the app is not alive today, and a copy of the intent in the app target would let it reach the app, which then holds no `TrackingSessionManager` state until it restores the stored session. Real iPhone, 2026-11-27 (owner): (A) app alive: Stop works, the Live Activity ends, tracking is finished; (B) app killed: Stop does nothing, the Live Activity timer keeps ticking while nothing is recorded, and after the app is opened the Live Activity ends and the screen offers the restored Paused session. Owner decision 2026-11-27: Stop must work when the app was terminated. The intent is also compiled into the app target; `perform()` uses the live tracking manager when there is one, otherwise runs the launch-time restore of the stored session, then stops and saves it as finished and ends the Live Activity (queue entry `ios-stop-intent-killed-app`, which narrows this record to the open question). Open design question: what a Live Activity shows when the app is dead and nothing is recorded (for example a stale date); not decided; the in-app timer that ticks without location events (#406) and the Live Activity's update throttle on a monotonic clock are done. Reason for a record: a design decision for the owner.
-- Done when: The owner has decided what the Live Activity shows when the app is dead and nothing is recorded, and Stop for a terminated app (queue entry `ios-stop-intent-killed-app`) is merged.
-- Refs: `iosApp/TrackingWidget/StopTrackingIntent.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingLiveActivityController.swift` (`registerStopNotificationObserver`).
-
 ### ios-accessibility-manual-pass
 - Type: task
 - Area: iosApp
