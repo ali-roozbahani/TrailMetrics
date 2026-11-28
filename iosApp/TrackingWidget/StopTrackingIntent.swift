@@ -12,14 +12,12 @@ struct StopTrackingIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Stop Tracking"
     static var description = IntentDescription("Stops the current TrailMetrics tracking session.")
 
-    // Runs in the widget extension's own process, not the main app's.
-    // TrackingSessionManager is an in-memory Kotlin singleton scoped to the
-    // main app process, so this intent has no direct way to reach it. This
-    // posts a Darwin notification instead — a best-effort, no-payload signal
-    // that only reaches the main app if its process is still alive (see
-    // TrackingLiveActivityController's observer). Per this feature's confirmed scope, the
-    // rare case where the app process has been fully terminated is not
-    // handled here.
+    // Exists only so the widget's `Button(intent:)` compiles (the extension does not link the app's
+    // sources). The app target has a copy of this type with the same name, title and description
+    // (`iosApp/TrailMetrics/StopTrackingIntent.swift`), so the system runs that copy, in the app's process,
+    // also when the app was terminated (board record `ios-stop-intent-runs-in-the-app-process`); this
+    // `perform()` is not the one that runs. The Darwin notification below, and the observer of it in
+    // TrackingLiveActivityController, are left as they were.
     // swiftlint:disable:next async_without_await - `AppIntent.perform()` is `async throws`
     func perform() async throws -> some IntentResult {
         CFNotificationCenterPostNotification(

@@ -50,6 +50,26 @@
           }
         }
       }
+    },
+    "Stop Tracking" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Tracking"
+          }
+        }
+      }
+    },
+    "Stops the current TrailMetrics tracking session." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops the current TrailMetrics tracking session."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
