@@ -429,7 +429,7 @@ run, and the jobs it hit are counted below.
 - Signature: job `local gate: iOS UI tests`, step `Run iOS UI tests`, test
   `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity`,
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
-  The Live Activity was not ended" (`LiveActivityStopUITests.swift:128`, `expectNoLiveActivity`, the test took 28.6 s)
+  The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
 - Count: 1
 - Status: open
 - Occurrences:
