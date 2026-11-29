@@ -26,8 +26,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
             uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
-            heartbeatSleep: { [sleeper] duration in try await sleeper.sleep(duration) },
-            onStopRequested: {}
+            heartbeatSleep: { [sleeper] duration in try await sleeper.sleep(duration) }
         )
     }
 

@@ -22,8 +22,7 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         TrackingLiveActivityController(
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
-            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
-            onStopRequested: {}
+            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now }
         )
     }
 

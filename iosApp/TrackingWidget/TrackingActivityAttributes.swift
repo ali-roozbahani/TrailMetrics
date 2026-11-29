@@ -46,7 +46,6 @@ public struct TrackingActivityAttributes: ActivityAttributes {
 }
 
 public enum TrackingLiveActivityConstants {
-    public static let stopNotificationName = "dev.roozbahani.TrailMetrics.stopTrackingRequested"
     public static let urlScheme = "trailmetrics"
     public static let trackingHost = "tracking"
     public static let appGroupIdentifier = "group.dev.roozbahani.TrailMetrics"
