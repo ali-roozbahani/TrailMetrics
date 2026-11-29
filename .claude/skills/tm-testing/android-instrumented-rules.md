@@ -21,6 +21,13 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   (`manager.discard()` in `after`), so no test leaves a live or stored session: the real graph is shared by
   every test of the process. A test never depends on another or on device state; a scenario that needs a
   process boundary is not an ordinary test (it belongs to a host-driven design of its own).
+- **Host-driven exception (owner decision of 2026-11-29).** The one scenario that needs a process boundary is
+  `ProcessDeathPlanPhase1Test` and `ProcessDeathPlanPhase2Test` (the Route plan survives Start Tracking and a dead
+  process). Both carry `@HostDrivenPhase`, which the normal run excludes (`notAnnotation`). Only the host-driven
+  block of `scripts/android-ui-tests.sh` runs them: one install, phase 1 and phase 2 with `adb shell am
+  instrument`, `am force-stop` from the host between them, the state in the app's Room database, and phase 2's
+  `@After` clears it. No retry, no Orchestrator, no reinstall between the phases. A new scenario of this kind needs
+  the owner's approval like this one.
 - **Permissions** are granted in the test (`uiAutomation.grantRuntimePermission`), not by the host.
 - **Red first, once.** Check in the working tree that the test fails when the guarded behavior breaks (revert
   the fix or remove the guard) and write the red evidence in a commit message. A fix that spans modules is reverted
