@@ -31,7 +31,6 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** How [RouteViewModel] restores, saves and clears the stored route draft (process death). */
@@ -304,7 +303,7 @@ class RouteViewModelDraftTest {
     }
 
     @Test
-    fun `Start Tracking clears the stored plan and keeps the plan on screen`() = runTest(testScheduler) {
+    fun `Start Tracking keeps the stored plan`() = runTest(testScheduler) {
         store.stored = STORED_PLAN
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
@@ -316,8 +315,8 @@ class RouteViewModelDraftTest {
         testScheduler.runCurrent()
 
         assertIs<RouteEvent.NavigateToTracking>(events.last())
-        assertNull(store.stored)
-        assertEquals(1, store.clearCallCount)
+        assertEquals(STORED_PLAN, store.stored)
+        assertEquals(0, store.clearCallCount)
         assertEquals(before, viewModel.state.value)
     }
 

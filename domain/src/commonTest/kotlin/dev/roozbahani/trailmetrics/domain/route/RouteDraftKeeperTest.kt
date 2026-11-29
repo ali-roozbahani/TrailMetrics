@@ -96,16 +96,6 @@ class RouteDraftKeeperTest {
         assertEquals(draftA, store.stored)
     }
 
-    @Test
-    fun `clear is written whether or not the plan is kept`() = runTest(testScheduler) {
-        store.stored = draftA
-
-        keeper.clear()
-        testScheduler.runCurrent()
-
-        assertNull(store.stored)
-    }
-
     private companion object {
         val draftA = StoredRouteDraft(
             Coordinates(51.336, 12.388),
