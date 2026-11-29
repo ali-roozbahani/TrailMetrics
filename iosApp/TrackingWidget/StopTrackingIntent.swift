@@ -4,7 +4,6 @@
 //
 
 import AppIntents
-import Foundation
 
 struct StopTrackingIntent: LiveActivityIntent {
     // `title` is a requirement of `AppIntent`: the system reads it, nothing in the code does (SwiftLint's analyzer
@@ -15,18 +14,10 @@ struct StopTrackingIntent: LiveActivityIntent {
     // Exists only so the widget's `Button(intent:)` compiles (the extension does not link the app's
     // sources). The app target has a copy of this type with the same name, title and description
     // (`iosApp/TrailMetrics/StopTrackingIntent.swift`), so the system runs that copy, in the app's process,
-    // also when the app was terminated (#416); this
-    // `perform()` is not the one that runs. The Darwin notification below, and the observer of it in
-    // TrackingLiveActivityController, are left as they were.
+    // also when the app was terminated (#416; the owner's device check of 2026-11-29). This `perform()` is
+    // not the one that runs, so it does nothing.
     // swiftlint:disable:next async_without_await - `AppIntent.perform()` is `async throws`
     func perform() async throws -> some IntentResult {
-        CFNotificationCenterPostNotification(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            CFNotificationName(TrackingLiveActivityConstants.stopNotificationName as CFString),
-            nil,
-            nil,
-            true
-        )
-        return .result()
+        .result()
     }
 }

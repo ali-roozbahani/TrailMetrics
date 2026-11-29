@@ -2,10 +2,10 @@
 //  TrackingLiveActivityController.swift
 //  Tracking
 //
-//  Owns the Live Activity's lifecycle (request/update/end) and the Darwin
-//  notification observer of the widget's old Stop path (a leftover until the
-//  queued removal). Kept out of TrackingViewModel so that class stays focused
-//  on tracking state itself.
+//  Owns the Live Activity's lifecycle (request/update/end). Kept out of
+//  TrackingViewModel so that class stays focused on tracking state itself.
+//  The Live Activity's Stop does not come through here: the app target's
+//  StopTrackingIntent discards the session and ends the Activities.
 //
 
 import Foundation
@@ -16,7 +16,6 @@ final class TrackingLiveActivityController {
     // orphan of a killed process: `start` and `end` end those too.
     private var ownActivityID: String?
     private let client: LiveActivityClient
-    private let onStopRequested: () -> Void
     private let now: () -> Date
     private let uptime: () -> ContinuousClock.Instant
 
@@ -37,19 +36,12 @@ final class TrackingLiveActivityController {
         client: LiveActivityClient = ActivityKitLiveActivityClient(),
         now: @escaping () -> Date = Date.init,
         uptime: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
-        heartbeatSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        onStopRequested: @escaping () -> Void
+        heartbeatSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.client = client
         self.now = now
         self.uptime = uptime
         self.heartbeatSleep = heartbeatSleep
-        self.onStopRequested = onStopRequested
-        registerStopNotificationObserver()
-    }
-
-    deinit {
-        unregisterStopNotificationObserver()
     }
 
     /// Starts the session's Live Activity and ends every other one the system holds for the app (the one of
@@ -230,41 +222,4 @@ final class TrackingLiveActivityController {
     }
 
     private static let dismissalDelaySeconds: TimeInterval = 5
-
-    // MARK: - Stop notification (from the Live Activity's Stop button)
-
-    // A leftover of the old Stop path: the widget extension's copy of StopTrackingIntent posted a Darwin
-    // notification that this observer turned into a stop while this process was alive. The system now runs
-    // the app target's StopTrackingIntent in the app's process, which discards through
-    // `TrackingSessionManager.discardLiveOrStored()`; this observer stays until the queue entry
-    // ios-stop-darwin-notification-removal (registered in init, unregistered in deinit).
-    private func registerStopNotificationObserver() {
-        let observer = Unmanaged.passUnretained(self).toOpaque()
-        CFNotificationCenterAddObserver(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            observer,
-            { _, observer, _, _, _ in
-                guard let observer else { return }
-                let controller = Unmanaged<TrackingLiveActivityController>.fromOpaque(observer).takeUnretainedValue()
-                Task { @MainActor in
-                    controller.onStopRequested()
-                }
-            },
-            TrackingLiveActivityConstants.stopNotificationName as CFString,
-            nil,
-            .deliverImmediately
-        )
-    }
-
-    // `nonisolated` so it can run synchronously from `deinit` (deinit on a
-    // @MainActor class runs nonisolated) — it only touches a raw pointer to
-    // `self` and a system notification center, not any actor-isolated state.
-    nonisolated private func unregisterStopNotificationObserver() {
-        CFNotificationCenterRemoveObserver(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            Unmanaged.passUnretained(self).toOpaque(),
-            CFNotificationName(TrackingLiveActivityConstants.stopNotificationName as CFString),
-            nil
-        )
-    }
 }
