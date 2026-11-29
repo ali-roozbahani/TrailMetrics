@@ -278,8 +278,8 @@ public class RouteViewModel: ObservableObject {
                 return
             }
 
-            // The plan is used up; the screen keeps showing it.
-            routeDraftKeeper.clear()
+            // The stored plan stays: the screen keeps showing the plan, so it survives the session and a
+            // process death; only Reset clears it.
             emit(
                 .navigateToTracking(
                     startPoint: startPoint,

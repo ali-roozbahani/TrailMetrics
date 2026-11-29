@@ -212,8 +212,8 @@ class RouteViewModel(
                 val startPoint = state.value.startPoint
                 val plannedRoutePoints = state.value.generatedRoute?.points?.map { it.coordinates }
                 if (startPoint != null && !plannedRoutePoints.isNullOrEmpty()) {
-                    // The plan is used up; the screen keeps showing it.
-                    routeDraftKeeper.clear()
+                    // The stored plan stays: the screen keeps showing the plan, so it survives the session
+                    // and a process death; only Reset clears it.
                     _events.send(
                         RouteEvent.NavigateToTracking(
                             startPoint = startPoint,
@@ -269,7 +269,7 @@ data class RouteState(
 }
 
 sealed interface RouteAction {
-    /** The user changes the plan (start point, waypoints, route, activity type) or uses it up. */
+    /** The user changes the plan (start point, waypoints, route, activity type) or starts tracking with it. */
     val changesPlan: Boolean
         get() = this !is UserProfileSaved && this !is LocationPermissionGranted
 

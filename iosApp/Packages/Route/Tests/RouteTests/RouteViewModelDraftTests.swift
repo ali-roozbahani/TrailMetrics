@@ -233,7 +233,7 @@ final class RouteViewModelDraftTests: XCTestCase {
         XCTAssertFalse(store.savedDrafts.contains(Self.storedPlan))
     }
 
-    func test_startTracking_clearsStoredPlanAndKeepsPlanOnScreen() async {
+    func test_startTracking_keepsStoredPlanAndPlanOnScreen() async {
         let store = FakeRouteDraftStore(stored: Self.storedPlan)
         let viewModel = makeSubject(
             store: store,
@@ -245,8 +245,13 @@ final class RouteViewModelDraftTests: XCTestCase {
 
         viewModel.onStartTrackingClicked()
 
-        await waitUntil { store.clearCount == 1 }
-        XCTAssertNil(store.storedDraft)
+        // The navigation event is the positive signal; a clear would be queued before it.
+        await waitUntil { !recorder.events.isEmpty }
+        guard case .navigateToTracking = recorder.events.first else {
+            return XCTFail("expected navigateToTracking, got \(recorder.events)")
+        }
+        XCTAssertEqual(store.clearCount, 0)
+        XCTAssertEqual(store.storedDraft, Self.storedPlan)
         XCTAssertEqual(recorder.events.count, 1)
         XCTAssertEqual(viewModel.waypoints, Self.storedPlan.waypoints)
         XCTAssertEqual(viewModel.generatedRoute, RouteFixtures.route)

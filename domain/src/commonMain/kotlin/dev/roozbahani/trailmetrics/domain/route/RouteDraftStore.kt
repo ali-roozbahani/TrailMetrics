@@ -8,7 +8,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Keeps the one route being planned across process death, so the start point, the waypoints, the
- * generated route and the activity type survive until the plan is reset or used to start tracking.
+ * generated route and the activity type survive until the plan is reset, through tracking and its end.
  */
 interface RouteDraftStore {
     /** Stores [draft], replacing the stored one. An empty draft ([StoredRouteDraft.isEmpty]) clears the store. */

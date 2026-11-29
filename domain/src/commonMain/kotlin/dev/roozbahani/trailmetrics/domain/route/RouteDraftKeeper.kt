@@ -35,7 +35,7 @@ class RouteDraftKeeper(private val saver: RouteDraftSaver) {
      */
     fun keepRestoredPlan(): Boolean = isPlanKept.compareAndSet(expect = false, update = true)
 
-    /** The user changes the plan or uses it up: from now on it is written, and a plan still loading is dropped. */
+    /** The user changes the plan: from now on it is written, and a plan still loading is dropped. */
     fun onUserChange() {
         isPlanKept.value = true
     }
@@ -43,10 +43,5 @@ class RouteDraftKeeper(private val saver: RouteDraftSaver) {
     /** Writes [draft] (off the caller's thread, latest wins) once the plan is kept; an empty draft clears. */
     fun save(draft: StoredRouteDraft) {
         if (isPlanKept.value) saver.save(draft)
-    }
-
-    /** The plan was used to start tracking: the stored one is removed. */
-    fun clear() {
-        saver.clear()
     }
 }
