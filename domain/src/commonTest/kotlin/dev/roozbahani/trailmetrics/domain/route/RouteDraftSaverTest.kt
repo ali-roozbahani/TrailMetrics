@@ -34,14 +34,14 @@ class RouteDraftSaverTest {
     }
 
     @Test
-    fun `clear clears the store`() = runTest(testScheduler) {
+    fun `an empty draft's save clears the store`() = runTest(testScheduler) {
         store.stored = draftA
 
-        saver.clear()
+        saver.save(EMPTY)
         testScheduler.runCurrent()
 
         assertNull(store.stored)
-        assertEquals(listOf<StoredRouteDraft?>(null), store.writes)
+        assertEquals(listOf<StoredRouteDraft?>(EMPTY), store.writes)
     }
 
     @Test
@@ -61,32 +61,32 @@ class RouteDraftSaverTest {
     }
 
     @Test
-    fun `a clear requested after a save wins over that save`() = runTest(testScheduler) {
+    fun `an empty save requested after a save wins over that save`() = runTest(testScheduler) {
         val gate = CompletableDeferred<Unit>()
         store.writeGate = gate
         saver.save(draftA)
         testScheduler.runCurrent()
 
         saver.save(draftB)
-        saver.clear()
+        saver.save(EMPTY)
         gate.complete(Unit)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(draftA, null), store.writes)
+        assertEquals(listOf<StoredRouteDraft?>(draftA, EMPTY), store.writes)
         assertNull(store.stored)
     }
 
     @Test
-    fun `the same draft saved again after a clear is written again`() = runTest(testScheduler) {
+    fun `the same draft saved again after an empty save is written again`() = runTest(testScheduler) {
         saver.save(draftA)
         testScheduler.runCurrent()
-        saver.clear()
+        saver.save(EMPTY)
         testScheduler.runCurrent()
 
         saver.save(draftA)
         testScheduler.runCurrent()
 
-        assertEquals(listOf(draftA, null, draftA), store.writes)
+        assertEquals(listOf<StoredRouteDraft?>(draftA, EMPTY, draftA), store.writes)
     }
 
     @Test
@@ -134,5 +134,6 @@ class RouteDraftSaverTest {
             StoredRouteDraft(START, listOf(RoutePoint(Coordinates(51.337, 12.389), 0)), null, ActivityType.Running)
         val draftB = draftA.copy(activityType = ActivityType.Cycling)
         val draftC = draftA.copy(activityType = ActivityType.Walking)
+        val EMPTY = StoredRouteDraft(null, emptyList(), null, ActivityType.Running)
     }
 }
