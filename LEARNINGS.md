@@ -682,10 +682,10 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    2026-11-28: an Idle Tracking screen was left after a Stop): an offer is
    neither published nor taken while the manager holds no session, and a
    screen opened for an offer leaves when the first state it sees is Idle
-   (`opensRestoredSession`). The
-   widget's copy and the Darwin notification observer stay until the queue
-   entry `ios-stop-darwin-notification-removal`, after the owner's device
-   check.
+   (`opensRestoredSession`). After the
+   owner's device check of 2026-11-29 the Darwin notification and its observer
+   are removed; the widget's copy stays, with an empty `perform()`, only so
+   its `Button(intent:)` compiles.
 
 3. **A full-system hang on Stop was very likely the point-1 update burst,
    not a same-turn `end()` hazard.** Calling `Activity.end()` directly from
@@ -978,7 +978,8 @@ entry) still downloads once, and a new SDK level in a test's `@Config` is downlo
 ## Kotlin/Native read a restored Paused session as Idle (2026-11-27)
 
 In `TrackingSessionManager.restore()` (Kotlin 2.4.10), changing the Finished branch of the `when` that maps the stored
-state made the iOS target take a restored Paused session for Idle. This is the smallest shape that fails; it was not cut
+state made the iOS target take a restored Paused session for Idle. That `when` is now the private function
+`restoredState` in `TrackingSessionManager.kt`, which `restore()` calls; its comment carries the same warning. This is the smallest shape that fails; it was not cut
 down to a standalone file:
 
 ```kotlin
