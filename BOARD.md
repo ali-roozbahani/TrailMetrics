@@ -165,6 +165,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
 
+### route-plan-kept-through-tracking
+- Type: task
+- Area: androidApp/feature-route, iosApp/Packages/Route, domain/route
+- Order: 80
+- Source: owner, 2026-11-29
+- Problem: The Route screen's plan (activity type, pins, generated route, start point) is lost when the process dies after Start Tracking: the Live Activity's Stop with the app killed, an OS kill, a relaunch. Owner decision of 2026-11-29: persist it in the database on both platforms, mirror the screen's state, restore it once at launch, clear it on Reset only (a Stop leaves it, and so does Finish); the tracking session store and its offer stay as they are. The plan (`docs/epics/route-plan-kept-through-tracking.md`) found that the plan is already stored (`tbl_route_draft`, #250) and that both `RouteViewModel`s clear it at Start Tracking (the owner's task-60 decision), and proposes keeping it there instead, with no schema change. Reason for a record: a design decision for the owner (the plan's approval).
+- Done when: The owner has approved or changed the plan in `docs/epics/route-plan-kept-through-tracking.md`, and its queue entries are merged.
+- Refs: `docs/epics/route-plan-kept-through-tracking.md`; `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/route/RouteDraftStore.kt`; `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteViewModel.kt` (`startTracking`); `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`.
+
 ### ios-mainactor-run-hop-redundant
 - Type: task
 - Area: iosApp/Tracking, iosApp/History
