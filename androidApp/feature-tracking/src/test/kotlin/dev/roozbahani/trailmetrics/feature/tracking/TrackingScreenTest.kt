@@ -389,19 +389,47 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `Stop while tracking discards the session and navigates back once`() {
-        showStartedSession().clickStop().waitForIdle()
+    fun `Stop while tracking shows the exit dialog and does not navigate`() {
+        showStartedSession().clickStop().waitForIdle().assertExitDialogShown()
 
-        assertEquals(TrackingState.Idle, trackingState())
-        assertEquals(1, fixture.trackingServiceLauncher.stopCalls)
-        assertEquals(1, navigateBackCalls)
+        assertIs<TrackingState.Tracking>(trackingState())
+        assertEquals(0, fixture.trackingServiceLauncher.stopCalls)
+        assertEquals(0, navigateBackCalls)
     }
 
     @Test
-    fun `Stop while paused discards the session and navigates back once`() {
-        showStartedSession().clickPause().clickStop().waitForIdle()
+    fun `Stop while paused shows the exit dialog and does not navigate`() {
+        showStartedSession().clickPause().clickStop().waitForIdle().assertExitDialogShown()
+
+        assertIs<TrackingState.Paused>(trackingState())
+        assertEquals(0, navigateBackCalls)
+    }
+
+    @Test
+    fun `a tracking session keeps recording while the Stop dialog is open and after Cancel`() {
+        showStartedSession().clickStop().waitForIdle().assertExitDialogShown()
+
+        fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
+        robot.waitForIdle()
+        assertEquals(listOf(START, NEXT), assertIs<TrackingState.Tracking>(trackingState()).metrics.path)
+
+        robot.dismissExit().assertExitDialogNotShown().assertTrackingControls()
+
+        assertIs<TrackingState.Tracking>(trackingState())
+        assertEquals(0, fixture.trackingServiceLauncher.stopCalls)
+        assertEquals(0, navigateBackCalls)
+    }
+
+    @Test
+    fun `confirming the Stop dialog discards the session and navigates back once`() {
+        showStartedSession()
+            .clickStop()
+            .confirmExit()
+            .waitForIdle()
+            .assertExitDialogNotShown()
 
         assertEquals(TrackingState.Idle, trackingState())
+        assertEquals(1, fixture.trackingServiceLauncher.stopCalls)
         assertEquals(1, navigateBackCalls)
     }
 

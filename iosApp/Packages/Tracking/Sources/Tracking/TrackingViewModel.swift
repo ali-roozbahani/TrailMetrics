@@ -21,7 +21,7 @@ public class TrackingViewModel: ObservableObject {
     /// How far along the planned route the session is, as the manager reports it (nil before the first fix
     /// and without a plan). The route's end is the manager's rule: it ends the session itself.
     @Published public private(set) var routeProgress: RouteProgress?
-    /// Set when the user discards the session (Stop, Stop & Exit): the screen is on its way out.
+    /// Set when the user discards the session (Stop & Exit, after Stop or Back): the screen is on its way out.
     @Published public private(set) var isDiscarding = false
 
     public let activityType: ActivityType
@@ -306,10 +306,11 @@ public class TrackingViewModel: ObservableObject {
         )
     }
 
-    /// Stop, then remove the stored session: the user does not want it (the Stop button, Stop & Exit; the Live
-    /// Activity's Stop discards through the app target's intent, see `leaveAfterDiscardElsewhere`). A session that
-    /// stops by itself at the route's end uses `onStopClicked` and stays stored until it is saved with Finish. The
-    /// manager logs a failed clear and discards the session in memory anyway, so there is nothing more to handle here.
+    /// Stop, then remove the stored session: the user does not want it (Stop & Exit, in the alert that the Stop button
+    /// and Back open; the Live Activity's Stop discards through the app target's intent, see
+    /// `leaveAfterDiscardElsewhere`). A session that stops by itself at the route's end uses `onStopClicked` and stays
+    /// stored until it is saved with Finish. The manager logs a failed clear and discards the session in memory anyway,
+    /// so there is nothing more to handle here.
     public func onDiscardClicked() {
         isDiscarding = true
         onStopClicked()

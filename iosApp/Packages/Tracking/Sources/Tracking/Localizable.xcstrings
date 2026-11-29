@@ -201,22 +201,22 @@
         }
       }
     },
+    "This session will be discarded. Nothing is saved, and this cannot be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This session will be discarded. Nothing is saved, and this cannot be undone."
+          }
+        }
+      }
+    },
     "Time" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time"
-          }
-        }
-      }
-    },
-    "Tracking is still in progress. Leaving now will stop and discard this activity." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tracking is still in progress. Leaving now will stop and discard this activity."
           }
         }
       }
