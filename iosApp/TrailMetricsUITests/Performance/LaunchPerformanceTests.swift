@@ -7,8 +7,9 @@ import XCTest
 
 // Measures the app's cold start for docs/performance/ (metric `cold_start_first_frame_ms`): XCTest's launch
 // metric, from the launch to the app's first frame, and the app's own startup intervals (`StartupSignposts`).
-// Like `LaunchUITests` it launches the real app with no scenario. It asserts no timing and has no Xcode
-// baseline, so a slow run never fails it: the numbers are read from the result bundle and recorded by hand
+// Like `LaunchUITests` it launches the real app with no scenario, with the no-scenario flag (which only the
+// Debug-UITest build reads: there it removes a scenario choice a test left behind). It asserts no timing and has
+// no Xcode baseline, so a slow run never fails it: the numbers are read from the result bundle and recorded by hand
 // (docs/performance/ says how). It runs on request only: scripts/ios-ui-tests.sh, which the gate and the
 // full run on main use, skips it (tm-testing D5). Without an iteration count it uses XCTest's default; a
 // measurement for the doc sets more through the runner's environment: `TEST_RUNNER_TM_LAUNCH_ITERATIONS=<n>`
@@ -41,7 +42,9 @@ final class LaunchPerformanceTests: XCTestCase {
         }
 
         measure(metrics: [XCTApplicationLaunchMetric()] + signpostMetrics, options: options) {
-            XCUIApplication().launch()
+            let app = XCUIApplication()
+            app.launchArguments += XCUIApplication.noScenarioArguments
+            app.launch()
         }
     }
 }

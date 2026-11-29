@@ -296,7 +296,12 @@ fakes into the production XCFramework and guarded the Swift call site with `#if 
   live) and `UserProfileRepository`, scripted by an enum `UiTestScenario`. No database, HTTP
   client, `CLLocationManager` or user defaults is touched (Koin singles are lazy and nothing
   resolves the replaced ones; **verified** for an overridden single and the Room database, S0
-  spike; S1's tests keep proving it for the real seam). Swift sees exactly three declarations:
+  spike; S1's tests keep proving it for the real seam). Two later exceptions (owner decision of
+  2026-11-27, the killed-app tests of D5): the Room-store scenarios (`PausedSessionInRoomStore`,
+  `RoomStoredSession`, `ClearedRoomSessionStore`, `PlannedRouteInRoomStore`, `RoomStoredRoutePlan`)
+  use the production Room database on purpose, and a launch with `-uiTestScenarioPersists YES`
+  writes its scenario choice to the app's user defaults (`UITestScenarioArgument`), removed by a
+  later launch with a scenario and no flag, or with `-uiTestNoScenario YES`. Swift sees exactly three declarations:
   `doInitKoinIosForUiTest(scenario:)`, `UiTestScenario` and the controls class (F13). No
   `suspend` function and no `Flow` is exposed to Swift; everything else is `internal`.
 - Scripting per scenario lives in the enum: start location, a fixed closed route around it

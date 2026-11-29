@@ -13,11 +13,14 @@ import SharedKit
 /// The `-uiTestScenario <name>` launch argument a UI test passes to start the app on the
 /// in-memory fakes of one `UiTestScenario`, and the choice a launch with
 /// `-uiTestScenarioPersists YES` keeps for the launches without arguments that follow it (the
-/// process the system starts for the Live Activity's Stop, a relaunch).
+/// process the system starts for the Live Activity's Stop, a relaunch). A launch with
+/// `-uiTestNoScenario YES` and no scenario removes that choice and runs the normal composition root: a test
+/// that must run the real app passes it, so a choice left by a tear-down that never ran cannot reach it.
 enum UITestScenarioArgument {
     /// `-<key> <value>` launch arguments land in UserDefaults' argument domain, which no launch writes.
     private static let argumentKey = "uiTestScenario"
     private static let persistsKey = "uiTestScenarioPersists"
+    private static let noScenarioKey = "uiTestNoScenario"
     /// The app's own UserDefaults domain, which outlives the process; only this file writes the key.
     private static let persistedKey = "uiTestPersistedScenario"
 
@@ -25,10 +28,15 @@ enum UITestScenarioArgument {
     /// scenario an earlier launch persisted, or nil when there is none (the normal composition root
     /// then runs). A launch with the argument persists its `scenarioForLaterLaunches` when it also has
     /// the persist flag, and removes a persisted choice otherwise. An unknown name is a mistake in
-    /// the test, so it stops the app instead of silently running the real one.
+    /// the test, so it stops the app instead of silently running the real one. Without the argument but with
+    /// the no-scenario flag, the persisted choice is removed and nil is returned.
     static func scenario() -> UiTestScenario? {
         let defaults = UserDefaults.standard
         guard let name = defaults.string(forKey: argumentKey) else {
+            if defaults.bool(forKey: noScenarioKey) {
+                defaults.removeObject(forKey: persistedKey)
+                return nil
+            }
             guard let persisted = defaults.string(forKey: persistedKey) else { return nil }
             return named(persisted)
         }
