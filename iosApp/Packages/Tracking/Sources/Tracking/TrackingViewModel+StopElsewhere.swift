@@ -27,12 +27,4 @@ extension TrackingViewModel {
         guard !isDiscarding else { return }
         markLeaving()
     }
-
-    /// The old Stop path's Darwin notification (a leftover until ios-stop-darwin-notification-removal; the app
-    /// target's StopTrackingIntent now does the stop) behaves like the in-app Stop.
-    func handleStopNotification() {
-        guard canStop else { return }
-        onDiscardClicked()
-        markLeaving()
-    }
 }

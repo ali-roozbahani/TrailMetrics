@@ -25,6 +25,20 @@ extension XCUIApplication {
         return app
     }
 
+    /// Launches the real app (the normal composition root, no fakes). The no-scenario flag makes the launch remove a
+    /// scenario choice an earlier test persisted and whose tear-down never ran, which would otherwise make this launch
+    /// run that scenario. A Release build has no UI-test seam and ignores the flag.
+    @MainActor
+    static func launchedWithoutScenario() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += noScenarioArguments
+        app.launch()
+        return app
+    }
+
+    /// The launch arguments of `launchedWithoutScenario()`, for a test that launches the app itself.
+    static let noScenarioArguments = ["-uiTestNoScenario", "YES"]
+
     /// The tear-down of a test on a production (Room) store: a launch of scenario
     /// ClearedRoomSessionStore without the persist flag removes the persisted scenario choice and
     /// clears the session store and the route-draft store; it waits until the probe reports both clears done,

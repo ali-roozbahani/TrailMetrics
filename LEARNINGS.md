@@ -669,10 +669,12 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    Stop did nothing for a terminated app. With the same type (name, title,
    description) also compiled into the app target, the system runs the app's
    copy in the app's process: the running one, or one it launches for the
-   intent. `iosApp/TrailMetrics/StopTrackingIntent.swift` calls
+   intent. `iosApp/TrailMetrics/StopTrackingIntent.swift` calls the Tracking
+   package's `stopFromLiveActivity`, which calls
    `TrackingSessionManager.discardLiveOrStored()` (restoring the stored session
    first when the process was just launched; Stop discards, as the in-app Stop
-   does) and ends the Live Activities. Because the intent now runs in the app's
+   does) and ends the Live Activities; after a failed discard it keeps them only
+   while this process still records the session. Because the intent now runs in the app's
    own process, a shown tracking screen is not told by its own button: it
    leaves when its session goes from Tracking or Paused straight to Idle
    (`TrackingViewModel.leaveAfterDiscardElsewhere`). The intent can also
@@ -680,10 +682,10 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    2026-11-28: an Idle Tracking screen was left after a Stop): an offer is
    neither published nor taken while the manager holds no session, and a
    screen opened for an offer leaves when the first state it sees is Idle
-   (`opensRestoredSession`). The
-   widget's copy and the Darwin notification observer stay until the queue
-   entry `ios-stop-darwin-notification-removal`, after the owner's device
-   check.
+   (`opensRestoredSession`). After the
+   owner's device check of 2026-11-29 the Darwin notification and its observer
+   are removed; the widget's copy stays, with an empty `perform()`, only so
+   its `Button(intent:)` compiles.
 
 3. **A full-system hang on Stop was very likely the point-1 update burst,
    not a same-turn `end()` hazard.** Calling `Activity.end()` directly from
@@ -976,7 +978,8 @@ entry) still downloads once, and a new SDK level in a test's `@Config` is downlo
 ## Kotlin/Native read a restored Paused session as Idle (2026-11-27)
 
 In `TrackingSessionManager.restore()` (Kotlin 2.4.10), changing the Finished branch of the `when` that maps the stored
-state made the iOS target take a restored Paused session for Idle. This is the smallest shape that fails; it was not cut
+state made the iOS target take a restored Paused session for Idle. That `when` is now the private function
+`restoredState` in `TrackingSessionManager.kt`, which `restore()` calls; its comment carries the same warning. This is the smallest shape that fails; it was not cut
 down to a standalone file:
 
 ```kotlin

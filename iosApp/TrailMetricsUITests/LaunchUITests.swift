@@ -6,7 +6,8 @@
 import XCTest
 
 // Launches the real app with no fakes: it passes no -uiTestScenario argument, so the app runs the
-// normal composition root (doInitKoinIos). It passes with or without a Maps key: with an empty
+// normal composition root (doInitKoinIos); the no-scenario flag removes a scenario choice an earlier test may
+// have left (`launchedWithoutScenario()`). It passes with or without a Maps key: with an empty
 // key the Route tab shows a message instead of the map (RouteMapConfiguration.isMapAvailable),
 // and the tab bar is there either way. The test asks for no location, network or map content;
 // the tab bar is checked by existence only, so a system location alert on top of it does not make
@@ -19,13 +20,28 @@ final class LaunchUITests: XCTestCase {
 
     @MainActor
     func test_launch_showsRouteAndHistoryTabs() {
-        let app = XCUIApplication()
-        app.launch()
+        let app = XCUIApplication.launchedWithoutScenario()
 
         let routeTab = app.tabBars.buttons["Route"]
         let historyTab = app.tabBars.buttons["History"]
 
         XCTAssertTrue(routeTab.waitForExistence(timeout: 10), "Route tab button not found after launch")
         XCTAssertTrue(historyTab.waitForExistence(timeout: 10), "History tab button not found after launch")
+    }
+
+    /// A scenario choice a test left behind (its tear-down did not run) does not reach a launch without a scenario.
+    /// The choice is given here as a launch argument: the app reads its key from UserDefaults, whose argument
+    /// domain answers like the app's own (`UITestScenarioArgument`), so one launch stands for "persisted earlier".
+    @MainActor
+    func test_launchWithoutScenario_runsTheRealApp_evenWithAScenarioChoiceLeftBehind() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTestPersistedScenario", "FailedDelete"] + XCUIApplication.noScenarioArguments
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.buttons["Route"].waitForExistence(timeout: 10), "Route tab button not found")
+        XCTAssertFalse(
+            app.staticTexts["uitest.probe"].exists,
+            "The launch ran the scenario left behind, not the real app"
+        )
     }
 }
