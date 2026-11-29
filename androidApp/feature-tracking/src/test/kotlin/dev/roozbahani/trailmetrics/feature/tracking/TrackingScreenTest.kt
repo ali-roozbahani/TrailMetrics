@@ -694,15 +694,21 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `confirming Discard deletes the finished session and offers Start on the same screen`() {
+    fun `confirming Discard deletes the finished session and navigates back once`() {
         showReachedDestination().clickDiscard().waitForIdle().confirmDiscard().waitForIdle()
 
         robot.assertDiscardDialogNotShown()
-            .assertCompletedCardNotShown()
-            .assertIdleControls()
         assertEquals(TrackingState.Idle, trackingState())
         assertNull(fixture.store.stored)
         assertEquals(emptyList(), fixture.activityHistoryRepository.savedActivities)
+        assertEquals(1, navigateBackCalls)
+    }
+
+    @Test
+    fun `cancelling Discard does not navigate back`() {
+        showReachedDestination().clickDiscard().waitForIdle()
+
+        robot.dismissDiscard().waitForIdle().assertCompletedCard()
         assertEquals(0, navigateBackCalls)
     }
 
