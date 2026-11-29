@@ -430,12 +430,16 @@ run, and the jobs it hit are counted below.
   `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity`,
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
-- Count: 1
+- Count: 2
 - Status: open
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261129-130826-ios`)
+  - 2026-11-29, local gate on commit 872f6fde (#426; failed 14:56:21Z, the next gate run on the same commit passed at 15:18:46Z),
+    re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261129-151846-ios`). Between the two gate runs the test alone
+    passed 3 times on the same commit (`scripts/ios-ui-tests.sh --tests`).
 - Notes: the wait is the 10 s absence of the Live Activity's Stop button in the Notification Center, after the positive signal
-  that the Notification Center was open (that assertion passed). The commit's diff did not touch the Live Activity or its tests.
+  that the Notification Center was open (that assertion passed). The first commit's diff did not touch the Live Activity or its
+  tests; the second (#426) removed the Darwin-notification Stop path, and on it the test passed 4 of 5 runs.
   The other test of the class (Stop with the app terminated) passed in the same run. Not shown: whether the activity ended late
   or the Notification Center kept a stale snapshot of it.
