@@ -3,7 +3,7 @@
 //  TrackingTests
 //
 //  Discard of a Finished session: offered for Finished only (`domain`'s `canDiscard`), it deletes the session
-//  without saving it, and the screen stays, Idle with Start offered.
+//  without saving it and tells the View to leave (it returns true; the View calls `dismiss()`, as after Stop).
 //
 
 import SharedKit
@@ -50,14 +50,14 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         XCTAssertTrue(viewModel.canFinish, "finished")
     }
 
-    func test_onDiscardFinishedClicked_leavesIdleClearsTheStoredSessionAndOffersStart() async {
+    func test_onDiscardFinishedClicked_clearsTheStoredSessionAndTellsTheViewToLeave() async {
         let store = FakeTrackingSessionStore()
         let subject = await makeSessionFinishedByTheManager(sessionStore: store)
         let viewModel = subject.viewModel
         XCTAssertNotNil(store.storedSession)
-        XCTAssertFalse(viewModel.canStart)
 
-        viewModel.onDiscardFinishedClicked()
+        let leaves = viewModel.onDiscardFinishedClicked()
+        XCTAssertTrue(leaves, "The View leaves for the previous screen")
         XCTAssertTrue(viewModel.trackingState is TrackingStateFinished, "The discard has not run yet")
         XCTAssertFalse(viewModel.canFinish, "No Finish while the discard runs")
         await waitUntil { viewModel.trackingState is TrackingStateIdle }
@@ -65,13 +65,12 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         XCTAssertEqual(store.clearCount, 1)
         XCTAssertNil(store.storedSession)
         XCTAssertTrue(subject.activityHistoryRepository.savedActivities.isEmpty)
-        XCTAssertFalse(viewModel.isDiscarding, "The screen stays")
-        XCTAssertTrue(viewModel.canStart)
         XCTAssertFalse(viewModel.canFinish)
         XCTAssertFalse(viewModel.canDiscardFinished)
+        XCTAssertTrue(viewModel.canStart, "The shared manager is Idle: the next screen can start a session")
     }
 
-    func test_onDiscardFinishedClicked_forARestoredFinishedSession_leavesIdleAndANewSessionStarts() async {
+    func test_onDiscardFinishedClicked_forARestoredFinishedSession_clearsItAndANewSessionStarts() async {
         let finished = TrackingStateFinished(metrics: TrackingFixtures.metrics(path: TrackingFixtures.movingPath))
         let store = FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(finished))
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates, sessionStore: store)
@@ -83,10 +82,11 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         }
         await waitUntil { viewModel.canDiscardFinished }
 
-        viewModel.onDiscardFinishedClicked()
-        await waitUntil { viewModel.canStart }
+        XCTAssertTrue(viewModel.onDiscardFinishedClicked())
+        await waitUntil { viewModel.trackingState is TrackingStateIdle }
         XCTAssertNil(store.storedSession)
 
+        // The screen leaves, but the shared manager is Idle: a Start begins a new session.
         viewModel.onStartClicked()
         await waitUntil { viewModel.trackingState is TrackingStateTracking }
         XCTAssertTrue(viewModel.canPause)
@@ -97,10 +97,10 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         let subject = await makeSessionFinishedByTheManager(sessionStore: store)
         let viewModel = subject.viewModel
 
-        viewModel.onDiscardFinishedClicked()
+        XCTAssertTrue(viewModel.onDiscardFinishedClicked())
         XCTAssertFalse(viewModel.canDiscardFinished, "Not offered again while the discard runs")
-        viewModel.onDiscardFinishedClicked()
-        await waitUntil { viewModel.canStart }
+        XCTAssertFalse(viewModel.onDiscardFinishedClicked(), "A second confirmation neither discards nor leaves")
+        await waitUntil { viewModel.trackingState is TrackingStateIdle }
 
         XCTAssertEqual(store.clearCount, 1)
     }
@@ -112,7 +112,7 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         viewModel.onStartClicked()
         await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
 
-        viewModel.onDiscardFinishedClicked()
+        XCTAssertFalse(viewModel.onDiscardFinishedClicked(), "Nothing to discard: the View stays")
 
         XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
         XCTAssertEqual(store.clearCount, 0)
@@ -127,7 +127,7 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         var onSavedCallCount = 0
         viewModel.onFinishClicked(snapshotFilePath: nil) { onSavedCallCount += 1 }
         XCTAssertFalse(viewModel.canDiscardFinished, "Not offered while the save runs")
-        viewModel.onDiscardFinishedClicked()
+        XCTAssertFalse(viewModel.onDiscardFinishedClicked(), "A Finish saves it: the View does not leave by Discard")
         await waitUntil { onSavedCallCount > 0 }
 
         XCTAssertEqual(subject.activityHistoryRepository.savedActivities.count, 1)

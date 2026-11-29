@@ -7,7 +7,8 @@ import XCTest
 
 // Scenario FinishTwice (docs/epics/ios-ui-tests.md): the location updates walk the planned loop to its end once
 // Start is tapped, so the finish card is shown. Its Discard asks first: Cancel keeps the finished session, and
-// confirming leaves the screen Idle with Start offered and nothing saved.
+// confirming deletes the recording and goes back to the Route screen, as Stop does (owner decision of
+// 2026-11-28), with nothing saved.
 final class FinishedSessionDiscardUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -15,7 +16,7 @@ final class FinishedSessionDiscardUITests: XCTestCase {
     }
 
     @MainActor
-    func test_discardOnTheFinishCard_asksFirstThenLeavesIdleWithoutSaving() throws {
+    func test_discardOnTheFinishCard_asksFirstThenGoesBackToTheRouteScreenWithoutSaving() throws {
         let app = XCUIApplication.launched(scenario: "FinishTwice")
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
@@ -50,9 +51,10 @@ final class FinishedSessionDiscardUITests: XCTestCase {
         XCTAssertTrue(confirmation.waitForExistence(timeout: 10), "Discard did not ask for a confirmation again")
         confirmation.buttons["Discard"].tap()
 
-        // Positive signal: Start is offered again; then the finish card is gone and nothing was saved.
-        XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start not offered after the discard")
+        // Positive signal: the Route screen is back (its Start Tracking); then no tracking screen and nothing saved.
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The Route screen was not shown after the discard")
         XCTAssertFalse(finishButton.exists, "The finish card is still shown after the discard")
+        XCTAssertFalse(startButton.exists, "The tracking screen stayed after the discard")
         XCTAssertEqual(try UITestProbe(app: app).refreshedCounters().saves, 0, "The discarded session was saved")
     }
 }

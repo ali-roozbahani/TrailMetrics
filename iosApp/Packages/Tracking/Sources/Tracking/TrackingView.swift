@@ -62,6 +62,7 @@ public struct TrackingView: View {
                         MetricsDisplay(
                             metrics: metrics,
                             elapsedMillis: { viewModel.displayedElapsedMillis },
+                            speed: viewModel.shownSpeed,
                             calories: viewModel.calories
                         )
                     }
@@ -103,7 +104,10 @@ public struct TrackingView: View {
         }
         .alert(Text("Discard this recording?", bundle: .module), isPresented: $showDiscardConfirmation) {
             Button(role: .destructive) {
-                viewModel.onDiscardFinishedClicked()
+                // The recording is deleted and the screen leaves, as after Stop.
+                if viewModel.onDiscardFinishedClicked() {
+                    dismiss()
+                }
             } label: {
                 Text("Discard", bundle: .module)
             }

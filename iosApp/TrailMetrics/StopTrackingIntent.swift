@@ -10,7 +10,7 @@ import Tracking
 /// The Live Activity's Stop button, as the system runs it. The widget extension has a type of the same name
 /// (`iosApp/TrackingWidget/StopTrackingIntent.swift`) so its `Button(intent:)` compiles; with this copy in the
 /// app target the system performs the intent in the app's process: the running one, or one it launches for
-/// the intent when the app was terminated (board record `ios-stop-intent-runs-in-the-app-process`). Keep the
+/// the intent when the app was terminated (#416). Keep the
 /// name, `title` and `description` the same as the widget's.
 ///
 /// The manager: a process the system launches for the intent still starts through `TrailMetricsApp`, whose `init`
