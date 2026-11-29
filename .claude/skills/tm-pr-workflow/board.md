@@ -26,12 +26,13 @@ step of the gate and of CI's `tooling` job.
    - **A `BOARD.md` record, in the same PR**, only for: an owner decision or design the owner
      opened; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
      at count 3 ("Flake log"; a runner-not-acquired failure never is).
-   - This rule does not turn existing records into entries; they stay records until resolved. An `[important]` reviewer finding not fixed in the PR is deferred as
+     An `[important]` reviewer finding not fixed in the PR is deferred as
      `queued <slug>` (a queue entry and a PR of its own, the push hook checks that the entry exists)
      or, when it is one of the items above, as `board record <slug>`.
      Each record states that one-line reason in its Problem; a record whose only reason is
      that the agent could do it breaks this rule. The human decides when it is done, not
      whether it is recorded.
+   - This rule does not turn existing records into entries; they stay records until resolved.
    Each item is listed under "Follow-ups (out of scope, not changed)" or "Drift found (not
    fixed)" with its PR, queue entry or record ("PR description"). Every new record gets an
    `Order` and, only if it truly can't start before another record is done, an `After`.
