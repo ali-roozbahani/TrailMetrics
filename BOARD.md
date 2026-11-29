@@ -192,6 +192,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides whether the three hops are removed and the two skill sentences corrected (after a test of the location-issues hop and a device run), or kept as a defensive measure with the sentences reworded.
 - Refs: `iosApp/Packages/History/Sources/History/HistoryViewModel.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift`; `.claude/skills/tm-ios/SKILL.md` ("SKIE interop"); `.claude/skills/tm-kmp-shared/SKILL.md` ("SKIE and Swift-facing API design").
 
+### android-process-death-ui-test-host-driven
+- Type: task
+- Area: androidApp/app, scripts
+- Order: 85
+- Source: queue entry route-plan-relaunch-ui-tests, 2026-11-29
+- Problem: The plan `docs/epics/route-plan-kept-through-tracking.md` (Test plan, UI Android) asks for an instrumented test that kills the app after Start Tracking and shows the Route screen's plan after the relaunch. An `androidTest` runs in the app's own process (`AndroidJUnitRunner`, no separate test process), so killing the app ends the test run: a probe with `am kill` and `am force-stop` ended "Instrumentation run failed due to Process crashed", and no line after the kill ran. `android-instrumented-rules.md` already says a scenario with a process boundary belongs to a host-driven design of its own, and no retries or Orchestrator are allowed. Seeding the plan is possible through the public `RouteDraftStore` and `UserProfileRepository` bindings; the kill is the blocker. Until then the behavior is covered by `RouteViewModelDraftTest` ("Start Tracking keeps the stored plan") and the `RouteDraftStoreImpl` Room tests, and on iOS by the terminate-and-relaunch UI test. Reason for a record: a test design for the owner (a host-driven runner, adb from the gate's Android UI step, or a separate test process in the build).
+- Done when: The owner has chosen the design, and a process-death test of the Route plan runs in the local gate's Android UI run and fails when the plan is cleared at Start Tracking; or the owner declines it with a reason.
+- Refs: `docs/epics/route-plan-kept-through-tracking.md` ("Test plan"); `.claude/skills/tm-testing/android-instrumented-rules.md`; `androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/ExternalStopIntentLeavesSessionTest.kt`; `android-ui-test-launch-seam`.
+
 ### android-ui-test-launch-seam
 - Type: task
 - Area: androidApp
