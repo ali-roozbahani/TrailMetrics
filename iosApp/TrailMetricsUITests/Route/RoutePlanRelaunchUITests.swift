@@ -5,7 +5,7 @@
 
 import XCTest
 
-// The route plan outlives Start Tracking and the process (docs/epics/route-plan-kept-through-tracking.md).
+// The route plan outlives Start Tracking and the process (the plan merged in #417, #422).
 // Scenario PlannedRouteInRoomStore, launched with the persist flag: its route-draft store is the production Room
 // one, cleared at launch, and every launch without arguments after it runs RoomStoredRoutePlan, the same fakes on
 // the Room store as the first launch left it. This is the second exception of D5 (`xcuitest-rules.md`): the test

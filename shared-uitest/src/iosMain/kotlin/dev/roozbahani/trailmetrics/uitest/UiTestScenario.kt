@@ -16,7 +16,6 @@ enum class UiTestScenario(
     internal val heldCall: UiTestHeldCall?,
     internal val failsDelete: Boolean,
     internal val walksRoute: Boolean,
-    internal val firstDirectionsHasNoConnection: Boolean = false,
     internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty,
     internal val productionRouteDraftStore: UiTestProductionRouteDraftStore? = null
 ) {
@@ -74,8 +73,7 @@ enum class UiTestScenario(
         seedsHistory = false,
         heldCall = null,
         failsDelete = false,
-        walksRoute = false,
-        firstDirectionsHasNoConnection = true
+        walksRoute = false
     ),
 
     /** Empty history, nothing held. Every save of the in-progress session throws, as a store that cannot write. */
@@ -169,12 +167,19 @@ enum class UiTestScenario(
         productionRouteDraftStore = UiTestProductionRouteDraftStore.AsStored
     );
 
-    /** How many production stores this scenario clears or seeds at launch (see [UiTestControls.isSessionStorePrepared]). */
+    /**
+     * How many production stores this scenario clears or seeds at launch (see
+     * [UiTestControls.isSessionStorePrepared]).
+     */
     internal val preparedStoreCount: Int
         get() = when (sessionStore.production) {
             UiTestProductionSessionStore.ReplacedByPausedSession, UiTestProductionSessionStore.Cleared -> 1
             UiTestProductionSessionStore.AsStored, null -> 0
         } + if (productionRouteDraftStore == UiTestProductionRouteDraftStore.Cleared) 1 else 0
+
+    /** True for [NoConnectionThenRoute] only: its first `getClosedRoute` fails with [RouteError.NoConnection]. */
+    internal val firstDirectionsHasNoConnection: Boolean
+        get() = this == NoConnectionThenRoute
 
     /** How this scenario uses the production (Room) session store; null when it uses the in-memory fake. */
     internal val productionSessionStore: UiTestProductionSessionStore?
