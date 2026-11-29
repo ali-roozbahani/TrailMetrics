@@ -15,7 +15,7 @@ struct StopTrackingIntent: LiveActivityIntent {
     // Exists only so the widget's `Button(intent:)` compiles (the extension does not link the app's
     // sources). The app target has a copy of this type with the same name, title and description
     // (`iosApp/TrailMetrics/StopTrackingIntent.swift`), so the system runs that copy, in the app's process,
-    // also when the app was terminated (board record `ios-stop-intent-runs-in-the-app-process`); this
+    // also when the app was terminated (#416); this
     // `perform()` is not the one that runs. The Darwin notification below, and the observer of it in
     // TrackingLiveActivityController, are left as they were.
     // swiftlint:disable:next async_without_await - `AppIntent.perform()` is `async throws`
