@@ -57,7 +57,7 @@ class UiTestEntryTest {
             assertIs<UiTestTrackingServiceLauncher>(koin.get<TrackingServiceLauncher>(), "$scenario: launcher")
             assertIs<UiTestDirectionsRepository>(koin.get<DirectionsRepository>(), "$scenario: directions binding")
             assertSessionStoreBinding(scenario, koin.get<TrackingSessionStore>())
-            assertIs<UiTestRouteDraftStore>(koin.get<RouteDraftStore>(), "$scenario: route draft store")
+            assertRouteDraftStoreBinding(scenario, koin.get<RouteDraftStore>())
             stopKoin()
         }
     }
@@ -67,8 +67,8 @@ class UiTestEntryTest {
     fun `only a production-store scenario creates the database and none creates location or HTTP or defaults`() {
         UiTestScenario.entries.forEach { scenario ->
             // A scenario on the production session store creates the database, and only that.
-            val neverCreated =
-                if (scenario.productionSessionStore == null) NEVER_CREATED_TYPES else NEVER_CREATED_TYPES - DATABASE
+            val usesDatabase = scenario.productionSessionStore != null || scenario.productionRouteDraftStore != null
+            val neverCreated = if (usesDatabase) NEVER_CREATED_TYPES - DATABASE else NEVER_CREATED_TYPES
             doInitKoinIosForUiTest(scenario)
             resolveEverythingTheAppReaches()
 
@@ -130,10 +130,13 @@ class UiTestEntryTest {
     }
 
     @Test
-    fun `the scenario a later launch runs is RoomStoredSession after PausedSessionInRoomStore and itself otherwise`() {
+    fun `the scenario a later launch runs is the as-stored one after a seeding or clearing one and itself otherwise`() {
         UiTestScenario.entries.forEach { scenario ->
-            val expected =
-                if (scenario == UiTestScenario.PausedSessionInRoomStore) UiTestScenario.RoomStoredSession else scenario
+            val expected = when (scenario) {
+                UiTestScenario.PausedSessionInRoomStore -> UiTestScenario.RoomStoredSession
+                UiTestScenario.PlannedRouteInRoomStore -> UiTestScenario.RoomStoredRoutePlan
+                else -> scenario
+            }
             assertEquals(expected, scenario.scenarioForLaterLaunches, "$scenario")
         }
     }
@@ -146,6 +149,17 @@ class UiTestEntryTest {
                 assertEquals(PRODUCTION_SESSION_STORE, store::class.qualifiedName, "$scenario: session store")
             UiTestProductionSessionStore.ReplacedByPausedSession, UiTestProductionSessionStore.Cleared ->
                 assertIs<UiTestPreparedSessionStore>(store, "$scenario: session store")
+        }
+    }
+
+    /** The in-memory fake, the production store as it is, or the production store cleared at launch. */
+    private fun assertRouteDraftStoreBinding(scenario: UiTestScenario, store: RouteDraftStore) {
+        when (scenario.productionRouteDraftStore) {
+            null -> assertIs<UiTestRouteDraftStore>(store, "$scenario: route draft store")
+            UiTestProductionRouteDraftStore.AsStored ->
+                assertEquals(PRODUCTION_ROUTE_DRAFT_STORE, store::class.qualifiedName, "$scenario: route draft store")
+            UiTestProductionRouteDraftStore.Cleared ->
+                assertIs<UiTestPreparedRouteDraftStore>(store, "$scenario: route draft store")
         }
     }
 
@@ -193,6 +207,8 @@ class UiTestEntryTest {
         const val DATABASE = "dev.roozbahani.trailmetrics.data.local.database.TrailMetricsDatabase"
         const val PRODUCTION_SESSION_STORE =
             "dev.roozbahani.trailmetrics.data.local.repository.TrackingSessionStoreImpl"
+        const val PRODUCTION_ROUTE_DRAFT_STORE =
+            "dev.roozbahani.trailmetrics.data.local.repository.RouteDraftStoreImpl"
 
         val NEVER_CREATED_TYPES = listOf(
             DATABASE,

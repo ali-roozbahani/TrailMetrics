@@ -36,7 +36,7 @@ class UiTestPreparedSessionStoreTest {
     @Test
     fun `without a seed what is stored is cleared before the first call and not again`() = runTest {
         val production = InMemorySessionStore(stored = earlierSession)
-        val controls = UiTestControls(UiTestScenario.ClearedRoomSessionStore)
+        val controls = UiTestControls(UiTestScenario.PausedSessionInRoomStore) // one store to prepare
         val store = UiTestPreparedSessionStore(production, seed = null, controls = controls)
 
         store.save(UiTestFixtures.pausedSession)
@@ -50,7 +50,7 @@ class UiTestPreparedSessionStoreTest {
     @Test
     fun `a failing preparation is thrown and tried again by the next call`() = runTest {
         val production = InMemorySessionStore(stored = earlierSession, failsNextClear = true)
-        val controls = UiTestControls(UiTestScenario.ClearedRoomSessionStore)
+        val controls = UiTestControls(UiTestScenario.PausedSessionInRoomStore) // one store to prepare
         val store = UiTestPreparedSessionStore(production, seed = null, controls = controls)
 
         assertFailsWith<IllegalStateException> { store.load() }

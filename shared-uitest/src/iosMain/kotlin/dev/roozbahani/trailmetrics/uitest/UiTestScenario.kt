@@ -16,8 +16,8 @@ enum class UiTestScenario(
     internal val heldCall: UiTestHeldCall?,
     internal val failsDelete: Boolean,
     internal val walksRoute: Boolean,
-    internal val firstDirectionsHasNoConnection: Boolean = false,
-    internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty
+    internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty,
+    internal val productionRouteDraftStore: UiTestProductionRouteDraftStore? = null
 ) {
     /** One seeded activity; every `deleteActivity` throws. Nothing is held. */
     FailedDelete(seedsHistory = true, heldCall = null, failsDelete = true, walksRoute = false),
@@ -73,8 +73,7 @@ enum class UiTestScenario(
         seedsHistory = false,
         heldCall = null,
         failsDelete = false,
-        walksRoute = false,
-        firstDirectionsHasNoConnection = true
+        walksRoute = false
     ),
 
     /** Empty history, nothing held. Every save of the in-progress session throws, as a store that cannot write. */
@@ -128,16 +127,59 @@ enum class UiTestScenario(
     ),
 
     /**
-     * Empty history, nothing held. The session store is the production (Room) one, cleared at launch
-     * ([UiTestControls.isSessionStorePrepared] once done): the clean-up after a test that left a session in it.
+     * Empty history, nothing held. The session store and the route-draft store are the production (Room) ones,
+     * cleared at launch ([UiTestControls.isSessionStorePrepared] once both are done): the clean-up after a test
+     * that left a session or a route plan in them.
      */
     ClearedRoomSessionStore(
         seedsHistory = false,
         heldCall = null,
         failsDelete = false,
         walksRoute = false,
-        sessionStore = UiTestSessionStore.ProductionCleared
+        sessionStore = UiTestSessionStore.ProductionCleared,
+        productionRouteDraftStore = UiTestProductionRouteDraftStore.Cleared
+    ),
+
+    /**
+     * Empty history, nothing held. The route-draft store is the production (Room) one, cleared at launch, so the
+     * route plan outlives the process; the session store stays the in-memory fake. A launch with the persist flag
+     * hands [RoomStoredRoutePlan] to the launches without arguments that follow (see [scenarioForLaterLaunches]),
+     * so they read the plan this one leaves instead of clearing it again.
+     */
+    PlannedRouteInRoomStore(
+        seedsHistory = false,
+        heldCall = null,
+        failsDelete = false,
+        walksRoute = false,
+        productionRouteDraftStore = UiTestProductionRouteDraftStore.Cleared
+    ),
+
+    /**
+     * Empty history, nothing held. The route-draft store is the production (Room) one, read as an earlier process
+     * left it: what a launch without arguments runs after [PlannedRouteInRoomStore] was launched with the persist
+     * flag (the relaunch).
+     */
+    RoomStoredRoutePlan(
+        seedsHistory = false,
+        heldCall = null,
+        failsDelete = false,
+        walksRoute = false,
+        productionRouteDraftStore = UiTestProductionRouteDraftStore.AsStored
     );
+
+    /**
+     * How many production stores this scenario clears or seeds at launch (see
+     * [UiTestControls.isSessionStorePrepared]).
+     */
+    internal val preparedStoreCount: Int
+        get() = when (sessionStore.production) {
+            UiTestProductionSessionStore.ReplacedByPausedSession, UiTestProductionSessionStore.Cleared -> 1
+            UiTestProductionSessionStore.AsStored, null -> 0
+        } + if (productionRouteDraftStore == UiTestProductionRouteDraftStore.Cleared) 1 else 0
+
+    /** True for [NoConnectionThenRoute] only: its first `getClosedRoute` fails with [RouteError.NoConnection]. */
+    internal val firstDirectionsHasNoConnection: Boolean
+        get() = this == NoConnectionThenRoute
 
     /** How this scenario uses the production (Room) session store; null when it uses the in-memory fake. */
     internal val productionSessionStore: UiTestProductionSessionStore?
@@ -145,15 +187,17 @@ enum class UiTestScenario(
 
     /**
      * The scenario that the launches without launch arguments run after this one was launched with the persist
-     * flag (`-uiTestScenarioPersists YES`): [RoomStoredSession] after [PausedSessionInRoomStore], which must not
-     * seed again, this scenario itself otherwise.
+     * flag (`-uiTestScenarioPersists YES`): [RoomStoredSession] after [PausedSessionInRoomStore] and
+     * [RoomStoredRoutePlan] after [PlannedRouteInRoomStore], which must not seed or clear again, this scenario
+     * itself otherwise.
      */
     val scenarioForLaterLaunches: UiTestScenario
         get() = when (this) {
             PausedSessionInRoomStore -> RoomStoredSession
+            PlannedRouteInRoomStore -> RoomStoredRoutePlan
             FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
-            RoomStoredSession, ClearedRoomSessionStore -> this
+            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan -> this
         }
 
     /**
@@ -198,8 +242,9 @@ internal enum class UiTestSessionStore {
 
 /**
  * How a scenario uses the production (Room) session store instead of the in-memory fake, so that a session
- * outlives the process. Only the session store is production; location, directions, history, profile, route
- * draft and the tracking service launcher stay the scenario's fakes.
+ * outlives the process. Only the session store is production here; location, directions, history, profile and the
+ * tracking service launcher stay the scenario's fakes, and so does the route draft unless the scenario names
+ * [UiTestProductionRouteDraftStore].
  */
 internal enum class UiTestProductionSessionStore {
     /** Read and written as it is. */
@@ -207,6 +252,15 @@ internal enum class UiTestProductionSessionStore {
 
     /** Before its first use in a launch, what is stored is replaced by [UiTestFixtures.pausedSession]. */
     ReplacedByPausedSession,
+
+    /** Before its first use in a launch, what is stored is cleared. */
+    Cleared
+}
+
+/** How a scenario uses the production (Room) route-draft store instead of the in-memory fake. */
+internal enum class UiTestProductionRouteDraftStore {
+    /** Read and written as it is. */
+    AsStored,
 
     /** Before its first use in a launch, what is stored is cleared. */
     Cleared
