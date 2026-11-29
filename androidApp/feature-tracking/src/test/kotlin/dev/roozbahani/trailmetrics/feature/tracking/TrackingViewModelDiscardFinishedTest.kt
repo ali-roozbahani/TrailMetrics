@@ -132,10 +132,11 @@ class TrackingViewModelDiscardFinishedTest {
     }
 
     @Test
-    fun `a discarded finished session becomes Idle and its stored copy is cleared`() =
+    fun `a discarded finished session becomes Idle, its stored copy is cleared and Start is offered`() =
         runTest(testScheduler) {
             val viewModel = createViewModel()
             startAndFinishSession(viewModel)
+            assertFalse(viewModel.state.value.canStart)
 
             viewModel.onAction(TrackingAction.DiscardFinished)
             testScheduler.runCurrent()
@@ -146,7 +147,21 @@ class TrackingViewModelDiscardFinishedTest {
             assertEquals(emptyList(), activityHistoryRepository.savedActivities)
             assertFalse(viewModel.state.value.canDiscard)
             assertFalse(viewModel.state.value.canSave)
+            assertTrue(viewModel.state.value.canStart)
         }
+
+    // The screen leaves after a discard, but the shared manager is Idle: the next screen's Start begins a new session.
+    @Test
+    fun `Start after a discard begins a new session`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        startAndFinishSession(viewModel)
+        viewModel.onAction(TrackingAction.DiscardFinished)
+        testScheduler.runCurrent()
+
+        start(viewModel)
+
+        assertIs<TrackingState.Tracking>(store.stored)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
     @Test

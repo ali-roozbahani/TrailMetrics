@@ -67,9 +67,10 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         XCTAssertTrue(subject.activityHistoryRepository.savedActivities.isEmpty)
         XCTAssertFalse(viewModel.canFinish)
         XCTAssertFalse(viewModel.canDiscardFinished)
+        XCTAssertTrue(viewModel.canStart, "The shared manager is Idle: the next screen can start a session")
     }
 
-    func test_onDiscardFinishedClicked_forARestoredFinishedSession_clearsIt() async {
+    func test_onDiscardFinishedClicked_forARestoredFinishedSession_clearsItAndANewSessionStarts() async {
         let finished = TrackingStateFinished(metrics: TrackingFixtures.metrics(path: TrackingFixtures.movingPath))
         let store = FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(finished))
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates, sessionStore: store)
@@ -84,6 +85,11 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         XCTAssertTrue(viewModel.onDiscardFinishedClicked())
         await waitUntil { viewModel.trackingState is TrackingStateIdle }
         XCTAssertNil(store.storedSession)
+
+        // The screen leaves, but the shared manager is Idle: a Start begins a new session.
+        viewModel.onStartClicked()
+        await waitUntil { viewModel.trackingState is TrackingStateTracking }
+        XCTAssertTrue(viewModel.canPause)
     }
 
     func test_onDiscardFinishedClicked_twice_discardsOnce() async {
