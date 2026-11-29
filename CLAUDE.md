@@ -39,8 +39,8 @@ Subagents are part of the loop: `explorer` for open-ended or large searches, `im
 code in its own worktree; the main agent orchestrates and alone integrates, gates, pushes and merges
 (`tm-agent-loop`, "Subagents").
 
-Open epics, tasks and drift that need the owner live in `BOARD.md`; follow-ups the agent can do
-become PRs of the local queue (`tm-agent-loop`). How to add and remove records: `tm-pr-workflow` → "Board".
+Open epics, owner-opened decisions, designs and sweeps, and flakes at count 3 live in `BOARD.md`; a follow-up
+found while a task is done becomes a PR of the local queue, also when it needs the owner (`tm-agent-loop`). How to add and remove records: `tm-pr-workflow` → "Board".
 
 ## Presentation layer: MVI
 

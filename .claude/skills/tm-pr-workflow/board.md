@@ -2,9 +2,10 @@
 
 Moved word for word from `SKILL.md`, "Board". The rules are unchanged; they are still cited as `tm-pr-workflow`, "Board", rule N.
 
-`BOARD.md` at the repo root is the backlog of what the agent does not do on its own: epics,
-and tasks and drift that need the owner. Follow-ups the agent can do are PRs of the local queue
-(`tm-agent-loop`, section 9), not records. A record exists only while its item is open. Its header gives the record format, including `Order` (unique
+`BOARD.md` at the repo root is the backlog of what the agent does not do on its own: epics, owner
+decisions or designs the owner opened, findings of an owner-opened sweep and flakes at count 3 (rule 1).
+A follow-up found while a task is done is a PR of the local queue (`tm-agent-loop`, section 9), not a
+record, also when it needs the owner. A record exists only while its item is open. Its header gives the record format, including `Order` (unique
 integer, ascending = do first, across all sections) and the optional `After` (slugs that must
 be gone from the board first). `scripts/check-board.sh` enforces the format; it is the first
 step of the gate and of CI's `tooling` job.
@@ -17,17 +18,22 @@ step of the gate and of CI's `tooling` job.
 1. **Add.** Everything this PR leaves for later that the sweep ("Docs follow the code you
    changed") does not fix goes somewhere, in every run, whether or not the task came from the
    board. A same-subject item within the bound is fixed, never left. Of the rest:
-   - **The agent can do it** (another subject, over the sweep's bound, a protected path the
-     owner merges): a queue entry and a PR of its own (`tm-agent-loop`, section 9), never a
-     record.
-   - **A `BOARD.md` record, in the same PR**, only for: an item that needs an owner decision
-     or design; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
-     at count 3 ("Flake log"; a runner-not-acquired failure never is). An `[important]` reviewer finding not fixed in the PR is deferred as
+   - **A follow-up found while a task is done never becomes a record.** It is a queue entry at the
+     end of the queue and a PR of its own (`tm-agent-loop`, section 9). The agent decides it itself
+     when it can. When it needs the owner (a product behavior, a cost, a protected path, something
+     that cannot be undone), the entry is added with `--kind owner`, the question goes into the
+     report with one recommended option and its reason, the rest of the queue goes on, and the entry
+     is built after the owner answers (owner agreement of 2026-11-29).
+   - **A `BOARD.md` record, in the same PR**, only for: an owner decision or design the owner
+     opened; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
+     at count 3 ("Flake log"; a runner-not-acquired failure never is).
+     An `[important]` reviewer finding not fixed in the PR is deferred as
      `queued <slug>` (a queue entry and a PR of its own, the push hook checks that the entry exists)
      or, when it is one of the items above, as `board record <slug>`.
      Each record states that one-line reason in its Problem; a record whose only reason is
      that the agent could do it breaks this rule. The human decides when it is done, not
      whether it is recorded.
+   - This rule does not turn existing records into entries; they stay records until resolved.
    Each item is listed under "Follow-ups (out of scope, not changed)" or "Drift found (not
    fixed)" with its PR, queue entry or record ("PR description"). Every new record gets an
    `Order` and, only if it truly can't start before another record is done, an `After`.

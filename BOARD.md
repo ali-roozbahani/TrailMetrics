@@ -1,8 +1,8 @@
 # Board
 
-The backlog of what the agent does not do on its own: open epics, and tasks and drift that need
-an owner decision or design, or come
-from an owner-opened sweep. Follow-ups the agent can do are PRs of the local queue, not records
+The backlog of what the agent does not do on its own: open epics, owner decisions or designs the
+owner opened, findings of an owner-opened sweep and flakes at count 3. A follow-up found while a
+task is done is an entry of the local queue, not a record, also when it needs the owner
 (`tm-pr-workflow`, "Board", rule 1). It is not a plan or a status tracker: if a record exists, the
 item is open. Records are only added,
 deleted, narrowed when partly done, or given a new Order to make room for an insertion. They
