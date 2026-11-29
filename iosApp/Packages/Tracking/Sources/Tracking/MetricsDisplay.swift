@@ -12,6 +12,9 @@ struct MetricsDisplay: View {
     /// second while this panel is on screen, so the time moves between location events and only this panel
     /// re-renders for it.
     let elapsedMillis: () -> Int64
+    /// `domain`'s choice of speed (`TrackingViewModel.shownSpeed`): the last fix's while Tracking, the session's
+    /// average while Paused and Finished.
+    let speed: ShownSpeed?
     let calories: Double?
 
     var body: some View {
@@ -32,8 +35,8 @@ struct MetricsDisplay: View {
             }
             HStack(spacing: 8) {
                 TrackingMetricCell(
-                    label: Text("Speed", bundle: .module),
-                    value: formatSpeed(metersPerSecond: metrics.currentSpeedMetersPerSecond),
+                    label: speedLabel,
+                    value: formatSpeed(metersPerSecond: speed?.metersPerSecond),
                     systemImage: "speedometer"
                 )
                 TrackingMetricCell(
@@ -45,6 +48,13 @@ struct MetricsDisplay: View {
         }
         .padding(8)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var speedLabel: Text {
+        switch speed?.kind {
+        case .average: return Text("Avg. Speed", bundle: .module)
+        case .current, nil: return Text("Speed", bundle: .module)
+        }
     }
 }
 

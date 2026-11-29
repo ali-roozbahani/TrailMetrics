@@ -156,15 +156,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The assets exist for the stores the owner publishes to, and are named in the release plan of `ios-release-readiness`.
 - Refs: `ios-release-readiness`; `figma-design-system`.
 
-### ios-stop-intent-runs-in-the-app-process
-- Type: task
-- Area: iosApp/TrackingWidget, iosApp/TrailMetrics
-- Order: 78
-- Source: PR feature/ios-route-map-incremental-update
-- Problem: Experiment of 2026-11-16 (simulator, iPhone, iOS 26.5, UI test tapping Stop on the lock screen, the intent logging its process): `StopTrackingIntent` as shipped, a type of the widget extension target only, ran `perform()` in the `TrackingWidgetExtension` process (pid 14322, bundle `dev.roozbahani.TrailMetrics.TrackingWidget`), which is why it posts a Darwin notification that only a live app process hears. With the same intent also compiled into the app target it ran in the app process (`TrailMetrics`, pid 14974); and with the app terminated first it ran in a new app process (pid 15728). The Stop button therefore does nothing when the app is not alive today, and a copy of the intent in the app target would let it reach the app, which then holds no `TrackingSessionManager` state until it restores the stored session. Real iPhone, 2026-11-27 (owner): (A) app alive: Stop works, the Live Activity ends, tracking is finished; (B) app killed: Stop does nothing, the Live Activity timer keeps ticking while nothing is recorded, and after the app is opened the Live Activity ends and the screen offers the restored Paused session. Owner decision 2026-11-27: Stop must work when the app was terminated. The intent is also compiled into the app target; `perform()` uses the live tracking manager when there is one, otherwise runs the launch-time restore of the stored session, then stops and saves it as finished and ends the Live Activity (queue entry `ios-stop-intent-killed-app`, which narrows this record to the open question). Open design question: what a Live Activity shows when the app is dead and nothing is recorded (for example a stale date); not decided; the in-app timer that ticks without location events (#406) and the Live Activity's update throttle on a monotonic clock are done. Reason for a record: a design decision for the owner.
-- Done when: The owner has decided what the Live Activity shows when the app is dead and nothing is recorded, and Stop for a terminated app (queue entry `ios-stop-intent-killed-app`) is merged.
-- Refs: `iosApp/TrackingWidget/StopTrackingIntent.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingLiveActivityController.swift` (`registerStopNotificationObserver`).
-
 ### ios-accessibility-manual-pass
 - Type: task
 - Area: iosApp
@@ -173,6 +164,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Part of the epic `ios-release-readiness`. The accessibility pass of PR #325 is checked by `AccessibilityAuditUITests` (element descriptions and hit regions, run in the gate), but not Reduce Motion, the scaled zoom buttons at large text sizes, the widget's grouping on the lock screen or how the screens sound. Reason for a record: an owner decision of 2026-11-16 to track this pass here; it is the owner's manual pass on a device, needed before a release and not before a merge, and the owner decides when it is done.
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
+
+### route-plan-kept-through-tracking
+- Type: task
+- Area: androidApp/feature-route, iosApp/Packages/Route, domain/route
+- Order: 80
+- Source: owner, 2026-11-29
+- Problem: The Route screen's plan (activity type, pins, generated route, start point) is lost when the process dies after Start Tracking: the Live Activity's Stop with the app killed, an OS kill, a relaunch. Owner decision of 2026-11-29: persist it in the database on both platforms, mirror the screen's state, restore it once at launch, clear it on Reset only (a Stop leaves it, and so does Finish); the tracking session store and its offer stay as they are. The plan (`docs/epics/route-plan-kept-through-tracking.md`) found that the plan is already stored (`tbl_route_draft`, #250) and that both `RouteViewModel`s clear it at Start Tracking (the owner's task-60 decision), and proposes keeping it there instead, with no schema change. Reason for a record: a design decision for the owner (the plan's approval).
+- Done when: The owner has approved or changed the plan in `docs/epics/route-plan-kept-through-tracking.md`, and its queue entries are merged.
+- Refs: `docs/epics/route-plan-kept-through-tracking.md`; `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/route/RouteDraftStore.kt`; `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteViewModel.kt` (`startTracking`); `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`.
 
 ### ios-mainactor-run-hop-redundant
 - Type: task

@@ -15,8 +15,17 @@ import org.koin.dsl.module
  * The bindings that replace the production ones in UI-test mode. With these seven overridden,
  * nothing resolves the Room database, the iOS location repository, the HTTP client or the
  * user-defaults storage, so Koin (whose singles are lazy) never creates them.
+ *
+ * The exception is a scenario on the production session store ([UiTestScenario.productionSessionStore]): its
+ * session store is [productionSessionStore], the production (Room) binding that [doInitKoinIosForUiTest]
+ * resolved before this module replaced it, used as it is or wrapped in [UiTestPreparedSessionStore]; such a
+ * scenario creates the Room database, nothing else of the list above.
  */
-internal fun uiTestOverrideModule(scenario: UiTestScenario, controls: UiTestControls): Module = module {
+internal fun uiTestOverrideModule(
+    scenario: UiTestScenario,
+    controls: UiTestControls,
+    productionSessionStore: TrackingSessionStore? = null
+): Module = module {
     single<LocationRepository> {
         UiTestLocationRepository(
             walksRoute = scenario.walksRoute,
@@ -26,16 +35,28 @@ internal fun uiTestOverrideModule(scenario: UiTestScenario, controls: UiTestCont
     }
     single<TrackingServiceLauncher> { UiTestTrackingServiceLauncher() }
     single<TrackingSessionStore> {
-        UiTestTrackingSessionStore(
-            controls,
-            scenario.storedSession(),
-            sessionStore = scenario.sessionStore
-        )
+        sessionStoreOf(scenario, controls, productionSessionStore)
     }
     single<RouteDraftStore> { UiTestRouteDraftStore() }
     single<DirectionsRepository> { UiTestDirectionsRepository(scenario, controls) }
     single<ActivityHistoryRepository> { UiTestActivityHistoryRepository(scenario, controls) }
     single<UserProfileRepository> { UiTestUserProfileRepository() }
+}
+
+private fun sessionStoreOf(
+    scenario: UiTestScenario,
+    controls: UiTestControls,
+    productionSessionStore: TrackingSessionStore?
+): TrackingSessionStore {
+    val production = scenario.productionSessionStore
+        ?: return UiTestTrackingSessionStore(controls, scenario.storedSession(), sessionStore = scenario.sessionStore)
+    val store = checkNotNull(productionSessionStore) { "UI test: $scenario needs the production session store" }
+    return when (production) {
+        UiTestProductionSessionStore.AsStored -> store
+        UiTestProductionSessionStore.ReplacedByPausedSession ->
+            UiTestPreparedSessionStore(store, seed = UiTestFixtures.pausedSession, controls = controls)
+        UiTestProductionSessionStore.Cleared -> UiTestPreparedSessionStore(store, seed = null, controls = controls)
+    }
 }
 
 private fun UiTestScenario.storedSession(): StoredTrackingSession? =

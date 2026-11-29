@@ -21,9 +21,13 @@ decisions D5 to D7 are in `docs/epics/ios-ui-tests.md`.
   `UITestProbe.refreshedCounters()` and `releasedCounters()`.
 - **Determinism (D5).**
   - one `launch` per test, with its scenario; no test depends on another or on simulator state;
-    the one exception is `LaunchPerformanceTests`, which launches several times with no scenario to
+    one exception is `LaunchPerformanceTests`, which launches several times with no scenario to
     measure the launch: it runs on request (`docs/performance/ios-cold-start.md`), never in the gate or
     the full run on `main` (`scripts/ios-ui-tests.sh` skips it; owner decision of 2026-11-26);
+  - the second exception is a test that must terminate the app and launch it again to show what the app does
+    after it was killed (`LiveActivityStopUITests`): it launches its scenario with the persist flag, terminates
+    the app, launches it again without arguments, and launches `ClearedRoomSessionStore` in its tear-down
+    (`xcuitest.md`, "Variant and seam"; owner decision of 2026-11-27);
   - wait with `waitForExistence(timeout: 10)`; no `sleep`, no fixed delay, in tests or fakes;
   - for an absence, wait for a positive signal first (a probe read, a screen change), then
     assert the element does not exist;

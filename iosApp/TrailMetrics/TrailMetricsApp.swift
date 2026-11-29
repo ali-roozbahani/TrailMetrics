@@ -42,6 +42,10 @@ struct TrailMetricsApp: App {
         }
         #endif
 
+        // The Live Activity's Stop (`StopTrackingIntent`) runs in this process, the running one or one the system
+        // launches for it; either way this `init` runs first, so the intent gets this composition root's manager.
+        StopTrackingIntent.trackingSessionManager = KoinHelper().trackingSessionManager()
+
         signposter.withIntervalSignpost("MapsConfigure") {
             RouteMapConfiguration.configureIfKeyPresent()
         }

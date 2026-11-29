@@ -137,12 +137,21 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         button(R.string.btn_tracking_discard).assertDoesNotExist()
     }
 
-    /** Each metric's label and its value, as `MetricsDisplay` shows them. */
-    fun assertMetricsShown(distance: String, time: String, speed: String, calories: String) = apply {
+    /**
+     * Each metric's label and its value, as `MetricsDisplay` shows them; [speedLabel] is the current speed's while
+     * Tracking, the average's while Paused and Finished.
+     */
+    fun assertMetricsShown(
+        distance: String,
+        time: String,
+        speed: String,
+        calories: String,
+        speedLabel: Int = CoreStrings.label_speed
+    ) = apply {
         listOf(
             CoreStrings.label_distance to distance,
             CoreStrings.label_time to time,
-            CoreStrings.label_speed to speed,
+            speedLabel to speed,
             CoreStrings.label_calories to calories
         ).forEach { (label, value) ->
             rule.onNodeWithText(string(label)).assertExists()
@@ -152,6 +161,18 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
 
     fun assertSpeedShown(speed: String) = apply {
         rule.onNodeWithText(string(CoreStrings.label_speed)).assertExists()
+        rule.onNodeWithText(speed).assertExists()
+    }
+
+    /** As [assertMetricsShown] for a session that records nothing (Paused, Finished): its average speed is shown. */
+    fun assertStoppedMetricsShown(distance: String, time: String, averageSpeed: String, calories: String) =
+        assertMetricsShown(distance, time, averageSpeed, calories, speedLabel = CoreStrings.label_average_speed)
+            .assertAverageSpeedShown(averageSpeed)
+
+    /** The session's average speed in place of the current one (Paused, Finished). */
+    fun assertAverageSpeedShown(speed: String) = apply {
+        rule.onNodeWithText(string(CoreStrings.label_average_speed)).assertExists()
+        rule.onNodeWithText(string(CoreStrings.label_speed)).assertDoesNotExist()
         rule.onNodeWithText(speed).assertExists()
     }
 

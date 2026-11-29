@@ -15,12 +15,17 @@ package dev.roozbahani.trailmetrics.uitest
 // (`#if UITEST_SEAM`), in place of `doInitKoinIos()` when a UI test passes
 // `-uiTestScenario <name>`.
 //
+// A scenario on the production session store ([UiTestScenario.productionSessionStore]) keeps the
+// session in the Room database instead, so it outlives the process; every other binding stays a fake.
+//
 // Only three declarations are visible to Swift: [doInitKoinIosForUiTest], [UiTestScenario] and
 // [UiTestControls]. Everything else in the package is internal or private. Nothing suspend and
 // no Flow is visible to Swift, so no `@Throws` is declared for Swift here.
 
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.shared.di.initKoin
 import org.koin.core.context.loadKoinModules
+import org.koin.mp.KoinPlatform
 
 /**
  * Starts Koin for an iOS UI test: the production modules through [initKoin], then the fakes of
@@ -29,12 +34,20 @@ import org.koin.core.context.loadKoinModules
  * Never pass the fakes through `initKoin { modules(...) }`: its declaration runs before the
  * production modules, which then replace the fakes again.
  *
+ * A scenario with a [UiTestScenario.productionSessionStore] gets the production session store,
+ * resolved from the production modules before the fakes replace its binding.
+ *
  * Returns the controls of this launch. Each call after `stopKoin()` builds fresh fakes, fresh
  * counters and an unreleased gate.
  */
 fun doInitKoinIosForUiTest(scenario: UiTestScenario): UiTestControls {
     val controls = UiTestControls(scenario)
     initKoin()
-    loadKoinModules(uiTestOverrideModule(scenario, controls))
+    // Resolved before the override replaces its binding, and only for a scenario on the production session
+    // store: the others must not create the Room database.
+    val productionSessionStore = scenario.productionSessionStore?.let {
+        KoinPlatform.getKoin().get<TrackingSessionStore>()
+    }
+    loadKoinModules(uiTestOverrideModule(scenario, controls, productionSessionStore))
     return controls
 }

@@ -70,7 +70,7 @@ final class SavedSessionOfferTests: TrackingTestCase {
         XCTAssertEqual(model.offer?.startPoint, TrackingFixtures.startPoint)
         XCTAssertEqual(model.offer?.selectedActivityType, .walking)
         XCTAssertFalse(model.restoreFailed)
-        model.offerConsumed()
+        XCTAssertNotNil(model.takeOffer())
         XCTAssertNil(model.offer)
     }
 
@@ -184,7 +184,7 @@ final class SavedSessionOfferTests: TrackingTestCase {
         let model = SavedSessionOfferModel(trackingSessionManager: subject.trackingSessionManager)
 
         await model.restoreOnce()
-        model.offerConsumed()
+        _ = model.takeOffer()
         await model.restoreOnce()
 
         XCTAssertEqual(store.loadCount, 1)
