@@ -16,19 +16,25 @@ struct TrackingLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    metricLabel(systemImage: "point.topleft.down.curvedto.point.bottomright.up") {
-                        Text(formatDistance(meters: context.state.distanceMeters))
-                            .opacity(context.isStale ? 0.5 : 1)
+                    if !context.isStale {
+                        metricLabel(systemImage: "point.topleft.down.curvedto.point.bottomright.up") {
+                            Text(formatDistance(meters: context.state.distanceMeters))
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    metricLabel(systemImage: "speedometer") {
-                        Text(formatSpeed(metersPerSecond: currentSpeed(context)))
-                            .opacity(context.isStale ? 0.5 : 1)
+                    if !context.isStale {
+                        metricLabel(systemImage: "speedometer") {
+                            Text(formatSpeed(metersPerSecond: context.state.currentSpeedMetersPerSecond))
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    metricLabel(systemImage: "timer") { ElapsedTimerText(state: context.state) }
+                    if context.isStale {
+                        TrackingStoppedText()
+                    } else {
+                        metricLabel(systemImage: "timer") { ElapsedTimerText(state: context.state) }
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
@@ -46,8 +52,13 @@ struct TrackingLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: activitySymbolName(for: context.attributes.activityType))
             } compactTrailing: {
-                Text(formatDistance(meters: context.state.distanceMeters))
-                    .monospacedDigit()
+                if context.isStale {
+                    Image(systemName: "exclamationmark.circle")
+                        .accessibilityLabel(Text("Tracking stopped", bundle: .main))
+                } else {
+                    Text(formatDistance(meters: context.state.distanceMeters))
+                        .monospacedDigit()
+                }
             } minimal: {
                 Image(systemName: activitySymbolName(for: context.attributes.activityType))
             }
@@ -88,26 +99,26 @@ private struct TrackingLockScreenView: View {
                 .tint(.red)
             }
 
-            HStack(spacing: 16) {
-                metric(
-                    label: Text("Distance", bundle: .main),
-                    systemImage: "point.topleft.down.curvedto.point.bottomright.up"
-                ) {
-                    Text(formatDistance(meters: context.state.distanceMeters))
-                        .opacity(context.isStale ? 0.5 : 1)
-                }
-                metric(label: Text("Time", bundle: .main), systemImage: "timer") {
-                    ElapsedTimerText(state: context.state)
-                }
-                metric(label: Text("Speed", bundle: .main), systemImage: "speedometer") {
-                    Text(formatSpeed(metersPerSecond: currentSpeed(context)))
-                        .opacity(context.isStale ? 0.5 : 1)
-                }
-            }
             if context.isStale {
-                Text("Not updating", bundle: .main)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                // The app has not updated for longer than its heartbeat allows: its process is gone. The time
+                // and the numbers would be old, so only the way back is shown (a tap opens the app, which
+                // offers the restored session's Resume and Stop).
+                TrackingStoppedText()
+            } else {
+                HStack(spacing: 16) {
+                    metric(
+                        label: Text("Distance", bundle: .main),
+                        systemImage: "point.topleft.down.curvedto.point.bottomright.up"
+                    ) {
+                        Text(formatDistance(meters: context.state.distanceMeters))
+                    }
+                    metric(label: Text("Time", bundle: .main), systemImage: "timer") {
+                        ElapsedTimerText(state: context.state)
+                    }
+                    metric(label: Text("Speed", bundle: .main), systemImage: "speedometer") {
+                        Text(formatSpeed(metersPerSecond: context.state.currentSpeedMetersPerSecond))
+                    }
+                }
             }
         }
         .padding()
@@ -153,9 +164,20 @@ private struct ElapsedTimerText: View {
     }
 }
 
-/// A stale speed is not shown: it is the speed of a moment the app has not updated since.
-private func currentSpeed(_ context: ActivityViewContext<TrackingActivityAttributes>) -> Double? {
-    context.isStale ? nil : context.state.currentSpeedMetersPerSecond
+/// What a stale Activity shows in place of the time and the metrics: tracking stopped, and a tap opens the app.
+private struct TrackingStoppedText: View {
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("Tracking stopped", bundle: .main)
+                .font(.headline)
+            Text("Tap to open TrailMetrics and continue.", bundle: .main)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 // Matches Route's StartTrackingPanel.swift (ActivityTypeControl.symbolName) —

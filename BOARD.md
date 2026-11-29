@@ -156,15 +156,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The assets exist for the stores the owner publishes to, and are named in the release plan of `ios-release-readiness`.
 - Refs: `ios-release-readiness`; `figma-design-system`.
 
-### ios-stop-intent-runs-in-the-app-process
-- Type: task
-- Area: iosApp/TrackingWidget, iosApp/Packages/Tracking
-- Order: 78
-- Source: PR feature/ios-route-map-incremental-update
-- Problem: Stop works when the app was terminated: the Stop intent is also compiled into the app target, and its `perform()` uses the live tracking manager or restores the stored session, then discards it as the in-app Stop does (no save, no Finish card; a shown tracking screen leaves for the Route screen) and ends the Live Activity (owner decisions 2026-11-27 and 2026-11-28; the 2026-11-28 one replaces "stop and save it as finished"; built in queue entry `ios-stop-intent-killed-app`). Open design question: what the Live Activity shows when the app is dead and nothing is recorded (on a real iPhone, 2026-11-27, with the app killed the Live Activity timer kept ticking while nothing was recorded); for example a stale date, or a state that says recording stopped; the in-app timer that ticks without location events (#406) and the Live Activity's update throttle on a monotonic clock (#409) are done. Reason for a record: a design decision for the owner.
-- Done when: The owner has decided what the Live Activity shows when the app is dead and nothing is recorded, and that is built or declined with a reason.
-- Refs: `iosApp/TrackingWidget/TrackingLiveActivity.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingLiveActivityController.swift` (`staleDate`, `staleInterval`); `iosApp/TrailMetrics/StopTrackingIntent.swift`.
-
 ### ios-accessibility-manual-pass
 - Type: task
 - Area: iosApp

@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Avg. Speed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avg. Speed"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "en" : {
