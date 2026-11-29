@@ -85,8 +85,9 @@ The selection is already persisted, on both platforms, since #250 (owner's task 
   seam of #416, extended to keep the route-draft table for the relaunch), and see the Route screen with its route
   and pins (and, with a stored session, the offered Tracking screen on top). This needs a seam scenario that keeps
   the route-draft table on the Room store, like `RoomStoredSession` does for the session table.
-- UI, Android: a process-death test (`androidTest`, the app killed with `am kill` after Start Tracking, as
-  `ExternalStopIntentLeavesSessionTest` drives the device), then the Route screen shows the plan.
+- UI, Android: a process-death test, host-driven (owner decision of 2026-11-29): `ProcessDeathPlanPhase1Test` seeds
+  the plan and taps Start Tracking, the host force-stops the app, `ProcessDeathPlanPhase2Test` sees the Route screen
+  show the plan (`scripts/android-ui-tests.sh`, `tm-testing`, "Rules for `androidTest`").
 - The existing tests that pin the clear at Start Tracking (above) are the only ones; searched with
   `grep -rn "used up\|clearsStoredPlan\|clears the stored plan" androidApp iosApp`.
 
