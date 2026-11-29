@@ -105,11 +105,13 @@ Boot the pinned simulator without erasing it (an erase starts the simulator's fi
 launches for minutes: "Result (2026-11-29)"). Wait until it is settled: no process of the simulator above 20% CPU
 and the host's 1-minute load average under 3, both for 60 s in a row (`ps -Ao pcpu,command` lines with `simruntime`
 or `CoreSimulator/Devices`, `sysctl -n vm.loadavg`). Then uninstall the app, so the launch starts with an empty data
-container as after an erase, and from `iosApp/` (through `scripts/heavy-run.sh`, with no other heavy run going):
+container as after an erase:
 
 ```bash
 xcrun simctl uninstall <TrailMetrics_UITest id> dev.roozbahani.TrailMetrics
 ```
+
+Then run the series from `iosApp/` (through `scripts/heavy-run.sh`, with no other heavy run going):
 
 ```bash
 TEST_RUNNER_TM_LAUNCH_ITERATIONS=20 xcodebuild test -project TrailMetrics.xcodeproj \
