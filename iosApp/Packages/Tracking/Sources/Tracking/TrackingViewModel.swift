@@ -25,6 +25,12 @@ public class TrackingViewModel: ObservableObject {
     @Published public private(set) var isDiscarding = false
 
     public let activityType: ActivityType
+    /// Opened for the session the app offered after a restore (`SavedSessionOfferModel`), not with Start. Such a
+    /// screen leaves when the first state it sees is Idle: the session was discarded (the Live Activity's Stop)
+    /// between the offer and this screen's first look, so there is nothing to show.
+    let opensRestoredSession: Bool
+    /// Set by the first state with a session; until then an Idle state of an offered session means discarded.
+    private var hasSeenSession = false
     public let plannedRoutePoints: [Coordinates]
     public let startPoint: Coordinates
 
@@ -76,31 +82,7 @@ public class TrackingViewModel: ObservableObject {
 
     public var canResume: Bool { controls.canResume }
 
-    private var isPaused: Bool {
-        if case .paused = onEnum(of: trackingState) { return true }
-        return false
-    }
-
     public var canStop: Bool { controls.canStop }
-
-    public var currentPath: [Coordinates] {
-        switch onEnum(of: trackingState) {
-        case .tracking(let data): return data.metrics.path
-        case .paused(let data): return data.metrics.path
-        default: return []
-        }
-    }
-
-    /// The GPS points of the session in every state that has them, Finished included (`currentPath` stops at
-    /// Tracking and Paused): the map draws it, and the snapshot Finish saves is taken in Finished.
-    public var recordedPath: [Coordinates] {
-        switch onEnum(of: trackingState) {
-        case .tracking(let data): return data.metrics.path
-        case .paused(let data): return data.metrics.path
-        case .finished(let data): return data.metrics.path
-        case .idle: return []
-        }
-    }
 
     /// What the metrics panel shows, from the shared `TrackingMetricsUseCase` (the same one Android uses).
     private var metricsSummary: TrackingMetricsSummary {
@@ -120,6 +102,7 @@ public class TrackingViewModel: ObservableObject {
         plannedRoutePoints: [Coordinates],
         startPoint: Coordinates,
         storedSessionReadState: any StoredSessionReadState,
+        opensRestoredSession: Bool = false,
         trackingSessionManager: TrackingSessionManager = KoinHelper().trackingSessionManager(),
         userProfileRepository: UserProfileRepository = KoinHelper().userProfileRepository(),
         trackingMetricsUseCase: TrackingMetricsUseCase = KoinHelper().trackingMetricsUseCase(),
@@ -131,6 +114,7 @@ public class TrackingViewModel: ObservableObject {
             plannedRoutePoints: plannedRoutePoints,
             startPoint: startPoint,
             storedSessionReadState: storedSessionReadState,
+            opensRestoredSession: opensRestoredSession,
             trackingSessionManager: trackingSessionManager,
             userProfileRepository: userProfileRepository,
             trackingMetricsUseCase: trackingMetricsUseCase,
@@ -146,6 +130,7 @@ public class TrackingViewModel: ObservableObject {
         plannedRoutePoints: [Coordinates],
         startPoint: Coordinates,
         storedSessionReadState: any StoredSessionReadState,
+        opensRestoredSession: Bool = false,
         trackingSessionManager: TrackingSessionManager,
         userProfileRepository: UserProfileRepository,
         trackingMetricsUseCase: TrackingMetricsUseCase,
@@ -157,6 +142,7 @@ public class TrackingViewModel: ObservableObject {
         self.plannedRoutePoints = plannedRoutePoints
         self.startPoint = startPoint
         self.storedSessionReadState = storedSessionReadState
+        self.opensRestoredSession = opensRestoredSession
         self.trackingSessionManager = trackingSessionManager
         self.userProfileRepository = userProfileRepository
         self.trackingMetricsUseCase = trackingMetricsUseCase
@@ -204,6 +190,7 @@ public class TrackingViewModel: ObservableObject {
             for await state in flow {
                 guard let self else { return }
                 await MainActor.run {
+                    let hadLiveSession = self.holdsLiveSession
                     self.trackingState = state
                     self.recomputeCalories()
                     if let metrics = self.currentMetrics {
@@ -219,6 +206,13 @@ public class TrackingViewModel: ObservableObject {
                     // without the View calling `onStopClicked()`.
                     if case .finished = onEnum(of: self.trackingState) {
                         self.endLiveActivity()
+                    }
+                    if case .idle = onEnum(of: state) {
+                        if hadLiveSession || (self.opensRestoredSession && !self.hasSeenSession) {
+                            self.leaveAfterDiscardElsewhere()
+                        }
+                    } else {
+                        self.hasSeenSession = true
                     }
                 }
             }
@@ -314,10 +308,11 @@ public class TrackingViewModel: ObservableObject {
         )
     }
 
-    /// Stop, then remove the stored session: the user does not want it (the Stop button, Stop & Exit and
-    /// the Live Activity's Stop). A session that stops by itself at the route's end uses `onStopClicked`
-    /// and stays stored until it is saved with Finish. The manager logs a failed clear and discards the
-    /// session in memory anyway, so there is nothing more to handle here.
+    /// Stop, then remove the stored session: the user does not want it (the Stop button, Stop & Exit, and the
+    /// leftover Darwin-notification Stop until its removal; the Live Activity's Stop discards through the app
+    /// target's intent, see `leaveAfterDiscardElsewhere`). A session that stops by itself at the route's end uses
+    /// `onStopClicked` and stays stored until it is saved with Finish. The manager logs a failed clear and discards
+    /// the session in memory anyway, so there is nothing more to handle here.
     public func onDiscardClicked() {
         isDiscarding = true
         onStopClicked()
@@ -385,14 +380,11 @@ public class TrackingViewModel: ObservableObject {
         return userProfile
     }
 
-    // MARK: - Live Activity
-
-    // The Live Activity's Stop button (a best-effort Darwin notification, only heard while this process is
-    // alive) behaves like the in-app Stop. The view's `dismiss` is out of reach here, so it emits
-    // `.dismissed` for TrackingView to act on.
-    private func handleStopNotification() {
-        guard canStop else { return }
-        onDiscardClicked()
+    /// The screen leaves without the View's own Stop (`TrackingViewModel+StopElsewhere.swift`): the view's `dismiss` is
+    /// out of reach here, so it emits `.dismissed` for TrackingView to act on. The Live Activity is ended already.
+    func markLeaving() {
+        isDiscarding = true
+        isLiveActivityEnded = true
         emit(.dismissed)
     }
 }

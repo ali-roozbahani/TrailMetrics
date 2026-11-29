@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -85,8 +86,9 @@ class TrackingSessionManager(
     // in the collector below must not bring the cleared session back.
     private var clearedState: TrackingState? = null
 
-    // Set when a Finished session was discarded from memory: a row left behind by a failed clear is for
-    // the next process to restore, not this one, or the saved session would come back as a Finished card.
+    // Set when a session was discarded from memory (a Finished one by clearSession, any by discardLiveOrStored):
+    // this process's restore does not bring it back. A row left behind by a failed clear is for the next
+    // process to restore, not this one, or the saved session would come back as a Finished card.
     private val isSessionDiscarded = MutableStateFlow(false)
 
     init {
@@ -109,14 +111,14 @@ class TrackingSessionManager(
             hasPlan = plannedRoute.isNotEmpty()
         )
         _routeProgress.value = null
-        dispatch(TrackingEvent.Start(startPoint, clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Start(startPoint, clock.elapsedRealtimeMillis()))
         observeLocation()
         trackingServiceLauncher.start()
     }
 
     fun pause() {
         locationObservationJob?.cancel()
-        dispatch(TrackingEvent.Pause(clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Pause(clock.elapsedRealtimeMillis()))
     }
 
     /**
@@ -124,7 +126,7 @@ class TrackingSessionManager(
      * and in a live session the launcher is started a second time, which both launchers allow.
      */
     fun resume() {
-        dispatch(TrackingEvent.Resume(clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Resume(clock.elapsedRealtimeMillis()))
         observeLocation()
         trackingServiceLauncher.start()
     }
@@ -135,8 +137,38 @@ class TrackingSessionManager(
         locationObservationJob?.cancel()
         // Before the dispatch: the save of the Finished state that follows must not raise it again.
         unsavedSessionWarning.endSession()
-        dispatch(TrackingEvent.Stop(clock.elapsedRealtimeMillis()))
+        _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Stop(clock.elapsedRealtimeMillis()))
         trackingServiceLauncher.stop()
+    }
+
+    /**
+     * The Live Activity's Stop: discards the session as the in-app Stop does ([discard]), also in a process the
+     * system has just launched for it, where the session is only in the store ([restore] runs first when the
+     * state is [TrackingState.Idle]). With no session it does nothing. Unlike [discard], the stored session is
+     * cleared first, under the store's lock, and a failing load or clear is thrown with the session left as it
+     * was, in memory and in the store, so the next launch offers it. Only after the clear is the session ended
+     * in memory, straight to [TrackingState.Idle] (never through [TrackingState.Finished], so a screen that shows
+     * the session sees it end, not a Finish card), with no [sessionDetails] and no [routeProgress]. Not cancelled
+     * with the caller, as [discard].
+     */
+    @Throws(Exception::class, CancellationException::class)
+    suspend fun discardLiveOrStored() {
+        if (_state.value is TrackingState.Idle) restore()
+        if (_state.value is TrackingState.Idle) return
+        withContext(NonCancellable) {
+            storeMutex.withLock {
+                trackingSessionStore.clear()
+                locationObservationJob?.cancel()
+                val discarded = _state.getAndUpdate { TrackingState.Idle }
+                // A save of the discarded state still pending in the collector must not bring the session back.
+                clearedState = discarded
+                if (discarded !is TrackingState.Finished) trackingServiceLauncher.stop()
+                unsavedSessionWarning.endSession()
+                isSessionDiscarded.value = true
+                _sessionDetails.value = null
+                _routeProgress.value = null
+            }
+        }
     }
 
     /**
@@ -150,37 +182,35 @@ class TrackingSessionManager(
     @Throws(Exception::class, CancellationException::class)
     suspend fun restore(): TrackingState {
         if (_state.value !is TrackingState.Idle || isSessionDiscarded.value) return _state.value
-        val stored = storeMutex.withLock { trackingSessionStore.load() }
-        val restored = when (val storedState = stored?.state) {
-            null, TrackingState.Idle -> TrackingState.Idle
-            // A stored Tracking session holds the speed of its last fix, and so can a Paused one that an
-            // older version stored.
-            is TrackingState.Tracking -> pausedState(storedState.metrics)
-            is TrackingState.Paused -> pausedState(storedState.metrics)
-            is TrackingState.Finished -> storedState
-        }.let { state ->
-            // A Finished session an older version stored can hold the speed of its last fix: a restored one has
-            // none. A step of its own: built as a `when` branch above, Kotlin/Native (iosSimulatorArm64 tests,
-            // 2026-11-27) took a restored Paused session for Idle (LEARNINGS.md).
-            if (state is TrackingState.Finished) finishedState(state.metrics) else state
-        }
-        // A session the user started while the load ran is not replaced. The details are set first: the
-        // state change below is saved with them.
-        if (stored != null && restored !is TrackingState.Idle) {
-            _sessionDetails.compareAndSet(
-                null,
-                SessionDetails(stored.activityType, stored.startedAtEpochMillis, stored.plannedRoute)
-            )
-        }
-        if (_state.compareAndSet(TrackingState.Idle, restored)) {
-            if (restored !is TrackingState.Idle) {
-                val plan = stored?.plannedRoute.orEmpty()
-                routeCompletion = SessionRouteCompletion(RouteCompletionTracker(plan), plan.isNotEmpty())
-                _routeProgress.value = null
+        // The read and the state change run under one hold of the store's lock, and the check above runs again
+        // inside it: a discard (discardLiveOrStored clears under the same lock) then runs wholly before this
+        // restore, which finds the session discarded, or wholly after it, and ends the restored session. Outside
+        // the lock, a discard that ran between the read and the state change was undone in memory (main's red run
+        // 46202062189). Nothing in here takes the lock again (it is not reentrant): the state collector saves in
+        // its own coroutine, once this hold ends.
+        return storeMutex.withLock {
+            if (_state.value !is TrackingState.Idle || isSessionDiscarded.value) return@withLock _state.value
+            val stored = trackingSessionStore.load()
+            val restored = restoredState(stored?.state)
+            // A session the user started while the load ran is not replaced. The details are set first: the
+            // state change below is saved with them.
+            if (stored != null && restored !is TrackingState.Idle) {
+                _sessionDetails.compareAndSet(
+                    null,
+                    SessionDetails(stored.activityType, stored.startedAtEpochMillis, stored.plannedRoute)
+                )
             }
-            return restored
+            if (_state.compareAndSet(TrackingState.Idle, restored)) {
+                if (restored !is TrackingState.Idle) {
+                    val plan = stored?.plannedRoute.orEmpty()
+                    routeCompletion = SessionRouteCompletion(RouteCompletionTracker(plan), plan.isNotEmpty())
+                    _routeProgress.value = null
+                }
+                restored
+            } else {
+                _state.value
+            }
         }
-        return _state.value
     }
 
     /**
@@ -234,16 +264,10 @@ class TrackingSessionManager(
         if (state is TrackingState.Idle) return
         try {
             storeMutex.withLock {
-                if (state != clearedState) {
-                    val details = _sessionDetails.value
-                    trackingSessionStore.save(
-                        StoredTrackingSession(
-                            state,
-                            details?.activityType,
-                            details?.startedAtEpochMillis,
-                            details?.plannedRoute.orEmpty()
-                        )
-                    )
+                // A state that is no longer current is not written: the collector saves the current one next, and
+                // an older one it held while a discard cleared the store would bring the session back.
+                if (state != clearedState && state == _state.value) {
+                    trackingSessionStore.save(storedSession(state, _sessionDetails.value))
                 }
             }
         } catch (e: CancellationException) {
@@ -272,7 +296,8 @@ class TrackingSessionManager(
                             reportedSpeedMetersPerSecond = update.speedMetersPerSecond,
                             accuracyMeters = update.accuracyMeters
                         )
-                        dispatch(
+                        _state.dispatch(
+                            updateTrackingStateUseCase,
                             TrackingEvent.LocationReceived(
                                 coordinates = update.coordinates,
                                 elapsedRealtimeMillis = fixElapsedRealtimeMillis,
@@ -296,10 +321,6 @@ class TrackingSessionManager(
         }
     }
 
-    private fun dispatch(newEvent: TrackingEvent) {
-        _state.update { updateTrackingStateUseCase(it, newEvent) }
-    }
-
     /** One session's [tracker] and whether it has a plan; immutable, so a collector can hold it safely. */
     private class SessionRouteCompletion(val tracker: RouteCompletionTracker, val hasPlan: Boolean)
 
@@ -307,4 +328,34 @@ class TrackingSessionManager(
         const val TAG = "TrackingSessionManager"
         const val UNAVAILABLE_THRESHOLD = 3
     }
+}
+
+/** Moves the state on by [newEvent], through [useCase]. */
+private fun MutableStateFlow<TrackingState>.dispatch(useCase: UpdateTrackingStateUseCase, newEvent: TrackingEvent) {
+    update { useCase(it, newEvent) }
+}
+
+/** What the store keeps of a session: its [state] with the session's type, start time and planned route. */
+private fun storedSession(state: TrackingState, details: SessionDetails?) = StoredTrackingSession(
+    state,
+    details?.activityType,
+    details?.startedAtEpochMillis,
+    details?.plannedRoute.orEmpty()
+)
+
+/**
+ * The state a stored session comes back as: a Tracking or Paused one comes back Paused (a restored session never
+ * records by itself), a Finished one stays Finished; neither keeps the speed of its last fix.
+ */
+private fun restoredState(stored: TrackingState?): TrackingState = when (stored) {
+    null, TrackingState.Idle -> TrackingState.Idle
+    // A stored Tracking session holds the speed of its last fix, and so can a Paused one that an older version stored.
+    is TrackingState.Tracking -> pausedState(stored.metrics)
+    is TrackingState.Paused -> pausedState(stored.metrics)
+    is TrackingState.Finished -> stored
+}.let { state ->
+    // A Finished session an older version stored can hold the speed of its last fix: a restored one has none. A step
+    // of its own: built as a `when` branch above, Kotlin/Native (iosSimulatorArm64 tests, 2026-11-27) took a
+    // restored Paused session for Idle (LEARNINGS.md).
+    if (state is TrackingState.Finished) finishedState(state.metrics) else state
 }

@@ -11,7 +11,8 @@ import SwiftUI
 
 /// The UI-test probe: a small overlay at the top centre that shows the fakes' call counters and
 /// the Route map's waypoint count, so a test can check "one request" or "one deletion", which the
-/// UI itself cannot tell apart from two identical calls, or how many waypoints a map press added.
+/// UI itself cannot tell apart from two identical calls, or how many waypoints a map press added,
+/// and whether a scenario on the production session store has seeded or cleared it (`prepared`).
 /// The counters are read only on a tap of `uitest.probe.refresh`, never on a timer or when SwiftUI
 /// re-creates the view, so nothing depends on timing; until the first tap the text says so. Every
 /// refresh increments `refreshes`, which is the first pair of the text, so a test can tell a text
@@ -63,7 +64,8 @@ struct UITestProbeView: View {
             + "directionsDone=\(controls.directionsCompletedCount) "
             + "saves=\(controls.saveCount) deletes=\(controls.deleteCount) "
             + "waypoints=\(UITestWaypointCount.current()) "
-            + "warning=\(controls.isSessionWarningRaised ? 1 : 0)"
+            + "warning=\(controls.isSessionWarningRaised ? 1 : 0) "
+            + "prepared=\(controls.isSessionStorePrepared ? 1 : 0)"
     }
 }
 #endif

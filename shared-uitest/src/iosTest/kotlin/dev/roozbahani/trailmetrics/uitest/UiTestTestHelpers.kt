@@ -14,6 +14,10 @@ import org.koin.mp.KoinPlatform
 internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> =
     if (scenario.seedsHistory) listOf(UiTestFixtures.seededActivity) else emptyList()
 
+/** The scenarios whose session store is the in-memory fake (the others' is the production Room store). */
+internal fun inMemorySessionStoreScenarios(): List<UiTestScenario> =
+    UiTestScenario.entries.filter { it.productionSessionStore == null }
+
 /** The four counters, in the order directions requests, directions completed, saves, deletes. */
 internal fun UiTestControls.counters(): List<Int> =
     listOf(directionsRequestCount, directionsCompletedCount, saveCount, deleteCount)

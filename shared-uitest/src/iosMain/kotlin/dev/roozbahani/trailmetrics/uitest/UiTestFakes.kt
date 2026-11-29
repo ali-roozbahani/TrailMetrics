@@ -91,6 +91,9 @@ internal class UiTestTrackingSessionStore(
             UiTestSessionStore.Empty, UiTestSessionStore.StoresPausedSession -> false
             UiTestSessionStore.FailsEverySave -> true
             UiTestSessionStore.FailsSavesAfterLocationIssue -> controls.hasReportedLocationIssue
+            // A scenario on the production store never builds this fake (UiTestModule's sessionStoreOf).
+            UiTestSessionStore.ProductionReplacedByPausedSession, UiTestSessionStore.ProductionAsStored,
+            UiTestSessionStore.ProductionCleared -> false
         }
         check(!fails) { "UI test: the session store cannot write" }
     }
