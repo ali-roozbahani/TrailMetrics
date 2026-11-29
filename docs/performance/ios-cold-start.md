@@ -2,7 +2,43 @@
 
 **Simulator numbers.** They describe this code on a simulator on a Mac, not what an iPhone does.
 
-## Result (2026-11-26, baseline)
+## Result (2026-11-29, re-measured baseline)
+
+Measured on commit d83fa1e9, setup unchanged (below), with the settled simulator of "How to measure again":
+
+| Metric | Median | Range | Runs |
+|---|---|---|---|
+| `cold_start_first_frame_ms` (`Duration (AppLaunch)`) | **990 ms** (series 4), 985 ms (series 5) | 963 to 1072 ms; 949 to 1021 ms | 2 series of 20 |
+| `FirstScreenAppear` interval | 428 ms, 428 ms | 417 to 471 ms | same |
+| `CrashReportingStart`, `KoinStart`, `MapsConfigure` | 2.63, 0.64, 0.04 ms (series 4) | | |
+
+The baseline of `cold_start_first_frame_ms` is **990 ms**, series 4's median: 1.2% below the 1002 ms of 2026-11-26,
+so the app's launch did not get slower since then (the eager `trackingSessionManager()` in `TrailMetricsApp.init`
+of #416 included). The two medians differ by 0.5%, and neither series has a slow first launch.
+
+Why the series of #422 ran at about twice the baseline (2416 ms before, 2200 ms after): the simulator's own work after
+`simctl erase` and boot. Series 1 to 3 of 2026-11-29 show it (one load sample every 10 s, the host's 1-minute load average):
+
+| Series | Before the test | `AppLaunch` median | Range | What the launches show |
+|---|---|---|---|---|
+| 1 | erase, boot, build (KMP framework included) | 1109 ms | 996 to 2367 ms | launches 1 to 9 at 1.8 to 2.4 s, 10 to 20 at 1.0 to 1.1 s |
+| 2 | erase, boot, nothing to build | 1181 ms | 1019 to 2985 ms | launches 1 to 8 at 1.7 to 3.0 s, then 1.0 to 1.4 s |
+| 3 | erase, boot, wait until the load is under 3 | 1188 ms | 973 to 1477 ms | launches 1 to 5 at 1.0 s, 6 to 15 at 1.1 to 1.5 s, then 1.0 s |
+| 4, 5 | boot without erase, wait until no simulator process is busy, uninstall the app | 990, 985 ms | 949 to 1072 ms | flat |
+
+After the erase the load reached 59 within 30 s of boot (the simulator's `intelligenceplatformd`, SpringBoard,
+`healthappd`, `NewsToday2`, `diagnosticd` and others at 50 to 130% CPU each) and took about 4 minutes to fall under 3;
+in series 3 a second wave, the simulator's `mediaanalysisd` at about 650% CPU, came 5 minutes after boot, during
+launches 6 to 15. In the slow launches every interval is slower by the same factor, also the CPU-only
+`CrashReportingStart` and `KoinStart`, so the whole machine was busy, not one phase of the app. On 2026-11-26 the
+same effect is in series 3 (launches 1 to 8 at 1.5 to 1.7 s, fewer than half, so its median stayed at 1013 ms) and in
+series 2's first two launches; series 1 compiled the app after the boot (its log has about 200 compile steps), which
+likely gave the simulator that time.
+How long the first-boot work runs, and when its second wave comes, is not under the measurement's control, so
+the median of an erase-and-measure series depends on it: #422's two series had more than half their launches in it.
+Not found: why the wave was longer or later on 2026-11-29 than on 2026-11-26 (same Xcode 27.2, same runtime 23F77).
+
+## Result (2026-11-26, first baseline)
 
 | Metric | Median | Range | Runs |
 |---|---|---|---|
@@ -11,7 +47,8 @@
 | `KoinStart` interval | 0.66 ms, 0.69 ms | 0.60 to 0.92 ms | same |
 | `MapsConfigure` interval | 0.06 ms, 0.06 ms | 0.05 to 0.10 ms | same |
 
-The baseline of `cold_start_first_frame_ms` on this setup is **1002 ms**, the median of the first series.
+The baseline of `cold_start_first_frame_ms` on this setup was **1002 ms**, the median of the first series (re-measured
+on 2026-11-29: 990 ms, above).
 
 Noise: the two series' medians differ by 0.6%. Series 2's first two launches (1668 ms and 1178 ms) are its
 outliers; without them its range is 953 to 1053 ms. One comparison of two series is not yet a noise model: the
@@ -43,7 +80,8 @@ anything is not distinguishable from noise in one series.
 ## Setup
 
 - Simulator: `TrailMetrics_UITest` (iPhone 17, iOS 26.5, build 23F77), the pinned simulator of
-  `scripts/ios-ui-tests.sh`, erased and booted before each series.
+  `scripts/ios-ui-tests.sh`. On 2026-11-26 and for #422 erased and booted before each series; since 2026-11-29 booted, settled and
+  without the app before each series ("How to measure again").
 - Host: Mac with Apple M4, 16 GB, macOS 27.2.1; Xcode 27.2 (27B52).
 - Build: configuration **Release** of the app and the UI-test target, code coverage off, simulator arm64.
   Not what users run, in three ways:
@@ -63,7 +101,15 @@ anything is not distinguishable from noise in one series.
 
 ## How to measure again
 
-Shut down and erase the pinned simulator, boot it, then from `iosApp/` (through `scripts/heavy-run.sh`):
+Boot the pinned simulator without erasing it (an erase starts the simulator's first-boot work, which slows the
+launches for minutes: "Result (2026-11-29)"). Wait until it is settled: no process of the simulator above 20% CPU
+and the host's 1-minute load average under 3, both for 60 s in a row (`ps -Ao pcpu,command` lines with `simruntime`
+or `CoreSimulator/Devices`, `sysctl -n vm.loadavg`). Then uninstall the app, so the launch starts with an empty data
+container as after an erase, and from `iosApp/` (through `scripts/heavy-run.sh`, with no other heavy run going):
+
+```bash
+xcrun simctl uninstall <TrailMetrics_UITest id> dev.roozbahani.TrailMetrics
+```
 
 ```bash
 TEST_RUNNER_TM_LAUNCH_ITERATIONS=20 xcodebuild test -project TrailMetrics.xcodeproj \
