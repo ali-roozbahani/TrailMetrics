@@ -55,9 +55,17 @@ class ProcessDeathPlanPhase2Test {
         )
         assertNotNull(device.findObject(By.text("Reset route")), "the Route screen shows no Reset route button")
         assertEquals(true, isSelected(ProcessDeathPlan.ACTIVITY_TYPE), "the planned activity type is not selected")
-        assertEquals(false, isSelected(ActivityType.Running), "the default activity type is selected, not the planned one")
+        assertEquals(
+            false,
+            isSelected(ActivityType.Running),
+            "the default activity type is selected, not the planned one"
+        )
 
         val stored = runBlocking { plan.draftStore.load() }
-        assertEquals(ProcessDeathPlan.PLAN, stored, "the stored plan (start, pins, route, activity type) is not the planned one")
+        assertEquals(
+            ProcessDeathPlan.PLAN,
+            stored,
+            "the stored plan (start, pins, route, activity type) is not the planned one"
+        )
     }
 }
