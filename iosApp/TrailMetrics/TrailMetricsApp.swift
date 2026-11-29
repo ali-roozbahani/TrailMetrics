@@ -9,9 +9,12 @@ import os
 import Route
 import SharedKit
 import SwiftUI
+import Tracking
 
 @main
 struct TrailMetricsApp: App {
+    @UIApplicationDelegateAdaptor(TrailMetricsAppDelegate.self) private var appDelegate
+
     #if UITEST_SEAM
     // Set when a UI test launched the app with `-uiTestScenario <name>`; read by the probe.
     private let uiTestControls: UiTestControls?
@@ -66,5 +69,19 @@ struct TrailMetricsApp: App {
             ContentView()
             #endif
         }
+    }
+}
+
+/// The app's `UIApplicationDelegate`, for the one callback SwiftUI's scene life cycle has no equivalent of.
+final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
+    private static let logger = Logger(subsystem: "dev.roozbahani.TrailMetrics", category: "LiveActivity")
+
+    /// Called when the user swipes a Tracking session's app away (background location keeps it running, so it is
+    /// not suspended; a suspended app gets no call): its Live Activity is ended here, so it does not stay on the
+    /// lock screen until iOS re-renders it on its own schedule. The session itself stays stored, and the next
+    /// launch offers it.
+    func applicationWillTerminate(_ application: UIApplication) {
+        let finished = LiveActivityTermination.endAllBeforeTermination()
+        Self.logger.notice("applicationWillTerminate: Live Activities ended, finished in time: \(finished)")
     }
 }
