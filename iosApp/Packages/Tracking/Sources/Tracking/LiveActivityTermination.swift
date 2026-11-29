@@ -3,15 +3,18 @@
 //  Tracking
 //
 //  Ends the app's Live Activities while the process is being terminated, so a session killed from the app switcher
-//  does not leave its Live Activity behind until iOS re-renders it on its own schedule (measured on a device:
-//  2 to 3 minutes until the stale content showed, whatever the stale window). `applicationWillTerminate(_:)` is
-//  where this runs: UIKit documents that it may be called for an app running in the background (not suspended),
-//  which a Tracking session is, since background location keeps it running; a Paused session is suspended and
-//  gets no call (its Live Activity shows a held timer anyway). Force quitting does not end a Live Activity by itself
-//  (Apple Developer Forums, thread 729651).
+//  does not leave its Live Activity behind. Force quitting does not end a Live Activity by itself (Apple Developer
+//  Forums, thread 729651), and without this iOS showed the stale content of a killed Tracking session only 2 to 3
+//  minutes later, whatever the stale window. `applicationWillTerminate(_:)` is where this runs: UIKit documents that
+//  it may be called for an app running in the background (not suspended).
 //
-//  A measurement candidate (owner task of 2026-11-29): whether iOS calls the callback on a swipe-kill is measured on
-//  a device, and that measurement decides whether this stays (with the numbers) or is removed.
+//  Measured by the owner on an iPhone (2026-11-29, launched from the home screen, swipe-kill from the app switcher):
+//  Tracking, 4 runs: the callback ran each time ("finished in time: true"), the Live Activity was gone at once, and
+//  the next launch offered the stored session with Resume. Paused and killed right after leaving the app (not yet
+//  suspended): gone at once. Paused, then suspended by iOS (3 minutes, phone locked), then killed: no callback; the
+//  Live Activity keeps its Paused look (held timer, Stop) until the user taps Stop or opens the app, an accepted
+//  limitation (nothing on it is wrong). A killed Tracking session that gets no callback (a crash, a system kill)
+//  still relies on the stale date (`TrackingLiveActivityController.staleInterval`).
 //
 
 import ActivityKit
@@ -53,8 +56,11 @@ public enum LiveActivityTermination {
 
     /// As `endAllBeforeTermination()`, through `client`.
     static func endAllBeforeTermination(client: LiveActivityTerminationClient, waitSeconds: TimeInterval) -> Bool {
-        // Stub with main's behavior for the red run: nothing is ended at termination.
-        endAll(ending: {}, waitSeconds: waitSeconds)
+        endAll(ending: {
+            for id in client.existingIDs() {
+                await client.endImmediately(id: id)
+            }
+        }, waitSeconds: waitSeconds)
     }
 
     /// Runs `ending` off the main actor and waits up to `waitSeconds` for it; true when it finished in time.

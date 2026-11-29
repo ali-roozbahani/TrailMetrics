@@ -90,9 +90,14 @@ final class TrackingLiveActivityController {
     /// How long a sent state counts as current while Tracking. The system marks the Activity stale after it, and
     /// the widget then hides the time and the metrics and says that tracking stopped, until the next update. A
     /// live app sends one at least every `heartbeatInterval` (the heartbeat, below), so only a process that is
-    /// gone (killed, or suspended) lets it pass: the shortest window that never marks a live app as stale is
-    /// the heartbeat plus the delays of a process in the background (owner decision of 2026-11-28: seconds,
-    /// not minutes; the floor is measured on a device, the PR of this change says how).
+    /// gone (killed, or suspended) lets it pass, and the window is kept short so a live app is never marked stale
+    /// by a late heartbeat only.
+    ///
+    /// The fallback only: a session swiped away from the app switcher has its Live Activity ended at termination
+    /// (`LiveActivityTermination`, gone at once in the owner's device measurement of 2026-11-29). The stale content
+    /// covers a killed Tracking session that gets no callback (a crash, a system kill), and iOS decides when it
+    /// shows: 2 to 3 minutes after the kill on the owner's iPhone, with this 5 s window and with 120 s alike, not
+    /// seconds.
     static let staleInterval: TimeInterval = 5
 
     /// While Tracking, the last state is sent again this often with a fresh stale date, also with no new fix
