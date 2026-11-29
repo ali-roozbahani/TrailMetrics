@@ -100,7 +100,7 @@ public struct TrackingView: View {
             }
             Button(role: .cancel) {} label: { Text("Cancel", bundle: .module) }
         } message: {
-            Text("Tracking is still in progress. Leaving now will stop and discard this activity.", bundle: .module)
+            Text("This session will be discarded. Nothing is saved, and this cannot be undone.", bundle: .module)
         }
         .alert(Text("Discard this recording?", bundle: .module), isPresented: $showDiscardConfirmation) {
             Button(role: .destructive) {
@@ -186,9 +186,9 @@ public struct TrackingView: View {
                 .tint(.trailGreen)
             }
             if viewModel.canStop {
+                // Asks first, with the same alert as Back: one way out of a session, one confirmation.
                 Button {
-                    viewModel.onDiscardClicked()
-                    dismiss()
+                    showExitConfirmation = true
                 } label: {
                     Label { Text("Stop", bundle: .module) } icon: { Image(systemName: "stop.fill") }
                 }

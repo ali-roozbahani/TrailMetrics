@@ -205,7 +205,7 @@ class TrackingViewModel(
     }
 
     /**
-     * The screen leaves right after Stop (the Stop button and the exit dialog), so the stopped session
+     * The screen leaves right after Stop (the exit dialog, which the Stop button and Back open), so the stopped session
      * is discarded: its stored copy is cleared. A session that stops by itself at the route's end is
      * ended by the session manager and stays stored until it is saved with Finish.
      */

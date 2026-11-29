@@ -558,11 +558,8 @@ fun TrackingScreen(
                                 }
                             }
                             if (state.canStop) {
-                                Button( // Stop
-                                    onClick = {
-                                        onAction(TrackingAction.Stop)
-                                        platformActions.navigateBack()
-                                    },
+                                Button( // Stop: asks first, with the same dialog as Back
+                                    onClick = { showExitConfirmation = true },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
                                         contentColor = MaterialTheme.colorScheme.onError
