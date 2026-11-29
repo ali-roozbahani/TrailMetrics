@@ -27,33 +27,12 @@ struct StopTrackingIntent: LiveActivityIntent {
     /// The composition root's manager, set by `TrailMetricsApp.init` (main actor) before any intent is performed.
     @MainActor static var trackingSessionManager: TrackingSessionManager?
 
-    /// Discards the session as the in-app Stop does (owner decision of 2026-11-28: Stop means "I give this
-    /// tracking up"; nothing is saved and there is no Finish card): the live one, or the stored one restored
-    /// first, through `TrackingSessionManager.discardLiveOrStored()`. A tracking screen that shows the session
-    /// leaves for the Route screen (`TrackingViewModel.leaveAfterDiscardElsewhere`). Then it ends every Live
-    /// Activity of the app, also when the discard failed: a failed discard must not leave a timer ticking on
-    /// the lock screen. That failure is then thrown to the system; the session stays in the store as it was,
-    /// and the next launch offers it.
+    /// The Live Activity's Stop: discards the session (the live one, or the stored one restored first) and ends the
+    /// Live Activities, as `stopFromLiveActivity(trackingSessionManager:)` in the Tracking package describes and its
+    /// tests show, failures included. A failure is thrown to the system.
     @MainActor
     func perform() async throws -> some IntentResult {
-        let stopFailure: Error?
-        do {
-            guard let trackingSessionManager = Self.trackingSessionManager else {
-                throw StopTrackingIntentError.notStarted
-            }
-            try await trackingSessionManager.discardLiveOrStored()
-            stopFailure = nil
-        } catch {
-            stopFailure = error
-        }
-        await endAllLiveActivities()
-        if let stopFailure { throw stopFailure }
+        try await stopFromLiveActivity(trackingSessionManager: Self.trackingSessionManager)
         return .result()
     }
-}
-
-/// The app's composition root had not set the manager when the intent was performed; `TrailMetricsApp.init` always
-/// runs first, so this is not expected. The Live Activity is still ended.
-enum StopTrackingIntentError: Error {
-    case notStarted
 }

@@ -12,8 +12,15 @@
 #   - if $SERIAL is already attached, the script refuses instead of reusing it (it may not be ours).
 # It prints the pins the run used (emulator version, image, API level, ABI) so a gate log says on what it ran.
 # The Gradle call goes through scripts/heavy-run.sh (one heavy run at a time on this Mac).
-# No retries: the emulator is started once and the tests run once. Exit status is the tests' (1 for a failure),
-# 2 for an environment problem (no SDK, the emulator did not boot).
+# Two runs on that one emulator, in order. First the normal instrumented tests through Gradle, which leave out the
+# classes annotated @HostDrivenPhase. Then the host-driven block: the process-death test of the Route screen's plan
+# (ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test). It installs the app and test APKs once (Gradle has
+# uninstalled them), runs phase 1 with `adb shell am instrument`, force-stops the app from the host, and runs phase 2
+# the same way; the state between them is the app's Room database, and phase 2 clears it. Phase 2 does not run after
+# a failed phase 1. `--tests <class-or-method>` filters the normal tests; a filter that names ProcessDeathPlan runs
+# only the host-driven block.
+# No retries: the emulator is started once and the tests run once. Exit status is the tests' (1 for a failure of
+# either run), 2 for an environment problem (no SDK, the emulator did not boot).
 set -euo pipefail
 
 AVD_NAME="TrailMetrics_UITest"
@@ -35,7 +42,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --tests) tests_filter="${2:?--tests needs a class or method}"; shift 2 ;;
         --keep-emulator) keep_emulator=1; shift ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
         *) echo "android-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -120,11 +127,65 @@ emu_version="$("$EMULATOR" -version 2>/dev/null | sed -n 's/.*emulator version \
 echo "android-ui-tests: AVD $AVD_NAME on $SERIAL, image $SYSTEM_IMAGE, API $api, ABI $abi, emulator $emu_version"
 
 export ANDROID_SERIAL="$SERIAL"
-gradle_args=(:androidApp:app:connectedDebugAndroidTest)
-if [ -n "$tests_filter" ]; then
-    gradle_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$tests_filter")
-fi
+APP_PACKAGE="dev.roozbahani.trailmetrics"
+HOST_DRIVEN_ANNOTATION="$APP_PACKAGE.HostDrivenPhase"
 cd "$ROOT"
+
+run_normal_tests() {
+    local gradle_args=(:androidApp:app:connectedDebugAndroidTest
+        "-Pandroid.testInstrumentationRunnerArguments.notAnnotation=$HOST_DRIVEN_ANNOTATION")
+    if [ -n "$tests_filter" ]; then
+        gradle_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$tests_filter")
+    fi
+    scripts/heavy-run.sh ./gradlew "${gradle_args[@]}"
+}
+
+# One phase. `am instrument` exits 0 whatever the result, so the result is read from its output.
+run_phase() {
+    local component="$1" class="$2" output
+    echo "android-ui-tests: host-driven phase $class"
+    output="$("$ADB" -s "$SERIAL" shell am instrument -w -e class "$APP_PACKAGE.$class" "$component" 2>&1)" || true
+    echo "$output"
+    echo "$output" | grep -q '^OK (1 test)'
+}
+
+run_host_driven() {
+    scripts/heavy-run.sh ./gradlew :androidApp:app:assembleDebug :androidApp:app:assembleDebugAndroidTest || return 1
+    local app_apk test_apk component result=0
+    app_apk="$(ls androidApp/app/build/outputs/apk/debug/*-debug.apk 2>/dev/null | head -1)"
+    test_apk="$(ls androidApp/app/build/outputs/apk/androidTest/debug/*-debug-androidTest.apk 2>/dev/null | head -1)"
+    if [ -z "$app_apk" ] || [ -z "$test_apk" ]; then
+        echo "android-ui-tests: the app or test APK was not built" >&2
+        return 1
+    fi
+    "$ADB" -s "$SERIAL" install -r -t "$app_apk" >/dev/null || return 1
+    "$ADB" -s "$SERIAL" install -r -t "$test_apk" >/dev/null || return 1
+    component="$("$ADB" -s "$SERIAL" shell pm list instrumentation | tr -d '\r' \
+        | sed -n "s|^instrumentation:\([^ ]*\) (target=$APP_PACKAGE)\$|\1|p" | head -1)"
+    if [ -z "$component" ]; then
+        echo "android-ui-tests: no instrumentation of $APP_PACKAGE is installed" >&2
+        return 1
+    fi
+    if run_phase "$component" ProcessDeathPlanPhase1Test; then
+        "$ADB" -s "$SERIAL" shell am force-stop "$APP_PACKAGE"
+        run_phase "$component" ProcessDeathPlanPhase2Test || result=1
+    else
+        echo "android-ui-tests: phase 1 failed; phase 2 does not run" >&2
+        result=1
+    fi
+    "$ADB" -s "$SERIAL" uninstall "$APP_PACKAGE" >/dev/null 2>&1 || true
+    "$ADB" -s "$SERIAL" uninstall "${component%%/*}" >/dev/null 2>&1 || true
+    return "$result"
+}
+
 status=0
-scripts/heavy-run.sh ./gradlew "${gradle_args[@]}" || status=$?
+case "$tests_filter" in
+    *ProcessDeathPlan*) run_host_driven || status=1 ;;
+    *)
+        run_normal_tests || status=$?
+        if [ -z "$tests_filter" ]; then
+            run_host_driven || status=1
+        fi
+        ;;
+esac
 exit "$status"
