@@ -643,7 +643,7 @@ the upcoming Tracking feature.
 
 ---
 
-## Tracking Live Activity: five ActivityKit/SwiftUI/SKIE gotchas
+## Tracking Live Activity: six ActivityKit/SwiftUI/SKIE gotchas
 
 Discovered building the iOS Tracking screen and its Live Activity (Lock Screen
 + Dynamic Island, with a Stop button). The first three are ActivityKit/widget
@@ -729,6 +729,28 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    `Hashable`/`Equatable` implemented on `id` alone and the payload's own
    equality ignored entirely. See `TrackingDestination` and
    `ActivityDetailsDestination` in `iosApp/TrailMetrics/ContentView.swift`.
+
+6. **Force quitting does not end a Live Activity, and a stale date is shown
+   when iOS decides, not at the date.** After a swipe-kill while Tracking, the
+   orphaned Live Activity showed its stale content ("Tracking stopped") only 2
+   to 3 minutes later on the owner's iPhone, with a 5 s and with a 120 s stale
+   window alike. The app now ends its Live Activities in
+   `applicationWillTerminate(_:)` (`TrailMetricsAppDelegate`,
+   `LiveActivityTermination`: the ends run in a detached task, never on the
+   main actor, and the terminating main thread waits at most 2 s). The owner's
+   measurement (2026-11-29, launched from the home screen without the
+   debugger, swipe-kill from the app switcher): Tracking, 4 runs, each logged
+   "applicationWillTerminate: Live Activities ended, finished in time: true",
+   the Live Activity was gone immediately, and the next launch offered the
+   stored session with Resume; Paused and killed right after leaving the app
+   (not yet suspended), gone immediately; Paused, then 3 minutes on the home
+   screen with the phone locked (suspended), then killed: no callback, and the
+   Live Activity keeps its Paused look (held timer, Stop) until the user taps
+   Stop or opens the app, an accepted limitation (nothing on it is wrong). A
+   locked phone cannot reach the app switcher, so there is no lock-screen
+   kill. The 2 to 3 minute stale content now only covers a killed Tracking
+   session that gets no callback (a crash, a system kill); the 2 s heartbeat
+   and the 5 s window stay as that fallback.
 
 ---
 
