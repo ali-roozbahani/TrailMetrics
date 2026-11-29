@@ -156,15 +156,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The assets exist for the stores the owner publishes to, and are named in the release plan of `ios-release-readiness`.
 - Refs: `ios-release-readiness`; `figma-design-system`.
 
-### ios-stop-intent-runs-in-the-app-process
-- Type: task
-- Area: iosApp/TrackingWidget, iosApp/Packages/Tracking
-- Order: 78
-- Source: PR feature/ios-route-map-incremental-update
-- Problem: Stop works when the app was terminated: the Stop intent is also compiled into the app target, and its `perform()` uses the live tracking manager or restores the stored session, then discards it as the in-app Stop does (no save, no Finish card; a shown tracking screen leaves for the Route screen) and ends the Live Activity (owner decisions 2026-11-27 and 2026-11-28; the 2026-11-28 one replaces "stop and save it as finished"; built in queue entry `ios-stop-intent-killed-app`). Open design question: what the Live Activity shows when the app is dead and nothing is recorded (on a real iPhone, 2026-11-27, with the app killed the Live Activity timer kept ticking while nothing was recorded); for example a stale date, or a state that says recording stopped; the in-app timer that ticks without location events (#406) and the Live Activity's update throttle on a monotonic clock (#409) are done. Reason for a record: a design decision for the owner.
-- Done when: The owner has decided what the Live Activity shows when the app is dead and nothing is recorded, and that is built or declined with a reason.
-- Refs: `iosApp/TrackingWidget/TrackingLiveActivity.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingLiveActivityController.swift` (`staleDate`, `staleInterval`); `iosApp/TrailMetrics/StopTrackingIntent.swift`.
-
 ### ios-accessibility-manual-pass
 - Type: task
 - Area: iosApp
@@ -174,15 +165,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
 
-### route-plan-kept-through-tracking
-- Type: task
-- Area: androidApp/feature-route, iosApp/Packages/Route, domain/route
-- Order: 80
-- Source: owner, 2026-11-29
-- Problem: The Route screen's plan (activity type, pins, generated route, start point) is lost when the process dies after Start Tracking: the Live Activity's Stop with the app killed, an OS kill, a relaunch. Owner decision of 2026-11-29: persist it in the database on both platforms, mirror the screen's state, restore it once at launch, clear it on Reset only (a Stop leaves it, and so does Finish); the tracking session store and its offer stay as they are. The plan (`docs/epics/route-plan-kept-through-tracking.md`) found that the plan is already stored (`tbl_route_draft`, #250) and that both `RouteViewModel`s clear it at Start Tracking (the owner's task-60 decision), and proposes keeping it there instead, with no schema change. Reason for a record: a design decision for the owner (the plan's approval).
-- Done when: The owner has approved or changed the plan in `docs/epics/route-plan-kept-through-tracking.md`, and its queue entries are merged.
-- Refs: `docs/epics/route-plan-kept-through-tracking.md`; `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/route/RouteDraftStore.kt`; `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteViewModel.kt` (`startTracking`); `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`.
-
 ### ios-mainactor-run-hop-redundant
 - Type: task
 - Area: iosApp/Tracking, iosApp/History
@@ -191,6 +173,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: A temporary `MainActor.preconditionIsolated` before each of the three `await MainActor.run` hops (`HistoryViewModel.observe`, `TrackingViewModel.observeTrackingState` and `observeLocationIssues`) never fired: 7 hops in the History package tests (22 tests) and 64 in the Tracking package tests (89 tests) were already on the main actor, and the 9 UI tests passed with the probe in place (Xcode 27.1, iOS 26.5 simulator, packages in language mode 5). The location-issues hop was not reached by any test. `tm-ios` ("SKIE interop") and `tm-kmp-shared` say the resumption after `for await` is not guaranteed to be on the main actor. Reason for a record: an owner decision on a rule of two skills and on changing the view models, with the result of the simulator only.
 - Done when: the owner decides whether the three hops are removed and the two skill sentences corrected (after a test of the location-issues hop and a device run), or kept as a defensive measure with the sentences reworded.
 - Refs: `iosApp/Packages/History/Sources/History/HistoryViewModel.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift`; `.claude/skills/tm-ios/SKILL.md` ("SKIE interop"); `.claude/skills/tm-kmp-shared/SKILL.md` ("SKIE and Swift-facing API design").
+
+### android-process-death-ui-test-host-driven
+- Type: task
+- Area: androidApp/app, scripts
+- Order: 85
+- Source: queue entry route-plan-relaunch-ui-tests, 2026-11-29
+- Problem: The route plan's plan merged in #417 (under `docs/epics/`, its Test plan, UI Android) asks for an instrumented test that kills the app after Start Tracking and shows the Route screen's plan after the relaunch. An `androidTest` runs in the app's own process (`AndroidJUnitRunner`, no separate test process), so killing the app ends the test run: a probe with `am kill` and `am force-stop` ended "Instrumentation run failed due to Process crashed", and no line after the kill ran. `android-instrumented-rules.md` already says a scenario with a process boundary belongs to a host-driven design of its own, and no retries or Orchestrator are allowed. Seeding the plan is possible through the public `RouteDraftStore` and `UserProfileRepository` bindings; the kill is the blocker. Until then the behavior is covered by `RouteViewModelDraftTest` ("Start Tracking keeps the stored plan") and the `RouteDraftStoreImpl` Room tests, and on iOS by the terminate-and-relaunch UI test. Reason for a record: a test design for the owner (a host-driven runner, adb from the gate's Android UI step, or a separate test process in the build).
+- Done when: The owner has chosen the design, and a process-death test of the Route plan runs in the local gate's Android UI run and fails when the plan is cleared at Start Tracking; or the owner declines it with a reason.
+- Refs: the plan merged in #417 ("Test plan"); #422; `.claude/skills/tm-testing/android-instrumented-rules.md`; `androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/ExternalStopIntentLeavesSessionTest.kt`; `android-ui-test-launch-seam`.
 
 ### android-ui-test-launch-seam
 - Type: task

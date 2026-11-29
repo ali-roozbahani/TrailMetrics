@@ -20,7 +20,7 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
     private val deletes = MutableStateFlow(0)
     private val gate = CompletableDeferred<Unit>()
     private val locationIssueReported = MutableStateFlow(false)
-    private val sessionStorePrepared = MutableStateFlow(false)
+    private val preparedStores = MutableStateFlow(0)
 
     /** `getClosedRoute` calls received, counted on entry, before any hold. */
     val directionsRequestCount: Int get() = directionsRequests.value
@@ -39,11 +39,13 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
         get() = KoinPlatform.getKoin().get<TrackingSessionManager>().unsavedSessionWarning.isRaised.value
 
     /**
-     * Whether the production session store of a scenario that seeds or clears it at launch
-     * ([UiTestScenario.PausedSessionInRoomStore], [UiTestScenario.ClearedRoomSessionStore]) has done so in this
-     * launch; always false in the other scenarios.
+     * Whether every production store of a scenario that seeds or clears them at launch (the session store of
+     * [UiTestScenario.PausedSessionInRoomStore], the session store and the route-draft store of
+     * [UiTestScenario.ClearedRoomSessionStore], the route-draft store of [UiTestScenario.PlannedRouteInRoomStore])
+     * has done so in this launch; always false in the other scenarios.
      */
-    val isSessionStorePrepared: Boolean get() = sessionStorePrepared.value
+    val isSessionStorePrepared: Boolean
+        get() = scenario.preparedStoreCount > 0 && preparedStores.value >= scenario.preparedStoreCount
 
     /** Completes every held call. Calls made after this are not held. */
     fun releaseHeldCalls() {
@@ -62,7 +64,7 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
     }
 
     internal fun markSessionStorePrepared() {
-        sessionStorePrepared.value = true
+        preparedStores.update { it + 1 }
     }
 
     internal fun countDirectionsRequest() = directionsRequests.update { it + 1 }

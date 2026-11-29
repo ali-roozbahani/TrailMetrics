@@ -25,9 +25,10 @@ extension XCUIApplication {
         return app
     }
 
-    /// The tear-down of a test on the production (Room) session store: a launch of scenario
+    /// The tear-down of a test on a production (Room) store: a launch of scenario
     /// ClearedRoomSessionStore without the persist flag removes the persisted scenario choice and
-    /// clears the session store; it waits until the probe reports the clear done, then terminates.
+    /// clears the session store and the route-draft store; it waits until the probe reports both clears done,
+    /// then terminates.
     @MainActor
     static func clearPersistedScenarioAndRoomSessionStore() {
         let app = launched(scenario: "ClearedRoomSessionStore")
@@ -45,7 +46,7 @@ extension XCUIApplication {
         let expectation = XCTNSPredicateExpectation(predicate: cleared, object: nil)
         XCTAssertEqual(
             XCTWaiter().wait(for: [expectation], timeout: 10), .completed,
-            "The Room session store was not cleared at launch (probe: \(probe.label))"
+            "The Room session and route-draft stores were not cleared at launch (probe: \(probe.label))"
         )
         app.terminate()
     }

@@ -19,12 +19,14 @@ import org.koin.dsl.module
  * The exception is a scenario on the production session store ([UiTestScenario.productionSessionStore]): its
  * session store is [productionSessionStore], the production (Room) binding that [doInitKoinIosForUiTest]
  * resolved before this module replaced it, used as it is or wrapped in [UiTestPreparedSessionStore]; such a
- * scenario creates the Room database, nothing else of the list above.
+ * scenario creates the Room database, nothing else of the list above. The same holds for a scenario on the
+ * production route-draft store ([UiTestScenario.productionRouteDraftStore]): [productionRouteDraftStore].
  */
 internal fun uiTestOverrideModule(
     scenario: UiTestScenario,
     controls: UiTestControls,
-    productionSessionStore: TrackingSessionStore? = null
+    productionSessionStore: TrackingSessionStore? = null,
+    productionRouteDraftStore: RouteDraftStore? = null
 ): Module = module {
     single<LocationRepository> {
         UiTestLocationRepository(
@@ -37,10 +39,23 @@ internal fun uiTestOverrideModule(
     single<TrackingSessionStore> {
         sessionStoreOf(scenario, controls, productionSessionStore)
     }
-    single<RouteDraftStore> { UiTestRouteDraftStore() }
+    single<RouteDraftStore> { routeDraftStoreOf(scenario, controls, productionRouteDraftStore) }
     single<DirectionsRepository> { UiTestDirectionsRepository(scenario, controls) }
     single<ActivityHistoryRepository> { UiTestActivityHistoryRepository(scenario, controls) }
     single<UserProfileRepository> { UiTestUserProfileRepository() }
+}
+
+private fun routeDraftStoreOf(
+    scenario: UiTestScenario,
+    controls: UiTestControls,
+    productionRouteDraftStore: RouteDraftStore?
+): RouteDraftStore {
+    val production = scenario.productionRouteDraftStore ?: return UiTestRouteDraftStore()
+    val store = checkNotNull(productionRouteDraftStore) { "UI test: $scenario needs the production route-draft store" }
+    return when (production) {
+        UiTestProductionRouteDraftStore.AsStored -> store
+        UiTestProductionRouteDraftStore.Cleared -> UiTestPreparedRouteDraftStore(store, controls)
+    }
 }
 
 private fun sessionStoreOf(

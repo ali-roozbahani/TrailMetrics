@@ -17,8 +17,10 @@ import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.sessionMetrics
+import dev.roozbahani.trailmetrics.domain.usecase.shownSpeed
 import dev.roozbahani.trailmetrics.domain.util.Clock
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import kotlinx.coroutines.CancellationException
@@ -212,8 +214,10 @@ class TrackingViewModel(
     }
 
     /**
-     * The user deletes a finished session instead of saving it. The screen stays: the session becomes Idle and Start
-     * is offered again. Nothing happens while a Finish is saving it ([isSessionSaved]): the save then clears it.
+     * The user deletes a finished session instead of saving it, and the screen leaves for the previous one, as after
+     * Stop ([TrackingEvent.Discarded]; owner decision of 2026-11-28, it used to stay with Start offered). The discard
+     * is started first: its clear is not cancelled when the screen and this ViewModel are gone. Nothing happens, and
+     * the screen stays, while a Finish is saving it ([isSessionSaved]): the save then clears it.
      */
     private fun discardFinished() {
         val controls = trackingSessionManager.currentState.value.availableControls(isRestoring.value)
@@ -221,6 +225,7 @@ class TrackingViewModel(
         retainedSnapshotPath.value?.let(::deleteSnapshotFile)
         retainedSnapshotPath.value = null
         viewModelScope.launch { trackingSessionManager.discard() }
+        viewModelScope.launch { _events.send(TrackingEvent.Discarded) }
     }
 
     private fun finish(snapshotFilePath: String?) {
@@ -332,6 +337,10 @@ data class TrackingScreenState(
     val currentMetrics: TrackingMetrics?
         get() = trackingState.sessionMetrics()
 
+    /** The speed the metrics panel shows: `domain`'s rule (current while Tracking, the average once it stops). */
+    val shownSpeed: ShownSpeed?
+        get() = trackingState.shownSpeed()
+
     /** The recorded path the map draws: a line needs two points, so fewer draws nothing. */
     val recordedPathToDraw: List<Coordinates>
         get() = currentPath.takeIf { it.size >= MIN_POINTS_FOR_LINE }.orEmpty()
@@ -418,4 +427,7 @@ sealed interface TrackingEvent {
     /** Saving the in-progress session failed: the recording may not be saved. Once per session. */
     data object ShowSessionNotSaved : TrackingEvent
     data object Saved : TrackingEvent
+
+    /** The finished session was discarded from the finish card: the screen leaves, as after Stop. */
+    data object Discarded : TrackingEvent
 }

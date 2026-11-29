@@ -30,6 +30,8 @@ without arguments (a relaunch, the process the system starts for the Live Activi
 launch with a scenario and without the flag removes the choice. `PausedSessionInRoomStore`, `RoomStoredSession` and
 `ClearedRoomSessionStore` use the production (Room) session store, so a session outlives the process; a test that
 uses them clears the store in its tear-down with `XCUIApplication.clearPersistedScenarioAndRoomSessionStore()`.
+`PlannedRouteInRoomStore` (cleared at launch) and `RoomStoredRoutePlan` (as stored) use the production (Room)
+route-draft store the same way, and `ClearedRoomSessionStore` clears that table too.
 
 ## Probe
 
