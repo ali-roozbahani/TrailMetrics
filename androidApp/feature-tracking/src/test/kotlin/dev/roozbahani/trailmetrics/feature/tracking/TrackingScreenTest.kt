@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
@@ -172,13 +173,15 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `a stored finished session saved with a speed shows no current speed`() {
-        // A session stopped while tracking was stored with the speed of its last fix by an older version.
+    fun `a stored finished session saved with a speed shows its average speed, not the stored one`() {
+        // A session stopped while tracking was stored with the speed of its last fix (2.5 m/s, 9.0 km/h) by an
+        // older version.
         storeSession(TrackingState.Finished(STORED_METRICS.copy(currentSpeedMetersPerSecond = 2.5f)))
 
         showScreen()
             .assertCompletedCard()
-            .assertSpeedShown(NO_SPEED)
+            .assertAverageSpeedShown(STORED_AVERAGE_SPEED)
+        composeRule.onNodeWithText("9.0 km/h").assertDoesNotExist()
         assertIs<TrackingState.Finished>(trackingState())
     }
 
@@ -210,20 +213,29 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `Paused shows Resume and Stop, keeps the metrics and shows no current speed`() {
+    fun `Paused shows Resume and Stop, keeps the metrics and shows the average speed`() {
         showStartedSession()
         walkTwoFixes()
 
         robot.clickPause()
             .assertPausedControls()
-            // A paused session records nothing, so it has no current speed (the domain clears it on Pause).
-            .assertMetricsShown(
+            // A paused session records nothing, so it has no current speed: the recorded average is shown instead.
+            .assertStoppedMetricsShown(
                 distance = WALKED_DISTANCE,
                 time = WALKED_TIME,
-                speed = NO_SPEED,
+                averageSpeed = WALKED_AVERAGE_SPEED,
                 calories = WALKED_CALORIES
             )
         assertIs<TrackingState.Paused>(trackingState())
+    }
+
+    @Test
+    fun `Paused with no distance yet shows an unknown average speed`() {
+        showStartedSession()
+
+        robot.clickPause()
+            .assertPausedControls()
+            .assertAverageSpeedShown(NO_SPEED)
     }
 
     @Test
@@ -788,6 +800,12 @@ class TrackingScreenTest {
         // The speed over the last two fixes: ~55.6 m in 30 s, 6.67 km/h.
         const val WALKED_SPEED = "6.7 km/h"
         const val NO_SPEED = "-- km/h"
+
+        // The recorded distance over the recorded time: ~166.8 m in 60 s, 10.0 km/h.
+        const val WALKED_AVERAGE_SPEED = "10.0 km/h"
+
+        // 166 m in 60 s: 9.96 km/h.
+        const val STORED_AVERAGE_SPEED = "10.0 km/h"
 
         // Average 10.0 km/h: running MET 9.8 x 70 kg x 1/60 h = 11.4 kcal.
         const val WALKED_CALORIES = "11 kcal"

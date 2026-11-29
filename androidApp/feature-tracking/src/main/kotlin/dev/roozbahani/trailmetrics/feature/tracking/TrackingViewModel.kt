@@ -17,8 +17,10 @@ import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.sessionMetrics
+import dev.roozbahani.trailmetrics.domain.usecase.shownSpeed
 import dev.roozbahani.trailmetrics.domain.util.Clock
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import kotlinx.coroutines.CancellationException
@@ -331,6 +333,10 @@ data class TrackingScreenState(
 
     val currentMetrics: TrackingMetrics?
         get() = trackingState.sessionMetrics()
+
+    /** The speed the metrics panel shows: `domain`'s rule (current while Tracking, the average once it stops). */
+    val shownSpeed: ShownSpeed?
+        get() = trackingState.shownSpeed()
 
     /** The recorded path the map draws: a line needs two points, so fewer draws nothing. */
     val recordedPathToDraw: List<Coordinates>

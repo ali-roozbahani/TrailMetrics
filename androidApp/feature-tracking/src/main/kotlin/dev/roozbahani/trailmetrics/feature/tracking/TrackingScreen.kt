@@ -91,6 +91,8 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
+import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.domain.util.formatCalories
 import dev.roozbahani.trailmetrics.domain.util.formatDistance
 import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
@@ -420,6 +422,7 @@ fun TrackingScreen(
                     MetricsDisplay(
                         metrics = metrics,
                         elapsedMillis = elapsedMillis,
+                        speed = state.shownSpeed,
                         calories = state.calories
                     )
                     Spacer(modifier = Modifier.height(16.dp))
@@ -586,6 +589,8 @@ fun MetricsDisplay(
     metrics: TrackingMetrics,
     /** Read here only (a deferred read): a tick makes no new screen state, so it does not recompose the screen. */
     elapsedMillis: () -> Long,
+    /** `domain`'s choice of speed: the last fix's while Tracking, the session's average while Paused and Finished. */
+    speed: ShownSpeed?,
     calories: Double?,
     modifier: Modifier = Modifier
 ) {
@@ -612,8 +617,13 @@ fun MetricsDisplay(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricCell(
-                    label = stringResource(CoreStrings.label_speed),
-                    value = formatSpeed(metrics.currentSpeedMetersPerSecond),
+                    label = stringResource(
+                        when (speed?.kind) {
+                            SpeedKind.Average -> CoreStrings.label_average_speed
+                            SpeedKind.Current, null -> CoreStrings.label_speed
+                        }
+                    ),
+                    value = formatSpeed(speed?.metersPerSecond),
                     icon = Icons.Filled.Speed,
                     modifier = Modifier.weight(1f)
                 )

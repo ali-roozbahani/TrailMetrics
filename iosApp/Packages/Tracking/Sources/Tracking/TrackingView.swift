@@ -62,6 +62,7 @@ public struct TrackingView: View {
                         MetricsDisplay(
                             metrics: metrics,
                             elapsedMillis: { viewModel.displayedElapsedMillis },
+                            speed: viewModel.shownSpeed,
                             calories: viewModel.calories
                         )
                     }
