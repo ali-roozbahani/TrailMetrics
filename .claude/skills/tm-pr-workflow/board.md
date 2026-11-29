@@ -17,12 +17,16 @@ step of the gate and of CI's `tooling` job.
 1. **Add.** Everything this PR leaves for later that the sweep ("Docs follow the code you
    changed") does not fix goes somewhere, in every run, whether or not the task came from the
    board. A same-subject item within the bound is fixed, never left. Of the rest:
-   - **The agent can do it** (another subject, over the sweep's bound, a protected path the
-     owner merges): a queue entry and a PR of its own (`tm-agent-loop`, section 9), never a
-     record.
-   - **A `BOARD.md` record, in the same PR**, only for: an item that needs an owner decision
-     or design; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
-     at count 3 ("Flake log"; a runner-not-acquired failure never is). An `[important]` reviewer finding not fixed in the PR is deferred as
+   - **A follow-up found while a task is done never becomes a record.** It is a queue entry at the
+     end of the queue and a PR of its own (`tm-agent-loop`, section 9). The agent decides it itself
+     when it can. When it needs the owner (a product behavior, a cost, a protected path, something
+     that cannot be undone), the entry is added with `--kind owner`, the question goes into the
+     report with one recommended option and its reason, the rest of the queue goes on, and the entry
+     is built after the owner answers (owner agreement of 2026-11-29).
+   - **A `BOARD.md` record, in the same PR**, only for: an owner decision or design the owner
+     opened; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
+     at count 3 ("Flake log"; a runner-not-acquired failure never is).
+   - This rule does not turn existing records into entries; they stay records until resolved. An `[important]` reviewer finding not fixed in the PR is deferred as
      `queued <slug>` (a queue entry and a PR of its own, the push hook checks that the entry exists)
      or, when it is one of the items above, as `board record <slug>`.
      Each record states that one-line reason in its Problem; a record whose only reason is

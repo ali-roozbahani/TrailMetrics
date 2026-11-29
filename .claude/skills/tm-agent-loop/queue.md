@@ -38,7 +38,11 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   to the end of the queue with `add`, however many entries are open. An entry comes only from what the
   work or its review found, never from browsing for work (the board, the code, other records); the task's
   own PR, named or picked with `check-board.sh --next`, is the exception.
-- **Not in the queue:** an item that needs an owner decision or design, an epic, a finding of an
+- **A follow-up that needs the owner is still an entry** (`tm-pr-workflow`, "Board", rule 1): `--kind owner`, at
+  the end of the queue, with the question and one recommended option in the report; the rest of the queue goes on,
+  and the entry is built after the owner answers. `queue.sh` has no status for "waiting for the owner"; `kind owner`
+  and the report carry it.
+- **Not in the queue:** an owner decision or design the owner opened, an epic, a finding of an
   owner-opened sweep and a flake escalated at count 3. Those get a `BOARD.md` record instead. An epic run
   does not use the queue either: its subtasks are not PRs (they merge locally into the integration branch) and its one PR
   is opened at the end of the run, so none is an entry, and an epic starts only when the queue is `DONE` or waits for the owner alone
