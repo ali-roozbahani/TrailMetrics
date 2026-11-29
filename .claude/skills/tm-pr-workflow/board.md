@@ -2,9 +2,10 @@
 
 Moved word for word from `SKILL.md`, "Board". The rules are unchanged; they are still cited as `tm-pr-workflow`, "Board", rule N.
 
-`BOARD.md` at the repo root is the backlog of what the agent does not do on its own: epics,
-and tasks and drift that need the owner. Follow-ups the agent can do are PRs of the local queue
-(`tm-agent-loop`, section 9), not records. A record exists only while its item is open. Its header gives the record format, including `Order` (unique
+`BOARD.md` at the repo root is the backlog of what the agent does not do on its own: epics, owner
+decisions or designs the owner opened, findings of an owner-opened sweep and flakes at count 3 (rule 1).
+A follow-up found while a task is done is a PR of the local queue (`tm-agent-loop`, section 9), not a
+record, also when it needs the owner. A record exists only while its item is open. Its header gives the record format, including `Order` (unique
 integer, ascending = do first, across all sections) and the optional `After` (slugs that must
 be gone from the board first). `scripts/check-board.sh` enforces the format; it is the first
 step of the gate and of CI's `tooling` job.
