@@ -2,9 +2,10 @@
 //  LiveActivityTerminationTests.swift
 //  TrackingTests
 //
-//  The wait of `LiveActivityTermination` (what `applicationWillTerminate(_:)` runs): the ends run off the main actor
-//  and are waited for, and a wait that runs out returns instead of holding the terminating main thread. The ends
-//  through ActivityKit, and whether iOS calls `applicationWillTerminate(_:)` at all, are a human check on a device.
+//  What `applicationWillTerminate(_:)` runs (`LiveActivityTermination`): every Live Activity is ended, off the main
+//  actor, and the result says whether that finished in time; a wait that runs out returns instead of holding the
+//  terminating main thread. Device-only (the owner's measurement of 2026-11-29): whether iOS calls
+//  `applicationWillTerminate(_:)`, and the end through ActivityKit (`ActivityKitTerminationClient`).
 //
 
 @testable import Tracking
@@ -34,8 +35,47 @@ final class LiveActivityTerminationTests: XCTestCase {
         gate.open()
     }
 
-    func test_theWaitStaysWithinTheTimeUIKitGivesTheTermination() {
-        XCTAssertLessThan(LiveActivityTermination.waitSeconds, 5)
+    @MainActor
+    func test_termination_endsEveryLiveActivity_andReportsThatItFinishedInTime() {
+        let client = FakeTerminationClient(existingIDs: ["own", "orphan"])
+
+        let finished = LiveActivityTermination.endAllBeforeTermination(client: client, waitSeconds: 5)
+
+        XCTAssertEqual(client.endedIDs, ["own", "orphan"], "Not every Live Activity was ended at termination")
+        XCTAssertTrue(finished, "The ends were not reported as finished in time")
+    }
+
+    @MainActor
+    func test_termination_whoseEndsOutlastTheWait_reportsThatItDidNotFinishInTime() {
+        let gate = Gate()
+        let client = FakeTerminationClient(existingIDs: ["own"], beforeEachEnd: { await gate.wait() })
+
+        let finished = LiveActivityTermination.endAllBeforeTermination(client: client, waitSeconds: 0.2)
+
+        XCTAssertFalse(finished, "Ends still held past the wait were reported as finished in time")
+        gate.open()
+    }
+}
+
+/// A `LiveActivityTerminationClient` that records the ids it ends, optionally holding each end first.
+private final class FakeTerminationClient: LiveActivityTerminationClient, @unchecked Sendable {
+    private let lock = NSLock()
+    private let ids: [String]
+    private let beforeEachEnd: @Sendable () async -> Void
+    private var ended: [String] = []
+
+    init(existingIDs: [String], beforeEachEnd: @escaping @Sendable () async -> Void = {}) {
+        self.ids = existingIDs
+        self.beforeEachEnd = beforeEachEnd
+    }
+
+    var endedIDs: [String] { lock.withLock { ended } }
+
+    func existingIDs() -> [String] { ids }
+
+    func endImmediately(id: String) async {
+        await beforeEachEnd()
+        lock.withLock { ended.append(id) }
     }
 }
 

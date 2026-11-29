@@ -17,6 +17,26 @@
 import ActivityKit
 import Foundation
 
+/// What the ends at termination need of ActivityKit. Not on the main actor, unlike `LiveActivityClient`: at
+/// termination the main thread is blocked in the wait, so anything that needs the main actor would never run.
+protocol LiveActivityTerminationClient: Sendable {
+    /// The ids of every Activity of `TrackingActivityAttributes` the system holds for this app.
+    func existingIDs() -> [String]
+    /// Ends the Activity with `id` at once, with no final content.
+    func endImmediately(id: String) async
+}
+
+struct ActivityKitTerminationClient: LiveActivityTerminationClient {
+    func existingIDs() -> [String] {
+        Activity<TrackingActivityAttributes>.activities.map(\.id)
+    }
+
+    func endImmediately(id: String) async {
+        await Activity<TrackingActivityAttributes>.activities.first { $0.id == id }?
+            .end(nil, dismissalPolicy: .immediate)
+    }
+}
+
 public enum LiveActivityTermination {
     /// How long the terminating main thread waits for the ends to be sent. UIKit gives
     /// `applicationWillTerminate(_:)` about 5 seconds before it kills the process.
@@ -28,7 +48,13 @@ public enum LiveActivityTermination {
     /// run in a detached task, never on the main actor, so the wait cannot deadlock.
     @discardableResult
     public static func endAllBeforeTermination() -> Bool {
-        endAll(ending: endAllWithActivityKit, waitSeconds: waitSeconds)
+        endAllBeforeTermination(client: ActivityKitTerminationClient(), waitSeconds: waitSeconds)
+    }
+
+    /// As `endAllBeforeTermination()`, through `client`.
+    static func endAllBeforeTermination(client: LiveActivityTerminationClient, waitSeconds: TimeInterval) -> Bool {
+        // Stub with main's behavior for the red run: nothing is ended at termination.
+        endAll(ending: {}, waitSeconds: waitSeconds)
     }
 
     /// Runs `ending` off the main actor and waits up to `waitSeconds` for it; true when it finished in time.
@@ -39,12 +65,5 @@ public enum LiveActivityTermination {
             done.signal()
         }
         return done.wait(timeout: .now() + waitSeconds) == .success
-    }
-
-    @Sendable
-    private static func endAllWithActivityKit() async {
-        for activity in Activity<TrackingActivityAttributes>.activities {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
     }
 }
