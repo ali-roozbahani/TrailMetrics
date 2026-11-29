@@ -27,7 +27,10 @@ composition root, an unknown name stops it.
 `launched(scenario:persistsForLaterLaunches: true)` also passes `-uiTestScenarioPersists YES`: the app then keeps
 the scenario's `scenarioForLaterLaunches` in its own UserDefaults (`uiTestPersistedScenario`), and a later launch
 without arguments (a relaunch, the process the system starts for the Live Activity's Stop) runs that scenario. A
-launch with a scenario and without the flag removes the choice. `PausedSessionInRoomStore`, `RoomStoredSession` and
+launch with a scenario and without the flag removes the choice, and so does a launch with no scenario and
+`-uiTestNoScenario YES` (`XCUIApplication.launchedWithoutScenario()`, `noScenarioArguments`), which then runs the
+normal composition root: `LaunchUITests` and `LaunchPerformanceTests` launch that way, so a choice left by a
+tear-down that did not run cannot reach them. `PausedSessionInRoomStore`, `RoomStoredSession` and
 `ClearedRoomSessionStore` use the production (Room) session store, so a session outlives the process; a test that
 uses them clears the store in its tear-down with `XCUIApplication.clearPersistedScenarioAndRoomSessionStore()`.
 `PlannedRouteInRoomStore` (cleared at launch) and `RoomStoredRoutePlan` (as stored) use the production (Room)
