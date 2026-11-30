@@ -5,7 +5,7 @@
 #
 #   scripts/main-ci-status.sh                 the latest completed `push` run of ci.yml on main
 #   scripts/main-ci-status.sh --recent <n>    the last n (1 to 20) push runs, newest first (below)
-#   scripts/main-ci-status.sh --ack <run id>  record that the owner accepts a red run (below)
+#   scripts/main-ci-status.sh --ack <run id>  record that a red run is accepted (below)
 #   scripts/main-ci-status.sh --self-test
 #
 # Reads only through REST (`gh api` GET); `origin/main`'s head is read
@@ -44,7 +44,13 @@
 #
 # --ack <run id> stores the run id in ~/agent-workspace/main-ci-ack (outside the repo, created when
 # missing; MAIN_CI_ACK_FILE replaces the path, for the self-test) and prints `ACK <stored id>`. It
-# never lowers the stored id. Only the owner's "go on" after a red run is a reason to call it.
+# never lowers the stored id. Every red run at or below the stored id counts as acknowledged, so one
+# --ack acknowledges all of them, not only <run id>. A reason to call it is the owner's "go on" after a red
+# run, or the one case the agent acknowledges itself (tm-pr-workflow, "Before starting"): the failed job's
+# annotation says "The job was not acquired by Runner of type hosted", that job ran no step, and a later
+# green run of main or a green full UI run is on a commit that contains the red run's commit. That case
+# allows --ack <run id> only when every unacknowledged red run at or below <run id> is of this kind. The
+# script does not check the three facts; the caller reads them.
 # Environment: MAIN_CI_STATUS_HEAD (a 40-hex SHA) replaces the local ref, for the self-test.
 #
 # --self-test runs every case in scripts/main-ci-status-fixtures/ against a fake `gh` (no network):
@@ -99,6 +105,10 @@ self_test() {
     "$0" --recent 5 extra > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --recent with an extra argument does not exit 2"; failed=1; }
     "$0" --ack > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --ack without a value does not exit 2"; failed=1; }
     "$0" --ack x > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --ack with a non-number does not exit 2"; failed=1; }
+    # One stored id acknowledges every red run at or below it, not only that run (fixture
+    # recent-ack-covers-every-lower-red: ack 44 leaves only run 45 unacknowledged). The agent's own --ack for a
+    # runner-not-acquired run (tm-pr-workflow, "Before starting") is therefore allowed only when every
+    # unacknowledged red run up to that id is of that kind.
     # --ack creates the file (and its directory), raises the id and never lowers it
     local ack="$T/sub/ack" out
     out="$(MAIN_CI_ACK_FILE="$ack" "$0" --ack 50 2>&1)"

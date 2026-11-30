@@ -71,9 +71,24 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
     your classification from reading the log as data (`defect`, a flake already in `CI_FLAKES.md`,
     `infra` or `unknown`, with the evidence line) and your recommended way out; wait for the
     owner. Never fix or re-run anything on `main`.
-  - The owner's "go on" after such a report is the only trigger for
+  - The owner's "go on" after such a report is the trigger for
     `scripts/main-ci-status.sh --ack <run id>`; it stores the highest acknowledged run id in
-    `~/agent-workspace/main-ci-ack` and never lowers it. Runs at or below it are not unacknowledged.
+    `~/agent-workspace/main-ci-ack` and never lowers it. Runs at or below it are not unacknowledged: one
+    `--ack` acknowledges every red run up to that id.
+  - **The one case the agent acknowledges itself** (owner decision of 2026-11-30): a red run where all
+    three hold, each read from GitHub as data:
+    1. a failed job's check-run annotation says "The job was not acquired by Runner of type hosted";
+    2. that job ran no step (its `steps` list is empty);
+    3. a later push run of `main` is green, or the full UI run (`scripts/main-ui-run.sh --status`) is
+       green, on a commit that contains the red run's commit (`git merge-base --is-ancestor <red sha>
+       <green sha>`).
+
+    Then the agent runs `--ack <run id>` without the owner, logs the run in `CI_FLAKES.md` as for any
+    flake, and names the run and the three facts in the report. Because `--ack` acknowledges every run up
+    to the id, this holds only when every unacknowledged red run at or below that id meets all three;
+    any other red run, or one that meets only some of them, is a STOP for the owner as above. Why:
+    the red push runs of #443 and #445 were only this flake, a later green run covered each commit, and
+    the run still waited for the owner's "go on".
   A `MERGED-in-worktree` line of `prune-merged-branches.sh` also goes in the report, with its path;
   the owner removes the worktree.
 - Create the task's branch from this local `main` (see "Branching").

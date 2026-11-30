@@ -1,0 +1,1 @@
+{"jobs": [{"name": "Android \u2014 all stages", "conclusion": "success"}, {"name": "iOS build \u2014 lint, app build, package tests", "conclusion": "cancelled"}, {"name": "iOS \u2014 all stages", "conclusion": "failure"}]}
