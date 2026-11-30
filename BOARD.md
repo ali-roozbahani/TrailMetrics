@@ -437,15 +437,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: every `@OptIn` in production Kotlin has a comment line saying why, and `IosLocationRepositoryImpl` opts in on the members that need it; `grep -rn -B1 '@OptIn' androidApp data --include=*.kt` shows a comment above each.
 - Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`UserProfileBottomSheet`); `data/src/iosMain/kotlin/dev/roozbahani/trailmetrics/data/local/database/DatabaseBuilder.ios.kt`; `data/src/iosMain/kotlin/dev/roozbahani/trailmetrics/data/location/IosLocationRepositoryImpl.kt`; `tm-android` ("No deprecated APIs (Kotlin)").
 
-### unused-template-colors-in-core-ui
-- Type: task
-- Area: androidApp/core-ui
-- Order: 430
-- Source: sweep tm-android
-- Problem: `tm-android` "No dead code": unused `internal`/`public` code is not caught by detekt, so check it yourself (no severity given; read as `important`). `core-ui`'s `Color.kt` keeps six default-template colors (`Purple80`, `PurpleGrey80`, `Pink80`, `Purple40`, `PurpleGrey40`, `Pink40`) under "Default template colors". `git grep` finds each name only in its own declaration, so none is used by any module, test or resource. Count 6, one file. Recorded, not fixed: this sweep changes no code (and `UnusedPrivateProperty` would not flag a public `val`).
-- Done when: `git grep -n -E 'Purple80|PurpleGrey80|Pink80|Purple40|PurpleGrey40|Pink40' -- . ':!BOARD.md'` returns nothing and the "Default template colors" comment is gone.
-- Refs: `androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/designsystem/theme/Color.kt`; `tm-android` ("No dead code").
-
 ### ios-tracking-viewmodel-switch-default-on-kotlin-enum
 - Type: task
 - Area: iosApp/Tracking
