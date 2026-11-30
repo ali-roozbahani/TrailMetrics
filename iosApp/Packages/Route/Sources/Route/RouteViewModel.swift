@@ -10,12 +10,12 @@ import SharedKit
 public class RouteViewModel: ObservableObject {
     private static let minWaypoints = 3
 
-    @Published public var startPoint: Coordinates?
-    @Published public var waypoints: [RoutePoint] = []
-    @Published public var generatedRoute: Route?
-    @Published public var userProfile: UserProfile?
-    @Published public var selectedActivityType: ActivityType = .running
-    @Published public var isLoading = false
+    @Published public private(set) var startPoint: Coordinates?
+    @Published public private(set) var waypoints: [RoutePoint] = []
+    @Published public private(set) var generatedRoute: Route?
+    @Published public private(set) var userProfile: UserProfile?
+    @Published public private(set) var selectedActivityType: ActivityType = .running
+    @Published public private(set) var isLoading = false
 
     public var canGenerateRoute: Bool {
         startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
