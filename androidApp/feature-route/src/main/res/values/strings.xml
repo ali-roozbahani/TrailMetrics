@@ -8,4 +8,5 @@
     <string name="btn_save">Save</string>
     <string name="btn_retry">Retry</string>
     <string name="cd_user_profile">User Profile</string>
+    <string name="cd_waypoint_marker">Waypoint, tap to remove</string>
 </resources>

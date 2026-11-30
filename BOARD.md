@@ -410,15 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### route-waypoint-marker-no-content-description
-- Type: task
-- Area: androidApp/feature-route
-- Order: 400
-- Source: sweep tm-android
-- Problem: `tm-android` "Compose": meaningful `contentDescription` (string resource, `cd_*` key) on interactive or informational elements, `null` only for decorative ones (no severity given; read as `important`). The waypoint marker in `RouteScreen` is a `MarkerComposable` whose `onClick` removes the waypoint, and its `Icon` has `contentDescription = null`. Count 1. The other `null` descriptions were read: they are icons next to a text label, a decorative snapshot image and the bottom bar items, and are decorative. Whether a map marker is reachable by a screen reader at all depends on the Maps Compose version, so the fix needs a decision. Recorded, not fixed.
-- Done when: the waypoint marker's `Icon` has a `contentDescription` from a `cd_*` string resource (or the owner records that map markers are exempt in `tm-android`), and `grep -n 'cd_' androidApp/core-ui/src/main/res/values/strings.xml` lists it.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`MarkerComposable`); `androidApp/core-ui/src/main/res/values/strings.xml`; `tm-android` ("Compose").
-
 ### opt-in-without-reason-or-too-wide
 - Type: task
 - Area: androidApp/feature-route, data
