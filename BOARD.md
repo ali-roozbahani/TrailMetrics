@@ -419,15 +419,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: `grep -n 'default:' iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift` returns nothing and `currentPath` lists all `TrackingState` cases (or is replaced by the shared domain rule).
 - Refs: `iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift` (`currentPath`); `tm-ios` ("SKIE interop from Swift").
 
-### ios-contentview-calls-koinhelper
-- Type: task
-- Area: iosApp
-- Order: 470
-- Source: sweep tm-ios
-- Problem: `tm-ios` "Koin / KoinHelper" and "ViewModel shape": never call `KoinHelper()` anywhere except in a default argument or the composition root (no severity given; read as `important`). `ContentView.handleOpenURL` calls `KoinHelper().trackingSessionManager().currentState.value` and switches on it to decide whether to select the Route tab. `ContentView` is a View, not the composition root (`TrailMetricsApp.init`), so the read bypasses injection and no test can fake it. Count 1. Recorded, not fixed: the fix (the app-level state or a small ViewModel for the tab selection, injected with a default parameter) is a design choice for the app target.
-- Done when: `grep -n 'KoinHelper()' iosApp/TrailMetrics/ContentView.swift` returns nothing and the open-URL handling reads the session state through an injected dependency, with a test or a UI-test scenario for the tab switch.
-- Refs: `iosApp/TrailMetrics/ContentView.swift` (`handleOpenURL`); `iosApp/TrailMetrics/TrailMetricsApp.swift`; `tm-ios` ("Koin / KoinHelper").
-
 ### ios-viewmodel-state-not-private-set
 - Type: task
 - Area: iosApp/Route, iosApp/History
