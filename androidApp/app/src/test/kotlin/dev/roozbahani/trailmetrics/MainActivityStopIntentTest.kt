@@ -67,17 +67,32 @@ class MainActivityStopIntentTest {
         controller.assertStopRequested()
     }
 
+    // What the system does on rotation: the state is saved, the Activity is destroyed and a new one is created from
+    // that state, still holding the intent of the first launch.
+    private fun ActivityController<MainActivity>.recreateFromSavedState(): ActivityController<MainActivity> {
+        val savedState = Bundle()
+        saveInstanceState(savedState)
+        pause().stop().destroy()
+        return Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create(savedState)
+    }
+
     @Test
-    fun `a recreated Activity does not ask to discard again`() {
+    fun `a recreated Activity does not ask again for a request already forwarded`() {
         val first = Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create()
         first.assertStopRequested()
-        // What the system does on rotation: the state is saved, the Activity is destroyed and a new one is
-        // created from that state, still holding the intent of the first launch.
-        val savedState = Bundle()
-        first.saveInstanceState(savedState)
-        first.pause().stop().destroy()
+        // What the composition root does once it has forwarded the requests.
+        first.get().discardSessionRequested.value = false
+        first.get().stopTrackingRequested.value = false
 
-        Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create(savedState).assertNothingRequested()
+        first.recreateFromSavedState().assertNothingRequested()
+    }
+
+    @Test
+    fun `a request not yet forwarded survives a recreation before the first composition`() {
+        // Created only, never composed: the requests are still pending when the Activity is recreated.
+        val first = Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create()
+
+        first.recreateFromSavedState().assertStopRequested()
     }
 
     @Test
