@@ -61,26 +61,22 @@ which the machine token lacks) and never rely on `reviewDecision`.
 Once the checks are done, check each one, in order, for the PR's current head SHA. All must
 hold:
 
-1. The required CI checks are green on the head SHA: `Android — all stages`,
-   `iOS — all stages` and `Repo tooling — policy checks and script self-tests` (names exactly).
+1. The required CI checks are green on the head SHA: `Repo tooling — policy checks and script self-tests` and
+   `Review — pr-reviewer` (names exactly; the reviewer's verdict is condition 4). The Android and iOS builds do not
+   run on a pull request (ci.yml, owner decision of 2026-11-30); their proof before the merge is condition 7, and
+   `main`'s push run is their first CI run.
 2. The PR head is a branch of this repository (`isCrossRepository` is `false`).
 3. The author is `peter-christofer-bot`.
 4. The CI annotation says `APPROVE` for that head SHA (section 7), and each `[important]` finding of
    the CI report has a disposition in the PR description.
 5. The local reviewer's recorded verdict for that SHA is `APPROVE`, and each `[important]`
-   finding of the local report has a disposition in the PR description. A head that is a
-   merge-only update of a reviewed commit (GitHub's branch update, `scripts/queue/update-branch.sh`)
-   counts when `scripts/queue/local-verdict-for-head.sh <N>` prints `APPROVE <reviewed sha>`; the
-   dispositions are then those of the reviewed commit's report.
+   finding of the local report has a disposition in the PR description.
 6. The PR touches no protected path.
 7. The local gate passed on that head SHA: `scripts/queue/gate-evidence.sh <N>` prints `GATE_OK <SHA>`. It holds when
    the SHA is in the clone's `.gate-passed-heads` (the gate appends each commit it passes) and the description's
    Tier 1 quotes the gate's last line `GATE_EXIT 0 HEAD <SHA>`. A head the gate did not pass, such as one that
-   GitHub's branch update made (`scripts/queue/update-branch.sh`), is "no".
-
-An older SHA's red `iOS — all stages` whose log shows `needs.*.result = cancelled` is a
-superseded run (the aggregator reports under `always()` when a newer push cancels the run), not
-a failure; only the current head SHA's checks count.
+   GitHub's branch update made, is "no": the queue brings `main` into a PR by a local merge, review and gate
+   (`queue.md`, `BEHIND`).
 
 The commands that read each condition are in `ci-report.md`, "Checking the merge conditions".
 

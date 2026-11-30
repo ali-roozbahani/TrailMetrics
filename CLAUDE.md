@@ -71,7 +71,10 @@ MockK and Turbine are not in the catalog. No JUnit5, no AssertK, no Truth. Detai
   iOS code or shared code changed), a non-blocking merged Kover coverage report, an enforced
   `koverVerify` (per-module minimum line coverage) and the full UI tests of the platform or platforms
   the diff touches (`scripts/classify-changes.sh --ui-scope`: Android on a dedicated AVD, iOS on a
-  pinned simulator). CI's heavy steps follow the same decision.
+  pinned simulator). CI's Android and iOS build and test jobs run on `main` only, after the merge
+  (every push full); a pull request gets the tooling check and the CI reviewer, and merge condition 7
+  (`tm-agent-loop`) checks that the gate passed on its exact head. A full CI run of a branch, or again
+  after a runner-not-acquired red run, is `workflow_dispatch` (`gh workflow run CI --ref <branch>`).
   `./gradlew test` alone runs zero KMP tests.
 - Do not change docs/architecture, CI config, lint config or this file as a side effect
   of an unrelated task. Fixing a skill or CLAUDE.md line that describes the exact code the

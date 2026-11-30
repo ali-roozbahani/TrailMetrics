@@ -1,4 +1,3 @@
 Android — all stages	in_progress	-
 Review — pr-reviewer	completed	success
-Repo tooling — policy checks and script self-tests	completed	success
-TIMEOUT Android — all stages; missing: iOS — all stages
+TIMEOUT Android — all stages; missing: Repo tooling — policy checks and script self-tests

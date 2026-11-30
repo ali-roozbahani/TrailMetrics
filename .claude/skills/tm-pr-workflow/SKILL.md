@@ -70,9 +70,15 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   - An unacknowledged `failure`: STOP before any edit. Report the PR and merge SHA, the failed jobs,
     your classification from reading the log as data (`defect`, a flake already in `CI_FLAKES.md`,
     `infra` or `unknown`, with the evidence line) and your recommended way out; wait for the
-    owner. Never fix or re-run anything on `main`.
+    owner. Never fix or re-run anything on `main`. The Android and iOS jobs run only on the push of `main`, after
+    the merge (owner decision of 2026-11-30), so a red build or test job is most likely a `defect` of the merged
+    commit, and the way out is its fix or its revert as a PR (below). A full run of a branch, or again after the
+    runner shortage, is the owner's `workflow_dispatch` (`gh workflow run CI --ref <branch>`).
   - The owner's "go on" after such a report is the trigger for
-    `scripts/main-ci-status.sh --ack <run id>`; it stores the highest acknowledged run id in
+    `scripts/main-ci-status.sh --ack <run id>`, and, for a red run that is not the runner shortage, for the entry of
+    its fix or revert, first in the queue: `scripts/queue/queue.sh add main-ci-red-<run id> --branch
+    bugfix/main-ci-red-<run id> --first --kind agent --task <file>` (`tm-agent-loop`, `queue.md`, "A red run of
+    `main`"). `--ack` stores the highest acknowledged run id in
     `~/agent-workspace/main-ci-ack` and never lowers it. Runs at or below it are not unacknowledged: one
     `--ack` acknowledges every red run up to that id.
   - **The one case the agent acknowledges itself** (owner decision of 2026-11-30): a red run where all

@@ -16,8 +16,13 @@ foreground without `--max-seconds 540`: that prints `PENDING <names>` (exit 3) a
 run the same command again; 10 `PENDING` in a row are a `TIMEOUT`. Prefer the background run.
 While that command runs, you do not end your turn, do not send a report and do not stop.
 
-**Reviewer first, and acted on the moment it is posted.** The reviewer finishes in about 2 minutes, the
-other jobs in 20 to 40, and a green check run can still carry `[blocking]` findings (`ESCALATE_TO_HUMAN`,
+**What runs on a pull request.** The tooling job (`Repo tooling — policy checks and script self-tests`, about
+3 minutes) and the CI reviewer (`Review — pr-reviewer`, about 2). ci.yml's Android and iOS jobs do not run on a pull
+request and show as skipped (owner decision of 2026-11-30): they run on the push of `main` after the merge, and the
+local gate on the exact head is their check before it (`merge.md`, condition 7).
+
+**Reviewer first, and acted on the moment it is posted.** The reviewer finishes in about 2 minutes, and a
+green check run can still carry `[blocking]` findings (`ESCALATE_TO_HUMAN`,
 `APPROVE, <n> important`). So after a push run this first, on its own:
 
 ```bash
@@ -66,8 +71,8 @@ It exits with one line per check run (name, status, conclusion) and a last line:
   (above); read the report and decide now.
 - `SUPERSEDED <new sha>` (exit 1): a newer push changed the PR head, so watch that SHA instead.
 
-A check run that does not exist yet counts as not finished: `ALL_GREEN` needs the three required
-checks of section 8 and `Review — pr-reviewer` to exist (the list is `REQUIRED_CHECKS` in the
+A check run that does not exist yet counts as not finished: `ALL_GREEN` needs the two required
+checks of section 8, the tooling check and `Review — pr-reviewer`, to exist (the list is `REQUIRED_CHECKS` in the
 script) as well as every run completed, so a `TIMEOUT` can end with `missing:` the names that
 never appeared.
 
