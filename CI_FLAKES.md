@@ -210,7 +210,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 10 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 7 (the current name of the first two jobs' merged job)
+- Count: 12 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 9 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -250,6 +250,13 @@ run, and the jobs it hit are counted below.
     acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages` failed. Android and tooling passed; #445
     changed no iOS file. The full UI run on `main` at the same commit (246162d7, `scripts/main-ui-run.sh`) was green on both
     platforms. The owner acknowledged the run after reading the report
+  - 2026-11-30, run 46482025187 (push to `main`, merge of #446), job `iOS build — lint, app build, package tests`, re-run: no. The
+    job waited 15 minutes (18:14:13Z to 18:29:13Z) and was cancelled with no step run; the check-run annotation says "The job was not
+    acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages` failed. Android and tooling passed; #446
+    changed `scripts/queue/queue.sh` and skill text only. The owner acknowledged it (with the next run, by `--ack 46483625596`)
+  - 2026-11-30, run 46483625596 (push to `main`, merge of #447), job `iOS build — lint, app build, package tests`, re-run: no. The
+    job waited 15 minutes (18:23:00Z to 18:38:01Z) and was cancelled with no step run; the same annotation; `iOS — all stages`
+    failed. Android and tooling passed; #447 changed `CI_FLAKES.md` only. The owner acknowledged the run after reading the report
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
