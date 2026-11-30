@@ -410,33 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### route-waypoint-marker-ad-hoc-color
-- Type: task
-- Area: androidApp/feature-route
-- Order: 390
-- Source: sweep tm-android
-- Problem: `tm-android` "Compose": colors come from `core-ui`'s `designsystem/theme`, with no ad-hoc color literals in features (no severity given; read as `important`). The waypoint marker icon in `RouteScreen` is tinted with `Color.Red`, not a theme color (`TrailRed` or `MaterialTheme.colorScheme.error`). Count 1. The other `Color.*` uses are in the theme files themselves and in `core-ui`'s `CurrentLocationMarker` (white border), which is not a feature and was read as not a violation. Recorded, not fixed: this sweep changes no code, and which theme color the marker should use is a design choice.
-- Done when: `grep -n 'Color\.Red' androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` returns nothing and the marker tint is a theme color.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (the `MarkerComposable` of the waypoints); `androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/designsystem/theme/Color.kt`; `tm-android` ("Compose").
-
-### route-waypoint-marker-no-content-description
-- Type: task
-- Area: androidApp/feature-route
-- Order: 400
-- Source: sweep tm-android
-- Problem: `tm-android` "Compose": meaningful `contentDescription` (string resource, `cd_*` key) on interactive or informational elements, `null` only for decorative ones (no severity given; read as `important`). The waypoint marker in `RouteScreen` is a `MarkerComposable` whose `onClick` removes the waypoint, and its `Icon` has `contentDescription = null`. Count 1. The other `null` descriptions were read: they are icons next to a text label, a decorative snapshot image and the bottom bar items, and are decorative. Whether a map marker is reachable by a screen reader at all depends on the Maps Compose version, so the fix needs a decision. Recorded, not fixed.
-- Done when: the waypoint marker's `Icon` has a `contentDescription` from a `cd_*` string resource (or the owner records that map markers are exempt in `tm-android`), and `grep -n 'cd_' androidApp/core-ui/src/main/res/values/strings.xml` lists it.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`MarkerComposable`); `androidApp/core-ui/src/main/res/values/strings.xml`; `tm-android` ("Compose").
-
-### unused-template-colors-in-core-ui
-- Type: task
-- Area: androidApp/core-ui
-- Order: 430
-- Source: sweep tm-android
-- Problem: `tm-android` "No dead code": unused `internal`/`public` code is not caught by detekt, so check it yourself (no severity given; read as `important`). `core-ui`'s `Color.kt` keeps six default-template colors (`Purple80`, `PurpleGrey80`, `Pink80`, `Purple40`, `PurpleGrey40`, `Pink40`) under "Default template colors". `git grep` finds each name only in its own declaration, so none is used by any module, test or resource. Count 6, one file. Recorded, not fixed: this sweep changes no code (and `UnusedPrivateProperty` would not flag a public `val`).
-- Done when: `git grep -n -E 'Purple80|PurpleGrey80|Pink80|Purple40|PurpleGrey40|Pink40' -- . ':!BOARD.md'` returns nothing and the "Default template colors" comment is gone.
-- Refs: `androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/designsystem/theme/Color.kt`; `tm-android` ("No dead code").
-
 ### ios-tracking-viewmodel-switch-default-on-kotlin-enum
 - Type: task
 - Area: iosApp/Tracking
