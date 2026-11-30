@@ -437,15 +437,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: `grep -rn '@Published public var' iosApp/Packages/*/Sources` returns nothing, the package tests pass, and the example in `tm-ios` ("ViewModel shape") shows `public private(set)`.
 - Refs: `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`; `iosApp/Packages/History/Sources/History/HistoryViewModel.swift`, `.../DetailsViewModel.swift`; `tm-ios` ("ViewModel shape").
 
-### ios-design-system-unused-colors
-- Type: task
-- Area: iosApp/DesignSystem
-- Order: 490
-- Source: sweep tm-ios
-- Problem: `tm-ios` "No dead code": no unused declarations (`tm-android`, "No dead code", which it refers to, notes that unused public code is not caught by a linter). `Color+TrailMetrics.swift` in `DesignSystem` declares `trailGreenLight`, `trailBlue` and `trailBlueLight`; `git grep` finds each name only in its own declaration, so no package, target or test uses them (`trailGreen`, `trailRed` and `trailAmber` are used). Count 3, one file. They mirror Android's brand colors and may be wanted for the Figma design system epic, so whether to delete or keep them is a decision. Recorded, not fixed.
-- Done when: `git grep -n -E 'trailGreenLight|trailBlueLight|trailBlue\b' -- iosApp` returns nothing, or each is used by a view, or the owner records that the tokens are kept for the design system.
-- Refs: `iosApp/Packages/DesignSystem/Sources/DesignSystem/Color+TrailMetrics.swift`; `tm-ios` ("No dead code"); `figma-design-system`.
-
 ### pause-resume-joins-path-with-a-straight-segment
 - Type: task
 - Area: domain, androidApp, iosApp

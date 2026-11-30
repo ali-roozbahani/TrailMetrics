@@ -23,8 +23,8 @@
 # --until-complete (the wait after a flake) does not read it: both behave as before.
 #
 # --review-first waits only for the check run `Review — pr-reviewer` of the SHA to be completed
-# (about 2 minutes) and never for the other jobs: the agent fixes what the verdict shows while Android
-# and iOS still run (tm-agent-loop, section 6, watching-ci.md). It prints the rows, `REVIEW_VERDICT <line>` (given a PR
+# (about 2 minutes) and never for the other jobs: the agent fixes what the verdict shows while the other
+# jobs still run (tm-agent-loop, section 6, watching-ci.md). It prints the rows, `REVIEW_VERDICT <line>` (given a PR
 # number) and `REVIEW_DONE <conclusion>; still running: <names>[; missing: <names>]` (exit 0) for a
 # conclusion of success or skipped and a verdict that needs nothing; "(none)" when nothing is running.
 # A verdict that needs action is `REVIEW_ACTION` (exit 4) as above. Any other conclusion is the same case as the
@@ -94,7 +94,8 @@
 #                                   --max-seconds only: n seconds passed, nothing is decided;
 #                                   run the same command again                           exit 3
 #   SUPERSEDED <new sha>            the PR head is no longer the SHA being watched       exit 1
-# The reviewer finishes in about 2 minutes, the Android and iOS jobs in 15 to 40; the reviewer's
+# The reviewer finishes in about 2 minutes, the tooling job of a pull request in about 3 (the Android and iOS jobs,
+# on a push of main or workflow_dispatch, in 15 to 40); the reviewer's
 # verdict is read with scripts/read-ci-verdict.sh, any other failed job by its log. With
 # --review-first only the reviewer's failure ends the wait early.
 # Names are joined with "; ". Exit 2 is a usage error, a missing tool, unreadable data, or a `gh`
@@ -117,14 +118,13 @@ set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FIXTURES="$ROOT/scripts/wait-for-checks-fixtures"
-# The check runs that must exist, by exact name, for ALL_GREEN: the three required checks of
-# tm-agent-loop section 8, merge.md (branch protection) and the CI reviewer's check run
-# (.github/workflows/pr-review.yml). One name per line (names contain commas). If a check is
-# renamed, the run waits until the timeout and names it as missing instead of turning green:
-# update this list with the rename.
-REQUIRED_CHECKS="Android — all stages
-iOS — all stages
-Repo tooling — policy checks and script self-tests
+# The check runs that must exist, by exact name, for ALL_GREEN: the two required checks of a pull request
+# (tm-agent-loop section 8, merge.md, condition 1; branch protection): the tooling job of ci.yml and the CI
+# reviewer's check run (.github/workflows/pr-review.yml). The Android and iOS checks do not run on a pull request
+# (ci.yml, owner decision of 2026-11-30); where they run (a push of main, workflow_dispatch) every run that exists is
+# still waited for. One name per line (names contain commas). If a check is renamed, the run waits until the timeout
+# and names it as missing instead of turning green: update this list with the rename.
+REQUIRED_CHECKS="Repo tooling — policy checks and script self-tests
 Review — pr-reviewer"
 REVIEWER_CHECK="Review — pr-reviewer"
 USAGE="usage: scripts/wait-for-checks.sh [--review-first | --until-complete] [--review-acked] [--max-seconds <n>] <PR number | head SHA> | --self-test"
