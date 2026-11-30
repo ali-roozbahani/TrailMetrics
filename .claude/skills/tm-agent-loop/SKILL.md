@@ -158,7 +158,8 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   (`tm-pr-workflow`, "Board", rule 1). The queue has no limit on open entries (owner decision of
   2026-11-27). An entry other than the task's own PR comes only from what the work or its review found, never
   from browsing for work.
-  A follow-up that needs the owner is an entry too (`--kind owner`, its question in the report).
+  A follow-up that needs the owner is an entry too (`--kind owner`, its question in the report); once the owner
+  has answered a question that was its only reason, it becomes an agent entry (`queue.sh set <slug> kind=agent`).
   Board instead: an owner-opened decision or design, an epic, an owner-opened sweep finding, a flake at count 3.
 - Do what `scripts/queue/queue.sh next` prints (`add` and `set` end with a `next:` line that is the
   same answer: follow it, not your own plan, so a second entry is built only while the first is
