@@ -78,13 +78,14 @@ internal fun applyBackgroundTracking(settings: LocationManagerSettings, enabled:
     settings.activityType = if (enabled) CLActivityTypeFitness else CLActivityTypeOther
 }
 
-@OptIn(ExperimentalForeignApi::class)
 class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates {
 
     private var pendingCurrentLocation: Continuation<Result<Coordinates>>? = null
     private var pendingAuthorization: Continuation<Boolean>? = null
     private var updatesChannel: ProducerScope<LocationUpdate>? = null
 
+    // The update handler reads CLLocation.coordinate, a C struct, with useContents.
+    @OptIn(ExperimentalForeignApi::class)
     private val delegate = LocationManagerDelegate(
         onUpdate = { location ->
             val coordinates = location.coordinate.useContents {

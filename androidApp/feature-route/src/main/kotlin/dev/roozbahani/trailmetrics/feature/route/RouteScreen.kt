@@ -368,6 +368,7 @@ fun RouteScreen(
     }
 }
 
+// ModalBottomSheet is still ExperimentalMaterial3Api in material3 1.4.0; no stable replacement.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserProfileBottomSheet(
