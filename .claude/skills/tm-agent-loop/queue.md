@@ -27,7 +27,7 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
 - **Every follow-up and drift the agent can do** (`tm-pr-workflow`, "Board", rule 1) is an entry
   of its own: `add <slug> --branch <type>/<slug> --task <file> [--after <parent slug>] [--kind owner]`.
   `--after` only when it needs the parent's change; `--kind owner` when its PR will touch a
-  protected path or needs the owner's review. The slug is its name in the parent's PR description
+  protected path or needs the owner's review, or the entry waits for a question to the owner. The slug is its name in the parent's PR description
   (`(queue: <slug>)`) until its PR exists.
 - **An `[important]` reviewer finding the agent will fix in a PR of its own** is such an entry: `add`
   it first, then dispose the finding as `queued <slug>` (`tm-pr-review`, "Orchestrator's part",
@@ -42,6 +42,13 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   the end of the queue, with the question and one recommended option in the report; the rest of the queue goes on,
   and the entry is built after the owner answers. `queue.sh` has no status for "waiting for the owner"; `kind owner`
   and the report carry it.
+- **An answered question ends `kind owner`.** When the owner has answered and the question was the entry's only
+  reason for `kind owner`, run `queue.sh set <slug> kind=agent` at once: before it is built, or, for an entry
+  already built or pushed, when the answer comes (an entry added before this rule included). It is then an
+  ordinary entry: the agent merges its PR when the six conditions of section 8 hold, like any other. An entry
+  whose PR touches a protected path keeps `kind owner`, and a PR whose reviews are not both `APPROVE` has a "no"
+  in its Merge check; both are handed to the owner as before. Why: #445 waited for the owner after the
+  owner's answer, with all six conditions "yes", because its entry still said `owner`.
 - **Not in the queue:** an owner decision or design the owner opened, an epic, a finding of an
   owner-opened sweep and a flake escalated at count 3. Those get a `BOARD.md` record instead. An epic run
   does not use the queue either: its subtasks are not PRs (they merge locally into the integration branch) and its one PR
@@ -49,7 +56,8 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   (`epic-orchestration`, `running-an-epic.md`, "The queue and the epic"). A
   change under `.github/workflows/` is an entry like any other (the owner merges its PR), except the two
   cases the owner pushes (`SKILL.md`, section 5): a change to `pr-review.yml` and one that adds a reference to `secrets`.
-- `kind` is decided when the entry is added. A pushed agent entry whose Merge check has a "no"
+- `kind` is decided when the entry is added; the one change after that is `kind=agent` for an answered question
+  (above). A pushed agent entry whose Merge check has a "no"
   (an `ESCALATE_TO_HUMAN`, a protected path found late) is handed to the owner like an owner entry;
   nothing else is pushed until the owner merges or closes it.
 
@@ -127,7 +135,8 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
 - **Merge.** After the PR's checks are done (section 6), check the six conditions of section 8 for
   its head SHA; `scripts/queue/watch-prs.sh --once` must show `behind=0` for it (otherwise
   `BEHIND` above). All "yes" and the read of `main` below clean: merge with the command of
-  section 8, post the Merge check comment, `set <slug> status=merged`.
+  section 8, post the Merge check comment, `set <slug> status=merged`. An entry that is still `kind owner`
+  is handed over instead (Merge check `Merged: no (owner entry)`).
 - **Condition 5 for an updated head.** When the head is a merge-only update of a reviewed commit
   (GitHub's update through `update-branch.sh`, the only update that is not pushed locally), the
   recorded verdict is that of the reviewed commit: `scripts/queue/local-verdict-for-head.sh <N>`

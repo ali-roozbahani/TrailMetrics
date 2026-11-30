@@ -23,7 +23,8 @@ step of the gate and of CI's `tooling` job.
      when it can. When it needs the owner (a product behavior, a cost, a protected path, something
      that cannot be undone), the entry is added with `--kind owner`, the question goes into the
      report with one recommended option and its reason, the rest of the queue goes on, and the entry
-     is built after the owner answers (owner agreement of 2026-11-29).
+     is built after the owner answers (owner agreement of 2026-11-29). An entry whose only reason was the
+     question then becomes an agent entry (`tm-agent-loop`, `queue.md`, "An answered question ends `kind owner`").
    - **A `BOARD.md` record, in the same PR**, only for: an owner decision or design the owner
      opened; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
      at count 3 ("Flake log"; a runner-not-acquired failure never is).
