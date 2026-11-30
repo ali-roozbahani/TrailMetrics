@@ -410,15 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### android-mainactivity-field-injection
-- Type: task
-- Area: androidApp/app
-- Order: 360
-- Source: sweep tm-android
-- Problem: `tm-android` "Koin" forbids field injection and `KoinComponent` in application code (no severity given; read as `important`). `MainActivity` field-injects three dependencies with `by inject()`: `trackingSessionManager`, `applicationScope` (`inject(APPLICATION_SCOPE)`) and `logger`. Count 3, one file. The skill's own exception names only `TrackingSessionManager`, so two of the three are not even listed (see `android-skill-koin-and-count-text-stale`). Known deviation of `tm-android` with no board record until now. Recorded, not fixed: an Activity is not constructed by Koin, so the replacement (a ViewModel that holds the Stop handling, or `koinInject()`/`get()` at the composition root) is a design choice and changes `MainActivity` and its tests.
-- Done when: `grep -n 'by inject' androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt` returns nothing, the Stop-intent handling still discards the session in the application scope, and `tm-android`'s Koin exception line is removed.
-- Refs: `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt` (`trackingSessionManager`, `applicationScope`, `logger`, `handleStopTrackingIntent`); `androidApp/app/src/test/`; `tm-android` ("Koin", "Known deviations").
-
 ### android-screen-overload-delegates-to-root
 - Type: task
 - Area: androidApp/feature-route, androidApp/feature-tracking, androidApp/feature-history, androidApp/app
