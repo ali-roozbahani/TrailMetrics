@@ -291,8 +291,8 @@ fun RouteScreen(
                     }
                 }
 
-                state.generatedRoute?.let { route ->
-                    RoutePolyline(points = route.points.map { it.coordinates })
+                if (state.generatedRoute != null) {
+                    RoutePolyline(points = state.generatedRoutePath)
                 }
 
                 // MapEffect is the only maps-compose hook that exposes the raw GoogleMap, which the camera
