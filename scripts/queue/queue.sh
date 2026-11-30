@@ -2,11 +2,11 @@
 # The local, serial PR queue: which follow-up PR to build, push or wait for next. At most one PR of
 # the queue is pushed (in CI) at a time; the others are built locally meanwhile, a dependent entry
 # on its parent's local branch, and pushed against `main` only after its parent is merged. Entries
-# that need the owner (kind `owner`: a protected path, ESCALATE_TO_HUMAN) come last.
+# that need the owner (kind `owner`: a protected path, ESCALATE_TO_HUMAN, a question to the owner) come last.
 #
 #   scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]
 #   scripts/queue/queue.sh task <slug>
-#   scripts/queue/queue.sh set <slug> <field>=<value>...     fields: status, pr, branch
+#   scripts/queue/queue.sh set <slug> <field>=<value>...     fields: status, pr, branch, kind
 #   scripts/queue/queue.sh show
 #   scripts/queue/queue.sh next
 #   scripts/queue/queue.sh may-push <branch>
@@ -37,7 +37,11 @@
 #   without a PR number, for an entry that is not `ready`, while another entry is pushed, for an
 #   entry that is not the first open one in queue order, or whose parent is not merged; status
 #   `merged` without a PR number, or for an entry that is not `pushed`, and status `dropped` for an entry
-#   that an open entry comes after (it would hold that entry; `set <slug> --force status=dropped` overrides).
+#   that an open entry comes after (it would hold that entry; `set <slug> --force status=dropped` overrides);
+#   kind other than `agent`, kind for an entry that is already `agent`, is merged or dropped, or whose parent is an
+#   open owner entry (an agent entry never comes after one). `kind=agent` turns an owner entry into an ordinary
+#   entry once the owner has answered the question that was its only reason to be `owner`
+#   (`tm-agent-loop`, `queue.md`); it keeps the entry's order, status, PR and branch.
 #
 # next prints exactly one line, from the file alone (no network, no git):
 #   PUSH <slug>                   nothing is pushed, the first open entry is `ready`, its parent (if
@@ -91,7 +95,7 @@ QUEUE_FILE="${QUEUE_FILE:-$HOME/agent-workspace/queue/queue.tsv}"
 TAB="$(printf '\t')"
 USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]
        scripts/queue/queue.sh task <slug>
-       scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch)
+       scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch, kind=agent)
        scripts/queue/queue.sh may-push <branch>
        scripts/queue/queue.sh show | next | --self-test"
 
@@ -250,12 +254,13 @@ clean_workspace() {
 print_next() { echo "next: $(cmd_next)"; }
 
 cmd_set() {
-    local slug="${1:-}" kv key val status pr branch tmp first other parent old force=0
+    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0
     [ -n "$slug" ] && [ "$#" -ge 2 ] || usage
     shift
     entries > /dev/null
     [ -n "$(field "$slug" 2)" ] || refuse "'$slug' is not in the queue"
     status="$(field "$slug" 6)"; old="$status"; pr="$(field "$slug" 7)"; branch="$(field "$slug" 3)"
+    kind="$(field "$slug" 5)"; oldkind="$kind"
     for kv in "$@"; do
         if [ "$kv" = --force ]; then force=1; continue; fi
         key="${kv%%=*}"; val="${kv#*=}"
@@ -270,9 +275,21 @@ cmd_set() {
                 other="$(entries | awk -F '\t' -v b="$val" -v s="$slug" '$3 == b && $2 != s { print $2; exit }')"
                 [ -z "$other" ] || refuse "branch '$val' belongs to '$other'"
                 branch="$val" ;;
-            *) refuse "unknown field '$key' (status, pr, branch)" ;;
+            kind)
+                [ "$val" = agent ] || refuse "kind '$val': set changes an owner entry to agent only (kind owner is given by add)"
+                kind="$val"; kindset=1 ;;
+            *) refuse "unknown field '$key' (status, pr, branch, kind)" ;;
         esac
     done
+    if [ "$kindset" = 1 ]; then
+        [ "$oldkind" = owner ] || refuse "'$slug' is already an agent entry"
+        case "$old" in merged | dropped) refuse "'$slug' is $old; only an open entry changes its kind" ;; esac
+        parent="$(field "$slug" 4)"
+        if [ "$parent" != - ] && [ "$(field "$parent" 5)" = owner ]; then
+            case "$(field "$parent" 6)" in merged | dropped) ;;
+                *) refuse "the parent '$parent' is an open owner entry; an agent entry cannot come after it (owner entries are pushed last)" ;; esac
+        fi
+    fi
     if [ "$status" = dropped ] && [ "$old" != dropped ] && [ "$force" != 1 ]; then
         other="$(entries | awk -F '\t' -v s="$slug" '$4 == s && $6 != "merged" && $6 != "dropped" { print $2; exit }')"
         [ -z "$other" ] || refuse "'$other' comes after '$slug' and is open; dropping '$slug' would hold it (merged is the status of a merged PR; or add --force)"
@@ -294,10 +311,11 @@ cmd_set() {
         refuse "'$slug' is $old; only a pushed entry is merged"
     fi
     tmp="$(mktemp)"
-    awk -F '\t' -v OFS='\t' -v s="$slug" -v st="$status" -v p="$pr" -v b="$branch" '
-        !/^#/ && NF == 7 && $2 == s { $3 = b; $6 = st; $7 = p } { print }' "$QUEUE_FILE" > "$tmp"
+    awk -F '\t' -v OFS='\t' -v s="$slug" -v st="$status" -v p="$pr" -v b="$branch" -v k="$kind" '
+        !/^#/ && NF == 7 && $2 == s { $3 = b; $5 = k; $6 = st; $7 = p } { print }' "$QUEUE_FILE" > "$tmp"
     write_file "$tmp"
     rm -f -- "$tmp"
+    [ "$kind" = "$oldkind" ] || echo "set $slug: kind $oldkind -> $kind"
     echo "set $slug: status $status, pr $pr, branch $branch"
     case "$status" in merged | dropped) [ "$old" = "$status" ] || clean_workspace ;; esac
     print_next
@@ -432,7 +450,10 @@ self_test() {
     check "set unknown slug" "queue: refused: 'zz' is not in the queue" 1 q set zz status=ready
     check "set bad status" "queue: refused: status 'done' is not planned, building, ready, pushed, merged or dropped" 1 q set a status=done
     check "set bad pr" "queue: refused: pr 'x1' is not a number or -" 1 q set a pr=x1
-    check "set bad field" "queue: refused: unknown field 'kind' (status, pr, branch)" 1 q set a kind=owner
+    check "set bad field" "queue: refused: unknown field 'after' (status, pr, branch, kind)" 1 q set a after=b
+    check "set kind owner refused" "queue: refused: kind 'owner': set changes an owner entry to agent only (kind owner is given by add)" 1 q set a kind=owner
+    check "set kind agent on an agent entry refused" "queue: refused: 'a' is already an agent entry" 1 q set a kind=agent
+    check "an owner entry after an open owner entry stays owner" "queue: refused: the parent 'o' is an open owner entry; an agent entry cannot come after it (owner entries are pushed last)" 1 q set o2 kind=agent
     check "pushed needs a PR" "queue: refused: status pushed needs pr=<number>" 1 q set a status=pushed
     check "a planned entry is not pushed" "queue: refused: 'c' is planned; only a ready entry is pushed" 1 q set c status=pushed pr=9
     check "merged needs a PR" "queue: refused: status merged needs pr=<number>" 1 q set c status=merged
@@ -492,6 +513,18 @@ self_test() {
     check "PUSH an owner entry once everything ahead is merged" "PUSH o" 0 q next
     fresh n16; line 1 a - agent pushed 3; line 2 b - agent dropped -
     check "WAIT ignores dropped entries" "WAIT a #3 agent" 0 q next
+    # kind=agent: an owner entry whose question the owner answered becomes an ordinary entry
+    fresh kind0; line 1 a - agent merged 3; line 2 o - owner pushed 4
+    check "set kind agent prints the change" "set o: kind owner -> agent" 0 q set o kind=agent
+    check "the pushed entry now waits as an agent entry" "WAIT o #4 agent" 0 q next
+    check "status, pr and branch are kept" "2      o     chore/o  -      agent  pushed  4" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | tail -1"
+    fresh kind1; line 1 a - agent planned -; line 2 o - owner planned -; line 3 p - owner planned -
+    check "kind agent with a status in one set" "set p: status building, pr -, branch chore/p" 0 q set p kind=agent status=building
+    check "the changed entry is ordered with the agent entries" "3      p     chore/p  -      agent  building  -" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | sed -n 3p"
+    fresh kind2; line 1 o - owner merged 3
+    check "a merged entry keeps its kind" "queue: refused: 'o' is merged; only an open entry changes its kind" 1 q set o kind=agent
+    fresh kind3; line 1 o - owner merged 3; line 2 p o owner planned -
+    check "an owner entry after a merged owner entry may change" "set p: kind owner -> agent" 0 q set p kind=agent
     fresh n30; line 1 a - agent pushed 3; line 2 b a agent ready -
     check "dropping an entry that an open entry comes after is refused" "queue: refused: 'b' comes after 'a' and is open; dropping 'a' would hold it (merged is the status of a merged PR; or add --force)" 1 q set a status=dropped
     check "--force drops it" "set a: status dropped, pr 3, branch chore/a" 0 q set a --force status=dropped
