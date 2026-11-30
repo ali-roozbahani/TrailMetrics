@@ -190,8 +190,8 @@ The user-visible behavior of a change is validated by automated tests, not by a 
   most conservative reading and **state it** under "Assumptions". Never choose silently.
 - Follow the structure, naming and pattern of the reference that the task's `Context`
   points to. The exception is a reference that hasn't been migrated to its target
-  pattern yet. Then follow the target pattern and say so. (All four Android ViewModels
-  are on MVI since #54; `tm-android` lists the deviations that remain.)
+  pattern yet. Then follow the target pattern and say so. (The Android ViewModels
+  are on MVI; the migration ended with #54; `tm-android` lists the deviations that remain.)
 
 ## Board
 

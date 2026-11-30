@@ -719,47 +719,12 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: E1's and E2's Enforced lines name the `expected`/`ignore` name exemption, or `config/detekt/detekt.yml` sets `allowedExceptionNameRegex: '_'` for both rules and the five catches are renamed or suppressed with approval.
 - Refs: `.claude/skills/tm-robustness/SKILL.md` (E1, E2); `config/detekt/detekt.yml`; `build.gradle.kts` (`buildUponDefaultConfig`); the five files above.
 
-### route-error-module-stated-as-core
-- Type: drift
-- Area: CLAUDE.md, .claude/skills/tm-kmp-shared
-- Order: 340
-- Source: sweep tm-kmp-shared
-- Problem: `CLAUDE.md` ("Map": "`core` commonMain only: `AppRoute`, `RouteError`/`RouteUiError`") and `tm-kmp-shared` ("Module boundaries": "`core` (commonMain only): `AppRoute`, `RouteError`/`RouteUiError`") say `RouteError` is in `core`. It is in `domain` (`domain/src/commonMain/.../domain/model/RouteError.kt`); `core` holds only `AppRoute.kt` and `RouteUiError.kt`. The same skill's "Existing error model" and `core/README.md` call it domain-level, so the texts also disagree with each other. Not fixed: this sweep changes no skill and no `CLAUDE.md`.
-- Done when: both lines name only `AppRoute` and `RouteUiError` for `core` (and `RouteError` under `domain`), matching `find core/src -name '*.kt'`.
-- Refs: `CLAUDE.md` ("Map"); `.claude/skills/tm-kmp-shared/SKILL.md` ("Module boundaries"); `core/README.md`; `domain/.../model/RouteError.kt`.
-
-### android-viewmodel-count-stale
-- Type: drift
-- Area: CLAUDE.md, .claude/skills
-- Order: 350
-- Source: sweep tm-kmp-shared
-- Problem: Four texts count the Android ViewModels as four: `CLAUDE.md` ("Presentation layer: MVI": "All four Android ViewModels"), `tm-android` (MVI "Current code: all four ViewModels follow this shape"), `tm-robustness` M2 ("the four ViewModels hold none") and `tm-pr-workflow` Boundaries ("All four Android ViewModels are on MVI since #54"). There are five: `SavedSessionOfferViewModel` (`androidApp/app`) was added later, with `state`, `onAction` and `events`. The claims still hold for it as read here (MVI shape, no `Context`), only the count and the lists of names are stale. Not fixed: this sweep changes no skill and no `CLAUDE.md`.
-- Done when: the four texts name all five ViewModels or drop the count, matching `grep -rn 'class .*ViewModel' androidApp/*/src/main`.
-- Refs: `CLAUDE.md`; `.claude/skills/tm-android/SKILL.md`; `.claude/skills/tm-robustness/SKILL.md`; `.claude/skills/tm-pr-workflow/SKILL.md`; `androidApp/app/.../SavedSessionOfferViewModel.kt`.
-
 ### android-skill-koin-and-count-text-stale
 - Type: drift
 - Area: .claude/skills/tm-android
 - Order: 440
 - Source: sweep tm-android
-- Problem: Two statements in `tm-android` ("Koin") disagree with the code. (1) "Today every module uses the lambda form, including `HistoryViewModel` and `RouteViewModel`": `androidApp/app`'s `appModule` registers `SavedSessionOfferViewModel` with `viewModelOf(::SavedSessionOfferViewModel)`, so the lambda form is not used by every module. (2) "Existing exception: `MainActivity` field-injects `TrackingSessionManager` with `by inject()`": `MainActivity` field-injects three dependencies (`trackingSessionManager`, `applicationScope`, `logger`), so the exception line names one of three. Count 2 lines. The "four ViewModels" count of the same skill is already `android-viewmodel-count-stale`. Not fixed: this sweep changes no skill.
+- Problem: Two statements in `tm-android` ("Koin") disagree with the code. (1) "Today every module uses the lambda form, including `HistoryViewModel` and `RouteViewModel`": `androidApp/app`'s `appModule` registers `SavedSessionOfferViewModel` with `viewModelOf(::SavedSessionOfferViewModel)`, so the lambda form is not used by every module. (2) "Existing exception: `MainActivity` field-injects `TrackingSessionManager` with `by inject()`": `MainActivity` field-injects three dependencies (`trackingSessionManager`, `applicationScope`, `logger`), so the exception line names one of three. Count 2 lines. Not fixed: this sweep changes no skill.
 - Done when: the lambda-form sentence names the modules that still use it (`routeModule`, `historyUiModule`, `trackingUiModule`) and the `MainActivity` exception lists the three injected fields, or both lines are removed with the code fixes `android-viewmodels-koin-lambda-form` and `android-mainactivity-field-injection`.
-- Refs: `.claude/skills/tm-android/SKILL.md` ("Koin", "Known deviations"); `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/di/AppModule.kt`; `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt`; `android-viewmodel-count-stale`.
+- Refs: `.claude/skills/tm-android/SKILL.md` ("Koin", "Known deviations"); `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/di/AppModule.kt`; `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt`.
 
-### ios-skill-cast-exception-too-narrow
-- Type: drift
-- Area: .claude/skills/tm-ios
-- Order: 510
-- Source: sweep tm-ios
-- Problem: `tm-ios` "Architecture" says: never an `as?`/`is` cast on an abstraction to reach a concrete type, and "decoding a bridged Kotlin exception, as `RouteViewModel`'s `underlyingRouteError` does, is the one exception". Three more casts in production Swift are not that: `RouteViewModel` tests `error is CancellationError` in a `catch` (Swift concurrency cancellation), `RouteMapView` casts `marker.userData as? RoutePoint` (the Google Maps API stores `Any?`), and `RouteMapConfiguration` casts the Info.plist value `as? String`. Count 3, all forced by an Apple or Google API returning an abstraction. Read as not violations of the rule's intent, so the text is wrong, not the code. Not fixed: this sweep changes no skill.
-- Done when: the sentence lists these kinds of cast (a cast required by a system or SDK API that returns `Any`, and Swift's `CancellationError` check) or says "unless the API returns an abstraction", matching `grep -rn -E ' as\? | is [A-Z]' iosApp/Packages/*/Sources`.
-- Refs: `.claude/skills/tm-ios/SKILL.md` ("Architecture"); `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`, `.../RouteMapView.swift`, `.../RouteMapConfiguration.swift`.
-
-### tm-testing-junit5-decision-not-in-docs
-- Type: drift
-- Area: .claude/skills/tm-testing
-- Order: 530
-- Source: sweep tm-testing
-- Problem: `tm-testing` ("Stack") says "No JUnit5 anywhere in this project (evaluated and rejected, see `docs/architecture`)". `docs/architecture` (`ADR-001`, `ADR-002`, `ADR-003`, `OVERVIEW.md`) has no mention of JUnit, JUnit 5 or Jupiter (`grep -rni junit docs/architecture` returns nothing); the only docs that name JUnit4 are in `docs/epics/mvi-presentation-migration.md`. The rule itself holds in the code (no Jupiter import, no Jupiter entry in the version catalog), so only the pointer is wrong. Count 1 line. Not fixed: this sweep changes no skill, and `docs/architecture` is protected (an ADR that records the decision would be a new document).
-- Done when: the sentence drops "evaluated and rejected, see `docs/architecture`" or points at an ADR that records the decision, so that `grep -rni junit docs/architecture` agrees with the skill text.
-- Refs: `.claude/skills/tm-testing/SKILL.md` ("Stack"); `docs/architecture/`; `CLAUDE.md` ("Testing stack").

@@ -21,14 +21,14 @@ file named here.
 ## Module boundaries (load-bearing)
 
 - `domain`: pure Kotlin. No `android.*`, `androidx.*`, UIKit, Compose, SwiftUI, Room or Ktor type.
-  Holds models (`TrackingState`, `TrackingMetrics`, `Coordinates`, ...), use cases
+  Holds models (`TrackingState`, `TrackingMetrics`, `Coordinates`, `RouteError`, ...), use cases
   (`SaveActivityUseCase`), repository interfaces, session state machines (`TrackingSessionManager`).
 - `data`: implements domain interfaces. Room, Ktor, platform services via expect/actual.
 - The dependency direction is presentation to `domain` to nothing, and `data` to `domain`: `domain`
   imports no `data`, `shared` or UI type, and a class takes a `domain` interface, not the `data`
   class that implements it. Enforced: the Gradle module graph and reviewer only for an import or a
   parameter type. Violation: `blocking`.
-- `core` (commonMain only): `AppRoute`, `RouteError`/`RouteUiError`. Never a UI framework
+- `core` (commonMain only): `AppRoute`, `RouteUiError`. Never a UI framework
   import. Compose belongs in `androidApp/core-ui`, never here (the Compose compiler plugin
   also compiles for iOS targets if applied in a commonMain module).
 - `shared`: owns `initKoin()`. `shared` stays the only module that exports production API to

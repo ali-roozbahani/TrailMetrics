@@ -47,8 +47,10 @@ named here.
 - One reason to change per type. Enforced: SwiftLint `type_body_length` (300), `function_body_length`
   (60) and `cyclomatic_complexity` (15) are the mechanical signal; a type that mixes state, IO and
   formatting is the judgement one, reviewer only. Violation: `important`.
-- Never an `as?`/`is` cast on an abstraction to reach a concrete type (decoding a bridged Kotlin
-  exception, as `RouteViewModel`'s `underlyingRouteError` does, is the one exception). Enforced:
+- Never an `as?`/`is` cast on an abstraction to reach a concrete type, unless the API returns an
+  abstraction: decoding a bridged Kotlin exception (`RouteViewModel`'s `underlyingRouteError`),
+  Swift's `CancellationError` check in a `catch`, and a value an SDK or system API types as `Any`
+  (`RouteMapView`'s `marker.userData`, `RouteMapConfiguration`'s Info.plist value). Enforced:
   reviewer only. Violation: `important`.
 - Crashes, ANR, exceptions, actors, scene phase, leaks and performance: `tm-robustness`.
 - The third-party dependencies are `ios-maps-sdk` (GoogleMaps) in the feature packages that

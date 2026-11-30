@@ -74,7 +74,7 @@ Every screen has:
    via `Channel`, never a plain callback lambda.
 4. **ViewModel** — `StateFlow<State>` + `onAction()`, no other public methods.
 
-**Current code:** all four ViewModels follow this shape (one addition in `TrackingViewModel`, under "Known
+**Current code:** the ViewModels follow this shape (one addition in `TrackingViewModel`, under "Known
 deviations"): `val state: StateFlow<<X>State>`,
 `val events: Flow<<X>Event>` backed by a `Channel`, one public `onAction(<X>Action)`; each screen
 file has a `<X>Root` (`koinViewModel()`, collects events) and a stateless `<X>Screen(state,
