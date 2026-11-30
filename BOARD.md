@@ -629,15 +629,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: both lists name every skill folder under `.claude/skills/`, in a PR that may touch `docs/architecture/`.
 - Refs: `README.md` (documentation list); `docs/architecture/OVERVIEW.md` (`.claude/skills/` line).
 
-### snapshot-saver-doc-claims-wrong-isolation
-- Type: drift
-- Area: ios
-- Order: 270
-- Source: PR for tm-robustness-d7-main-actor-task
-- Problem: The doc comment of `writeMapSnapshot` in `iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift` says the app target builds with `NonisolatedNonsendingByDefault`, so the function runs on its caller's actor. The function is defined in the `Tracking` package, whose `Package.swift` (swift-tools-version 5.9, no `swiftSettings`) does not set it; only the app target sets `SWIFT_APPROACHABLE_CONCURRENCY = YES` (`project.pbxproj`). So the original statement (a nonisolated `async` function runs on the global executor) may have been right for that module. Read from the files, not compiled. Changing the comment is a Swift change and would start the iOS jobs, so it is not done in the PR that found it.
-- Done when: the comment says what is true for that module (the call site's `Task.detached` stays), in a PR that may touch iOS code.
-- Refs: `iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift` (`writeMapSnapshot`); `iosApp/Packages/Tracking/Package.swift`; `iosApp/TrailMetrics.xcodeproj/project.pbxproj`; `tm-robustness` D7.
-
 ### detekt-exception-name-exemption-undocumented
 - Type: drift
 - Area: .claude/skills/tm-robustness, config
