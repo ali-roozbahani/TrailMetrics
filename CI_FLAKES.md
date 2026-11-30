@@ -210,7 +210,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 8 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 5 (the current name of the first two jobs' merged job)
+- Count: 9 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 6 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -240,6 +240,11 @@ run, and the jobs it hit are counted below.
     fixed it. The job waited 15 minutes (15:08:00Z to 15:23:01Z) and was cancelled with no step run and no runner; the check-run
     annotation says "The job was not acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages` failed.
     Android and tooling passed; #443 deleted an Android resource file only
+  - 2026-11-30, run 46452931152 (push to `main`, merge of #443), job `iOS build — lint, app build, package tests`, re-run: no. The
+    job waited 15 minutes (15:40:08Z to 15:55:09Z) and was cancelled with no step run; the check-run annotation says "The job was not
+    acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages` failed. Android and tooling passed. The next
+    push run of `main` (46454538122, merge of #444) was green with the iOS job and holds the commit. The owner acknowledged the run
+    after reading the report
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
