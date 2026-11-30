@@ -428,15 +428,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the waypoint marker's `Icon` has a `contentDescription` from a `cd_*` string resource (or the owner records that map markers are exempt in `tm-android`), and `grep -n 'cd_' androidApp/core-ui/src/main/res/values/strings.xml` lists it.
 - Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`MarkerComposable`); `androidApp/core-ui/src/main/res/values/strings.xml`; `tm-android` ("Compose").
 
-### opt-in-without-reason-or-too-wide
-- Type: task
-- Area: androidApp/feature-route, data
-- Order: 420
-- Source: sweep tm-android
-- Problem: `tm-android` "No deprecated APIs (Kotlin)": opt in as narrowly as possible, at the call expression or the smallest enclosing declaration, with a comment saying why (no severity given; read as `important`; `tm-kmp-shared` applies the Kotlin rules to `data`). Three of five `@OptIn` annotations have no comment: `UserProfileBottomSheet` in `RouteScreen` (`ExperimentalMaterial3Api`), `getDatabaseBuilder` in `DatabaseBuilder.ios.kt` and `IosLocationRepositoryImpl` (both `ExperimentalForeignApi`). The last is on the whole class, wider than the members that use the cinterop API. Count 3 (one of them also too wide). The `MapEffect` opt-in in `TrackingScreen` and the one in `SystemClock.ios.kt` give their reason and are narrow. Recorded, not fixed: this sweep changes no code.
-- Done when: every `@OptIn` in production Kotlin has a comment line saying why, and `IosLocationRepositoryImpl` opts in on the members that need it; `grep -rn -B1 '@OptIn' androidApp data --include=*.kt` shows a comment above each.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`UserProfileBottomSheet`); `data/src/iosMain/kotlin/dev/roozbahani/trailmetrics/data/local/database/DatabaseBuilder.ios.kt`; `data/src/iosMain/kotlin/dev/roozbahani/trailmetrics/data/location/IosLocationRepositoryImpl.kt`; `tm-android` ("No deprecated APIs (Kotlin)").
-
 ### unused-template-colors-in-core-ui
 - Type: task
 - Area: androidApp/core-ui
