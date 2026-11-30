@@ -44,6 +44,8 @@ cat "$(git rev-parse --path-format=absolute --git-path .review-verdict)"   # "<S
 git fetch origin
 # condition 6, PR against main:
 scripts/check-protected-paths.sh --base "$(git merge-base origin/main "$SHA")"
+# condition 7, in the clone that ran the gate:
+scripts/queue/gate-evidence.sh "$N"   # "GATE_OK <SHA>"
 ```
 
 ## What the machine token can read

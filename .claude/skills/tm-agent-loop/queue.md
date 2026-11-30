@@ -45,7 +45,7 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
 - **An answered question ends `kind owner`.** When the owner has answered and the question was the entry's only
   reason for `kind owner`, run `queue.sh set <slug> kind=agent` at once: before it is built, or, for an entry
   already built or pushed, when the answer comes (an entry added before this rule included). It is then an
-  ordinary entry: the agent merges its PR when the six conditions of section 8 hold, like any other. An entry
+  ordinary entry: the agent merges its PR when the seven conditions of section 8 hold, like any other. An entry
   whose PR touches a protected path keeps `kind owner`, and a PR whose reviews are not both `APPROVE` has a "no"
   in its Merge check; both are handed to the owner as before. Why: #445 waited for the owner after the
   owner's answer, with all six conditions "yes", because its entry still said `owner`.
@@ -132,7 +132,7 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
 
 ## Merge, hand-over and the read of main
 
-- **Merge.** After the PR's checks are done (section 6), check the six conditions of section 8 for
+- **Merge.** After the PR's checks are done (section 6), check the seven conditions of section 8 for
   its head SHA; `scripts/queue/watch-prs.sh --once` must show `behind=0` for it (otherwise
   `BEHIND` above). All "yes" and the read of `main` below clean: merge with the command of
   section 8, post the Merge check comment, `set <slug> status=merged`. An entry that is still `kind owner`

@@ -73,6 +73,10 @@ hold:
    counts when `scripts/queue/local-verdict-for-head.sh <N>` prints `APPROVE <reviewed sha>`; the
    dispositions are then those of the reviewed commit's report.
 6. The PR touches no protected path.
+7. The local gate passed on that head SHA: `scripts/queue/gate-evidence.sh <N>` prints `GATE_OK <SHA>`. It holds when
+   the SHA is in the clone's `.gate-passed-heads` (the gate appends each commit it passes) and the description's
+   Tier 1 quotes the gate's last line `GATE_EXIT 0 HEAD <SHA>`. A head the gate did not pass, such as one that
+   GitHub's branch update made (`scripts/queue/update-branch.sh`), is "no".
 
 An older SHA's red `iOS — all stages` whose log shows `needs.*.result = cancelled` is a
 superseded run (the aggregator reports under `always()` when a newer push cancels the run), not
@@ -100,7 +104,7 @@ the Merge check like any PR, and its condition 6 is "no" when the plan or anothe
 
 ## Auto-merge
 
-Once the conditions of section 8 are checked and, when all six are "yes", the merge command
+Once the conditions of section 8 are checked and, when all seven are "yes", the merge command
 has run, post one PR comment on every PR, including PRs that touch a protected path
 (for a PR against `main`, condition 6 is then "no"), with `scripts/post-pr-comment.sh <N> <file>`:
 
@@ -113,6 +117,7 @@ Merge check
 4. CI annotation APPROVE, each [important] disposed: yes|no (<title>, <level>, "<first words of message>")
 5. Local verdict APPROVE for <SHA>, each [important] disposed: yes|no
 6. No protected path, or allowed_paths cover every changed path: yes|no
+7. Local gate passed on <SHA>, quoted in Tier 1: yes|no
 
 Merged: yes|no (<reason when no>)
 ```
@@ -122,7 +127,7 @@ text exists, posts it through the REST API when it does not, and fails (exit 1) 
 `gh pr comment` printed nothing and posted nothing). Its exit code 1 is a stop for that PR, not a comment that exists.
 
 The reason after "no" is the condition that is "no", or the first line of the merge
-command's refusal. The agent runs the merge command in section 8 only when all six are "yes".
+command's refusal. The agent runs the merge command in section 8 only when all seven are "yes".
 When any condition is "no", the comment is posted without a merge attempt and the PR is handed to
 the human, who merges; the PR stays pushed, and the queue builds the next entries locally but
 pushes none until the owner has merged it (section 9). A refused merge is handled the same way.
