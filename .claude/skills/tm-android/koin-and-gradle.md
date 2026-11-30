@@ -16,7 +16,9 @@ Match `TrailMetricsApplication.kt`'s existing style exactly:
   method, a qualifier, runtime parameters (`params.get()`), or post-construction setup.
 - Constructor injection only, resolved with `get()`. No field injection (`by inject()`) and
   no `KoinComponent` in application code. `KoinComponent` is acceptable only inside
-  `shared`'s `KoinHelper` bridge for iOS.
+  `shared`'s `KoinHelper` bridge for iOS. The one exception in application code is
+  `TrackingService` (`data`), which implements `KoinComponent` and field-injects with
+  `by inject()`, because a Service is created by the system and has no composition root.
 - Cross-platform bindings (anything iOS also needs via `KoinHelper`) go in `shared`/
   `data`, not here — see `tm-kmp-shared`.
 - Always inject ViewModels with `koinViewModel()` in the Root composable. Never pass a
