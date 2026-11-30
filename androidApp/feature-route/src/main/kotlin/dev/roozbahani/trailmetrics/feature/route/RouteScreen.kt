@@ -266,7 +266,7 @@ fun RouteScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.cd_waypoint_marker),
                             tint = TrailRed,
                             modifier = Modifier.size(48.dp)
                         )
