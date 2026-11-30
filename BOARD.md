@@ -410,15 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### route-waypoint-marker-ad-hoc-color
-- Type: task
-- Area: androidApp/feature-route
-- Order: 390
-- Source: sweep tm-android
-- Problem: `tm-android` "Compose": colors come from `core-ui`'s `designsystem/theme`, with no ad-hoc color literals in features (no severity given; read as `important`). The waypoint marker icon in `RouteScreen` is tinted with `Color.Red`, not a theme color (`TrailRed` or `MaterialTheme.colorScheme.error`). Count 1. The other `Color.*` uses are in the theme files themselves and in `core-ui`'s `CurrentLocationMarker` (white border), which is not a feature and was read as not a violation. Recorded, not fixed: this sweep changes no code, and which theme color the marker should use is a design choice.
-- Done when: `grep -n 'Color\.Red' androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` returns nothing and the marker tint is a theme color.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (the `MarkerComposable` of the waypoints); `androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/designsystem/theme/Color.kt`; `tm-android` ("Compose").
-
 ### route-waypoint-marker-no-content-description
 - Type: task
 - Area: androidApp/feature-route
