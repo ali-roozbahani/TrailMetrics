@@ -216,7 +216,7 @@ duties of the old owner it must cover, and the local review asks whether the dif
   an epic branch (it would start a second run for the same commit; `scripts/check-ci-triggers.sh` keeps it so).
   The branch is pushed once, when the epic PR is opened, and not as a backup. A full CI run of the branch (the Android
   and iOS jobs, which do not run on a pull request) is the owner's `workflow_dispatch`: `gh workflow run CI --ref
-  feature/epic/<slug>`.
+  feature/epic/<slug>`. A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
 - **`epic/` segment, so a rule (a ruleset, a pre-flight check, a pattern in a script) can target integration
   branches without catching subtask branches.** The pattern `feature/epic/*` matches the integration branch. It doesn't match
   subtask branches named `<type>/<epic-slug>-<subtask>`.

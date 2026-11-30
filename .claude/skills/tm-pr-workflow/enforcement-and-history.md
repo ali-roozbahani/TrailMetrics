@@ -44,7 +44,7 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
 - **CI only runs on push for `main`.** `ci.yml`'s push trigger doesn't include `bugfix/**`, `chore/**`
   or `feature/**` (epic integration branches included), so those branches get CI only once the PR is open, and
   there only the tooling check and the CI reviewer. A full run of such a branch is `workflow_dispatch`, started by
-  hand (`gh workflow run CI --ref <branch>`).
+  hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
 - **Commit types have been used inconsistently.** The retired docs listed only
   `feat`/`fix`/`refactor`/`build`/`docs`/`test`. `chore` is the most-used type since #30,
   and the same kind of change has been typed differently (`chore(ci)` in #33,
