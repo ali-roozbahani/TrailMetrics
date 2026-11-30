@@ -710,12 +710,3 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: E1's and E2's Enforced lines name the `expected`/`ignore` name exemption, or `config/detekt/detekt.yml` sets `allowedExceptionNameRegex: '_'` for both rules and the five catches are renamed or suppressed with approval.
 - Refs: `.claude/skills/tm-robustness/SKILL.md` (E1, E2); `config/detekt/detekt.yml`; `build.gradle.kts` (`buildUponDefaultConfig`); the five files above.
 
-### android-skill-koin-and-count-text-stale
-- Type: drift
-- Area: .claude/skills/tm-android
-- Order: 440
-- Source: sweep tm-android
-- Problem: One statement in `tm-android` ("Koin") disagrees with the code: "Existing exception: `MainActivity` field-injects `TrackingSessionManager` with `by inject()`": `MainActivity` field-injects three dependencies (`trackingSessionManager`, `applicationScope`, `logger`), so the exception line names one of three. Count 1 line. Narrowed: the second stale statement, that every module uses the lambda form, was removed with the change that registers `RouteViewModel` and `HistoryViewModel` with `viewModelOf`. Not fixed: this sweep changes no skill.
-- Done when: the `MainActivity` exception lists the three injected fields, or the line is removed with the code fix `android-mainactivity-field-injection`.
-- Refs: `.claude/skills/tm-android/koin-and-gradle.md` ("Koin"); `.claude/skills/tm-android/SKILL.md` ("Known deviations"); `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt`.
-
