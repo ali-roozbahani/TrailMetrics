@@ -419,15 +419,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: `grep -n 'by inject' androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt` returns nothing, the Stop-intent handling still discards the session in the application scope, and `tm-android`'s Koin exception line is removed.
 - Refs: `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt` (`trackingSessionManager`, `applicationScope`, `logger`, `handleStopTrackingIntent`); `androidApp/app/src/test/`; `tm-android` ("Koin", "Known deviations").
 
-### android-viewmodels-koin-lambda-form
-- Type: task
-- Area: androidApp/feature-route, androidApp/feature-history
-- Order: 370
-- Source: sweep tm-android
-- Problem: `tm-android` "Koin" prefers `viewModelOf(::X)` and allows the lambda form only for a factory method, a qualifier, runtime parameters or post-construction setup (no severity given; read as `important`). `routeModule` registers `RouteViewModel` and `historyUiModule` registers `HistoryViewModel` with `viewModel { X(a = get(), b = get()) }`: only plain constructor arguments, none of the four reasons. Count 2. `DetailsViewModel` and `TrackingViewModel` take runtime parameters and keep the lambda form correctly. Recorded, not fixed: a change to Koin files, small but of another subject than this sweep.
-- Done when: `grep -n 'viewModel {' androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/di/RouteModule.kt` returns nothing and `HistoryUiModule.kt` uses `viewModelOf(::HistoryViewModel)` for `HistoryViewModel`; the module's Koin graph tests still pass.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/di/RouteModule.kt`; `androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/di/HistoryUiModule.kt`; `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/di/AppModule.kt` (the `viewModelOf` pattern); `tm-android` ("Koin").
-
 ### android-screen-overload-delegates-to-root
 - Type: task
 - Area: androidApp/feature-route, androidApp/feature-tracking, androidApp/feature-history, androidApp/app
@@ -715,7 +706,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: .claude/skills/tm-android
 - Order: 440
 - Source: sweep tm-android
-- Problem: Two statements in `tm-android` ("Koin") disagree with the code. (1) "Today every module uses the lambda form, including `HistoryViewModel` and `RouteViewModel`": `androidApp/app`'s `appModule` registers `SavedSessionOfferViewModel` with `viewModelOf(::SavedSessionOfferViewModel)`, so the lambda form is not used by every module. (2) "Existing exception: `MainActivity` field-injects `TrackingSessionManager` with `by inject()`": `MainActivity` field-injects three dependencies (`trackingSessionManager`, `applicationScope`, `logger`), so the exception line names one of three. Count 2 lines. Not fixed: this sweep changes no skill.
-- Done when: the lambda-form sentence names the modules that still use it (`routeModule`, `historyUiModule`, `trackingUiModule`) and the `MainActivity` exception lists the three injected fields, or both lines are removed with the code fixes `android-viewmodels-koin-lambda-form` and `android-mainactivity-field-injection`.
-- Refs: `.claude/skills/tm-android/SKILL.md` ("Koin", "Known deviations"); `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/di/AppModule.kt`; `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt`.
+- Problem: One statement in `tm-android` ("Koin") disagrees with the code: "Existing exception: `MainActivity` field-injects `TrackingSessionManager` with `by inject()`": `MainActivity` field-injects three dependencies (`trackingSessionManager`, `applicationScope`, `logger`), so the exception line names one of three. Count 1 line. Narrowed: the second stale statement, that every module uses the lambda form, was removed with the change that registers `RouteViewModel` and `HistoryViewModel` with `viewModelOf`. Not fixed: this sweep changes no skill.
+- Done when: the `MainActivity` exception lists the three injected fields, or the line is removed with the code fix `android-mainactivity-field-injection`.
+- Refs: `.claude/skills/tm-android/koin-and-gradle.md` ("Koin"); `.claude/skills/tm-android/SKILL.md` ("Known deviations"); `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt`.
 
