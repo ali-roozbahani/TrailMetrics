@@ -3,4 +3,5 @@
     <string name="tab_route">Route</string>
     <string name="tab_history">History</string>
     <string name="saved_session_restore_failed">Could not restore your saved session.</string>
+    <string name="saved_session_discard_failed">Could not discard your session. It will be offered again.</string>
 </resources>

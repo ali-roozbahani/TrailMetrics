@@ -41,6 +41,12 @@ sealed interface SavedSessionOfferAction {
 sealed interface SavedSessionOfferEvent {
     /** The stored session could not be read: nothing is offered, and it stays stored for the next start. */
     data object RestoreFailed : SavedSessionOfferEvent
+
+    /**
+     * The notification's Stop could not discard the session: the screen is back on Route, and the session stays stored
+     * and is offered again by the next restore.
+     */
+    data object DiscardFailed : SavedSessionOfferEvent
 }
 
 /**
@@ -49,7 +55,8 @@ sealed interface SavedSessionOfferEvent {
  * recorded path as a navigation target. [SavedSessionOfferAction.OpenLiveSession] offers the current one again.
  * The offer stays in [state] until [SavedSessionOfferAction.OfferConsumed], so a recreated Activity or a
  * recomposition does not lose it and the ViewModel never offers it a second time.
- * [SavedSessionOfferAction.DiscardSession] discards the session in [applicationScope], the process-wide scope.
+ * [SavedSessionOfferAction.DiscardSession] drops the offer and discards the session in [applicationScope], the
+ * process-wide scope.
  */
 class SavedSessionOfferViewModel(
     private val trackingSessionManager: TrackingSessionManager,
@@ -86,9 +93,13 @@ class SavedSessionOfferViewModel(
     }
 
     private fun discardSession() {
+        // The session being discarded is not offered any more: a restore at creation can have offered the live session
+        // just before the Root forwarded the Stop.
+        _state.update { SavedSessionOfferState() }
         // Locals, so the coroutine that outlives this ViewModel does not hold it.
         val manager = trackingSessionManager
         val log = logger
+        val events = _events
         applicationScope.launch {
             try {
                 manager.discard()
@@ -96,8 +107,11 @@ class SavedSessionOfferViewModel(
                 throw e
             } catch (expected: Exception) {
                 // The scope has no handler, so an uncaught failure would end the process. The screen is
-                // already on its way back to Route; the stored session is offered again by the next restore.
+                // already on its way back to Route; the stored session is offered again by the next restore, and
+                // the user is told (tm-robustness E4). A buffered channel: trySend never suspends, and with the
+                // ViewModel gone nothing collects it.
                 log.debug(TAG, "Discarding the session from the notification Stop failed: $expected")
+                events.trySend(SavedSessionOfferEvent.DiscardFailed)
             }
         }
     }

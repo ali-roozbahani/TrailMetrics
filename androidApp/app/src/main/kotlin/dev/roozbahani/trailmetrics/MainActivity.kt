@@ -46,6 +46,11 @@ import org.koin.androidx.compose.koinViewModel
  */
 class MainActivity : ComponentActivity() {
 
+    private companion object {
+        const val KEY_DISCARD_SESSION_REQUESTED = "discardSessionRequested"
+        const val KEY_STOP_TRACKING_REQUESTED = "stopTrackingRequested"
+    }
+
     // Set when the tracking notification's Stop action launches/resumes this Activity —
     // read once by TrailMetricsNavHost to pop back to Route, matching what tapping Stop
     // inside TrackingScreen already does.
@@ -61,8 +66,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // A recreated Activity (rotation) still holds the intent of the first launch: Stop is not replayed.
-        if (savedInstanceState == null) handleStopTrackingIntent(intent)
+        // A recreated Activity (rotation) still holds the intent of the first launch: Stop is not replayed. A request
+        // the composition root had not forwarded yet (the Activity was recreated before its first composition) is
+        // taken from the saved state instead, so the discard is not lost.
+        if (savedInstanceState == null) {
+            handleStopTrackingIntent(intent)
+        } else {
+            discardSessionRequested.value = savedInstanceState.getBoolean(KEY_DISCARD_SESSION_REQUESTED)
+            stopTrackingRequested.value = savedInstanceState.getBoolean(KEY_STOP_TRACKING_REQUESTED)
+        }
         setContent {
             TrailMetricsTheme {
                 TrailMetricsRoot(
@@ -72,6 +84,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DISCARD_SESSION_REQUESTED, discardSessionRequested.value)
+        outState.putBoolean(KEY_STOP_TRACKING_REQUESTED, stopTrackingRequested.value)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -123,6 +141,8 @@ internal fun SavedSessionOfferEvents(events: Flow<SavedSessionOfferEvent>) {
             when (event) {
                 SavedSessionOfferEvent.RestoreFailed ->
                     Toast.makeText(context, R.string.saved_session_restore_failed, Toast.LENGTH_LONG).show()
+                SavedSessionOfferEvent.DiscardFailed ->
+                    Toast.makeText(context, R.string.saved_session_discard_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
