@@ -251,7 +251,12 @@ fun RouteScreen(
                     )
                 }
 
+                val waypointDescription = stringResource(R.string.cd_waypoint_marker)
                 state.waypoints.forEach { point ->
+                    // maps-compose draws the content below to a bitmap, so its semantics never reach TalkBack. The
+                    // Maps SDK (play-services-maps 20.0.0) builds the marker's accessibility node from its title and
+                    // snippet, not from contentDescription, so both carry the text. No info window opens: onClick
+                    // returns true.
                     MarkerComposable(
                         state = rememberUpdatedMarkerState(
                             position = LatLng(
@@ -259,6 +264,8 @@ fun RouteScreen(
                                 point.coordinates.longitude
                             )
                         ),
+                        contentDescription = waypointDescription,
+                        title = waypointDescription,
                         onClick = {
                             onAction(RouteAction.WaypointRemoved(point))
                             true
@@ -266,7 +273,7 @@ fun RouteScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
-                            contentDescription = stringResource(R.string.cd_waypoint_marker),
+                            contentDescription = waypointDescription,
                             tint = TrailRed,
                             modifier = Modifier.size(48.dp)
                         )
