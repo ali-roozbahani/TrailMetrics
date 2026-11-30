@@ -33,7 +33,7 @@ import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.Clock
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
-import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreen
+import dev.roozbahani.trailmetrics.feature.tracking.TrackingRoot
 import dev.roozbahani.trailmetrics.feature.tracking.di.trackingUiModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -141,7 +141,7 @@ class RecreatedTrackingScreenTest {
         rule.setContent {
             TrailMetricsTheme {
                 CompositionLocalProvider(LocalInspectionMode provides true) {
-                    TrackingScreen(
+                    TrackingRoot(
                         initialStartPoint = offer.startPoint,
                         plannedRoutePoints = offer.plannedRoutePoints,
                         activityType = offer.selectedActivityType,

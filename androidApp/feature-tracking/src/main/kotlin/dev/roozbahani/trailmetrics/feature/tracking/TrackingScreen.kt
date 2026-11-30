@@ -105,24 +105,6 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
-/**
- * NavHost entry point. Keeps the call site in MainActivity unchanged; delegates to [TrackingRoot].
- */
-@Composable
-fun TrackingScreen(
-    initialStartPoint: Coordinates,
-    plannedRoutePoints: List<Coordinates>,
-    activityType: ActivityType,
-    onNavigateBack: () -> Unit
-) {
-    TrackingRoot(
-        initialStartPoint = initialStartPoint,
-        plannedRoutePoints = plannedRoutePoints,
-        activityType = activityType,
-        onNavigateBack = onNavigateBack
-    )
-}
-
 @Composable
 fun TrackingRoot(
     initialStartPoint: Coordinates,

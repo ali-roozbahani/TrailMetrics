@@ -77,18 +77,14 @@ class TrackingScreenTest {
      * composition is already granted, so that request is answered at once and never pending: while
      * one request is pending, Android answers a second one (location) at once with nothing granted.
      */
-    private fun showScreen(
-        notificationsGranted: Boolean = true,
-        viaNavHostEntry: Boolean = false
-    ): TrackingScreenRobot {
+    private fun showScreen(notificationsGranted: Boolean = true): TrackingScreenRobot {
         if (notificationsGranted) {
             shadowOf(composeRule.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         }
         return robot.setContent(
             startPoint = START,
             plannedRoutePoints = WALKED_ROUTE,
-            onNavigateBack = { navigateBackCalls++ },
-            viaNavHostEntry = viaNavHostEntry
+            onNavigateBack = { navigateBackCalls++ }
         )
     }
 
@@ -287,15 +283,6 @@ class TrackingScreenTest {
 
         robot.waitForIdle().assertTrackingControls()
         assertIs<TrackingState.Tracking>(trackingState())
-    }
-
-    @Test
-    fun `the NavHost entry point shows the same screen and passes navigation through`() {
-        showScreen(viaNavHostEntry = true)
-            .assertIdleControls()
-            .clickBackButton()
-
-        assertEquals(1, navigateBackCalls)
     }
 
     // endregion

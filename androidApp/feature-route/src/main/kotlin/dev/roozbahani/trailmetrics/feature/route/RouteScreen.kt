@@ -86,24 +86,6 @@ import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * NavHost entry point. Keeps the call site in MainActivity unchanged; delegates to [RouteRoot].
- */
-@Composable
-fun RouteScreen(
-    onStartTrackingClicked: (
-        startPoint: Coordinates,
-        plannedRoutePoints: List<Coordinates>,
-        activityType: ActivityType
-    ) -> Unit,
-    bottomBar: @Composable () -> Unit = {}
-) {
-    RouteRoot(
-        onStartTrackingClicked = onStartTrackingClicked,
-        bottomBar = bottomBar
-    )
-}
-
 @Composable
 fun RouteRoot(
     onStartTrackingClicked: (

@@ -29,13 +29,11 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
  */
 class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActivity>) {
 
-    /** With [viaNavHostEntry], through the `TrackingScreen` overload the app's NavHost calls, not [TrackingRoot]. */
     fun setContent(
         startPoint: Coordinates,
         plannedRoutePoints: List<Coordinates>,
         onNavigateBack: () -> Unit,
         inspectionMode: Boolean = true,
-        viaNavHostEntry: Boolean = false,
         isRootShown: State<Boolean> = mutableStateOf(true)
     ) = apply {
         rule.setContent {
@@ -44,21 +42,12 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
                     // When not shown, the Root is out of composition: its effects are cancelled, the Activity's
                     // ViewModel stays (as across a recreated Activity).
                     if (isRootShown.value) {
-                        if (viaNavHostEntry) {
-                            TrackingScreen(
-                                initialStartPoint = startPoint,
-                                plannedRoutePoints = plannedRoutePoints,
-                                activityType = ActivityType.Running,
-                                onNavigateBack = onNavigateBack
-                            )
-                        } else {
-                            TrackingRoot(
-                                initialStartPoint = startPoint,
-                                plannedRoutePoints = plannedRoutePoints,
-                                activityType = ActivityType.Running,
-                                onNavigateBack = onNavigateBack
-                            )
-                        }
+                        TrackingRoot(
+                            initialStartPoint = startPoint,
+                            plannedRoutePoints = plannedRoutePoints,
+                            activityType = ActivityType.Running,
+                            onNavigateBack = onNavigateBack
+                        )
                     }
                 }
             }
