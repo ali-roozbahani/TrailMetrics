@@ -410,15 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### opt-in-without-reason-or-too-wide
-- Type: task
-- Area: androidApp/feature-route, data
-- Order: 420
-- Source: sweep tm-android
-- Problem: `tm-android` "No deprecated APIs (Kotlin)": opt in as narrowly as possible, at the call expression or the smallest enclosing declaration, with a comment saying why (no severity given; read as `important`; `tm-kmp-shared` applies the Kotlin rules to `data`). Three of five `@OptIn` annotations have no comment: `UserProfileBottomSheet` in `RouteScreen` (`ExperimentalMaterial3Api`), `getDatabaseBuilder` in `DatabaseBuilder.ios.kt` and `IosLocationRepositoryImpl` (both `ExperimentalForeignApi`). The last is on the whole class, wider than the members that use the cinterop API. Count 3 (one of them also too wide). The `MapEffect` opt-in in `TrackingScreen` and the one in `SystemClock.ios.kt` give their reason and are narrow. Recorded, not fixed: this sweep changes no code.
-- Done when: every `@OptIn` in production Kotlin has a comment line saying why, and `IosLocationRepositoryImpl` opts in on the members that need it; `grep -rn -B1 '@OptIn' androidApp data --include=*.kt` shows a comment above each.
-- Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`UserProfileBottomSheet`); `data/src/iosMain/kotlin/dev/roozbahani/trailmetrics/data/local/database/DatabaseBuilder.ios.kt`; `data/src/iosMain/kotlin/dev/roozbahani/trailmetrics/data/location/IosLocationRepositoryImpl.kt`; `tm-android` ("No deprecated APIs (Kotlin)").
-
 ### ios-tracking-viewmodel-switch-default-on-kotlin-enum
 - Type: task
 - Area: iosApp/Tracking
