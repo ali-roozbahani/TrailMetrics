@@ -28,10 +28,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.navigation.AppRoute
 import dev.roozbahani.trailmetrics.data.tracking.StopTrackingAuthorization
 import dev.roozbahani.trailmetrics.data.tracking.TrackingService
-import dev.roozbahani.trailmetrics.di.APPLICATION_SCOPE
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
-import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
-import dev.roozbahani.trailmetrics.domain.util.Logger
 import dev.roozbahani.trailmetrics.feature.history.DetailsScreen
 import dev.roozbahani.trailmetrics.feature.history.HistoryScreen
 import dev.roozbahani.trailmetrics.feature.route.RouteScreen
@@ -40,27 +37,28 @@ import dev.roozbahani.trailmetrics.navigation.CoordinatesNavType
 import dev.roozbahani.trailmetrics.navigation.PlannedRoutePointsNavType
 import dev.roozbahani.trailmetrics.navigation.TrailMetricsBottomBar
 import kotlin.reflect.typeOf
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
-import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
 
-private const val TAG = "MainActivity"
-
+/**
+ * The app's only Activity. Koin does not construct it, so it resolves nothing from Koin: everything it needs from
+ * the graph is resolved in the composition root, by the ViewModel that [TrailMetricsRoot] gets with `koinViewModel()`.
+ */
 class MainActivity : ComponentActivity() {
 
-    private val trackingSessionManager: TrackingSessionManager by inject()
-
-    private val applicationScope: CoroutineScope by inject(APPLICATION_SCOPE)
-
-    private val logger: Logger by inject()
+    private companion object {
+        const val KEY_DISCARD_SESSION_REQUESTED = "discardSessionRequested"
+        const val KEY_STOP_TRACKING_REQUESTED = "stopTrackingRequested"
+    }
 
     // Set when the tracking notification's Stop action launches/resumes this Activity —
     // read once by TrailMetricsNavHost to pop back to Route, matching what tapping Stop
     // inside TrackingScreen already does.
-    private val stopTrackingRequested: MutableState<Boolean> = mutableStateOf(false)
+    internal val stopTrackingRequested: MutableState<Boolean> = mutableStateOf(false)
+
+    // Set with stopTrackingRequested: the composition root forwards it once to SavedSessionOfferViewModel, which
+    // discards the session in the application scope.
+    internal val discardSessionRequested: MutableState<Boolean> = mutableStateOf(false)
 
     // Set when the notification's body opens this Activity: the nav host then goes to the live session.
     internal val openTrackingRequested: MutableState<Boolean> = mutableStateOf(false)
@@ -68,16 +66,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // A recreated Activity (rotation) still holds the intent of the first launch: Stop is not replayed.
-        if (savedInstanceState == null) handleStopTrackingIntent(intent)
+        // A recreated Activity (rotation) still holds the intent of the first launch: Stop is not replayed. A request
+        // the composition root had not forwarded yet (the Activity was recreated before its first composition) is
+        // taken from the saved state instead, so the discard is not lost.
+        if (savedInstanceState == null) {
+            handleStopTrackingIntent(intent)
+        } else {
+            discardSessionRequested.value = savedInstanceState.getBoolean(KEY_DISCARD_SESSION_REQUESTED)
+            stopTrackingRequested.value = savedInstanceState.getBoolean(KEY_STOP_TRACKING_REQUESTED)
+        }
         setContent {
             TrailMetricsTheme {
                 TrailMetricsRoot(
                     stopTrackingRequested = stopTrackingRequested,
+                    discardSessionRequested = discardSessionRequested,
                     openTrackingRequested = openTrackingRequested
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DISCARD_SESSION_REQUESTED, discardSessionRequested.value)
+        outState.putBoolean(KEY_STOP_TRACKING_REQUESTED, stopTrackingRequested.value)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -87,27 +99,17 @@ class MainActivity : ComponentActivity() {
         if (intent.action == TrackingService.ACTION_OPEN_TRACKING) openTrackingRequested.value = true
     }
 
-    // Discarding the session doesn't need Compose, so it starts immediately here rather than being
-    // deferred into the LaunchedEffect below. It runs in the application scope, not in the Activity's:
-    // the Activity may be recreated or gone before the stored session is cleared. Only the resulting
-    // navigation (which needs the NavHostController) is deferred into Compose via `stopTrackingRequested`.
+    // The Activity only decides whether the intent is the notification's Stop. The discard and the navigation back
+    // to Route are both forwarded to Compose: the discard through `discardSessionRequested` to
+    // SavedSessionOfferViewModel, which runs it in the application scope (the Activity may be recreated or gone
+    // before the stored session is cleared), the navigation through `stopTrackingRequested`.
     //
     // This Activity is exported (it is the launcher), so the action alone proves nothing: any app can send it.
     // Only the notification's own Stop carries the secret of StopTrackingAuthorization.
     private fun handleStopTrackingIntent(intent: Intent?) {
         val isStop = intent?.action == TrackingService.ACTION_STOP_TRACKING
         if (isStop && StopTrackingAuthorization.isAuthorized(intent)) {
-            applicationScope.launch {
-                try {
-                    trackingSessionManager.discard()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (expected: Exception) {
-                    // The scope has no handler, so an uncaught failure would end the process. The screen is
-                    // already on its way back to Route; the stored session is offered again by the next restore.
-                    logger.debug(TAG, "Discarding the session from the notification Stop failed: $expected")
-                }
-            }
+            discardSessionRequested.value = true
             stopTrackingRequested.value = true
         }
     }
@@ -116,12 +118,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TrailMetricsRoot(
     stopTrackingRequested: MutableState<Boolean>,
+    discardSessionRequested: MutableState<Boolean>,
     openTrackingRequested: MutableState<Boolean>,
     viewModel: SavedSessionOfferViewModel = koinViewModel()
 ) {
     val state: SavedSessionOfferState by viewModel.state.collectAsStateWithLifecycle()
     SavedSessionOfferEvents(viewModel.events)
-    OpenTrackingRequestEffect(openTrackingRequested) { viewModel.onAction(SavedSessionOfferAction.OpenLiveSession) }
+    IntentRequestEffect(discardSessionRequested) { viewModel.onAction(SavedSessionOfferAction.DiscardSession) }
+    IntentRequestEffect(openTrackingRequested) { viewModel.onAction(SavedSessionOfferAction.OpenLiveSession) }
     TrailMetricsNavHost(
         stopTrackingRequested = stopTrackingRequested,
         savedSessionOffer = state.offer,
@@ -137,6 +141,8 @@ internal fun SavedSessionOfferEvents(events: Flow<SavedSessionOfferEvent>) {
             when (event) {
                 SavedSessionOfferEvent.RestoreFailed ->
                     Toast.makeText(context, R.string.saved_session_restore_failed, Toast.LENGTH_LONG).show()
+                SavedSessionOfferEvent.DiscardFailed ->
+                    Toast.makeText(context, R.string.saved_session_discard_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -252,12 +258,15 @@ internal fun SavedSessionOfferEffect(
     }
 }
 
-/** Forwards a request to open the live session (the notification's body) once, and resets it. */
+/**
+ * Forwards a request that [MainActivity] took from an intent (open the live session, discard the session) once,
+ * and resets it.
+ */
 @Composable
-internal fun OpenTrackingRequestEffect(requested: MutableState<Boolean>, onOpen: () -> Unit) {
+internal fun IntentRequestEffect(requested: MutableState<Boolean>, onRequest: () -> Unit) {
     LaunchedEffect(requested.value) {
         if (requested.value) {
-            onOpen()
+            onRequest()
             requested.value = false
         }
     }

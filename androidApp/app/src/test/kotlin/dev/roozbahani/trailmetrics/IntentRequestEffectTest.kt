@@ -12,10 +12,10 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-/** [OpenTrackingRequestEffect]: a request to open the live session is forwarded once and reset. */
+/** [IntentRequestEffect]: a request taken from an intent is forwarded once and reset. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class) // not TrailMetricsApplication: it would start the real Koin
-class OpenTrackingRequestEffectTest {
+class IntentRequestEffectTest {
 
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -24,7 +24,7 @@ class OpenTrackingRequestEffectTest {
     private var opened = 0
 
     private fun setContent() {
-        rule.setContent { OpenTrackingRequestEffect(requested) { opened++ } }
+        rule.setContent { IntentRequestEffect(requested) { opened++ } }
         rule.waitForIdle()
     }
 

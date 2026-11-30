@@ -410,15 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### android-mainactivity-field-injection
-- Type: task
-- Area: androidApp/app
-- Order: 360
-- Source: sweep tm-android
-- Problem: `tm-android` "Koin" forbids field injection and `KoinComponent` in application code (no severity given; read as `important`). `MainActivity` field-injects three dependencies with `by inject()`: `trackingSessionManager`, `applicationScope` (`inject(APPLICATION_SCOPE)`) and `logger`. Count 3, one file. The skill's own exception names only `TrackingSessionManager`, so two of the three are not even listed (see `android-skill-koin-and-count-text-stale`). Known deviation of `tm-android` with no board record until now. Recorded, not fixed: an Activity is not constructed by Koin, so the replacement (a ViewModel that holds the Stop handling, or `koinInject()`/`get()` at the composition root) is a design choice and changes `MainActivity` and its tests.
-- Done when: `grep -n 'by inject' androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt` returns nothing, the Stop-intent handling still discards the session in the application scope, and `tm-android`'s Koin exception line is removed.
-- Refs: `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt` (`trackingSessionManager`, `applicationScope`, `logger`, `handleStopTrackingIntent`); `androidApp/app/src/test/`; `tm-android` ("Koin", "Known deviations").
-
 ### android-screen-overload-delegates-to-root
 - Type: task
 - Area: androidApp/feature-route, androidApp/feature-tracking, androidApp/feature-history, androidApp/app
@@ -700,13 +691,4 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: `tm-robustness` E2's Enforced line says detekt `SwallowedException` does not check "an exception named `_`", and E1's names `TooGenericExceptionCaught` with no exemption. detekt 1.23.8's default for both rules is `allowedExceptionNameRegex: '_|(ignore|expected).*'`, and `config/detekt/detekt.yml` (`buildUponDefaultConfig = true`) does not override it. So a catch whose variable starts with `expected` or `ignore` is checked by neither rule. Five production `catch (expected: Exception)` blocks rely on it: `TrackingSessionManager` (`clearSession`, `persist`), `RestartAction.kt` (`handleRestart`), `MainActivity` (`handleStopTrackingIntent`), `SavedSessionOfferViewModel` (`init`). Each was read: each handles its failure on purpose, so none is an E1 or E2 violation (the E4 side, surfacing the session store's failures, was decided by the owner on 2026-11-25 and done). Only the rule text is wrong. Not fixed: this sweep changes no skill or config, and narrowing the regex (lint config, protected) or documenting it is a decision.
 - Done when: E1's and E2's Enforced lines name the `expected`/`ignore` name exemption, or `config/detekt/detekt.yml` sets `allowedExceptionNameRegex: '_'` for both rules and the five catches are renamed or suppressed with approval.
 - Refs: `.claude/skills/tm-robustness/SKILL.md` (E1, E2); `config/detekt/detekt.yml`; `build.gradle.kts` (`buildUponDefaultConfig`); the five files above.
-
-### android-skill-koin-and-count-text-stale
-- Type: drift
-- Area: .claude/skills/tm-android
-- Order: 440
-- Source: sweep tm-android
-- Problem: One statement in `tm-android` ("Koin") disagrees with the code: "Existing exception: `MainActivity` field-injects `TrackingSessionManager` with `by inject()`": `MainActivity` field-injects three dependencies (`trackingSessionManager`, `applicationScope`, `logger`), so the exception line names one of three. Count 1 line. Narrowed: the second stale statement, that every module uses the lambda form, was removed with the change that registers `RouteViewModel` and `HistoryViewModel` with `viewModelOf`. Not fixed: this sweep changes no skill.
-- Done when: the `MainActivity` exception lists the three injected fields, or the line is removed with the code fix `android-mainactivity-field-injection`.
-- Refs: `.claude/skills/tm-android/koin-and-gradle.md` ("Koin"); `.claude/skills/tm-android/SKILL.md` ("Known deviations"); `androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/MainActivity.kt`.
 
