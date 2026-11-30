@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +73,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRed
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
@@ -266,8 +266,8 @@ fun RouteScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = Color.Red,
+                            contentDescription = stringResource(R.string.cd_waypoint_marker),
+                            tint = TrailRed,
                             modifier = Modifier.size(48.dp)
                         )
                     }
@@ -368,6 +368,7 @@ fun RouteScreen(
     }
 }
 
+// ModalBottomSheet is still ExperimentalMaterial3Api in material3 1.4.0; no stable replacement.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserProfileBottomSheet(

@@ -9,6 +9,7 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
+// URLForDirectory takes the NSError out-parameter (a C pointer).
 @OptIn(ExperimentalForeignApi::class)
 actual fun getDatabaseBuilder(): RoomDatabase.Builder<TrailMetricsDatabase> {
     val documentDirectory = NSFileManager.defaultManager.URLForDirectory(
