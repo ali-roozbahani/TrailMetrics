@@ -123,6 +123,8 @@ fun HistoryScreen(
     bottomBar: @Composable () -> Unit = {}
 ) {
     var activityPendingDelete by remember { mutableStateOf<ActivityRecord?>(null) }
+    // One formatter per screen, not one per row and recomposition (tm-robustness P2).
+    val startTimeFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
 
     Scaffold(
         bottomBar = bottomBar,
@@ -156,6 +158,7 @@ fun HistoryScreen(
                         ) { activity ->
                             ActivityRow(
                                 activity = activity,
+                                startTimeFormat = startTimeFormat,
                                 onClick = { onAction(HistoryAction.ActivityClicked(activity.id)) },
                                 onDeleteClicked = { activityPendingDelete = activity }
                             )
@@ -204,10 +207,14 @@ private val LIST_PADDING = 16.dp
 @Composable
 private fun ActivityRow(
     activity: ActivityRecord,
+    startTimeFormat: DateFormat,
     onClick: () -> Unit,
     onDeleteClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val startedAt = remember(activity.startedAtEpochMillis, startTimeFormat) {
+        startTimeFormat.format(Date(activity.startedAtEpochMillis))
+    }
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -258,10 +265,7 @@ private fun ActivityRow(
             }
 
             Text( // Started At Datetime
-                text = DateFormat.getDateTimeInstance(
-                    DateFormat.MEDIUM,
-                    DateFormat.SHORT
-                ).format(Date(activity.startedAtEpochMillis)),
+                text = startedAt,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(8.dp)
