@@ -141,6 +141,8 @@ internal fun SavedSessionOfferEvents(events: Flow<SavedSessionOfferEvent>) {
             when (event) {
                 SavedSessionOfferEvent.RestoreFailed ->
                     Toast.makeText(context, R.string.saved_session_restore_failed, Toast.LENGTH_LONG).show()
+                SavedSessionOfferEvent.DiscardFailed ->
+                    Toast.makeText(context, R.string.saved_session_discard_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
