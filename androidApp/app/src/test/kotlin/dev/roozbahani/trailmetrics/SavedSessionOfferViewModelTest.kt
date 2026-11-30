@@ -305,6 +305,23 @@ class SavedSessionOfferViewModelTest {
         assertEquals(listOf<SavedSessionOfferEvent>(SavedSessionOfferEvent.DiscardFailed), events)
     }
 
+    @Test
+    fun `DiscardSession drops the offer of the session it discards`() = runTest(testScheduler) {
+        val manager = managerOf()
+        manager.start(FIRST_POINT, ActivityType.Walking)
+        testScheduler.runCurrent()
+        // The restore at creation offers the live session (the service outlived the Activity) before the Root
+        // forwards the notification's Stop.
+        val viewModel = createViewModel(manager)
+        checkNotNull(viewModel.state.value.offer) { "the live session was not offered" }
+
+        viewModel.onAction(SavedSessionOfferAction.DiscardSession)
+        testScheduler.runCurrent()
+
+        assertNull(viewModel.state.value.offer)
+        assertEquals(1, store.clearCallCount)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
     @Test
     fun `a DiscardSession that succeeds emits no event`() = runTest(testScheduler) {

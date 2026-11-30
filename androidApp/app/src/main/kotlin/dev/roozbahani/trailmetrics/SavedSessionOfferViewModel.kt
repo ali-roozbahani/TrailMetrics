@@ -55,7 +55,8 @@ sealed interface SavedSessionOfferEvent {
  * recorded path as a navigation target. [SavedSessionOfferAction.OpenLiveSession] offers the current one again.
  * The offer stays in [state] until [SavedSessionOfferAction.OfferConsumed], so a recreated Activity or a
  * recomposition does not lose it and the ViewModel never offers it a second time.
- * [SavedSessionOfferAction.DiscardSession] discards the session in [applicationScope], the process-wide scope.
+ * [SavedSessionOfferAction.DiscardSession] drops the offer and discards the session in [applicationScope], the
+ * process-wide scope.
  */
 class SavedSessionOfferViewModel(
     private val trackingSessionManager: TrackingSessionManager,
@@ -92,6 +93,9 @@ class SavedSessionOfferViewModel(
     }
 
     private fun discardSession() {
+        // The session being discarded is not offered any more: a restore at creation can have offered the live session
+        // just before the Root forwarded the Stop.
+        _state.update { SavedSessionOfferState() }
         // Locals, so the coroutine that outlives this ViewModel does not hold it.
         val manager = trackingSessionManager
         val log = logger
