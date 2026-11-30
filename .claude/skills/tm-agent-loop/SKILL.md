@@ -178,7 +178,9 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   `unacknowledged-red=0` (one instant `scripts/main-ci-status.sh --recent 5`; a run still in
   progress is not a reason to wait, nor is a cancelled one (`unverified`, exit 5: reported, not a stop); an unacknowledged red run stops everything, as at the start of
   a task), else hand over with a fresh Merge check comment. A PR behind
-  `main` from a merge outside the queue: `scripts/queue/update-branch.sh` (the fallback).
+  `main` from a merge outside the queue: merge `origin/main` locally, review, gate and push (`queue.md`, `BEHIND`);
+  never GitHub's branch update. After the owner's "go on" for a red run of `main`, its fix or revert is the next
+  PR: the entry `main-ci-red-<run id>`, added with `queue.sh add --first` (`queue.md`, "A red run of `main`").
 - A PR handed to the owner and nothing left to build: wait at most 180 minutes, then report it with
   its exact merge command (full 40-character SHA) and the entries not pushed yet.
 

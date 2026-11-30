@@ -120,14 +120,13 @@ keeps state and every file an open entry uses, so it is safe in the middle of th
 Events of `watch-prs.sh --wait` that do not change the status are acted on:
 
 - `CHECKS_DONE green|red`: sections 6 to 8 for that PR (verdict, failed jobs, merge conditions).
-- `BEHIND #<N>`: `main` moved outside the queue (the owner merged something). Run
-  `scripts/queue/update-branch.sh <N>`: `UPDATED` → watch the new head (section 6, from
-  `--review-first`); `CONFLICT` → `git merge origin/main` locally, review and gate again, push;
-  `NOT_MERGE_ONLY` → local review of the new head before merge condition 5 can hold; `RACE` → read
-  the PR again; `REFUSED` → report it.
-- `HEAD_MOVED #<N>`: someone else changed the branch. `scripts/queue/local-verdict-for-head.sh <N>`
-  says whether the local review still holds (merge-only updates only); `NONE` → stop for that PR
-  and report.
+- `BEHIND #<N>`: `main` moved outside the queue (the owner merged something). Check out the PR's branch,
+  `git fetch origin` and `git merge origin/main --no-edit` (its own tool call), then the local review and the gate
+  of the new head, the Tier 1 line for it (`set-pr-body.sh`), and the push; watch it from `--review-first`
+  (section 6). Never GitHub's branch update: the head it makes has no local gate, so merge condition 7 is "no" for
+  it, and the Android and iOS builds do not run on a pull request (owner decision of 2026-11-30).
+- `HEAD_MOVED #<N>`: someone else changed the branch. The new head has no local gate and no local review: stop
+  for that PR and report.
 - `TIMEOUT`: the owner wait ran out (below). `NONE_OPEN`: nothing to watch; run `next` again.
 
 ## Merge, hand-over and the read of main
@@ -137,11 +136,6 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   `BEHIND` above). All "yes" and the read of `main` below clean: merge with the command of
   section 8, post the Merge check comment, `set <slug> status=merged`. An entry that is still `kind owner`
   is handed over instead (Merge check `Merged: no (owner entry)`).
-- **Condition 5 for an updated head.** When the head is a merge-only update of a reviewed commit
-  (GitHub's update through `update-branch.sh`, the only update that is not pushed locally), the
-  recorded verdict is that of the reviewed commit: `scripts/queue/local-verdict-for-head.sh <N>`
-  must print `APPROVE <reviewed sha> (<n> updates)`, and the dispositions of that commit's report
-  count. A head pushed from the clone always has its own review (the push hook requires it).
 - **Hand-over.** Any condition "no": post the Merge check comment for the head SHA (a fresh one
   after every new head), leave the entry `pushed`, and go on with `next`. That PR stays pushed and
   holds the queue: `next` answers `BUILD`, `FINISH_BUILD` or `WAIT`, never `PUSH`, until it is merged.
@@ -157,17 +151,20 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   asks `scripts/queue/queue.sh may-push <branch>` for every branch a `git push` writes or a `gh pr create`
   opens a PR from, and blocks the command on `REFUSE`. An entry's branch is allowed when `next` prints
   `PUSH <slug>` (its first push and its PR) or the entry is `pushed` (a new commit for its open PR: a CI fix,
-  a local merge after `CONFLICT`). A branch that is no entry (a task outside the queue, an epic branch) is
-  not affected, and neither is `scripts/queue/update-branch.sh`, which pushes nothing locally. A block is
+  a local merge after `BEHIND`). A branch that is no entry (a task outside the queue, an epic branch) is
+  not affected. A block is
   not worked around: build the entry, wait for the merge, push at `PUSH`.
 - **Owner PRs stay current.** Owner entries are pushed last, when everything ahead is merged, and
   one PR of the queue is pushed at a time, so the agent's own merges never leave an owner PR behind
-  `main`. Only a merge outside the queue can (`BEHIND` above); after the update, post a fresh Merge
+  `main`. Only a merge outside the queue can (`BEHIND` above); after the local merge, post a fresh Merge
   check comment.
 - **The read of `main` right before each merge.** The queue does not wait for the push run of a
   merge commit, the agent's or the owner's: `main` requires branches to be up to date, so the tree
-  that lands is the tree CI tested, a red run there is a flake or infrastructure, and the next PR's
-  own CI covers the same code. Before every merge (and before the start of a task, as
+  that lands is the tree the local gate tested on the PR's head (merge condition 7). The push run of `main` is the
+  first CI build of the Android and iOS code (they do not run on a pull request), so a red run there is a
+  regression or the runner shortage. Each merge has its own push run (never cancelled), so a red run names its
+  commit, and the next entry merges `origin/main` and runs the full gate before it is pushed, which builds the
+  previous merge again. Before every merge (and before the start of a task, as
   `tm-pr-workflow`, "Before starting" says) take one instant, non-blocking read:
 
   ```bash
@@ -179,6 +176,23 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   red run, or a read that fails (exit 4): stop everything (no push, no merge, no build) and report
   it as `tm-pr-workflow`, "Before starting" says; only the owner's "go on" acknowledges it, except the
   runner-not-acquired case that section names, which the agent acknowledges itself.
+- **A red run of `main`: the fix or the revert.** After the owner's "go on" for a red run that is not the
+  runner shortage (it runs `scripts/main-ci-status.sh --ack <run id>`), the fix or the revert of that run is the
+  next PR of the queue, an agent entry added first with exactly this command:
+
+  ```bash
+  scripts/queue/queue.sh add main-ci-red-<run id> --branch bugfix/main-ci-red-<run id> --first --kind agent --task <file>
+  ```
+
+  `--first` puts it before every open agent entry (`queue.sh`, header); a PR already pushed keeps its place
+  and is merged or handed over first. The task text names the run, its failed job and step, the merge
+  commit, and the choice:
+  - **fix**: the reproducing test first (the failed CI step is a gate step), red on the merged code, then the fix;
+  - **revert**: `git revert <merge commit>` on the entry's branch (its own tool call), when the cause is not
+    found, or the fix does not pass the gate, within the gate's 2 fix attempts (`tm-pr-workflow`, "Retry budget").
+    The owner may name the choice in his "go on".
+  Either PR has no build CI, like every PR: the gate on its exact head (merge condition 7) and `main`'s next push
+  run are its proof.
 
 ## The owner wait
 
