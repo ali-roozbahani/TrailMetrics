@@ -10,6 +10,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class RouteStateTest {
@@ -61,6 +62,22 @@ class RouteStateTest {
 
         assertEquals(listOf(START) + waypoints(2).map { it.coordinates } + listOf(START, OTHER), state.planPoints)
         assertEquals(emptyList(), RouteState().planPoints)
+    }
+
+    @Test
+    fun `generatedRoutePath is the route's coordinates in order and empty without a route`() {
+        val route = Route(points = listOf(RoutePoint(START, 0), RoutePoint(OTHER, 1)), distanceMeters = 10.0)
+
+        assertEquals(listOf(START, OTHER), RouteState(generatedRoute = route).generatedRoutePath)
+        assertEquals(emptyList(), RouteState().generatedRoutePath)
+    }
+
+    @Test
+    fun `generatedRoutePath is built once per state, not on every read`() {
+        val route = Route(points = listOf(RoutePoint(START, 0), RoutePoint(OTHER, 1)), distanceMeters = 10.0)
+        val state = RouteState(generatedRoute = route)
+
+        assertSame(state.generatedRoutePath, state.generatedRoutePath)
     }
 
     @Test

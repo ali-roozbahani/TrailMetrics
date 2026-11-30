@@ -258,10 +258,15 @@ data class RouteState(
 
     internal fun toStoredDraft() = StoredRouteDraft(startPoint, waypoints, generatedRoute, selectedActivityType)
 
+    /**
+     * The generated route's coordinates, which the map draws as a polyline; empty without a route. Built once per
+     * state (a stored property, not a getter), so a recomposition of the map does not map the route again.
+     */
+    val generatedRoutePath: List<Coordinates> = generatedRoute?.points.orEmpty().map { it.coordinates }
+
     /** Every point of the plan: the start point, the waypoints and the generated route. */
     val planPoints: List<Coordinates>
-        get() = listOfNotNull(startPoint) + waypoints.map { it.coordinates } +
-            generatedRoute?.points.orEmpty().map { it.coordinates }
+        get() = listOfNotNull(startPoint) + waypoints.map { it.coordinates } + generatedRoutePath
 
     private companion object {
         const val MIN_WAYPOINTS = 3

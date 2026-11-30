@@ -437,15 +437,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the waypoint marker's `Icon` has a `contentDescription` from a `cd_*` string resource (or the owner records that map markers are exempt in `tm-android`), and `grep -n 'cd_' androidApp/core-ui/src/main/res/values/strings.xml` lists it.
 - Refs: `androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` (`MarkerComposable`); `androidApp/core-ui/src/main/res/values/strings.xml`; `tm-android` ("Compose").
 
-### composables-transform-data-in-composition
-- Type: task
-- Area: androidApp/feature-route, androidApp/feature-history
-- Order: 410
-- Source: sweep tm-android
-- Problem: `tm-android` "Compose": composables render `state`, with zero business logic and zero data transformation (no severity given; read as `important`). Two composables transform data in composition: `RouteScreen` maps `route.points` to coordinates (`route.points.map { it.coordinates }`) for `RoutePolyline` on every recomposition, and `ActivityRow` in `HistoryScreen` builds a `DateFormat` with `DateFormat.getDateTimeInstance(...)` and formats the start time for every row on every recomposition. Count 2. The second also breaks `tm-robustness` P2 (no allocation in composition; `remember` a derived value), which the stage 1 sweep (#238) did not find. Recorded, not fixed: the fix moves the mapping into the state (`RouteState`) and the date into a display value or a `remember`ed formatter, which changes state classes and tests.
-- Done when: `grep -n 'points.map' androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt` returns nothing, `grep -n 'getDateTimeInstance' androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryScreen.kt` returns nothing or the formatter is created once per screen, and the existing UI tests pass.
-- Refs: `androidApp/feature-route/.../RouteScreen.kt` (`RoutePolyline(points = ...)`); `androidApp/feature-history/.../HistoryScreen.kt` (`ActivityRow`); `tm-android` ("Compose"); `tm-robustness` P2.
-
 ### opt-in-without-reason-or-too-wide
 - Type: task
 - Area: androidApp/feature-route, data
