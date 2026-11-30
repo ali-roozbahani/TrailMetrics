@@ -17,7 +17,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - **M2** Android: no `Context`, `Activity`, `View` or composable lambda held by a ViewModel,
   singleton, companion object or long-lived coroutine; an `Application` context is the only one a
   long-lived object may hold. Why: it outlives the screen it belongs to and leaks it. Example: the
-  four ViewModels hold none; `AndroidTrackingServiceLauncher` holds a `Context` injected by Koin
+  ViewModels hold none; `AndroidTrackingServiceLauncher` holds a `Context` injected by Koin
   (application context only).
   Enforced: Android lint `StaticFieldLeak` (static fields only); reviewer only for the rest.
   Severity: blocking.

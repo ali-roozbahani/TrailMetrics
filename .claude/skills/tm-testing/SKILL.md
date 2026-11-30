@@ -59,7 +59,7 @@ testing stack is fixed). Hand-written fakes and `kotlin.test` cover every layer:
   device needs its fake in that test too. `koin-test`'s `checkModules` is deprecated and `verify` is
   JVM-only reflection, so neither is used.
 
-No JUnit5 anywhere in this project (evaluated and rejected, see `docs/architecture`). No
+No JUnit5 anywhere in this project. No
 AssertK. No Truth (removed from `data`, its only user; no `com.google.truth` import remains).
 
 ## Which test goes where

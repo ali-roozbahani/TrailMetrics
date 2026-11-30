@@ -6,10 +6,10 @@ Compose Multiplatform is a deliberate non-goal (docs/architecture/ADR-001).
 
 ## Map
 
-- `domain`  pure Kotlin: models, use cases, repository interfaces, session state machines
-  (e.g. `TrackingSessionManager`)
+- `domain`  pure Kotlin: models (incl. `RouteError`), use cases, repository interfaces, session state
+  machines (e.g. `TrackingSessionManager`)
 - `data`    repository implementations, Room, Ktor, expect/actual platform services
-- `core`    commonMain only: `AppRoute`, `RouteError`/`RouteUiError` (no UI framework)
+- `core`    commonMain only: `AppRoute`, `RouteUiError` (no UI framework)
 - `shared`  umbrella: Koin composition root (`initKoin`), XCFramework export, `KoinHelper`
 - `shared-uitest`  test-only variant of the framework: the iOS UI-test seam and the Swift test support; no production code depends on it
 - `androidApp/{app,feature-*,core-ui}`  Compose UI, Android-only Koin modules
@@ -44,9 +44,9 @@ found while a task is done becomes a PR of the local queue, also when it needs t
 
 ## Presentation layer: MVI
 
-All four Android ViewModels (`RouteViewModel`, `TrackingViewModel`, `HistoryViewModel`,
-`DetailsViewModel`) have been migrated from the old public-methods style (`onStartClicked()`,
-`onPauseClicked()`, ...) to MVI (`onAction(Action)`, single `Action`/`Event` sealed types).
+The Android ViewModels are on MVI (`onAction(Action)`, single `Action`/`Event` sealed types); the
+ones that predate it were migrated from the old public-methods style (`onStartClicked()`,
+`onPauseClicked()`, ...).
 `tm-android`'s MVI section is the target shape for every new screen and ViewModel; it also
 lists the remaining known deviations in the migrated code, which are not to be copied.
 
