@@ -73,7 +73,9 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
     owner. Never fix or re-run anything on `main`. The Android and iOS jobs run only on the push of `main`, after
     the merge (owner decision of 2026-11-30), so a red build or test job is most likely a `defect` of the merged
     commit, and the way out is its fix or its revert as a PR (below). A full run of a branch, or again after the
-    runner shortage, is the owner's `workflow_dispatch` (`gh workflow run CI --ref <branch>`).
+    runner shortage, is the owner's `workflow_dispatch` (`gh workflow run CI --ref <branch>`). A dispatch run is read
+    by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's
+    self-acknowledgement below.
   - The owner's "go on" after such a report is the trigger for
     `scripts/main-ci-status.sh --ack <run id>`, and, for a red run that is not the runner shortage, for the entry of
     its fix or revert, first in the queue: `scripts/queue/queue.sh add main-ci-red-<run id> --branch
