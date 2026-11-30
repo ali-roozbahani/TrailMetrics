@@ -29,10 +29,10 @@ import dev.roozbahani.trailmetrics.core.navigation.AppRoute
 import dev.roozbahani.trailmetrics.data.tracking.StopTrackingAuthorization
 import dev.roozbahani.trailmetrics.data.tracking.TrackingService
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
-import dev.roozbahani.trailmetrics.feature.history.DetailsScreen
-import dev.roozbahani.trailmetrics.feature.history.HistoryScreen
-import dev.roozbahani.trailmetrics.feature.route.RouteScreen
-import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreen
+import dev.roozbahani.trailmetrics.feature.history.DetailsRoot
+import dev.roozbahani.trailmetrics.feature.history.HistoryRoot
+import dev.roozbahani.trailmetrics.feature.route.RouteRoot
+import dev.roozbahani.trailmetrics.feature.tracking.TrackingRoot
 import dev.roozbahani.trailmetrics.navigation.CoordinatesNavType
 import dev.roozbahani.trailmetrics.navigation.PlannedRoutePointsNavType
 import dev.roozbahani.trailmetrics.navigation.TrailMetricsBottomBar
@@ -163,7 +163,7 @@ fun TrailMetricsNavHost(
         modifier = modifier
     ) {
         composable<AppRoute.RoutePlanning> {
-            RouteScreen(
+            RouteRoot(
                 onStartTrackingClicked = { startPoint, plannedRoutePoints, selectedActivityType ->
                     navController.navigate(
                         AppRoute.Tracking(
@@ -196,7 +196,7 @@ fun TrailMetricsNavHost(
             }
         ) { backStackEntry ->
             val route: AppRoute.Tracking = backStackEntry.toRoute()
-            TrackingScreen(
+            TrackingRoot(
                 initialStartPoint = route.startPoint,
                 plannedRoutePoints = route.plannedRoutePoints,
                 activityType = route.selectedActivityType,
@@ -205,7 +205,7 @@ fun TrailMetricsNavHost(
         }
 
         composable<AppRoute.History> {
-            HistoryScreen(
+            HistoryRoot(
                 onActivityClicked = { activityId ->
                     navController.navigate(AppRoute.ActivityDetails(activityId))
                 },
@@ -215,7 +215,7 @@ fun TrailMetricsNavHost(
 
         composable<AppRoute.ActivityDetails> { backStackEntry ->
             val route: AppRoute.ActivityDetails = backStackEntry.toRoute()
-            DetailsScreen(
+            DetailsRoot(
                 activityId = route.activityId,
                 onNavigateBack = { navController.popBackStack() }
             )

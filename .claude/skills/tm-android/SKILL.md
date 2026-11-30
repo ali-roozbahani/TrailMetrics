@@ -33,7 +33,7 @@ named here.
   depend on each other, on `:data` or on `:shared`. Only `:androidApp:app` sees everything.
   Cross-feature navigation is wired in the app module (`TrailMetricsNavHost` in
   `MainActivity.kt`). Screens ask for navigation through callback parameters
-  (`HistoryScreen(onActivityClicked = ...)`); they don't hold a `NavController`.
+  (`HistoryRoot(onActivityClicked = ...)`); they don't hold a `NavController`.
 - A ViewModel calls a `domain` use case, a repository interface or a domain state machine
   (`TrackingSessionManager`) directly. Dependencies point that way only: nothing in
   `domain`/`data` knows about a ViewModel.
@@ -192,9 +192,6 @@ test genuinely needs the Android framework.
 ## Known deviations in the current code
 
 Don't copy these as a pattern for new code.
-- Each screen file also has a public `<X>Screen(...)` overload that only delegates to
-  `<X>Root`, kept so `MainActivity`'s NavHost call sites didn't change. It shares its name
-  with the stateless `<X>Screen(state, onAction, ...)`.
 - The `AnimatedContent` in `TrackingScreen` reads `canStart`, `canPause`, `canResume` and `canStop` from
   the outer state in its `else` branch. No test shows the fade overlap this can cause, so the branch is
   as it is (the animation rule in "Compose").

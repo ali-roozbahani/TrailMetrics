@@ -65,20 +65,6 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/**
- * NavHost entry point. Keeps the call site in MainActivity unchanged; delegates to [DetailsRoot].
- */
-@Composable
-fun DetailsScreen(
-    activityId: Long,
-    onNavigateBack: () -> Unit = {}
-) {
-    DetailsRoot(
-        activityId = activityId,
-        onNavigateBack = onNavigateBack
-    )
-}
-
 @Composable
 fun DetailsRoot(
     activityId: Long,

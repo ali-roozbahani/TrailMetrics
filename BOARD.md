@@ -410,15 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### android-screen-overload-delegates-to-root
-- Type: task
-- Area: androidApp/feature-route, androidApp/feature-tracking, androidApp/feature-history, androidApp/app
-- Order: 380
-- Source: sweep tm-android
-- Problem: `tm-android` "Presentation layer" names `<Screen>Screen` the stateless composable (`state` + `onAction`, no ViewModel reference) and `<Screen>Root` the one holding the ViewModel. Each of the four screen files also has a public `<X>Screen(...)` overload that only calls `<X>Root`, so every screen name is declared twice with different meanings (`RouteScreen`, `TrackingScreen`, `HistoryScreen`, `DetailsScreen`). Count 4. It is a known deviation of `tm-android` ("kept so MainActivity's NavHost call sites didn't change") with no board record until now. Recorded, not fixed: the fix changes the four NavHost call sites in `MainActivity` and the UI tests that call the overloads.
-- Done when: `grep -rn 'NavHost entry point' androidApp/feature-route/src/main androidApp/feature-tracking/src/main androidApp/feature-history/src/main` returns nothing, `MainActivity`'s NavHost calls the Root composables, each `<X>Screen` name is declared once, and the "Known deviations" bullet of `tm-android` is removed.
-- Refs: `androidApp/feature-route/.../RouteScreen.kt`, `androidApp/feature-tracking/.../TrackingScreen.kt`, `androidApp/feature-history/.../HistoryScreen.kt` and `.../DetailsScreen.kt` (the doc comment "NavHost entry point"); `androidApp/app/.../MainActivity.kt` (`TrailMetricsNavHost`); `tm-android` ("Presentation layer", "Known deviations").
-
 ### route-waypoint-marker-ad-hoc-color
 - Type: task
 - Area: androidApp/feature-route

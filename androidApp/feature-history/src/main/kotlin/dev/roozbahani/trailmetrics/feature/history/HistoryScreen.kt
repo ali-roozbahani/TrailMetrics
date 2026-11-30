@@ -69,20 +69,6 @@ import org.koin.androidx.compose.koinViewModel
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * NavHost entry point. Keeps the call site in MainActivity unchanged; delegates to [HistoryRoot].
- */
-@Composable
-fun HistoryScreen(
-    onActivityClicked: (activityId: Long) -> Unit,
-    bottomBar: @Composable () -> Unit = {}
-) {
-    HistoryRoot(
-        onActivityClicked = onActivityClicked,
-        bottomBar = bottomBar
-    )
-}
-
 @Composable
 fun HistoryRoot(
     onActivityClicked: (activityId: Long) -> Unit,
