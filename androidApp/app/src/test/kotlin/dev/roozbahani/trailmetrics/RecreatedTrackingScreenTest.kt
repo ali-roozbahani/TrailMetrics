@@ -135,7 +135,7 @@ class RecreatedTrackingScreenTest {
                 }
             )
         }
-        val offer = checkNotNull(SavedSessionOfferViewModel(manager, FakeLogger()).state.value.offer) {
+        val offer = checkNotNull(SavedSessionOfferViewModel(manager, FakeLogger(), sessionScope).state.value.offer) {
             "the stored session was not offered"
         }
         rule.setContent {

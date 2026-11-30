@@ -12,7 +12,8 @@ import kotlin.test.assertNotNull
 
 /**
  * The notification's own Stop ends the session: the real tap crosses the `PendingIntent` that carries
- * the `StopTrackingAuthorization` secret, the Activity launch and the discard in `MainActivity`.
+ * the `StopTrackingAuthorization` secret, the Activity launch and the discard that `MainActivity` requests
+ * from `SavedSessionOfferViewModel`.
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationStopEndsSessionTest {

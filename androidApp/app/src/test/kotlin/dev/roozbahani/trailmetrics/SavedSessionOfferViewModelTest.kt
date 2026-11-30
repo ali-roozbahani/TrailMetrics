@@ -1,5 +1,9 @@
 package dev.roozbahani.trailmetrics
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.roozbahani.trailmetrics.core.navigation.AppRoute
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -14,10 +18,15 @@ import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import dev.roozbahani.trailmetrics.feature.route.RouteState
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -29,6 +38,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** [SavedSessionOfferViewModel] over a stored session: what it offers, and that it offers it once. */
 class SavedSessionOfferViewModelTest {
@@ -36,6 +46,16 @@ class SavedSessionOfferViewModelTest {
     private val testScheduler = TestCoroutineScheduler()
     private val store = FakeTrackingSessionStore()
     private val logger = FakeLogger()
+    private val launcher = FakeTrackingServiceLauncher()
+    private val uncaught = mutableListOf<Throwable>()
+
+    // The process-wide scope of appModule, on the test scheduler. Without a handler an uncaught failure in it would
+    // not fail the test: it is collected here.
+    @OptIn(ExperimentalCoroutinesApi::class) // StandardTestDispatcher has no stable replacement
+    private val applicationScope =
+        CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler) + CoroutineExceptionHandler { _, e ->
+            uncaught += e
+        })
 
     @OptIn(ExperimentalCoroutinesApi::class) // setMain/UnconfinedTestDispatcher have no stable replacement
     @Before
@@ -46,13 +66,14 @@ class SavedSessionOfferViewModelTest {
     @OptIn(ExperimentalCoroutinesApi::class) // resetMain has no stable replacement
     @After
     fun tearDown() {
+        applicationScope.cancel()
         Dispatchers.resetMain()
     }
 
     private fun TestScope.managerOf() = TrackingSessionManager(
         locationRepository = FakeLocationRepository(),
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
-        trackingServiceLauncher = FakeTrackingServiceLauncher(),
+        trackingServiceLauncher = launcher,
         speedCalculator = SpeedCalculator(),
         clock = FakeClock(),
         logger = FakeLogger(),
@@ -61,7 +82,11 @@ class SavedSessionOfferViewModelTest {
     )
 
     private fun TestScope.createViewModel(manager: TrackingSessionManager = managerOf()) =
-        SavedSessionOfferViewModel(trackingSessionManager = manager, logger = logger)
+        SavedSessionOfferViewModel(
+            trackingSessionManager = manager,
+            logger = logger,
+            applicationScope = applicationScope
+        )
             .also { testScheduler.runCurrent() }
 
     private fun storeSession(state: TrackingState, activityType: ActivityType? = ActivityType.Cycling) {
@@ -233,6 +258,47 @@ class SavedSessionOfferViewModelTest {
         assertNull(viewModel.state.value.offer)
         assertEquals(1, logger.messages.size)
         assertEquals(listOf<SavedSessionOfferEvent>(SavedSessionOfferEvent.RestoreFailed), events)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // setMain/StandardTestDispatcher have no stable replacement
+    @Test
+    fun `DiscardSession discards the session in the application scope, also when the ViewModel is cleared first`() =
+        runTest(testScheduler) {
+            val manager = managerOf()
+            manager.start(FIRST_POINT, ActivityType.Walking)
+            testScheduler.runCurrent()
+            // Main queues here, as the main thread does: what this ViewModel launched in viewModelScope has not run
+            // when the clear below cancels it. Only the application scope's work survives the clear.
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val viewModelStore = ViewModelStore()
+            val factory = viewModelFactory {
+                initializer { SavedSessionOfferViewModel(manager, logger, applicationScope) }
+            }
+            val viewModel = ViewModelProvider.create(viewModelStore, factory)[SavedSessionOfferViewModel::class]
+
+            viewModel.onAction(SavedSessionOfferAction.DiscardSession)
+            viewModelStore.clear() // the Activity is finished before the discard ran
+            testScheduler.runCurrent()
+
+            assertEquals(1, launcher.stopCalls)
+            assertEquals(1, store.clearCallCount)
+            assertTrue(uncaught.isEmpty())
+        }
+
+    @Test
+    fun `a failing DiscardSession is logged and not thrown`() = runTest(testScheduler) {
+        val manager = managerOf()
+        manager.start(FIRST_POINT, ActivityType.Walking)
+        testScheduler.runCurrent()
+        launcher.stopFailure = IllegalStateException("service gone")
+        val viewModel = createViewModel(manager)
+
+        viewModel.onAction(SavedSessionOfferAction.DiscardSession)
+        testScheduler.runCurrent()
+
+        assertEquals(1, launcher.stopCalls)
+        assertTrue(uncaught.isEmpty())
+        assertTrue("service gone" in logger.messages.single())
     }
 
     private companion object {
