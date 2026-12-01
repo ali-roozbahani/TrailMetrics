@@ -6,11 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dev.roozbahani.trailmetrics.data.R
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.Job
@@ -117,7 +119,14 @@ class TrackingService : LifecycleService(), KoinComponent {
     }
 
     private fun buildNotification(state: TrackingState): Notification {
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        if (state is TrackingState.Tracking) {
+            // The system chronometer counts from `when`, so the elapsed time advances with no notify(); the elapsed
+            // is the one the screens show, so a notification re-posted at each fix does not jump.
+            val elapsed = state.displayedElapsedMillis(SystemClock.elapsedRealtime())
+            builder.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis() - elapsed)
+        }
+        return builder
             .setContentTitle(getString(R.string.tracking_notification_title))
             .setContentText(trackingNotificationText(this, state))
             .setSmallIcon(R.drawable.ic_notif_location)

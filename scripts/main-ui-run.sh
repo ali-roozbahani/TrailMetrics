@@ -39,10 +39,12 @@ SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 STATE="${TM_MAIN_UI_STATE:-$HOME/agent-workspace/keep-main-ui-last-run}"
 LOG_DIR="${TM_MAIN_UI_LOG_DIR:-$HOME/agent-workspace}"
-ANDROID_LIMIT=420   # the gate's limits (scripts/pre-push-check.sh)
-IOS_LIMIT=720
+LIMITS="$ROOT/config/ui-test-limits.properties"   # the gate's limits, their one source of truth
 
 die() { echo "main-ui-run: $*" >&2; exit 2; }
+
+# Prints the integer limit NAME of $LIMITS, or nothing when it is missing or not an integer.
+ui_test_limit() { sed -n "s/^$1=\([0-9][0-9]*\)\$/\1/p" "$LIMITS" 2>/dev/null; }
 
 short() { printf '%s' "${1:0:8}"; }
 
@@ -131,14 +133,18 @@ add_red_entry() { # <sha> <android> <ios> <logs...>
 }
 
 do_run() {
-    local sha started android ios result tmpstate
+    local sha started android ios result tmpstate android_limit ios_limit
     require_synced_main || die "$SYNC_PROBLEM: no run"
+    android_limit="$(ui_test_limit ANDROID_UI_LIMIT)"
+    ios_limit="$(ui_test_limit IOS_UI_LIMIT)"
+    [ -n "$android_limit" ] && [ -n "$ios_limit" ] \
+        || die "no integer ANDROID_UI_LIMIT and IOS_UI_LIMIT in $LIMITS: no run"
     sha="$(git -C "$ROOT" rev-parse HEAD)"
     mkdir -p "$LOG_DIR" || die "cannot create $LOG_DIR"
     started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "main-ui-run: full UI run on main at $sha ($started)"
-    android="$(run_suite "Android UI tests" "$ANDROID_LIMIT" android-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-android.log")"
-    ios="$(run_suite "iOS UI tests" "$IOS_LIMIT" ios-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-ios.log")"
+    android="$(run_suite "Android UI tests" "$android_limit" android-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-android.log")"
+    ios="$(run_suite "iOS UI tests" "$ios_limit" ios-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-ios.log")"
     result=green
     [ "$android" = pass ] && [ "$ios" = pass ] || result=red
     mkdir -p "$(dirname "$STATE")" && tmpstate="$STATE.tmp.$$" \
@@ -203,8 +209,9 @@ self_test() {
     git init -q --bare -b main "$origin"
     git clone -q "$origin" "$clone" 2>/dev/null
     git -C "$clone" config user.email t@example.invalid; git -C "$clone" config user.name t
-    mkdir -p "$clone/scripts/queue" "$clone/androidApp" "$clone/docs"
+    mkdir -p "$clone/scripts/queue" "$clone/androidApp" "$clone/docs" "$clone/config"
     cp "$SELF" "$clone/scripts/main-ui-run.sh"
+    cp "$LIMITS" "$clone/config/ui-test-limits.properties"
     cp "$ROOT/scripts/classify-changes.sh" "$clone/scripts/classify-changes.sh"
     cp "$ROOT/scripts/run-limited.sh" "$clone/scripts/run-limited.sh"
     cp "$ROOT/scripts/ui-flake.sh" "$clone/scripts/ui-flake.sh"
@@ -270,6 +277,9 @@ self_test() {
     echo dirty >> "$clone/README.md"
     t "a dirty tree: exit 2" 2 "not clean" "$run" --run
     git -C "$clone" checkout -q -- README.md
+    sed -i.bak '/^IOS_UI_LIMIT=/d' "$clone/config/ui-test-limits.properties" && rm -f "$clone/config/ui-test-limits.properties.bak"
+    git -C "$clone" commit -q -am "no iOS limit" && git -C "$clone" push -q origin main 2>/dev/null
+    t "a limits file without the iOS limit: exit 2, nothing runs" 2 "no integer ANDROID_UI_LIMIT and IOS_UI_LIMIT" "$run" --run
     t "--status never fails" 0 "last full UI run on main" "$run" --status
     t "an unknown option is a usage error" 2 "usage" "$run" --nonsense
     # The workspace cleaner deletes a loose file of the workspace after 3 days unless its name starts with keep-.
