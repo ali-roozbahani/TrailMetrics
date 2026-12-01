@@ -36,7 +36,7 @@ enum TrackingFixtures {
 }
 
 extension TrackingFixtures {
-    static func metrics(path: [Coordinates]) -> TrackingMetrics {
+    static func metrics(path: [Coordinates], segmentStarts: [Int32] = []) -> TrackingMetrics {
         TrackingMetrics(
             elapsedMillis: 60_000,
             lastUpdateElapsedRealtimeMillis: 60_000,
@@ -44,7 +44,7 @@ extension TrackingFixtures {
             path: path,
             currentSpeedMetersPerSecond: nil,
             awaitingFirstFixAfterResume: false,
-            pathSegmentStarts: []
+            pathSegmentStarts: segmentStarts.map { KotlinInt(value: $0) }
         )
     }
 
