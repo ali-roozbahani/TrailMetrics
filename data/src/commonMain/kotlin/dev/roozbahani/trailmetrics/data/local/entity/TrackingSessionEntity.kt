@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.data.local.entity
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 
@@ -20,7 +21,12 @@ data class TrackingSessionEntity(
     /** The [dev.roozbahani.trailmetrics.domain.model.ActivityType] name; null when never known. */
     val activityType: String? = null,
     /** Wall-clock start of the session; null when unknown (a row migrated from version 2). */
-    val startedAtEpochMillis: Long? = null
+    val startedAtEpochMillis: Long? = null,
+    /**
+     * Where each segment of the path after the first begins (`TrackingMetrics.pathSegmentStarts`), as a JSON list of
+     * indexes into the points. A session stored before version 6 has `[]`: one segment.
+     */
+    @ColumnInfo(defaultValue = "'[]'") val pathSegmentStarts: List<Int> = emptyList()
 ) {
     companion object {
         const val TRACKING_SESSION_ID = 1

@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.data.local.entity.ActivityEntity
 import dev.roozbahani.trailmetrics.data.local.entity.RouteDraftEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPointEntity
+import dev.roozbahani.trailmetrics.data.local.mapper.toDomain
 import dev.roozbahani.trailmetrics.data.local.repository.RouteDraftStoreImpl
 import dev.roozbahani.trailmetrics.data.local.repository.TrackingSessionStoreImpl
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -25,6 +26,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 /**
@@ -271,6 +273,91 @@ abstract class TrailMetricsMigrationTest {
             assertEquals(CURRENT_DATABASE_VERSION, storedUserVersion())
         }
 
+    @Test
+    fun `MIGRATION_5_6 keeps every row and gives every activity and the stored session one segment`() =
+        runTest {
+            databaseVersion5.writeTo(fixtureDriver, databasePath)
+            val database = openWithAppPipeline(databasePath)
+            try {
+                val activityDao = database.activityDao()
+                val activities = activityDao.observeAll().first()
+                assertEquals(version5ActivitiesAtVersion6, activities)
+                activities.forEach { assertEquals(it, activityDao.getById(it.id)) }
+                val records = activities.map { it.toDomain() }
+                assertEquals(
+                    listOf(emptyList(), listOf(version5ActivityPath)),
+                    records.map { it.actualPathSegments }
+                )
+
+                val sessionDao = database.trackingSessionDao()
+                assertEquals(
+                    TrackingSessionEntity(
+                        id = 1,
+                        stateKind = "Paused",
+                        elapsedMillis = 900_000,
+                        lastUpdateElapsedRealtimeMillis = 12_800_000,
+                        distanceMeters = 812.5,
+                        currentSpeedMetersPerSecond = 2.25f,
+                        savedAtEpochMillis = 1_701_300_000_000,
+                        activityType = "Walking",
+                        startedAtEpochMillis = 1_701_299_100_000,
+                        pathSegmentStarts = emptyList(),
+                    ),
+                    sessionDao.getSession()
+                )
+                assertEquals(
+                    version5SessionPath.mapIndexed { index, point ->
+                        TrackingSessionPointEntity(1, index, point.latitude, point.longitude)
+                    },
+                    sessionDao.getPoints()
+                )
+                assertEquals(
+                    RouteDraftEntity(
+                        id = 1,
+                        startLatitude = 59.3293,
+                        startLongitude = 18.0686,
+                        waypoints = emptyList(),
+                        generatedRoutePoints = null,
+                        generatedRouteDistanceMeters = null,
+                        activityType = ActivityType.Walking,
+                    ),
+                    database.routeDraftDao().get()
+                )
+
+                assertVersion5SessionIsOneSegmentAndKeepsTwo(database)
+            } finally {
+                database.close()
+            }
+            assertEquals(CURRENT_DATABASE_VERSION, storedUserVersion())
+        }
+
+    /**
+     * The stored session of databaseVersion5, migrated, loads through the store as one segment with its plan, and
+     * keeps two segments once saved with them.
+     */
+    private suspend fun assertVersion5SessionIsOneSegmentAndKeepsTwo(database: TrailMetricsDatabase) {
+        val store = TrackingSessionStoreImpl(
+            database.trackingSessionDao(),
+            database.trackingSessionPlanDao(),
+            RoomWriteTransaction(database),
+            FixedClock,
+            UnconfinedTestDispatcher()
+        )
+        val stored = checkNotNull(store.load())
+        val paused = assertIs<TrackingState.Paused>(stored.state)
+        assertEquals(listOf(version5SessionPath), paused.metrics.pathSegments)
+        assertEquals(listOf(Coordinates(59.3293, 18.0686), Coordinates(59.34, 18.07)), stored.plannedRoute)
+        val resumedPoint = Coordinates(59.335, 18.075)
+        val withTwoSegments = stored.copy(
+            state = TrackingState.Paused(
+                paused.metrics.copy(path = version5SessionPath + resumedPoint, pathSegmentStarts = listOf(3))
+            )
+        )
+        store.save(withTwoSegments)
+        val reloaded = assertIs<TrackingState.Paused>(checkNotNull(store.load()).state)
+        assertEquals(listOf(version5SessionPath, listOf(resumedPoint)), reloaded.metrics.pathSegments)
+    }
+
     /**
      * Writes [fixture] to the file, opens it through the app's pipeline (which runs the app's
      * migrations), and returns every row through the DAO, newest first, each also read by id.
@@ -323,6 +410,44 @@ abstract class TrailMetricsMigrationTest {
             actualPath = listOf(Coordinates(52.52, 13.405), Coordinates(52.53, 13.41)),
             snapshotFilePath = "/snapshots/activity-3.png"
         )
+
+    // The path of databaseVersion5's first activity, and of its stored session.
+    private val version5ActivityPath =
+        listOf(Coordinates(45.4642, 9.19), Coordinates(45.465, 9.191), Coordinates(45.466, 9.192))
+    private val version5SessionPath =
+        listOf(Coordinates(59.3293, 18.0686), Coordinates(59.3299, 18.069), Coordinates(59.3305, 18.0695))
+
+    // The activity rows of databaseVersion5 as the app reads them at version 6, newest first: no segment starts.
+    private val version5ActivitiesAtVersion6 = listOf(
+        ActivityEntity(
+            id = 8,
+            activityType = ActivityType.Cycling,
+            startedAtEpochMillis = 1_701_200_000_000,
+            endedAtEpochMillis = 1_701_200_600_000,
+            distanceMeters = 0.0,
+            durationMillis = 600_000,
+            averageSpeedMetersPerSecond = null,
+            calories = null,
+            plannedRoutePoints = emptyList(),
+            actualPath = emptyList(),
+            snapshotFilePath = null,
+            actualPathSegmentStarts = emptyList(),
+        ),
+        ActivityEntity(
+            id = 6,
+            activityType = ActivityType.Running,
+            startedAtEpochMillis = 1_701_100_000_000,
+            endedAtEpochMillis = 1_701_101_800_000,
+            distanceMeters = 5120.75,
+            durationMillis = 1_800_000,
+            averageSpeedMetersPerSecond = 2.5f,
+            calories = 380.25,
+            plannedRoutePoints = listOf(Coordinates(45.4642, 9.19)),
+            actualPath = version5ActivityPath,
+            snapshotFilePath = "/snapshots/activity-6.png",
+            actualPathSegmentStarts = emptyList(),
+        ),
+    )
 
     // The activity row of databaseVersion4 as the app reads it at the current version.
     private val version4Activity =

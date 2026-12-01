@@ -14,7 +14,8 @@ fun ActivityEntity.toDomain(): ActivityRecord = ActivityRecord(
     calories = calories,
     plannedRoutePoints = plannedRoutePoints,
     actualPath = actualPath,
-    snapshotFilePath = snapshotFilePath
+    snapshotFilePath = snapshotFilePath,
+    actualPathSegmentStarts = actualPathSegmentStarts
 )
 
 fun ActivityRecord.toEntity(): ActivityEntity = ActivityEntity(
@@ -28,5 +29,6 @@ fun ActivityRecord.toEntity(): ActivityEntity = ActivityEntity(
     calories = calories,
     plannedRoutePoints = plannedRoutePoints,
     actualPath = actualPath,
-    snapshotFilePath = snapshotFilePath
+    snapshotFilePath = snapshotFilePath,
+    actualPathSegmentStarts = actualPathSegmentStarts
 )

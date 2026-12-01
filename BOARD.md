@@ -291,6 +291,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the flake no longer fails or the runner/test is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or the full run on `main`: `scripts/main-ui-run.sh`; the CI job that this record names was removed, UI flakes are counted by `scripts/ui-flake.sh`).
 - Refs: CI runs 39049148407 and 39074545852; `RouteGenerateTwiceUITests.test_generateTwice_requestsDirectionsOnce`; `RouteGenerateThenResetUITests.test_resetWhileGenerating_leavesACleanScreen`; CI run 39137921296; `RouteMapLongPressUITests.test_longPress_addsAWaypoint`; `iosApp/TrailMetricsUITests/Route/XCUIApplication+RouteMap.swift`; `docs/epics/ios-ui-tests.md` (D6); `.claude/skills/tm-testing/SKILL.md` ("Flakes (D6)"); `CI_FLAKES.md`.
 
+### flake-ios-ui-live-activity-background-stop-not-ended
+- Type: task
+- Area: iosApp/TrailMetricsUITests, iosApp/Packages/Tracking
+- Order: 221
+- Source: local gate on commit e3c93b0c (#464), 2026-12-01; escalated at count 3 from the entry `ios-ui-live-activity-background-stop-not-ended` in `CI_FLAKES.md`
+- Problem: `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity` failed three times in the local gate's iOS UI suite with "The Live Activity was not ended" (`expectNoLiveActivity`: the Live Activity's Stop button was still in the Notification Center after 10 s), each time after 28.6 s, and passed on the next gate run of the same commit each time (commits 1d0d8dbc and 872f6fde on 2026-11-29, e3c93b0c on 2026-12-01). None of the three diffs touched the Live Activity's end path except #426 (it removed the Darwin-notification Stop path), and on #426's commit the test passed 4 of 5 runs. The assertion that the Notification Center was open passed each time, and the other test of the class (Stop with the app terminated) passed in the same runs. Not known: whether the activity ended late or the Notification Center kept a stale snapshot of it.
+- Done when: the flake no longer fails or the test or the end path is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or `scripts/main-ui-run.sh`).
+- Refs: `iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift` (`expectNoLiveActivity`); `iosApp/Packages/Tracking` (`TrackingLiveActivityController`); `CI_FLAKES.md` (`ios-ui-live-activity-background-stop-not-ended`); `scripts/ui-flake.sh`.
+
 ### ios-ui-location-permission-alert-origin
 - Type: task
 - Area: iosApp/TrailMetricsUITests
@@ -399,15 +408,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: The local `pr-reviewer` reads the PR's own `.claude/` and `CLAUDE.md` files from the working tree, while CI's reviewer reads the base's copies (the "Build review inputs" step replaces them), so a PR that edits a skill is judged by the edited skill locally and by the old one in CI. It showed on #234: rule D7 was visible only locally. The `TASK` header that `scripts/review-task.sh` prints repeats CI's sentence that the working tree holds the base's copies, which is not true for a local run. This is an owner decision, not a same-subject fix.
 - Done when: the owner decides whether the local input builder copies the base's instruction files into a scratch tree like CI does, and the skills and `scripts/review-task.sh` say what the decision is.
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
-
-### pause-resume-joins-path-with-a-straight-segment
-- Type: task
-- Area: domain, androidApp, iosApp
-- Order: 540
-- Source: PR persist-tracking-restore-ios
-- Problem: The owner saw, on an Android device, that after Pause and Resume the recorded line joins the last point before the Pause to the first point after the Resume with a straight segment (a chord across a circle). The jump is no longer counted as distance (the first location after a Resume adds none, `TrackingMetrics.awaitingFirstFixAfterResume` in `UpdateTrackingStateUseCase`), but the line is still drawn: the path is a plain `List<Coordinates>`, so it has no gap marker and the Pause leaves no trace in it. Android draws the whole path as one `Polyline` (`RoutePolyline` in `TrackingScreen`), and iOS draws it as one `GMSPolyline` (`TrackingMapView`, `recordedPathToDraw`), so both show the chord; the saved activity keeps the same list. A restored session adds one more such chord (it comes back Paused, and its Resume continues from the last stored point). Not changed here: whether a pause splits the line is a product decision with a model change in `domain`, both maps and the stored form (a Room schema change for the saved activity and the stored session).
-- Done when: a pause splits the polyline so no straight chord is drawn on either map, also in the saved history, as the owner decides.
-- Refs: `domain/.../usecase/UpdateTrackingStateUseCase.kt` (`handleResume`, `handleLocationReceived`); `androidApp/core-ui/.../map/RoutePolyline.kt`; `androidApp/feature-tracking/.../TrackingScreen.kt`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingMapView.swift`; `domain/.../model/TrackingMetrics.kt` (`path`).
 
 ### rule-change-signal-misses-escalation-words
 - Type: task
