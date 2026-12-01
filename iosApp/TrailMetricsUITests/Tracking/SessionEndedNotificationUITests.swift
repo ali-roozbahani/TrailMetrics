@@ -13,9 +13,10 @@ import XCTest
 /// Background case: the app goes to the background after the Finish card shows; the notification is tapped in the
 /// Notification Center (through SpringBoard, as `LiveActivityStopUITests` does) and the Finish card is back.
 ///
-/// Terminated case: the app is terminated, so the tap launches it (the notification delegate is set before the
-/// launch returns, or the tap is lost). That launch has no scenario, so it runs the real composition root with
-/// nothing stored to offer: it lands on the Route screen and offers no session.
+/// Terminated case: the app is terminated and the notification is tapped; the app then shows the Route screen with
+/// no session to offer (no scenario: the real composition root, nothing stored). The test cannot tell the launch
+/// the tap caused from the `activate()` it makes to attach to the app (an XCUIApplication it did not launch reports
+/// no state), so that the delegate is set in time for a tap that launches the app is the epic's human check.
 final class SessionEndedNotificationUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -38,13 +39,15 @@ final class SessionEndedNotificationUITests: XCTestCase {
     }
 
     @MainActor
-    func test_notificationTapWithTheAppTerminated_launchesTheApp_onTheRouteScreenWithNoSessionToOffer() throws {
+    func test_notificationTapWithTheAppTerminated_landsOnTheRouteScreen_withNoSessionToOffer() throws {
         let app = try launchAndWalkToTheRouteEnd()
         app.terminate()
 
         Springboard().tapSessionEndedNotification()
 
         let relaunched = XCUIApplication()
+        // An XCUIApplication the test did not launch reports no state until it is attached.
+        relaunched.activate()
         XCTAssertTrue(
             relaunched.buttons["route.generateButton"].waitForExistence(timeout: 15),
             "The Route screen was not shown after the tap launched the app"
