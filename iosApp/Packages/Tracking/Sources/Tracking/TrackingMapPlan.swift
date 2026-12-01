@@ -2,24 +2,21 @@
 //  TrackingMapPlan.swift
 //  Tracking
 //
-//  The map decisions that need no map: which recorded points are drawn and what the camera does.
-//  The same rules as Android's `recordedPathToDraw` and `cameraPlanFor` (TrackingViewModel.kt).
+//  The map decisions that need no map: which lines are drawn, what changes between two updates and what the camera
+//  does. The recorded lines are `domain`'s `pathSegmentsToDraw`, as Android's `recordedSegmentsToDraw`; the camera
+//  follows the same rule as Android's `cameraPlanFor` (TrackingViewModel.kt).
 //
 
 import SharedKit
 
-/// A line needs two points, so a shorter recorded path draws nothing.
+/// A restored path of this many points or more is fitted into view once.
 private let minimumPointsForLine = 2
 
-func recordedPathToDraw(_ path: [Coordinates]) -> [Coordinates] {
-    path.count >= minimumPointsForLine ? path : []
-}
-
-/// The traveled segment of the planned route is drawn only while the recorded path is not (fewer than two
-/// points). Once it is, the recorded line alone shows the way travelled and the planned route stays gray
-/// under it: drawing both gave a doubled ring, as the two lines differ a little.
-func traveledSegmentToDraw(_ traveledSegment: [Coordinates], recordedPath: [Coordinates]) -> [Coordinates] {
-    recordedPathToDraw(recordedPath).isEmpty ? traveledSegment : []
+/// The traveled segment of the planned route is drawn only while no recorded line is. Once one is, the recorded
+/// lines alone show the way travelled and the planned route stays gray under them: drawing both gave a doubled ring,
+/// as the two lines differ a little.
+func traveledSegmentToDraw(_ traveledSegment: [Coordinates], recordedLines: [[Coordinates]]) -> [Coordinates] {
+    recordedLines.isEmpty ? traveledSegment : []
 }
 
 /// What the camera does when the recorded path changes.
@@ -39,48 +36,57 @@ func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool) -> CameraPlan {
     return .followLastPoint
 }
 
-/// What the tracking map shows: the three lines as drawn (a line shorter than two points is empty) and the
-/// current location marker.
+/// What the tracking map shows: the planned route, its traveled segment, one recorded line per segment of the path
+/// (nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker.
 struct TrackingMapContent: Equatable {
     var plannedRoute: [Coordinates]
     var traveledSegment: [Coordinates]
-    var recordedLine: [Coordinates]
+    var recordedLines: [[Coordinates]]
     var marker: Coordinates
 
+    /// `recordedLines` are `domain`'s `pathSegmentsToDraw`: a segment of fewer than two points is already left out.
     init(
         plannedRoutePoints: [Coordinates],
         traveledSegment: [Coordinates],
-        recordedPath: [Coordinates],
+        recordedLines: [[Coordinates]],
         marker: Coordinates
     ) {
         self.plannedRoute = plannedRoutePoints
-        self.traveledSegment = traveledSegmentToDraw(traveledSegment, recordedPath: recordedPath)
-        self.recordedLine = recordedPathToDraw(recordedPath)
+        self.traveledSegment = traveledSegmentToDraw(traveledSegment, recordedLines: recordedLines)
+        self.recordedLines = recordedLines
         self.marker = marker
     }
 }
 
 /// What the map has to change to go from the content it shows to the new one: a line whose points differ is
-/// redrawn (or removed when it is empty now), the marker moves when the location differs.
+/// redrawn (or removed when it is empty now), a recorded line is redrawn only when its own segment changed, and the
+/// marker moves when the location differs.
 struct TrackingMapChanges: Equatable {
     var redrawsPlannedRoute: Bool
     var redrawsTraveledSegment: Bool
-    var redrawsRecordedLine: Bool
+    /// The indexes of the recorded lines to draw again or add: a fix changes only the last one, a Resume adds one.
+    var redrawsRecordedLines: [Int]
+    /// The recorded lines from this index on are removed (a new session with fewer segments); nil removes none.
+    var removesRecordedLinesFrom: Int?
     var movesMarker: Bool
 
     // Read only by TrackingMapChangesTests (SwiftLint's analyzer saw no production reader on 2026-11-19); kept as the
     // test's one question "is anything redrawn".
     var isEmpty: Bool {
-        !redrawsPlannedRoute && !redrawsTraveledSegment && !redrawsRecordedLine && !movesMarker
+        !redrawsPlannedRoute && !redrawsTraveledSegment && redrawsRecordedLines.isEmpty
+            && removesRecordedLinesFrom == nil && !movesMarker
     }
 }
 
 /// `old` is nil before the map shows anything. The map is never cleared as a whole: only what differs.
 func trackingMapChanges(from old: TrackingMapContent?, to new: TrackingMapContent) -> TrackingMapChanges {
-    TrackingMapChanges(
+    let oldLines = old?.recordedLines ?? []
+    let newLines = new.recordedLines
+    return TrackingMapChanges(
         redrawsPlannedRoute: (old?.plannedRoute ?? []) != new.plannedRoute,
         redrawsTraveledSegment: (old?.traveledSegment ?? []) != new.traveledSegment,
-        redrawsRecordedLine: (old?.recordedLine ?? []) != new.recordedLine,
+        redrawsRecordedLines: newLines.indices.filter { $0 >= oldLines.count || oldLines[$0] != newLines[$0] },
+        removesRecordedLinesFrom: oldLines.count > newLines.count ? newLines.count : nil,
         movesMarker: old?.marker != new.marker
     )
 }

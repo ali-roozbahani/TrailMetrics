@@ -43,8 +43,10 @@ struct TrackingMapView: UIViewRepresentable {
     let startPoint: Coordinates
     let plannedRoutePoints: [Coordinates]
     let traveledSegment: [Coordinates]
-    /// The GPS points of the session, drawn above the planned route and the traveled segment.
+    /// The GPS points of the session: the camera fits or follows them.
     let recordedPath: [Coordinates]
+    /// The lines drawn of `recordedPath`, one per segment, above the planned route and the traveled segment.
+    let recordedLines: [[Coordinates]]
     let currentLocation: Coordinates?
 
     // Inversion of control for the Finish-snapshot flow: TrackingView never holds a
@@ -77,7 +79,7 @@ struct TrackingMapView: UIViewRepresentable {
         let content = TrackingMapContent(
             plannedRoutePoints: plannedRoutePoints,
             traveledSegment: traveledSegment,
-            recordedPath: recordedPath,
+            recordedLines: recordedLines,
             marker: markerCoordinates
         )
         let coordinator = context.coordinator
@@ -131,9 +133,21 @@ struct TrackingMapView: UIViewRepresentable {
             update(&coordinator.traveledLine, to: content.traveledSegment, color: Self.travelColor,
                    layer: TrackingMapLayer.traveledSegment, on: mapView)
         }
-        if changes.redrawsRecordedLine {
-            update(&coordinator.recordedLine, to: content.recordedLine, color: Self.travelColor,
+        if let removedFrom = changes.removesRecordedLinesFrom {
+            coordinator.recordedLines[removedFrom...].forEach { $0.map = nil }
+            coordinator.recordedLines.removeSubrange(removedFrom...)
+        }
+        for index in changes.redrawsRecordedLines {
+            var line: GMSPolyline? = index < coordinator.recordedLines.count ? coordinator.recordedLines[index] : nil
+            update(&line, to: content.recordedLines[index], color: Self.travelColor,
                    layer: TrackingMapLayer.recordedLine, on: mapView)
+            if let line {
+                if index < coordinator.recordedLines.count {
+                    coordinator.recordedLines[index] = line
+                } else {
+                    coordinator.recordedLines.append(line)
+                }
+            }
         }
         if changes.movesMarker {
             if let marker = coordinator.marker {
@@ -218,7 +232,8 @@ struct TrackingMapView: UIViewRepresentable {
         var shown: TrackingMapContent?
         var plannedLine: GMSPolyline?
         var traveledLine: GMSPolyline?
-        var recordedLine: GMSPolyline?
+        /// One line per drawn segment, in segment order.
+        var recordedLines: [GMSPolyline] = []
         var marker: GMSMarker?
         var handledSnapshotRequestID: UUID?
         var snapshotTask: Task<Void, Never>?
