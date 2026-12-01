@@ -210,15 +210,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides; if yes, a script with a self-test (in the gate and CI) fails when the dump differs from the committed one, and a PR that changes the API updates the dump and lists the change under "Swift-visible API".
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
 
-### ios-ci-package-tests-duration
-- Type: task
-- Area: CI, iosApp
-- Order: 108
-- Source: spike kotlin-agent-skills 2026-11-17
-- Problem: Needs the owner's choice: every option that shortens the job changes a protected file (`ci.yml`, and for most also the gate), and trades package isolation, stale build products, flakes or runner exposure for its saving. Measured on the 26 complete push runs of `main` of 2026-11-29 to 2026-12-01 (`docs/performance/ios-ci-job-duration.md`; 4 more lost their macOS runner): the `ios-build` job took 303 to 1369 s (median 968 s); "Run iOS package tests" took 125 to 813 s (median 558 s, 53% of the job). Of the package time, 49% is the silent launch phase between the last build command and the first test (simulator boot, install, test runner launch), 22% the tests, and only 20% resolve, prepare and build. Three runs on the same image were 2.5 to 3.2 times faster than the median, so most of the spread is the runner. The job runs only on `main` after the merge, so its time delays only `main`'s result. The measurement recommends leaving it as it is; the least risky option, if one is wanted, is booting the simulator early (estimate about 40 s).
-- Done when: the owner has chosen an option of `docs/performance/ios-ci-job-duration.md`, or to leave the job as it is; for an option, a PR does it and shows the before and after step times that the file's "Recommendation" names.
-- Refs: `docs/performance/ios-ci-job-duration.md`; `.github/workflows/ci.yml` (`ios-build`, step "Run iOS package tests"); `scripts/pre-push-check.sh` (the gate's package-test step); `tm-ios` ("Build integration", `build-and-schemes.md`).
-
 ### polyline-decoder-invalid-characters
 - Type: task
 - Area: data
