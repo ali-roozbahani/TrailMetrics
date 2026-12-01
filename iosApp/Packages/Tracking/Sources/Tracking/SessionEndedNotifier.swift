@@ -22,13 +22,47 @@ protocol BackgroundTaskClient {
     func end(_ identifier: Int)
 }
 
+/// The identifiers of the background tasks still running: an identifier ends once, so the expiration handler and the
+/// `defer` of the post cannot both end the same task.
+@MainActor
+final class ActiveBackgroundTasks {
+    private var identifiers: Set<Int> = []
+
+    func insert(_ identifier: Int) {
+        identifiers.insert(identifier)
+    }
+
+    /// True when the identifier was active: only then does the caller end the task.
+    func remove(_ identifier: Int) -> Bool {
+        identifiers.remove(identifier) != nil
+    }
+}
+
+@MainActor
+private final class BackgroundTaskIdentifierBox {
+    var identifier: Int?
+}
+
 @MainActor
 struct UIApplicationBackgroundTaskClient: BackgroundTaskClient {
+    private let active = ActiveBackgroundTasks()
+
     func begin() -> Int {
-        UIApplication.shared.beginBackgroundTask(withName: "session-ended-notification").rawValue
+        let box = BackgroundTaskIdentifierBox()
+        // The system expires the task after a while: an app that does not end it then is terminated.
+        let name = "session-ended-notification"
+        let identifier = UIApplication.shared.beginBackgroundTask(withName: name) { [self, box] in
+            if let identifier = box.identifier {
+                end(identifier)
+            }
+        }.rawValue
+        box.identifier = identifier
+        active.insert(identifier)
+        return identifier
     }
 
     func end(_ identifier: Int) {
+        guard active.remove(identifier) else { return }
         UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: identifier))
     }
 }
