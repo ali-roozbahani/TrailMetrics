@@ -324,35 +324,39 @@ abstract class TrailMetricsMigrationTest {
                     database.routeDraftDao().get()
                 )
 
-                // The stored session loads as one segment with its plan, and keeps two segments once saved with them.
-                val store = TrackingSessionStoreImpl(
-                    sessionDao,
-                    database.trackingSessionPlanDao(),
-                    RoomWriteTransaction(database),
-                    FixedClock,
-                    UnconfinedTestDispatcher()
-                )
-                val stored = checkNotNull(store.load())
-                val paused = assertIs<TrackingState.Paused>(stored.state)
-                assertEquals(listOf(version5SessionPath), paused.metrics.pathSegments)
-                assertEquals(
-                    listOf(Coordinates(59.3293, 18.0686), Coordinates(59.34, 18.07)),
-                    stored.plannedRoute
-                )
-                val resumedPoint = Coordinates(59.335, 18.075)
-                val withTwoSegments = stored.copy(
-                    state = TrackingState.Paused(
-                        paused.metrics.copy(path = version5SessionPath + resumedPoint, pathSegmentStarts = listOf(3))
-                    )
-                )
-                store.save(withTwoSegments)
-                val reloaded = assertIs<TrackingState.Paused>(checkNotNull(store.load()).state)
-                assertEquals(listOf(version5SessionPath, listOf(resumedPoint)), reloaded.metrics.pathSegments)
+                assertVersion5SessionIsOneSegmentAndKeepsTwo(database)
             } finally {
                 database.close()
             }
             assertEquals(CURRENT_DATABASE_VERSION, storedUserVersion())
         }
+
+    /**
+     * The stored session of databaseVersion5, migrated, loads through the store as one segment with its plan, and
+     * keeps two segments once saved with them.
+     */
+    private suspend fun assertVersion5SessionIsOneSegmentAndKeepsTwo(database: TrailMetricsDatabase) {
+        val store = TrackingSessionStoreImpl(
+            database.trackingSessionDao(),
+            database.trackingSessionPlanDao(),
+            RoomWriteTransaction(database),
+            FixedClock,
+            UnconfinedTestDispatcher()
+        )
+        val stored = checkNotNull(store.load())
+        val paused = assertIs<TrackingState.Paused>(stored.state)
+        assertEquals(listOf(version5SessionPath), paused.metrics.pathSegments)
+        assertEquals(listOf(Coordinates(59.3293, 18.0686), Coordinates(59.34, 18.07)), stored.plannedRoute)
+        val resumedPoint = Coordinates(59.335, 18.075)
+        val withTwoSegments = stored.copy(
+            state = TrackingState.Paused(
+                paused.metrics.copy(path = version5SessionPath + resumedPoint, pathSegmentStarts = listOf(3))
+            )
+        )
+        store.save(withTwoSegments)
+        val reloaded = assertIs<TrackingState.Paused>(checkNotNull(store.load()).state)
+        assertEquals(listOf(version5SessionPath, listOf(resumedPoint)), reloaded.metrics.pathSegments)
+    }
 
     /**
      * Writes [fixture] to the file, opens it through the app's pipeline (which runs the app's
