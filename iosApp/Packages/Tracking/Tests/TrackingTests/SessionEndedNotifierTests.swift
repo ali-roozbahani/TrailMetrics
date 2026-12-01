@@ -60,6 +60,7 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         )
         XCTAssertEqual(rig.backgroundTasks.begun, [1], "The post runs inside a background task")
         XCTAssertEqual(rig.backgroundTasks.ended, [1], "The background task is ended")
+        XCTAssertEqual(rig.notifier.lastPostOutcome, .posted)
     }
 
     func test_stop_postsNothing() async {
@@ -130,6 +131,7 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         XCTAssertTrue(rig.center.posted.isEmpty)
         XCTAssertEqual(rig.backgroundTasks.begun, rig.backgroundTasks.ended, "The task ends on this path too")
         XCTAssertTrue(viewModel.canFinish, "The Finish card is still there")
+        XCTAssertEqual(rig.notifier.lastPostOutcome, .notAuthorized)
     }
 
     func test_aFailedPost_endsTheBackgroundTask() async {
@@ -143,5 +145,6 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         await waitUntil { !rig.backgroundTasks.ended.isEmpty }
         XCTAssertTrue(rig.center.posted.isEmpty)
         XCTAssertEqual(rig.backgroundTasks.begun, rig.backgroundTasks.ended)
+        XCTAssertEqual(rig.notifier.lastPostOutcome, .failed)
     }
 }
