@@ -15,6 +15,9 @@ production APK graph. `:androidApp:app` consumes it the same way, through `testI
 - `FakeUserProfileRepository`: used by `feature-route` and `feature-tracking`.
 - `FakeClock`, `FakeLogger`, `FakeTrackingServiceLauncher`, `FakeTrackingSessionStore`: used by
   `feature-tracking` and `app`.
+- `FakeGoogleMap` and `ShadowMapView`: a rendered `GoogleMap` over fake delegates (it records the polylines added and
+  holds `snapshot` callbacks), for a test class with `@Config(shadows = [ShadowMapView::class])`; used by
+  `feature-tracking` and `feature-history`.
 
 A fake or fixture used by a single feature stays in that feature's
 `src/test/.../fakes/` until a second feature needs it.

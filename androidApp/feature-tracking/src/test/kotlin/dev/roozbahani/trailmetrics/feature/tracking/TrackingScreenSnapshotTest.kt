@@ -14,8 +14,8 @@ import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Compan
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.NEXT
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.START
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.WALKED_ROUTE
-import dev.roozbahani.trailmetrics.feature.tracking.fakes.FakeGoogleMap
-import dev.roozbahani.trailmetrics.feature.tracking.fakes.ShadowMapView
+import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
+import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
