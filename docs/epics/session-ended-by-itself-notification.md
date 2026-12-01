@@ -118,6 +118,10 @@ Each has the agent's recommendation. The owner approves the plan with these as w
   the notification is a glance, and the speed of a single fix changes every second, which a chronometer-free text could not show without a
   `notify()` per second. The string keys stay; their values change. *Recommended:* show elapsed time, as written. Alternative: only the space
   fix, and record in `tm-android` that the notification shows distance only.
+  **Fallback (the owner's decision of 2026-12-01, after S2's first gate):** with the chronometer the notification's Stop action did not
+  appear in the shade (`NotificationStopEndsSessionTest`). S2 first finds the cause by measurement and keeps the chronometer; if the cause
+  is not found within the workflow's fix attempts, S2 shows the elapsed time as plain text updated with each re-post instead
+  ("Tracking · %1$s · %2$s", no chronometer), without stopping.
 - **D9. iOS privacy and release.** No change to `Info.plist`, `PrivacyInfo.xcprivacy` or the App Privacy answers (local notifications
   collect nothing; no push entitlement). For `ios-release-readiness` (7, review notes) the run record notes that the app posts a local
   notification at the route's end; record 62's Done when asks for "the permission text in the iOS privacy and App Privacy answers": by D4 and
@@ -166,6 +170,7 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - data/src/androidMain/res/values/strings.xml
     - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingNotificationTextAndroidHostTest.kt
     - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/TrackingServiceNotificationTest.kt
+    - androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/NotificationBodyOpensTrackingTest.kt
   acceptance:
     - D8 as approved. The tracking text has a separator with spaces ("Tracking · 358 m"); paused shows distance and elapsed time.
     - TrackingNotificationTextAndroidHostTest asserts the new Tracking and Paused texts (the old asserts of "Tracking...1.23 km" and
@@ -321,9 +326,10 @@ ids, `stopCallCount` at the route's end, the Finish card at the route's end, and
 - `TrackingServiceNotificationTest` (`androidApp/app/src/test`), asserts title "TrailMetrics", text "Setting up...", channel "Tracking",
   the body's `ACTION_OPEN_TRACKING`: kept; S2 adds cases. S3 moves the PendingIntent builder; the assertion on the body's intent must stay
   green unchanged.
-- `RestoredNotificationAndroidHostTest`, `TrackingServiceTeardownTest`, `NotificationBodyOpensTrackingTest`,
-  `NotificationStopEndsSessionTest`, `ExternalStopIntentLeavesSessionTest`: kept unchanged (channel 1 and 2, teardown and intents do not
-  change).
+- `NotificationBodyOpensTrackingTest` (`androidApp/app/src/androidTest`), finds the notification by `By.textContains("Tracking...")`:
+  **changed by S2** to the new tracking text (the owner's decision of 2026-12-01; the first version of this plan missed it).
+- `RestoredNotificationAndroidHostTest`, `TrackingServiceTeardownTest`, `NotificationStopEndsSessionTest`,
+  `ExternalStopIntentLeavesSessionTest`: kept unchanged (channel 1 and 2, teardown and intents do not change).
 - `TrackingSessionManagerRouteCompletionTest` (all cases, including `stop is a no-op in idle and finished` and `the session ends at the
   route's end with nobody collecting any flow`): kept unchanged.
 - `TrackingScreenTest` "permission requested on first composition" (`androidApp/feature-tracking`): kept (D3 asks nothing new).
