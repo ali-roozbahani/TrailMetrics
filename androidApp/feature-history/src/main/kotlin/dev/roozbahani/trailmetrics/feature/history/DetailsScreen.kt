@@ -52,6 +52,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
+import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
@@ -192,12 +193,11 @@ private fun ActivityDetailsContent(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
-                if (activity.actualPath.isNotEmpty()) {
-                    RoutePolyline(
-                        points = activity.actualPath,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+                // One line per segment of the recorded path: nothing is drawn across a Pause.
+                RoutePolylines(
+                    segments = activity.actualPathSegmentsToDraw,
+                    color = MaterialTheme.colorScheme.primary
+                )
 
                 val startPoint = activity.plannedRoutePoints.firstOrNull()
                     ?: activity.actualPath.firstOrNull()
