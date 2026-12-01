@@ -80,10 +80,7 @@ private struct DetailsContent: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                DetailsMapView(
-                    plannedRoutePoints: activity.plannedRoutePoints,
-                    actualPath: activity.actualPath
-                )
+                DetailsMapView(plan: DetailsMapPlan(activity: activity))
                 .frame(height: 280)
 
                 topBar
