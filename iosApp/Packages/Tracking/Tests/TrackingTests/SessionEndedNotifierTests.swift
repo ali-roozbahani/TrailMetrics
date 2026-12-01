@@ -1,0 +1,147 @@
+//
+//  SessionEndedNotifierTests.swift
+//  TrackingTests
+//
+//  The app-scope collector of "the session ended by itself", over a real TrackingSessionManager and fakes of the
+//  notification center and of the UIKit background task: what is posted, when, and when it is removed.
+//
+
+import SharedKit
+import TestSupport
+@testable import Tracking
+import XCTest
+
+@MainActor
+final class SessionEndedNotifierTests: TrackingTestCase {
+
+    /// A fix on the plan's last point (the plan is a closed loop, so it is also the start).
+    private static let endUpdate: any LocationUpdate = LocationUpdateSuccess(
+        coordinates: TrackingFixtures.startPoint,
+        speedMetersPerSecond: nil,
+        accuracyMeters: KotlinFloat(value: 5)
+    )
+
+    private struct Rig {
+        let subject: TrackingSubject
+        let center: FakeNotificationCenterClient
+        let backgroundTasks: FakeBackgroundTaskClient
+        let notifier: SessionEndedNotifier
+    }
+
+    private func makeRig(
+        updates: [any LocationUpdate],
+        center: FakeNotificationCenterClient = FakeNotificationCenterClient(status: .authorized)
+    ) -> Rig {
+        let subject = makeSubject(updates: updates)
+        let backgroundTasks = FakeBackgroundTaskClient()
+        let notifier = SessionEndedNotifier(
+            trackingSessionManager: subject.trackingSessionManager,
+            notificationCenter: center,
+            backgroundTasks: backgroundTasks
+        )
+        notifier.start()
+        return Rig(subject: subject, center: center, backgroundTasks: backgroundTasks, notifier: notifier)
+    }
+
+    func test_routeEnd_postsOneNotificationWithDistanceAndTime() async {
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate])
+        let viewModel = rig.subject.viewModel
+
+        viewModel.onStartClicked()
+
+        await waitUntil { !rig.center.posted.isEmpty }
+        await Task.yield()
+        let finished = rig.subject.trackingSessionManager.currentState.value as? TrackingStateFinished
+        let expectedBody = "\(formatDistance(meters: finished?.metrics.distanceMeters ?? -1)) in "
+            + "\(formatElapsedTime(millis: finished?.metrics.elapsedMillis ?? -1)). Tap to save it."
+        XCTAssertEqual(
+            rig.center.posted,
+            [.init(identifier: "session-ended-by-itself", title: "Route completed", body: expectedBody)]
+        )
+        XCTAssertEqual(rig.backgroundTasks.begun, [1], "The post runs inside a background task")
+        XCTAssertEqual(rig.backgroundTasks.ended, [1], "The background task is ended")
+    }
+
+    func test_stop_postsNothing() async {
+        let rig = makeRig(updates: TrackingFixtures.movingUpdates)
+        let viewModel = rig.subject.viewModel
+        viewModel.onStartClicked()
+        await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
+
+        viewModel.onStopClicked()
+
+        await waitUntil { rig.subject.trackingSessionManager.currentState.value is TrackingStateFinished }
+        await Task.yield()
+        XCTAssertTrue(rig.center.posted.isEmpty)
+        XCTAssertTrue(rig.backgroundTasks.begun.isEmpty)
+    }
+
+    func test_discard_postsNothing() async {
+        let rig = makeRig(updates: TrackingFixtures.movingUpdates)
+        let viewModel = rig.subject.viewModel
+        viewModel.onStartClicked()
+        await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
+
+        viewModel.onDiscardClicked()
+
+        await waitUntil { rig.subject.trackingSessionManager.currentState.value is TrackingStateIdle }
+        await Task.yield()
+        XCTAssertTrue(rig.center.posted.isEmpty)
+        XCTAssertTrue(rig.backgroundTasks.begun.isEmpty)
+    }
+
+    func test_leavingFinished_removesTheNotification() async {
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate])
+        let viewModel = rig.subject.viewModel
+        viewModel.onStartClicked()
+        await waitUntil { rig.center.delivered.count == 1 }
+        XCTAssertTrue(rig.center.removedIdentifiers.isEmpty, "Nothing is removed while the session is Finished or Idle")
+
+        viewModel.onDiscardClicked()
+
+        await waitUntil { rig.center.delivered.isEmpty }
+        XCTAssertEqual(rig.center.removedIdentifiers, [["session-ended-by-itself"]])
+    }
+
+    func test_start_twice_collectsOnce() async {
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate])
+        rig.notifier.start()
+        let viewModel = rig.subject.viewModel
+        viewModel.onStartClicked()
+        await waitUntil { rig.center.delivered.count == 1 }
+
+        viewModel.onDiscardClicked()
+
+        await waitUntil { !rig.center.removedIdentifiers.isEmpty }
+        await Task.yield()
+        XCTAssertEqual(rig.center.removedIdentifiers.count, 1, "One collection of the state, not two")
+    }
+
+    func test_denied_postsNothingAndThrowsNothing() async {
+        let rig = makeRig(
+            updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate],
+            center: FakeNotificationCenterClient(status: .denied)
+        )
+        let viewModel = rig.subject.viewModel
+
+        viewModel.onStartClicked()
+
+        await waitUntil { !rig.backgroundTasks.ended.isEmpty }
+        XCTAssertTrue(rig.center.posted.isEmpty)
+        XCTAssertEqual(rig.backgroundTasks.begun, rig.backgroundTasks.ended, "The task ends on this path too")
+        XCTAssertTrue(viewModel.canFinish, "The Finish card is still there")
+    }
+
+    func test_aFailedPost_endsTheBackgroundTask() async {
+        let rig = makeRig(
+            updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate],
+            center: FakeNotificationCenterClient(status: .authorized, failsToPost: true)
+        )
+
+        rig.subject.viewModel.onStartClicked()
+
+        await waitUntil { !rig.backgroundTasks.ended.isEmpty }
+        XCTAssertTrue(rig.center.posted.isEmpty)
+        XCTAssertEqual(rig.backgroundTasks.begun, rig.backgroundTasks.ended)
+    }
+}

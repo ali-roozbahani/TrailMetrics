@@ -30,7 +30,8 @@ public struct TrackingView: View {
         plannedRoutePoints: [Coordinates],
         startPoint: Coordinates,
         savedSessionOffer: SavedSessionOfferModel,
-        opensRestoredSession: Bool = false
+        opensRestoredSession: Bool = false,
+        notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
     ) {
         self.savedSessionOffer = savedSessionOffer
         _viewModel = StateObject(wrappedValue: TrackingViewModel(
@@ -38,7 +39,8 @@ public struct TrackingView: View {
             plannedRoutePoints: plannedRoutePoints,
             startPoint: startPoint,
             storedSessionReadState: savedSessionOffer,
-            opensRestoredSession: opensRestoredSession
+            opensRestoredSession: opensRestoredSession,
+            notificationCenter: notificationCenter
         ))
     }
 
