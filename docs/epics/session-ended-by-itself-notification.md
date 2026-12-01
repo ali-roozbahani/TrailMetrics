@@ -164,7 +164,7 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingNotificationText.kt
     - data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingService.kt
     - data/src/androidMain/res/values/strings.xml
-    - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingNotificationText*Test.kt
+    - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingNotificationTextAndroidHostTest.kt
     - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/TrackingServiceNotificationTest.kt
   acceptance:
     - D8 as approved. The tracking text has a separator with spaces ("Tracking · 358 m"); paused shows distance and elapsed time.
@@ -195,9 +195,9 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/OpenTrackingIntent.kt
     - data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/di/AndroidTrackingModule.kt
     - data/src/androidMain/res/values/strings.xml
-    - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/tracking/SessionEndedNotifier*Test.kt
-    - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/SessionEndedNotification*Test.kt
-    - androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/SessionEndedNotification*Test.kt
+    - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/tracking/SessionEndedNotifierAndroidHostTest.kt
+    - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/SessionEndedNotificationTest.kt
+    - androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/SessionEndedNotificationOpensFinishCardTest.kt
   acceptance:
     - D2, D3, D6 and D7 as approved for Android. The open-tracking PendingIntent builder moves out of TrackingService (OpenTrackingIntent.kt)
       and both notifications use it with their own request codes.
@@ -252,7 +252,7 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - iosApp/TrailMetrics/TrailMetricsApp.swift
     - iosApp/TrailMetrics/ContentView.swift
     - iosApp/TrailMetrics/SessionEndedNotificationTap.swift
-    - iosApp/TrailMetricsUITests/Tracking/SessionEndedNotification*UITests.swift
+    - iosApp/TrailMetricsUITests/Tracking/SessionEndedNotificationUITests.swift
     - shared-uitest/src/iosMain/kotlin/dev/roozbahani/trailmetrics/uitest/UiTestScenario.kt
     - shared-uitest/src/iosMain/kotlin/dev/roozbahani/trailmetrics/uitest/UiTestModule.kt
     - shared-uitest/src/iosMain/kotlin/dev/roozbahani/trailmetrics/uitest/UiTestFakes.kt
