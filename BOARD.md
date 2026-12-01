@@ -409,15 +409,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides whether the local input builder copies the base's instruction files into a scratch tree like CI does, and the skills and `scripts/review-task.sh` say what the decision is.
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
-### ios-contentview-calls-koinhelper
-- Type: task
-- Area: iosApp
-- Order: 470
-- Source: sweep tm-ios
-- Problem: `tm-ios` "Koin / KoinHelper" and "ViewModel shape": never call `KoinHelper()` anywhere except in a default argument or the composition root (no severity given; read as `important`). `ContentView.handleOpenURL` calls `KoinHelper().trackingSessionManager().currentState.value` and switches on it to decide whether to select the Route tab. `ContentView` is a View, not the composition root (`TrailMetricsApp.init`), so the read bypasses injection and no test can fake it. Count 1. Recorded, not fixed: the fix (the app-level state or a small ViewModel for the tab selection, injected with a default parameter) is a design choice for the app target.
-- Done when: `grep -n 'KoinHelper()' iosApp/TrailMetrics/ContentView.swift` returns nothing and the open-URL handling reads the session state through an injected dependency, with a test or a UI-test scenario for the tab switch.
-- Refs: `iosApp/TrailMetrics/ContentView.swift` (`handleOpenURL`); `iosApp/TrailMetrics/TrailMetricsApp.swift`; `tm-ios` ("Koin / KoinHelper").
-
 ### pause-resume-joins-path-with-a-straight-segment
 - Type: task
 - Area: domain, androidApp, iosApp

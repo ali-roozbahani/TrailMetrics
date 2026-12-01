@@ -15,6 +15,11 @@ import Tracking
 struct ContentView: View {
     @State private var selectedTab: AppTab = .route
     @StateObject private var savedSessionOffer = SavedSessionOfferModel()
+    private let liveActivityLink: LiveActivityLink
+
+    init(liveActivityLink: LiveActivityLink = LiveActivityLink()) {
+        self.liveActivityLink = liveActivityLink
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -54,23 +59,14 @@ struct ContentView: View {
     }
 
     // Tapping the Live Activity opens the app via this URL (system-handled —
-    // no code needed for that part) and delivers it here. A cold launch is
-    // handled by `SavedSessionOfferModel` (it offers the stored session), so
-    // this only needs to work while the app process is already alive: whenever
-    // a tracking session is genuinely live, TrackingView is already the top of
-    // RouteTab's NavigationPath (it only pops on Stop), so opening the app is
-    // enough on its own. The one thing this handler adds is switching back to
-    // the Route tab, covering the case where the user had switched to History
-    // while tracking continued in the background.
+    // no code needed for that part) and delivers it here. Whenever a tracking
+    // session is genuinely live, TrackingView is already the top of RouteTab's
+    // NavigationPath (it only pops on Stop), so opening the app is enough on its
+    // own; the one thing added here is showing the Route tab
+    // (`LiveActivityLink` decides, from the session's state).
     private func handleOpenURL(_ url: URL) {
-        guard url.scheme == TrackingLiveActivityConstants.urlScheme,
-              url.host == TrackingLiveActivityConstants.trackingHost else { return }
-
-        switch onEnum(of: KoinHelper().trackingSessionManager().currentState.value) {
-        case .tracking, .paused:
+        if liveActivityLink.showsTrackingTab(for: url) {
             selectedTab = .route
-        case .idle, .finished:
-            break
         }
     }
 }
