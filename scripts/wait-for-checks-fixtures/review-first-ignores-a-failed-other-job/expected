@@ -3,4 +3,4 @@ iOS 2b — lint, app build, package tests	completed	failure
 iOS 3 — run UI tests (after 2a)	queued	-
 Review — pr-reviewer	completed	success
 Repo tooling — policy checks and script self-tests	completed	success
-REVIEW_DONE success; still running: Android — all stages; iOS 3 — run UI tests (after 2a); missing: iOS — all stages
+REVIEW_DONE success; still running: Android — all stages; iOS 3 — run UI tests (after 2a)

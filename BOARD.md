@@ -410,33 +410,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
 
-### ios-tracking-viewmodel-switch-default-on-kotlin-enum
-- Type: task
-- Area: iosApp/Tracking
-- Order: 460
-- Source: sweep tm-ios
-- Problem: `tm-ios` "SKIE interop": keep the `switch onEnum(of: value)` exhaustive so a new Kotlin case breaks the Swift build (no severity given; read as `important`). In `TrackingViewModel`, `currentPath` switches on `onEnum(of: trackingState)` and ends in `default:`, so a new `TrackingState` case would compile and silently fall into the default (empty path). `canStop` had the same shape and now asks `domain`'s `availableControls`. Count 1, one file (`currentMetrics` lists every case since PR restore-fixes). The other switches on `onEnum(of:)` (`ContentView`, `HistoryViewModel`, `RouteUiError+Message`, `onStopClicked`) list every case. Recorded, not fixed: this sweep changes no code.
-- Done when: `grep -n 'default:' iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift` returns nothing and `currentPath` lists all `TrackingState` cases (or is replaced by the shared domain rule).
-- Refs: `iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift` (`currentPath`); `tm-ios` ("SKIE interop from Swift").
-
-### ios-viewmodel-state-not-private-set
-- Type: task
-- Area: iosApp/Route, iosApp/History
-- Order: 480
-- Source: sweep tm-ios
-- Problem: `tm-ios` "ViewModel shape": use `public private(set)` for state the View must not write (no severity given; read as `important`). Ten `@Published public var` properties are never written by a View (`grep` finds no `viewModel.<name> =` and no `$viewModel` binding anywhere): `RouteViewModel` `startPoint`, `waypoints`, `generatedRoute`, `userProfile`, `selectedActivityType`, `isLoading`; `HistoryViewModel` `activities`, `isLoading`; `DetailsViewModel` `activity`, `isLoading`. Count 10 in 3 files. `TrackingViewModel` and the two `errorMessage` properties already use `private(set)`. The skill's own ViewModel example also shows `@Published public var activities` and `isLoading`, so the example must change with the code. Recorded, not fixed: this sweep changes no code; package tests that assign the properties would need the setter back or a different seam.
-- Done when: `grep -rn '@Published public var' iosApp/Packages/*/Sources` returns nothing, the package tests pass, and the example in `tm-ios` ("ViewModel shape") shows `public private(set)`.
-- Refs: `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`; `iosApp/Packages/History/Sources/History/HistoryViewModel.swift`, `.../DetailsViewModel.swift`; `tm-ios` ("ViewModel shape").
-
-### ios-design-system-unused-colors
-- Type: task
-- Area: iosApp/DesignSystem
-- Order: 490
-- Source: sweep tm-ios
-- Problem: `tm-ios` "No dead code": no unused declarations (`tm-android`, "No dead code", which it refers to, notes that unused public code is not caught by a linter). `Color+TrailMetrics.swift` in `DesignSystem` declares `trailGreenLight`, `trailBlue` and `trailBlueLight`; `git grep` finds each name only in its own declaration, so no package, target or test uses them (`trailGreen`, `trailRed` and `trailAmber` are used). Count 3, one file. They mirror Android's brand colors and may be wanted for the Figma design system epic, so whether to delete or keep them is a decision. Recorded, not fixed.
-- Done when: `git grep -n -E 'trailGreenLight|trailBlueLight|trailBlue\b' -- iosApp` returns nothing, or each is used by a view, or the owner records that the tokens are kept for the design system.
-- Refs: `iosApp/Packages/DesignSystem/Sources/DesignSystem/Color+TrailMetrics.swift`; `tm-ios` ("No dead code"); `figma-design-system`.
-
 ### pause-resume-joins-path-with-a-straight-segment
 - Type: task
 - Area: domain, androidApp, iosApp
@@ -619,15 +592,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Two lists of the skills do not name them all. `README.md` ("`.claude/skills/`") and `docs/architecture/OVERVIEW.md` ("`.claude/skills/`") list `tm-kmp-shared`, `tm-android`, `tm-ios`, `tm-testing`, `tm-pr-workflow` and `epic-orchestration`, and omit `tm-agent-loop`, `tm-pr-review` and `tm-robustness`. `docs/architecture/` is protected and outside this PR's authorization, and the omission of the first two predates it.
 - Done when: both lists name every skill folder under `.claude/skills/`, in a PR that may touch `docs/architecture/`.
 - Refs: `README.md` (documentation list); `docs/architecture/OVERVIEW.md` (`.claude/skills/` line).
-
-### snapshot-saver-doc-claims-wrong-isolation
-- Type: drift
-- Area: ios
-- Order: 270
-- Source: PR for tm-robustness-d7-main-actor-task
-- Problem: The doc comment of `writeMapSnapshot` in `iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift` says the app target builds with `NonisolatedNonsendingByDefault`, so the function runs on its caller's actor. The function is defined in the `Tracking` package, whose `Package.swift` (swift-tools-version 5.9, no `swiftSettings`) does not set it; only the app target sets `SWIFT_APPROACHABLE_CONCURRENCY = YES` (`project.pbxproj`). So the original statement (a nonisolated `async` function runs on the global executor) may have been right for that module. Read from the files, not compiled. Changing the comment is a Swift change and would start the iOS jobs, so it is not done in the PR that found it.
-- Done when: the comment says what is true for that module (the call site's `Task.detached` stays), in a PR that may touch iOS code.
-- Refs: `iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift` (`writeMapSnapshot`); `iosApp/Packages/Tracking/Package.swift`; `iosApp/TrailMetrics.xcodeproj/project.pbxproj`; `tm-robustness` D7.
 
 ### detekt-exception-name-exemption-undocumented
 - Type: drift

@@ -30,9 +30,14 @@ func snapshotDirectory() -> URL? {
     return directory
 }
 
-/// PNG-encodes `image` and writes it into `directory`. The function is nonisolated and synchronous, so
-/// it runs on whatever thread calls it: the caller must hop off the main actor (`TrackingMapView` calls
-/// it from `Task.detached`). Returns the file path, or nil when the encoding or the write fails.
+/// PNG-encodes `image` and writes it into `directory`. Returns the file path, or nil when the encoding or
+/// the write fails.
+///
+/// Isolation, as this module is compiled: the `Tracking` package sets no default actor isolation and no
+/// upcoming feature (its compiler call has `-swift-version 5` and no `-default-isolation`), so this
+/// synchronous function is nonisolated and runs on its caller's thread; called from the main actor, its
+/// file write blocks the main actor. The caller hops off the main actor first (`TrackingMapView` calls it
+/// from `Task.detached`).
 func writeMapSnapshot(_ image: UIImage, to directory: URL) -> String? {
     guard let data = image.pngData() else { return nil }
 

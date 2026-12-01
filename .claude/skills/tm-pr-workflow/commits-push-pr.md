@@ -71,7 +71,9 @@ added after the reviews. Use these headings, and keep all four even when one is
    changed if the Scope named it.
 2. **Skills/docs followed**: e.g. `tm-kmp-shared`, `tm-robustness`, `tm-testing`, `tm-pr-workflow`.
 3. **Tier 1**: the gate result on the pushed HEAD, which steps ran, and why the iOS steps
-   were skipped if they were. For test changes, include test counts before and after
+   were skipped if they were. It quotes the gate's last line as printed, `GATE_EXIT 0 HEAD <full sha>`, for the commit
+   that is pushed: that line is what merge condition 7 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
+   `merge.md`). For test changes, include test counts before and after
    (from `allTests` JUnit XML, not `./gradlew test`), counted as `test-counts.md` says:
    - Report before and after for each module the PR touches. No repo-wide total.
 4. **Tier 2**: for each user-visible behavior the change alters, the automated test that
@@ -85,7 +87,7 @@ Add these when they apply (the full text of each, with the rule that each Follow
 End the description with the attribution line the session specifies.
 
 **Re-triggering the CI reviewer: one rule.** The reviewer reads the description from the event of its run, so the PR is created with the final
-text (`scripts/check-pr-description.sh --final <draft>` passes: the four headings, the `Board:` line, an ending on every Follow-ups and Drift
+text (`scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>` passes: the four headings, the `Board:` line, the gate's `GATE_EXIT 0 HEAD <sha>` line in Tier 1 for that head, an ending on every Follow-ups and Drift
 bullet, no placeholder, the attribution line). If the description must change after the push, edit it with `scripts/set-pr-body.sh`:
 `pr-review.yml` runs on `edited`, so that edit re-runs the reviewer on the current head by itself, with the new text (a review still
 running is replaced), and the agent reads the head's checks again. Closing and reopening a PR, and re-running the reviewer's run (a
