@@ -17,11 +17,10 @@ struct DetailsMapView: UIViewRepresentable {
     private static let defaultZoom: Float = 15
     private static let boundsPadding: CGFloat = 48
 
-    let plannedRoutePoints: [Coordinates]
-    let actualPath: [Coordinates]
+    let plan: DetailsMapPlan
 
     func makeUIView(context: Context) -> GMSMapView {
-        let boundsPoints = actualPath.isEmpty ? plannedRoutePoints : actualPath
+        let boundsPoints = plan.boundsPoints
         let initialCoordinate = boundsPoints.first?.locationCoordinate ?? kCLLocationCoordinate2DInvalid
 
         let options = GMSMapViewOptions()
@@ -32,9 +31,9 @@ struct DetailsMapView: UIViewRepresentable {
         )
         let mapView = GMSMapView(options: options)
 
-        if !plannedRoutePoints.isEmpty {
+        if !plan.plannedLine.isEmpty {
             let path = GMSMutablePath()
-            for point in plannedRoutePoints {
+            for point in plan.plannedLine {
                 path.add(point.locationCoordinate)
             }
             let polyline = GMSPolyline(path: path)
@@ -43,9 +42,10 @@ struct DetailsMapView: UIViewRepresentable {
             polyline.map = mapView
         }
 
-        if !actualPath.isEmpty {
+        // One line per segment: nothing is drawn across a Pause.
+        for line in plan.recordedLines {
             let path = GMSMutablePath()
-            for point in actualPath {
+            for point in line {
                 path.add(point.locationCoordinate)
             }
             let polyline = GMSPolyline(path: path)
@@ -54,7 +54,7 @@ struct DetailsMapView: UIViewRepresentable {
             polyline.map = mapView
         }
 
-        if let startCoordinate = boundsPoints.first {
+        if let startCoordinate = plan.startPoint {
             let marker = GMSMarker(position: startCoordinate.locationCoordinate)
             marker.title = String(localized: "Start / Finish", bundle: .module)
             marker.icon = GMSMarker.markerImage(with: UIColor(Color.trailGreen))
