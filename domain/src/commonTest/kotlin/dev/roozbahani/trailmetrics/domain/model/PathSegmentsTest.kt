@@ -17,7 +17,7 @@ class PathSegmentsTest {
     }
 
     @Test
-    fun `no points give no segment, whatever the starts`() {
+    fun `no points give no segment whatever the starts`() {
         assertEquals(emptyList(), pathSegmentsOf(emptyList(), listOf(1, 2)))
     }
 
@@ -54,15 +54,19 @@ class PathSegmentsTest {
 
     @Test
     fun `a path of one point is one segment and draws nothing`() {
-        val metrics =
-            TrackingMetrics(elapsedMillis = 0, lastUpdateElapsedRealtimeMillis = 0, distanceMeters = 0.0, path = listOf(a))
+        val metrics = TrackingMetrics(
+            elapsedMillis = 0,
+            lastUpdateElapsedRealtimeMillis = 0,
+            distanceMeters = 0.0,
+            path = listOf(a)
+        )
 
         assertEquals(listOf(listOf(a)), metrics.pathSegments)
         assertEquals(emptyList(), metrics.pathSegmentsToDraw)
     }
 
     @Test
-    fun `an activity's segments follow its starts, and one stored without starts is one segment`() {
+    fun `an activity follows its starts and one stored without starts is one segment`() {
         val withStarts = activity(listOf(a, b, c, d), listOf(2))
         val withoutStarts = activity(listOf(a, b, c, d), emptyList())
 
