@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -364,9 +365,12 @@ fun TrackingScreen(
                     RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
                 }
 
-                // Last, so the recorded line is on top of the planned route.
-                if (state.recordedPathToDraw.isNotEmpty()) {
-                    RoutePolyline(points = state.recordedPathToDraw, color = MaterialTheme.colorScheme.primary)
+                // Last, so the recorded lines are on top of the planned route. One line per segment, keyed by its
+                // index, so a new fix rebuilds only the last segment's line and a Resume only adds one.
+                state.recordedSegmentsToDraw.forEachIndexed { index, segment ->
+                    key(index) {
+                        RoutePolyline(points = segment, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
 
                 CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)

@@ -27,25 +27,42 @@ class TrackingScreenStateTest {
     }
 
     @Test
-    fun `recordedPathToDraw is empty for an empty path and for a one-point path`() {
-        assertEquals(emptyList(), TrackingScreenState().recordedPathToDraw)
+    fun `recordedSegmentsToDraw is empty for an empty path and for a one-point path`() {
+        assertEquals(emptyList(), TrackingScreenState().recordedSegmentsToDraw)
         val onePoint = TrackingScreenState(trackingState = TrackingState.Tracking(metricsOf(PATH.take(1))))
-        assertEquals(emptyList(), onePoint.recordedPathToDraw)
+        assertEquals(emptyList(), onePoint.recordedSegmentsToDraw)
     }
 
     @Test
-    fun `recordedPathToDraw is the path from two points on, also for a restored paused or finished session`() {
+    fun `recordedSegmentsToDraw is the path as one line from two points on also when restored or finished`() {
         val twoPoints = TrackingState.Tracking(metricsOf(PATH))
-        assertEquals(PATH, TrackingScreenState(trackingState = twoPoints).recordedPathToDraw)
+        assertEquals(listOf(PATH), TrackingScreenState(trackingState = twoPoints).recordedSegmentsToDraw)
         assertForEveryState(
-            mapOf(IDLE to emptyList(), TRACKING to PATH, PAUSED to PATH, FINISHED to PATH)
-        ) { it.recordedPathToDraw }
+            mapOf(IDLE to emptyList(), TRACKING to listOf(PATH), PAUSED to listOf(PATH), FINISHED to listOf(PATH))
+        ) { it.recordedSegmentsToDraw }
     }
 
     @Test
-    fun `recordedPathToDraw does not depend on a planned route`() {
+    fun `recordedSegmentsToDraw draws one line per segment and nothing between them`() {
+        val resumed = METRICS.copy(path = PATH + AFTER_RESUME, pathSegmentStarts = listOf(PATH.size))
+        listOf(TrackingState.Tracking(resumed), TrackingState.Paused(resumed), TrackingState.Finished(resumed))
+            .forEach { trackingState ->
+                val state = TrackingScreenState(trackingState = trackingState)
+                assertEquals(listOf(PATH, AFTER_RESUME), state.recordedSegmentsToDraw, "for $trackingState")
+            }
+    }
+
+    @Test
+    fun `recordedSegmentsToDraw leaves out a one-point segment after a resume`() {
+        val resumed = METRICS.copy(path = PATH + AFTER_RESUME.take(1), pathSegmentStarts = listOf(PATH.size))
+        val state = TrackingScreenState(trackingState = TrackingState.Tracking(resumed))
+        assertEquals(listOf(PATH), state.recordedSegmentsToDraw)
+    }
+
+    @Test
+    fun `recordedSegmentsToDraw does not depend on a planned route`() {
         val state = TrackingScreenState(trackingState = PAUSED, plannedRoutePoints = emptyList(), routeProgress = null)
-        assertEquals(PATH, state.recordedPathToDraw)
+        assertEquals(listOf(PATH), state.recordedSegmentsToDraw)
     }
 
     @Test
@@ -67,6 +84,15 @@ class TrackingScreenStateTest {
             routeProgress = segment
         )
         assertEquals(emptyList(), twoPoints.traveledSegmentToDraw)
+    }
+
+    @Test
+    fun `traveledSegmentToDraw is empty once any segment is drawn`() {
+        val segment = RouteProgress(traveledSegment = PATH, remainingSegment = emptyList(), lastIndex = 1)
+        // The first segment has one point and is not drawn, the second has two and is.
+        val resumed = METRICS.copy(path = PATH.take(1) + AFTER_RESUME, pathSegmentStarts = listOf(1))
+        val state = TrackingScreenState(trackingState = TrackingState.Tracking(resumed), routeProgress = segment)
+        assertEquals(emptyList(), state.traveledSegmentToDraw)
     }
 
     @Test
@@ -151,6 +177,10 @@ class TrackingScreenStateTest {
     private fun metricsOf(path: List<Coordinates>) = METRICS.copy(path = path)
 
     private companion object {
+        val AFTER_RESUME = listOf(
+            Coordinates(latitude = 52.010, longitude = 13.010),
+            Coordinates(latitude = 52.011, longitude = 13.010)
+        )
         val PATH = listOf(
             Coordinates(latitude = 52.000, longitude = 13.000),
             Coordinates(latitude = 52.001, longitude = 13.000)
