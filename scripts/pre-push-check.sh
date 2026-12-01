@@ -183,10 +183,12 @@ ui_tests_step() {
     rm -f "$log"
     return $status
 }
-# Limits for the whole step, from the measured times on the owner's Mac (2026-11-15; iOS: 9 tests, 230 s with the
-# variant framework built; Android: 3 tests, 94 s with a warm daemon), with room for a cold build.
+# Limits for the whole step, from the measured times on the owner's Mac, with room for a cold build. Android
+# (2026-11-15): 3 tests, 94 s with a warm daemon. iOS (2026-12-01, scripts/ios-ui-tests.sh wall time, the
+# simulator erased and booted, the variant framework built): main 25 tests 627 s; with the
+# session-ended-by-itself-notification epic 27 tests 790 s. 1080 s keeps about 290 s of that room above 790 s.
 ANDROID_UI_LIMIT=420
-IOS_UI_LIMIT=720
+IOS_UI_LIMIT=1080
 
 # >>> iOS scope: BASE_REF, CHANGED_FILES, TOUCHES_IOS_OR_SHARED (begin) >>>
 # --- Decide scope: did this branch touch iOS, shared/domain/data/core or the framework's build? ---
