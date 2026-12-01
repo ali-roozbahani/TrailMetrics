@@ -18,7 +18,7 @@ extension TrackingViewModel {
         switch onEnum(of: trackingState) {
         case .tracking(let data): return data.metrics.path
         case .paused(let data): return data.metrics.path
-        default: return []
+        case .finished, .idle: return []
         }
     }
 

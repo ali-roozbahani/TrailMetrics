@@ -4,7 +4,7 @@
 # on its parent's local branch, and pushed against `main` only after its parent is merged. Entries
 # that need the owner (kind `owner`: a protected path, ESCALATE_TO_HUMAN, a question to the owner) come last.
 #
-#   scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]
+#   scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]
 #   scripts/queue/queue.sh task <slug>
 #   scripts/queue/queue.sh set <slug> <field>=<value>...     fields: status, pr, branch, kind
 #   scripts/queue/queue.sh show
@@ -17,12 +17,15 @@
 # folder only what its header lists). One tab-separated line per
 # entry, lines starting with `#` ignored:
 #   order  slug  branch  after  kind  status  pr
-#   order   integer given by `add` (insertion order)    after   a slug, or `-`
+#   order   integer given by `add` (insertion order; below every other with --first)    after   a slug, or `-`
 #   kind    agent | owner                                status  planned | building | ready | pushed | merged | dropped
 #   pr      the PR number, or `-`
 # An entry is open while its status is not `merged` or `dropped`. Queue order: agent entries before
 # owner entries, then by `order`. There is no limit on open entries (owner decision of 2026-11-27): a
-# new entry gets the next `order`, so it comes after every entry of its kind.
+# new entry gets the next `order`, so it comes after every entry of its kind. `add --first` gives it an order one below
+# the lowest in the file (0 at most, so an order can be negative), so it comes before every entry of its kind: the
+# fix or revert of a red push run of `main`, `main-ci-red-<run id>` (tm-agent-loop, queue.md). --first takes no --after
+# (a parent always sorts ahead of its child).
 #
 # The task text. Every entry carries the text of its task, so a session that did not queue it can build
 # it: `add` needs `--task <file>` (or `--task -` for stdin) and copies the text to `tasks/<slug>.md` in
@@ -31,7 +34,7 @@
 # is what the task template (`task-template.md`) asks for: what to do, its scope, when it is done.
 #
 # add refuses: no task text (no --task, a file that is not there, an empty or blank text), a slug
-#   already in the file, an --after slug that is not in the file or is dropped, an agent entry after an owner entry, a branch already in the file, a branch
+#   already in the file, --first together with --after, an --after slug that is not in the file or is dropped, an agent entry after an owner entry, a branch already in the file, a branch
 #   without a feature/, bugfix/ or chore/ prefix. A new entry is `planned` with PR `-`.
 # set refuses: an unknown slug, field or status, a PR that is not a number or `-`; status `pushed`
 #   without a PR number, for an entry that is not `ready`, while another entry is pushed, for an
@@ -93,7 +96,7 @@ set -u -o pipefail
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 QUEUE_FILE="${QUEUE_FILE:-$HOME/agent-workspace/queue/queue.tsv}"
 TAB="$(printf '\t')"
-USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]
+USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]
        scripts/queue/queue.sh task <slug>
        scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch, kind=agent)
        scripts/queue/queue.sh may-push <branch>
@@ -108,7 +111,7 @@ entries() {
     [ -f "$QUEUE_FILE" ] || return 0
     awk -F '\t' -v f="$QUEUE_FILE" '
         /^#/ || /^[[:space:]]*$/ { next }
-        NF != 7 || $1 !~ /^[0-9]+$/ || $5 !~ /^(agent|owner)$/ ||
+        NF != 7 || $1 !~ /^-?[0-9]+$/ || $5 !~ /^(agent|owner)$/ ||
         $6 !~ /^(planned|building|ready|pushed|merged|dropped)$/ || $7 !~ /^([0-9]+|-)$/ {
             printf "queue: %s:%d is not <order> <slug> <branch> <after> <kind> <status> <pr>\n", f, NR > "/dev/stderr"; bad = 1; exit 2
         }
@@ -170,7 +173,7 @@ write_file() { # write_file <content file>: atomic replace
 task_file() { echo "$(dirname "$QUEUE_FILE")/tasks/$1.md"; }
 
 cmd_add() {
-    local slug="${1:-}" branch="" after="-" kind="agent" task="" text n open order pkind pstatus tmp
+    local slug="${1:-}" branch="" after="-" kind="agent" task="" text n open order pkind pstatus tmp first=0
     [ -n "$slug" ] || usage
     shift
     while [ "$#" -gt 0 ]; do
@@ -179,10 +182,12 @@ cmd_add() {
             --after) [ "$#" -ge 2 ] || usage; after="$2"; shift 2 ;;
             --kind) [ "$#" -ge 2 ] || usage; kind="$2"; shift 2 ;;
             --task) [ "$#" -ge 2 ] || usage; task="$2"; shift 2 ;;
+            --first) first=1; shift ;;
             *) usage ;;
         esac
     done
     [ -n "$branch" ] || usage
+    [ "$first" = 0 ] || [ "$after" = - ] || refuse "--first takes no --after: a first entry has no parent"
     [[ "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "slug '$slug' is not kebab-case"
     [[ "$branch" =~ ^(feature|bugfix|chore)/[A-Za-z0-9._/-]+$ ]] || refuse "branch '$branch' has no feature/, bugfix/ or chore/ prefix"
     case "$kind" in agent | owner) ;; *) refuse "kind '$kind' is not agent or owner" ;; esac
@@ -206,7 +211,11 @@ cmd_add() {
             refuse "an agent entry cannot come after the owner entry '$after' (owner entries are pushed last)"
         fi
     fi
-    order="$(entries | awk -F '\t' 'BEGIN { m = 0 } $1 > m { m = $1 } END { print m + 1 }')"
+    if [ "$first" = 1 ]; then
+        order="$(entries | awk -F '\t' 'BEGIN { m = 1 } $1 < m { m = $1 } END { print m - 1 }')"
+    else
+        order="$(entries | awk -F '\t' 'BEGIN { m = 0 } $1 > m { m = $1 } END { print m + 1 }')"
+    fi
     # The text first, so an entry in the file always has its text; written whole, then moved into place.
     mkdir -p "$(dirname "$(task_file "$slug")")" || die "cannot create $(dirname "$(task_file "$slug")")"
     tmp="$(mktemp)"
@@ -540,6 +549,18 @@ self_test() {
     check "setting merged again is no transition" "set a: status merged, pr 3, branch chore/a" 0 q set a status=merged
     fresh n21; line 1 a - agent building -
     check "a building entry is not pushed" "queue: refused: 'a' is building; only a ready entry is pushed" 1 q set a status=pushed pr=4
+    # add --first: the fix or revert of a red run of main goes before every open entry of its kind
+    fresh first; line 3 a - agent ready -; line 4 b - agent planned -; line 7 o - owner planned -
+    check "--first refuses --after" "queue: refused: --first takes no --after: a first entry has no parent" 1 q add r --branch bugfix/r --first --after a
+    check "add --first takes an order below every other" "added r (agent, order 0)" 0 q add r --branch bugfix/r --first
+    check "the --first entry sorts first" "0      r     bugfix/r  -      agent  planned  -" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | sed -n 2p"
+    check "next builds it before a ready entry" "BUILD r" 0 q next
+    check "a second --first goes before the first" "added r2 (agent, order -1)" 0 q add r2 --branch bugfix/r2 --first
+    fresh first0; line 0 a - agent ready -
+    check "--first below order 0 is negative" "added r (agent, order -1)" 0 q add r --branch bugfix/r --first
+    check "a negative order is read and sorted first" "-1     r     bugfix/r  -      agent  planned  -" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | sed -n 2p"
+    check "an owner entry with --first stays after the agent entries" "added o (owner, order -2)" 0 q add o --branch chore/o --kind owner --first
+    check "owner entries still last" "-2     o     chore/o   -      owner  planned  -" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | tail -1"
     fresh bad; mkdir -p "$tmp/bad"; printf 'x\ta\n' > "$QF"
     check "a malformed line exits 2" "queue: $QF:1 is not <order> <slug> <branch> <after> <kind> <status> <pr>" 2 q next
     fresh n17; line 1 a - agent pushed 3
@@ -566,8 +587,8 @@ self_test() {
     wait "$holder"
     check "the same add works once the lock is free" "added a (agent, order 1)" 0 q add a --branch chore/a
 
-    check "usage error exits 2" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]" 2 bash "$SELF" bogus
-    check "add without --branch exits 2" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]" 2 q add x
+    check "usage error exits 2" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 bash "$SELF" bogus
+    check "add without --branch exits 2" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q add x
 
     # `set` runs the workspace cleaner when an entry becomes merged or dropped (and only then), on the
     # workspace the queue file lives in; the cleaner's own guard refuses a directory without TrailMetrics/.
@@ -646,7 +667,7 @@ self_test() {
     check "may-push: a building entry is refused" "REFUSE a is building and the queue says 'FINISH_BUILD a', not 'PUSH a'" 1 q may-push chore/a
     fresh mpbad; mkdir -p "$tmp/mpbad"; printf 'x\ta\n' > "$QF"
     check "may-push: an unreadable queue file exits 2" "queue: $QF:1 is not <order> <slug> <branch> <after> <kind> <status> <pr>" 2 q may-push chore/a
-    check "may-push without a branch is a usage error" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug>] [--kind agent|owner]" 2 q may-push
+    check "may-push without a branch is a usage error" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q may-push
 
     if [ "$fails" = 0 ]; then echo "queue.sh self-test: all passed"; else echo "queue.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]

@@ -210,7 +210,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 12 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 9 (the current name of the first two jobs' merged job)
+- Count: 13 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 10 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -257,6 +257,13 @@ run, and the jobs it hit are counted below.
   - 2026-11-30, run 46483625596 (push to `main`, merge of #447), job `iOS build — lint, app build, package tests`, re-run: no. The
     job waited 15 minutes (18:23:00Z to 18:38:01Z) and was cancelled with no step run; the same annotation; `iOS — all stages`
     failed. Android and tooling passed; #447 changed `CI_FLAKES.md` only. The owner acknowledged the run after reading the report
+  - 2026-11-30, run 46507918684 (pull_request, #450), job `iOS build — lint, app build, package tests`, re-run: yes, twice (the
+    agent's one re-run, then the owner's), each failed the same way. Attempt 1 waited 15 minutes (20:36:31Z to 20:51:32Z), attempt 2
+    (20:53:32Z to 21:08:32Z) and attempt 3 (21:19:59Z to 21:34:59Z) too; each was
+    cancelled with no step run, and each check-run annotation says "The job was not acquired by Runner of type hosted even after
+    multiple attempts"; `iOS — all stages` failed with "ios-build result is abandoned". Android and tooling passed; #450 deleted
+    three unused Swift color constants, and the local gate's iOS build, package tests and UI tests passed on the same SHA. The
+    second failure of the SHA stopped the run for the owner (`tm-agent-loop`, section 6), and the third kept it stopped
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on

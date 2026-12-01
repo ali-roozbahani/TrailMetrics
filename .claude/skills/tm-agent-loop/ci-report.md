@@ -34,16 +34,18 @@ approval count is 0, before and after a code owner approves.
 
 ## Checking the merge conditions
 
-For the head SHA `$SHA` of PR `$N` (section 8; condition 5 for a merge-only updated head: `queue.md`):
+For the head SHA `$SHA` of PR `$N` (section 8):
 
 ```bash
 gh api "repos/{owner}/{repo}/commits/$SHA/check-runs?filter=latest" \
-  --jq '.check_runs[] | select(.name == "Android — all stages" or .name == "iOS — all stages" or .name == "Repo tooling — policy checks and script self-tests") | [.name, .status, .conclusion] | @tsv'
+  --jq '.check_runs[] | select(.name == "Repo tooling — policy checks and script self-tests" or .name == "Review — pr-reviewer") | [.name, .status, .conclusion] | @tsv'
 gh pr view "$N" --json isCrossRepository,author,headRefOid,baseRefName,state
 cat "$(git rev-parse --path-format=absolute --git-path .review-verdict)"   # "<SHA> APPROVE"
 git fetch origin
 # condition 6, PR against main:
 scripts/check-protected-paths.sh --base "$(git merge-base origin/main "$SHA")"
+# condition 7, in the clone that ran the gate:
+scripts/queue/gate-evidence.sh "$N"   # "GATE_OK <SHA>"
 ```
 
 ## What the machine token can read

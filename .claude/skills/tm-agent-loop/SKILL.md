@@ -19,7 +19,7 @@ reference to `tm-agent-loop`, section N, is found in this file or in the file na
 | File | Read it when |
 |---|---|
 | `watching-ci.md` (section 6) | right after the first push of a PR branch, and after every later push: waiting for the checks, the reviewer first, a failed job, its one re-run, the timeouts |
-| `merge.md` (sections 7 and 8, "Auto-merge", "After-merge cleanup") | when the CI reviewer's verdict is posted, and before every merge: reading the verdict, the six merge conditions, the Merge check comment, the cleanup |
+| `merge.md` (sections 7 and 8, "Auto-merge", "After-merge cleanup") | when the CI reviewer's verdict is posted, and before every merge: reading the verdict, the seven merge conditions, the Merge check comment, the cleanup |
 | `ci-report.md` | when a CI report has to be downloaded, or the merge conditions are read with their commands |
 | `queue.md` (section 9 in detail, "The full UI run on main") | whenever a queue entry is added, built, pushed or reported, and at the queue's `DONE` |
 | `subagents.md` | before any subagent is started |
@@ -125,7 +125,7 @@ section 7's reason rule) before the push. A new commit needs a new review. A blo
 ## 5. Gate, push, PR
 
 Run `scripts/pre-push-check.sh` until green within the retry budget (its result is its own last line, `GATE_EXIT <n> HEAD <sha>`), write the
-gate result into the description and run `scripts/check-pr-description.sh --final <draft>`: CI's reviewer reads the description when its
+gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: CI's reviewer reads the description when its
 run starts, so the PR is created with its final text. Then push and open the
 PR with `gh pr create --base main --title "<PR title>" --body-file <file>` (`tm-pr-workflow`,
 "Tier 1", "Push and PR", "PR description"). A new commit needs a fresh review and a fresh gate run.
@@ -174,11 +174,13 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   `scripts/queue/queue.sh may-push <branch>` allows it (`queue.md`, "The push hook").
 - Wait in the background (section 6 for the pushed PR's checks, `scripts/queue/watch-prs.sh --wait`
   otherwise); never end the turn while a wait runs.
-- Merge when the six conditions hold and the read of `main` right before it shows
+- Merge when the seven conditions hold and the read of `main` right before it shows
   `unacknowledged-red=0` (one instant `scripts/main-ci-status.sh --recent 5`; a run still in
   progress is not a reason to wait, nor is a cancelled one (`unverified`, exit 5: reported, not a stop); an unacknowledged red run stops everything, as at the start of
   a task), else hand over with a fresh Merge check comment. A PR behind
-  `main` from a merge outside the queue: `scripts/queue/update-branch.sh` (the fallback).
+  `main` from a merge outside the queue: merge `origin/main` locally, review, gate and push (`queue.md`, `BEHIND`);
+  never GitHub's branch update. After the owner's "go on" for a red run of `main`, its fix or revert is the next
+  PR: the entry `main-ci-red-<run id>`, added with `queue.sh add --first` (`queue.md`, "A red run of `main`").
 - A PR handed to the owner and nothing left to build: wait at most 180 minutes, then report it with
   its exact merge command (full 40-character SHA) and the entries not pushed yet.
 

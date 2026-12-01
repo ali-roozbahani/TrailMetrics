@@ -61,22 +61,22 @@ which the machine token lacks) and never rely on `reviewDecision`.
 Once the checks are done, check each one, in order, for the PR's current head SHA. All must
 hold:
 
-1. The required CI checks are green on the head SHA: `Android — all stages`,
-   `iOS — all stages` and `Repo tooling — policy checks and script self-tests` (names exactly).
+1. The required CI checks are green on the head SHA: `Repo tooling — policy checks and script self-tests` and
+   `Review — pr-reviewer` (names exactly; the reviewer's verdict is condition 4). The Android and iOS builds do not
+   run on a pull request (ci.yml, owner decision of 2026-11-30); their proof before the merge is condition 7, and
+   `main`'s push run is their first CI run.
 2. The PR head is a branch of this repository (`isCrossRepository` is `false`).
 3. The author is `peter-christofer-bot`.
 4. The CI annotation says `APPROVE` for that head SHA (section 7), and each `[important]` finding of
    the CI report has a disposition in the PR description.
 5. The local reviewer's recorded verdict for that SHA is `APPROVE`, and each `[important]`
-   finding of the local report has a disposition in the PR description. A head that is a
-   merge-only update of a reviewed commit (GitHub's branch update, `scripts/queue/update-branch.sh`)
-   counts when `scripts/queue/local-verdict-for-head.sh <N>` prints `APPROVE <reviewed sha>`; the
-   dispositions are then those of the reviewed commit's report.
+   finding of the local report has a disposition in the PR description.
 6. The PR touches no protected path.
-
-An older SHA's red `iOS — all stages` whose log shows `needs.*.result = cancelled` is a
-superseded run (the aggregator reports under `always()` when a newer push cancels the run), not
-a failure; only the current head SHA's checks count.
+7. The local gate passed on that head SHA: `scripts/queue/gate-evidence.sh <N>` prints `GATE_OK <SHA>`. It holds when
+   the SHA is in the clone's `.gate-passed-heads` (the gate appends each commit it passes) and the description's
+   Tier 1 quotes the gate's last line `GATE_EXIT 0 HEAD <SHA>`. A head the gate did not pass, such as one that
+   GitHub's branch update made, is "no": the queue brings `main` into a PR by a local merge, review and gate
+   (`queue.md`, `BEHIND`).
 
 The commands that read each condition are in `ci-report.md`, "Checking the merge conditions".
 
@@ -100,7 +100,7 @@ the Merge check like any PR, and its condition 6 is "no" when the plan or anothe
 
 ## Auto-merge
 
-Once the conditions of section 8 are checked and, when all six are "yes", the merge command
+Once the conditions of section 8 are checked and, when all seven are "yes", the merge command
 has run, post one PR comment on every PR, including PRs that touch a protected path
 (for a PR against `main`, condition 6 is then "no"), with `scripts/post-pr-comment.sh <N> <file>`:
 
@@ -113,6 +113,7 @@ Merge check
 4. CI annotation APPROVE, each [important] disposed: yes|no (<title>, <level>, "<first words of message>")
 5. Local verdict APPROVE for <SHA>, each [important] disposed: yes|no
 6. No protected path, or allowed_paths cover every changed path: yes|no
+7. Local gate passed on <SHA>, quoted in Tier 1: yes|no
 
 Merged: yes|no (<reason when no>)
 ```
@@ -122,7 +123,7 @@ text exists, posts it through the REST API when it does not, and fails (exit 1) 
 `gh pr comment` printed nothing and posted nothing). Its exit code 1 is a stop for that PR, not a comment that exists.
 
 The reason after "no" is the condition that is "no", or the first line of the merge
-command's refusal. The agent runs the merge command in section 8 only when all six are "yes".
+command's refusal. The agent runs the merge command in section 8 only when all seven are "yes".
 When any condition is "no", the comment is posted without a merge attempt and the PR is handed to
 the human, who merges; the PR stays pushed, and the queue builds the next entries locally but
 pushes none until the owner has merged it (section 9). A refused merge is handled the same way.

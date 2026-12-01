@@ -13,7 +13,8 @@
 # wait: WAIT_FOR_CHECKS_MAX_SECONDS=0) on the head SHA: ALL_GREEN is green, any FAILED line (the
 # reviewer's early failure included) is red, TIMEOUT with a check still running is running, TIMEOUT
 # with nothing running and a required check absent is missing (a PR whose base is neither main
-# nor `feature/**` gets no CI: ci.yml's pull_request filter). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
+# nor `feature/**` gets no CI: ci.yml's pull_request filter). A pull request's checks are the tooling job and the CI
+# reviewer; ci.yml's Android and iOS jobs do not run on it (they show as skipped). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
 #
 # --wait takes the open PRs of its first read as the watched set and exits at the first read that
 # shows an event for one of them, printing every event of that read, one per line (exit 0):
@@ -193,9 +194,10 @@ self_test() {
     A="aaaaaaa$(printf '1%.0s' $(seq 33))"; B="bbbbbbb$(printf '2%.0s' $(seq 33))"; C2="ccccccc$(printf '3%.0s' $(seq 33))"
     M1="ddddddd$(printf '4%.0s' $(seq 33))"; M2="eeeeeee$(printf '5%.0s' $(seq 33))"
     run_() { printf '{"name":"%s","status":"%s","conclusion":%s,"head_sha":"x","id":1}' "$1" "$2" "$3"; }
-    G="{\"check_runs\":[$(run_ 'Android — all stages' completed '"success"'),$(run_ 'iOS — all stages' completed '"success"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"success"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
-    R="{\"check_runs\":[$(run_ 'Android — all stages' completed '"success"'),$(run_ 'iOS — all stages' completed '"failure"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"success"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
-    RUN="{\"check_runs\":[$(run_ 'Android — all stages' in_progress null),$(run_ 'iOS — all stages' completed '"success"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"success"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
+    # The check runs of a pull request: the tooling job and the CI reviewer, ci.yml's build jobs skipped (owner decision of 2026-11-30).
+    G="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"success"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
+    R="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"failure"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
+    RUN="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' in_progress null),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
     MISS='{"check_runs":[]}'
     pr_() { # pr_ <number> <head sha> [<author>] [<base>]
         printf '{"number":%s,"user":{"login":"%s"},"base":{"ref":"%s"},"head":{"ref":"chore/pr-%s","sha":"%s"},"draft":false}' \
