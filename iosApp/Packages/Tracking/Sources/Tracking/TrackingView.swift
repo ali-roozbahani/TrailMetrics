@@ -49,6 +49,7 @@ public struct TrackingView: View {
                 plannedRoutePoints: viewModel.plannedRoutePoints,
                 traveledSegment: viewModel.routeProgress?.traveledSegment ?? [],
                 recordedPath: viewModel.recordedPath,
+                recordedLines: viewModel.recordedSegmentsToDraw,
                 currentLocation: viewModel.recordedPath.last,
                 snapshotRequestID: $snapshotRequestID,
                 onSnapshotReady: handleSnapshotReady

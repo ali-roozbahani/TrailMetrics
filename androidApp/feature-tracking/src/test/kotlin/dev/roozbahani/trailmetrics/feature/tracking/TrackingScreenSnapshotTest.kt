@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -128,6 +129,60 @@ class TrackingScreenSnapshotTest {
         robot.waitForIdle()
 
         assertEquals(listOf(WALKED_ROUTE.asLatLngs()), fakeMap.polylinePoints.takeLast(1))
+    }
+
+    @Test
+    fun `a resumed session draws one polyline per segment and none between them`() {
+        val afterPause = Coordinates(latitude = 52.010, longitude = 13.010)
+        val afterPauseNext = Coordinates(latitude = 52.011, longitude = 13.010)
+        grantPermissions()
+        showMap().clickStart()
+        fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
+        robot.waitForIdle().clickPause().waitForIdle().clickResume().waitForIdle()
+
+        fixture.receiveLocation(afterPause, millisAfterStart = 90_000L)
+        robot.waitForIdle()
+        // A one-point segment adds no line.
+        assertEquals(listOf(START, NEXT).asLatLngs(), fakeMap.polylinePoints.last())
+        fixture.receiveLocation(afterPauseNext, millisAfterStart = 93_000L)
+        robot.waitForIdle()
+
+        assertEquals(listOf(afterPause, afterPauseNext).asLatLngs(), fakeMap.polylinePoints.last())
+        assertNoLineJoins(NEXT, afterPause)
+    }
+
+    @Test
+    fun `a restored session resumed draws its stored points and the new segment apart`() {
+        val afterResume = Coordinates(latitude = 52.020, longitude = 13.020)
+        val afterResumeNext = Coordinates(latitude = 52.021, longitude = 13.020)
+        grantPermissions()
+        fixture.store.stored = TrackingState.Paused(
+            TrackingMetrics(
+                elapsedMillis = 30_000L,
+                lastUpdateElapsedRealtimeMillis = TrackingScreenFixture.START_ELAPSED_REALTIME,
+                distanceMeters = 111.0,
+                path = WALKED_ROUTE
+            )
+        )
+        fixture.store.storedActivityType = ActivityType.Cycling
+        fixture.store.storedStartedAtEpochMillis = TrackingScreenFixture.STARTED_AT
+        showMap()
+        robot.waitForIdle().clickResume().waitForIdle()
+
+        fixture.receiveLocation(afterResume, millisAfterStart = 60_000L)
+        fixture.receiveLocation(afterResumeNext, millisAfterStart = 63_000L)
+        robot.waitForIdle()
+
+        assertEquals(listOf(afterResume, afterResumeNext).asLatLngs(), fakeMap.polylinePoints.last())
+        assertNoLineJoins(END, afterResume)
+    }
+
+    /** No polyline the map was given has [before] followed by [after]: the straight line across a pause. */
+    private fun assertNoLineJoins(before: Coordinates, after: Coordinates) {
+        val chord = listOf(before, after).asLatLngs()
+        fakeMap.polylinePoints.forEach { line ->
+            assertFalse(line.windowed(2).contains(chord), "a line joins $before to $after: $line")
+        }
     }
 
     private fun filesDir(): File = composeRule.activity.filesDir

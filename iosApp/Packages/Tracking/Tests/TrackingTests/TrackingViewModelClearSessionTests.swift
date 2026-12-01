@@ -131,4 +131,23 @@ final class TrackingViewModelClearSessionTests: TrackingTestCase {
 
         XCTAssertEqual(viewModel.recordedPath, TrackingFixtures.movingPath)
     }
+
+    func test_recordedSegmentsToDraw_ofARestoredSessionWithTwoSegments_areTwoLines() async {
+        let afterResume = [Coordinates(latitude: 52.38, longitude: 4.9), Coordinates(latitude: 52.381, longitude: 4.9)]
+        let path = TrackingFixtures.movingPath + afterResume
+        let starts = [Int32(TrackingFixtures.movingPath.count)]
+        let paused = TrackingStatePaused(metrics: TrackingFixtures.metrics(path: path, segmentStarts: starts))
+        let store = FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(paused))
+        let subject = makeSubject(sessionStore: store)
+        let viewModel = subject.viewModel
+
+        do {
+            _ = try await subject.trackingSessionManager.restore()
+        } catch {
+            return XCTFail("restore() must not fail: \(error)")
+        }
+        await waitUntil { viewModel.canResume }
+
+        XCTAssertEqual(viewModel.recordedSegmentsToDraw, [TrackingFixtures.movingPath, afterResume])
+    }
 }

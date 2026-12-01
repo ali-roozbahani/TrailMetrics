@@ -20,7 +20,7 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
 - **`designsystem/component/ErrorSnackbarHost.kt`**: the error snackbar of Route and Tracking, placed at
   the top so it does not cover their bottom controls.
 - **`map/`**: Google Maps Compose components — `TrailGoogleMap`,
-  `RoutePolyline`, `CurrentLocationMarker`, `StartFinishMarker`. These wrap
+  `RoutePolyline`, `RoutePolylines` (one line per segment of a recorded path), `CurrentLocationMarker`, `StartFinishMarker`. These wrap
   `com.google.maps.android.compose`, which has no iOS equivalent (iOS map
   UI is implemented natively in Swift, in the relevant `iosApp/Packages/*`
   package).

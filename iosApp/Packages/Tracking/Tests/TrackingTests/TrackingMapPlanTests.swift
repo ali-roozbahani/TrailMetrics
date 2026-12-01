@@ -13,41 +13,47 @@ final class TrackingMapPlanTests: XCTestCase {
 
     private let points = TrackingFixtures.movingPath
 
-    // MARK: - Points to draw
+    // MARK: - Recorded lines
 
-    func test_recordedPathToDraw_withNoPoint_drawsNothing() {
-        XCTAssertEqual(recordedPathToDraw([]), [])
+    func test_recordedLines_withNoPoint_drawNothing() {
+        XCTAssertEqual(TrackingFixtures.metrics(path: []).pathSegmentsToDraw, [])
     }
 
-    func test_recordedPathToDraw_withOnePoint_drawsNothing() {
-        XCTAssertEqual(recordedPathToDraw([points[0]]), [])
+    func test_recordedLines_withOnePoint_drawNothing() {
+        XCTAssertEqual(TrackingFixtures.metrics(path: [points[0]]).pathSegmentsToDraw, [])
     }
 
-    func test_recordedPathToDraw_withTwoPoints_drawsThem() {
-        XCTAssertEqual(recordedPathToDraw(Array(points.prefix(2))), Array(points.prefix(2)))
+    func test_recordedLines_withOneSegment_areOneLineOfAllItsPoints() {
+        XCTAssertEqual(TrackingFixtures.metrics(path: points).pathSegmentsToDraw, [points])
     }
 
-    func test_recordedPathToDraw_withManyPoints_drawsAllOfThem() {
-        XCTAssertEqual(recordedPathToDraw(points), points)
+    func test_recordedLines_withTwoSegments_areTwoLinesAndNothingBetweenThem() {
+        let afterResume = [Coordinates(latitude: 52.38, longitude: 4.9), Coordinates(latitude: 52.381, longitude: 4.9)]
+        let metrics = TrackingFixtures.metrics(path: points + afterResume, segmentStarts: [Int32(points.count)])
+
+        XCTAssertEqual(metrics.pathSegmentsToDraw, [points, afterResume])
+    }
+
+    func test_recordedLines_withAOnePointSegment_drawOnlyTheOthers() {
+        let afterResume = Coordinates(latitude: 52.38, longitude: 4.9)
+        let metrics = TrackingFixtures.metrics(path: points + [afterResume], segmentStarts: [Int32(points.count)])
+
+        XCTAssertEqual(metrics.pathSegmentsToDraw, [points])
     }
 
     // MARK: - Traveled segment
 
-    func test_traveledSegmentToDraw_withNoRecordedPoint_drawsTheSegment() {
-        XCTAssertEqual(traveledSegmentToDraw(points, recordedPath: []), points)
+    func test_traveledSegmentToDraw_withNoRecordedLine_drawsTheSegment() {
+        XCTAssertEqual(traveledSegmentToDraw(points, recordedLines: []), points)
     }
 
-    func test_traveledSegmentToDraw_withOneRecordedPoint_drawsTheSegment() {
-        XCTAssertEqual(traveledSegmentToDraw(points, recordedPath: [points[0]]), points)
-    }
-
-    func test_traveledSegmentToDraw_withTwoRecordedPoints_drawsNothing() {
-        XCTAssertEqual(traveledSegmentToDraw(points, recordedPath: Array(points.prefix(2))), [])
+    func test_traveledSegmentToDraw_withARecordedLine_drawsNothing() {
+        XCTAssertEqual(traveledSegmentToDraw(points, recordedLines: [Array(points.prefix(2))]), [])
     }
 
     func test_traveledSegmentToDraw_withoutASegment_drawsNothing() {
-        XCTAssertEqual(traveledSegmentToDraw([], recordedPath: []), [])
-        XCTAssertEqual(traveledSegmentToDraw([], recordedPath: points), [])
+        XCTAssertEqual(traveledSegmentToDraw([], recordedLines: []), [])
+        XCTAssertEqual(traveledSegmentToDraw([], recordedLines: [points]), [])
     }
 
     // MARK: - Camera

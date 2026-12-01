@@ -85,6 +85,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
+import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -364,10 +365,8 @@ fun TrackingScreen(
                     RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
                 }
 
-                // Last, so the recorded line is on top of the planned route.
-                if (state.recordedPathToDraw.isNotEmpty()) {
-                    RoutePolyline(points = state.recordedPathToDraw, color = MaterialTheme.colorScheme.primary)
-                }
+                // Last, so the recorded lines are on top of the planned route.
+                RoutePolylines(segments = state.recordedSegmentsToDraw, color = MaterialTheme.colorScheme.primary)
 
                 CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)
 
