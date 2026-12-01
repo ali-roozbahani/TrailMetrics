@@ -43,7 +43,8 @@ class SaveActivityUseCase(
             calories = calories,
             plannedRoutePoints = plannedRoutePoints,
             actualPath = metrics.path,
-            snapshotFilePath = snapshotFilePath
+            snapshotFilePath = snapshotFilePath,
+            actualPathSegmentStarts = metrics.pathSegmentStarts
         )
 
         return activityHistoryRepository.saveActivity(record)

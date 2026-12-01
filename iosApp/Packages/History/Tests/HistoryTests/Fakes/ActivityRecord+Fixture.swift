@@ -19,7 +19,8 @@ extension ActivityRecord {
             calories: KotlinDouble(value: 18),
             plannedRoutePoints: [],
             actualPath: [],
-            snapshotFilePath: snapshotFilePath
+            snapshotFilePath: snapshotFilePath,
+            actualPathSegmentStarts: []
         )
     }
 }

@@ -81,20 +81,28 @@ class UpdateTrackingStateUseCase {
     ): TrackingState {
         return when (currentState) {
             is TrackingState.Tracking -> {
-                // The first fix after a Resume does not count the jump made while paused.
-                val deltaDistance = if (currentState.metrics.awaitingFirstFixAfterResume) {
-                    0.0
+                val metrics = currentState.metrics
+                val lastPoint = metrics.path.lastOrNull()
+                // The first fix after a Resume does not count the jump made while paused, and it begins a new
+                // segment, so nothing is drawn across the pause. A path with no point yet gets no start: its
+                // first point begins the first segment.
+                val isResumeFix = metrics.awaitingFirstFixAfterResume
+                val deltaDistance =
+                    if (isResumeFix || lastPoint == null) 0.0 else lastPoint.distanceTo(newEvent.coordinates)
+                val segmentStarts = if (isResumeFix && lastPoint != null) {
+                    metrics.pathSegmentStarts + metrics.path.size
                 } else {
-                    currentState.metrics.path.last().distanceTo(newEvent.coordinates)
+                    metrics.pathSegmentStarts
                 }
-                val newMetrics = currentState.metrics.copy(
-                    elapsedMillis = currentState.metrics.elapsedMillis +
-                        currentState.metrics.millisSinceLastUpdate(newEvent.elapsedRealtimeMillis),
+                val newMetrics = metrics.copy(
+                    elapsedMillis = metrics.elapsedMillis +
+                        metrics.millisSinceLastUpdate(newEvent.elapsedRealtimeMillis),
                     lastUpdateElapsedRealtimeMillis = newEvent.elapsedRealtimeMillis,
-                    distanceMeters = currentState.metrics.distanceMeters + deltaDistance,
-                    path = currentState.metrics.path + newEvent.coordinates,
+                    distanceMeters = metrics.distanceMeters + deltaDistance,
+                    path = metrics.path + newEvent.coordinates,
                     currentSpeedMetersPerSecond = newEvent.speedMetersPerSecond,
-                    awaitingFirstFixAfterResume = false
+                    awaitingFirstFixAfterResume = false,
+                    pathSegmentStarts = segmentStarts
                 )
 
                 TrackingState.Tracking(newMetrics)

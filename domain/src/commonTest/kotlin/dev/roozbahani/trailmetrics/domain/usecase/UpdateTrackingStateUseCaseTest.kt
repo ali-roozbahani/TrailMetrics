@@ -16,6 +16,9 @@ class UpdateTrackingStateUseCaseTest {
     private val useCase = UpdateTrackingStateUseCase()
     private val point1 = Coordinates(51.33636378506572, 12.388521734194189)
     private val point2 = Coordinates(51.3279709867728, 12.394637438461285)
+    private val point3 = Coordinates(51.329, 12.395)
+    private val point4 = Coordinates(51.330, 12.396)
+    private val point5 = Coordinates(51.331, 12.397)
 
     @Test
     fun `start from Idle transitions to Tracking with fresh metrics`() {
@@ -153,6 +156,8 @@ class UpdateTrackingStateUseCaseTest {
         assertIs<TrackingState.Tracking>(afterFix)
         assertEquals(100.0, afterFix.metrics.distanceMeters)
         assertEquals(listOf(point1, point2), afterFix.metrics.path)
+        assertEquals(listOf(1), afterFix.metrics.pathSegmentStarts)
+        assertEquals(listOf(listOf(point1), listOf(point2)), afterFix.metrics.pathSegments)
         assertEquals(10L + 10L, afterFix.metrics.elapsedMillis)
         assertEquals(30L, afterFix.metrics.lastUpdateElapsedRealtimeMillis)
         assertEquals(2f, afterFix.metrics.currentSpeedMetersPerSecond)
@@ -183,6 +188,119 @@ class UpdateTrackingStateUseCaseTest {
 
         assertIs<TrackingState.Tracking>(state)
         assertEquals(100.0, state.metrics.distanceMeters)
+    }
+
+    @Test
+    fun `pause and resume with no fix between them create no segment`() {
+        var state: TrackingState = TrackingState.Tracking(sampleMetrics(path = listOf(point1, point2)))
+        state = useCase(state, TrackingEvent.Pause(15))
+        state = useCase(state, TrackingEvent.Resume(20))
+        state = useCase(state, TrackingEvent.Pause(25))
+        state = useCase(state, TrackingEvent.Resume(30))
+        assertEquals(emptyList(), assertIs<TrackingState.Tracking>(state).metrics.pathSegmentStarts)
+
+        state = useCase(state, TrackingEvent.LocationReceived(point3, 40, null))
+
+        val metrics = assertIs<TrackingState.Tracking>(state).metrics
+        assertEquals(listOf(2), metrics.pathSegmentStarts)
+        assertEquals(listOf(listOf(point1, point2), listOf(point3)), metrics.pathSegments)
+    }
+
+    @Test
+    fun `three pauses with fixes give four segments`() {
+        var state: TrackingState = TrackingState.Tracking(sampleMetrics(path = listOf(point1)))
+        state = useCase(state, TrackingEvent.LocationReceived(point2, 20, null))
+        listOf(point3, point4, point5).forEachIndexed { index, point ->
+            val at = 100L * (index + 1)
+            state = useCase(state, TrackingEvent.Pause(at))
+            state = useCase(state, TrackingEvent.Resume(at + 10))
+            state = useCase(state, TrackingEvent.LocationReceived(point, at + 20, null))
+        }
+
+        val metrics = assertIs<TrackingState.Tracking>(state).metrics
+        assertEquals(listOf(2, 3, 4), metrics.pathSegmentStarts)
+        assertEquals(
+            listOf(listOf(point1, point2), listOf(point3), listOf(point4), listOf(point5)),
+            metrics.pathSegments
+        )
+    }
+
+    @Test
+    fun `a second pause while paused changes nothing`() {
+        val tracking = TrackingState.Tracking(sampleMetrics(path = listOf(point1, point2)))
+        val paused = useCase(tracking, TrackingEvent.Pause(15))
+
+        assertSame(paused, useCase(paused, TrackingEvent.Pause(20)))
+    }
+
+    @Test
+    fun `a pause after the first fix keeps the start and the fix in the first segment`() {
+        var state = useCase(TrackingState.Idle, TrackingEvent.Start(point1, 0))
+        state = useCase(state, TrackingEvent.LocationReceived(point2, 10, null))
+        state = useCase(state, TrackingEvent.Pause(15))
+        state = useCase(state, TrackingEvent.Resume(20))
+        state = useCase(state, TrackingEvent.LocationReceived(point3, 30, null))
+        state = useCase(state, TrackingEvent.LocationReceived(point4, 40, null))
+
+        val metrics = assertIs<TrackingState.Tracking>(state).metrics
+        assertEquals(listOf(listOf(point1, point2), listOf(point3, point4)), metrics.pathSegments)
+        assertEquals(listOf(listOf(point1, point2), listOf(point3, point4)), metrics.pathSegmentsToDraw)
+    }
+
+    @Test
+    fun `a pause before the first fix leaves a one-point first segment`() {
+        var state = useCase(TrackingState.Idle, TrackingEvent.Start(point1, 0))
+        state = useCase(state, TrackingEvent.Pause(5))
+        state = useCase(state, TrackingEvent.Resume(10))
+        state = useCase(state, TrackingEvent.LocationReceived(point2, 20, null))
+        state = useCase(state, TrackingEvent.LocationReceived(point3, 30, null))
+
+        val metrics = assertIs<TrackingState.Tracking>(state).metrics
+        assertEquals(listOf(listOf(point1), listOf(point2, point3)), metrics.pathSegments)
+        assertEquals(listOf(listOf(point2, point3)), metrics.pathSegmentsToDraw)
+    }
+
+    @Test
+    fun `the first fix after a resume on an empty path starts the path without a segment start`() {
+        val resumed = useCase(TrackingState.Paused(sampleMetrics(path = emptyList())), TrackingEvent.Resume(20))
+
+        val afterFix =
+            assertIs<TrackingState.Tracking>(useCase(resumed, TrackingEvent.LocationReceived(point1, 30, null)))
+
+        assertEquals(listOf(point1), afterFix.metrics.path)
+        assertEquals(emptyList(), afterFix.metrics.pathSegmentStarts)
+        assertEquals(100.0, afterFix.metrics.distanceMeters)
+    }
+
+    @Test
+    fun `a fix on an empty path while tracking adds no distance and does not throw`() {
+        val tracking = TrackingState.Tracking(sampleMetrics(path = emptyList()))
+
+        val afterFix =
+            assertIs<TrackingState.Tracking>(useCase(tracking, TrackingEvent.LocationReceived(point1, 30, null)))
+
+        assertEquals(listOf(point1), afterFix.metrics.path)
+        assertEquals(100.0, afterFix.metrics.distanceMeters)
+    }
+
+    @Test
+    fun `stop right after a resume adds no segment`() {
+        var state: TrackingState = TrackingState.Tracking(sampleMetrics(path = listOf(point1, point2)))
+        state = useCase(state, TrackingEvent.Pause(15))
+        state = useCase(state, TrackingEvent.Resume(20))
+        state = useCase(state, TrackingEvent.Stop(25))
+
+        val metrics = assertIs<TrackingState.Finished>(state).metrics
+        assertEquals(emptyList(), metrics.pathSegmentStarts)
+        assertEquals(listOf(listOf(point1, point2)), metrics.pathSegments)
+    }
+
+    @Test
+    fun `a location after stop changes neither the path nor its segments`() {
+        val finished =
+            TrackingState.Finished(sampleMetrics(path = listOf(point1, point2)).copy(pathSegmentStarts = listOf(1)))
+
+        assertSame(finished, useCase(finished, TrackingEvent.LocationReceived(point3, 40, null)))
     }
 
     @Test

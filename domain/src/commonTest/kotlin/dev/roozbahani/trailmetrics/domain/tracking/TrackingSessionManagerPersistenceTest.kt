@@ -491,6 +491,28 @@ class TrackingSessionManagerPersistenceTest {
         }
 
     @Test
+    fun `a restored session's resume starts a new segment at its first fix`() = runTest(testScheduler) {
+        val point3 = Coordinates(51.328, 12.395)
+        locationRepository.setUpdatesFlow(updates)
+        manager.start(point1, ActivityType.Running)
+        testScheduler.runCurrent()
+        emitFix(point2)
+        val restoredManager = newManager(
+            FakeLocationRepository().also { it.setUpdatesFlow(updates) },
+            FakeTrackingServiceLauncher()
+        )
+        restoredManager.restore()
+
+        restoredManager.resume()
+        testScheduler.runCurrent()
+        emitFix(point3)
+
+        val tracking = assertIs<TrackingState.Tracking>(restoredManager.currentState.value)
+        assertEquals(listOf(point1, point2, point3), tracking.metrics.path)
+        assertEquals(listOf(listOf(point1, point2), listOf(point3)), tracking.metrics.pathSegments)
+    }
+
+    @Test
     fun `discard stops a Tracking session and clears the store and returns to Idle`() = runTest(testScheduler) {
         manager.start(point1, ActivityType.Running)
         testScheduler.runCurrent()
