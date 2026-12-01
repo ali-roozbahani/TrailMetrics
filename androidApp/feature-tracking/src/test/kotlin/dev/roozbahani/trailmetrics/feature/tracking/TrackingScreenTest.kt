@@ -22,7 +22,7 @@ import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Compan
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.NEXT
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.START
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.WALKED_ROUTE
-import dev.roozbahani.trailmetrics.feature.tracking.fakes.FakeGoogleMap
+import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before

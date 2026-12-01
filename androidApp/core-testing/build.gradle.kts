@@ -25,4 +25,8 @@ android {
 dependencies {
     implementation(project(":domain"))
     implementation(libs.kotlinx.coroutines.core)
+
+    // FakeGoogleMap and ShadowMapView: a real GoogleMap over fake delegates, behind a Robolectric shadow of MapView.
+    implementation(libs.play.services.maps)
+    implementation(libs.robolectric)
 }

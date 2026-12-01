@@ -210,7 +210,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 13 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 10 (the current name of the first two jobs' merged job)
+- Count: 14 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 11 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -264,6 +264,12 @@ run, and the jobs it hit are counted below.
     multiple attempts"; `iOS — all stages` failed with "ios-build result is abandoned". Android and tooling passed; #450 deleted
     three unused Swift color constants, and the local gate's iOS build, package tests and UI tests passed on the same SHA. The
     second failure of the SHA stopped the run for the owner (`tm-agent-loop`, section 6), and the third kept it stopped
+  - 2026-12-01, run 46667099497 (push to `main`, merge of #465), job `iOS build — lint, app build, package tests`, re-run: no.
+    The job waited 15 minutes (14:25:03Z to 14:40:03Z) and was cancelled with no step run and no runner; the check-run
+    annotation says "The job was not acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages`
+    failed with "ios-build result is abandoned". Android and tooling passed. The full UI run on `main` at the same commit
+    3da24d49 was green (Android pass, iOS pass, 14:47:26Z), so the agent acknowledged the run itself
+    (`scripts/main-ci-status.sh --ack 46667099497`, `tm-pr-workflow`, "Before starting").
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
