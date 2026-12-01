@@ -293,12 +293,12 @@ jobs:
             ~/Library/Caches/org.swift.swiftpm/artifacts
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('iosApp/**/Package.resolved') }}
 
-      # Step limits of the steps that can hang (xcodebuild, Gradle, the simulator): sized from the measured normal times on this
-      # runner, about 3 times the slowest, so a stall fails the step by itself with GitHub's message naming it ("The action
-      # 'Run iOS package tests' has timed out after 20 minutes") instead of waiting for a human or the job's 30 minutes. Normal
-      # times (runs of 2026-11-19 to 2026-11-21): Build KMP Shared Framework 84 to 272 s; Run iOS simulator tests 52 to 53 s;
-      # Build iOS app 33 to 90 s; Build test-only framework variant 58 to 70 s; Run iOS package tests 130 to 629 s (a package
-      # 116 to 287 s).
+      # Step limits of the steps that can hang (xcodebuild, Gradle, the simulator): sized from the measured times on this runner
+      # (about 3 times the slowest of the runs of 2026-11-19 to 2026-11-21), so a stall fails the step by itself with GitHub's
+      # message naming it ("The action 'Run iOS package tests' has timed out after 20 minutes") instead of waiting for a human
+      # or the job's 30 minutes. The measured times are in docs/performance/ios-ci-job-duration.md. Against its maxima (26 runs of
+      # 2026-11-29 to 2026-12-01) the limits still hold: Run iOS package tests 813 s against 20 min, a package 358 s against
+      # 600 s, the job 1369 s against 30 min.
       - name: Build KMP Shared Framework
         timeout-minutes: 15
         run: scripts/build-kmp-framework.sh
