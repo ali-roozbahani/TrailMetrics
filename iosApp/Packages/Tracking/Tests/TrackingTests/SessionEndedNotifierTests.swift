@@ -130,6 +130,8 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         await waitUntil { !rig.backgroundTasks.ended.isEmpty }
         XCTAssertTrue(rig.center.posted.isEmpty)
         XCTAssertEqual(rig.backgroundTasks.begun, rig.backgroundTasks.ended, "The task ends on this path too")
+        // The view model reads the Finished state on its own task, which may come after the notifier's post ended.
+        await waitUntil { viewModel.canFinish }
         XCTAssertTrue(viewModel.canFinish, "The Finish card is still there")
         XCTAssertEqual(rig.notifier.lastPostOutcome, .notAuthorized)
     }
