@@ -111,6 +111,46 @@ abstract class TrackingSessionStoreImplTest {
     }
 
     @Test
+    fun `segment starts come back with the session`() = runTest {
+        val state = TrackingState.Paused(metrics(a, b, c, d).copy(pathSegmentStarts = listOf(2, 3)))
+
+        save(state)
+
+        assertEquals(state, loadState())
+        val loaded = loadState() as TrackingState.Paused
+        assertEquals(listOf(listOf(a, b), listOf(c), listOf(d)), loaded.metrics.pathSegments)
+    }
+
+    @Test
+    fun `a session saved without starts loads as one segment`() = runTest {
+        save(TrackingState.Paused(metrics(a, b, c)))
+
+        val loaded = loadState() as TrackingState.Paused
+        assertEquals(emptyList(), loaded.metrics.pathSegmentStarts)
+        assertEquals(listOf(listOf(a, b, c)), loaded.metrics.pathSegments)
+    }
+
+    @Test
+    fun `a new segment appends its point and its start and keeps the stored points`() = runTest {
+        save(TrackingState.Paused(metrics(a, b)))
+        val rowIdsBefore = pointRowIds()
+
+        save(TrackingState.Tracking(metrics(a, b, c).copy(pathSegmentStarts = listOf(2))))
+
+        assertEquals(rowIdsBefore, pointRowIds().take(2), "the stored points were rewritten")
+        assertEquals(listOf(2), (loadState() as TrackingState.Tracking).metrics.pathSegmentStarts)
+    }
+
+    @Test
+    fun `a new session replaces the stored starts`() = runTest {
+        save(TrackingState.Paused(metrics(a, b, c).copy(pathSegmentStarts = listOf(2))))
+
+        save(TrackingState.Tracking(metrics(d)))
+
+        assertEquals(TrackingState.Tracking(metrics(d)), loadState())
+    }
+
+    @Test
     fun `saving the same path again changes no points`() = runTest {
         save(TrackingState.Tracking(metrics(a, b)))
         val rowIdsBefore = pointRowIds()

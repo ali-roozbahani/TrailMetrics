@@ -47,7 +47,22 @@ internal val MIGRATION_4_5: Migration = Migration(4, 5) { connection ->
 }
 
 /**
+ * Adds where each segment of a recorded path begins, to the saved activities and to the in-progress session. Every
+ * stored row gets `[]` (no start after the first: one segment, which is what it is); no row is rewritten.
+ */
+internal val MIGRATION_5_6: Migration = Migration(5, 6) { connection ->
+    connection.execSQL("ALTER TABLE `tbl_activities` ADD COLUMN `actualPathSegmentStarts` TEXT NOT NULL DEFAULT '[]'")
+    connection.execSQL("ALTER TABLE `tbl_tracking_session` ADD COLUMN `pathSegmentStarts` TEXT NOT NULL DEFAULT '[]'")
+}
+
+/**
  * Every migration of [TrailMetricsDatabase], oldest first. `getRoomDatabase` adds them to the
  * builder, and the migration harness in commonTest opens old databases through the same list.
  */
-internal val appMigrations: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+internal val appMigrations: List<Migration> = listOf(
+    MIGRATION_1_2,
+    MIGRATION_2_3,
+    MIGRATION_3_4,
+    MIGRATION_4_5,
+    MIGRATION_5_6,
+)

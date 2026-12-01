@@ -7,7 +7,7 @@ import androidx.sqlite.execSQL
  * The `version` of `@Database` in [TrailMetricsDatabase]. A version bump changes it here too, in
  * the same change that adds `N.json`, `MIGRATION_M_N` and its harness case.
  */
-internal const val CURRENT_DATABASE_VERSION = 5
+internal const val CURRENT_DATABASE_VERSION = 6
 
 /**
  * A database at an old version, written with plain SQL outside Room, the way Room itself wrote a
@@ -179,6 +179,57 @@ internal val databaseVersion4 = FrozenDatabaseVersion(
     ),
 )
 
+internal val databaseVersion5 = FrozenDatabaseVersion(
+    version = 5,
+    identityHash = "ba48085eea37bf62e635bbe70eb6ff1a",
+    schemaStatements = listOf(
+        "CREATE TABLE IF NOT EXISTS `tbl_activities` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "`activityType` TEXT NOT NULL, `startedAtEpochMillis` INTEGER NOT NULL, " +
+            "`endedAtEpochMillis` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, " +
+            "`durationMillis` INTEGER NOT NULL, `averageSpeedMetersPerSecond` REAL, `calories` REAL, " +
+            "`plannedRoutePoints` TEXT NOT NULL, `actualPath` TEXT NOT NULL, `snapshotFilePath` TEXT)",
+        "CREATE TABLE IF NOT EXISTS `tbl_tracking_session` (`id` INTEGER NOT NULL, " +
+            "`stateKind` TEXT NOT NULL, `elapsedMillis` INTEGER NOT NULL, " +
+            "`lastUpdateElapsedRealtimeMillis` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, " +
+            "`currentSpeedMetersPerSecond` REAL, `savedAtEpochMillis` INTEGER NOT NULL, `activityType` TEXT, " +
+            "`startedAtEpochMillis` INTEGER, PRIMARY KEY(`id`))",
+        "CREATE TABLE IF NOT EXISTS `tbl_tracking_session_points` (`sessionId` INTEGER NOT NULL, " +
+            "`sequence` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, " +
+            "PRIMARY KEY(`sessionId`, `sequence`))",
+        "CREATE TABLE IF NOT EXISTS `tbl_tracking_session_plan_points` (`sessionId` INTEGER NOT NULL, " +
+            "`sequence` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, " +
+            "PRIMARY KEY(`sessionId`, `sequence`), FOREIGN KEY(`sessionId`) " +
+            "REFERENCES `tbl_tracking_session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE TABLE IF NOT EXISTS `tbl_route_draft` (`id` INTEGER NOT NULL, `startLatitude` REAL, " +
+            "`startLongitude` REAL, `waypoints` TEXT NOT NULL, `generatedRoutePoints` TEXT, " +
+            "`generatedRouteDistanceMeters` REAL, `activityType` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+        "INSERT OR REPLACE INTO room_master_table (id,identity_hash) " +
+            "VALUES(42, 'ba48085eea37bf62e635bbe70eb6ff1a')",
+    ),
+    rowStatements = listOf(
+        // A saved activity with every optional column set and a three-point path (one segment at version 6).
+        "INSERT INTO tbl_activities VALUES (6, 'Running', 1701100000000, 1701101800000, 5120.75, " +
+            "1800000, 2.5, 380.25, '[{\"latitude\":45.4642,\"longitude\":9.19}]', " +
+            "'[{\"latitude\":45.4642,\"longitude\":9.19},{\"latitude\":45.465,\"longitude\":9.191}," +
+            "{\"latitude\":45.466,\"longitude\":9.192}]', " +
+            "'/snapshots/activity-6.png')",
+        // A saved activity with no optional column and an empty path (no segment at version 6).
+        "INSERT INTO tbl_activities VALUES (8, 'Cycling', 1701200000000, 1701200600000, 0.0, " +
+            "600000, NULL, NULL, '[]', '[]', NULL)",
+        // The in-progress session: paused, a speed, a type and a start time, a three-point path and a plan.
+        "INSERT INTO tbl_tracking_session VALUES (1, 'Paused', 900000, 12800000, 812.5, 2.25, " +
+            "1701300000000, 'Walking', 1701299100000)",
+        "INSERT INTO tbl_tracking_session_points VALUES (1, 0, 59.3293, 18.0686)",
+        "INSERT INTO tbl_tracking_session_points VALUES (1, 1, 59.3299, 18.069)",
+        "INSERT INTO tbl_tracking_session_points VALUES (1, 2, 59.3305, 18.0695)",
+        "INSERT INTO tbl_tracking_session_plan_points VALUES (1, 0, 59.3293, 18.0686)",
+        "INSERT INTO tbl_tracking_session_plan_points VALUES (1, 1, 59.34, 18.07)",
+        // The route being planned: a start point, no waypoint and no generated route.
+        "INSERT INTO tbl_route_draft VALUES (1, 59.3293, 18.0686, '[]', NULL, NULL, 'Walking')",
+    ),
+)
+
 /** Every frozen fixture, oldest first; the host test checks each one against its schema file. */
 internal val frozenDatabaseVersions: List<FrozenDatabaseVersion> =
-    listOf(databaseVersion1, databaseVersion2, databaseVersion3, databaseVersion4)
+    listOf(databaseVersion1, databaseVersion2, databaseVersion3, databaseVersion4, databaseVersion5)
