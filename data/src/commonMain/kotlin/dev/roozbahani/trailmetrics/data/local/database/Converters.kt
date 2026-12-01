@@ -13,6 +13,12 @@ internal class Converters {
     fun toCoordinatesList(json: String): List<Coordinates> = Json.decodeFromString(json)
 
     @ColumnTypeConverter
+    fun fromIntList(values: List<Int>): String = Json.encodeToString(values)
+
+    @ColumnTypeConverter
+    fun toIntList(json: String): List<Int> = Json.decodeFromString(json)
+
+    @ColumnTypeConverter
     fun fromActivityType(activityType: ActivityType): String = activityType.name
 
     @ColumnTypeConverter

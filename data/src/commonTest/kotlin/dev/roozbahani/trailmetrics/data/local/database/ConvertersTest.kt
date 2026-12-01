@@ -59,4 +59,25 @@ class ConvertersTest {
             assertEquals(points, converters.toCoordinatesList(stored))
         }
     }
+
+    // Stored rows hold segment starts as this JSON text (`actualPathSegmentStarts`, `pathSegmentStarts`); the same
+    // rule as the coordinate lists: these literals change only together with a migration.
+    private val storedIntLists = mapOf(
+        listOf(2, 17, 340) to "[2,17,340]",
+        emptyList<Int>() to "[]",
+    )
+
+    @Test
+    fun `fromIntList writes the pinned stored form`() {
+        storedIntLists.forEach { (values, stored) ->
+            assertEquals(stored, converters.fromIntList(values))
+        }
+    }
+
+    @Test
+    fun `toIntList reads the pinned stored form`() {
+        storedIntLists.forEach { (values, stored) ->
+            assertEquals(values, converters.toIntList(stored))
+        }
+    }
 }

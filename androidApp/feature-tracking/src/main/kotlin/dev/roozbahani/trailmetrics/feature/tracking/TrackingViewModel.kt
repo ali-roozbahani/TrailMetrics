@@ -341,17 +341,20 @@ data class TrackingScreenState(
     val shownSpeed: ShownSpeed?
         get() = trackingState.shownSpeed()
 
-    /** The recorded path the map draws: a line needs two points, so fewer draws nothing. */
-    val recordedPathToDraw: List<Coordinates>
-        get() = currentPath.takeIf { it.size >= MIN_POINTS_FOR_LINE }.orEmpty()
+    /**
+     * The lines of the recorded path the map draws, one per segment: nothing between two segments, so a Pause leaves
+     * a gap; a segment of fewer than two points draws nothing (`domain`'s `pathSegmentsToDraw`).
+     */
+    val recordedSegmentsToDraw: List<List<Coordinates>>
+        get() = trackingState.sessionMetrics()?.pathSegmentsToDraw.orEmpty()
 
     /**
-     * The traveled segment of the planned route the map draws: only while the recorded path is not drawn
-     * (fewer than two points). Once it is, the recorded line alone shows the way travelled, and the planned
-     * route stays gray under it; drawing both gave a doubled ring, as the two lines differ a little.
+     * The traveled segment of the planned route the map draws: only while no recorded line is drawn. Once one is,
+     * the recorded lines alone show the way travelled, and the planned route stays gray under them; drawing both gave
+     * a doubled ring, as the two lines differ a little.
      */
     val traveledSegmentToDraw: List<Coordinates>
-        get() = if (recordedPathToDraw.isNotEmpty()) emptyList() else routeProgress?.traveledSegment.orEmpty()
+        get() = if (recordedSegmentsToDraw.isNotEmpty()) emptyList() else routeProgress?.traveledSegment.orEmpty()
 
     /** The controls the user may use now: the rules are `domain`'s, this only asks (`availableControls`). */
     private val controls: TrackingControls

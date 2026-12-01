@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.data.local.entity
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -17,5 +18,10 @@ data class ActivityEntity(
     val calories: Double?,
     val plannedRoutePoints: List<Coordinates>,
     val actualPath: List<Coordinates>,
-    val snapshotFilePath: String?
+    val snapshotFilePath: String?,
+    /**
+     * Where each segment of [actualPath] after the first begins (`ActivityRecord.actualPathSegmentStarts`), as a JSON
+     * list of indexes. An activity saved before version 6 has `[]`: one segment.
+     */
+    @ColumnInfo(defaultValue = "'[]'") val actualPathSegmentStarts: List<Int> = emptyList()
 )

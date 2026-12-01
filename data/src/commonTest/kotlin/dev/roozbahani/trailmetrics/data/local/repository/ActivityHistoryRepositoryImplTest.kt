@@ -72,6 +72,18 @@ abstract class ActivityHistoryRepositoryImplTest {
     }
 
     @Test
+    fun `an activity's segment starts come back`() = runTest {
+        val record =
+            defaultActivity.copy(actualPath = listOf(point1, point2, point1), actualPathSegmentStarts = listOf(2))
+
+        val id = repository.saveActivity(record)
+
+        val stored = checkNotNull(repository.getActivity(id))
+        assertEquals(listOf(2), stored.actualPathSegmentStarts)
+        assertEquals(listOf(listOf(point1, point2), listOf(point1)), stored.actualPathSegments)
+    }
+
+    @Test
     fun `saveActivity then observeActivities returns the saved activity`() = runTest {
         var newRecord = defaultActivity
         val generatedId = repository.saveActivity(newRecord)
