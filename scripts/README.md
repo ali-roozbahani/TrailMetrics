@@ -55,7 +55,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/local-review-prepare.sh`: fills the review input directory and writes the reviewer's whole message to a file in it.
 - `scripts/local-review-record-verdict.sh`: writes `.review-verdict` from the reviewer's recorded report after checking its format.
 - `scripts/skill-changes-digest.sh`: what changed in the skills and `CLAUDE.md` files on `main` since a date.
-- `scripts/check-pr-description.sh`: checks a description draft against the rules CI's reviewer reads it by (headings, `Board:`, an ending on every follow-up bullet; `--final`: no placeholder, the attribution line); the local review preparation runs it.
+- `scripts/check-pr-description.sh`: checks a description draft against the rules CI's reviewer reads it by (headings, `Board:`, an ending on every follow-up bullet; `--final`: no placeholder, the gate's line `GATE_EXIT 0 HEAD <sha>` in Tier 1, with `--head` for that SHA, the attribution line); the local review preparation runs it.
 - `scripts/post-pr-comment.sh`: posts a PR comment (the Merge check) with `gh pr comment`, verifies it exists through the REST API, falls back to REST, and fails when neither left it.
 - `scripts/set-pr-body.sh`: sets a PR's description from a file through the REST API.
 - `scripts/review-input-check.sh`: a mechanical copy of the reviewer's input checks; its self-test runs them on a clone, a worktree and the tree CI builds.
@@ -82,6 +82,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/queue/update-branch.sh`: asks GitHub to update a PR branch that fell behind and checks the update is merge-only.
 - `scripts/queue/merge-only-check.sh`: proves a merge commit only moved its branch's base.
 - `scripts/queue/local-verdict-for-head.sh`: the local review that holds for a PR head over merge-only updates.
+- `scripts/queue/gate-evidence.sh`: whether the local gate passed on a PR's current head (merge condition 7): the head is in `.gate-passed-heads` and Tier 1 quotes `GATE_EXIT 0 HEAD <sha>`.
 
 ## Subagents (the orchestrator's tools, `tm-agent-loop`, "Subagents")
 
