@@ -54,7 +54,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,6 +85,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
+import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -365,13 +365,8 @@ fun TrackingScreen(
                     RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
                 }
 
-                // Last, so the recorded lines are on top of the planned route. One line per segment, keyed by its
-                // index, so a new fix rebuilds only the last segment's line and a Resume only adds one.
-                state.recordedSegmentsToDraw.forEachIndexed { index, segment ->
-                    key(index) {
-                        RoutePolyline(points = segment, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
+                // Last, so the recorded lines are on top of the planned route.
+                RoutePolylines(segments = state.recordedSegmentsToDraw, color = MaterialTheme.colorScheme.primary)
 
                 CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)
 
