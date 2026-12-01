@@ -89,6 +89,31 @@ class SaveActivityUseCaseTest {
     }
 
     @Test
+    fun `the saved record keeps the path and its segment starts`() = runTest {
+        val metrics = TrackingMetrics(
+            elapsedMillis = 60_000L,
+            lastUpdateElapsedRealtimeMillis = 1_600L,
+            distanceMeters = 200.0,
+            path = listOf(point1, point2, point1, point2),
+            pathSegmentStarts = listOf(2)
+        )
+
+        useCase(
+            activityType = ActivityType.Walking,
+            plannedRoutePoints = emptyList(),
+            metrics = metrics,
+            weightKg = 70.0,
+            startedAtEpochMillis = 1_000L,
+            snapshotFilePath = null
+        )
+
+        val savedRecord = activityHistoryRepository.savedActivities.single()
+        assertEquals(metrics.path, savedRecord.actualPath)
+        assertEquals(listOf(2), savedRecord.actualPathSegmentStarts)
+        assertEquals(listOf(listOf(point1, point2), listOf(point1, point2)), savedRecord.actualPathSegments)
+    }
+
+    @Test
     fun `invoke saves null calories when average speed is unavailable`() = runTest {
         // Arrange: zero elapsed time makes averageSpeedMetersPerSecond null
         val metrics = TrackingMetrics(

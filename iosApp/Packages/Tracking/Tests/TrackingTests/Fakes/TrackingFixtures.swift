@@ -43,7 +43,8 @@ extension TrackingFixtures {
             distanceMeters: 220,
             path: path,
             currentSpeedMetersPerSecond: nil,
-            awaitingFirstFixAfterResume: false
+            awaitingFirstFixAfterResume: false,
+            pathSegmentStarts: []
         )
     }
 
