@@ -57,19 +57,10 @@ final class SessionEndedNotificationUITests: XCTestCase {
         relaunched.terminate()
     }
 
-    /// The route ends right after Start, before the permission alert is answered, so the notification of a run that
-    /// was asked is not posted (the notifier posts only when allowed). A run that was asked is therefore repeated
-    /// once the answer is stored: the repeat is not asked and its notification is posted.
+    /// The location fake holds the walk until the probe's release, so the route ends only after the permission alert
+    /// is answered (when the system asks): the notifier then knows it is allowed and posts the notification. One walk.
     @MainActor
     private func launchAndWalkToTheRouteEnd() throws -> XCUIApplication {
-        let (app, wasAsked) = try launchAndStart()
-        guard wasAsked else { return app }
-        app.terminate()
-        return try launchAndStart().app
-    }
-
-    @MainActor
-    private func launchAndStart() throws -> (app: XCUIApplication, wasAsked: Bool) {
         let app = XCUIApplication.launched(scenario: "RouteEndReached")
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
@@ -82,12 +73,15 @@ final class SessionEndedNotificationUITests: XCTestCase {
         XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
         startButton.tap()
 
-        let wasAsked = Springboard().allowNotificationsIfAsked()
+        Springboard().allowNotificationsIfAsked()
+        let releaseButton = app.buttons["uitest.probe.release"]
+        XCTAssertTrue(releaseButton.waitForExistence(timeout: 10), "Probe release button not found")
+        releaseButton.tap()
         XCTAssertTrue(
             app.buttons["Finish"].waitForExistence(timeout: 10),
             "Finish not shown: the route was not completed"
         )
-        return (app, wasAsked)
+        return app
     }
 }
 
@@ -97,12 +91,9 @@ private struct Springboard {
     let app = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     /// Taps Allow when the system asks (the first run on a simulator); nothing when it was answered before.
-    /// True when it asked.
-    func allowNotificationsIfAsked() -> Bool {
+    func allowNotificationsIfAsked() {
         let allow = app.alerts.buttons["Allow"]
-        guard allow.waitForExistence(timeout: 5) else { return false }
-        allow.tap()
-        return true
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 
     /// Opens the Notification Center and taps the session-ended notification.
