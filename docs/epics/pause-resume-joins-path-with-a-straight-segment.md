@@ -2,9 +2,10 @@
 
 - **Slug:** pause-resume-joins-path-with-a-straight-segment (board record of the same name, Order 540)
 - **Status:** done. Was: approved by the owner on 2026-12-01 with Q1 to Q6 answered as recommended. Built as #461 (PR 1),
-  #462 (PR 3), then PR 4, PR 5, PR 2 and PR 6, whose descriptions say what differs from section 5: the queue pushes the
-  owner's PRs after the agent's, so PR 2 came after PRs 3 to 5, and the move of `FakeGoogleMap` with a History map
-  test left PR 4 for a PR of its own (protected build files). PR 6 deleted the board record.
+  #462 (PR 3), #463 (PR 4), #464 (PR 5), #465 (PR 2) and the PR that set this line (PR 6), whose descriptions say what
+  differs from section 5: the queue pushes the owner's PRs after the agent's, so PR 2 came after PRs 3 to 5, and the
+  move of `FakeGoogleMap` with a History map test left PR 4 for a follow-up PR of its own (protected build files).
+  PR 6 deleted the board record.
 - **Asked:** owner, 2026-12-01: write the plan for the record; product rule decided the same day (below).
 - **How it runs:** as an ordered chain of ordinary PRs against `main` through the local PR queue, not as an integration
   branch (`epic-orchestration`, "Epic or single task?": "a chain of ordinary PRs against `main`"). The owner asked for PRs that
