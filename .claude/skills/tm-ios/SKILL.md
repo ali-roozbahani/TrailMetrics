@@ -74,8 +74,8 @@ named here.
 ```swift
 @MainActor
 public class HistoryViewModel: ObservableObject {
-    @Published public var activities: [ActivityRecord] = []
-    @Published public var isLoading = true
+    @Published public private(set) var activities: [ActivityRecord] = []
+    @Published public private(set) var isLoading = true
     @Published public private(set) var errorMessage: String?
 
     private let activityHistoryRepository: ActivityHistoryRepository

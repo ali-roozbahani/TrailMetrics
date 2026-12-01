@@ -409,7 +409,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides whether the local input builder copies the base's instruction files into a scratch tree like CI does, and the skills and `scripts/review-task.sh` say what the decision is.
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
-
 ### ios-contentview-calls-koinhelper
 - Type: task
 - Area: iosApp
@@ -418,15 +417,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: `tm-ios` "Koin / KoinHelper" and "ViewModel shape": never call `KoinHelper()` anywhere except in a default argument or the composition root (no severity given; read as `important`). `ContentView.handleOpenURL` calls `KoinHelper().trackingSessionManager().currentState.value` and switches on it to decide whether to select the Route tab. `ContentView` is a View, not the composition root (`TrailMetricsApp.init`), so the read bypasses injection and no test can fake it. Count 1. Recorded, not fixed: the fix (the app-level state or a small ViewModel for the tab selection, injected with a default parameter) is a design choice for the app target.
 - Done when: `grep -n 'KoinHelper()' iosApp/TrailMetrics/ContentView.swift` returns nothing and the open-URL handling reads the session state through an injected dependency, with a test or a UI-test scenario for the tab switch.
 - Refs: `iosApp/TrailMetrics/ContentView.swift` (`handleOpenURL`); `iosApp/TrailMetrics/TrailMetricsApp.swift`; `tm-ios` ("Koin / KoinHelper").
-
-### ios-viewmodel-state-not-private-set
-- Type: task
-- Area: iosApp/Route, iosApp/History
-- Order: 480
-- Source: sweep tm-ios
-- Problem: `tm-ios` "ViewModel shape": use `public private(set)` for state the View must not write (no severity given; read as `important`). Ten `@Published public var` properties are never written by a View (`grep` finds no `viewModel.<name> =` and no `$viewModel` binding anywhere): `RouteViewModel` `startPoint`, `waypoints`, `generatedRoute`, `userProfile`, `selectedActivityType`, `isLoading`; `HistoryViewModel` `activities`, `isLoading`; `DetailsViewModel` `activity`, `isLoading`. Count 10 in 3 files. `TrackingViewModel` and the two `errorMessage` properties already use `private(set)`. The skill's own ViewModel example also shows `@Published public var activities` and `isLoading`, so the example must change with the code. Recorded, not fixed: this sweep changes no code; package tests that assign the properties would need the setter back or a different seam.
-- Done when: `grep -rn '@Published public var' iosApp/Packages/*/Sources` returns nothing, the package tests pass, and the example in `tm-ios` ("ViewModel shape") shows `public private(set)`.
-- Refs: `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`; `iosApp/Packages/History/Sources/History/HistoryViewModel.swift`, `.../DetailsViewModel.swift`; `tm-ios` ("ViewModel shape").
 
 ### pause-resume-joins-path-with-a-straight-segment
 - Type: task
