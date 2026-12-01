@@ -183,10 +183,19 @@ ui_tests_step() {
     rm -f "$log"
     return $status
 }
-# Limits for the whole step, from the measured times on the owner's Mac (2026-11-15; iOS: 9 tests, 230 s with the
-# variant framework built; Android: 3 tests, 94 s with a warm daemon), with room for a cold build.
-ANDROID_UI_LIMIT=420
-IOS_UI_LIMIT=720
+# Limits for the whole UI step of each platform: config/ui-test-limits.properties is their one source of truth
+# (scripts/main-ui-run.sh reads the same file), with the measurements they come from.
+ui_test_limit() {
+    local value
+    value="$(sed -n "s/^$1=\([0-9][0-9]*\)\$/\1/p" config/ui-test-limits.properties 2>/dev/null)"
+    if [ -z "$value" ]; then
+        echo "pre-push-check: no integer $1 in config/ui-test-limits.properties" >&2
+        exit 1
+    fi
+    printf '%s' "$value"
+}
+ANDROID_UI_LIMIT="$(ui_test_limit ANDROID_UI_LIMIT)" || exit 1
+IOS_UI_LIMIT="$(ui_test_limit IOS_UI_LIMIT)" || exit 1
 
 # >>> iOS scope: BASE_REF, CHANGED_FILES, TOUCHES_IOS_OR_SHARED (begin) >>>
 # --- Decide scope: did this branch touch iOS, shared/domain/data/core or the framework's build? ---
