@@ -30,7 +30,7 @@ have disjoint paths and run in parallel.
 ## What the code does today (read on 2026-12-01, `main` at 42a873a6)
 
 - The manager ends a session by itself in one place: `observeLocation`, `if (completion.reachedNow) stop()`
-  (`domain/.../tracking/TrackingSessionManager.kt:309`). `stop()` is also the user's Stop; `discard()` calls `stop()` and then
+  (`TrackingSessionManager.observeLocation`). `stop()` is also the user's Stop; `discard()` calls `stop()` and then
   `clearSession()`; the Live Activity's Stop calls `discardLiveOrStored()`, which never passes through `Finished`. Every non-Idle state is
   saved to the Room store, and `restore()` keeps a `Finished` session `Finished`, so a finished session survives process death.
 - The only one-shot flow of the manager, `locationIssues`, is a `MutableSharedFlow(extraBufferCapacity = 1)` with no replay: an emission
@@ -41,7 +41,7 @@ have disjoint paths and run in parallel.
   `tracking_channel` ("Tracking", `IMPORTANCE_LOW`), notification ids 1 (foreground) and 2 (the restart notice, `RestoredNotification.kt`,
   same channel). It collects only `currentState`, on `lifecycleScope`. At the route's end `stop()` stops the service and its notification
   goes away; nothing else is posted. The body's tap opens `MainActivity` with `ACTION_OPEN_TRACKING`, and `SavedSessionOfferViewModel`
-  offers the current session, `Finished` included, which shows the Finish card (`TrackingScreen.kt:417-426`). `POST_NOTIFICATIONS` is
+  offers the current session, `Finished` included, which shows the Finish card (the `canSave` branch of `TrackingScreen`). `POST_NOTIFICATIONS` is
   asked on every entry to the Tracking screen with the result ignored (a known deviation, `tm-robustness`). `minSdk` 26, `targetSdk` 37.
 - **Android text (record 190):** `TrackingNotificationText.kt` builds "Tracking...%1$s" and "Paused - %1$s" from `data`'s
   `strings.xml`, so the owner saw "Tracking...358 m". No elapsed time, no `setWhen`, no chronometer. The iOS Live Activity shows distance
