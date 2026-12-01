@@ -43,6 +43,13 @@ enum class UiTestScenario(
     FinishTwice(seedsHistory = false, heldCall = UiTestHeldCall.Save, failsDelete = false, walksRoute = true),
 
     /**
+     * Empty history, nothing held. Location updates walk the route as in [FinishTwice], so the manager ends the
+     * session by itself at the route's end (the Finish card). The app uses the real notification client for it:
+     * the scenario of the session-ended notification's UI test.
+     */
+    RouteEndReached(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = true),
+
+    /**
      * Empty history, nothing held. The session store holds a Paused session ([UiTestFixtures.pausedSession])
      * as an app killed while paused leaves it, so the app offers it at launch.
      */
@@ -195,7 +202,8 @@ enum class UiTestScenario(
         get() = when (this) {
             PausedSessionInRoomStore -> RoomStoredSession
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
-            FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RestoredPausedSession,
+            FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RouteEndReached,
+            RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan -> this
         }
