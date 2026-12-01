@@ -30,13 +30,13 @@ class TrackingNotificationTextAndroidHostTest {
     )
 
     @Test
-    fun `a tracking session shows the distance after Tracking`() {
-        assertEquals("Tracking...1.23 km", trackingNotificationText(context, TrackingState.Tracking(metrics(1234.0))))
+    fun `a tracking session shows Tracking and the distance`() {
+        assertEquals("Tracking · 1.23 km", trackingNotificationText(context, TrackingState.Tracking(metrics(1234.0))))
     }
 
     @Test
-    fun `a paused session shows the distance after Paused`() {
-        assertEquals("Paused - 850 m", trackingNotificationText(context, TrackingState.Paused(metrics(850.4))))
+    fun `a paused session shows Paused, the distance and the elapsed time`() {
+        assertEquals("Paused · 850 m · 01:00", trackingNotificationText(context, TrackingState.Paused(metrics(850.4))))
     }
 
     @Test

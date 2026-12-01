@@ -7,9 +7,9 @@
     <!-- The tracking service's notifications (TrackingService, RestoredNotification). -->
     <string name="tracking_notification_title">TrailMetrics</string>
     <!-- %1$s: the distance, e.g. "1.50 km". -->
-    <string name="tracking_notification_tracking">Tracking...%1$s</string>
-    <!-- %1$s: the distance, e.g. "850 m". -->
-    <string name="tracking_notification_paused">Paused - %1$s</string>
+    <string name="tracking_notification_tracking">Tracking · %1$s</string>
+    <!-- %1$s: the distance, e.g. "850 m"; %2$s: the elapsed time, e.g. "12:05". -->
+    <string name="tracking_notification_paused">Paused · %1$s · %2$s</string>
     <string name="tracking_notification_setting_up">Setting up...</string>
     <string name="tracking_notification_stop">Stop</string>
     <!-- The notification channel's name, shown in the system's notification settings. -->
