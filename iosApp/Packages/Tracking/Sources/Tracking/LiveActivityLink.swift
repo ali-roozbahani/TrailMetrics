@@ -25,7 +25,10 @@ func liveActivityLinkShowsTrackingTab(url: URL, state: TrackingState) -> Bool {
 /// `SavedSessionOfferModel`'s (it offers the stored session); this covers a process that is already alive, where a
 /// live session's Tracking screen is already the top of the Route tab's stack, so the one thing to do is to show
 /// that tab.
-@MainActor
+///
+/// Not isolated to an actor: it holds no UI state and only reads the manager's `StateFlow.value`, which does not block.
+/// `ContentView` builds it in a default argument, which the app target evaluates in a nonisolated context, so a
+/// `@MainActor` initializer does not compile there.
 public struct LiveActivityLink {
     private let trackingSessionManager: TrackingSessionManager
 
