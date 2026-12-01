@@ -22,7 +22,7 @@ Compose, or any platform framework.
   worth a use case.
 - **Tracking orchestration** (`tracking/`): `TrackingSessionManager`, the
   state machine driving Start/Pause/Resume/Stop (it ends a session on a planned route by itself at the
-  route's end and exposes `routeProgress`), `RouteCompletionTracker`, the rule it runs for that, and
+  route's end, exposes `routeProgress` and raises the `sessionsEndedByItself` event), `RouteCompletionTracker`, the rule it runs for that, and
   `TrackingSessionStore`,
   the port that keeps the in-progress session across process death.
 - **Route planning** (`route/`): `RouteDraftStore`, the port that keeps the
