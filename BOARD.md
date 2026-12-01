@@ -400,15 +400,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides whether the local input builder copies the base's instruction files into a scratch tree like CI does, and the skills and `scripts/review-task.sh` say what the decision is.
 - Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
 
-### pause-resume-joins-path-with-a-straight-segment
-- Type: task
-- Area: domain, androidApp, iosApp
-- Order: 540
-- Source: PR persist-tracking-restore-ios
-- Problem: The owner saw, on an Android device, that after Pause and Resume the recorded line joins the last point before the Pause to the first point after the Resume with a straight segment (a chord across a circle). The jump is no longer counted as distance (the first location after a Resume adds none, `TrackingMetrics.awaitingFirstFixAfterResume` in `UpdateTrackingStateUseCase`), but the line is still drawn: the path is a plain `List<Coordinates>`, so it has no gap marker and the Pause leaves no trace in it. Android draws the whole path as one `Polyline` (`RoutePolyline` in `TrackingScreen`), and iOS draws it as one `GMSPolyline` (`TrackingMapView`, `recordedPathToDraw`), so both show the chord; the saved activity keeps the same list. A restored session adds one more such chord (it comes back Paused, and its Resume continues from the last stored point). Not changed here: whether a pause splits the line is a product decision with a model change in `domain`, both maps and the stored form (a Room schema change for the saved activity and the stored session).
-- Done when: a pause splits the polyline so no straight chord is drawn on either map, also in the saved history, as the owner decides.
-- Refs: `domain/.../usecase/UpdateTrackingStateUseCase.kt` (`handleResume`, `handleLocationReceived`); `androidApp/core-ui/.../map/RoutePolyline.kt`; `androidApp/feature-tracking/.../TrackingScreen.kt`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingMapView.swift`; `domain/.../model/TrackingMetrics.kt` (`path`).
-
 ### rule-change-signal-misses-escalation-words
 - Type: task
 - Area: scripts, tm-pr-review
