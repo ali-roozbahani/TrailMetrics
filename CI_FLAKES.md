@@ -462,14 +462,18 @@ run, and the jobs it hit are counted below.
   `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity`,
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
-- Count: 2
-- Status: open
+- Count: 3
+- Status: escalated: flake-ios-ui-live-activity-background-stop-not-ended
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261129-130826-ios`)
   - 2026-11-29, local gate on commit 872f6fde (#426; failed 14:56:21Z, the next gate run on the same commit passed at 15:18:46Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261129-151846-ios`). Between the two gate runs the test alone
     passed 3 times on the same commit (`scripts/ios-ui-tests.sh --tests`).
+  - 2026-12-01, local gate on commit e3c93b0c (#464; failed 13:04:04Z, the next gate run on the same commit passed at 13:19:35Z),
+    re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261201-131935-ios`). #464 changes how the tracking map draws the
+    recorded path; it does not touch the Live Activity or its tests. The test took 28.6 s again.
+- Escalated: flake-ios-ui-live-activity-background-stop-not-ended (`BOARD.md`), at count 3.
 - Notes: the wait is the 10 s absence of the Live Activity's Stop button in the Notification Center, after the positive signal
   that the Notification Center was open (that assertion passed). The first commit's diff did not touch the Live Activity or its
   tests; the second (#426) removed the Darwin-notification Stop path, and on it the test passed 4 of 5 runs.

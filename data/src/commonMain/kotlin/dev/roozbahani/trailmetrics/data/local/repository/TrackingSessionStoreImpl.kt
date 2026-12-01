@@ -51,7 +51,8 @@ class TrackingSessionStoreImpl(
             currentSpeedMetersPerSecond = metrics.currentSpeedMetersPerSecond,
             savedAtEpochMillis = clock.nowMillis(),
             activityType = session.activityType?.name,
-            startedAtEpochMillis = session.startedAtEpochMillis
+            startedAtEpochMillis = session.startedAtEpochMillis,
+            pathSegmentStarts = metrics.pathSegmentStarts
         )
         val plan = session.plannedRoute
         val wanted = StoredPlan(entity.startedAtEpochMillis, plan.size)
@@ -89,7 +90,8 @@ class TrackingSessionStoreImpl(
             lastUpdateElapsedRealtimeMillis = session.lastUpdateElapsedRealtimeMillis,
             distanceMeters = session.distanceMeters,
             path = trackingSessionDao.getPoints().map { Coordinates(it.latitude, it.longitude) },
-            currentSpeedMetersPerSecond = session.currentSpeedMetersPerSecond
+            currentSpeedMetersPerSecond = session.currentSpeedMetersPerSecond,
+            pathSegmentStarts = session.pathSegmentStarts
         )
         val state = when (session.stateKind) {
             STATE_TRACKING -> TrackingState.Tracking(metrics)
