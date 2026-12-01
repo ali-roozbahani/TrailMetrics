@@ -14,9 +14,10 @@
   for a finished session (record `finished-session-discard-control`); a change to when the manager ends a session (thresholds,
   restored sessions: the route-completion epic's decisions 3 and 4); the iOS Live Activity's content; localization beyond the
   English source strings; any change to `BOARD.md` by a subtask (the orchestrator's board commit does that).
-- **Approved by:** — (pending: the owner approves by merging the PR that adds this plan, after filling this line and answering
-  "Decisions for the owner")
-- **Status:** plan. The orchestrator's board commit at the end of the run sets this line to `done`.
+- **Approved by:** the owner, 2026-12-01: D1 to D9 as written, with two changes asked in the review of #468 and made in this
+  plan: the notification permission's system alert is kept out of the iOS UI tests (D4, S4, S5), and S2 is a `feature/` branch
+  (it adds the elapsed time, D8). The owner still merges the PR that adds this plan (`/docs/epics/` is a protected path).
+- **Status:** plan, approved 2026-12-01. The orchestrator's board commit at the end of the run sets this line to `done`.
 - **Source:** BOARD.md records `session-ended-by-itself-notification` (Order 62; its Done when asks for "a short design the owner
   approves": this plan is that design) and `android-tracking-notification-content` (Order 190; it changes the same Android
   notification code, so it rides in this epic).
@@ -86,6 +87,15 @@ Each has the agent's recommendation. The owner approves the plan with these as w
   session on a planned route (the only session that can end by itself), at most once per install (the system shows its dialog once anyway),
   never at launch. No pre-prompt screen. Denied: no notification, nothing else changes. *Recommended:* as written. Alternative: ask at
   launch (simpler, but out of context, and Apple's guidance is to ask in context).
+  **UI tests (the owner's change of 2026-12-01).** The UI tests launch the app with fakes behind Koin, but `UNUserNotificationCenter` is
+  the system's, so a real request at a planned start would put a system alert over every UI test that starts a planned session. The
+  request and the posting therefore reach the system only through one protocol, `NotificationCenterClient` (S4), and the app chooses
+  the client once, at launch (S5): the real one in a normal launch; under `#if UITEST_SEAM` with a `-uiTestScenario`, a fake client
+  that never calls the system (it records the request, reports "not determined" and posts nothing), for every scenario except the one
+  scenario of this epic that needs the real notification (S5's `RouteEndReached`). That one UI test answers the alert itself, through
+  SpringBoard (a helper in S5's own UI test file, on the pattern of the `Springboard` type in `LiveActivityStopUITests`, which does
+  not change), only when it appears: a simulator that has already
+  granted it shows none. No existing UI test changes.
 - **D5. iOS posting and tap.** An app-scope Swift collector (a class in the Tracking package, started once from `TrailMetricsApp` after
   Koin starts) posts a local notification with no trigger (at once) and identifier `session-ended-by-itself`, inside a
   `beginBackgroundTask` so a locked app that has just lost its location updates is not suspended before the post. `TrailMetricsAppDelegate`
@@ -143,7 +153,9 @@ Each has the agent's recommendation. The owner approves the plan with these as w
 
 - id: S2
   title: Android foreground notification - a space before the distance and the elapsed time (record 190)
-  branch: bugfix/session-ended-by-itself-notification-foreground-text
+  # feature/, not bugfix/: the elapsed time (D8) is new functionality; the missing space is fixed in the same branch
+  # (tm-pr-workflow, "Branching": one type per branch, the closest one)
+  branch: feature/session-ended-by-itself-notification-foreground-content
   skills: [tm-kmp-shared, tm-robustness, tm-testing]
   depends_on: []
   gate_with: []
@@ -204,7 +216,7 @@ Each has the agent's recommendation. The owner approves the plan with these as w
   branch: feature/session-ended-by-itself-notification-ios-package
   skills: [tm-ios, tm-robustness, tm-testing]
   depends_on: [S1]
-  gate_with: []
+  gate_with: [S5]   # S4 alone sends the real authorization request from the app, an alert in the planned-route UI tests until S5 gives them the fake client
   duties:
     - the collector is app-scoped (not per screen), one per process, and posts inside a background task
     - authorization is asked at the start of a planned session only, never at launch
@@ -213,11 +225,14 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - iosApp/Packages/Tracking/Sources/Tracking/SessionEndedNotifier.swift
     - iosApp/Packages/Tracking/Sources/Tracking/NotificationCenterClient.swift
     - iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift
+    - iosApp/Packages/Tracking/Sources/Tracking/TrackingView.swift
     - iosApp/Packages/Tracking/Sources/Tracking/Localizable.xcstrings
     - iosApp/Packages/Tracking/Tests/TrackingTests/**
   acceptance:
-    - D2, D4, D6 and D7 as approved for iOS. UNUserNotificationCenter is reached only through a small protocol (NotificationCenterClient)
-      so the tests use a hand-written fake.
+    - D2, D4, D6 and D7 as approved for iOS. UNUserNotificationCenter is reached only through a small protocol (NotificationCenterClient):
+      the package's tests use a hand-written fake, and the app chooses the client (D4, "UI tests"; S5). SessionEndedNotifier,
+      TrackingViewModel and TrackingView (which builds the view model) take the client as a parameter whose default is the real one, so no existing call site or test changes; nothing in
+      the package calls UNUserNotificationCenter.current() outside the real client.
     - Swift tests (provisional names) - `test_routeEnd_postsOneNotificationWithDistanceAndTime`; `test_stop_postsNothing`;
       `test_discard_postsNothing`; `test_leavingFinished_removesTheNotification`; `test_plannedStart_requestsAuthorizationOnce`;
       `test_planlessStart_doesNotRequestAuthorization`; `test_denied_postsNothingAndThrowsNothing`.
@@ -229,7 +244,7 @@ Each has the agent's recommendation. The owner approves the plan with these as w
   branch: feature/session-ended-by-itself-notification-ios-app
   skills: [tm-ios, tm-robustness, tm-testing]
   depends_on: [S4]
-  gate_with: []
+  gate_with: [S4]
   duties:
     - the delegate is set before didFinishLaunching returns, so a tap that launches the app is delivered
     - a tap with no session to offer lands on the Route tab and does nothing else
@@ -243,6 +258,11 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - shared-uitest/src/iosMain/kotlin/dev/roozbahani/trailmetrics/uitest/UiTestFakes.kt
   acceptance:
     - D5 as approved. The collector starts once, after Koin, in TrailMetricsApp; TrailMetricsAppDelegate is the notification delegate.
+    - The app chooses the NotificationCenterClient once at launch and gives the same one to the collector and to every TrackingViewModel
+      it builds (D4, "UI tests"): the fake under UITEST_SEAM with a scenario, except RouteEndReached; the real one otherwise. Shown by
+      the existing planned-route UI tests (TrackingFinishTwiceUITests, FinishedSessionDiscardUITests, LiveActivityStopUITests and the
+      others that start a planned session) passing unchanged on the full iOS UI run with no system alert; any UI test that has to
+      dismiss an alert it did not have before is a failure of this subtask.
     - A UI-test scenario (provisional `RouteEndReached`) walks a planned route to its last point; a UI test (provisional
       `SessionEndedNotificationUITests`) sees the Finish card, and, with the app in the background, opens Notification Center (the
       LiveActivityStopUITests pattern), taps the notification and sees the Finish card. If the simulator's Notification Center cannot be
@@ -255,7 +275,9 @@ Each has the agent's recommendation. The owner approves the plan with these as w
 - Wave 1: S1 ∥ S2 (disjoint: `domain/**` files vs `data/src/androidMain/**` and two Android test files; one hotspot each)
 - Wave 2: S3 ∥ S4 (disjoint: `data/src/androidMain/**` and `androidApp/app/src/{test,androidTest}/**` vs `iosApp/Packages/Tracking/**`;
   S3 needs S2 for `TrackingService.kt` and `strings.xml`)
-- Wave 3: S5 (after S4; `iosApp/TrailMetrics/**` and `shared-uitest/**`, which no other subtask touches)
+- Wave 3: S5 (after S4; `iosApp/TrailMetrics/**` and `shared-uitest/**`, which no other subtask touches). S4 and S5 are one integration unit
+  (`gate_with`): the gate runs once on S4 plus S5, each is reviewed on its own, and S4 is merged first on that gate result
+  (`subtask-merge.md`, step 7). Alone, S4 would show the notification alert in the planned-route UI tests (D4, "UI tests").
 
 Coverage floors (`config/kover-floors.properties`) are one file for all modules, so no subtask writes it: the orchestrator raises the floors
 of `domain` and `data` by the ratchet rule in one commit before the board commit, from the measured `koverLog` of the integrated branch.
@@ -307,7 +329,9 @@ ids, `stopCallCount` at the route's end, the Finish card at the route's end, and
 - `TrackingScreenTest` "permission requested on first composition" (`androidApp/feature-tracking`): kept (D3 asks nothing new).
 - iOS `TrackingViewModelRouteCompletionTests.test_reachingTheRouteEnd_finishesTheSessionWithoutAView`,
   `TrackingViewModelLiveActivityTests.test_sessionFinishedByTheManager_endsTheLiveActivityOnce`, `LiveActivityLinkTests`,
-  `TrackingFinishTwiceUITests`: kept unchanged. S4's change to `TrackingViewModel` (the authorization request at a planned start) must leave
+  `TrackingFinishTwiceUITests`: kept unchanged. Every iOS UI test that starts a planned session (`TrackingFinishTwiceUITests`,
+  `FinishedSessionDiscardUITests`, `LiveActivityStopUITests` and the others found by their scenarios): kept unchanged, with no
+  notification alert, because the app gives them the fake client (D4, "UI tests"). S4's change to `TrackingViewModel` (the authorization request at a planned start) must leave
   every `TrackingViewModel*Tests` case green with the fake client.
 
 ## Acceptance coverage
