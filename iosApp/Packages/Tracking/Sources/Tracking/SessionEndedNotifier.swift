@@ -33,8 +33,18 @@ struct UIApplicationBackgroundTaskClient: BackgroundTaskClient {
     }
 }
 
+/// How the last post of the session-ended notification ended.
+public enum SessionEndedPostOutcome: Equatable, Sendable {
+    case posted
+    case notAuthorized
+    case failed
+}
+
 @MainActor
-public final class SessionEndedNotifier {
+public final class SessionEndedNotifier: ObservableObject {
+    /// The outcome of the last post, nil before the first one: the app can act on `.failed` and `.notAuthorized`.
+    @Published public private(set) var lastPostOutcome: SessionEndedPostOutcome?
+
     /// The notification's identifier: one per session end, replaced by the next, removed with `removeDelivered`.
     public static let notificationIdentifier = "session-ended-by-itself"
 
@@ -97,7 +107,10 @@ public final class SessionEndedNotifier {
     private func post(distanceMeters: Double, elapsedMillis: Int64) async {
         let backgroundTask = backgroundTasks.begin()
         defer { backgroundTasks.end(backgroundTask) }
-        guard await notificationCenter.authorizationStatus() == .authorized else { return }
+        guard await notificationCenter.authorizationStatus() == .authorized else {
+            lastPostOutcome = .notAuthorized
+            return
+        }
         let distance = formatDistance(meters: distanceMeters)
         let time = formatElapsedTime(millis: elapsedMillis)
         do {
@@ -106,7 +119,9 @@ public final class SessionEndedNotifier {
                 title: String(localized: "Route completed", bundle: .module),
                 body: String(localized: "\(distance) in \(time). Tap to save it.", bundle: .module)
             )
+            lastPostOutcome = .posted
         } catch {
+            lastPostOutcome = .failed
             notifierLogger.error("The session-ended notification was not posted: \(error.localizedDescription)")
         }
     }
