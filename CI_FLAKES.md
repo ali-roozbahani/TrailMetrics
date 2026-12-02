@@ -479,7 +479,7 @@ run, and the jobs it hit are counted below.
   - 2026-12-01, local gate on commit e3c93b0c (#464; failed 13:04:04Z, the next gate run on the same commit passed at 13:19:35Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261201-131935-ios`). #464 changes how the tracking map draws the
     recorded path; it does not touch the Live Activity or its tests. The test took 28.6 s again.
-  - 2026-12-01, local gate on commit 29ce5490 (epic `session-ended-by-itself-notification`, subtask S1; failed 18:35:40Z, the next
+  - 2026-12-01, local gate on commit 29ce5490 (the epic of the session-ended notification, subtask S1; failed 18:35:40Z, the next
     gate run on the same commit passed at 18:55:13Z), re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261201-185513-ios`).
     S1 changes only `domain`.
   - 2026-12-02, local gate on commit fd4b5778 (the same epic, S4 and S5 gated together; failed 00:22:28Z, the next gate run on the
@@ -503,8 +503,8 @@ run, and the jobs it hit are counted below.
 - Count: 1
 - Status: open
 - Occurrences:
-  - 2026-12-01, a measurement on the integration branch of epic `session-ended-by-itself-notification` with no change to the Android
-    foreground notification (the Android code of the integration tip 3837349e), run 4 of 8 (`~/agent-workspace/epics/session-ended-by-itself-notification/baseline-stop-test.log`),
+  - 2026-12-01, a measurement on the integration branch of the epic of the session-ended notification, with no change to the
+    Android foreground notification (the Android code of the integration tip 3837349e), run 4 of 8 (the epic's run record),
     re-run: no (each run is a new emulator). The same test with S2's notification failed 3 of 8 runs in the worker's measurement.
 - Notes: on a freshly wiped emulator, a Google Play Protect notification that is posted after the session starts ranks above the
   app's foreground notification and is shown expanded, so TrailMetrics' notification is collapsed and its Stop action is hidden
