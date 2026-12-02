@@ -64,22 +64,20 @@ class SessionEndedNotifierAndroidHostTest {
     }
 }
 
-/** The notifier posts and removes the notification on the session's transitions, with fakes and no service. */
+/** The fakes and helpers the notifier tests share: a real session manager, a fake location source, no service. */
 @OptIn(ExperimentalCoroutinesApi::class) // the test dispatchers have no stable replacement
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class SessionEndedNotifierTransitionsAndroidHostTest {
+abstract class SessionEndedNotifierHostFixture {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private val scheduler = TestCoroutineScheduler()
-    private val locations = FakeLocations()
-    private val logger = FakeLog()
-    private val notifierScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
-    private val notifier = SessionEndedNotifier(context, logger, notifierScope)
-    private val notificationManager: NotificationManager
+    protected val context: Context = ApplicationProvider.getApplicationContext()
+    protected val scheduler = TestCoroutineScheduler()
+    protected val locations = FakeLocations()
+    protected val logger = FakeLog()
+    protected val notifierScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
+    protected val notifier = SessionEndedNotifier(context, logger, notifierScope)
+    protected val notificationManager: NotificationManager
         get() = context.getSystemService(NotificationManager::class.java)
 
-    private val manager = TrackingSessionManager(
+    protected val manager = TrackingSessionManager(
         locationRepository = locations,
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
         trackingServiceLauncher = object : TrackingServiceLauncher {
@@ -100,7 +98,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
         scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
     )
 
-    private fun registerLauncherActivity() {
+    protected fun registerLauncherActivity() {
         val launcherActivity = ComponentName(context.packageName, "${context.packageName}.MainActivity")
         shadowOf(context.packageManager).run {
             addOrUpdateActivity(
@@ -116,14 +114,14 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
         }
     }
 
-    private val posted: Notification?
+    protected val posted: Notification?
         get() = shadowOf(notificationManager).getNotification(SessionEndedNotifier.NOTIFICATION_ID)
 
-    private fun startPlanned() {
+    protected fun startPlanned() {
         manager.start(ROUTE.first(), ActivityType.Running, ROUTE)
     }
 
-    private fun startNotifierAndFinish() {
+    protected fun startNotifierAndFinish() {
         registerLauncherActivity()
         notifier.start(manager)
         startPlanned()
@@ -131,6 +129,31 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
             locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
         }
     }
+
+    protected class FakeLocations : LocationRepository {
+        private val updates = MutableSharedFlow<LocationUpdate>(extraBufferCapacity = 64)
+        override suspend fun getCurrentLocation(): Result<Coordinates> = Result.failure(IllegalStateException("unused"))
+        override fun observeLocationUpdates(): Flow<LocationUpdate> = updates
+        fun emit(update: LocationUpdate) = check(updates.tryEmit(update)) { "buffer is full" }
+    }
+
+    protected class FakeLog : Logger {
+        val messages = mutableListOf<String>()
+        override fun debug(tag: String, message: String) {
+            messages += message
+        }
+    }
+
+    protected companion object {
+        val ROUTE = listOf(0.0, 0.001, 0.002, 0.003, 0.00400, 0.00405, 0.00410, 0.00415)
+            .map { Coordinates(latitude = 52.0 + it, longitude = 13.0) }
+    }
+}
+
+/** The notifier posts and removes the notification on the session's transitions, with fakes and no service. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostFixture() {
 
     @Test
     fun `the route's end posts the notification with the title, the text, the channel and the tap target`() {
@@ -247,24 +270,44 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
 
         assertEquals(2, job.children.count())
     }
+}
 
-    private class FakeLocations : LocationRepository {
-        private val updates = MutableSharedFlow<LocationUpdate>(extraBufferCapacity = 64)
-        override suspend fun getCurrentLocation(): Result<Coordinates> = Result.failure(IllegalStateException("unused"))
-        override fun observeLocationUpdates(): Flow<LocationUpdate> = updates
-        fun emit(update: LocationUpdate) = check(updates.tryEmit(update)) { "buffer is full" }
+/** A failed or a normal removal of the notification is recorded as state. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SessionEndedNotifierRemovalAndroidHostTest : SessionEndedNotifierHostFixture() {
+
+    @Test
+    fun `a normal removal is recorded as Removed`() {
+        startNotifierAndFinish()
+        assertNull(notifier.lastRemovalOutcome)
+
+        runBlocking { manager.clearSession() }
+
+        assertNull(posted)
+        assertEquals(SessionEndedRemovalOutcome.Removed, notifier.lastRemovalOutcome)
     }
 
-    private class FakeLog : Logger {
-        val messages = mutableListOf<String>()
-        override fun debug(tag: String, message: String) {
-            messages += message
+    @Test
+    @Config(sdk = [35], shadows = [ThrowingCancelNotificationManagerShadow::class])
+    fun `a removal that throws is recorded as Failed, does not crash, and a later route end still posts`() {
+        startNotifierAndFinish()
+        assertNotNull(posted)
+
+        runBlocking { manager.clearSession() }
+
+        assertEquals(SessionEndedRemovalOutcome.Failed, notifier.lastRemovalOutcome)
+        assertTrue(
+            logger.messages.any { it.contains("Removing the session-ended notification failed") },
+            logger.messages.toString()
+        )
+
+        startPlanned()
+        ROUTE.drop(1).forEach {
+            locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
         }
-    }
 
-    private companion object {
-        val ROUTE = listOf(0.0, 0.001, 0.002, 0.003, 0.00400, 0.00405, 0.00410, 0.00415)
-            .map { Coordinates(latitude = 52.0 + it, longitude = 13.0) }
+        assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
     }
 }
 
@@ -297,5 +340,14 @@ class FailingOnceNotificationManagerShadow : ShadowNotificationManager() {
     companion object {
         @Volatile
         var failuresLeft: Int = 0
+    }
+}
+
+/** A system whose removal fails with an exception that is not a cancellation. */
+@Implements(NotificationManager::class)
+class ThrowingCancelNotificationManagerShadow : ShadowNotificationManager() {
+    @Implementation
+    override fun cancel(id: Int) {
+        throw UnsupportedOperationException("broken")
     }
 }

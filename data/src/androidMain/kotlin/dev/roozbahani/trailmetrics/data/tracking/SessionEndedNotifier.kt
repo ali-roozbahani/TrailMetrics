@@ -27,6 +27,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 enum class SessionEndedPostOutcome { Posted, NotificationsDisabled, Failed }
 
 /**
+ * What the last attempt to remove the notification came to; `null` in [SessionEndedNotifier.lastRemovalOutcome]
+ * before any. A [Failed] removal may leave a stale notification.
+ */
+enum class SessionEndedRemovalOutcome { Removed, Failed }
+
+/**
  * Tells the user that a session ended by itself at the end of its route: it posts "Route completed" for each
  * [TrackingSessionManager.sessionsEndedByItself] event, and removes it when the session leaves
  * [TrackingState.Finished] (Finish saved it, discard, a new session).
@@ -50,6 +56,10 @@ class SessionEndedNotifier(
     var lastPostOutcome: SessionEndedPostOutcome? = null
         private set
 
+    @Volatile
+    var lastRemovalOutcome: SessionEndedRemovalOutcome? = null
+        private set
+
     /** Starts collecting [manager]'s event and state; does nothing when it already started. */
     fun start(manager: TrackingSessionManager) {
         if (!started.compareAndSet(false, true)) return
@@ -68,12 +78,14 @@ class SessionEndedNotifier(
     private suspend fun cancelNotification() = lock.withLock {
         try {
             notificationManager().cancel(NOTIFICATION_ID)
+            lastRemovalOutcome = SessionEndedRemovalOutcome.Removed
         } catch (expected: CancellationException) {
             throw expected
         } catch (
             @Suppress("TooGenericExceptionCaught") // the collector must outlive any failure of the system service
             failure: Exception
         ) {
+            lastRemovalOutcome = SessionEndedRemovalOutcome.Failed
             logger.debug(TAG, "Removing the session-ended notification failed: $failure")
         }
     }
