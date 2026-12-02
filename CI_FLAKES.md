@@ -468,7 +468,7 @@ run, and the jobs it hit are counted below.
   `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity`,
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
-- Count: 3
+- Count: 6
 - Status: escalated: flake-ios-ui-live-activity-background-stop-not-ended
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
@@ -479,9 +479,46 @@ run, and the jobs it hit are counted below.
   - 2026-12-01, local gate on commit e3c93b0c (#464; failed 13:04:04Z, the next gate run on the same commit passed at 13:19:35Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261201-131935-ios`). #464 changes how the tracking map draws the
     recorded path; it does not touch the Live Activity or its tests. The test took 28.6 s again.
+  - 2026-12-01, local gate on commit 29ce5490 (epic `session-ended-by-itself-notification`, subtask S1; failed 18:35:40Z, the next
+    gate run on the same commit passed at 18:55:13Z), re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261201-185513-ios`).
+    S1 changes only `domain`.
+  - 2026-12-02, local gate on commit fd4b5778 (the same epic, S4 and S5 gated together; failed 00:22:28Z, the next gate run on the
+    same commit passed at 00:41:11Z), re-run: no (`scripts/ui-flake.sh` id `20261202-004111-ios`). S4 and S5 add a notifier and its
+    UI test; neither touches the Live Activity or `LiveActivityStopUITests`.
+  - 2026-12-02, local gate on commit 059c0212 (the same epic, S5 after the integration tip was merged in, the same tree as fd4b5778;
+    failed 01:00:53Z, the next gate run on the same commit passed at 01:19:01Z), re-run: no (`scripts/ui-flake.sh` id
+    `20261202-011901-ios`).
 - Escalated: flake-ios-ui-live-activity-background-stop-not-ended (`BOARD.md`), at count 3.
 - Notes: the wait is the 10 s absence of the Live Activity's Stop button in the Notification Center, after the positive signal
   that the Notification Center was open (that assertion passed). The first commit's diff did not touch the Live Activity or its
   tests; the second (#426) removed the Darwin-notification Stop path, and on it the test passed 4 of 5 runs.
   The other test of the class (Stop with the app terminated) passed in the same run. Not shown: whether the activity ended late
   or the Notification Center kept a stale snapshot of it.
+
+## android-ui-notification-stop-action-hidden
+
+- Signature: job `local measurement: Android UI tests` (`scripts/android-ui-tests.sh --tests`, not the gate), step `Run Android
+  UI tests`, test `NotificationStopEndsSessionTest`, first error line "java.lang.AssertionError: the notification's Stop action never
+  appeared. Expected value to be not null."
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-01, a measurement on the integration branch of epic `session-ended-by-itself-notification` with no change to the Android
+    foreground notification (the Android code of the integration tip 3837349e), run 4 of 8 (`~/agent-workspace/epics/session-ended-by-itself-notification/baseline-stop-test.log`),
+    re-run: no (each run is a new emulator). The same test with S2's notification failed 3 of 8 runs in the worker's measurement.
+- Notes: on a freshly wiped emulator, a Google Play Protect notification that is posted after the session starts ranks above the
+  app's foreground notification and is shown expanded, so TrailMetrics' notification is collapsed and its Stop action is hidden
+  (screenshots of the S2 worker's failing run). Not seen in a gate run yet, so `scripts/ui-flake.sh` has no id for it. A possible fix:
+  the test expands its own notification before looking for Stop.
+
+## android-ui-notification-stop-session-still-idle
+
+- Signature: job `local measurement: Android UI tests` (`scripts/android-ui-tests.sh --tests`, not the gate), step `Run Android
+  UI tests`, test `NotificationStopEndsSessionTest`, first error line "java.lang.AssertionError: the session is still Idle after the
+  notification's Stop"
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-01, the same 8-run measurement as `android-ui-notification-stop-action-hidden`, run 1 of 8, re-run: no.
+- Notes: seen once and not explained. It is recorded as its own signature because its first error line differs; it may share the
+  cause above.
