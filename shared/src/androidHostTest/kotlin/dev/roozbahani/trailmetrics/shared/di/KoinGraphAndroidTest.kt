@@ -9,11 +9,17 @@ class KoinGraphAndroidTest {
     // The Play Services location client needs a Context and a device, and its type is not on this
     // module's compile classpath (data keeps it as an implementation dependency), so it is named by
     // string. LocationRepository, its only consumer, is overridden.
+    // The session-ended notifier needs the application Context, so it is resolved by the device test
+    // (SessionEndedNotificationOpensFinishCardTest). Nothing in the graph consumes it: TrackingService
+    // reads it with getOrNull.
     @Test
     fun `every definition of the Android graph resolves`() {
         checkKoinGraph(
             overrides = listOf(commonFakesModule, androidFakesModule),
-            notResolved = setOf("com.google.android.gms.location.FusedLocationProviderClient")
+            notResolved = setOf(
+                "com.google.android.gms.location.FusedLocationProviderClient",
+                "dev.roozbahani.trailmetrics.data.tracking.SessionEndedNotifier"
+            )
         )
     }
 

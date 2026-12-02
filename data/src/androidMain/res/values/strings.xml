@@ -14,4 +14,9 @@
     <string name="tracking_notification_stop">Stop</string>
     <!-- The notification channel's name, shown in the system's notification settings. -->
     <string name="tracking_notification_channel">Tracking</string>
+    <!-- The notification the app posts when a session ends by itself at the end of its route (SessionEndedNotifier). -->
+    <string name="session_end_notification_title">Route completed</string>
+    <!-- %1$s: the distance, e.g. "5.21 km"; %2$s: the elapsed time, e.g. "42:10". -->
+    <string name="session_end_notification_text">%1$s in %2$s. Tap to save it.</string>
+    <string name="session_end_notification_channel">Finished sessions</string>
 </resources>
