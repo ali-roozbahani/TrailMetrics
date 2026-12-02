@@ -127,6 +127,9 @@ A `catch` that can see `CancellationException` rethrows it (`SafeApiCall.kt` is 
 `TrackingSessionManager.locationIssues`) drops an emission if nobody is currently
 collecting. If you add a new one-shot signal a screen must eventually see, decide
 deliberately: replay, a `Channel`-backed flow, or state — do not assume delivery.
+`TrackingSessionManager.sessionsEndedByItself` is the `Channel`-backed example:
+`Channel(BUFFERED).receiveAsFlow()` keeps an event until a collector takes it, and each event
+reaches one collector (on Android the `SessionEndedNotifier`, on iOS the package's notifier).
 Call this out explicitly in the PR description if you touch event-emitting code.
 
 ## Navigation and errors
