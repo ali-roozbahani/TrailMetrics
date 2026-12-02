@@ -45,6 +45,7 @@ public class TrackingViewModel: ObservableObject {
     private let trackingMetricsUseCase: TrackingMetricsUseCase
     private let saveActivityUseCase: SaveActivityUseCase
     private let clock: Clock
+    private let notificationCenter: any NotificationCenterClient
 
     private var loadedUserProfile: UserProfile?
     /// True while the load started in `init` runs; a Finish in that time does nothing.
@@ -107,7 +108,8 @@ public class TrackingViewModel: ObservableObject {
         userProfileRepository: UserProfileRepository = KoinHelper().userProfileRepository(),
         trackingMetricsUseCase: TrackingMetricsUseCase = KoinHelper().trackingMetricsUseCase(),
         saveActivityUseCase: SaveActivityUseCase = KoinHelper().saveActivityUseCase(),
-        clock: Clock = KoinHelper().clock()
+        clock: Clock = KoinHelper().clock(),
+        notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
     ) {
         self.init(
             activityType: activityType,
@@ -120,7 +122,8 @@ public class TrackingViewModel: ObservableObject {
             trackingMetricsUseCase: trackingMetricsUseCase,
             saveActivityUseCase: saveActivityUseCase,
             clock: clock,
-            liveActivityClient: ActivityKitLiveActivityClient()
+            liveActivityClient: ActivityKitLiveActivityClient(),
+            notificationCenter: notificationCenter
         )
     }
 
@@ -136,7 +139,8 @@ public class TrackingViewModel: ObservableObject {
         trackingMetricsUseCase: TrackingMetricsUseCase,
         saveActivityUseCase: SaveActivityUseCase,
         clock: Clock,
-        liveActivityClient: LiveActivityClient
+        liveActivityClient: LiveActivityClient,
+        notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
     ) {
         self.activityType = activityType
         self.plannedRoutePoints = plannedRoutePoints
@@ -148,6 +152,7 @@ public class TrackingViewModel: ObservableObject {
         self.trackingMetricsUseCase = trackingMetricsUseCase
         self.saveActivityUseCase = saveActivityUseCase
         self.clock = clock
+        self.notificationCenter = notificationCenter
 
         loadUserProfile()
         observeTrackingState()
@@ -264,6 +269,11 @@ public class TrackingViewModel: ObservableObject {
             plannedRoute: plannedRoutePoints
         )
         liveActivityController?.start(activityType: activityType.liveActivityKey)
+        // Only a session on a planned route can end by itself and post the notification: ask for the permission in
+        // that context, not at launch.
+        if !plannedRoutePoints.isEmpty {
+            Task { await notificationCenter.requestAuthorizationIfNotDetermined() }
+        }
     }
 
     public func onPauseClicked() {

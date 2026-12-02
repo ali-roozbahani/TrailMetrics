@@ -25,6 +25,8 @@ struct TrackingSubject {
     let savedSessionOffer: SavedSessionOfferModel
     /// The ViewModel's Live Activity: what the controller sends is read here, ActivityKit is not touched.
     let liveActivityClient: FakeLiveActivityClient
+    /// The ViewModel's notification center: the system's is never reached.
+    let notificationCenter: FakeNotificationCenterClient
 
     /// - Parameters:
     ///   - scope: the TrackingSessionManager's scope; the caller cancels it when the test ends.
@@ -33,6 +35,7 @@ struct TrackingSubject {
     ///   - sessionStore: the store behind the TrackingSessionManager.
     ///   - userProfileRepository: replaces the one built from `profile` and `isProfileStorageFailing`.
     ///   - isRestoring: whether the stored session is still being read (the model starts restoring).
+    ///   - notificationCenter: the ViewModel's notification center.
     ///   - isProfileStorageFailing: whether the user profile repository throws (see FakeUserProfileRepository).
     init(
         scope: SwiftTestScope,
@@ -41,6 +44,7 @@ struct TrackingSubject {
         activityHistoryRepository: FakeActivityHistoryRepository,
         clockMillis: Int64,
         isProfileStorageFailing: Bool = false,
+        notificationCenter: FakeNotificationCenterClient = FakeNotificationCenterClient(),
         sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore(),
         userProfileRepository: FakeUserProfileRepository? = nil,
         isRestoring: Bool = false,
@@ -74,6 +78,7 @@ struct TrackingSubject {
         )
         let liveActivityClient = FakeLiveActivityClient()
         self.liveActivityClient = liveActivityClient
+        self.notificationCenter = notificationCenter
         self.viewModel = TrackingViewModel(
             activityType: .running,
             plannedRoutePoints: plannedRoutePoints,
@@ -88,7 +93,8 @@ struct TrackingSubject {
                 clock: clock
             ),
             clock: clock,
-            liveActivityClient: liveActivityClient
+            liveActivityClient: liveActivityClient,
+            notificationCenter: notificationCenter
         )
         self.locationRepository = locationRepository
         self.serviceLauncher = serviceLauncher
