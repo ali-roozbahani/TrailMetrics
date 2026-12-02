@@ -39,14 +39,15 @@ class SessionEndedNotificationOpensFinishCardTest {
         PROVIDERS.forEach { shell("cmd location providers remove-test-provider $it") }
     }
 
+    // executeShellCommandRwe returns [stdout (read), stdin (write), stderr (read)].
     // Standard output and standard error of one shell command, as the shell user runs it; read on a thread that is
     // given up after SHELL_TIMEOUT_MS, so a command that never ends fails the test instead of hanging it.
     private fun shell(command: String): String {
         val streams = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRwe(command)
-        streams[2].close() // nothing to write: an open standard input can keep the command waiting
+        streams[1].close() // the write side of standard input: nothing to write, and an open one can keep the command waiting
         var output = "<timeout: $command>"
         val reader = Thread {
-            output = streams.take(2).joinToString("") { fd ->
+            output = listOf(streams[0], streams[2]).joinToString("") { fd ->
                 ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().decodeToString() }
             }.trim()
         }.apply { isDaemon = true; start() }
@@ -69,6 +70,8 @@ class SessionEndedNotificationOpensFinishCardTest {
     fun theRoutesEndPostsTheNotificationAndItsTapOpensTheFinishCard() {
         // The session LiveSessionRule started has no plan: a planned start replaces it. Not a discard first: stopping
         // the service before it called startForeground() is a crash of the app.
+        // The shell user (uid 2000) may not mock locations until its app op is allowed.
+        shellOutputs += shell("cmd appops set --uid 2000 MOCK_LOCATION allow")
         PROVIDERS.forEach {
             shellOutputs += shell("cmd location providers add-test-provider $it")
             shellOutputs += shell("cmd location providers set-test-provider-enabled $it true")
