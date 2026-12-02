@@ -39,12 +39,19 @@ class SessionEndedNotificationOpensFinishCardTest {
         PROVIDERS.forEach { shell("cmd location providers remove-test-provider $it") }
     }
 
-    // Standard output and standard error of one shell command, as the shell user runs it.
+    // Standard output and standard error of one shell command, as the shell user runs it; read on a thread that is
+    // given up after SHELL_TIMEOUT_MS, so a command that never ends fails the test instead of hanging it.
     private fun shell(command: String): String {
         val streams = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRwe(command)
-        return streams.take(2).joinToString("") { fd ->
-            ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().decodeToString() }
-        }.trim()
+        streams[2].close() // nothing to write: an open standard input can keep the command waiting
+        var output = "<timeout: $command>"
+        val reader = Thread {
+            output = streams.take(2).joinToString("") { fd ->
+                ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().decodeToString() }
+            }.trim()
+        }.apply { isDaemon = true; start() }
+        reader.join(SHELL_TIMEOUT_MS)
+        return output
     }
 
     private val shellOutputs = mutableListOf<String>()
@@ -58,7 +65,7 @@ class SessionEndedNotificationOpensFinishCardTest {
         }
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT_MS)
     fun theRoutesEndPostsTheNotificationAndItsTapOpensTheFinishCard() {
         // The session LiveSessionRule started has no plan: a planned start replaces it. Not a discard first: stopping
         // the service before it called startForeground() is a crash of the app.
@@ -70,7 +77,7 @@ class SessionEndedNotificationOpensFinishCardTest {
 
         ROUTE.forEachIndexed { index, point ->
             // A fix at a time, each one taken in before the next: it is the last point of the recorded path.
-            session.eventually({ "fix $index never reached the session: ${session.manager.currentState.value}" }) {
+            session.eventually({ "fix $index never reached the session: ${session.manager.currentState.value}; shell ${shellOutputs.distinct()}" }) {
                 sendFix(point)
                 when (val state = session.manager.currentState.value) {
                     is TrackingState.Finished -> true
@@ -105,7 +112,9 @@ class SessionEndedNotificationOpensFinishCardTest {
 
     private companion object {
         const val NOTIFICATION_ID = 3
-        val PROVIDERS = listOf("gps", "network", "fused")
+        const val TEST_TIMEOUT_MS = 150_000L
+        val PROVIDERS = listOf("gps", "fused")
+        const val SHELL_TIMEOUT_MS = 5_000L
 
         /** Five points ~111 m apart, then three ~5.6 m apart; the last three count as the end. */
         val ROUTE = listOf(0.0, 0.001, 0.002, 0.003, 0.00400, 0.00405, 0.00410, 0.00415)
