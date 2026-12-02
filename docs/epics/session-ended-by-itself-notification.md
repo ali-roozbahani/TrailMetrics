@@ -203,6 +203,7 @@ Each has the agent's recommendation. The owner approves the plan with these as w
     - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/tracking/SessionEndedNotifierAndroidHostTest.kt
     - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/SessionEndedNotificationTest.kt
     - androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/SessionEndedNotificationOpensFinishCardTest.kt
+    - shared/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinGraphAndroidTest.kt
   acceptance:
     - D2, D3, D6 and D7 as approved for Android. The open-tracking PendingIntent builder moves out of TrackingService (OpenTrackingIntent.kt)
       and both notifications use it with their own request codes.
@@ -328,6 +329,10 @@ ids, `stopCallCount` at the route's end, the Finish card at the route's end, and
   green unchanged.
 - `NotificationBodyOpensTrackingTest` (`androidApp/app/src/androidTest`), finds the notification by `By.textContains("Tracking...")`:
   **changed by S2** to the new tracking text (the owner's decision of 2026-12-01; the first version of this plan missed it).
+- `KoinGraphAndroidTest` (`shared/src/androidHostTest`), resolves every definition of the Android graph with no Context: **changed by
+  S3**, whose `SessionEndedNotifier` single needs the application Context. It joins `notResolved` with a comment like the Play Services
+  client's, and `SessionEndedNotificationOpensFinishCardTest` asserts the notifier is in the graph, so a broken binding (which
+  `TrackingService` reads with `getOrNull`) fails a test (the owner's decision of 2026-12-02; the first version of this plan missed it).
 - `RestoredNotificationAndroidHostTest`, `TrackingServiceTeardownTest`, `NotificationStopEndsSessionTest`,
   `ExternalStopIntentLeavesSessionTest`: kept unchanged (channel 1 and 2, teardown and intents do not change).
 - `TrackingSessionManagerRouteCompletionTest` (all cases, including `stop is a no-op in idle and finished` and `the session ends at the
