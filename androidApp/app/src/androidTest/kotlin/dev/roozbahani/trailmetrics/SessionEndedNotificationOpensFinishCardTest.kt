@@ -44,7 +44,8 @@ class SessionEndedNotificationOpensFinishCardTest {
     // given up after SHELL_TIMEOUT_MS, so a command that never ends fails the test instead of hanging it.
     private fun shell(command: String): String {
         val streams = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRwe(command)
-        streams[1].close() // the write side of standard input: nothing to write, and an open one can keep the command waiting
+        // The write side of standard input: nothing to write, and an open one can keep the command waiting.
+        streams[1].close()
         var output = "<timeout: $command>"
         val reader = Thread {
             output = listOf(streams[0], streams[2]).joinToString("") { fd ->
@@ -85,7 +86,10 @@ class SessionEndedNotificationOpensFinishCardTest {
 
         ROUTE.forEachIndexed { index, point ->
             // A fix at a time, each one taken in before the next: it is the last point of the recorded path.
-            session.eventually({ "fix $index never reached the session: ${session.manager.currentState.value}; shell ${shellOutputs.distinct()}" }) {
+            session.eventually({
+                "fix $index never reached the session: ${session.manager.currentState.value}; " +
+                    "shell ${shellOutputs.distinct()}"
+            }) {
                 sendFix(point)
                 when (val state = session.manager.currentState.value) {
                     is TrackingState.Finished -> true
