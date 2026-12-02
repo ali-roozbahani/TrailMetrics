@@ -11,6 +11,7 @@ import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import dev.roozbahani.trailmetrics.domain.util.formatDistance
 import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,19 +59,46 @@ class SessionEndedNotifier(
             manager.currentState.collect { state ->
                 val isFinished = state is TrackingState.Finished
                 // Only a transition out of Finished: a notification left by an earlier process stays until tapped.
-                if (wasFinished && !isFinished) lock.withLock { notificationManager().cancel(NOTIFICATION_ID) }
+                if (wasFinished && !isFinished) cancelNotification()
                 wasFinished = isFinished
             }
         }
     }
 
+    private suspend fun cancelNotification() = lock.withLock {
+        try {
+            notificationManager().cancel(NOTIFICATION_ID)
+        } catch (expected: CancellationException) {
+            throw expected
+        } catch (
+            @Suppress("TooGenericExceptionCaught") // the collector must outlive any failure of the system service
+            failure: Exception
+        ) {
+            logger.debug(TAG, "Removing the session-ended notification failed: $failure")
+        }
+    }
+
     private suspend fun post(manager: TrackingSessionManager, event: SessionEndedByItself) = lock.withLock {
-        if (manager.currentState.value !is TrackingState.Finished) return@withLock
+        try {
+            postLocked(manager, event)
+        } catch (expected: CancellationException) {
+            throw expected
+        } catch (
+            @Suppress("TooGenericExceptionCaught") // the collector must outlive any failure of the system service
+            failure: Exception
+        ) {
+            lastPostOutcome = SessionEndedPostOutcome.Failed
+            logger.debug(TAG, "Posting the session-ended notification failed: $failure")
+        }
+    }
+
+    private fun postLocked(manager: TrackingSessionManager, event: SessionEndedByItself) {
+        if (manager.currentState.value !is TrackingState.Finished) return
         val notificationManager = notificationManager()
         if (!notificationManager.areNotificationsEnabled()) {
             lastPostOutcome = SessionEndedPostOutcome.NotificationsDisabled
             logger.debug(TAG, "Notifications are off: the session-ended notification is not posted")
-            return@withLock
+            return
         }
         notificationManager.createNotificationChannel(
             NotificationChannel(
@@ -91,13 +119,8 @@ class SessionEndedNotifier(
             .setContentIntent(buildOpenTrackingPendingIntent(appContext, OPEN_TRACKING_REQUEST_CODE))
             .setAutoCancel(true)
             .build()
-        try {
-            notificationManager.notify(NOTIFICATION_ID, notification)
-            lastPostOutcome = SessionEndedPostOutcome.Posted
-        } catch (expected: SecurityException) {
-            lastPostOutcome = SessionEndedPostOutcome.Failed
-            logger.debug(TAG, "Posting the session-ended notification failed: $expected")
-        }
+        notificationManager.notify(NOTIFICATION_ID, notification)
+        lastPostOutcome = SessionEndedPostOutcome.Posted
     }
 
     private fun notificationManager(): NotificationManager =

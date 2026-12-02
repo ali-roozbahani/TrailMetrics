@@ -116,8 +116,8 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
         }
     }
 
-    private fun posted(): Notification? =
-        shadowOf(notificationManager).getNotification(SessionEndedNotifier.NOTIFICATION_ID)
+    private val posted: Notification?
+        get() = shadowOf(notificationManager).getNotification(SessionEndedNotifier.NOTIFICATION_ID)
 
     private fun startPlanned() {
         manager.start(ROUTE.first(), ActivityType.Running, ROUTE)
@@ -136,7 +136,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
     fun `the route's end posts the notification with the title, the text, the channel and the tap target`() {
         startNotifierAndFinish()
 
-        val notification = assertNotNull(posted())
+        val notification = assertNotNull(posted)
         assertEquals("Route completed", notification.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(SessionEndedNotifier.CHANNEL_ID, notification.channelId)
         assertTrue(notification.flags and Notification.FLAG_AUTO_CANCEL != 0)
@@ -156,7 +156,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
 
         startNotifierAndFinish()
 
-        assertNull(posted())
+        assertNull(posted)
         assertEquals(SessionEndedPostOutcome.NotificationsDisabled, notifier.lastPostOutcome)
         assertTrue(logger.messages.any { it.contains("Notifications are off") }, logger.messages.toString())
     }
@@ -166,12 +166,35 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
     fun `a refused post is logged as Failed and does not crash`() {
         startNotifierAndFinish()
 
-        assertNull(posted())
+        assertNull(posted)
         assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
         assertTrue(
             logger.messages.any { it.contains("Posting the session-ended notification failed") },
             logger.messages.toString()
         )
+    }
+
+    @Test
+    @Config(sdk = [35], shadows = [FailingOnceNotificationManagerShadow::class])
+    fun `a post that throws something else is logged as Failed, does not crash, and the next route end posts`() {
+        FailingOnceNotificationManagerShadow.failuresLeft = 1
+
+        startNotifierAndFinish()
+
+        assertNull(posted)
+        assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
+        assertTrue(
+            logger.messages.any { it.contains("Posting the session-ended notification failed") },
+            logger.messages.toString()
+        )
+
+        startPlanned()
+        ROUTE.drop(1).forEach {
+            locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
+        }
+
+        assertNotNull(posted)
+        assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
     }
 
     @Test
@@ -182,26 +205,26 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
         manager.stop()
         runBlocking { manager.discard() }
 
-        assertNull(posted())
+        assertNull(posted)
         assertNull(notifier.lastPostOutcome)
     }
 
     @Test
     fun `saving the finished session, or starting a new one, removes the notification`() {
         startNotifierAndFinish()
-        assertNotNull(posted())
+        assertNotNull(posted)
 
         runBlocking { manager.clearSession() }
 
-        assertNull(posted())
+        assertNull(posted)
         startPlanned()
         ROUTE.drop(1).forEach {
             locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
         }
-        assertNotNull(posted())
+        assertNotNull(posted)
         startPlanned()
 
-        assertNull(posted())
+        assertNull(posted)
     }
 
     @Test
@@ -211,7 +234,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest {
         notifier.start(manager)
         startPlanned()
 
-        assertNotNull(posted())
+        assertNotNull(posted)
     }
 
     @Test
@@ -256,5 +279,23 @@ class ThrowingNotificationManagerShadow : ShadowNotificationManager() {
     @Implementation
     override fun notify(tag: String?, id: Int, notification: Notification) {
         throw SecurityException("refused")
+    }
+}
+
+/** A system whose post fails with an exception that is not a [SecurityException], for the first calls only. */
+@Implements(NotificationManager::class)
+class FailingOnceNotificationManagerShadow : ShadowNotificationManager() {
+    @Implementation
+    override fun notify(id: Int, notification: Notification) {
+        if (failuresLeft > 0) {
+            failuresLeft--
+            throw UnsupportedOperationException("broken")
+        }
+        super.notify(id, notification)
+    }
+
+    companion object {
+        @Volatile
+        var failuresLeft: Int = 0
     }
 }
