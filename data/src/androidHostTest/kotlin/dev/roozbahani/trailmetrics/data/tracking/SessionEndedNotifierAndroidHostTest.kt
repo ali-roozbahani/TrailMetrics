@@ -66,7 +66,7 @@ class SessionEndedNotifierAndroidHostTest {
 
 /** The fakes and helpers the notifier tests share: a real session manager, a fake location source, no service. */
 @OptIn(ExperimentalCoroutinesApi::class) // the test dispatchers have no stable replacement
-abstract class SessionEndedNotifierHostFixture {
+open class SessionEndedNotifierHostFixture {
 
     protected val context: Context = ApplicationProvider.getApplicationContext()
     protected val scheduler = TestCoroutineScheduler()
