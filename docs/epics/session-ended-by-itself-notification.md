@@ -17,7 +17,7 @@
 - **Approved by:** the owner, 2026-12-01: D1 to D9 as written, with two changes asked in the review of #468 and made in this
   plan: the notification permission's system alert is kept out of the iOS UI tests (D4, S4, S5), and S2 is a `feature/` branch
   (it adds the elapsed time, D8). The owner still merges the PR that adds this plan (`/docs/epics/` is a protected path).
-- **Status:** plan, approved 2026-12-01. The orchestrator's board commit at the end of the run sets this line to `done`.
+- **Status:** done (all five subtasks merged into the integration branch, 2026-12-02).
 - **Source:** BOARD.md records `session-ended-by-itself-notification` (Order 62; its Done when asks for "a short design the owner
   approves": this plan is that design) and `android-tracking-notification-content` (Order 190; it changes the same Android
   notification code, so it rides in this epic).
