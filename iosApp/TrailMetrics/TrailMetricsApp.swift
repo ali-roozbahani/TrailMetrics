@@ -97,6 +97,10 @@ struct TrailMetricsApp: App {
 
 /// The app's `UIApplicationDelegate`, for the one callback SwiftUI's scene life cycle has no equivalent of.
 final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
+    /// The notification center's delegate holds it weakly, so the app delegate owns it.
+    private let sessionEndedNotifications = SessionEndedNotificationDelegate {
+        SessionEndedNotificationTap.shared.request()
+    }
     private static let logger = Logger(subsystem: "dev.roozbahani.TrailMetrics", category: "LiveActivity")
 
     /// The notification delegate is set before this returns, so a tap that launches the app is delivered.
@@ -104,7 +108,7 @@ final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().delegate = sessionEndedNotifications
         return true
     }
 
@@ -115,27 +119,6 @@ final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
     func applicationWillTerminate(_ application: UIApplication) {
         let finished = LiveActivityTermination.endAllBeforeTermination()
         Self.logger.notice("applicationWillTerminate: Live Activities ended, finished in time: \(finished)")
-    }
-}
-
-extension TrailMetricsAppDelegate: UNUserNotificationCenterDelegate {
-    /// The session-ended notification is shown while the app is in the foreground too.
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        await notification.request.identifier == SessionEndedNotifier.notificationIdentifier
-            ? [.banner, .list, .sound] : []
-    }
-
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard await response.notification.request.identifier == SessionEndedNotifier.notificationIdentifier else {
-            return
-        }
-        await SessionEndedNotificationTap.shared.request()
     }
 }
 
