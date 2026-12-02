@@ -15,15 +15,21 @@ import Tracking
 struct ContentView: View {
     @State private var selectedTab: AppTab = .route
     @StateObject private var savedSessionOffer = SavedSessionOfferModel()
+    @ObservedObject private var sessionEndedTap = SessionEndedNotificationTap.shared
     private let liveActivityLink: LiveActivityLink
+    private let notificationCenter: any NotificationCenterClient
 
-    init(liveActivityLink: LiveActivityLink = LiveActivityLink()) {
+    init(
+        liveActivityLink: LiveActivityLink = LiveActivityLink(),
+        notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
+    ) {
         self.liveActivityLink = liveActivityLink
+        self.notificationCenter = notificationCenter
     }
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            RouteTab(savedSessionOffer: savedSessionOffer)
+            RouteTab(savedSessionOffer: savedSessionOffer, notificationCenter: notificationCenter)
                 .tabItem {
                     Label { Text("Route", bundle: .main) } icon: { Image(systemName: "map") }
                 }
@@ -38,6 +44,11 @@ struct ContentView: View {
         .tint(Color.trailGreen)
         .onAppear { StartupSignposts.endFirstScreen() }
         .onOpenURL(perform: handleOpenURL)
+        // A tap on the session-ended notification: the Route tab, where the session's Tracking screen is (or is
+        // offered by the restore below, after a cold launch).
+        .onChange(of: sessionEndedTap.isPending, initial: true) { _, isPending in
+            if isPending, sessionEndedTap.take() { selectedTab = .route }
+        }
         // Once per launch: the model ignores a later run of this task.
         .task { await savedSessionOffer.restoreOnce() }
         .onChange(of: savedSessionOffer.offer) { _, offer in
@@ -81,6 +92,7 @@ private struct RouteTab: View {
     /// The restored session to offer as the Tracking screen and whether it is still being read; the
     /// Tracking screen offers no Start until it has been.
     @ObservedObject var savedSessionOffer: SavedSessionOfferModel
+    let notificationCenter: any NotificationCenterClient
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -101,7 +113,8 @@ private struct RouteTab: View {
                     plannedRoutePoints: destination.route.plannedRoutePoints,
                     startPoint: destination.route.startPoint,
                     savedSessionOffer: savedSessionOffer,
-                    opensRestoredSession: destination.opensRestoredSession
+                    opensRestoredSession: destination.opensRestoredSession,
+                    notificationCenter: notificationCenter
                 )
                 .toolbar(.hidden, for: .tabBar)
             }
