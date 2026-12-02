@@ -1,15 +1,52 @@
 package dev.roozbahani.trailmetrics.data.tracking
 
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import androidx.test.core.app.ApplicationProvider
 import dev.roozbahani.trailmetrics.data.R
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
+import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
+import dev.roozbahani.trailmetrics.domain.util.Clock
+import dev.roozbahani.trailmetrics.domain.util.Logger
+import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowNotificationManager
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-/** The session-ended notification's texts are string resources of `data`, with the wording the owner approved (D2, D3). */
+/**
+ * The session-ended notification's texts are string resources of `data`, with the wording the owner approved
+ * (D2, D3).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SessionEndedNotifierAndroidHostTest {
@@ -24,5 +61,200 @@ class SessionEndedNotifierAndroidHostTest {
             context.getString(R.string.session_end_notification_text, "5.21 km", "42:10")
         )
         assertEquals("Finished sessions", context.getString(R.string.session_end_notification_channel))
+    }
+}
+
+/** The notifier posts and removes the notification on the session's transitions, with fakes and no service. */
+@OptIn(ExperimentalCoroutinesApi::class) // the test dispatchers have no stable replacement
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SessionEndedNotifierTransitionsAndroidHostTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val scheduler = TestCoroutineScheduler()
+    private val locations = FakeLocations()
+    private val logger = FakeLog()
+    private val notifierScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
+    private val notifier = SessionEndedNotifier(context, logger, notifierScope)
+    private val notificationManager: NotificationManager
+        get() = context.getSystemService(NotificationManager::class.java)
+
+    private val manager = TrackingSessionManager(
+        locationRepository = locations,
+        updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
+        trackingServiceLauncher = object : TrackingServiceLauncher {
+            override fun start() = Unit
+            override fun stop() = Unit
+        },
+        speedCalculator = SpeedCalculator(),
+        clock = object : Clock {
+            override fun nowMillis(): Long = 0L
+            override fun elapsedRealtimeMillis(): Long = 0L
+        },
+        logger = logger,
+        trackingSessionStore = object : TrackingSessionStore {
+            override suspend fun save(session: StoredTrackingSession) = Unit
+            override suspend fun load(): StoredTrackingSession? = null
+            override suspend fun clear() = Unit
+        },
+        scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
+    )
+
+    private fun registerLauncherActivity() {
+        val launcherActivity = ComponentName(context.packageName, "${context.packageName}.MainActivity")
+        shadowOf(context.packageManager).run {
+            addOrUpdateActivity(
+                ActivityInfo().apply {
+                    packageName = launcherActivity.packageName
+                    name = launcherActivity.className
+                }
+            )
+            addIntentFilterForActivity(
+                launcherActivity,
+                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+            )
+        }
+    }
+
+    private fun posted(): Notification? =
+        shadowOf(notificationManager).getNotification(SessionEndedNotifier.NOTIFICATION_ID)
+
+    private fun startPlanned() {
+        manager.start(ROUTE.first(), ActivityType.Running, ROUTE)
+    }
+
+    private fun startNotifierAndFinish() {
+        registerLauncherActivity()
+        notifier.start(manager)
+        startPlanned()
+        ROUTE.drop(1).forEach {
+            locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
+        }
+    }
+
+    @Test
+    fun `the route's end posts the notification with the title, the text, the channel and the tap target`() {
+        startNotifierAndFinish()
+
+        val notification = assertNotNull(posted())
+        assertEquals("Route completed", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(SessionEndedNotifier.CHANNEL_ID, notification.channelId)
+        assertTrue(notification.flags and Notification.FLAG_AUTO_CANCEL != 0)
+        val tap = shadowOf(assertNotNull(notification.contentIntent)).savedIntent
+        assertEquals(TrackingService.ACTION_OPEN_TRACKING, tap.action)
+        val channel = assertNotNull(notificationManager.getNotificationChannel(SessionEndedNotifier.CHANNEL_ID))
+        assertEquals("Finished sessions", channel.name.toString())
+        assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
+        // The constant clock: the time is 00:00; the distance is the route's, in m or km.
+        val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(Regex("""^\d[\d.,]* (m|km) in 00:00\. Tap to save it\.$""").matches(text), text)
+    }
+
+    @Test
+    fun `with notifications off nothing is posted and the outcome says so`() {
+        shadowOf(notificationManager).setNotificationsEnabled(false)
+
+        startNotifierAndFinish()
+
+        assertNull(posted())
+        assertEquals(SessionEndedPostOutcome.NotificationsDisabled, notifier.lastPostOutcome)
+        assertTrue(logger.messages.any { it.contains("Notifications are off") }, logger.messages.toString())
+    }
+
+    @Test
+    @Config(sdk = [35], shadows = [ThrowingNotificationManagerShadow::class])
+    fun `a refused post is logged as Failed and does not crash`() {
+        startNotifierAndFinish()
+
+        assertNull(posted())
+        assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
+        assertTrue(
+            logger.messages.any { it.contains("Posting the session-ended notification failed") },
+            logger.messages.toString()
+        )
+    }
+
+    @Test
+    fun `stop and discard post nothing`() {
+        registerLauncherActivity()
+        notifier.start(manager)
+        startPlanned()
+        manager.stop()
+        runBlocking { manager.discard() }
+
+        assertNull(posted())
+        assertNull(notifier.lastPostOutcome)
+    }
+
+    @Test
+    fun `saving the finished session, or starting a new one, removes the notification`() {
+        startNotifierAndFinish()
+        assertNotNull(posted())
+
+        runBlocking { manager.clearSession() }
+
+        assertNull(posted())
+        startPlanned()
+        ROUTE.drop(1).forEach {
+            locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
+        }
+        assertNotNull(posted())
+        startPlanned()
+
+        assertNull(posted())
+    }
+
+    @Test
+    fun `a notification from an earlier process is not removed by a start`() {
+        notificationManager.notify(SessionEndedNotifier.NOTIFICATION_ID, Notification.Builder(context, "left").build())
+
+        notifier.start(manager)
+        startPlanned()
+
+        assertNotNull(posted())
+    }
+
+    @Test
+    fun `starting the notifier twice collects once`() {
+        notifier.start(manager)
+        val job = assertNotNull(notifierScope.coroutineContext[Job])
+        assertEquals(2, job.children.count())
+
+        notifier.start(manager)
+
+        assertEquals(2, job.children.count())
+    }
+
+    private class FakeLocations : LocationRepository {
+        private val updates = MutableSharedFlow<LocationUpdate>(extraBufferCapacity = 64)
+        override suspend fun getCurrentLocation(): Result<Coordinates> = Result.failure(IllegalStateException("unused"))
+        override fun observeLocationUpdates(): Flow<LocationUpdate> = updates
+        fun emit(update: LocationUpdate) = check(updates.tryEmit(update)) { "buffer is full" }
+    }
+
+    private class FakeLog : Logger {
+        val messages = mutableListOf<String>()
+        override fun debug(tag: String, message: String) {
+            messages += message
+        }
+    }
+
+    private companion object {
+        val ROUTE = listOf(0.0, 0.001, 0.002, 0.003, 0.00400, 0.00405, 0.00410, 0.00415)
+            .map { Coordinates(latitude = 52.0 + it, longitude = 13.0) }
+    }
+}
+
+/** A system that refuses the post, as a revoked notification permission does. */
+@Implements(NotificationManager::class)
+class ThrowingNotificationManagerShadow : ShadowNotificationManager() {
+    @Implementation
+    override fun notify(id: Int, notification: Notification) {
+        throw SecurityException("refused")
+    }
+
+    @Implementation
+    override fun notify(tag: String?, id: Int, notification: Notification) {
+        throw SecurityException("refused")
     }
 }

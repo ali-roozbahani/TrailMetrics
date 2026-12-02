@@ -13,7 +13,10 @@ class KoinGraphAndroidTest {
     fun `every definition of the Android graph resolves`() {
         checkKoinGraph(
             overrides = listOf(commonFakesModule, androidFakesModule),
-            notResolved = setOf("com.google.android.gms.location.FusedLocationProviderClient")
+            notResolved = setOf(
+                "com.google.android.gms.location.FusedLocationProviderClient",
+                "dev.roozbahani.trailmetrics.data.tracking.SessionEndedNotifier"
+            )
         )
     }
 

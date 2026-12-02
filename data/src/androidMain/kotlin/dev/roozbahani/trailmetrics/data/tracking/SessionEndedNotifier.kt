@@ -19,7 +19,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** What the last attempt to post the notification came to; `null` in [SessionEndedNotifier.lastPostOutcome] before any. */
+/**
+ * What the last attempt to post the notification came to; `null` in [SessionEndedNotifier.lastPostOutcome] before
+ * any.
+ */
 enum class SessionEndedPostOutcome { Posted, NotificationsDisabled, Failed }
 
 /**
@@ -97,7 +100,8 @@ class SessionEndedNotifier(
         }
     }
 
-    private fun notificationManager(): NotificationManager = appContext.getSystemService(NotificationManager::class.java)
+    private fun notificationManager(): NotificationManager =
+        appContext.getSystemService(NotificationManager::class.java)
 
     internal companion object {
         const val NOTIFICATION_ID: Int = 3

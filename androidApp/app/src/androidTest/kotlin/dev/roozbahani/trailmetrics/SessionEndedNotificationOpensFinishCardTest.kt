@@ -68,6 +68,11 @@ class SessionEndedNotificationOpensFinishCardTest {
 
     @Test(timeout = TEST_TIMEOUT_MS)
     fun theRoutesEndPostsTheNotificationAndItsTapOpensTheFinishCard() {
+        // TrackingService reads the notifier with getOrNull(), so a missing binding would otherwise fail silently.
+        assertNotNull(
+            GlobalContext.get().getOrNull<SessionEndedNotifier>(),
+            "SessionEndedNotifier is not resolvable from the running app's Koin graph"
+        )
         // The session LiveSessionRule started has no plan: a planned start replaces it. Not a discard first: stopping
         // the service before it called startForeground() is a crash of the app.
         // The shell user (uid 2000) may not mock locations until its app op is allowed.
