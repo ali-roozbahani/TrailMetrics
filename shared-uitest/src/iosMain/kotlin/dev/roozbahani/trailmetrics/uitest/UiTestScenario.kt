@@ -43,6 +43,15 @@ enum class UiTestScenario(
     FinishTwice(seedsHistory = false, heldCall = UiTestHeldCall.Save, failsDelete = false, walksRoute = true),
 
     /**
+     * Empty history. Location updates walk the route as in [FinishTwice], so the manager ends the session by itself
+     * at the route's end (the Finish card), but only once the held call is released: the walk waits for the release,
+     * so the test answers the system's permission alert first. The held call is [UiTestHeldCall.Save], which no
+     * test of this scenario reaches before the release (a new entry would need the iosTest helpers' `when` changed).
+     * The app uses the real notification client for it: the scenario of the session-ended notification's UI test.
+     */
+    RouteEndReached(seedsHistory = false, heldCall = UiTestHeldCall.Save, failsDelete = false, walksRoute = true),
+
+    /**
      * Empty history, nothing held. The session store holds a Paused session ([UiTestFixtures.pausedSession])
      * as an app killed while paused leaves it, so the app offers it at launch.
      */
@@ -195,7 +204,8 @@ enum class UiTestScenario(
         get() = when (this) {
             PausedSessionInRoomStore -> RoomStoredSession
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
-            FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RestoredPausedSession,
+            FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RouteEndReached,
+            RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan -> this
         }
@@ -205,6 +215,9 @@ enum class UiTestScenario(
      * (see [UiTestLocationRepository]); only [LocationIssueThenFailedSessionSave], whose store fails after that issue.
      */
     internal val reportsLocationIssueFirst: Boolean get() = this == LocationIssueThenFailedSessionSave
+
+    /** Whether the location fake's walk waits for the release of the held call; only [RouteEndReached]. */
+    internal val holdsWalkUntilRelease: Boolean get() = this == RouteEndReached
 }
 
 /** What a scenario's session store holds at launch, and when its saves throw. */

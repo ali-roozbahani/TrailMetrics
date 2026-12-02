@@ -28,12 +28,14 @@ import kotlin.coroutines.cancellation.CancellationException
  * real GPS stream; when [walksRoute], it first emits one update per route point, in order, up to the second-to-last
  * one (the last point has the start's coordinates, which route progress cannot tell from index 0). When
  * [reportsIssueFirst], it first emits [ISSUE_UPDATES] unavailable updates (a location issue), records the issue in
- * [controls], and then emits one fix at the route's second point.
+ * [controls], and then emits one fix at the route's second point. When [holdsWalkUntilRelease], the walk waits for
+ * [UiTestControls.releaseHeldCalls] first (through the scenario's held call), so a test chooses when the route ends.
  */
 internal class UiTestLocationRepository(
     private val walksRoute: Boolean,
     private val controls: UiTestControls,
-    private val reportsIssueFirst: Boolean = false
+    private val reportsIssueFirst: Boolean = false,
+    private val holdsWalkUntilRelease: Boolean = false
 ) : LocationRepository {
     override suspend fun getCurrentLocation(): Result<Coordinates> = Result.success(UiTestFixtures.start)
 
@@ -50,6 +52,7 @@ internal class UiTestLocationRepository(
             )
         }
         if (walksRoute) {
+            if (holdsWalkUntilRelease) controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
             UiTestFixtures.route.points.dropLast(1).forEach { point ->
                 emit(
                     LocationUpdate.Success(
