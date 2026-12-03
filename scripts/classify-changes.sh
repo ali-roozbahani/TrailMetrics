@@ -10,7 +10,8 @@
 #   scripts/classify-changes.sh --files <path>...  classify the given paths instead
 #   scripts/classify-changes.sh --github           CI: `push` is always full; `pull_request`
 #                                                  classifies the diff from PR_BASE_SHA (fetched
-#                                                  if missing, by scripts/ci/pr-base.sh) to HEAD. Writes
+#                                                  if missing, by scripts/ci/pr-base.sh) to HEAD; an
+#                                                  epic PR (below) is always full. Writes
 #                                                  `decision=<light|full>` to $GITHUB_OUTPUT and
 #                                                  the result to $GITHUB_STEP_SUMMARY.
 #   scripts/classify-changes.sh --self-test        run the fixtures in scripts/classify-changes-fixtures/
@@ -322,8 +323,21 @@ classify_files() {
     rm -f "$tmp"
 }
 
-# CI mode (see the header). EVENT_NAME and PR_BASE_SHA come from the workflow's env, never
-# from interpolated event text. scripts/ci/pr-base.sh validates and fetches the base, as it does
+# An epic PR (owner decision of 2026-12-03): a pull request whose head branch starts with feature/epic/ and is a
+# branch of this repository (PR_HEAD_REPO equal to PR_BASE_REPO, both set), so a fork's branch of that name is not
+# one. Its decision is always full, whatever the diff: CI confirms the exact head of an epic PR as it does a push of
+# main (.github/workflows/ci.yml, `plan`).
+is_epic_pr() {
+    local ref="${PR_HEAD_REF:-}" head_repo="${PR_HEAD_REPO:-}" base_repo="${PR_BASE_REPO:-}"
+    case "$ref" in
+        feature/epic/?*) ;;
+        *) return 1 ;;
+    esac
+    [ -n "$head_repo" ] && [ "$head_repo" = "$base_repo" ]
+}
+
+# CI mode (see the header). EVENT_NAME, PR_BASE_SHA, PR_HEAD_REF, PR_HEAD_REPO and PR_BASE_REPO come from the
+# workflow's env, never from interpolated event text. scripts/ci/pr-base.sh validates and fetches the base, as it does
 # for CI's other base-comparing steps; this function only words its answer.
 github_mode() {
     local result decision=full event="${EVENT_NAME:-}" base rc heavy_report="" heavy_failed=0
@@ -352,6 +366,10 @@ github_mode() {
         *) result="full"$'\n'"(no file list: scripts/ci/pr-base.sh exited $rc)" ;;
     esac
     [ "${result%%$'\n'*}" = "light" ] && decision=light
+    if [ "$event" = pull_request ] && is_epic_pr; then
+        result="full"$'\n'"(epic pull request, head ${PR_HEAD_REF}: always full; the diff alone would be ${decision})"
+        decision=full
+    fi
     if [ "$heavy_failed" = 1 ]; then
         decision=full
         result="full"$'\n'"(heavy-scripts check failed: every change is full until it passes)"
@@ -479,7 +497,7 @@ run_fixture() {
         envv+=("${item//\{BASE\}/$base}")
     done
     : >"$tmp/github_output"
-    (cd "$tmp" && env -u EVENT_NAME -u PR_BASE_SHA \
+    (cd "$tmp" && env -u EVENT_NAME -u PR_BASE_SHA -u PR_HEAD_REF -u PR_HEAD_REPO -u PR_BASE_REPO \
         GITHUB_OUTPUT="$tmp/github_output" GITHUB_STEP_SUMMARY="$tmp/summary" \
         GIT_CEILING_DIRECTORIES="$tmp" ${envv[@]+"${envv[@]}"} \
         bash "$entry" --root "$root" ${argv[@]+"${argv[@]}"}) >"$tmp/stdout" 2>"$tmp/stderr"

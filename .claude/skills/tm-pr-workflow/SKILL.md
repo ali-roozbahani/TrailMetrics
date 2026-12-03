@@ -70,8 +70,8 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   - An unacknowledged `failure`: STOP before any edit. Report the PR and merge SHA, the failed jobs,
     your classification from reading the log as data (`defect`, a flake already in `CI_FLAKES.md`,
     `infra` or `unknown`, with the evidence line) and your recommended way out; wait for the
-    owner. Never fix or re-run anything on `main`. The Android and iOS jobs run only on the push of `main`, after
-    the merge (owner decision of 2026-11-30), so a red build or test job is most likely a `defect` of the merged
+    owner. Never fix or re-run anything on `main`. The Android and iOS jobs run on the push of `main`, after
+    the merge, and on no pull request but an epic PR (owner decisions of 2026-11-30 and 2026-12-03), so a red build or test job is most likely a `defect` of the merged
     commit, and the way out is its fix or its revert as a PR (below). A full run of a branch, or again after the
     runner shortage, is the owner's `workflow_dispatch` (`gh workflow run CI --ref <branch>`). A dispatch run is read
     by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's

@@ -214,9 +214,10 @@ duties of the old owner it must cover, and the local review asks whether the dif
   "Branching"), and an integration branch is new functionality. The prefix does not decide whether CI runs: the
   epic PR is against `main`, `pull_request` filters on the PR's base branch, and `ci.yml` has no push trigger for
   an epic branch (it would start a second run for the same commit; `scripts/check-ci-triggers.sh` keeps it so).
-  The branch is pushed once, when the epic PR is opened, and not as a backup. A full CI run of the branch (the Android
-  and iOS jobs, which do not run on a pull request) is the owner's `workflow_dispatch`: `gh workflow run CI --ref
-  feature/epic/<slug>`. A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
+  The branch is pushed once, when the epic PR is opened, and not as a backup. The epic PR gets the full CI run of a
+  push of `main`, the Android and iOS jobs included (owner decision of 2026-12-03): `ci.yml`'s `plan` runs for a
+  pull request whose head is `feature/epic/**` of this repository, and `scripts/classify-changes.sh --github` decides
+  `full` for it (`running-an-epic.md`, step 5).
 - **`epic/` segment, so a rule (a ruleset, a pre-flight check, a pattern in a script) can target integration
   branches without catching subtask branches.** The pattern `feature/epic/*` matches the integration branch. It doesn't match
   subtask branches named `<type>/<epic-slug>-<subtask>`.
@@ -232,7 +233,8 @@ epic PR is opened, and `main`'s own protection guards the epic PR. As the owner 
 required; approvals required: none; dismiss stale approvals: on; code-owner review: on; strict (up to date before merging): on; conversations,
 signed commits, linear history, deployments, lock branch: off; "Do not allow bypassing the above settings": off, so an administrator may
 bypass; force pushes and deletions: off; required checks `Repo tooling — policy checks and script self-tests` and `Review — pr-reviewer`.
-The Android and iOS builds do not run on the epic PR (`running-an-epic.md`, step 5). A ruleset on
+The Android and iOS builds run on the epic PR but are not required checks of `main`'s protection; merge condition 3
+(`merging-the-epic.md`) requires them green. A ruleset on
 `feature/epic/*` that requires a pull request and passing checks would refuse a fix pushed to the open epic PR after a red CI, so none may be active
 while an epic runs. The owner deletes it himself; the orchestrator never creates, edits or deletes a ruleset.
 
