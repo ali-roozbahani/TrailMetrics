@@ -468,7 +468,7 @@ run, and the jobs it hit are counted below.
   `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity`,
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
-- Count: 6
+- Count: 12
 - Status: escalated: flake-ios-ui-live-activity-background-stop-not-ended
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
@@ -482,13 +482,32 @@ run, and the jobs it hit are counted below.
   - 2026-12-01, local gate on commit 29ce5490 (the epic of the session-ended notification, subtask S1; failed 18:35:40Z, the next
     gate run on the same commit passed at 18:55:13Z), re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261201-185513-ios`).
     S1 changes only `domain`.
+  - 2026-12-01, local gate on commit 2bf6e6f4 (the same epic, S2; failed 19:17:55Z), re-run: no. The same gate also failed on
+    S2's Android UI tests, so the commit was not run again: S2's next gate, on its fix 5ac02b53, passed the iOS UI tests at
+    22:38:57Z. No `scripts/ui-flake.sh` id (no pass followed on the same commit).
+  - 2026-12-01, local gate on commit d1652d12 (the same epic, S4 and S5; failed 20:28:48Z), re-run: no. The same gate also failed
+    on a race in `SessionEndedNotifierTests`, so the commit was not run again; the iOS UI tests next passed at 00:00:58Z on
+    fd4b5778. No `scripts/ui-flake.sh` id.
   - 2026-12-02, local gate on commit fd4b5778 (the same epic, S4 and S5 gated together; failed 00:22:28Z, the next gate run on the
     same commit passed at 00:41:11Z), re-run: no (`scripts/ui-flake.sh` id `20261202-004111-ios`). S4 and S5 add a notifier and its
     UI test; neither touches the Live Activity or `LiveActivityStopUITests`.
   - 2026-12-02, local gate on commit 059c0212 (the same epic, S5 after the integration tip was merged in, the same tree as fd4b5778;
     failed 01:00:53Z, the next gate run on the same commit passed at 01:19:01Z), re-run: no (`scripts/ui-flake.sh` id
     `20261202-011901-ios`).
+  - 2026-12-02, local gate on commit c6c2f866 (the same epic, its PR #470; failed 11:02:25Z), re-run: no. The same gate also failed
+    its board check; the next gate, on 38c3e238 (a rewording in `CI_FLAKES.md` and in a comment of `config/ui-test-limits.properties`, no iOS code), passed the iOS UI
+    tests at 11:22:07Z. No `scripts/ui-flake.sh` id (`config/ui-test-limits.properties` is in both platforms' UI scope by `classify-changes.sh --ui-scope`).
+  - 2026-12-02, local gate on commit 27037bcd (the same epic, #470; failed 13:40:21Z, the next gate run on the same commit passed
+    at 14:00:04Z), re-run: no (`scripts/ui-flake.sh` id `20261202-140004-ios`). The commit is empty: it only records test evidence in its message.
+  - 2026-12-03, local gate on commit f6cf94d9 (#472; failed 10:54:31Z, the next gate run on the same commit passed at 11:14:04Z),
+    re-run: no (`scripts/ui-flake.sh` id `20261203-111404-ios`). #472 changes the gate's scripts, skills and the implementer's definition, no app code.
+  - 2026-12-03, local gate on commit 37735ee8 (#474; failed 13:10:45Z, the next gate run on the same commit passed at 13:31:25Z),
+    re-run: no (`scripts/ui-flake.sh` id `20261203-133125-ios`). #474 changes CI's workflow, tooling scripts, the skills and `CLAUDE.md`, no app code.
 - Escalated: flake-ios-ui-live-activity-background-stop-not-ended (`BOARD.md`), at count 3.
+- Cost in the epic of the session-ended notification (2026-12-01 to 12-02): it failed 7 of the epic's gate runs (24 by the owner's
+  count; the run record lists 22 that ended or were stopped). Four of them failed on this flake alone and were run again on the
+  same commit, about 1 h 20 min of reruns (19.5, 18.6, 18.0 and 19.7 min by the run record); the other three also failed on
+  another step. Every time a commit was run again, the iOS UI tests passed.
 - Notes: the wait is the 10 s absence of the Live Activity's Stop button in the Notification Center, after the positive signal
   that the Notification Center was open (that assertion passed). The first commit's diff did not touch the Live Activity or its
   tests; the second (#426) removed the Darwin-notification Stop path, and on it the test passed 4 of 5 runs.
@@ -522,3 +541,19 @@ run, and the jobs it hit are counted below.
   - 2026-12-01, the same 8-run measurement as `android-ui-notification-stop-action-hidden`, run 1 of 8, re-run: no.
 - Notes: seen once and not explained. It is recorded as its own signature because its first error line differs; it may share the
   cause above.
+
+## android-ui-emulator-already-attached
+
+- Signature: job `local gate: Android UI tests`, step `Run Android UI tests`, before any test, first error line
+  "android-ui-tests: emulator-5560 is already attached; it is not started by this run, so it is not reused. Stop it first."
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-01, local gate on commit fd4b5778 (the epic of the session-ended notification, S4 and S5 gated together, gate run 9 of
+    the epic by the owner's count; failed 23:44:08Z after 0 s, no test ran; the next gate run on the same commit passed the Android
+    UI tests at 00:09:10Z), re-run: no (`scripts/ui-flake.sh` id `20261202-000910-android`).
+- Notes: an environment failure, not a test: the emulator of another subtask's worker (S3) was still attached on the dedicated
+  serial when the gate's Android UI step started, and `scripts/android-ui-tests.sh` refuses to reuse an emulator it did not start.
+  Since #472 the gate checks for it before its long steps (`scripts/check-ui-emulator-free.sh`, the step "ui emulator free") and
+  stops in seconds, so this condition now ends the gate as that step's failure, not as a failure of the Android UI tests, and
+  `scripts/ui-flake.sh` no longer records it.
