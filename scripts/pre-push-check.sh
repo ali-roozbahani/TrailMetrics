@@ -21,7 +21,10 @@
 # a step never before one it depends on:
 #   (a) the repo checks and the script self-tests (no build)
 #   (b) the static checks of both platforms: SwiftLint pin, SwiftLint and its rules' self-tests, Android lint, detekt
-#       (detekt detektTyped, all source sets, androidTest and androidHostTest included)
+#       (detekt detektTyped, all source sets, androidTest and androidHostTest included). Android lint before detekt
+#       because it is cheaper: median 4.4 s against 15.8 s over the gate logs of 2026-11-29 to 2026-12-03 (68 and 69
+#       runs). A tie would put detekt first: it caught most of the late failures.
+#   A stop in (a) or (b), and any --static run, is not a fix attempt of the retry budget (tm-pr-workflow, retry-budget.md).
 #       -- end of --static; then, before the long steps, the iOS secrets config and the stray UI emulator --
 #   (c) unit tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
 #   (d) coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build

@@ -189,7 +189,7 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   commit, and the choice:
   - **fix**: the reproducing test first (the failed CI step is a gate step), red on the merged code, then the fix;
   - **revert**: `git revert <merge commit>` on the entry's branch (its own tool call), when the cause is not
-    found, or the fix does not pass the gate, within the gate's 2 fix attempts (`tm-pr-workflow`, "Retry budget").
+    found, or the fix does not pass the gate, within the gate's 2 counted fix attempts (`tm-pr-workflow`, "Retry budget").
     The owner may name the choice in his "go on".
   Either PR has no build CI, like every PR: the gate on its exact head (merge condition 7) and `main`'s next push
   run are its proof.

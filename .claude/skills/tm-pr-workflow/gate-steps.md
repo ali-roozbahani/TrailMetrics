@@ -29,7 +29,8 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
 - **A failing step** (a timeout of a UI-test step counts) fails the gate and stops it: no later step
   runs, a failing script self-test included. The gate prints the step's failure block and `Gate stopped
   after "<step>". Fix it and run the gate again. Do not push.` Fix it within the "Retry budget"
-  (`retry-budget.md`). A step after it did not run, so it is neither passed nor failed.
+  (`retry-budget.md`): a stop in the repo checks, self-tests or static checks is not a counted attempt, a
+  stop in a test, build or later step is. A step after it did not run, so it is neither passed nor failed.
 - **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
   groups, its self-test the exact list): the repo checks and script self-tests, the static checks of both
   platforms (SwiftLint, Android lint, detekt), the unit tests of both, coverage verify and the builds, then
