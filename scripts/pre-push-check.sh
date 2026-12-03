@@ -258,15 +258,6 @@ gate_repo_checks() {
     gate_run_self_tests "script self-tests (tooling, macos)" tooling macos
 }
 
-# Clear Room's schema build output before the first Gradle step (lint, the tests and assembleDebug all run
-# :data:copyRoomSchemas). Room writes it only when the schema differs from the committed one, so an entity change
-# that was built and then reverted leaves a stale file that copyRoomSchemas would copy back over data/schemas/, a
-# false red in "room schema export fresh". Without it the KSP tasks run again (about 2 seconds on a warm build) and
-# write it only for a real difference; copyRoomSchemas finds no source and leaves data/schemas/ alone.
-gate_clear_room_schema_output() {
-    rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
-}
-
 # --- (b) the static checks of both platforms (unless the decision is light), cheapest first ---
 gate_static_checks() {
     if [ "$RUN_IOS_STEPS" = true ]; then
@@ -283,7 +274,13 @@ gate_static_checks() {
         gate_run_self_tests "script self-tests (ios-swiftlint)" ios-swiftlint
     fi
     if [ "$DECISION" = full ]; then
-        gate_clear_room_schema_output
+        # Clear Room's schema build output before the first Gradle step (lint, the tests and assembleDebug all run
+        # :data:copyRoomSchemas). Room writes it only when the schema differs from the committed one, so an entity
+        # change that was built and then reverted leaves a stale file that copyRoomSchemas would copy back over
+        # data/schemas/, a false red in "room schema export fresh". Without it the KSP tasks run again (about 2 seconds
+        # on a warm build) and write it only for a real difference; copyRoomSchemas finds no source and leaves
+        # data/schemas/ alone. scripts/check-room-schema.sh --self-test checks that this line comes first.
+        rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
         run_step "android lint"  ./gradlew lint --console=plain
         # All of detekt's source sets, androidTest and androidHostTest included (detektTyped is the type-resolution run).
         run_step "detekt"        ./gradlew detekt detektTyped --console=plain
@@ -640,7 +637,6 @@ gate_self_test() {
                 esac
             }
             gate_have_swiftlint() { return 0; }
-            gate_clear_room_schema_output() { :; }
             gate_end_reports() { :; }
             gate_set_exit_trap
             gate_run_sequence
@@ -708,10 +704,9 @@ gate_self_test() {
         && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && [ ! -e "$st_repo/.git/.gate-passed-heads" ]; then
         st_ok "a --static pass ends with STATIC_EXIT 0 and records no pass"
     else st_bad "a --static pass: rc $(cat "$ST_ROOT/static.rc"), last line '$(st_last static)', or a record was written"; fi
-    if [ -x scripts/gate-result.sh ]; then
-        if scripts/gate-result.sh "$ST_ROOT/static.out" "$st_sha" >/dev/null 2>&1; then st_bad "gate-result.sh accepted a --static output"
-        else st_ok "gate-result.sh does not accept a --static output"; fi
-    fi
+    if [ ! -x "$REPO_ROOT/scripts/gate-result.sh" ]; then st_bad "scripts/gate-result.sh is missing or not executable"
+    elif "$REPO_ROOT/scripts/gate-result.sh" "$ST_ROOT/static.out" "$st_sha" >/dev/null 2>&1; then st_bad "gate-result.sh accepted a --static output"
+    else st_ok "gate-result.sh does not accept a --static output"; fi
     st_run static full true true true swiftlint static-stop
     if [ "$(st_steps static-stop)" = "${a}swiftlint version|swiftlint|" ] && [ "$(cat "$ST_ROOT/static-stop.rc")" = 1 ] \
         && [ "$(st_last static-stop)" = "STATIC_EXIT 1 HEAD $st_sha" ]; then
