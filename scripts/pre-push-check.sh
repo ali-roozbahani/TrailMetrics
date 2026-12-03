@@ -303,7 +303,8 @@ ios_secrets_config_present() {
 }
 
 # pre_long_check <name> <command...>: a check of the machine, not of the branch, that stops the gate before the long
-# steps when they could not run anyway. It prints its own message and nothing when it passes.
+# steps when they could not run anyway. Its output is printed either way, so a pass that checked nothing (no adb)
+# says so.
 pre_long_check() {
     local name="$1" out
     shift
@@ -314,6 +315,9 @@ pre_long_check() {
         echo "Gate stopped before the long steps. Do not push."
         exit 1
     fi
+    echo "==> $name"
+    [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/    /'
+    return 0
 }
 
 # --- before the long steps (full gate only): what would make them fail for a reason that is not the branch ---
@@ -690,6 +694,8 @@ gate_self_test() {
         && [ "$(st_last stop-emulator)" = "GATE_EXIT 1 HEAD $st_sha" ]; then
         st_ok "the stray-emulator check stops the gate before the long steps"
     else st_bad "after the stray-emulator check the gate ran: $(st_steps stop-emulator)"; fi
+    if grep -qxF '==> ui emulator free' "$ST_ROOT/order.out"; then st_ok "a passing check before the long steps prints its name and output"
+    else st_bad "a passing check before the long steps printed nothing"; fi
     st_run full full false false false - android-only-no-ui
     if [ "$(st_steps android-only-no-ui)" = "${a}android lint|detekt|unit tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|" ]; then
         st_ok "without iOS and UI scope no iOS, emulator or UI step runs"
