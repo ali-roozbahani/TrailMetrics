@@ -433,7 +433,22 @@ handle_subagent_stop() {
         echo "local review not recorded: no 'SHA: <full sha>' line in the reviewer's first message" >&2
         return 0
     fi
-    root="$(git -C "${cwd:-$PWD}" rev-parse --show-toplevel 2>/dev/null)" || { echo "local review not recorded: not a git work tree" >&2; return 0; }
+    # The reviewer reads the repository's files from the session's working directory, so only a review run from the
+    # repository root is recorded. In the first epic run a reviewer started in .git/review-input approved, and its
+    # report was dropped with "not a git work tree" and no word on where to start it.
+    local where="${cwd:-$PWD}" here gd hint=""
+    if ! root="$(git -C "$where" rev-parse --show-toplevel 2>/dev/null)"; then
+        if gd="$(git -C "$where" rev-parse --absolute-git-dir 2>/dev/null)" && [ "$(basename "$gd")" = .git ]; then
+            hint=" (cd $(dirname "$gd"))"
+        fi
+        echo "local review not recorded: the reviewer ran in $where, which is not in a git work tree (inside the git directory?); start the reviewer from the repository root$hint and review again" >&2
+        return 0
+    fi
+    here="$(cd "$where" 2>/dev/null && pwd -P)" || here="$where"
+    if [ "$here" != "$root" ]; then
+        echo "local review not recorded: the reviewer ran in $where, not at the repository root, and read the repository's files from there; start the reviewer from the repository root (cd $root) and review again" >&2
+        return 0
+    fi
     printf '%s\n' "$msg" | (cd "$root" && "$GATE" record "$sha") >&2 || echo "local review not recorded (see the reason above)" >&2
     return 0
 }
@@ -658,6 +673,24 @@ self_test() {
         '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"text",text:$m}]}}' >"$tr"
     jq -n --arg p "$tr" --arg d "$repo" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>&1 || fails=$((fails + 1))
     expect "a plain final message is recorded too" 0 "git push"
+    # The start directory: a review run anywhere but the repository root is not recorded, and the message names the root.
+    local where root_p
+    root_p="$(cd "$repo" && pwd -P)"
+    mkdir -p "$repo/sub" "$repo/.git/review-input"
+    for where in "$repo/.git/review-input" "$repo/sub"; do
+        git -C "$repo" commit -q --allow-empty -m "start in $(basename "$where")"
+        head5="$(git -C "$repo" rev-parse HEAD)"
+        jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
+            '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
+        jq -n --arg p "$tr" --arg d "$where" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
+        if grep -qF "start the reviewer from the repository root (cd $root_p)" "$tmp/err"; then
+            echo "ok   a review run from $(basename "$where") names the repository root"
+        else
+            echo "FAIL a review run from $(basename "$where") names the repository root: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1))
+        fi
+        expect "a review run from $(basename "$where") is not recorded" 2 "git push"
+    done
+    rmdir "$repo/sub"
 
     # The report may reach the transcript after the hook starts (SubagentStop can run before the
     # handback line is flushed). Each case runs on a new commit so an earlier record cannot allow it.

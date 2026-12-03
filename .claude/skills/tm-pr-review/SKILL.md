@@ -18,7 +18,9 @@ lines `SHA: <full sha>` and `MESSAGE_FILE: <absolute path>`: then the file holds
 equal the prompt's.
 
 - `SHA`: the full commit SHA to review, which is HEAD.
-- `BASE`: `git merge-base HEAD origin/main`.
+- `BASE`: the commit the inputs were made against, the one in `INPUT_DIR`'s `base`: `git merge-base HEAD origin/main`, or,
+  for an epic's subtask (`scripts/local-review-prepare.sh --base <integration branch>`), the merge-base with that branch.
+  `scripts/local-review-prepare.sh` passes its own base to `scripts/review-task.sh --base`, so the two are equal.
 - `INPUT_DIR`: the absolute review input directory the session filled.
 - `TASK`: the PR description, as `scripts/review-task.sh <draft>` prints it, the same text
   CI's reviewer gets: a fixed header, the description between its markers, and each board
@@ -352,14 +354,18 @@ as part of that HEAD, not one by one.
    It fills the input directory from git alone (`head`, `base`, `branch`, `status`, `commits`,
    `diff`, `protected`, and `rule-changes` computed with the base's copy of
    `scripts/check-skill-rule-changes.sh`, never the working tree's), writes the reviewer's whole
-   message to `message` in that directory (the output of `scripts/review-task.sh <draft>`) and
-   prints the prompt of step 2. It refuses on a dirty tree. If `rule-changes` cannot be written it
+   message to `message` in that directory (the output of `scripts/review-task.sh --base <its base> <draft>`) and
+   prints the prompt of step 2. It refuses on a dirty tree. It runs only from the repository root
+   (`git rev-parse --show-toplevel`) and refuses anywhere else with the root's path, so the session's
+   working directory is the root when it succeeds: the reviewer runs from that directory and reads the
+   repository's files from there. If `rule-changes` cannot be written it
    says so, and the reviewer answers `NO_VERDICT: INPUT_MISSING rule-changes`.
 
 2. Start the reviewer with the prompt `scripts/local-review-prepare.sh` printed and nothing
    else: two lines, `SHA: <full sha>` (the SubagentStop hook reads the commit from it) and
    `MESSAGE_FILE: <absolute path>`; the reviewer reads that file, which holds the four Inputs
-   (SHA, BASE, INPUT_DIR and TASK) exactly as `scripts/review-task.sh <draft>` prints them. Do not
+   (SHA, BASE, INPUT_DIR and TASK) exactly as `scripts/review-task.sh --base <base> <draft>` prints them. Start it
+   right after step 1, with no `cd` in between, so it runs from the repository root. Do not
    paste the file's content into the prompt. The Agent tool with
    `subagent_type: pr-reviewer` is the one documented start; its report is recorded (step 3).
    Only for a session that doesn't list the agent (a new `.claude/agents/` directory needs a
@@ -372,7 +378,8 @@ as part of that HEAD, not one by one.
    and the owner pushes. Don't add the gate output, your reasoning or a description of the
    change.
 3. The `SubagentStop` hook (`scripts/claude-hooks/require-local-review.sh`) records the
-   reviewer's own report when the Agent tool run finishes; `scripts/local-review-gate.sh check
+   reviewer's own report when the Agent tool run finishes, only for a reviewer that ran from the repository root
+   (another directory: nothing is recorded, and the hook names the root to start it from); `scripts/local-review-gate.sh check
    <sha>` says what it holds. The hook does not write `.review-verdict`: the session still
    writes it, as the older push hook requires, with
 

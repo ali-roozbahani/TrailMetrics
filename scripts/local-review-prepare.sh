@@ -15,11 +15,16 @@
 # protected-path classification and the rule-change script are computed against the same BASE. The review of the
 # whole integration branch before the one push (and of any ordinary branch) uses no option: its base is origin/main.
 #
-# Run it from the repository after the last commit (the working tree must be clean). It writes, in
+# Run it from the repository root (`git rev-parse --show-toplevel`) after the last commit (the working tree must be
+# clean). Anywhere else it refuses and names the root: the pr-reviewer started next runs from the session's working
+# directory and reads the repository's files from there, so a review started in a subdirectory reads wrong paths,
+# and one started inside the git directory (.git/review-input, in the first epic run) is not recorded by the
+# SubagentStop hook (scripts/claude-hooks/require-local-review.sh, which records only a review run from the root).
+# It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
-# output of scripts/review-task.sh <body file> (SHA, BASE, INPUT_DIR and TASK, as CI's reviewer gets
-# them). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
+# output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK, as CI's reviewer gets
+# them; BASE is the one written to `base`, also with --base <ref>). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
 # pr-reviewer): `SHA:` (the SubagentStop hook reads the commit from that line) and `MESSAGE_FILE:`
 # (the reviewer reads the file; tm-pr-review, "Inputs"). Exit 0 prepared, 1 refused (reason on
 # stderr), 2 usage error.
@@ -36,6 +41,18 @@ refuse() { echo "local-review-prepare: refused: $*" >&2; exit 1; }
 prepare() {
     local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc status problems
     [ -f "$body" ] || refuse "the PR description draft '$body' does not exist"
+    local root here gd
+    if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
+        gd="$(git rev-parse --absolute-git-dir 2>/dev/null)" || refuse "not inside a git work tree"
+        # Inside the git directory (.git/review-input, say) there is no work tree: name the clone's root when it is the
+        # git directory's parent (the main clone).
+        if [ "$(basename "$gd")" = .git ]; then
+            refuse "the working directory $PWD is inside the git directory, not in the work tree: run it from the repository root (cd $(dirname "$gd"))"
+        fi
+        refuse "the working directory $PWD is inside the git directory $gd, not in the work tree: run it from the repository root"
+    fi
+    here="$(pwd -P)"
+    [ "$here" = "$root" ] || refuse "run it from the repository root (cd $root), not from $PWD: the pr-reviewer runs from the session's working directory and reads the repository's files from there"
     # CI's reviewer reads the description when its run starts, so it is final before the first push: its structure is
     # checked here, before the local review and long before the push (scripts/check-pr-description.sh).
     problems="$("$SCRIPT_DIR/check-pr-description.sh" "$body" 2>&1)" || refuse "the PR description draft is not in the form CI's reviewer reads it by:
@@ -73,11 +90,12 @@ $problems"
         fi
         rm -rf -- "$rc"
     fi
-    "$SCRIPT_DIR/review-task.sh" "$body" > "$in/message.tmp"
+    "$SCRIPT_DIR/review-task.sh" --base "$base" "$body" > "$in/message.tmp"
     mv -- "$in/message.tmp" "$in/message"
     echo "prepared the review of $sha (base $base)"
     echo "input directory: $in"
     echo "message file: $in/message ($(wc -c < "$in/message" | tr -d ' ') bytes)"
+    echo "The session's working directory is the repository root $root: start the reviewer from here, with no cd before it."
     echo "Start the reviewer (Agent tool, subagent_type pr-reviewer) with exactly this prompt and nothing else:"
     echo "---"
     printf 'SHA: %s\nMESSAGE_FILE: %s\n' "$sha" "$in/message"
@@ -153,6 +171,24 @@ self_test() {
     check "without --base the diff is against origin/main" "two.txt" 0 bash -c "cd '$repo' && bash scripts/local-review-prepare.sh '$tmp/body.md' >/dev/null && grep two.txt '$in/diff'"
     check "--base with a branch that does not exist is refused" "no merge-base with feature/epic/none" 1 run --base feature/epic/none "$tmp/body.md"
     check "--base without a body is a usage error" "usage:" 2 run --base feature/epic/e
+    # The message's BASE line is the base this script used (the queue entry local-review-message-base: with --base, the
+    # message said origin/main's merge-base, and the reviewer answered NO_VERDICT: HEAD_OR_BASE_MISMATCH).
+    local epic_tip main_mb
+    epic_tip="$(git -C "$repo" rev-parse feature/epic/e)"
+    main_mb="$(git -C "$repo" merge-base HEAD origin/main)"
+    run --base feature/epic/e "$tmp/body.md" >/dev/null 2>&1 || true
+    check "--base: the message's BASE is the integration branch's merge-base" "BASE: $epic_tip" 0 cat "$in/message"
+    check "--base: the message's BASE equals the base file" "same" 0 bash -c "[ \"\$(sed -n 's/^BASE: //p' '$in/message')\" = \"\$(cat '$in/base')\" ] && echo same"
+    check "--base: the message does not carry origin/main's merge-base" "absent" 0 bash -c "grep -qx 'BASE: $main_mb' '$in/message' && echo present || echo absent"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "without --base the message's BASE is origin/main's merge-base" "BASE: $main_mb" 0 cat "$in/message"
+    check "without --base the message's BASE equals the base file" "same" 0 bash -c "[ \"\$(sed -n 's/^BASE: //p' '$in/message')\" = \"\$(cat '$in/base')\" ] && echo same"
+    check "review-task.sh --base with a non-commit is a usage error" "--base takes the full SHA" 2 bash -c "cd '$repo' && bash scripts/review-task.sh --base 0123 '$tmp/body.md'"
+    # The start directory: only the root (where the reviewer reads the repository's files from).
+    mkdir -p "$repo/sub"
+    check "a run from a subdirectory is refused and names the root" "run it from the repository root (cd $(cd "$repo" && pwd -P))" 1 bash -c "cd '$repo/sub' && bash ../scripts/local-review-prepare.sh '$tmp/body.md'"
+    check "a run from inside the git directory is refused and names the root" "inside the git directory, not in the work tree: run it from the repository root (cd $(cd "$repo" && pwd -P))" 1 bash -c "cd '$repo/.git/review-input' && bash '$repo/scripts/local-review-prepare.sh' '$tmp/body.md'"
+    check "the prompt says the reviewer starts from the root" "start the reviewer from here, with no cd before it" 0 run "$tmp/body.md"
     if [ "$fails" = 0 ]; then echo "local-review-prepare.sh self-test: all passed"; else echo "local-review-prepare.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?

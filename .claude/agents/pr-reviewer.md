@@ -30,7 +30,10 @@ point into it.
 
 Your tools are `Read`, `Grep` and `Glob`. You cannot run commands. The session that started
 you has written the git data for the commit into the review input directory it names (see
-`tm-pr-review`, "Inputs"); you read those files and the repository files directly.
+`tm-pr-review`, "Inputs"); you read those files and the repository files directly. Your working
+directory is the repository root, so the repository's files are found from it: a local session starts you
+there (`scripts/local-review-prepare.sh` runs only at the root, and the hook that records your report
+records it only for a review run from the root), and CI starts you in its copy of the head's files.
 
 Rules you never break:
 
