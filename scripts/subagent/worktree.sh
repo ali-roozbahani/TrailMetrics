@@ -556,6 +556,21 @@ self_test() {
     check "a worktree with no process says so" "processes: none of" 0 bash -c "cd '$repo' && bash '$SELF' create quiet --from chore/task --allow src >/dev/null && bash '$SELF' remove quiet"
     kill -KILL $TEST_PIDS 2>/dev/null
 
+    # The redact rule has three copies (heavy-run.sh `redact`, guard.sh `redact_words`, redact_cmd here):
+    # each is taken from its file as it is and run on the same words, so a change of one copy fails here.
+    local sdir heavy_sub guard_fn rin rh rg rw
+    sdir="$(dirname "$SELF")"
+    heavy_sub="$(grep -E '^sub redact \{' "$sdir/../heavy-run.sh")"
+    guard_fn="$(grep -E '^redact_words\(\) \{' "$sdir/guard.sh")"
+    check "heavy-run.sh still has its redact line" "sub redact" 0 printf '%s' "$heavy_sub"
+    check "guard.sh still has its redact_words line" "redact_words()" 0 printf '%s' "$guard_fn"
+    for rin in 'gradle :app:test plainword' 'curl https://x.example/a TOKEN=abc user@host.example -p x' 'a=1 b c://d e@ f'; do
+        rh="$(perl -e "$heavy_sub"' print redact($ARGV[0]), "\n"' "$rin")"
+        rg="$(eval "$guard_fn"; printf '%s' "$rin" | redact_words)"
+        rw="$(redact_cmd "$rin")"
+        check "the three redact copies agree on: $rin" "" 0 bash -c '[ -n "$3" ] && [ "$1" = "$3" ] && [ "$2" = "$3" ] || { echo "heavy-run=[$3] guard=[$1] worktree=[$2]"; exit 1; }' _ "$rg" "$rw" "$rh"
+    done
+
     if [ "$fails" -eq 0 ]; then echo "worktree.sh self-test: all passed"; else echo "worktree.sh self-test: $fails failed" >&2; fi
     [ "$fails" -eq 0 ]
 }
