@@ -139,7 +139,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `TrackingViewModelFinishTests.test_onFinishClicked_afterFailedSave_savesAgain`, first error line
   "failed - Condition not met within 2.0 seconds" (`TrackingViewModelFinishTests.swift:43`)
 - Count: 1
-- Status: fixed (unverified)
+- Status: fixed (12 consecutive green runs of the job on `main` from #264's merge commit f331c3b7, runs 43198557928 to
+  43413404630, 2026-11-12 to 11-13; counted 2026-12-03)
 - Fix: #264 (default `waitUntil` timeout 10 s)
 - Learned: a fixed 2 s default bound in a shared wait helper fails on a loaded runner; see `LEARNINGS.md`, "Swift test wait helper: a 2 s default bound failed three times on CI".
 - Occurrences:
@@ -182,7 +183,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   first error line "failed - Condition not met within 2.0 seconds" (`RouteViewModelPendingEventsTests.swift`,
   the last `waitUntil` of the test; two assertion failures follow from it)
 - Count: 1
-- Status: fixed (unverified)
+- Status: fixed (12 consecutive green runs of the job on `main` from #264's merge commit f331c3b7, runs 43198557928 to
+  43413404630, 2026-11-12 to 11-13; counted 2026-12-03)
 - Fix: #264 (default `waitUntil` timeout 10 s)
 - Learned: same cause and fix as `ios-tracking-finish-failed-save-wait`; see `LEARNINGS.md`, "Swift test wait helper: a 2 s default bound failed three times on CI".
 - Occurrences:
@@ -397,7 +399,8 @@ run, and the jobs it hit are counted below.
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
 - Count: 3
-- Status: fixed (unverified)
+- Status: fixed (12 consecutive green runs of the job on `main` from #402's merge commit 9bde0792, runs 45990606300 to
+  46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
 - Fix: #402 (the Android job caches Robolectric's downloaded jars, keyed on the Robolectric version; no retry)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
   every Robolectric test; see `LEARNINGS.md`, "Robolectric downloaded its Android framework jar in every CI run".
