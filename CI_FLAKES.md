@@ -30,14 +30,20 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   "Generate button not enabled after 3 waypoints" (since the helper change: "map press 1 of 3 did
   not add a waypoint: count 0, expected 1")
 - Count: 3
-- Status: open
-- escalated: flake-ios-ui-route-map-press-lost
+- Status: fixed
+- Fix: #169 (the two failing tests, and `TrackingFinishTwiceUITests`, add their waypoints through the probe's seam; one test,
+  `RouteMapLongPressUITests`, keeps the real long press)
+- Learned: a test that needs a real map long press only to set up waypoints inherits a lost press on a loaded runner as its own
+  failure; the setup now goes through a seam, and the press has one test of its own. Why the press was lost was never shown.
 - Occurrences:
   - 2026-10-17, run 39049148407 (push to `main`, merge of #161), re-run: no
   - 2026-10-17, run 39074545852 (push to `main`), re-run: no
   - 2026-10-18, run 39137921296 (push to `main`, merge of #167), re-run: no
-- Notes: moved from the board record `ios-ui-route-generate-twice-failed-on-main`; its investigation
-  stays in `flake-ios-ui-route-map-press-lost`.
+- Notes: moved from the board record `ios-ui-route-generate-twice-failed-on-main`. All three occurrences came before #169 was
+  merged (2026-10-18T17:40Z; the third run started 14:52Z). Verified as `fixed` on 2026-12-03: no failure of these tests on CI
+  after #169 until the iOS UI jobs left CI (#309, 2026-11-16), and none in the 184 local iOS UI runs since 2026-11-16 (158 gate,
+  26 full runs on `main`, `scripts/ui-flake.sh` history), `RouteMapLongPressUITests` included. The investigation was this entry's
+  board record, deleted when the entry was set `fixed`; it is in the history of `BOARD.md`.
 
 ## ios-ui-details-launch-timeout
 
@@ -47,8 +53,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `XCUIApplication+Scenario.swift`; in one run `DetailsFailedDeleteUITests` also failed to launch
   ("Failed to get background assertion for target app", 43.0 s)
 - Count: 7
-- Status: open
-- escalated: flake-ios-ui-details-launch-timeout
+- Status: fixed
+- Fix: no fix identified; not reproduced in 184 local runs since 2026-11-16
 - Occurrences:
   - 2026-10-20, run 39425719146 (push to `main`, merge of #177), re-run: no
   - 2026-10-24, run 40122507751 (push to `main`, merge of #219), re-run: no. Same signature:
@@ -76,7 +82,13 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   against a limit of about 60 s. Reading: a launch stall on the runner, about 80% sure, not proven.
   The step now boots the simulator with `simctl bootstatus -b` and prefixes every `xcodebuild` line
   with a UTC time. No retry and no longer timeout (D6). Moved from the board record
-  `ios-ui-launch-timeout-on-ci`.
+  `ios-ui-launch-timeout-on-ci`. Every occurrence was on CI's macOS runner. Verified as `fixed` on 2026-12-03: no launch failure of
+  a Details test in the 184 local iOS UI runs since the iOS UI jobs left CI (#309, 2026-11-16; 158 gate, 26 full runs on `main`).
+  One local launch error was seen in that time, not this signature and not a failed test: in the gate on 269d346f (2026-12-01),
+  the launch of `RouteGenerateTwiceUITests` failed with "Mach error -308 - (ipc/mig) server died", the test runner restarted
+  ("Restarting after unexpected exit") and went on with the next class; that gate's iOS UI step was then ended at its time limit, so
+  the run has no final result for that test. The investigation was this entry's board record, deleted when the
+  entry was set `fixed`; it is in the history of `BOARD.md`.
 
 ## ios-ui-details-delete-button-not-found
 
@@ -127,7 +139,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `TrackingViewModelFinishTests.test_onFinishClicked_afterFailedSave_savesAgain`, first error line
   "failed - Condition not met within 2.0 seconds" (`TrackingViewModelFinishTests.swift:43`)
 - Count: 1
-- Status: fixed (unverified)
+- Status: fixed (12 consecutive green runs of the job on `main` from #264's merge commit f331c3b7, runs 43198557928 to
+  43413404630, 2026-11-12 to 11-13; counted 2026-12-03)
 - Fix: #264 (default `waitUntil` timeout 10 s)
 - Learned: a fixed 2 s default bound in a shared wait helper fails on a loaded runner; see `LEARNINGS.md`, "Swift test wait helper: a 2 s default bound failed three times on CI".
 - Occurrences:
@@ -170,7 +183,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   first error line "failed - Condition not met within 2.0 seconds" (`RouteViewModelPendingEventsTests.swift`,
   the last `waitUntil` of the test; two assertion failures follow from it)
 - Count: 1
-- Status: fixed (unverified)
+- Status: fixed (12 consecutive green runs of the job on `main` from #264's merge commit f331c3b7, runs 43198557928 to
+  43413404630, 2026-11-12 to 11-13; counted 2026-12-03)
 - Fix: #264 (default `waitUntil` timeout 10 s)
 - Learned: same cause and fix as `ios-tracking-finish-failed-save-wait`; see `LEARNINGS.md`, "Swift test wait helper: a 2 s default bound failed three times on CI".
 - Occurrences:
@@ -210,7 +224,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 14 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 11 (the current name of the first two jobs' merged job)
+- Count: 15 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 12 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -270,6 +284,12 @@ run, and the jobs it hit are counted below.
     failed with "ios-build result is abandoned". Android and tooling passed. The full UI run on `main` at the same commit
     3da24d49 was green (Android pass, iOS pass, 14:47:26Z), so the agent acknowledged the run itself
     (`scripts/main-ci-status.sh --ack 46667099497`, `tm-pr-workflow`, "Before starting").
+  - 2026-12-03, run 47140364447 (push to `main`, merge of #475), job `iOS build — lint, app build, package tests`, re-run: no.
+    The job waited 15 minutes (15:35:32Z to 15:50:32Z) and was cancelled with no step run; the check-run annotation says "The job
+    was not acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages` failed with "ios-build result is
+    abandoned". Android and tooling passed. The next push run of `main`, 47143491665 (merge of #476, c32e9a13, which contains
+    8efb08b8), was green with its macOS job acquired, so no `workflow_dispatch` run was needed; the run was acknowledged
+    (`scripts/main-ci-status.sh --ack 47140364447`) on the owner's decision of 2026-12-03 to ack it once that run was green.
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
@@ -385,7 +405,8 @@ run, and the jobs it hit are counted below.
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
 - Count: 3
-- Status: fixed (unverified)
+- Status: fixed (12 consecutive green runs of the job on `main` from #402's merge commit 9bde0792, runs 45990606300 to
+  46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
 - Fix: #402 (the Android job caches Robolectric's downloaded jars, keyed on the Robolectric version; no retry)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
   every Robolectric test; see `LEARNINGS.md`, "Robolectric downloaded its Android framework jar in every CI run".
