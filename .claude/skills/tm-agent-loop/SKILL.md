@@ -114,7 +114,7 @@ section 7's reason rule) before the push. A new commit needs a new review. A blo
 - `APPROVE`: continue.
 - `CHANGES`, or blocking findings under `ESCALATE_TO_HUMAN`: fix them as a new commit and
   review again. That is one review fix attempt. The budget is **2 review fix attempts per
-  PR**, separate from the gate's 2 fix attempts (`tm-pr-workflow`, "Retry budget", `retry-budget.md`). If the
+  PR**, separate from the gate's 2 counted fix attempts (`tm-pr-workflow`, "Retry budget", `retry-budget.md`). If the
   third review still has a blocking finding: stop, don't push, report the findings.
 - Notes and `[important]` findings never trigger another round; each `[important]` gets its
   disposition in the PR description (`tm-pr-review`, "Orchestrator's part", step 5).

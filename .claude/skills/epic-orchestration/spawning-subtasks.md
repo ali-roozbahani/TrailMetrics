@@ -34,8 +34,9 @@ integrates its commits. For each subtask of a wave, from the main clone with a c
    "not delivered", or a worker "waiting on its own background work": read its output file at once; a scheduled fallback check before a turn ends).
 4. On `STATUS: DONE`: `scripts/subagent/worktree.sh take <name>` (one at a time, in its own tool call, with the subtask's branch checked out and clean:
    to take the second worker's commits, `git switch` to its branch first). It also ends the worker's leftover processes (never the heavy-run lock holder, an emulator or a simulator, or a
-   shared build daemon: the Gradle or Kotlin daemon) and prints a `processes:` line for each, which goes in the subtask's close note (`running-an-epic.md`, step 3.8). Read the diff of what came in against the plan's acceptance. The worker's
-   test results are its claim; the gate reruns everything.
+   shared build daemon: the Gradle or Kotlin daemon) and prints a `processes:` line for each, which goes in the subtask's close note (`running-an-epic.md`, step 3.8). Read the diff of what came in against the plan's acceptance. Then run
+   `scripts/pre-push-check.sh --static` on the subtask's branch, before the review: a finding goes back to the worker or is fixed as a commit before
+   the review. The worker's test results are its claim; the gate reruns everything.
 5. On `BLOCKED` or `NEEDS_CONTRACT_CHANGE`: the orchestrator decides within the plan. A file outside `allowed_paths`, or a change of the contract the plan
    fixes, is a plan defect: stop and report (`running-an-epic.md`, step 3.5). The orchestrator never widens a worker's allowed paths.
 6. `scripts/subagent/worktree.sh remove <name>` once the commits are taken, then the integration steps: the branch brought up to the integration tip, the local review, the gate and the local merge (`subtask-merge.md`).

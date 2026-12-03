@@ -52,6 +52,7 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/run-limited.sh                     @ali-roozbahani
 /scripts/main-ui-run.sh                     @ali-roozbahani
 /scripts/ui-flake.sh                        @ali-roozbahani
+/scripts/check-ui-emulator-free.sh          @ali-roozbahani
 /scripts/classify-changes.sh                @ali-roozbahani
 /scripts/classify-changes-fixtures/         @ali-roozbahani
 /scripts/check-full-clone.sh                @ali-roozbahani

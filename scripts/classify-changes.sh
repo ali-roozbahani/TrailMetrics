@@ -138,6 +138,7 @@ HEAVY_SCRIPTS=(
 #   filter-xcode-log.sh, scrub-env.sh   the gate's xcodebuild steps and its environment (self-tests: tooling)
 #   android-ui-tests.sh, ios-ui-tests.sh   the gate's UI test steps (no self-test: the gate runs them)
 #   ui-flake.sh              the gate records every UI-test step with it (self-test: tooling)
+#   check-ui-emulator-free.sh   the gate's check for a stray UI-test emulator before its long steps (self-test: tooling)
 # scripts/check-heavy-scripts.sh fails when a CI step, Gradle or the Xcode project runs one of these.
 GATE_ONLY_HEAVY_SCRIPTS=(
     'scripts/pre-push-check.sh'
@@ -147,6 +148,7 @@ GATE_ONLY_HEAVY_SCRIPTS=(
     'scripts/android-ui-tests.sh'
     'scripts/ios-ui-tests.sh'
     'scripts/ui-flake.sh'
+    'scripts/check-ui-emulator-free.sh'
 )
 
 # Who is classifying: `gate` (the default: the local gate, --files, --base) or `ci` (--github, or --ci).

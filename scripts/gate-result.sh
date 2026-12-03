@@ -9,7 +9,8 @@
 # gated). That line is the result. The exit code of whatever started the gate is not: a background task, a
 # `( gate > log; echo ... )` group or a pipe reports its own last command, and in the first epic run a wrapper's
 # "exit code 0" was read as the gate's `exit 1` and a subtask was merged on it. A line a wrapper wrote itself
-# (`GATE_EXIT 1` with no HEAD field) is ignored for the same reason.
+# (`GATE_EXIT 1` with no HEAD field) is ignored for the same reason, and so is the `STATIC_EXIT <n> HEAD <sha>` line of
+# `scripts/pre-push-check.sh --static`, which is not a gate run.
 #
 # Prints `GATE_PASS <sha>`, `GATE_FAIL <n> <sha>` or `GATE_UNKNOWN <why>`, and exits 0 (passed), 1 (failed) or
 # 3 (no result: the gate is still running, was killed, or the file has no gate line; never a pass). With an expected
@@ -45,6 +46,7 @@ self_test() {
     printf 'step\nstep\n' > "$tmp/running"
     printf 'FAIL step\nGATE_EXIT 1 HEAD %s\nGATE_EXIT 0\n' "$sha" > "$tmp/wrapper"
     printf 'GATE_EXIT 0 HEAD %s\nGATE_EXIT 1 HEAD %s\n' "$sha" "$sha" > "$tmp/twice"
+    printf 'ok step\nStatic checks passed.\nSTATIC_EXIT 0 HEAD %s\n' "$sha" > "$tmp/static"
     check "a passed gate" "GATE_PASS $sha" 0 "$tmp/pass"
     check "a failed gate" "GATE_FAIL 1 $sha" 1 "$tmp/fail"
     check "no gate line is no result" "GATE_UNKNOWN no 'GATE_EXIT <n> HEAD <sha>' line in $tmp/running (still running, killed, or not a gate output)" 3 "$tmp/running"
@@ -52,6 +54,7 @@ self_test() {
     check "the last gate line counts" "GATE_FAIL 1 $sha" 1 "$tmp/twice"
     check "a result for the expected commit" "GATE_PASS $sha" 0 "$tmp/pass" "$sha"
     check "a result for another commit is no result" "GATE_UNKNOWN the gate line is for $sha, not for $other" 3 "$tmp/pass" "$other"
+    check "a --static run (STATIC_EXIT) is no gate result" "GATE_UNKNOWN no 'GATE_EXIT <n> HEAD <sha>' line in $tmp/static (still running, killed, or not a gate output)" 3 "$tmp/static" "$sha"
     check "a missing file is no result" "GATE_UNKNOWN cannot read $tmp/none" 3 "$tmp/none"
     out="$(bash "$0" 2>&1)"; rc=$?
     if [ "$rc" = 2 ]; then echo "ok   usage error exits 2"; else echo "FAIL usage error: exit $rc" >&2; fails=$((fails + 1)); fi

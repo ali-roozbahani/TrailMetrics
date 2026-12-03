@@ -10,6 +10,7 @@ tooling	full clone check self-test	scripts/check-full-clone.sh
 tooling	scripts index self-test	scripts/checks/scripts-index.sh
 tooling	protected paths self-test	scripts/check-protected-paths.sh
 tooling	workflow guard self-test	scripts/check-workflow-guard.sh
+tooling	stray UI emulator check self-test	scripts/check-ui-emulator-free.sh
 tooling	run-limited self-test	scripts/run-limited.sh
 tooling	main UI run self-test	scripts/main-ui-run.sh
 tooling	ui flake self-test	scripts/ui-flake.sh
@@ -52,7 +53,7 @@ tooling	local review prepare self-test	scripts/local-review-prepare.sh
 tooling	local review verdict recorder self-test	scripts/local-review-record-verdict.sh
 tooling	cancel head CI self-test	scripts/cancel-head-ci.sh
 tooling	reviewer input check self-test	scripts/review-input-check.sh
-tooling	gate log prune self-test	scripts/pre-push-check.sh
+tooling	gate self-test	scripts/pre-push-check.sh
 tooling	gate result self-test	scripts/gate-result.sh
 tooling	epic merge-subtask self-test	scripts/epic/merge-subtask.sh
 tooling	epic report check self-test	scripts/epic/check-report.sh

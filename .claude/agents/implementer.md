@@ -50,9 +50,13 @@ missing heading, is `STATUS: BLOCKED`, with nothing written.
 Run the tests `Tests to run` names, in the worktree, and only those. Every Gradle or `xcodebuild` run
 goes through the machine-wide lock: `scripts/heavy-run.sh ./gradlew :<module>:<task>` (one heavy run at
 a time on this Mac; you may wait). `./gradlew test` alone runs no KMP tests: use the module's
-`allTests`/`testDebugUnitTest` as the task file says. You never run the gate
-(`scripts/pre-push-check.sh`), the queue, the review scripts or anything under `scripts/subagent/`:
-those are the orchestrator's.
+`allTests`/`testDebugUnitTest` as the task file says. When `Tests to run` names the static checks, run
+them first, exactly as `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (after `cd <Worktree> &&`),
+and fix what they find before you hand back: they are the gate's repo checks, self-tests, detekt, Android lint
+and SwiftLint, and they record no pass. That command, with no other argument and nothing else in the same
+command, is the one part of the gate the guard allows you. You never run the gate itself
+(`scripts/pre-push-check.sh` without `--static`), the queue, the review scripts or anything under
+`scripts/subagent/`: those are the orchestrator's.
 
 ## Waiting
 
