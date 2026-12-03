@@ -40,6 +40,9 @@
 #   scripts (`scripts/subagent/worktree.sh`, `scripts/queue/`, `scripts/local-review`,
 #   `scripts/set-pr-body.sh`, `scripts/pre-push-check.sh`, the gate); or a `cd`/`pushd` whose target
 #   leaves the worktree or cannot be read (`..`, `~`, `-`, a variable, an absolute path elsewhere).
+#   One exception to the gate: the command (after its leading `cd <worktree> && `) is exactly
+#   `scripts/heavy-run.sh scripts/pre-push-check.sh --static`, the static checks, which record no pass. The full gate,
+#   `--static` with any other argument or any other command next to it, and `--static` outside the lock stay refused.
 #   The word match is on the text, so a harmless command that spells one of these (`git log --grep
 #   push`) is refused too; the reason says to rephrase.
 #
@@ -77,6 +80,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKTREE="$SCRIPT_DIR/worktree.sh"
 SECRETS_RE='(Secrets\.xcconfig|(^|/)local\.properties|(^|/)\.env([^/]*)?$)'
 # The same names found anywhere in a command line (a word, not only a path component).
+# A command's leading `cd <dir> && `, and the rest of it (BASH_REMATCH[1]).
+CD_PREFIX_RE='^cd +[^ ;&|]+ +&& +(.*)$'
 BASH_SECRETS_RE='(Secrets\.xcconfig|(^|[^[:alnum:]_.-])local\.properties|(^|[^[:alnum:]_])\.env([^[:alnum:]]|$))'
 
 GUARD_LOG="${TM_GUARD_LOG:-$HOME/agent-workspace/queue/subagent/guard.log}"
@@ -113,7 +118,7 @@ DENY_REASON=""
 deny() { DENY_REASON="$*"; echo "implementer guard: $*" >&2; exit 2; }
 
 guard() {
-    local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word
+    local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
     local wts mainmsg first target check_record
     input="$(cat)"
@@ -219,6 +224,11 @@ guard() {
         Bash)
             cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
             [ -n "$cmd" ] || exit 0
+            # The one gate command the implementer may run: the static checks, through the lock, and nothing else.
+            static_gate=0
+            rest="$cmd"
+            if [[ "$cmd" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; fi
+            [ "$rest" = 'scripts/heavy-run.sh scripts/pre-push-check.sh --static' ] && static_gate=1
             if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](push|remote|config|credential|update-ref|worktree|fetch|pull)([[:space:]]|$)'; then
                 deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits). If this was a harmless command that only spells one of those words, rephrase it."
             fi
@@ -231,8 +241,8 @@ guard() {
             if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])([^[:space:];&|]*/)?(gh|claude|curl|wget|ssh|scp|rsync)([[:space:]]|$)'; then
                 deny "gh, claude, curl, wget, ssh, scp and rsync are not allowed here: opening, reviewing or merging a PR and anything that leaves the machine is the orchestrator's"
             fi
-            if printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|pre-push-check\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
-                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests with scripts/heavy-run.sh ./gradlew ... instead"
+            if [ "$static_gate" = 0 ] && printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|pre-push-check\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
+                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests with scripts/heavy-run.sh ./gradlew ... instead, and the static checks exactly as scripts/heavy-run.sh scripts/pre-push-check.sh --static"
             fi
             # cd / pushd must stay inside the worktree.
             while IFS= read -r seg; do
@@ -321,6 +331,12 @@ self_test() {
     expect "the worktree script" 2 "$wt" Bash "$(bash_in 'scripts/subagent/worktree.sh take impl')" "orchestrator"
     expect "the gate" 2 "$wt" Bash "$(bash_in 'scripts/pre-push-check.sh')"
     expect "the queue" 2 "$wt" Bash "$(bash_in 'scripts/queue/queue.sh show')"
+    expect "the static checks through the lock" 0 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static')"
+    expect "the full gate through the lock" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh')" "orchestrator"
+    expect "--static with another argument" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static --self-test')" "orchestrator"
+    expect "--static followed by the full gate" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static && scripts/pre-push-check.sh')" "orchestrator"
+    expect "--static piped into another command" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static | tail -n 5')" "orchestrator"
+    expect "--static outside the lock" 2 "$wt" Bash "$(bash_in 'scripts/pre-push-check.sh --static')" "orchestrator"
     expect "cd into a subdirectory" 0 "$wt" Bash "$(bash_in 'cd src && ls')"
     expect "cd to an absolute path inside" 0 "$wt" Bash "$(bash_in "cd $wt/src && ls")"
     expect "cd to /tmp" 2 "$wt" Bash "$(bash_in 'cd /tmp && ls')" "leaves the worktree"
@@ -358,6 +374,9 @@ self_test() {
     expect "main clone: Write with a '..' component" 2 "$repo" Write "$(file_in "$wt/src/../docs/b.txt")" "'..' component"
     expect "main clone: Bash that starts with cd into the worktree" 0 "$repo" Bash "$(bash_in "cd $wt")"
     expect "main clone: cd, then pwd and git" 0 "$repo" Bash "$(bash_in "cd $wt && pwd && git rev-parse --abbrev-ref HEAD")"
+    expect "main clone: cd, then the static checks through the lock" 0 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static")"
+    expect "main clone: cd, then the full gate" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh")" "orchestrator"
+    expect "main clone: cd, then --static with another argument" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static extra")" "orchestrator"
     expect "main clone: cd, then a refused command" 2 "$repo" Bash "$(bash_in "cd $wt && gh pr list")" "orchestrator's"
     expect "main clone: cd, then a command that names a secrets file" 2 "$repo" Bash "$(bash_in "cd $wt && cat local.properties")" "secrets file"
     expect "main clone: cd into a subdirectory of the worktree" 2 "$repo" Bash "$(bash_in "cd $wt/src && ls")" "not the root of a worktree"

@@ -26,8 +26,22 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   step when the clone is shallow (CI's checkout is exempt); the fix is `git fetch --unshallow`. No
   script fetches at depth in a full clone: `scripts/check-board.py` and `scripts/ci/pr-base.sh` do it
   only when the checkout is already shallow, so setting CI's variables by hand is safe.
-- **A failing step** (a timeout of a UI-test step counts) fails the gate, which prints
-  the failed steps and "Do not push". Fix it within the "Retry budget" (`retry-budget.md`).
+- **A failing step** (a timeout of a UI-test step counts) fails the gate and stops it: no later step
+  runs, a failing script self-test included. The gate prints the step's failure block and `Gate stopped
+  after "<step>". Fix it and run the gate again. Do not push.` Fix it within the "Retry budget"
+  (`retry-budget.md`). A step after it did not run, so it is neither passed nor failed.
+- **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
+  groups, its self-test the exact list): the repo checks and script self-tests, the static checks of both
+  platforms (SwiftLint, Android lint, detekt), the unit tests of both, coverage verify and the builds, then
+  the Android UI tests and the iOS UI tests. A step never runs before one it depends on. Before the long
+  steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
+  UI-test emulator (`emulator-5560`) already attached (`scripts/check-ui-emulator-free.sh`; it never ends an
+  emulator, the developer's own one does not trip it).
+- **`--static`.** `scripts/pre-push-check.sh --static` runs only the repo checks, the self-tests and the
+  static checks, with the gate's commands, under the same lock, and stops at the first failure. It is
+  not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, it records nothing, and neither the
+  push hook, `scripts/gate-result.sh` nor `scripts/epic/merge-subtask.sh` accepts it. An `implementer`
+  may run it, through `scripts/heavy-run.sh`, and nothing else of the gate.
 - **Secrets.** Never pass a secret (the Maps key among them) on an `xcodebuild` command line:
   `xcodebuild` echoes its arguments, and the gate's log filter hides only Xcode's
   exported-environment lines. The iOS secrets config (README "iOS", step 2) is git-ignored; when

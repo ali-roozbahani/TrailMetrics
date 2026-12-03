@@ -2,6 +2,8 @@
 
 Read from `spawning-subtasks.md`, "What a subtask worker is told". The rules are there; this file holds the template. It replaces the earlier template, which was a standard task prompt with an Epic block for an agent that opened its own PR: a worker is an `implementer` and gets the task as a file with the headings `.claude/agents/implementer.md` defines (`Goal`, `Worktree`, `Allowed paths`, `Contract`, `Read first`, `Tests to run`, `Commit trailer`), and a missing heading is `BLOCKED`.
 
+The orchestrator runs `scripts/pre-push-check.sh --static` again right after `take`, before the review (`spawning-subtasks.md`, "Workers", step 4).
+
 The orchestrator writes the file with the Write tool at the path `scripts/subagent/worktree.sh create` printed, and starts the worker with the prompt `TASK_FILE: <path>` and nothing else.
 
 ```
@@ -35,7 +37,8 @@ covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHA
 - <anything else>
 
 ## Tests to run
-<the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
+<for a subtask that changes Kotlin or Swift, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests, detekt, Android lint and SwiftLint; not a gate pass). Fix what it finds before you hand back.>
+<then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
 Red test first, where the plan says so: run the test on the unfixed code, see it fail for the right reason, and put the test's name and its failure message in the commit message.
 No wait loop without a deadline (`until` or `while` with `pgrep`, `ps`, `sleep`, `kill -0` or a file check, in any form), and no waiting for another process by
 polling: heavy commands run in the foreground through scripts/heavy-run.sh, which waits for the lock itself (implementer.md, "Waiting").

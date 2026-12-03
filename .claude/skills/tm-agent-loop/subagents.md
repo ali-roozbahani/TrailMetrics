@@ -55,7 +55,8 @@ The procedure, for each implementer, all from the main clone with the task branc
 4. On `STATUS: DONE`: `scripts/subagent/worktree.sh take <name>`, one implementer at a time and in its
    own tool call. It brings the commits into the task branch one by one and refuses (changing nothing) a
    commit outside the allowed paths, a merge, uncommitted work or a conflict. Then read the diff of what
-   came in. Its test results are its claim; the gate reruns everything.
+   came in, and run `scripts/pre-push-check.sh --static` on the task branch, before the review (a finding is fixed as a
+   commit before the review). Its test results are its claim; the gate reruns everything.
 5. On `BLOCKED` or `NEEDS_CONTRACT_CHANGE`: you decide. Change the contract as a new commit and recreate
    the worktrees that started from the old tip (`remove --force`, `create`), do the piece yourself, or
    drop it. Never widen the allowed paths of a running implementer.
