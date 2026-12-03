@@ -30,14 +30,20 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   "Generate button not enabled after 3 waypoints" (since the helper change: "map press 1 of 3 did
   not add a waypoint: count 0, expected 1")
 - Count: 3
-- Status: open
-- escalated: flake-ios-ui-route-map-press-lost
+- Status: fixed
+- Fix: #169 (the two failing tests, and `TrackingFinishTwiceUITests`, add their waypoints through the probe's seam; one test,
+  `RouteMapLongPressUITests`, keeps the real long press)
+- Learned: a test that needs a real map long press only to set up waypoints inherits a lost press on a loaded runner as its own
+  failure; the setup now goes through a seam, and the press has one test of its own. Why the press was lost was never shown.
 - Occurrences:
   - 2026-10-17, run 39049148407 (push to `main`, merge of #161), re-run: no
   - 2026-10-17, run 39074545852 (push to `main`), re-run: no
   - 2026-10-18, run 39137921296 (push to `main`, merge of #167), re-run: no
-- Notes: moved from the board record `ios-ui-route-generate-twice-failed-on-main`; its investigation
-  stays in `flake-ios-ui-route-map-press-lost`.
+- Notes: moved from the board record `ios-ui-route-generate-twice-failed-on-main`. All three occurrences came before #169 was
+  merged (2026-10-18T17:40Z; the third run started 14:52Z). Verified as `fixed` on 2026-12-03: no failure of these tests on CI
+  after #169 until the iOS UI jobs left CI (#309, 2026-11-16), and none in the 184 local iOS UI runs since 2026-11-16 (158 gate,
+  26 full runs on `main`, `scripts/ui-flake.sh` history), `RouteMapLongPressUITests` included. The investigation was this entry's
+  board record, deleted when the entry was set `fixed`; it is in the history of `BOARD.md`.
 
 ## ios-ui-details-launch-timeout
 
@@ -47,8 +53,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `XCUIApplication+Scenario.swift`; in one run `DetailsFailedDeleteUITests` also failed to launch
   ("Failed to get background assertion for target app", 43.0 s)
 - Count: 7
-- Status: open
-- escalated: flake-ios-ui-details-launch-timeout
+- Status: fixed
+- Fix: no fix identified; not reproduced in 184 local runs since 2026-11-16
 - Occurrences:
   - 2026-10-20, run 39425719146 (push to `main`, merge of #177), re-run: no
   - 2026-10-24, run 40122507751 (push to `main`, merge of #219), re-run: no. Same signature:
@@ -76,7 +82,13 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   against a limit of about 60 s. Reading: a launch stall on the runner, about 80% sure, not proven.
   The step now boots the simulator with `simctl bootstatus -b` and prefixes every `xcodebuild` line
   with a UTC time. No retry and no longer timeout (D6). Moved from the board record
-  `ios-ui-launch-timeout-on-ci`.
+  `ios-ui-launch-timeout-on-ci`. Every occurrence was on CI's macOS runner. Verified as `fixed` on 2026-12-03: no launch failure of
+  a Details test in the 184 local iOS UI runs since the iOS UI jobs left CI (#309, 2026-11-16; 158 gate, 26 full runs on `main`).
+  One local launch error was seen in that time, not this signature and not a failed test: in the gate on 269d346f (2026-12-01),
+  the launch of `RouteGenerateTwiceUITests` failed with "Mach error -308 - (ipc/mig) server died", the test runner restarted
+  ("Restarting after unexpected exit") and went on with the next class; that gate's iOS UI step was then ended at its time limit, so
+  the run has no final result for that test. The investigation was this entry's board record, deleted when the
+  entry was set `fixed`; it is in the history of `BOARD.md`.
 
 ## ios-ui-details-delete-button-not-found
 
