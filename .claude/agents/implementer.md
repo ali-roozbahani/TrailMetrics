@@ -2,7 +2,7 @@
 name: implementer
 description: Writes the code of one TrailMetrics subtask in its own git worktree, runs the module's tests there and commits to the worktree's branch. Started only by the orchestrator (the main agent), with `TASK_FILE: <path>` as its whole prompt. It cannot push, open or merge a PR, start subagents, or write outside the paths its task file gives it.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: claude-sonnet-5-5
+model: inherit
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Glob"
@@ -53,6 +53,15 @@ a time on this Mac; you may wait). `./gradlew test` alone runs no KMP tests: use
 `allTests`/`testDebugUnitTest` as the task file says. You never run the gate
 (`scripts/pre-push-check.sh`), the queue, the review scripts or anything under `scripts/subagent/`:
 those are the orchestrator's.
+
+## Waiting
+
+Never write a wait loop without a deadline: no `until` or `while` loop around `pgrep`, `ps`, `sleep`,
+`kill -0` or a file check, in any form (a one-liner, a background command, a script you write). Never
+wait for another process by polling, with or without a deadline. A heavy command runs in the foreground
+through `scripts/heavy-run.sh`, which waits for the lock itself and says who it waits for. When you
+send your final message, nothing you started runs any more. `scripts/subagent/worktree.sh take` and
+`remove` end every process left in your worktree, and the orchestrator reports each one.
 
 ## Commits
 
