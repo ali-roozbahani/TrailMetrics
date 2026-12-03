@@ -36,7 +36,10 @@ does not publish that target yet).
   Objective-C supertypes directly). `AndroidTrackingServiceLauncher` starts
   a real foreground Service; `IosTrackingServiceLauncher` toggles CoreLocation
   background updates through the `domain` interface `BackgroundLocationUpdates`, since iOS has no
-  foreground-service concept.
+  foreground-service concept. On Android, `SessionEndedNotifier` (a Koin single with its own
+  app-lifetime scope, started by `TrackingService` once it has the manager) posts the "Route
+  completed" notification from the manager's `sessionsEndedByItself` event; iOS posts it from the
+  `Tracking` package.
 
 ## What does NOT belong here
 

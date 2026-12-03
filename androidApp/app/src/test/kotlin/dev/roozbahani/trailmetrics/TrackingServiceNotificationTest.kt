@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.os.SystemClock
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
@@ -53,6 +54,8 @@ class TrackingServiceNotificationTest {
 
     private val scheduler = TestCoroutineScheduler()
 
+    private lateinit var manager: TrackingSessionManager
+
     @Before
     fun setUp() {
         val launcherActivity = ComponentName(application.packageName, MainActivity::class.java.name)
@@ -68,7 +71,7 @@ class TrackingServiceNotificationTest {
                 IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
             )
         }
-        val manager = TrackingSessionManager(
+        manager = TrackingSessionManager(
             locationRepository = FakeLocationRepository(),
             updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
             trackingServiceLauncher = FakeTrackingServiceLauncher(),
@@ -143,4 +146,41 @@ class TrackingServiceNotificationTest {
         assertEquals("Tracking", assertNotNull(channel).name.toString())
     }
 
+    // What the service posted while observing the session (not the first, setting-up, foreground one).
+    private fun observedNotification(): Notification {
+        val controller = Robolectric.buildService(TrackingService::class.java, Intent()).create()
+        startedServices += controller
+        controller.get().onStartCommand(Intent(), 0, 1)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val manager = application.getSystemService(NotificationManager::class.java)
+        return assertNotNull(shadowOf(manager).getNotification(TRACKING_NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `tracking state uses the chronometer from the elapsed time`() {
+        // The session started at elapsed-realtime 0 (FakeClock); the notification is read at a later time.
+        SystemClock.setCurrentTimeMillis(1_000_000L) // the elapsed-realtime clock is frozen; the wall clock runs
+        val before = System.currentTimeMillis()
+        val notification = observedNotification()
+        val after = System.currentTimeMillis()
+
+        val elapsed = SystemClock.elapsedRealtime() // 0 recorded + the time since the last update at 0
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_WHEN, true))
+        assertTrue(notification.`when` in (before - elapsed)..(after - elapsed))
+        assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Tracking · "))
+    }
+
+    @Test
+    fun `paused state has no chronometer`() {
+        manager.pause()
+        val notification = observedNotification()
+
+        assertFalse(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Paused · "))
+    }
+
+    private companion object {
+        const val TRACKING_NOTIFICATION_ID = 1
+    }
 }

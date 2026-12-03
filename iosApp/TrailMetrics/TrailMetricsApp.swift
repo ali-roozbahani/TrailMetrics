@@ -10,6 +10,7 @@ import Route
 import SharedKit
 import SwiftUI
 import Tracking
+import UserNotifications
 
 @main
 struct TrailMetricsApp: App {
@@ -19,6 +20,11 @@ struct TrailMetricsApp: App {
     // Set when a UI test launched the app with `-uiTestScenario <name>`; read by the probe.
     private let uiTestControls: UiTestControls?
     #endif
+
+    /// The notification client, chosen once at launch: the notifier and every Tracking screen use this one.
+    private let notificationCenter: any NotificationCenterClient
+    /// The app-scope collector of the "session ended by itself" event; held for the process' lifetime.
+    private let sessionEndedNotifier: SessionEndedNotifier
 
     init() {
         let signposter = StartupSignposts.signposter
@@ -30,7 +36,8 @@ struct TrailMetricsApp: App {
         #if UITEST_SEAM
         // Debug-UITest only (the test-only framework variant): a UI test's scenario replaces the
         // production bindings with in-memory fakes; without the argument the app starts as usual.
-        if let scenario = UITestScenarioArgument.scenario() {
+        let scenario = UITestScenarioArgument.scenario()
+        if let scenario {
             uiTestControls = doInitKoinIosForUiTest(scenario: scenario)
             UIView.setAnimationsEnabled(false)
         } else {
@@ -49,6 +56,22 @@ struct TrailMetricsApp: App {
         // launches for it; either way this `init` runs first, so the intent gets this composition root's manager.
         StopTrackingIntent.trackingSessionManager = KoinHelper().trackingSessionManager()
 
+        #if UITEST_SEAM
+        // A UI-test scenario gets a client that never calls the system (no permission alert covers the screen),
+        // except RouteEndReached, whose test shows the real notification.
+        let client: any NotificationCenterClient
+        if let scenario, scenario.name != "RouteEndReached" {
+            client = UITestNotificationCenterClient()
+        } else {
+            client = UserNotificationCenterClient()
+        }
+        #else
+        let client: any NotificationCenterClient = UserNotificationCenterClient()
+        #endif
+        notificationCenter = client
+        sessionEndedNotifier = SessionEndedNotifier(notificationCenter: client)
+        sessionEndedNotifier.start()
+
         signposter.withIntervalSignpost("MapsConfigure") {
             RouteMapConfiguration.configureIfKeyPresent()
         }
@@ -59,14 +82,14 @@ struct TrailMetricsApp: App {
     var body: some Scene {
         WindowGroup {
             #if UITEST_SEAM
-            ContentView()
+            ContentView(notificationCenter: notificationCenter)
                 .overlay(alignment: .top) {
                     if let uiTestControls {
                         UITestProbeView(controls: uiTestControls)
                     }
                 }
             #else
-            ContentView()
+            ContentView(notificationCenter: notificationCenter)
             #endif
         }
     }
@@ -74,7 +97,20 @@ struct TrailMetricsApp: App {
 
 /// The app's `UIApplicationDelegate`, for the one callback SwiftUI's scene life cycle has no equivalent of.
 final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
+    /// The notification center's delegate holds it weakly, so the app delegate owns it.
+    private let sessionEndedNotifications = SessionEndedNotificationDelegate {
+        SessionEndedNotificationTap.shared.request()
+    }
     private static let logger = Logger(subsystem: "dev.roozbahani.TrailMetrics", category: "LiveActivity")
+
+    /// The notification delegate is set before this returns, so a tap that launches the app is delivered.
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = sessionEndedNotifications
+        return true
+    }
 
     /// Called when the user swipes a Tracking session's app away (background location keeps it running, so it is
     /// not suspended; a suspended app gets no call): its Live Activity is ended here, so it does not stay on the
@@ -85,3 +121,18 @@ final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
         Self.logger.notice("applicationWillTerminate: Live Activities ended, finished in time: \(finished)")
     }
 }
+
+#if UITEST_SEAM
+/// The client of a UI-test scenario: never calls the system, so no permission alert covers the screen. It reports
+/// "not determined" and refuses a request, as a user who has not answered yet, and posts nothing.
+@MainActor
+private struct UITestNotificationCenterClient: NotificationCenterClient {
+    // swiftlint:disable:next async_without_await - `NotificationCenterClient.authorizationStatus()` is async
+    func authorizationStatus() async -> NotificationAuthorizationStatus { .notDetermined }
+    // swiftlint:disable:next async_without_await - `NotificationCenterClient.requestAuthorization()` is async
+    func requestAuthorization() async -> Bool { false }
+    // swiftlint:disable:next async_without_await - `NotificationCenterClient.add` is async throws
+    func add(identifier: String, title: String, body: String) async throws {}
+    func removeDelivered(identifiers: [String]) {}
+}
+#endif

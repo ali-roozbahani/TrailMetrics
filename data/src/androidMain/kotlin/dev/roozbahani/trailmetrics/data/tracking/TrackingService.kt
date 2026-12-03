@@ -6,11 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dev.roozbahani.trailmetrics.data.R
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.Job
@@ -81,7 +83,11 @@ class TrackingService : LifecycleService(), KoinComponent {
     }
 
     private suspend fun collectTrackingState() {
-        lazyTrackingSessionManager.get().currentState.collect { state ->
+        val manager = lazyTrackingSessionManager.get()
+        // The notifier outlives this service, so the route's end can still be told once the service is gone. Started
+        // here, with the manager built off the main thread; idempotent. Absent only where a test composes no notifier.
+        getKoin().getOrNull<SessionEndedNotifier>()?.start(manager)
+        manager.currentState.collect { state ->
             val notification = buildNotification(state)
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.notify(NOTIFICATION_ID, notification)
@@ -117,11 +123,18 @@ class TrackingService : LifecycleService(), KoinComponent {
     }
 
     private fun buildNotification(state: TrackingState): Notification {
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        if (state is TrackingState.Tracking) {
+            // The system chronometer counts from `when`, so the elapsed time advances with no notify(); the elapsed
+            // is the one the screens show, so a notification re-posted at each fix does not jump.
+            val elapsed = state.displayedElapsedMillis(SystemClock.elapsedRealtime())
+            builder.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis() - elapsed)
+        }
+        return builder
             .setContentTitle(getString(R.string.tracking_notification_title))
             .setContentText(trackingNotificationText(this, state))
             .setSmallIcon(R.drawable.ic_notif_location)
-            .setContentIntent(buildOpenTrackingPendingIntent())
+            .setContentIntent(buildOpenTrackingPendingIntent(this, OPEN_TRACKING_REQUEST_CODE))
             .addAction(0, getString(R.string.tracking_notification_stop), buildStopPendingIntent())
             .setOngoing(true)
             .build()
@@ -144,23 +157,6 @@ class TrackingService : LifecycleService(), KoinComponent {
         StopTrackingAuthorization.authorize(stopIntent)
         return PendingIntent.getActivity(
             this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    // The body of the notification brings the running session to the front. MainActivity reads
-    // ACTION_OPEN_TRACKING and navigates to the Tracking screen. The action only navigates and changes no
-    // session, so, unlike Stop, it carries no secret: any app sending it gets the screen of a session that
-    // exists, nothing more. SINGLE_TOP delivers it to a running Activity (onNewIntent) instead of a second one.
-    private fun buildOpenTrackingPendingIntent(): PendingIntent {
-        val openIntent = launchIntent(this).apply {
-            action = ACTION_OPEN_TRACKING
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        return PendingIntent.getActivity(
-            this,
-            OPEN_TRACKING_REQUEST_CODE,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.data.di
 import android.content.Context
 import dev.roozbahani.trailmetrics.data.tracking.AndroidTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.data.tracking.OffMainLazy
+import dev.roozbahani.trailmetrics.data.tracking.SessionEndedNotifier
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,4 +21,7 @@ val androidTrackingModule = module {
             ioDispatcher = get<CoroutineDispatcher>(ioDispatcherQualifier)
         )
     }
+
+    // App lifetime, its own scope; the service starts it once it has the manager (SessionEndedNotifier's comment).
+    single { SessionEndedNotifier(context = get<Context>(), logger = get()) }
 }

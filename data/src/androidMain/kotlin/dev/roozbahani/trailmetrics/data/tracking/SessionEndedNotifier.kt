@@ -1,0 +1,149 @@
+package dev.roozbahani.trailmetrics.data.tracking
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import androidx.core.app.NotificationCompat
+import dev.roozbahani.trailmetrics.data.R
+import dev.roozbahani.trailmetrics.domain.model.SessionEndedByItself
+import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.util.Logger
+import dev.roozbahani.trailmetrics.domain.util.formatDistance
+import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * What the last attempt to post the notification came to; `null` in [SessionEndedNotifier.lastPostOutcome] before
+ * any.
+ */
+enum class SessionEndedPostOutcome { Posted, NotificationsDisabled, Failed }
+
+/**
+ * What the last attempt to remove the notification came to; `null` in [SessionEndedNotifier.lastRemovalOutcome]
+ * before any. A [Failed] removal may leave a stale notification.
+ */
+enum class SessionEndedRemovalOutcome { Removed, Failed }
+
+/**
+ * Tells the user that a session ended by itself at the end of its route: it posts "Route completed" for each
+ * [TrackingSessionManager.sessionsEndedByItself] event, and removes it when the session leaves
+ * [TrackingState.Finished] (Finish saved it, discard, a new session).
+ *
+ * It lives as long as the process: its own [scope], not the lifecycle scope of the tracking service, which is
+ * destroyed at the moment of the event. It holds the application context only. The event is a channel-backed flow
+ * that hands each event to one collector, so [start] collects once, however often it is called. The post and the
+ * removal run under one lock, off the main thread, and a post re-reads the state under it: a session that already
+ * left Finished posts nothing, so no post follows the removal for the same session.
+ */
+class SessionEndedNotifier(
+    context: Context,
+    private val logger: Logger,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+) {
+    private val appContext: Context = context.applicationContext
+    private val started = AtomicBoolean(false)
+    private val lock = Mutex()
+
+    @Volatile
+    var lastPostOutcome: SessionEndedPostOutcome? = null
+        private set
+
+    @Volatile
+    var lastRemovalOutcome: SessionEndedRemovalOutcome? = null
+        private set
+
+    /** Starts collecting [manager]'s event and state; does nothing when it already started. */
+    fun start(manager: TrackingSessionManager) {
+        if (!started.compareAndSet(false, true)) return
+        scope.launch { manager.sessionsEndedByItself.collect { post(manager, it) } }
+        scope.launch {
+            var wasFinished = false
+            manager.currentState.collect { state ->
+                val isFinished = state is TrackingState.Finished
+                // Only a transition out of Finished: a notification left by an earlier process stays until tapped.
+                if (wasFinished && !isFinished) cancelNotification()
+                wasFinished = isFinished
+            }
+        }
+    }
+
+    private suspend fun cancelNotification() = lock.withLock {
+        try {
+            notificationManager().cancel(NOTIFICATION_ID)
+            lastRemovalOutcome = SessionEndedRemovalOutcome.Removed
+        } catch (expected: CancellationException) {
+            throw expected
+        } catch (
+            @Suppress("TooGenericExceptionCaught") // the collector must outlive any failure of the system service
+            failure: Exception
+        ) {
+            lastRemovalOutcome = SessionEndedRemovalOutcome.Failed
+            logger.debug(TAG, "Removing the session-ended notification failed: $failure")
+        }
+    }
+
+    private suspend fun post(manager: TrackingSessionManager, event: SessionEndedByItself) = lock.withLock {
+        try {
+            postLocked(manager, event)
+        } catch (expected: CancellationException) {
+            throw expected
+        } catch (
+            @Suppress("TooGenericExceptionCaught") // the collector must outlive any failure of the system service
+            failure: Exception
+        ) {
+            lastPostOutcome = SessionEndedPostOutcome.Failed
+            logger.debug(TAG, "Posting the session-ended notification failed: $failure")
+        }
+    }
+
+    private fun postLocked(manager: TrackingSessionManager, event: SessionEndedByItself) {
+        if (manager.currentState.value !is TrackingState.Finished) return
+        val notificationManager = notificationManager()
+        if (!notificationManager.areNotificationsEnabled()) {
+            lastPostOutcome = SessionEndedPostOutcome.NotificationsDisabled
+            logger.debug(TAG, "Notifications are off: the session-ended notification is not posted")
+            return
+        }
+        notificationManager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                appContext.getString(R.string.session_end_notification_channel),
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+        )
+        val text = appContext.getString(
+            R.string.session_end_notification_text,
+            formatDistance(event.distanceMeters),
+            formatElapsedTime(event.elapsedMillis)
+        )
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setContentTitle(appContext.getString(R.string.session_end_notification_title))
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_notif_location)
+            .setContentIntent(buildOpenTrackingPendingIntent(appContext, OPEN_TRACKING_REQUEST_CODE))
+            .setAutoCancel(true)
+            .build()
+        notificationManager.notify(NOTIFICATION_ID, notification)
+        lastPostOutcome = SessionEndedPostOutcome.Posted
+    }
+
+    private fun notificationManager(): NotificationManager =
+        appContext.getSystemService(NotificationManager::class.java)
+
+    internal companion object {
+        const val NOTIFICATION_ID: Int = 3
+        const val CHANNEL_ID = "session_end_channel"
+
+        // Not 0 (Stop), 1 (the restart notice's launcher intent) or 2 (the foreground notification's body).
+        const val OPEN_TRACKING_REQUEST_CODE: Int = 3
+        private const val TAG = "SessionEndedNotifier"
+    }
+}

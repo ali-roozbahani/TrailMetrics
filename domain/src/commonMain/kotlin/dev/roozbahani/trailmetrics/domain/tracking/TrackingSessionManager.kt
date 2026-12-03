@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
+import dev.roozbahani.trailmetrics.domain.model.SessionEndedByItself
 import dev.roozbahani.trailmetrics.domain.model.TrackingEvent
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.finishedState
@@ -17,13 +18,16 @@ import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,6 +65,17 @@ class TrackingSessionManager(
      * route's end is reached.
      */
     val routeProgress: StateFlow<RouteProgress?> = _routeProgress.asStateFlow()
+
+    private val _sessionsEndedByItself = Channel<SessionEndedByItself>(Channel.BUFFERED)
+
+    /**
+     * One event each time the manager ends a session by itself at the end of its planned route, after the
+     * state is [TrackingState.Finished], with that state's distance and time. Never raised by [stop],
+     * [discard], [discardLiveOrStored], [clearSession] or [restore]. Delivery: buffered, so an event with no
+     * collector is kept until one collects (nothing is lost in this process), and each event goes to one
+     * collector only, so collect it in one place.
+     */
+    val sessionsEndedByItself: Flow<SessionEndedByItself> = _sessionsEndedByItself.receiveAsFlow()
 
     private val _locationIssues = MutableSharedFlow<RouteError>(extraBufferCapacity = 1)
     val locationIssues: SharedFlow<RouteError> = _locationIssues.asSharedFlow()
@@ -306,7 +321,19 @@ class TrackingSessionManager(
                         )
                         val completion = sessionRouteCompletion.tracker.update(update.coordinates, _state.value)
                         if (sessionRouteCompletion.hasPlan) _routeProgress.value = completion.progress
-                        if (completion.reachedNow) stop()
+                        if (completion.reachedNow) {
+                            stop()
+                            // stop() has cancelled this coroutine: trySend does not suspend.
+                            val finished = _state.value
+                            if (finished is TrackingState.Finished) {
+                                _sessionsEndedByItself.trySend(
+                                    SessionEndedByItself(
+                                        distanceMeters = finished.metrics.distanceMeters,
+                                        elapsedMillis = finished.metrics.elapsedMillis
+                                    )
+                                )
+                            }
+                        }
                     }
 
                     is LocationUpdate.Unavailable -> {
