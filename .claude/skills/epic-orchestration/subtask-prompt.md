@@ -37,6 +37,8 @@ covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHA
 ## Tests to run
 <the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
 Red test first, where the plan says so: run the test on the unfixed code, see it fail for the right reason, and put the test's name and its failure message in the commit message.
+No wait loop without a deadline (`until` or `while` with `pgrep`, `ps`, `sleep`, `kill -0` or a file check, in any form), and no waiting for another process by
+polling: heavy commands run in the foreground through scripts/heavy-run.sh, which waits for the lock itself (implementer.md, "Waiting").
 
 ## Commit trailer
 <the attribution trailer the session specifies>

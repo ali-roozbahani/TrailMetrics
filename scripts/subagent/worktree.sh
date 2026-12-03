@@ -43,12 +43,29 @@
 # remove <name>: removes the links, the worktree and its branch. Refuses while the worktree has
 #   uncommitted changes or commits that were not taken, unless `--force`.
 #
+# Processes: a successful `take` (also one with nothing to take) and `remove` end every process that
+#   belongs to the worktree, before `remove` deletes it, and print one line per process: `ended pid <pid>
+#   started <start time>: <command>` (the command cut to 200 characters, a word with '=', '://' or '@'
+#   shown as <value>, the rule of scripts/heavy-run.sh). A process belongs to it when its current
+#   directory is the worktree or below it, or its command line names the worktree's path (followed by '/',
+#   a space, a quote or the end, so `<name>-2` is another worktree's). Both are read from the system (`/proc`
+#   or `lsof`, and `ps`), never from a session's list of its shells, and the path reaches the matcher
+#   through the environment, so no matcher matches its own command line. Never ended: this script, its
+#   ancestors and its children; the heavy-run lock holder (its pid from the lock's info file) and every
+#   process below it; an emulator, simulator or adb (each printed as `kept`). A process gets TERM, and KILL
+#   after 5 s if it is still the same one (same start time); a second and third pass end what the first
+#   one's processes started while they ended. The orchestrator copies these lines into its report (a
+#   subtask's close note in an epic, `epic-orchestration`, `subtask-merge.md`). Why: two wait loops of an
+#   implementer outlived it and hid from a search by the session's shell list and from a plain `pgrep -f`
+#   pattern, which can match its own command line.
+#
 # Exit: 0 ok (check-path: allowed), 1 refused (reason on stderr; check-path: not allowed),
 #   2 usage error. Bash 3.2 compatible.
 set -u
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 NAME_RE='^[a-z0-9][a-z0-9-]{0,40}$'
+HEAVY_INFO="${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.info" # scripts/heavy-run.sh: holder pid, first field
 USAGE="usage: scripts/subagent/worktree.sh create <name> --from <local branch> --allow <path>... [--ios] [--android]
        scripts/subagent/worktree.sh take <name> | remove <name> [--force] | list
        scripts/subagent/worktree.sh check-path <worktree dir> <path> | --self-test"
@@ -179,6 +196,109 @@ cmd_create() {
     echo "The implementer works in $dir; the orchestrator brings its commits back with: scripts/subagent/worktree.sh take $name"
 }
 
+# ---- The processes of a worktree (take and remove end them; header, "Processes") ----
+
+# worktree_pids <dir>: every pid whose current directory is <dir> or below it, or whose command line
+# names <dir> as a path (followed by '/', a space, a quote or the end: `<dir>-2` is another worktree).
+# The path is handed to awk through the environment, so no matcher's own command line holds it.
+worktree_pids() {
+    local dir="$1" p c
+    {
+        if [ -L /proc/self/cwd ]; then
+            for p in /proc/[0-9]*; do
+                c="$(readlink "$p/cwd" 2>/dev/null)" || continue
+                case "$c" in "$dir" | "$dir"/*) echo "${p#/proc/}" ;; esac
+            done
+        else
+            lsof -n -P -w -d cwd -Fpn 2>/dev/null | TM_WT_DIR="$dir" awk '
+                BEGIN { d = ENVIRON["TM_WT_DIR"] }
+                /^p/ { pid = substr($0, 2) }
+                /^n/ { c = substr($0, 2); if (c == d || index(c, d "/") == 1) print pid }'
+        fi
+        ps -A -ww -o pid= -o command= 2>/dev/null | TM_WT_DIR="$dir" awk '
+            BEGIN { d = ENVIRON["TM_WT_DIR"]; n = length(d) }
+            { line = $0; sub(/^ *[0-9]+ /, "", line)
+              while ((i = index(line, d)) > 0) {
+                  nx = substr(line, i + n, 1)
+                  if (nx == "" || nx !~ /[A-Za-z0-9._-]/) { print $1; next }
+                  line = substr(line, i + n)
+              } }'
+    } | sort -un
+}
+
+# related_pids <ps pid/ppid table> <self pid> <holder pid or empty>: the pids never to be ended, one per line
+# with a tag: `self` (this script, its ancestors and its own children: the shell that started it, a pipe
+# stage of it) and `holder` (the heavy-run lock holder and every process below it).
+related_pids() {
+    printf '%s\n' "$1" | awk -v self="$2" -v holder="$3" '
+        { pp[$1] = $2 }
+        END {
+            # Descendants first, of this script and of the holder only. An ancestor (the session that
+            # started this script) is never a root: its other children are exactly the leaked loops.
+            tag[self] = "self"
+            if (holder != "" && (holder in pp)) tag[holder] = "holder"
+            changed = 1
+            for (k = 0; changed && k < 1000; k++) { changed = 0
+                for (c in pp) if (!(c in tag) && (pp[c] in tag)) { tag[c] = tag[pp[c]]; changed = 1 } }
+            p = self
+            for (k = 0; k < 1000 && (p in pp) && pp[p] > 1; k++) { p = pp[p]; if (!(p in tag)) tag[p] = "self" }
+            for (c in tag) print c, tag[c]
+        }'
+}
+
+redact_cmd() { # the same rule as scripts/heavy-run.sh `redact`: a word with '=', '://' or '@' becomes <value>
+    printf '%s' "$1" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /=|:\/\/|@/) $i = "<value>"; print }' | cut -c1-200
+}
+
+# end_worktree_processes <dir>: ends (TERM, then KILL after 5 s) every process of the worktree except the
+# ones related_pids names and an emulator, simulator or adb, and prints one line per process it ended or kept.
+end_worktree_processes() {
+    local dir="$1" table holder="" rel pids p cmd lst list="" round alive deadline sig
+    table="$(ps -A -o pid= -o ppid= 2>/dev/null)"
+    if [ -f "$HEAVY_INFO" ]; then
+        holder="$(head -n 1 "$HEAVY_INFO" | cut -f1)"
+        case "$holder" in '' | *[!0-9]*) holder="" ;; esac
+    fi
+    rel="$(related_pids "$table" "$$" "$holder")"
+    for round in 1 2 3; do
+        pids="$(worktree_pids "$dir")"
+        alive=""
+        for p in $pids; do
+            case "$(printf '%s\n' "$rel" | awk -v p="$p" '$1 == p { print $2 }')" in
+                self) continue ;;
+                holder) cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)"
+                    [ "$round" = 1 ] && echo "processes: kept pid $p (the heavy-run lock holder or below it): $(redact_cmd "$cmd")"
+                    continue ;;
+            esac
+            cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)" || continue
+            [ -n "$cmd" ] || continue
+            if printf '%s\n' "$cmd" | grep -Eq 'qemu-system|(^|/)emulator( |$)|Simulator\.app|CoreSimulator|launchd_sim|simctl|(^|/)adb( |$)'; then
+                [ "$round" = 1 ] && echo "processes: kept pid $p (an emulator, simulator or adb): $(redact_cmd "$cmd")"
+                continue
+            fi
+            lst="$(ps -o lstart= -p "$p" 2>/dev/null | sed 's/^ *//')"
+            kill -TERM "$p" 2>/dev/null || continue
+            echo "processes: ended pid $p started $lst: $(redact_cmd "$cmd")"
+            list="$list $p"; alive="$alive $p|$lst"
+        done
+        [ -n "$alive" ] || break
+        # A bounded wait for the TERM to take effect, then KILL for a process that is still the same one.
+        deadline=$((SECONDS + 5))
+        while [ "$SECONDS" -lt "$deadline" ]; do
+            sig=0
+            for p in $alive; do kill -0 "${p%%|*}" 2>/dev/null && sig=1; done
+            [ "$sig" = 1 ] || break
+            sleep 0.2
+        done
+        for p in $alive; do
+            if kill -0 "${p%%|*}" 2>/dev/null && [ "$(ps -o lstart= -p "${p%%|*}" 2>/dev/null | sed 's/^ *//')" = "${p#*|}" ]; then
+                kill -KILL "${p%%|*}" 2>/dev/null && echo "processes: pid ${p%%|*} did not end on TERM within 5 s: KILL sent"
+            fi
+        done
+    done
+    [ -n "$list" ] || echo "processes: none of $dir to end"
+}
+
 cmd_take() {
     local name="${1:-}" head0 cur tip commits c parents f files n=0 picked
     [ -n "$name" ] && [ $# -eq 1 ] || usage
@@ -195,7 +315,7 @@ cmd_take() {
     tip="$(git rev-parse "refs/heads/$BRANCH")"
     git merge-base --is-ancestor "$BASE" "$tip" || refuse "the base $BASE is not an ancestor of $BRANCH (history was rewritten)"
     commits="$(git rev-list --reverse "$BASE..$tip")"
-    if [ -z "$commits" ]; then echo "nothing to take: $BRANCH has no commit after $BASE"; return 0; fi
+    if [ -z "$commits" ]; then echo "nothing to take: $BRANCH has no commit after $BASE"; end_worktree_processes "$WT"; return 0; fi
     for c in $commits; do
         parents="$(git rev-list --parents -n 1 "$c" | wc -w | tr -d ' ')"
         [ "$parents" -le 2 ] || refuse "commit $c is a merge commit"
@@ -222,6 +342,7 @@ cmd_take() {
     rm -f "${TMPDIR:-/tmp}/wt-pick.$$"
     printf '%s\n' "$tip" > "$REC/base"
     echo "took $n commit(s) of $BRANCH into $FROM, one at a time: $head0..$(git rev-parse HEAD)"
+    end_worktree_processes "$WT"
 }
 
 cmd_remove() {
@@ -238,6 +359,7 @@ cmd_remove() {
         [ -z "$(git -C "$WT" status --porcelain)" ] || refuse "the worktree has uncommitted changes (--force discards them)"
         [ "$tip" = "$BASE" ] || refuse "$BRANCH has commits that were not taken (take them, or --force discards them)"
     fi
+    end_worktree_processes "$WT"
     # The links are ours: remove them first so a worktree removal never follows them.
     [ ! -L "$WT/iosApp/TrailMetrics/Secrets.xcconfig" ] || rm -f -- "$WT/iosApp/TrailMetrics/Secrets.xcconfig"
     [ ! -L "$WT/local.properties" ] || rm -f -- "$WT/local.properties"
@@ -381,6 +503,58 @@ self_test() {
     check "remove of an unknown worktree is refused" "no worktree" 1 w remove impl
     check "take from inside a linked worktree is refused" "main clone" 1 bash -c "cd '$repo' && bash '$SELF' create other --from chore/task --allow src >/dev/null && cd '$tmp/wts/other' && bash '$SELF' take other"
     check "remove --force discards untaken work" "removed worktree" 0 bash -c "cd '$repo' && echo x > '$tmp/wts/other/src/x.txt' && bash '$SELF' remove other --force"
+
+    # Processes: wait loops of the leaked shape, started in a worktree, are ended by take and remove and
+    # listed; the same shape in a sibling worktree (`loops-2`), the lock holder and an emulator are not.
+    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt k
+    export TM_LOCK_DIR="$tmp/locks"; mkdir -p "$TM_LOCK_DIR"; HEAVY_INFO="$TM_LOCK_DIR/heavy-run.info"
+    TEST_PIDS=""
+    trap 'kill -KILL $TEST_PIDS 2>/dev/null; rm -rf -- "$TMP_ROOT"' EXIT
+    w create loops --from chore/task --allow src >/dev/null 2>&1
+    w create loops-2 --from chore/task --allow src >/dev/null 2>&1
+    started() { # started <pid>: waits at most 10 s until the process runs its loop
+        local end=$((SECONDS + 10))
+        while [ "$SECONDS" -lt "$end" ]; do ps -o pid= -p "$1" >/dev/null 2>&1 && return 0; sleep 0.1; done
+        return 1
+    }
+    # A: the current directory is the worktree, the command line does not name it.
+    (cd "$lw" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done') & pa=$!
+    # B: the command line names the worktree, the current directory is elsewhere.
+    (cd "$tmp" && exec bash -c 'while ! pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done # $0' "$lw/src") & pb=$!
+    # C: the same shape in the sibling worktree loops-2 (its path starts with the path of loops).
+    (cd "$lw2" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done') & pc=$!
+    # The heavy-run lock holder and an emulator, both in the worktree.
+    (cd "$lw" && exec bash -c 'while :; do sleep 1; done # holder') & ph=$!
+    (cd "$lw" && exec -a qemu-system-x86_64 sleep 300) & pe=$!
+    TEST_PIDS="$pa $pb $pc $ph $pe"
+    printf '%s\t2026-01-01T00:00:00\t%s\tfake heavy command\n' "$ph" "$lw" > "$HEAVY_INFO"
+    for k in $TEST_PIDS; do started "$k" || echo "FAIL the test process $k did not start" >&2; done
+    sleep 1
+    commit_in_loops() { printf 'x\n' > "$lw/src/l.txt"; git -C "$lw" add -A && git -C "$lw" commit -q -m loops; }
+    commit_in_loops
+    check "take ends a loop whose current directory is the worktree, and lists it" "ended pid $pa started " 0 w take loops
+    check "take lists the loop that names the worktree in its command line" "ended pid $pb started " 0 printf '%s' "$out"
+    check "take keeps the heavy-run lock holder, and says so" "kept pid $ph (the heavy-run lock holder" 0 printf '%s' "$out"
+    check "take keeps an emulator, and says so" "kept pid $pe (an emulator" 0 printf '%s' "$out"
+    check "take does not list the sibling worktree's loop" "" 1 grep -q "pid $pc " <<< "$out"
+    check "the loop A is gone" "" 1 kill -0 "$pa"
+    check "the loop B is gone" "" 1 kill -0 "$pb"
+    check "the sibling worktree's loop still runs" "" 0 kill -0 "$pc"
+    check "the lock holder still runs" "" 0 kill -0 "$ph"
+    check "the emulator still runs" "" 0 kill -0 "$pe"
+    # remove: a new loop of the same shape, started after the take.
+    (cd "$lw/src" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done') & pt=$!
+    TEST_PIDS="$TEST_PIDS $pt"
+    started "$pt"; sleep 1
+    check "remove ends the loop and lists it with its start time and command" "ended pid $pt started " 0 w remove loops --force
+    check "the line names the loop's command" "until pgrep -x tm-no-such-process-xyz" 0 printf '%s' "$out"
+    check "remove removed the worktree after ending it" "removed worktree $lw" 0 printf '%s' "$out"
+    check "the loop is gone" "" 1 kill -0 "$pt"
+    check "the sibling worktree's loop survives the remove" "" 0 kill -0 "$pc"
+    rm -f "$HEAVY_INFO"
+    check "remove of the sibling ends its loop" "ended pid $pc started " 0 w remove loops-2 --force
+    check "a worktree with no process says so" "processes: none of" 0 bash -c "cd '$repo' && bash '$SELF' create quiet --from chore/task --allow src >/dev/null && bash '$SELF' remove quiet"
+    kill -KILL $TEST_PIDS 2>/dev/null
 
     if [ "$fails" -eq 0 ]; then echo "worktree.sh self-test: all passed"; else echo "worktree.sh self-test: $fails failed" >&2; fi
     [ "$fails" -eq 0 ]

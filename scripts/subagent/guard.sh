@@ -59,8 +59,8 @@
 # [<n>]` prints its last n lines (default 40). Columns: time, ALLOW or BLOCK, tool, agent_id,
 # agent_type, the key names of the hook input, the call's cwd, and for a BLOCK the reason (at most 300
 # characters) and the command or path that was blocked (at most 200). In both a word with `=`, `://` or
-# `@` is replaced by `<value>` (the same rule as in scripts/heavy-run.sh, `redact`: change both together),
-# and no command or path is logged when the block is the secrets rule, as the text may hold a secret
+# `@` is replaced by `<value>` (the same rule as in scripts/heavy-run.sh, `redact`, and worktree.sh,
+# `redact_cmd`: change all three together), and no command or path is logged when the block is the secrets rule, as the text may hold a secret
 # value. The rule is by word: a secret passed as a separate word (`--token abc`) is not recognized. The
 # log is local, outside the repository. So a run answers, from the file:
 #   - whether the hook input carries the subagent's id: the `agent_id` column is `-` when it does not,

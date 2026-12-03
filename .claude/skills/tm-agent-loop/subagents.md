@@ -60,6 +60,9 @@ The procedure, for each implementer, all from the main clone with the task branc
    the worktrees that started from the old tip (`remove --force`, `create`), do the piece yourself, or
    drop it. Never widen the allowed paths of a running implementer.
 6. `scripts/subagent/worktree.sh remove <name>` once its commits are taken, before the review.
+   `take` and `remove` end every process left in the worktree (by its current directory or the worktree
+   path in its command line; never the heavy-run lock holder, an emulator or a simulator) and print a
+   `processes:` line for each; those lines go in the report's line for the subagent.
    Before it, and when a run was blocked or ran beside another heavy run, read what the mechanism
    recorded: `scripts/subagent/guard.sh --log` (every call the guard saw, with the subagent's id and
    the input's key names, and each block with its reason and command) and `scripts/heavy-run.sh --log`
