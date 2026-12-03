@@ -52,7 +52,10 @@
 #   or `lsof`, and `ps`), never from a session's list of its shells, and the path reaches the matcher
 #   through the environment, so no matcher matches its own command line. Never ended: this script, its
 #   ancestors and its children; the heavy-run lock holder (its pid from the lock's info file) and every
-#   process below it; an emulator, simulator or adb (each printed as `kept`). A process gets TERM, and KILL
+#   process below it; a shared build daemon (the Gradle daemon, also the one the wrapper's distribution
+#   starts, and the Kotlin compile daemon and its launcher; `daemon_pids`) and every process below it; an
+#   emulator, simulator or adb (each printed as `kept`). The Gradle wrapper client (`./gradlew` of a worker) is
+#   not a daemon and is ended. A process gets TERM, and KILL
 #   after 5 s if it is still the same one (same start time); a second and third pass end what the first
 #   one's processes started while they ended. The orchestrator copies these lines into its report (a
 #   subtask's close note in an epic, `epic-orchestration`, `subtask-merge.md`). Why: two wait loops of an
@@ -226,17 +229,34 @@ worktree_pids() {
     } | sort -un
 }
 
-# related_pids <ps pid/ppid table> <self pid> <holder pid or empty>: the pids never to be ended, one per line
-# with a tag: `self` (this script, its ancestors and its own children: the shell that started it, a pipe
-# stage of it) and `holder` (the heavy-run lock holder and every process below it).
+# daemon_pids: the shared build daemons, one pid per line: a `java` process whose main class is the Gradle
+# daemon (`org.gradle.launcher.daemon.bootstrap.GradleDaemon`, also when the wrapper's distribution started
+# it) or one of the Kotlin daemon (`org.jetbrains.kotlin.daemon.*`: the compile daemon and its launcher).
+# Other builds reuse them, and their current directory is that of the build that started them. The match is
+# on the program and a whole word, so the wrapper client (`org.gradle.wrapper.GradleWrapperMain`, a worker's
+# `./gradlew`) and a shell loop that only names a daemon (`pgrep -f GradleDaemon`) are not daemons.
+daemon_pids() {
+    ps -A -ww -o pid= -o command= 2>/dev/null | awk '
+        { line = $0; sub(/^ *[0-9]+ +/, "", line); n = split(line, w, " "); b = w[1]; sub(/.*\//, "", b)
+          if (b != "java") next
+          for (i = 2; i <= n; i++)
+              if (w[i] == "org.gradle.launcher.daemon.bootstrap.GradleDaemon" || w[i] ~ /^org\.jetbrains\.kotlin\.daemon\./) { print $1; next } }'
+}
+
+# related_pids <ps pid/ppid table> <self pid> <holder pid or empty> <daemon pids>: the pids never to be
+# ended, one per line with a tag: `self` (this script, its ancestors and its own children: the shell that
+# started it, a pipe stage of it), `holder` (the heavy-run lock holder and every process below it) and
+# `daemon` (a shared build daemon and every process below it, its workers).
 related_pids() {
-    printf '%s\n' "$1" | awk -v self="$2" -v holder="$3" '
+    printf '%s\n' "$1" | awk -v self="$2" -v holder="$3" -v daemons="$4" '
         { pp[$1] = $2 }
         END {
-            # Descendants first, of this script and of the holder only. An ancestor (the session that
-            # started this script) is never a root: its other children are exactly the leaked loops.
+            # Descendants first, of this script, the holder and the daemons only. An ancestor (the session
+            # that started this script) is never a root: its other children are exactly the leaked loops.
             tag[self] = "self"
             if (holder != "" && (holder in pp)) tag[holder] = "holder"
+            nd = split(daemons, d, " ")
+            for (i = 1; i <= nd; i++) if ((d[i] in pp) && !(d[i] in tag)) tag[d[i]] = "daemon"
             changed = 1
             for (k = 0; changed && k < 1000; k++) { changed = 0
                 for (c in pp) if (!(c in tag) && (pp[c] in tag)) { tag[c] = tag[pp[c]]; changed = 1 } }
@@ -251,7 +271,8 @@ redact_cmd() { # the same rule as scripts/heavy-run.sh `redact`: a word with '='
 }
 
 # end_worktree_processes <dir>: ends (TERM, then KILL after 5 s) every process of the worktree except the
-# ones related_pids names and an emulator, simulator or adb, and prints one line per process it ended or kept.
+# ones related_pids names (a shared build daemon among them) and an emulator, simulator or adb, and prints one
+# line per process it ended or kept.
 end_worktree_processes() {
     local dir="$1" table holder="" rel pids p cmd lst list="" round alive deadline sig
     table="$(ps -A -o pid= -o ppid= 2>/dev/null)"
@@ -259,7 +280,7 @@ end_worktree_processes() {
         holder="$(head -n 1 "$HEAVY_INFO" | cut -f1)"
         case "$holder" in '' | *[!0-9]*) holder="" ;; esac
     fi
-    rel="$(related_pids "$table" "$$" "$holder")"
+    rel="$(related_pids "$table" "$$" "$holder" "$(daemon_pids | tr '\n' ' ')")"
     for round in 1 2 3; do
         pids="$(worktree_pids "$dir")"
         alive=""
@@ -268,6 +289,9 @@ end_worktree_processes() {
                 self) continue ;;
                 holder) cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)"
                     [ "$round" = 1 ] && echo "processes: kept pid $p (the heavy-run lock holder or below it): $(redact_cmd "$cmd")"
+                    continue ;;
+                daemon) cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)"
+                    [ "$round" = 1 ] && echo "processes: kept pid $p (a shared build daemon): $(redact_cmd "$cmd")"
                     continue ;;
             esac
             cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)" || continue
@@ -505,11 +529,12 @@ self_test() {
     check "remove --force discards untaken work" "removed worktree" 0 bash -c "cd '$repo' && echo x > '$tmp/wts/other/src/x.txt' && bash '$SELF' remove other --force"
 
     # Processes: wait loops of the leaked shape, started in a worktree, are ended by take and remove and
-    # listed; the same shape in a sibling worktree (`loops-2`), the lock holder and an emulator are not.
-    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt k
+    # listed; the same shape in a sibling worktree (`loops-2`), the lock holder, an emulator and a shared
+    # build daemon are not, while a leaked Gradle wrapper client is.
+    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt pd pw pn k take_out remove_out
     export TM_LOCK_DIR="$tmp/locks"; mkdir -p "$TM_LOCK_DIR"; HEAVY_INFO="$TM_LOCK_DIR/heavy-run.info"
     TEST_PIDS=""
-    trap 'kill -KILL $TEST_PIDS 2>/dev/null; rm -rf -- "$TMP_ROOT"' EXIT
+    trap 'for k in $TEST_PIDS; do pkill -KILL -P "$k" 2>/dev/null; done; kill -KILL $TEST_PIDS 2>/dev/null; rm -rf -- "$TMP_ROOT"' EXIT
     w create loops --from chore/task --allow src >/dev/null 2>&1
     w create loops-2 --from chore/task --allow src >/dev/null 2>&1
     started() { # started <pid>: waits at most 10 s until the process runs its loop
@@ -526,13 +551,19 @@ self_test() {
     # The heavy-run lock holder and an emulator, both in the worktree.
     (cd "$lw" && exec bash -c 'while :; do sleep 1; done # holder') & ph=$!
     (cd "$lw" && exec -a qemu-system-x86_64 sleep 300) & pe=$!
-    TEST_PIDS="$pa $pb $pc $ph $pe"
+    # A Gradle daemon (a `java` program with the daemon's main class; its `sleep` child stands for its
+    # workers), a leaked wrapper client of a worker, and a loop that only names the daemon class.
+    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.11.1) 2>/dev/null & pd=$!
+    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.gradle.wrapper.GradleWrapperMain test) 2>/dev/null & pw=$!
+    (cd "$lw" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done # org.gradle.launcher.daemon.bootstrap.GradleDaemon') & pn=$!
+    TEST_PIDS="$pa $pb $pc $ph $pe $pd $pw $pn"
     printf '%s\t2026-01-01T00:00:00\t%s\tfake heavy command\n' "$ph" "$lw" > "$HEAVY_INFO"
     for k in $TEST_PIDS; do started "$k" || echo "FAIL the test process $k did not start" >&2; done
     sleep 1
     commit_in_loops() { printf 'x\n' > "$lw/src/l.txt"; git -C "$lw" add -A && git -C "$lw" commit -q -m loops; }
     commit_in_loops
     check "take ends a loop whose current directory is the worktree, and lists it" "ended pid $pa started " 0 w take loops
+    take_out="$out"
     check "take lists the loop that names the worktree in its command line" "ended pid $pb started " 0 printf '%s' "$out"
     check "take keeps the heavy-run lock holder, and says so" "kept pid $ph (the heavy-run lock holder" 0 printf '%s' "$out"
     check "take keeps an emulator, and says so" "kept pid $pe (an emulator" 0 printf '%s' "$out"
@@ -542,19 +573,28 @@ self_test() {
     check "the sibling worktree's loop still runs" "" 0 kill -0 "$pc"
     check "the lock holder still runs" "" 0 kill -0 "$ph"
     check "the emulator still runs" "" 0 kill -0 "$pe"
+    check "take keeps a shared build daemon, and says so" "kept pid $pd (a shared build daemon): java " 0 printf '%s' "$take_out"
+    check "take ends a leaked Gradle wrapper client, and lists it" "ended pid $pw started " 0 printf '%s' "$take_out"
+    check "take ends a loop that only names the daemon class" "ended pid $pn started " 0 printf '%s' "$take_out"
+    check "the daemon still runs after take" "" 0 kill -0 "$pd"
+    check "the daemon's child still runs after take" "" 0 pgrep -P "$pd"
+    check "the wrapper client is gone" "" 1 kill -0 "$pw"
     # remove: a new loop of the same shape, started after the take.
     (cd "$lw/src" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done') & pt=$!
     TEST_PIDS="$TEST_PIDS $pt"
     started "$pt"; sleep 1
     check "remove ends the loop and lists it with its start time and command" "ended pid $pt started " 0 w remove loops --force
+    remove_out="$out"
     check "the line names the loop's command" "until pgrep -x tm-no-such-process-xyz" 0 printf '%s' "$out"
     check "remove removed the worktree after ending it" "removed worktree $lw" 0 printf '%s' "$out"
     check "the loop is gone" "" 1 kill -0 "$pt"
+    check "remove keeps the daemon, and says so" "kept pid $pd (a shared build daemon)" 0 printf '%s' "$remove_out"
     check "the sibling worktree's loop survives the remove" "" 0 kill -0 "$pc"
+    check "the daemon survives the remove" "" 0 kill -0 "$pd"
     rm -f "$HEAVY_INFO"
     check "remove of the sibling ends its loop" "ended pid $pc started " 0 w remove loops-2 --force
     check "a worktree with no process says so" "processes: none of" 0 bash -c "cd '$repo' && bash '$SELF' create quiet --from chore/task --allow src >/dev/null && bash '$SELF' remove quiet"
-    kill -KILL $TEST_PIDS 2>/dev/null
+    { for k in $TEST_PIDS; do pkill -KILL -P "$k"; done; kill -KILL $TEST_PIDS; wait $TEST_PIDS; } 2>/dev/null
 
     # The redact rule has three copies (heavy-run.sh `redact`, guard.sh `redact_words`, redact_cmd here):
     # each is taken from its file as it is and run on the same words, so a change of one copy fails here.

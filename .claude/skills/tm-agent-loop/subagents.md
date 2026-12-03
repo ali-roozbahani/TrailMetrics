@@ -61,7 +61,8 @@ The procedure, for each implementer, all from the main clone with the task branc
    drop it. Never widen the allowed paths of a running implementer.
 6. `scripts/subagent/worktree.sh remove <name>` once its commits are taken, before the review.
    `take` and `remove` end every process left in the worktree (by its current directory or the worktree
-   path in its command line; never the heavy-run lock holder, an emulator or a simulator) and print a
+   path in its command line; never the heavy-run lock holder, an emulator or a simulator, or a shared build daemon: the Gradle or Kotlin
+   daemon) and print a
    `processes:` line for each; those lines go in the report's line for the subagent.
    Before it, and when a run was blocked or ran beside another heavy run, read what the mechanism
    recorded: `scripts/subagent/guard.sh --log` (every call the guard saw, with the subagent's id and
