@@ -124,7 +124,7 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   `git fetch origin` and `git merge origin/main --no-edit` (its own tool call), then the local review and the gate
   of the new head, the Tier 1 line for it (`set-pr-body.sh`), and the push; watch it from `--review-first`
   (section 6). Never GitHub's branch update: the head it makes has no local gate, so merge condition 7 is "no" for
-  it, and the Android and iOS builds do not run on a pull request (owner decision of 2026-11-30).
+  it, and the Android and iOS builds do not run on a queue PR (owner decision of 2026-11-30; only an epic PR gets them).
 - `HEAD_MOVED #<N>`: someone else changed the branch. The new head has no local gate and no local review: stop
   for that PR and report.
 - `TIMEOUT`: the owner wait ran out (below). `NONE_OPEN`: nothing to watch; run `next` again.
@@ -161,7 +161,7 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
 - **The read of `main` right before each merge.** The queue does not wait for the push run of a
   merge commit, the agent's or the owner's: `main` requires branches to be up to date, so the tree
   that lands is the tree the local gate tested on the PR's head (merge condition 7). The push run of `main` is the
-  first CI build of the Android and iOS code (they do not run on a pull request), so a red run there is a
+  first CI build of the Android and iOS code (they do not run on a queue PR), so a red run there is a
   regression or the runner shortage. Each merge has its own push run (never cancelled), so a red run names its
   commit, and the next entry merges `origin/main` and runs the full gate before it is pushed, which builds the
   previous merge again. Before every merge (and before the start of a task, as

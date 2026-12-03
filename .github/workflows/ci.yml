@@ -1,10 +1,13 @@
 name: CI
 
 # Where the Android and iOS build and test jobs run (owner decision of 2026-11-30): on a push to main, after the merge,
-# and on workflow_dispatch, never on a pull request. A pull request gets the `tooling` job (below) and the CI reviewer
+# and on workflow_dispatch, not on a pull request. A pull request gets the `tooling` job (below) and the CI reviewer
 # (pr-review.yml); the local gate (scripts/pre-push-check.sh) has built and tested the PR's exact head before it was
-# pushed, and merge condition 7 checks that it did (tm-agent-loop, merge.md). The jobs `plan`, `android` and `ios` carry
-# `github.event_name != 'pull_request'`; the build jobs need `plan`, so they are skipped with it on a pull request.
+# pushed, and merge condition 7 checks that it did (tm-agent-loop, merge.md).
+# The exception (owner decision of 2026-12-03): an epic PR, whose head branch is `feature/epic/**` of this repository
+# (never a fork), gets the same jobs as a push to main, all of them, full: its exact head is confirmed by CI too.
+# The condition is written once, on `plan`; the build jobs need `plan` and the aggregators `android` and `ios` run only
+# when `plan` was not skipped, so on any other pull request all of them are skipped with it.
 on:
   pull_request:
     branches: [ main, 'feature/**' ]
@@ -12,8 +15,8 @@ on:
   # same head commit (the concurrency groups below differ). scripts/check-ci-triggers.sh keeps it so.
   push:
     branches: [ main ]
-  # The full run on any branch, started by hand (the Actions tab, or `gh workflow run CI --ref <branch>`): before an
-  # epic PR is merged, or again after a push run of main lost its macOS job to "The job was not acquired by Runner".
+  # The full run on any branch, started by hand (the Actions tab, or `gh workflow run CI --ref <branch>`): a branch whose
+  # PR is not an epic PR, or again after a push run of main lost its macOS job to "The job was not acquired by Runner".
   workflow_dispatch:
 
 # A new push to a pull request supersedes the SHA under test. A push or workflow_dispatch run is grouped by its SHA and
@@ -26,9 +29,9 @@ concurrency:
 jobs:
   # Pinned to ubuntu-26.04 after a trial on the PR that moved the pin; the pin is explicit so image
   # changes are chosen, not inherited from ubuntu-latest. This applies to every Ubuntu job below.
-  # The Android build and tests. Skipped with the plan job (plan, below) on a pull request, and when the plan decides
-  # "light", which it never does for a push or workflow_dispatch (scripts/classify-changes.sh: anything but a pull
-  # request is full). Its result is the check "Android — all stages", the aggregator `android` at the end of this file.
+  # The Android build and tests. Skipped with the plan job (plan, below) on a pull request other than an epic PR, and
+  # when the plan decides "light", which it never does for a push, workflow_dispatch or an epic PR
+  # (scripts/classify-changes.sh: anything but a pull request, and an epic PR, is full). Its result is the check "Android — all stages", the aggregator `android` at the end of this file.
   android-build:
     name: Android build — lint, Detekt, tests, coverage, debug build, Room export
     needs: plan
@@ -188,11 +191,15 @@ jobs:
   # The plan: classifies the change (light or full) for the Android and the iOS jobs. The iOS work is one
   # job, `ios-build` (SwiftLint, simulator tests, app build, package tests), behind the aggregator `ios`
   # ("iOS — all stages"). The UI tests of both platforms are not run here: they run in the local gate and in the
-  # full run on main (tm-testing, "Which test goes where"). Not on a pull request, so the build jobs that need it
-  # are skipped there (the top of this file).
+  # full run on main (tm-testing, "Which test goes where"). Not on a pull request other than an epic PR, so the build
+  # jobs that need it and the aggregators `android` and `ios` are skipped there (the top of this file). The one place
+  # of the epic-PR condition: the head branch starts with feature/epic/ and is a branch of this repository.
   plan:
     name: CI plan — light or full
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.event_name != 'pull_request'
+      || (startsWith(github.head_ref, 'feature/epic/')
+          && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
@@ -204,8 +211,9 @@ jobs:
 
       # Decides whether the Android and macOS jobs run: "light" only when no changed file of a pull
       # request can affect the Android or iOS build or tests (the allowlist in
-      # scripts/classify-changes.sh, minus its heavy scripts); any other event (push, workflow_dispatch) and any
-      # error give "full". The job does not run on a pull request, so today the decision is always "full".
+      # scripts/classify-changes.sh, minus its heavy scripts); any other event (push, workflow_dispatch), an epic PR
+      # (PR_HEAD_REF, PR_HEAD_REPO and PR_BASE_REPO: the rule is in the script) and any error give "full". The job runs
+      # on no other pull request, so the decision is always "full" today.
       # continue-on-error: if this step fails, the output is unset and every Android and macOS
       # job runs (and the aggregators accept no skipped result for it).
       - name: Classify changes
@@ -214,6 +222,9 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_BASE_REPO: ${{ github.repository }}
         run: scripts/classify-changes.sh --github
 
   ios-build:
@@ -384,13 +395,14 @@ jobs:
           done
           exit $status
 
-  # The check "iOS — all stages" (no longer a required check of a pull request: it does not run there). always() so
-  # that it reports when a job it needs failed, was cancelled or timed out. It is green only when every needed job
-  # succeeded, or, for the macOS job, was skipped while the decision is "light". An unset decision (a
-  # failed classifier or plan job) is never "light".
+  # The check "iOS — all stages" (not a required check of a pull request: it runs only where `plan` runs, a push of
+  # main, workflow_dispatch and an epic PR). always() so that it reports when a job it needs failed, was cancelled or
+  # timed out; `needs.plan.result != 'skipped'` so that it is skipped with `plan` on any other pull request (the
+  # epic-PR condition is on `plan`). It is green only when every needed job succeeded, or, for the macOS job, was
+  # skipped while the decision is "light". An unset decision (a failed classifier or plan job) is never "light".
   ios:
     name: iOS — all stages
-    if: always() && github.event_name != 'pull_request'
+    if: always() && needs.plan.result != 'skipped'
     needs: [plan, ios-build]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -424,12 +436,12 @@ jobs:
           echo "verdict=$verdict"
           [ "$verdict" = PASS ]
 
-  # The check "Android — all stages" (not run on a pull request, as `ios`). always() so that it reports when the
-  # build job is skipped (a light decision) or fails, as `ios` does for the iOS stages: the build job
-  # may be skipped only while the decision is "light".
+  # The check "Android — all stages" (runs where `plan` runs, as `ios`: skipped with `plan` on a pull request other
+  # than an epic PR). always() so that it reports when the build job is skipped (a light decision) or fails, as `ios`
+  # does for the iOS stages: the build job may be skipped only while the decision is "light".
   android:
     name: Android — all stages
-    if: always() && github.event_name != 'pull_request'
+    if: always() && needs.plan.result != 'skipped'
     needs: [plan, android-build]
     runs-on: ubuntu-26.04
     timeout-minutes: 5

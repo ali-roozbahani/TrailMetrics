@@ -121,8 +121,8 @@ FIXTURES="$ROOT/scripts/wait-for-checks-fixtures"
 # The check runs that must exist, by exact name, for ALL_GREEN: the two required checks of a pull request
 # (tm-agent-loop section 8, merge.md, condition 1; branch protection): the tooling job of ci.yml and the CI
 # reviewer's check run (.github/workflows/pr-review.yml). The Android and iOS checks do not run on a pull request
-# (ci.yml, owner decision of 2026-11-30); where they run (a push of main, workflow_dispatch) every run that exists is
-# still waited for. One name per line (names contain commas). If a check is renamed, the run waits until the timeout
+# other than an epic PR (ci.yml, owner decisions of 2026-11-30 and 2026-12-03); where they run (a push of main,
+# workflow_dispatch, an epic PR) every run that exists is still waited for. One name per line (names contain commas). If a check is renamed, the run waits until the timeout
 # and names it as missing instead of turning green: update this list with the rename.
 REQUIRED_CHECKS="Repo tooling — policy checks and script self-tests
 Review — pr-reviewer"

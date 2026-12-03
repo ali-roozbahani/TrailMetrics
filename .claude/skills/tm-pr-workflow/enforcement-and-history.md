@@ -26,8 +26,9 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
 - **The gate is a Claude Code hook, not a git hook.** It is a `PreToolUse` hook, so it
   only gates pushes made from a Claude Code session. A push from a terminal skips it.
 - **CI doesn't mirror the gate exactly.** CI's Android and iOS build and test jobs run on a push of `main` (after the
-  merge) and on `workflow_dispatch`, never on a pull request (owner decision of 2026-11-30); there they always run in
-  full (`scripts/classify-changes.sh` gives `full` for any event but a pull request). Unlike the gate, CI's iOS job has
+  merge), on `workflow_dispatch` and on an epic PR (head `feature/epic/**` of this repository), never on another pull
+  request (owner decisions of 2026-11-30 and 2026-12-03); there they always run in full (`scripts/classify-changes.sh`
+  gives `full` for any event but a pull request, and for an epic PR). Unlike the gate, CI's iOS job has
   no iOS path filter: `ios-build` ("iOS build — lint, app build, package tests") runs SwiftLint, the iOS build, the
   test-only framework variant build with its API check and the iOS simulator and package tests on every push of
   `main`, while the gate skips its iOS steps for a diff with no iOS or shared file. So an iOS problem that such a diff
@@ -43,8 +44,8 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   was skipped on a `light` decision.
 - **CI only runs on push for `main`.** `ci.yml`'s push trigger doesn't include `bugfix/**`, `chore/**`
   or `feature/**` (epic integration branches included), so those branches get CI only once the PR is open, and
-  there only the tooling check and the CI reviewer. A full run of such a branch is `workflow_dispatch`, started by
-  hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
+  there only the tooling check and the CI reviewer, except an epic PR, which gets the full run (above). A full run of
+  any other such branch is `workflow_dispatch`, started by hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
 - **Commit types have been used inconsistently.** The retired docs listed only
   `feat`/`fix`/`refactor`/`build`/`docs`/`test`. `chore` is the most-used type since #30,
   and the same kind of change has been typed differently (`chore(ci)` in #33,

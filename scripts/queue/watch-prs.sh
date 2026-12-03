@@ -14,7 +14,7 @@
 # reviewer's early failure included) is red, TIMEOUT with a check still running is running, TIMEOUT
 # with nothing running and a required check absent is missing (a PR whose base is neither main
 # nor `feature/**` gets no CI: ci.yml's pull_request filter). A pull request's checks are the tooling job and the CI
-# reviewer; ci.yml's Android and iOS jobs do not run on it (they show as skipped). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
+# reviewer; ci.yml's Android and iOS jobs do not run on it (they show as skipped; only an epic PR, never a queue PR, gets them). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
 #
 # --wait takes the open PRs of its first read as the watched set and exits at the first read that
 # shows an event for one of them, printing every event of that read, one per line (exit 0):
