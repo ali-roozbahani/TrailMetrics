@@ -37,7 +37,7 @@
 # 0s when the lock was free), `end` (detail: the exit status). A run that waited has a `wait` line and
 # a `start` line with more than 0s. The command and the holder are logged word by word, and a word
 # with `=`, `://` or `@` is logged as `<value>` (the same rule as scripts/subagent/guard.sh,
-# `redact_words`, and scripts/subagent/worktree.sh, `redact_cmd`: change all three together), so a token or a URL with credentials never reaches the log.
+# `redact_words`: change both together), so a token or a URL with credentials never reaches the log.
 # The rule is by word: a secret passed as a separate word (`--token abc`) is not recognized, so a
 # command that takes a secret that way does not go through this script. The log is local, outside the
 # repository. The log grows by a few lines per run; scripts/dev/clean-agent-workspace.sh removes the
