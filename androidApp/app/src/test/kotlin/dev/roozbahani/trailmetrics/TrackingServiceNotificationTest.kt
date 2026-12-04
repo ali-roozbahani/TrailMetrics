@@ -152,8 +152,8 @@ class TrackingServiceNotificationTest {
         startedServices += controller
         controller.get().onStartCommand(Intent(), 0, 1)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        val manager = application.getSystemService(NotificationManager::class.java)
-        return assertNotNull(shadowOf(manager).getNotification(TRACKING_NOTIFICATION_ID))
+        val notificationManager = application.getSystemService(NotificationManager::class.java)
+        return assertNotNull(shadowOf(notificationManager).getNotification(TRACKING_NOTIFICATION_ID))
     }
 
     @Test
