@@ -188,5 +188,10 @@ Don't copy these as a pattern for new code. Each names its board record.
   P6; `tracking-location-update-path-cost`).
 - `tbl_activities` has no index on the sorted `startedAtEpochMillis` and the history list reads
   whole rows including both coordinate lists (P5; `history-query-index-and-columns`).
+- A failed post of the session-ended notification is not shown to the user, on either platform (owner decision of
+  2026-12-03): no line on the Finish card or anywhere else. The notifier records it (`lastPostOutcome`: `Failed` or
+  `NotificationsDisabled` on Android, `.failed` or `.notAuthorized` on iOS) and logs a failed post at error level
+  (`Logger.error` on Android, `notifierLogger.error` on iOS); notifications switched off are the user's choice and are
+  logged at debug level only (E3, E4).
 - detekt does not check `runCatching`
   around a suspend call, or a redundant `suspend`; see "Mechanical rules".

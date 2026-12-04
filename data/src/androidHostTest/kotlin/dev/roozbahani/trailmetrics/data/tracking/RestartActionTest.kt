@@ -66,6 +66,10 @@ class RestartActionTest {
         override fun debug(tag: String, message: String) {
             messages += message
         }
+
+        override fun error(tag: String, message: String) {
+            messages += message
+        }
     }
 
     @Test

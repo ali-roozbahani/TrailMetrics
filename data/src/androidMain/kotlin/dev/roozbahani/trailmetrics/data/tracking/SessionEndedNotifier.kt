@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * What the last attempt to post the notification came to; `null` in [SessionEndedNotifier.lastPostOutcome] before
- * any.
+ * any. No screen shows it (owner decision of 2026-12-03, `tm-robustness` "Known deviations"); a [Failed] post is also
+ * logged at error level.
  */
 enum class SessionEndedPostOutcome { Posted, NotificationsDisabled, Failed }
 
@@ -100,7 +101,7 @@ class SessionEndedNotifier(
             failure: Exception
         ) {
             lastPostOutcome = SessionEndedPostOutcome.Failed
-            logger.debug(TAG, "Posting the session-ended notification failed: $failure")
+            logger.error(TAG, "Posting the session-ended notification failed: $failure")
         }
     }
 

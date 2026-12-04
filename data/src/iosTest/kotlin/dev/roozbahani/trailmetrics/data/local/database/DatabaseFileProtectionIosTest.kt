@@ -38,6 +38,10 @@ class DatabaseFileProtectionIosTest {
         override fun debug(tag: String, message: String) {
             logged += message
         }
+
+        override fun error(tag: String, message: String) {
+            logged += message
+        }
     }
     private val calls = mutableListOf<Pair<String, NSFileProtectionType>>()
     private val recordingSetter = FileProtectionSetter { path, protection ->

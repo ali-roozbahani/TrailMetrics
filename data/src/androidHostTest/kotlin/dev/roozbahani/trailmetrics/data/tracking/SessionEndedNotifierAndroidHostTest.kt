@@ -137,10 +137,16 @@ open class SessionEndedNotifierHostFixture {
         fun emit(update: LocationUpdate) = check(updates.tryEmit(update)) { "buffer is full" }
     }
 
+    /** Keeps the debug and the error messages apart, so a test can check the level a failure is logged at. */
     protected class FakeLog : Logger {
         val messages = mutableListOf<String>()
+        val errors = mutableListOf<String>()
         override fun debug(tag: String, message: String) {
             messages += message
+        }
+
+        override fun error(tag: String, message: String) {
+            errors += message
         }
     }
 
@@ -182,6 +188,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostF
         assertNull(posted)
         assertEquals(SessionEndedPostOutcome.NotificationsDisabled, notifier.lastPostOutcome)
         assertTrue(logger.messages.any { it.contains("Notifications are off") }, logger.messages.toString())
+        assertTrue(logger.errors.isEmpty(), "notifications off is the user's choice, not a failure: ${logger.errors}")
     }
 
     @Test
@@ -192,8 +199,8 @@ class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostF
         assertNull(posted)
         assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
         assertTrue(
-            logger.messages.any { it.contains("Posting the session-ended notification failed") },
-            logger.messages.toString()
+            logger.errors.any { it.contains("Posting the session-ended notification failed") },
+            "a failed post is logged at error level (owner decision of 2026-12-03): ${logger.errors}"
         )
     }
 
@@ -207,8 +214,8 @@ class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostF
         assertNull(posted)
         assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
         assertTrue(
-            logger.messages.any { it.contains("Posting the session-ended notification failed") },
-            logger.messages.toString()
+            logger.errors.any { it.contains("Posting the session-ended notification failed") },
+            "a failed post is logged at error level (owner decision of 2026-12-03): ${logger.errors}"
         )
 
         startPlanned()
