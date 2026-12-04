@@ -57,6 +57,7 @@ prune_gate_logs() {
 GATE_STEP_NO=0
 GATE_QUIET_PASSED=0
 GATE_CURRENT_STEP=""
+GATE_STEP_LOG=""   # the log of the step that runs now (run_step); the iOS UI step writes its simulator log next to it
 
 # gate_failure_excerpt <log>: what a failed step shows. Gradle's "What went wrong" block (at most 20 lines), then the
 # first 40 error lines of the log (compiler errors, failed tests, assertion and exception lines, detekt findings,
@@ -98,6 +99,7 @@ run_step() {
     GATE_CURRENT_STEP="$name"
     slug="$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-' | cut -c1-48)"
     log="$(printf '%s/%02d-%s.log' "$GATE_LOG_DIR" "$GATE_STEP_NO" "$slug")"
+    GATE_STEP_LOG="$log"
     started=$SECONDS
     gate_exec "$@" >"$log" 2>&1
     status=$?
@@ -159,12 +161,13 @@ run_limited() {
 # the pins it ran on (emulator and image, simulator and runtime, Xcode). No retry: red is red (tm-testing). The run
 # is recorded by scripts/ui-flake.sh (its log, its result), which says when a pass follows a failure that nothing
 # related explains: a local flake, counted and logged like a CI flake (tm-pr-workflow, "Flake log"). The record never
-# changes the step's result.
+# changes the step's result. The runner gets the step's log as TM_UI_STEP_LOG: scripts/ios-ui-tests.sh keeps the
+# simulator's log of a run that did not pass next to it (`<step log without .log>-simulator.log`).
 ui_tests_step() {
     local label="$1" platform="$2" limit="$3" started=$SECONDS status log result
     shift 3
     log="$(mktemp)"
-    run_limited "$limit" "$@" 2>&1 | tee "$log"
+    TM_UI_STEP_LOG="$GATE_STEP_LOG" run_limited "$limit" "$@" 2>&1 | tee "$log"
     status=${PIPESTATUS[0]}
     if [ $status -eq 124 ]; then
         echo "$label: timeout, the step was killed at the limit of ${limit} s"
@@ -471,7 +474,8 @@ gate_ui_tests() {
     fi
     # The iOS UI tests: the full suite of scheme TrailMetricsUITests on the pinned simulator
     # (scripts/ios-ui-tests.sh builds the test-only variant, prints the simulator, runtime and Xcode it ran
-    # on and filters the log through scripts/filter-xcode-log.sh). Only when the branch's UI scope includes iOS.
+    # on and filters the log through scripts/filter-xcode-log.sh; a run that did not pass keeps the simulator's log
+    # next to the step's log). Only when the branch's UI scope includes iOS.
     # Last: `--variant uitest` leaves the test-only framework at the debug path, and a normal build after it
     # rebuilds the production one.
     if [ "$RUN_IOS_STEPS" = true ] && [ "$RUN_IOS_UI" = true ]; then
