@@ -85,11 +85,9 @@ final class SessionEndedNotificationUITests: XCTestCase {
     }
 }
 
-/// SpringBoard: the permission alert and the Notification Center, where the notification shows.
-@MainActor
-private struct Springboard {
-    let app = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-
+/// SpringBoard (`Support/Springboard.swift`): the permission alert and the Notification Center, where the
+/// notification shows.
+private extension Springboard {
     /// Taps Allow when the system asks (the first run on a simulator); nothing when it was answered before.
     func allowNotificationsIfAsked() {
         let allow = app.alerts.buttons["Allow"]
@@ -102,11 +100,5 @@ private struct Springboard {
         let notification = app.staticTexts["Route completed"].firstMatch
         XCTAssertTrue(notification.waitForExistence(timeout: 15), "No session-ended notification in the list")
         notification.tap()
-    }
-
-    private func openNotificationCenter() {
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.005))
-        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
-        top.press(forDuration: 0.1, thenDragTo: bottom)
     }
 }
