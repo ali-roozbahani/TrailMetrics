@@ -72,38 +72,46 @@ final class TrackingLiveActivityController {
         }
     }
 
-    // ActivityKit documents a Live Activity update budget of roughly once per
-    // second; TrackingViewModel calls this on every location-driven state
-    // emission (which can arrive several times a second), and bursting past
-    // that budget has been observed to get the whole process SIGKILLed
-    // ("Updating content for activity <id>" logged many times in rapid
-    // succession, immediately followed by "Debug session ended with code 9:
-    // killed"). Rather than have TrackingViewModel throttle its own calls,
-    // this silently drops any `update(...)` that arrives sooner than
-    // `minimumUpdateInterval` after the last one actually sent — the caller
-    // can keep calling on every emission with no awareness of this limit.
-    // `lastUpdateUptime` starts `nil` each session (reset in `start(activityType:)`),
-    // so the first update after a Start is always sent regardless of timing;
-    // `end(...)` doesn't go through this method at all, so it's never throttled.
+    // Apple documents an update budget for ActivityKit push updates only ("a certain budget of ActivityKit push
+    // notifications per hour", developer.apple.com/documentation/activitykit/starting-and-updating-live-activities-
+    // with-activitykit-push-notifications), and no number for updates the app sends itself, as this controller does.
+    // The Human Interface Guidelines say "Update a Live Activity only when new content is available"
+    // (developer.apple.com/design/human-interface-guidelines/live-activities); an Apple engineer wrote that local
+    // update frequencies are throttled too, with no number (developer.apple.com/forums/thread/748569, 2024). Read on
+    // 2026-12-04. So an update is sent only when what the Activity shows changes (`showsTheSame`), and this 1 s
+    // minimum between two updates is this app's own bound: bursting updates has been observed to get the whole
+    // process SIGKILLed ("Updating content for activity <id>" logged many times in rapid succession, immediately
+    // followed by "Debug session ended with code 9: killed"). TrackingViewModel calls `update(...)` on every
+    // location-driven state emission; this silently drops one that arrives sooner than `minimumUpdateInterval`
+    // after the last one actually sent, so the caller needs no awareness of the limit. `lastUpdateUptime` starts
+    // `nil` each session (reset in `start(activityType:)`), so the first update after a Start is always sent
+    // regardless of timing; `end(...)` doesn't go through this method at all, so it's never throttled.
     private static let minimumUpdateInterval: Duration = .seconds(1)
 
     /// How long a sent state counts as current while Tracking. The system marks the Activity stale after it, and
     /// the widget then hides the time and the metrics and says that tracking stopped, until the next update. A
     /// live app sends one at least every `heartbeatInterval` (the heartbeat, below), so only a process that is
-    /// gone (killed, or suspended) lets it pass, and the window is kept short so a live app is never marked stale
-    /// by a late heartbeat only.
+    /// gone (killed, or suspended) lets it pass; the window is twice the heartbeat, so a late heartbeat alone does
+    /// not mark a live app stale.
     ///
     /// The fallback only: a session swiped away from the app switcher has its Live Activity ended at termination
     /// (`LiveActivityTermination`, gone at once in the owner's device measurement of 2026-11-29). The stale content
     /// covers a killed Tracking session that gets no callback (a crash, a system kill), and iOS decides when it
-    /// shows: 2 to 3 minutes after the kill on the owner's iPhone, with this 5 s window and with 120 s alike, not
-    /// seconds.
-    static let staleInterval: TimeInterval = 5
+    /// shows: 2 to 3 minutes after the kill on the owner's iPhone, with a 5 s window and with 120 s alike, not
+    /// seconds. So the window is 120 s (owner decision of 2026-12-04): a shorter one shows nothing sooner and needs a
+    /// heartbeat that often.
+    static let staleInterval: TimeInterval = 120
 
     /// While Tracking, the last state is sent again this often with a fresh stale date, also with no new fix
-    /// (standing still, no signal). It runs in the process that background location already keeps running, so
-    /// it adds no wake-up. Above `minimumUpdateInterval`, so it never meets the throttle's budget.
-    static let heartbeatInterval: Duration = .seconds(2)
+    /// (standing still, no signal): the one update sent with nothing new to show, because the stale date is what it
+    /// renews. It runs in the process that background location already keeps running, so it adds no wake-up. 60 s
+    /// (owner decision of 2026-12-04, with the 120 s `staleInterval`): one update a minute when standing still, not 30.
+    static let heartbeatInterval: Duration = .seconds(60)
+
+    /// Two timer anchors this close draw the same elapsed time to a person: the anchor is recomputed as now minus the
+    /// accounted elapsed time at each update, so two updates of an unchanged timer differ by the few milliseconds
+    /// between the fix and the call. A larger difference (time that was not accounted) moves the timer and is sent.
+    nonisolated static let timerAnchorTolerance: TimeInterval = 0.1
 
     func update(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?, isPaused: Bool) {
         guard let ownActivityID else { return }
@@ -115,15 +123,18 @@ final class TrackingLiveActivityController {
         if !isTransition, let lastUpdateUptime, sentAt - lastUpdateUptime < Self.minimumUpdateInterval {
             return
         }
-        lastUpdateUptime = sentAt
-        lastUpdateWasPaused = isPaused
-
         let state = contentState(
             distanceMeters: distanceMeters,
             elapsedMillis: elapsedMillis,
             currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
             isPaused: isPaused
         )
+        // Nothing new to show: not sent. The stale date is renewed by the heartbeat.
+        if !isTransition, let lastSentState, Self.showsTheSame(state, lastSentState) {
+            return
+        }
+        lastUpdateUptime = sentAt
+        lastUpdateWasPaused = isPaused
         lastSentState = state
         if isPaused { stopHeartbeat() } else { startHeartbeat() }
         // Read at the send, not when the Task runs: a Pause clears the date (nil), a fix renews it from now.
@@ -144,6 +155,24 @@ final class TrackingLiveActivityController {
         let staleDate = staleDate(isPaused: false)
         Task { [client] in
             await client.update(id: ownActivityID, state: lastSentState, staleDate: staleDate)
+        }
+    }
+
+    /// Whether the Live Activity draws `state` as it draws `sent`: the same distance and speed text, and a timer
+    /// anchored (and held) at the same moment within `timerAnchorTolerance`.
+    nonisolated static func showsTheSame(
+        _ state: TrackingActivityAttributes.ContentState,
+        _ sent: TrackingActivityAttributes.ContentState
+    ) -> Bool {
+        guard state.shownDistance == sent.shownDistance, state.shownSpeed == sent.shownSpeed else { return false }
+        guard abs(state.timerStart.timeIntervalSince(sent.timerStart)) < timerAnchorTolerance else { return false }
+        switch (state.pausedAt, sent.pausedAt) {
+        case (nil, nil):
+            return true
+        case let (.some(paused), .some(sentPaused)):
+            return abs(paused.timeIntervalSince(sentPaused)) < timerAnchorTolerance
+        default:
+            return false
         }
     }
 
