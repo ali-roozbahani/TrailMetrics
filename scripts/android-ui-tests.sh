@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the Android instrumented tests (androidApp/app/src/androidTest) on a dedicated emulator.
 #
-#   scripts/android-ui-tests.sh [--tests <class-or-method>] [--keep-emulator]
+#   scripts/android-ui-tests.sh [--tests <class-or-method>] [--keep-emulator] [--logcat <file>]
+#   scripts/android-ui-tests.sh --self-test    the device log's keep rule, with a fake adb
 #
 # The emulator is an AVD of this script's own, TrailMetrics_UITest, on its own console port. The
 # developer's own AVDs (Pixel_10 and any other) are never started, wiped, copied or installed on:
@@ -19,6 +20,11 @@
 # the same way; the state between them is the app's Room database, and phase 2 clears it. Phase 2 does not run after
 # a failed phase 1. `--tests <class-or-method>` filters the normal tests; a filter that names ProcessDeathPlan runs
 # only the host-driven block.
+# A run that does not pass keeps the device log: `adb logcat -d`, written right after the normal tests failed and right
+# after a host-driven phase failed (before the next phase or the emulator's end), each under a header line, to
+# `--logcat <file>` or, when TM_UI_STEP_LOG names the step's log (the gate sets it), `<that log without .log>-logcat.log`
+# next to it. A passing run writes nothing. The buffers hold the whole run (a full passing run's `logcat -d` measured
+# 15 MB, 107,510 lines, on 2026-12-04). The dump never changes the run's result: an adb that fails is a warning.
 # No retries: the emulator is started once and the tests run once. Exit status is the tests' (1 for a failure of
 # either run), 2 for an environment problem (no SDK, the emulator did not boot).
 set -euo pipefail
@@ -32,22 +38,88 @@ SHUTDOWN_TIMEOUT_S=30
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMULATOR="$SDK/emulator/emulator"
-ADB="$SDK/platform-tools/adb"
+ADB="${TM_ADB:-$SDK/platform-tools/adb}"   # the self-test gives a fake one
 AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# logcat_path <--logcat value> <TM_UI_STEP_LOG value>: the device log's file, or nothing (no dump).
+logcat_path() {
+    if [ -n "$1" ]; then printf '%s' "$1"; return; fi
+    [ -z "$2" ] || printf '%s-logcat.log' "${2%.log}"
+}
+
+# keep_logcat_if_failed <status> <what ran>: appends `adb logcat -d` to $LOGCAT_FILE when <status> is not 0. Never
+# fails the run.
+LOGCAT_FILE=""
+keep_logcat_if_failed() {
+    local status="$1" label="$2" size
+    [ "$status" != 0 ] && [ -n "$LOGCAT_FILE" ] || return 0
+    if { echo "== adb logcat -d, after $label failed ($(date -u +%Y-%m-%dT%H:%M:%SZ))"; "$ADB" -s "$SERIAL" logcat -d; } \
+        >> "$LOGCAT_FILE" 2>&1; then
+        size="$(wc -c < "$LOGCAT_FILE" | tr -d ' ')"
+        echo "android-ui-tests: $label failed: device log kept: $LOGCAT_FILE ($size bytes)"
+    else
+        echo "android-ui-tests: warning: the device log after $label could not be kept (adb failed)"
+    fi
+    return 0
+}
+
+logcat_self_test() {
+    local tmp fails=0 out
+    tmp="$(mktemp -d)" || { echo "android-ui-tests self-test: no temp dir"; return 1; }
+    printf '#!/bin/sh
+[ "$3" = logcat ] && [ "$4" = -d ] || exit 9
+echo "12-04 12:00:00.000 E AndroidRuntime: FATAL EXCEPTION: main"
+' > "$tmp/adb-ok"
+    printf '#!/bin/sh
+exit 1
+' > "$tmp/adb-fail"
+    chmod +x "$tmp/adb-ok" "$tmp/adb-fail"
+    ok() { echo "ok   $1"; }
+    bad() { echo "FAIL $1"; fails=$((fails + 1)); }
+
+    ADB="$tmp/adb-ok"; LOGCAT_FILE="$tmp/run-logcat.log"
+    out="$(keep_logcat_if_failed 0 "the normal tests")"
+    if [ -z "$out" ] && [ ! -e "$LOGCAT_FILE" ]; then ok "a passing run keeps nothing"; else bad "a passing run kept: $out"; fi
+    out="$(keep_logcat_if_failed 1 "the normal tests")"
+    case "$out" in *"the normal tests failed: device log kept: $LOGCAT_FILE ("*" bytes)"*) ok "a failure keeps the device log and names it with its size" ;; *) bad "failure printed: $out" ;; esac
+    if grep -q "== adb logcat -d, after the normal tests failed" "$LOGCAT_FILE" && grep -q "FATAL EXCEPTION" "$LOGCAT_FILE"; then
+        ok "the kept file has the header and the log"
+    else bad "the kept file misses the header or the log"; fi
+    keep_logcat_if_failed 1 "phase ProcessDeathPlanPhase2Test" > /dev/null
+    if [ "$(grep -c '^== adb logcat -d, after' "$LOGCAT_FILE")" = 2 ]; then ok "a failed phase adds its own dump to the same file"
+    else bad "the phase dump is not added"; fi
+    ADB="$tmp/adb-fail"
+    if out="$(keep_logcat_if_failed 1 "the normal tests")"; then
+        case "$out" in *"warning: the device log after the normal tests could not be kept"*) ok "an adb that fails is a warning, not a failure" ;; *) bad "adb failure printed: $out" ;; esac
+    else bad "an adb that fails failed the run"; fi
+    ADB="$tmp/adb-ok"; LOGCAT_FILE=""
+    if [ -z "$(keep_logcat_if_failed 1 "the normal tests")" ]; then ok "no file given: no dump"; else bad "a dump without a file"; fi
+    [ "$(logcat_path "" "/g/87-Android-UI-tests.log")" = "/g/87-Android-UI-tests-logcat.log" ] && ok "next to the gate's step log" || bad "path from TM_UI_STEP_LOG"
+    [ "$(logcat_path "/x/a.log" "/g/87-Android-UI-tests.log")" = "/x/a.log" ] && ok "--logcat wins" || bad "--logcat path"
+    [ -z "$(logcat_path "" "")" ] && ok "no file given: no path" || bad "a path without a file"
+    rm -rf -- "$tmp"
+    if [ $fails -eq 0 ]; then echo "android-ui-tests self-test: all passed"; return 0; fi
+    echo "android-ui-tests self-test: $fails failed"; return 1
+}
+
 tests_filter=""
 keep_emulator=0
+logcat_arg=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --tests) tests_filter="${2:?--tests needs a class or method}"; shift 2 ;;
         --keep-emulator) keep_emulator=1; shift ;;
-        -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
+        --logcat) logcat_arg="${2:?--logcat needs a file}"; shift 2 ;;
+        --self-test) logcat_self_test; exit $? ;;
+        -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
         *) echo "android-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 
 fail_env() { echo "android-ui-tests: $*" >&2; exit 2; }
+LOGCAT_FILE="$(logcat_path "$logcat_arg" "${TM_UI_STEP_LOG:-}")"
+[ -z "$LOGCAT_FILE" ] || rm -f -- "$LOGCAT_FILE"
 
 [ -x "$EMULATOR" ] || fail_env "no emulator at $EMULATOR (set ANDROID_HOME)"
 [ -x "$ADB" ] || fail_env "no adb at $ADB (set ANDROID_HOME)"
@@ -168,10 +240,14 @@ run_host_driven() {
     fi
     if run_phase "$component" ProcessDeathPlanPhase1Test; then
         "$ADB" -s "$SERIAL" shell am force-stop "$APP_PACKAGE"
-        run_phase "$component" ProcessDeathPlanPhase2Test || result=1
+        if ! run_phase "$component" ProcessDeathPlanPhase2Test; then
+            result=1
+            keep_logcat_if_failed 1 "phase ProcessDeathPlanPhase2Test"
+        fi
     else
         echo "android-ui-tests: phase 1 failed; phase 2 does not run" >&2
         result=1
+        keep_logcat_if_failed 1 "phase ProcessDeathPlanPhase1Test"
     fi
     "$ADB" -s "$SERIAL" uninstall "$APP_PACKAGE" >/dev/null 2>&1 || true
     "$ADB" -s "$SERIAL" uninstall "${component%%/*}" >/dev/null 2>&1 || true
@@ -183,6 +259,7 @@ case "$tests_filter" in
     *ProcessDeathPlan*) run_host_driven || status=1 ;;
     *)
         run_normal_tests || status=$?
+        keep_logcat_if_failed "$status" "the normal tests"
         if [ -z "$tests_filter" ]; then
             run_host_driven || status=1
         fi

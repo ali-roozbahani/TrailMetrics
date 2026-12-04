@@ -137,8 +137,8 @@ HEAVY_SCRIPTS=(
 #   pre-push-check.sh        the gate itself (CI's tooling self-tests that read it run in every run)
 #   heavy-run.sh             the gate starts itself under it and Gradle runs go through it (self-test: tooling)
 #   filter-xcode-log.sh, scrub-env.sh   the gate's xcodebuild steps and its environment (self-tests: tooling)
-#   android-ui-tests.sh, ios-ui-tests.sh   the gate's UI test steps (the gate runs them; ios-ui-tests.sh's self-test
-#                            of its simulator log capture: tooling)
+#   android-ui-tests.sh, ios-ui-tests.sh   the gate's UI test steps (the gate runs them; their self-tests of the
+#                            device log keep and the simulator log capture: tooling)
 #   ui-flake.sh              the gate records every UI-test step with it (self-test: tooling)
 #   check-ui-emulator-free.sh   the gate's check for a stray UI-test emulator before its long steps (self-test: tooling)
 # scripts/check-heavy-scripts.sh fails when a CI step, Gradle or the Xcode project runs one of these.
