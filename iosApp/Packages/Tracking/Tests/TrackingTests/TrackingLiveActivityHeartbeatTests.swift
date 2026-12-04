@@ -2,10 +2,11 @@
 //  TrackingLiveActivityHeartbeatTests.swift
 //  TrackingTests
 //
-//  The heartbeat of a Tracking session's Live Activity (owner decision of 2026-11-28): every `heartbeatInterval`
-//  the last state is sent again with a stale date `staleInterval` ahead, also with no new fix, so a live app that
-//  stands still is never stale, and an Activity whose process is gone goes stale within `staleInterval`. Paused
-//  sends no stale date and no heartbeat. The loop's sleep is the test's (`ManualSleeper`), the clocks are fixed.
+//  The heartbeat of a Tracking session's Live Activity (owner decisions of 2026-11-28 and 2026-12-04): every
+//  `heartbeatInterval` (60 s) the last state is sent again with a stale date `staleInterval` (120 s) ahead, also with
+//  no new fix, so a live app that stands still is never stale, and an Activity whose process is gone goes stale within
+//  `staleInterval`. Paused sends no stale date and no heartbeat. The loop's sleep is the test's (`ManualSleeper`), the
+//  clocks are fixed.
 //
 
 import TestSupport
@@ -30,6 +31,8 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         )
     }
 
+    private static let heartbeatSeconds = Int(TrackingLiveActivityController.heartbeatInterval.components.seconds)
+
     private func pass(seconds: Int) {
         clockNow = clockNow.addingTimeInterval(TimeInterval(seconds))
         uptimeNow = uptimeNow.advanced(by: .seconds(seconds))
@@ -49,6 +52,10 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         await settle { sleeper.waiting > 0 }
 
         XCTAssertEqual(sleeper.requested.first, TrackingLiveActivityController.heartbeatInterval)
+        XCTAssertEqual(
+            TrackingLiveActivityController.heartbeatInterval, .seconds(60), "The owner's heartbeat of 2026-12-04"
+        )
+        XCTAssertEqual(TrackingLiveActivityController.staleInterval, 120, "The owner's stale window of 2026-12-04")
         XCTAssertLessThan(
             Double(TrackingLiveActivityController.heartbeatInterval.components.seconds),
             TrackingLiveActivityController.staleInterval,
@@ -64,7 +71,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         await settle { client.updates.count == 1 }
         let sentWithTheFix = client.updates[0].state
 
-        pass(seconds: 2)
+        pass(seconds: Self.heartbeatSeconds)
         await settle { sleeper.waiting > 0 }
         sleeper.wakeAll()
         await settle { client.updates.count == 2 }
@@ -82,16 +89,17 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         controller.start(activityType: "Running")
         var latestStaleDate = client.requested.last?.staleDate
 
-        // Ten minutes with no fix: the heartbeat alone keeps the Activity current.
-        for beat in 1...300 {
-            pass(seconds: 2)
+        // Ten minutes with no fix: the heartbeat alone keeps the Activity current, with one update a heartbeat.
+        let beats = 600 / Self.heartbeatSeconds
+        for beat in 1...beats {
+            pass(seconds: Self.heartbeatSeconds)
             XCTAssertGreaterThan(latestStaleDate ?? .distantPast, clockNow, "stale before heartbeat \(beat)")
             await settle { sleeper.waiting > 0 }
             sleeper.wakeAll()
             await settle { client.updates.count == beat }
             latestStaleDate = client.updates.last?.staleDate
         }
-        XCTAssertEqual(client.updates.count, 300)
+        XCTAssertEqual(client.updates.count, beats)
     }
 
     func test_withNoHeartbeatAfterIt_aSentStateIsStaleAfterTheStaleInterval() {
@@ -142,7 +150,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         await settle { client.updates.count == 3 }
 
         // The Pause update clears the Tracking update's stale date explicitly: kept, it would mark the paused
-        // Activity stale 5 s after the Pause.
+        // Activity stale `staleInterval` after the Pause.
         XCTAssertEqual(
             client.updates.map(\.staleDate),
             [trackingAt.addingTimeInterval(stale), nil, resumedAt.addingTimeInterval(stale)]
@@ -192,7 +200,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         controller.sendHeartbeat()
         await settle { client.updates.count > 1 }
 
-        XCTAssertEqual(client.updates.count, 1, "Inside the 1 s update budget")
+        XCTAssertEqual(client.updates.count, 1, "Inside the 1 s minimum between updates")
     }
 }
 

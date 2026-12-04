@@ -490,7 +490,7 @@ run, and the jobs it hit are counted below.
   `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity`,
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
-- Count: 12
+- Count: 13
 - Status: escalated: flake-ios-ui-live-activity-background-stop-not-ended
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
@@ -525,6 +525,11 @@ run, and the jobs it hit are counted below.
     re-run: no (`scripts/ui-flake.sh` id `20261203-111404-ios`). #472 changes the gate's scripts, skills and the implementer's definition, no app code.
   - 2026-12-03, local gate on commit 37735ee8 (#474; failed 13:10:45Z, the next gate run on the same commit passed at 13:31:25Z),
     re-run: no (`scripts/ui-flake.sh` id `20261203-133125-ios`). #474 changes CI's workflow, tooling scripts, the skills and `CLAUDE.md`, no app code.
+  - 2026-12-04, local gate on commit 10d5af5d (#478, the simulator log capture; failed 06:09:19Z, the next gate run on the same
+    commit passed at 06:34:50Z), re-run: no (`scripts/ui-flake.sh` id `20261204-063450-ios`). #478 changes the gate's scripts, no
+    app code. The first failure with the capture on, kept as `~/agent-workspace/keep-la-flake-20261204-simulator.log`: the tap
+    (07:01:34.308 local) never became the intent (no `Handle action`, no `perform()` until the app exited 14 s later), the
+    Activity stayed active and was updated every 2 s, and the app's update landed 6 to 10 ms before the tap (07:01:34.298 to .302).
 - Escalated: flake-ios-ui-live-activity-background-stop-not-ended (`BOARD.md`), at count 3.
 - Cost in the epic of the session-ended notification (2026-12-01 to 12-02): it failed 7 of the epic's gate runs (24 by the owner's
   count; the run record lists 22 that ended or were stopped). Four of them failed on this flake alone and were run again on the
@@ -537,6 +542,11 @@ run, and the jobs it hit are counted below.
   or the Notification Center kept a stale snapshot of it. Since 2026-12-04 a gate iOS UI run that does not pass keeps the
   simulator's log of the app, ActivityKit, App Intents and SpringBoard next to its step log (`<step>-simulator.log`,
   `scripts/ios-ui-tests.sh`): in a passing run it shows the intent's `perform()` and `Ending activity` about 1 s after the tap.
+- Measurement (owner decision of 2026-12-04): the record stays open. The PR that sends Live Activity updates only when what the
+  Activity shows changes (heartbeat 60 s, stale window 120 s) is not a fix of this flake: one capture and no source for taps lost
+  during a redraw. Every failing gate's capture is read for the distance between the tap and the nearest earlier update (the
+  app's `Updating activity` line) and the result added to its occurrence here. The claim is made only after 30 gate runs in a row
+  without this failure, counted from that PR's merge (no extra gate runs for it), or after a capture that rules the redraw out.
 
 ## android-ui-notification-stop-action-hidden
 

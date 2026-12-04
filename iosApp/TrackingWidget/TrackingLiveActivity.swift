@@ -18,14 +18,14 @@ struct TrackingLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     if !context.isStale {
                         metricLabel(systemImage: "point.topleft.down.curvedto.point.bottomright.up") {
-                            Text(formatDistance(meters: context.state.distanceMeters))
+                            Text(context.state.shownDistance)
                         }
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !context.isStale {
                         metricLabel(systemImage: "speedometer") {
-                            Text(formatSpeed(metersPerSecond: context.state.currentSpeedMetersPerSecond))
+                            Text(context.state.shownSpeed)
                         }
                     }
                 }
@@ -56,7 +56,7 @@ struct TrackingLiveActivity: Widget {
                     Image(systemName: "exclamationmark.circle")
                         .accessibilityLabel(Text("Tracking stopped", bundle: .main))
                 } else {
-                    Text(formatDistance(meters: context.state.distanceMeters))
+                    Text(context.state.shownDistance)
                         .monospacedDigit()
                 }
             } minimal: {
@@ -110,13 +110,13 @@ private struct TrackingLockScreenView: View {
                         label: Text("Distance", bundle: .main),
                         systemImage: "point.topleft.down.curvedto.point.bottomright.up"
                     ) {
-                        Text(formatDistance(meters: context.state.distanceMeters))
+                        Text(context.state.shownDistance)
                     }
                     metric(label: Text("Time", bundle: .main), systemImage: "timer") {
                         ElapsedTimerText(state: context.state)
                     }
                     metric(label: Text("Speed", bundle: .main), systemImage: "speedometer") {
-                        Text(formatSpeed(metersPerSecond: context.state.currentSpeedMetersPerSecond))
+                        Text(context.state.shownSpeed)
                     }
                 }
             }
@@ -191,22 +191,4 @@ private func activitySymbolName(for activityType: String) -> String {
     case "Walking": return "figure.walk"
     default: return "figure.run"
     }
-}
-
-// Plain-Swift equivalents of domain/src/commonMain/.../util/MetricsFormatter.kt,
-// kept visually consistent with MetricsDisplay.swift (same units/thresholds/
-// decimal places). Not shared with that Kotlin file directly: this target
-// must not link SharedKit, and Foundation's String(format:) is fine to use
-// here since it's plain Swift (the Kotlin-side manual formatter exists only
-// because kotlin-stdlib-common has no String.format equivalent).
-private func formatDistance(meters: Double) -> String {
-    if meters >= 1000 {
-        return String(format: "%.2f km", meters / 1000)
-    }
-    return "\(Int(meters)) m"
-}
-
-private func formatSpeed(metersPerSecond: Double?) -> String {
-    guard let metersPerSecond else { return "-- km/h" }
-    return String(format: "%.1f km/h", metersPerSecond * 3.6)
 }
