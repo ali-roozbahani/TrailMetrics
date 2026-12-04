@@ -16,8 +16,10 @@
   models (everything stays in SI units); the system-drawn timers (the Android chronometer and the iOS `Text(timerInterval:)`),
   except the `showsHours` switch of D6; the Route screen (it shows no metric); any change to `BOARD.md` by a subtask (the
   orchestrator's board commit does that).
-- **Approved by:** <owner> on <YYYY-MM-DD> (the owner merges the PR that adds this plan; `/docs/epics/` is a protected path).
-- **Status:** planned.
+- **Approved by:** Ali Roozbahani on 2026-12-04: D1 to D9 as written, with one change asked in the review of #489 and made in this
+  plan: the Live Activity's `showsHours` is measured first and stays false if it shows an hour digit below an hour (D6, S2). The owner
+  still merges the PR that adds this plan (`/docs/epics/` is a protected path).
+- **Status:** approved, not started.
 - **Source:** BOARD.md records `units-setting` (Order 75), `shared-metrics-formatter-user-visible-strings` (Order 226) and
   `ios-hardcoded-number-formatting` (Order 227), and the owner's decisions of 2026-12-04 that answer their open questions
   (D1 and D2 below).
@@ -89,9 +91,13 @@ recommendation; the owner approves the plan with them as written or writes the c
   Catalog), so a translator can change them. *Recommended:* as written (no visible change for a metric user). Alternative: a bare "--".
 - **D6. Durations.** "MM:SS" below an hour, as today; "H:MM:SS" from an hour on ("1:40:05" instead of "100:05"), in the locale's
   digits, from the platform's elapsed-time formatting (Android: a non-deprecated platform API such as `DateUtils.formatElapsedTime` or
-  `MeasureFormat` with `FormatWidth.NUMERIC`, chosen by S1 and pinned by its tests; iOS: `Duration` with `.time(pattern:)`). The Live
-  Activity's timer gets `showsHours: true` so it shows hours the same way; the Android chronometer already does. *Recommended:* as
-  written. Alternative: keep "100:05", which no platform API produces, so it would stay hand-written code on both platforms.
+  `MeasureFormat` with `FormatWidth.NUMERIC`, chosen by S1 and pinned by its tests; iOS: `Duration` with `.time(pattern:)`). The Android
+  chronometer already shows hours this way. The Live Activity's timer gets `showsHours: true` so it shows hours the same way, **on one
+  condition** (the owner's change of 2026-12-04): what `showsHours: true` shows below one hour on this iOS version is not documented and
+  not measured, so S2 measures it first. If the timer shows an hour digit below an hour (for example "0:05:00" instead of "5:00"),
+  `showsHours` stays false (the Live Activity keeps counting minutes past 60, as today) and only the app's own texts use H:MM:SS;
+  otherwise it becomes true. *Recommended:* as written. Alternative: keep "100:05", which no platform API produces, so it would stay
+  hand-written code on both platforms.
 - **D7. Where the iOS formatter lives: DesignSystem.** One Swift type (`MetricsFormat`, provisional) in
   `iosApp/Packages/DesignSystem`, which already depends on nothing, so the widget can link it without loading SharedKit. It takes plain
   Swift values (`Double`, `Double?`, `Int64`) and a `Locale`; the callers convert the Kotlin types. The widget target links the
@@ -167,6 +173,9 @@ recommendation; the owner approves the plan with them as written or writes the c
     - TrackingLiveActivityController.showsTheSame compares texts formatted for one locale (injected, default the current locale), so its
       tests do not depend on the simulator's locale
     - both copies of TrackingActivityAttributes.swift stay byte-identical apart from the header
+    - before changing showsHours, measure what Text(timerInterval:, showsHours: true) shows below one hour on the iOS version of the
+      pinned simulator (D6): the Live Activity of a session under an hour, read on the lock screen, with the iOS version, the elapsed time
+      and the text seen written in the run record; showsHours becomes true only if no hour digit shows below an hour
   allowed_paths:
     - iosApp/Packages/DesignSystem/**
     - iosApp/TrackingWidget/**
@@ -179,14 +188,17 @@ recommendation; the owner approves the plan with them as written or writes the c
     - MetricsFormat (provisional) in DesignSystem formats distance, speed, calories and elapsed time for a given Locale with the format
       styles; no String(format:) for a user-visible number anywhere in iosApp/TrackingWidget or the twin.
     - DesignSystem's Package.swift has defaultLocalization "en", its catalog holds the placeholders, and a DesignSystemTests target.
-    - The widget target links the DesignSystem product; the Live Activity's timer uses showsHours true (D6).
+    - The widget target links the DesignSystem product.
+    - The run record holds the showsHours measurement (iOS version, elapsed time, text seen). If no hour digit showed below an hour, the
+      Live Activity's timer uses showsHours true; if one showed, showsHours stays false and the subtask's description says so (D6).
     - Tests (provisional names) in DesignSystemTests/MetricsFormatTests - the same cases as S1's MetricTextsTest; in TrackingTests -
       TrackingActivityDisplayTests asserts today's texts for en_IE and miles for en_US; TrackingLiveActivityShownContentTests pass with
       the locale given, unchanged in what they assert.
   tier2: human check, reason - the widget runs in its own process with the system's locale, which no UI-test launch argument reaches, and
     no test here reads the lock screen's text: with the simulator's region set to the United States, then Germany, start a session, lock,
-    and read the Live Activity (lock screen and Dynamic Island expanded): miles and mph, then "1,23 km" with a comma; the timer shows hours
-    past an hour (a restored session of more than an hour, scenario provisional).
+    and read the Live Activity (lock screen and Dynamic Island expanded): miles and mph, then "1,23 km" with a comma; below an hour the
+    timer shows no hour digit; past an hour (a restored session of more than an hour, scenario provisional) it shows hours if showsHours
+    became true, minutes past 60 if it stayed false (D6).
 
 - id: S3
   title: iOS - History, Details, the Tracking metrics and the session-ended notification use the formatter
