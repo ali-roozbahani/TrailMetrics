@@ -749,8 +749,9 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    Stop or opens the app, an accepted limitation (nothing on it is wrong). A
    locked phone cannot reach the app switcher, so there is no lock-screen
    kill. The 2 to 3 minute stale content now only covers a killed Tracking
-   session that gets no callback (a crash, a system kill); the 2 s heartbeat
-   and the 5 s window stay as that fallback.
+   session that gets no callback (a crash, a system kill); the heartbeat and
+   the stale window stay as that fallback (2 s and 5 s, since 2026-12-04 60 s
+   and 120 s: the 5 s window showed nothing sooner).
 
 ---
 
