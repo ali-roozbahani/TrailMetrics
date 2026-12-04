@@ -554,15 +554,22 @@ run, and the jobs it hit are counted below.
   UI tests`, test `NotificationStopEndsSessionTest`, first error line "java.lang.AssertionError: the notification's Stop action never
   appeared. Expected value to be not null."
 - Count: 1
-- Status: open
+- Status: fixed (unverified)
+- Fix: #481 (the test expands its own notification, found by its body text, when that notification is collapsed)
+- Learned: a test that looks for its own notification's action in the shade depends on every other app's notification
+  above it; another app's expanded notification collapses it. The test now taps the expand button of its own row only while
+  it says "Expand", so it never collapses it again, and taps it again while it is still collapsed.
 - Occurrences:
   - 2026-12-01, a measurement on the integration branch of the epic of the session-ended notification, with no change to the
     Android foreground notification (the Android code of the integration tip 3837349e), run 4 of 8 (the epic's run record),
     re-run: no (each run is a new emulator). The same test with S2's notification failed 3 of 8 runs in the worker's measurement.
 - Notes: on a freshly wiped emulator, a Google Play Protect notification that is posted after the session starts ranks above the
   app's foreground notification and is shown expanded, so TrailMetrics' notification is collapsed and its Stop action is hidden
-  (screenshots of the S2 worker's failing run). Not seen in a gate run yet, so `scripts/ui-flake.sh` has no id for it. A possible fix:
-  the test expands its own notification before looking for Stop.
+  (screenshots of the S2 worker's failing run). Not seen in a gate run yet, so `scripts/ui-flake.sh` has no id for it. #481 measured it
+  on `scripts/android-ui-tests.sh --tests` runs (each a freshly wiped emulator). Three intermediate versions of the fix failed on
+  the collapsed case: one tapped the expand button on every 100 ms poll and could collapse it again (1 of 8 failed), one searched
+  too few levels up for the notification's row, 7 on the API 37 image (3 of 8), one tapped it once and Stop still did not appear,
+  why not shown (1 of 8). The final version passed 8 runs in a row; which of them had the collapsed notification is not logged.
 
 ## android-ui-notification-stop-session-still-idle
 
@@ -573,8 +580,11 @@ run, and the jobs it hit are counted below.
 - Status: open
 - Occurrences:
   - 2026-12-01, the same 8-run measurement as `android-ui-notification-stop-action-hidden`, run 1 of 8, re-run: no.
-- Notes: seen once and not explained. It is recorded as its own signature because its first error line differs; it may share the
-  cause above.
+- Notes: seen once and not explained, and it stays open: #481 fixes the hidden Stop only. Its wording is explained: the message is
+  built at the deadline, after the last poll found the session not yet Idle, so "still Idle" means the session reached Idle in
+  the last moments of the 15 s wait after the tap, a Stop that took about 15 s, not a comparison that failed. The epic kept no
+  log of that run (only the one-line result in its run record), so why the Stop was late is not known. Not seen in the 46 runs
+  of #481's measurement.
 
 ## android-ui-emulator-already-attached
 
