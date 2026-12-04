@@ -362,7 +362,8 @@ class ThrowingCancelNotificationManagerShadow : ShadowNotificationManager() {
 
 /**
  * An event the manager sent while no notifier collected (the channel keeps it for the first collector), and what
- * the notifier does with it when it starts later: the four cases of the queue entry `session-ended-buffered-event-test`.
+ * the notifier does with it when it starts later: the four cases of the queue entry
+ * `session-ended-buffered-event-test`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
