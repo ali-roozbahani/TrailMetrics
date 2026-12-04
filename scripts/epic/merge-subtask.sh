@@ -16,7 +16,9 @@
 #     `.gate-passed-heads` in the git dir when its run passed, and this script reads that file, never a log, a wrapper's
 #     exit code or the agent's memory (scripts/gate-result.sh reads a log for the same reason). `--gated-at <sha>` names a
 #     later commit that holds the subtask branch's head and has the pass: for subtasks the plan gates together (the
-#     gate ran once on the combination); the sha must contain the subtask's head;
+#     gate ran once on the combination); the sha must contain the subtask's head, or have exactly its tree: the later
+#     subtask of a `gate_with` pair, brought up after the earlier one merged, is a new commit with the combination's
+#     tree (the gated files are the files that land, so no second gate; its review is still checked);
 #   - scripts/local-review-gate.sh does not allow the subtask branch's head (no recorded review, a blocking finding, an
 #     undisposed important finding).
 #
@@ -57,7 +59,10 @@ merge() {
 
     if [ -n "$gated" ]; then
         gated="$(git rev-parse --verify --quiet "$gated^{commit}")" || refuse "--gated-at names no commit"
-        git merge-base --is-ancestor "$head" "$gated" || refuse "--gated-at ${gated:0:12} does not contain the head of $branch (${head:0:12})"
+        if ! git merge-base --is-ancestor "$head" "$gated" \
+            && [ "$(git rev-parse "$head^{tree}")" != "$(git rev-parse "$gated^{tree}")" ]; then
+            refuse "--gated-at ${gated:0:12} does not contain the head of $branch (${head:0:12}) and has another tree"
+        fi
     else
         gated="$head"
     fi
@@ -113,6 +118,17 @@ self_test() {
     git -C "$repo" switch -q chore/demo-s2; echo three > "$repo/s3.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m "s3"; git -C "$repo" switch -q feature/epic/demo
     gated="$(git -C "$repo" rev-parse chore/demo-s2)"; echo "$gated" >> "$pass"
     check "a unit merges on the pass of the combination" "merged chore/demo-s2" 0 run S2 chore/demo-s2 --title "chore(x): s2" --attribution "a" --gated-at "$gated"
+    # A gate_with pair: P1 and P2 gated once on their combination; P1 merges on it, then P2, brought up after P1's
+    # merge, is a new commit with the combination's tree and merges on the same pass.
+    git -C "$repo" switch -q -c chore/demo-p1 feature/epic/demo; echo p1 > "$repo/p1.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m p1
+    git -C "$repo" switch -q -c chore/demo-p2 feature/epic/demo; echo p2 > "$repo/p2.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m p2
+    git -C "$repo" switch -q -c combo chore/demo-p2; git -C "$repo" merge -q --no-edit chore/demo-p1
+    gated="$(git -C "$repo" rev-parse combo)"; echo "$gated" >> "$pass"; git -C "$repo" switch -q feature/epic/demo
+    check "the earlier half of a pair merges on the pass of the combination" "merged chore/demo-p1" 0 run P1 chore/demo-p1 --title "chore(x): p1" --attribution "a" --gated-at "$gated"
+    git -C "$repo" switch -q chore/demo-p2; git -C "$repo" merge -q --no-edit feature/epic/demo; git -C "$repo" switch -q feature/epic/demo
+    check "the later half, brought up, merges on the same pass: its tree is the combination's" "merged chore/demo-p2" 0 run P2 chore/demo-p2 --title "chore(x): p2" --attribution "a" --gated-at "$gated"
+    git -C "$repo" switch -q -c chore/demo-p3 feature/epic/demo; echo p3 > "$repo/p3.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m p3; git -C "$repo" switch -q feature/epic/demo
+    check "a head with another tree is still refused on that pass" "and has another tree" 1 run P3 chore/demo-p3 --title "t" --attribution "a" --gated-at "$gated"
     echo dirty > "$repo/x.txt"
     check "a dirty tree is refused" "working tree is not clean" 1 run S3 chore/demo-s2 --title "t" --attribution "a"
     rm "$repo/x.txt"; git -C "$repo" switch -q main
