@@ -12,6 +12,7 @@ import dev.roozbahani.trailmetrics.data.R
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
+import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
@@ -356,5 +357,77 @@ class ThrowingCancelNotificationManagerShadow : ShadowNotificationManager() {
     @Implementation
     override fun cancel(id: Int) {
         throw UnsupportedOperationException("broken")
+    }
+}
+
+/**
+ * An event the manager sent while no notifier collected (the channel keeps it for the first collector), and what
+ * the notifier does with it when it starts later: the four cases of the queue entry
+ * `session-ended-buffered-event-test`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SessionEndedNotifierBufferedEventAndroidHostTest : SessionEndedNotifierHostFixture() {
+
+    /** A planned session walked to its route's end with no notifier collecting: its event is buffered. */
+    private fun walkAPlannedSessionToItsEnd() {
+        startPlanned()
+        ROUTE.drop(1).forEach {
+            locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
+        }
+        check(manager.currentState.value is TrackingState.Finished) { "the walk did not end the session" }
+    }
+
+    private fun startTheNotifier() {
+        registerLauncherActivity()
+        notifier.start(manager)
+    }
+
+    @Test
+    fun `1 an event buffered before the notifier starts is posted once, and a second start collects nothing more`() {
+        walkAPlannedSessionToItsEnd()
+
+        startTheNotifier()
+        assertNotNull(posted, "the buffered event was not posted")
+        assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
+
+        notificationManager.cancelAll()
+        notifier.start(manager)
+        assertNull(posted, "the event was delivered a second time")
+    }
+
+    @Test
+    fun `2 a buffered event of a session that has left Finished posts nothing`() {
+        walkAPlannedSessionToItsEnd()
+        runBlocking { manager.clearSession() }
+
+        startTheNotifier()
+
+        assertNull(posted, "posted for a session that was already saved or discarded")
+    }
+
+    @Test
+    fun `3 a buffered event posts nothing for another session's Finished`() {
+        walkAPlannedSessionToItsEnd()
+        runBlocking { manager.clearSession() }
+        startPlanned()
+        manager.stop()
+        assertTrue(manager.currentState.value is TrackingState.Finished, "the second session is not Finished")
+
+        startTheNotifier()
+
+        assertNull(posted, "posted the first session's route end for the second session, which the user stopped")
+    }
+
+    @Test
+    fun `4 a buffered event of the same session still Finished is posted`() {
+        walkAPlannedSessionToItsEnd()
+        val finished = manager.currentState.value as TrackingState.Finished
+
+        startTheNotifier()
+
+        val text = assertNotNull(posted).extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue(text.isNotEmpty() && finished.metrics.distanceMeters > 0.0, text)
+        assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
     }
 }
