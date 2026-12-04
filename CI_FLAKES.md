@@ -616,5 +616,6 @@ run, and the jobs it hit are counted below.
 - Notes: no Android change explains it. Since the last green full run (45b8cc15, 07:04Z the same day) `main` got #478 (the gate's
   iOS scripts) and #479 (the iOS Live Activity) only: no file under `androidApp/`, `domain`, `data`, `core` or `shared`. The same
   Android tree passed the whole Android UI suite, both phases included, in #478's gates on 10d5af5d and 16eb8342 that morning.
-  Not shown: why the process crashed. The app's logcat went with the emulator (`scripts/android-ui-tests.sh` keeps no logcat of
-  a failing run; queued as `android-ui-keep-logcat-on-failure`), and the emulator's own log has no crash of its process.
+  Not shown: why the process crashed. The app's logcat went with the emulator (`scripts/android-ui-tests.sh` kept no logcat of
+  a failing run; the queue entry `android-ui-keep-logcat-on-failure` makes it keep one), and the emulator's own log has no
+  crash of its process.

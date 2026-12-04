@@ -162,7 +162,8 @@ run_limited() {
 # is recorded by scripts/ui-flake.sh (its log, its result), which says when a pass follows a failure that nothing
 # related explains: a local flake, counted and logged like a CI flake (tm-pr-workflow, "Flake log"). The record never
 # changes the step's result. The runner gets the step's log as TM_UI_STEP_LOG: scripts/ios-ui-tests.sh keeps the
-# simulator's log of a run that did not pass next to it (`<step log without .log>-simulator.log`).
+# simulator's log of a run that did not pass next to it (`<step log without .log>-simulator.log`),
+# scripts/android-ui-tests.sh the device log (`<step log without .log>-logcat.log`).
 ui_tests_step() {
     local label="$1" platform="$2" limit="$3" started=$SECONDS status log result
     shift 3
