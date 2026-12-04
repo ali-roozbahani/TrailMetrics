@@ -10,10 +10,16 @@ import SharedKit
 final class FakeLogger: NSObject, Logger {
     private let lock = NSLock()
     private var recordedMessages: [String] = []
+    private var recordedErrors: [String] = []
 
     var messages: [String] { lock.withLock { recordedMessages } }
+    var errors: [String] { lock.withLock { recordedErrors } }
 
     func debug(tag: String, message: String) {
         lock.withLock { recordedMessages.append(message) }
+    }
+
+    func error(tag: String, message: String) {
+        lock.withLock { recordedErrors.append(message) }
     }
 }
