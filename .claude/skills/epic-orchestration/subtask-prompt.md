@@ -39,6 +39,7 @@ covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHA
 ## Tests to run
 <for a subtask that changes Kotlin or Swift, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests, detekt, Android lint and SwiftLint; not a gate pass). Fix what it finds before you hand back.>
 <then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
+<and what the gate runs that a module's tests do not: for a Koin definition, `:shared:allTests` (the graph check, `KoinGraphAndroidTest`); for code in a module with a Kover floor, `:<module>:koverVerify`. In the session-ended epic, S3's list had neither (nor detekt) and its first full gate found all three.>
 Red test first, where the plan says so: run the test on the unfixed code, see it fail for the right reason, and put the test's name and its failure message in the commit message.
 No wait loop without a deadline (`until` or `while` with `pgrep`, `ps`, `sleep`, `kill -0` or a file check, in any form), and no waiting for another process by
 polling: heavy commands run in the foreground through scripts/heavy-run.sh, which waits for the lock itself (implementer.md, "Waiting").

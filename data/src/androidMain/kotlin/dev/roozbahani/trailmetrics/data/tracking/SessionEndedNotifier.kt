@@ -42,7 +42,8 @@ enum class SessionEndedRemovalOutcome { Removed, Failed }
  * destroyed at the moment of the event. It holds the application context only. The event is a channel-backed flow
  * that hands each event to one collector, so [start] collects once, however often it is called. The post and the
  * removal run under one lock, off the main thread, and a post re-reads the state under it: a session that already
- * left Finished posts nothing, so no post follows the removal for the same session.
+ * left Finished posts nothing, so no post follows the removal for the same session, and an event that waited in the
+ * channel posts nothing for another session's Finished ([SessionEndedByItself.finishedState]).
  */
 class SessionEndedNotifier(
     context: Context,
@@ -106,7 +107,8 @@ class SessionEndedNotifier(
     }
 
     private fun postLocked(manager: TrackingSessionManager, event: SessionEndedByItself) {
-        if (manager.currentState.value !is TrackingState.Finished) return
+        // Only for the session the event was raised for: a buffered event can meet another session's Finished.
+        if (manager.currentState.value != event.finishedState) return
         val notificationManager = notificationManager()
         if (!notificationManager.areNotificationsEnabled()) {
             lastPostOutcome = SessionEndedPostOutcome.NotificationsDisabled

@@ -104,6 +104,34 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         XCTAssertEqual(rig.center.removedIdentifiers, [["session-ended-by-itself"]])
     }
 
+    func test_aSessionThatLeavesFinishedWhileTheAuthorizationIsRead_postsNothing() async {
+        let center = FakeNotificationCenterClient(status: .authorized, holdsAuthorization: true)
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate], center: center)
+        let viewModel = rig.subject.viewModel
+        viewModel.onStartClicked()
+        await waitUntil { center.isWaitingForAuthorization }
+
+        viewModel.onDiscardClicked()
+        await waitUntil { rig.subject.trackingSessionManager.currentState.value is TrackingStateIdle }
+        center.releaseAuthorization()
+
+        await waitUntil { !rig.backgroundTasks.ended.isEmpty }
+        XCTAssertTrue(center.posted.isEmpty, "Posted for a session discarded while the authorization was read")
+        XCTAssertNil(rig.notifier.lastPostOutcome, "No outcome for a post that was not made, as on Android")
+    }
+
+    func test_theSameSessionStillFinishedAfterTheAuthorizationIsRead_isPosted() async {
+        let center = FakeNotificationCenterClient(status: .authorized, holdsAuthorization: true)
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate], center: center)
+        rig.subject.viewModel.onStartClicked()
+        await waitUntil { center.isWaitingForAuthorization }
+
+        center.releaseAuthorization()
+
+        await waitUntil { center.delivered.count == 1 }
+        XCTAssertEqual(rig.notifier.lastPostOutcome, .posted)
+    }
+
     func test_start_twice_collectsOnce() async {
         let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate])
         rig.notifier.start()
