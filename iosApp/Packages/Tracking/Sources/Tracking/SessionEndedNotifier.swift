@@ -76,7 +76,8 @@ public enum SessionEndedPostOutcome: Equatable, Sendable {
 
 @MainActor
 public final class SessionEndedNotifier: ObservableObject {
-    /// The outcome of the last post, nil before the first one: the app can act on `.failed` and `.notAuthorized`.
+    /// The outcome of the last post, nil before the first one. No screen shows it (owner decision of 2026-12-03,
+    /// `tm-robustness` "Known deviations"); a `.failed` post is also logged at error level.
     @Published public private(set) var lastPostOutcome: SessionEndedPostOutcome?
 
     /// The notification's identifier: one per session end, replaced by the next, removed with `removeDelivered`.
@@ -119,7 +120,7 @@ public final class SessionEndedNotifier: ObservableObject {
             guard let flow = self?.trackingSessionManager.sessionsEndedByItself else { return }
             for await event in flow {
                 guard let self else { return }
-                await self.post(distanceMeters: event.distanceMeters, elapsedMillis: event.elapsedMillis)
+                await self.post(event)
             }
         })
         tasks.append(Task { [weak self] in
@@ -138,15 +139,20 @@ public final class SessionEndedNotifier: ObservableObject {
         })
     }
 
-    private func post(distanceMeters: Double, elapsedMillis: Int64) async {
+    private func post(_ event: SessionEndedByItself) async {
         let backgroundTask = backgroundTasks.begin()
         defer { backgroundTasks.end(backgroundTask) }
-        guard await notificationCenter.authorizationStatus() == .authorized else {
+        let status = await notificationCenter.authorizationStatus()
+        // Re-read after the await, on the main actor, as the Android notifier does under its lock: a session that
+        // left Finished meanwhile (Finish saved it, a discard, another session's Finished) gets no post and no
+        // outcome; its removal has already run, so a post now would stay. The `add` below is the one await left.
+        guard isStillFinished(as: event) else { return }
+        guard status == .authorized else {
             lastPostOutcome = .notAuthorized
             return
         }
-        let distance = formatDistance(meters: distanceMeters)
-        let time = formatElapsedTime(millis: elapsedMillis)
+        let distance = formatDistance(meters: event.distanceMeters)
+        let time = formatElapsedTime(millis: event.elapsedMillis)
         do {
             try await notificationCenter.add(
                 identifier: Self.notificationIdentifier,
@@ -158,5 +164,10 @@ public final class SessionEndedNotifier: ObservableObject {
             lastPostOutcome = .failed
             notifierLogger.error("The session-ended notification was not posted: \(error.localizedDescription)")
         }
+    }
+
+    /// Whether the manager still holds the Finished state the event's session ended in (Kotlin `equals`).
+    private func isStillFinished(as event: SessionEndedByItself) -> Bool {
+        event.finishedState.isEqual(trackingSessionManager.currentState.value)
     }
 }
