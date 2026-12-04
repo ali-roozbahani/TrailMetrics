@@ -851,6 +851,18 @@ default is now `defaultWaitTimeout`, 10 s, the bound `tm-testing` gives the UI-t
 Correction (2026-11-12): the 10 s default did not end these failures. `RouteViewModelDraftTests.test_failingRead_startsEmptyPlanWithoutErrorAndKeepsStoredRow` failed again with "Condition not met within 10.0 seconds" (33.1 s test, run 43204374961, green on re-run), so a longer bound alone is not the fix for that test; its flake-log entry `ios-route-draft-read-wait` is open again.
 
 
+## Route UI tests: a real map long press as setup failed three times on CI (#169, 2026-10-18)
+
+`RouteGenerateTwiceUITests` and `RouteGenerateThenResetUITests` added their three waypoints with a real long press on the
+Google map. On CI's loaded runner a press was lost three times on `main` ("map press 1 of 3 did not add a waypoint: count 0,
+expected 1"): the result bundle showed a blank map without tiles and no overlay, the app was responsive, and passing presses
+took from 1.6 s to 42 s, so slowness alone did not explain it. The cause was never shown (`CI_FLAKES.md`,
+`ios-ui-route-map-press-lost`). #169 moved the setup to a test-only seam (the probe's `uitest.probe.addWaypoint`, which calls
+the map delegate's `didLongPressAt` with the same points) and kept the real press in one test of its own,
+`RouteMapLongPressUITests`. Why: a test that needs a gesture only to reach its subject inherits every failure of the gesture as
+its own; the gesture gets one test, the rest get a seam. No failure of these tests since, on CI until the UI jobs left it
+(#309) or in 184 local runs from 2026-11-16 to 2026-12-03.
+
 ## Android instrumented tier: three UiAutomator gotchas (2026-11-15)
 
 - **A node found in the notification shade can be stale at the click.** The emulator's mock location
