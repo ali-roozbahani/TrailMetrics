@@ -99,11 +99,9 @@ final class LiveActivityStopUITests: XCTestCase {
     }
 }
 
-/// SpringBoard's Notification Center, where the app's Live Activity shows with its Stop button.
-@MainActor
-private struct Springboard {
-    let app = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-
+/// SpringBoard's Notification Center (`Support/Springboard.swift`), where the app's Live Activity shows with its Stop
+/// button.
+private extension Springboard {
     private var liveActivityStop: XCUIElement { app.buttons["Stop"] }
 
     /// Opens the Notification Center and taps the Live Activity's Stop.
@@ -127,11 +125,5 @@ private struct Springboard {
         )
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "The Live Activity was not ended")
         XCUIDevice.shared.press(.home)
-    }
-
-    private func openNotificationCenter() {
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.005))
-        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
-        top.press(forDuration: 0.1, thenDragTo: bottom)
     }
 }
