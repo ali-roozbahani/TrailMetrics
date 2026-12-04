@@ -329,7 +329,8 @@ class TrackingSessionManager(
                                 _sessionsEndedByItself.trySend(
                                     SessionEndedByItself(
                                         distanceMeters = finished.metrics.distanceMeters,
-                                        elapsedMillis = finished.metrics.elapsedMillis
+                                        elapsedMillis = finished.metrics.elapsedMillis,
+                                        finishedState = finished
                                     )
                                 )
                             }

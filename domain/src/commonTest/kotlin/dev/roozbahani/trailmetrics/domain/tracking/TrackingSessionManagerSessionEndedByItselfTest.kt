@@ -72,7 +72,7 @@ class TrackingSessionManagerSessionEndedByItselfTest {
         val finished = assertIs<TrackingState.Finished>(manager.currentState.value)
         assertTrue(finished.metrics.distanceMeters > 0.0)
         assertEquals(
-            listOf(SessionEndedByItself(finished.metrics.distanceMeters, finished.metrics.elapsedMillis)),
+            listOf(SessionEndedByItself(finished.metrics.distanceMeters, finished.metrics.elapsedMillis, finished)),
             events
         )
     }
@@ -86,9 +86,31 @@ class TrackingSessionManagerSessionEndedByItselfTest {
         val events = collectEvents()
 
         assertEquals(
-            listOf(SessionEndedByItself(finished.metrics.distanceMeters, finished.metrics.elapsedMillis)),
+            listOf(SessionEndedByItself(finished.metrics.distanceMeters, finished.metrics.elapsedMillis, finished)),
             events
         )
+    }
+
+    @Test
+    fun `a buffered event goes to the first collector only`() = runTest(testScheduler) {
+        startPlanned()
+        ROUTE.drop(1).forEach { fix(it) }
+
+        val first = collectEvents()
+        val second = collectEvents()
+
+        assertEquals(1, first.size, "the first collector did not get the buffered event")
+        assertEquals(emptyList(), second, "a second collector got the same event again")
+    }
+
+    @Test
+    fun `the event carries the state its session finished in`() = runTest(testScheduler) {
+        val events = collectEvents()
+        startPlanned()
+
+        ROUTE.drop(1).forEach { fix(it) }
+
+        assertEquals(manager.currentState.value, events.single().finishedState)
     }
 
     @Test
