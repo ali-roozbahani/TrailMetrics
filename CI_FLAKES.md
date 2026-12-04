@@ -34,7 +34,8 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 - Fix: #169 (the two failing tests, and `TrackingFinishTwiceUITests`, add their waypoints through the probe's seam; one test,
   `RouteMapLongPressUITests`, keeps the real long press)
 - Learned: a test that needs a real map long press only to set up waypoints inherits a lost press on a loaded runner as its own
-  failure; the setup now goes through a seam, and the press has one test of its own. Why the press was lost was never shown.
+  failure; the setup now goes through a seam, and the press has one test of its own. Why the press was lost was never shown;
+  see `LEARNINGS.md`, "Route UI tests: a real map long press as setup failed three times on CI".
 - Occurrences:
   - 2026-10-17, run 39049148407 (push to `main`, merge of #161), re-run: no
   - 2026-10-17, run 39074545852 (push to `main`), re-run: no
@@ -533,7 +534,9 @@ run, and the jobs it hit are counted below.
   that the Notification Center was open (that assertion passed). The first commit's diff did not touch the Live Activity or its
   tests; the second (#426) removed the Darwin-notification Stop path, and on it the test passed 4 of 5 runs.
   The other test of the class (Stop with the app terminated) passed in the same run. Not shown: whether the activity ended late
-  or the Notification Center kept a stale snapshot of it.
+  or the Notification Center kept a stale snapshot of it. Since 2026-12-04 a gate iOS UI run that does not pass keeps the
+  simulator's log of the app, ActivityKit, App Intents and SpringBoard next to its step log (`<step>-simulator.log`,
+  `scripts/ios-ui-tests.sh`): in a passing run it shows the intent's `perform()` and `Ending activity` about 1 s after the tap.
 
 ## android-ui-notification-stop-action-hidden
 

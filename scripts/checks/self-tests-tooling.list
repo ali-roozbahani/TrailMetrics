@@ -14,6 +14,7 @@ tooling	stray UI emulator check self-test	scripts/check-ui-emulator-free.sh
 tooling	run-limited self-test	scripts/run-limited.sh
 tooling	main UI run self-test	scripts/main-ui-run.sh
 tooling	ui flake self-test	scripts/ui-flake.sh
+tooling	iOS UI simulator log self-test	scripts/ios-ui-tests.sh
 tooling	change classification self-test	scripts/classify-changes.sh
 tooling	heavy scripts check self-test	scripts/check-heavy-scripts.sh
 tooling	reviewer workflow self-test	scripts/check-pr-review-workflow.sh
