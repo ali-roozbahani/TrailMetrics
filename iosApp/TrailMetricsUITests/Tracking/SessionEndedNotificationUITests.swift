@@ -11,12 +11,21 @@ import XCTest
 /// simulator shows the system's permission alert, which `allowNotificationsIfAsked` answers.
 ///
 /// Background case: the app goes to the background after the Finish card shows; the notification is tapped in the
-/// Notification Center (through SpringBoard, as `LiveActivityStopUITests` does) and the Finish card is back.
+/// Notification Center (through SpringBoard, `Support/Springboard.swift`) and the Finish card is back. What it proves:
+/// the notification is posted and its tap brings the app to the front. What it does not prove: that the app handled
+/// the tap. The Finish card was already on screen when the app went to the background, so it is back even if
+/// `ContentView` ignored the tap (its handler selects the Route tab, `ContentView.swift:49-50`, and the Tracking
+/// screen hides the tab bar, `ContentView.swift:119`, so the test cannot leave that tab first to make the tap's
+/// effect visible).
 ///
 /// Terminated case: the app is terminated and the notification is tapped; the app then shows the Route screen with
-/// no session to offer (no scenario: the real composition root, nothing stored). The test cannot tell the launch
-/// the tap caused from the `activate()` it makes to attach to the app (an XCUIApplication it did not launch reports
-/// no state), so that the delegate is set in time for a tap that launches the app is the epic's human check.
+/// no session to offer. The tap's launch runs with no scenario, the real composition root: it has no launch argument,
+/// and the test's own launch (`launched(scenario: "RouteEndReached")`, without the persist flag) removed any scenario
+/// an earlier launch persisted (`UITestScenarioArgument.scenario()`, `UITestScenarioArgument.swift:44-47`), so
+/// `scenario()` returns nil (line 40). Its session store is the production one, which this test never wrote
+/// (RouteEndReached keeps its session in memory). The test cannot tell the launch the tap caused from the
+/// `activate()` it makes to attach to the app (an XCUIApplication it did not launch reports no state), so that the
+/// delegate is set in time for a tap that launches the app is the epic's human check.
 final class SessionEndedNotificationUITests: XCTestCase {
 
     override func setUpWithError() throws {
