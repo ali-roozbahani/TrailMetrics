@@ -31,17 +31,22 @@ final class TrackingLiveActivityController {
     private var lastSentState: TrackingActivityAttributes.ContentState?
     private var heartbeatTask: Task<Void, Never>?
     private let heartbeatSleep: @Sendable (Duration) async throws -> Void
+    /// The locale whose texts `showsTheSame` compares: the one the widget draws in (the system's current locale) in
+    /// the app, a fixed one in the tests, so they do not depend on the simulator's.
+    private let locale: Locale
 
     init(
         client: LiveActivityClient = ActivityKitLiveActivityClient(),
         now: @escaping () -> Date = Date.init,
         uptime: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
-        heartbeatSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        heartbeatSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        locale: Locale = .current
     ) {
         self.client = client
         self.now = now
         self.uptime = uptime
         self.heartbeatSleep = heartbeatSleep
+        self.locale = locale
     }
 
     /// Starts the session's Live Activity and ends every other one the system holds for the app (the one of
@@ -130,7 +135,7 @@ final class TrackingLiveActivityController {
             isPaused: isPaused
         )
         // Nothing new to show: not sent. The stale date is renewed by the heartbeat.
-        if !isTransition, let lastSentState, Self.showsTheSame(state, lastSentState) {
+        if !isTransition, let lastSentState, Self.showsTheSame(state, lastSentState, locale: locale) {
             return
         }
         lastUpdateUptime = sentAt
@@ -158,13 +163,15 @@ final class TrackingLiveActivityController {
         }
     }
 
-    /// Whether the Live Activity draws `state` as it draws `sent`: the same distance and speed text, and a timer
-    /// anchored (and held) at the same moment within `timerAnchorTolerance`.
+    /// Whether the Live Activity draws `state` as it draws `sent`: the same distance and speed text in `locale`, and
+    /// a timer anchored (and held) at the same moment within `timerAnchorTolerance`.
     nonisolated static func showsTheSame(
         _ state: TrackingActivityAttributes.ContentState,
-        _ sent: TrackingActivityAttributes.ContentState
+        _ sent: TrackingActivityAttributes.ContentState,
+        locale: Locale
     ) -> Bool {
-        guard state.shownDistance == sent.shownDistance, state.shownSpeed == sent.shownSpeed else { return false }
+        guard state.shownDistance(locale: locale) == sent.shownDistance(locale: locale),
+              state.shownSpeed(locale: locale) == sent.shownSpeed(locale: locale) else { return false }
         guard abs(state.timerStart.timeIntervalSince(sent.timerStart)) < timerAnchorTolerance else { return false }
         switch (state.pausedAt, sent.pausedAt) {
         case (nil, nil):
