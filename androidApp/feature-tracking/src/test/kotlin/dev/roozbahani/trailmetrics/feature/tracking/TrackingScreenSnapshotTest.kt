@@ -44,7 +44,8 @@ import kotlin.test.assertTrue
  * callback arrives. Everything else is as in [TrackingScreenTest].
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp", shadows = [ShadowMapView::class])
+// en-IE: the metric texts do not depend on the machine's locale (plan D9).
+@Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp", shadows = [ShadowMapView::class])
 class TrackingScreenSnapshotTest {
 
     @get:Rule

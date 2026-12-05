@@ -28,7 +28,8 @@ import kotlin.test.assertFalse
  * [ShadowMapView], so maps-compose adds its polylines to [FakeGoogleMap], which records them.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp", shadows = [ShadowMapView::class])
+// en-IE: the metric texts do not depend on the machine's locale (plan D9).
+@Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp", shadows = [ShadowMapView::class])
 class DetailsScreenMapTest {
 
     @get:Rule
