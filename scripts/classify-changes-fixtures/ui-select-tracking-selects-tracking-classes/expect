@@ -1,0 +1,21 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: select
+contains: class: TrailMetricsUITests/AccessibilityAuditUITests
+contains: class: TrailMetricsUITests/LaunchUITests
+absent: LaunchPerformanceTests
+contains: class: TrailMetricsUITests/AverageSpeedUITests
+contains: class: TrailMetricsUITests/ElapsedTimeTicksUITests
+contains: class: TrailMetricsUITests/FinishedSessionDiscardUITests
+contains: class: TrailMetricsUITests/LiveActivityStopUITests
+contains: class: TrailMetricsUITests/MetricsFollowTheLocaleUITests
+contains: class: TrailMetricsUITests/RestoredSessionOfferUITests
+contains: class: TrailMetricsUITests/SessionEndedNotificationUITests
+contains: class: TrailMetricsUITests/StartWaitsForRestoreUITests
+contains: class: TrailMetricsUITests/TrackingFinishTwiceUITests
+contains: class: TrailMetricsUITests/TrackingSessionNotSavedUITests
+contains: class: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
+contains: class: TrailMetricsUITests/TrackingStopConfirmsUITests
+absent: class: TrailMetricsUITests/Route
+absent: class: TrailMetricsUITests/Details
+contains: iosApp/Packages/Tracking/Sources/Tracking/TrackingScreen.swift  (Tracking: the classes in iosApp/TrailMetricsUITests/Tracking/)

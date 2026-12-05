@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: shared/src/commonMain/kotlin/dev/x/KoinHelper.kt  (no map entry: the full suite)
+absent: class: 

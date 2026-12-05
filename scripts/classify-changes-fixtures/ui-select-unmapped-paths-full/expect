@@ -1,0 +1,11 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: iosApp/Packages/DesignSystem/Sources/DesignSystem/Colors.swift  (no map entry: the full suite)
+contains: iosApp/Packages/SharedKit/Package.swift  (no map entry: the full suite)
+contains: iosApp/Packages/TestSupport/Sources/TestSupport/Fakes.swift  (no map entry: the full suite)
+contains: iosApp/TrailMetrics/ContentView.swift  (no map entry: the full suite)
+contains: iosApp/TrailMetricsUITests/Route/RouteGenerateTwiceUITests.swift  (no map entry: the full suite)
+contains: shared/src/commonMain/kotlin/dev/x/KoinHelper.kt  (no map entry: the full suite)
+contains: domain/src/commonMain/kotlin/dev/x/UseCase.kt  (no map entry: the full suite)
+absent: class: 

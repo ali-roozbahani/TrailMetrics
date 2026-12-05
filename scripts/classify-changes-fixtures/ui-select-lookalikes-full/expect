@@ -1,0 +1,8 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: iosApp/Packages/RouteKit/Sources/A.swift  (no map entry: the full suite)
+contains: iosApp/Packages/Routes/Package.swift  (no map entry: the full suite)
+contains: iosApp/Packages/route/Sources/A.swift  (no map entry: the full suite)
+contains: x/iosApp/Packages/Route/Sources/A.swift  (no map entry: the full suite)
+absent: class: 
