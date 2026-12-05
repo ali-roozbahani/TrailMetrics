@@ -1,0 +1,9 @@
+args: --test-scope --base {BASE}
+decision: test-only
+contains: ios: History
+contains: ios: Route
+contains: ios: Tracking
+contains: iosApp/Packages/TestSupport/Package.swift  (TestSupport: the tests of History, Route and Tracking)
+absent: ios: DesignSystem
+absent: ios: TestSupport
+absent: gradle: 

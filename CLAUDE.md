@@ -66,7 +66,9 @@ MockK and Turbine are not in the catalog. No JUnit5, no AssertK, no Truth. Detai
 - Never cross a module boundary listed in `tm-kmp-shared`; stop and report instead.
 - Before any push, `scripts/pre-push-check.sh` must pass locally. Unless
   `scripts/classify-changes.sh` decides `light` (no changed file can affect the Android or iOS build or
-  tests: docs, skills, tooling scripts that no build step runs), it runs Gradle
+  tests: docs, skills, tooling scripts that no build step runs) or `test-only` (every changed file is a test
+  source: that package's or module's tests run, with SwiftLint, detekt, `koverVerify` and, for Kotlin tests,
+  `lint`; `scripts/classify-changes.sh --test-scope` names the tests and the exceptions), it runs Gradle
   `detekt`, `lint`, `allTests test` and `assembleDebug` (plus SwiftLint and the iOS build when
   iOS code or shared code changed), a non-blocking merged Kover coverage report, an enforced
   `koverVerify` (per-module minimum line coverage) and the full UI tests of the platform or platforms

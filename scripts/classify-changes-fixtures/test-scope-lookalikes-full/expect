@@ -1,0 +1,11 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: iosApp/Packages/Route/TestsHelpers/A.swift  (in no test-only rule)
+contains: androidApp/feature-route/src/testFixtures/kotlin/B.kt  (in no test-only rule)
+contains: domain/src/commonTestX/C.kt  (in no test-only rule)
+contains: domain/src/jvmTest/kotlin/D.kt  (in no test-only rule)
+contains: androidApp/benchmark/src/test/kotlin/E.kt  (in no test-only rule)
+contains: core-testing/src/main/F.kt  (in no test-only rule)
+contains: iosApp/Packages/Route/Sources/Route/Tests/G.swift  (in no test-only rule)
+absent: gradle: 
+absent: ios: 

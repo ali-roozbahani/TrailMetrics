@@ -1,0 +1,3 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: tools/new/thing.txt  (in no test-only rule)

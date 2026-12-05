@@ -1,0 +1,4 @@
+args: --test-scope --files iosApp/Packages/Route/Tests/RouteTests/A.swift domain/src/commonTest/kotlin/B.kt
+decision: test-only
+contains: ios: Route
+contains: gradle: :domain:allTests

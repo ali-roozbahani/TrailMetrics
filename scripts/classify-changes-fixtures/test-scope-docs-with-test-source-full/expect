@@ -1,0 +1,4 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: docs/notes.md  (in no test-only rule)
+absent: ios: 

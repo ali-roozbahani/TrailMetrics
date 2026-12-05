@@ -1,0 +1,6 @@
+args: --test-scope --base {BASE}
+decision: test-only
+contains: gradle: :domain:allTests
+contains: gradle: :domain:testAndroidHostTest
+contains: domain/src/commonTest/kotlin/dev/x/UseCaseTest.kt  (KMP test source (commonTest) of :domain)
+absent: ios: 
