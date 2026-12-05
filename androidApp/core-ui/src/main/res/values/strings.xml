@@ -14,4 +14,8 @@
     <string name="label_speed">Speed</string>
     <string name="label_average_speed">Avg. Speed</string>
     <string name="label_calories">Calories</string>
+    <!-- Shown by MetricTexts when a value is not known yet; one per unit of the locale's measurement system. -->
+    <string name="metric_placeholder_speed_kilometers_per_hour">-- km/h</string>
+    <string name="metric_placeholder_speed_miles_per_hour">-- mph</string>
+    <string name="metric_placeholder_calories">-- kcal</string>
 </resources>

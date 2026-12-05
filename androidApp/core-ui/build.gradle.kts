@@ -21,6 +21,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // MetricTextsTest runs on the JVM under Robolectric and reads this module's placeholder strings.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -40,6 +47,10 @@ dependencies {
 
     implementation(libs.maps.compose)
     implementation(libs.play.services.maps)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.robolectric)
 }
 
 // Coverage regression gate (`koverVerify`, run by scripts/pre-push-check.sh and CI): no floor here,
