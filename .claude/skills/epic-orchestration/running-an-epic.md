@@ -35,7 +35,7 @@ Stop at the first failed check and report it (what failed, the exact output, wha
 4. **The plan can be run.** Check the file, by commands, not by eye:
    - the `yaml` block parses by reading: ids are unique, every `depends_on` id exists, there is no cycle, and every subtask has `branch`, `skills`, `allowed_paths`, `acceptance` and `tier2`;
    - every branch is `<feature|bugfix|chore>/<slug>-<subtask-slug>`, the names are distinct, and none exists locally or on `origin` yet;
-   - every `allowed_paths` entry is a file path or a directory written `dir/**` (it becomes `--allow dir` of `scripts/subagent/worktree.sh`), with no `..` and nothing under `.git`; a glob in any other form is a plan defect: stop;
+   - every `allowed_paths` entry is a file path or a directory written `dir/**` (it becomes `--allow dir/` of `scripts/subagent/worktree.sh`), with no `..` and nothing under `.git`; a glob in any other form is a plan defect: stop;
    - every skill named exists under `.claude/skills/`;
    - **the paths of each wave are disjoint**, checked on the tracked files and on the new paths the plan names:
 
