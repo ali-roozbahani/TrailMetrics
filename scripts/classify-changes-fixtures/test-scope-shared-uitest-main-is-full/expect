@@ -1,0 +1,3 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: shared-uitest/src/iosMain/kotlin/X.kt  (shared-uitest: the full iOS scope runs, full)

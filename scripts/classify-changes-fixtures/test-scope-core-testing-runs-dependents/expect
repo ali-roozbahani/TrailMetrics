@@ -1,0 +1,4 @@
+args: --test-scope --base {BASE}
+decision: test-only
+contains: gradle: test
+contains: androidApp/core-testing/src/main/kotlin/dev/x/FakeClock.kt  (core-testing, a testImplementation dependency: its dependents' tests (gradle test))

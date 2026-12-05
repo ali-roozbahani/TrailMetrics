@@ -1,0 +1,3 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: data/src/androidDeviceTest/kotlin/A.kt  (instrumented test source: the UI suite runs, full)

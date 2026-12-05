@@ -18,6 +18,8 @@
 #   --ci           (before --base or --files) classify as CI does: the gate-only scripts are light
 #   --ui-scope     (before --base or --files) print which platform's UI tests the diff needs, instead of
 #                  light or full (see "UI scope" below)
+#   --test-scope   (before --base or --files) print whether every changed file is a test source and which tests
+#                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
 #   --root <dir>   (first) run git in another repository (used by the fixtures)
 #
 # --base compares two trees (`<ref>` and HEAD), so <ref> is the merge-base (the gate) or the
@@ -60,6 +62,33 @@
 #   and, failing safe, any heavy script, the gate's own scripts and any path not mentioned here.
 # A diff whose file list cannot be read exactly (the cases that make the classification `(no file list: ...)`)
 # is `both`. Callers treat anything but a first line of exactly one of the four values as `both`.
+#
+# Test scope (`--test-scope`, read by the gate when the decision is not light; owner decision D6 of
+# docs/epics/gate-speed-and-live-activity-flake.md). The first line is `test-only` or `full`.
+#   test-only: every changed file is a test source. Then one line per Gradle task to run, `gradle: <task>`, and one
+#     line per iOS package whose tests run, `ios: <package>` (each once, in the order of the diff), then one line per
+#     file as `<file>  (<rule>)`. The gate runs those tests, with SwiftLint, detekt, koverVerify and, when there is a
+#     `gradle:` line, Android lint; it skips the production framework, the iOS build, assembleDebug and the UI suites
+#     (it still builds the test-only framework variant that the iOS package tests link).
+#   full: one line per file as `<file>  (<rule>)`, or one line `(no file list: <reason>)`.
+# The rules, per file, the first that matches:
+#   */src/androidTest/**, */src/androidDeviceTest/**, */src/androidInstrumentedTest/**: full (instrumented tests: the
+#     UI suite runs; D6's androidTest exception)
+#   shared-uitest/**: full (D6's exception: the full iOS scope, that is the full gate)
+#   androidApp/core-testing/**: test-only, `gradle: test` (D6's exception: the module is a `testImplementation`
+#     dependency only, so its dependents' tests run; the root `test` runs the unit tests of every Android module,
+#     whichever of them depends on it now or later)
+#   iosApp/Packages/TestSupport/**: test-only, `ios: History`, `ios: Route`, `ios: Tracking` (D6's exception)
+#   iosApp/Packages/<P>/Tests/**: test-only, `ios: <P>`
+#   androidApp/{app,core-ui,feature-route,feature-tracking,feature-history}/src/test/**: test-only,
+#     `gradle: :androidApp:<module>:test`
+#   {domain,core,data,shared}/src/<set>/** with <set> one of KMP_TEST_SOURCE_SETS: test-only,
+#     `gradle: :<module>:allTests` and `gradle: :<module>:testAndroidHostTest`
+#   anything else: full (a path in no rule: production code, docs, scripts, iosApp/TrailMetricsUITests/**, a module
+#     or a source set not named here)
+# A diff is test-only only when every file is; one file that is not makes it full (a mixed diff). Fail safe as the
+# light/full decision: an error, an unreadable or empty list, or a bad entry is `full`. Callers treat anything but
+# exit 0 with a first line of exactly `test-only` and at least one `gradle:` or `ios:` line as `full`.
 #
 # Bash 3.2 (macOS /bin/bash) compatible; needs nothing but git.
 set -uo pipefail
@@ -186,6 +215,115 @@ ui_scope_of_path() {
     esac
 }
 
+# `--test-scope`: classify_list prints the test scope instead of the light/full decision (see "Test scope").
+TEST_SCOPE_MODE=0
+
+# The Gradle modules whose unit tests `src/test/**` holds (com.android.application and com.android.library modules;
+# androidApp/benchmark has none, androidApp/core-testing is an exception of its own).
+ANDROID_TEST_MODULES=(
+    'androidApp/app'
+    'androidApp/core-ui'
+    'androidApp/feature-route'
+    'androidApp/feature-tracking'
+    'androidApp/feature-history'
+)
+# The Kotlin Multiplatform modules with an Android host-test target (`withHostTestBuilder`), so both `allTests`
+# (every target's tests, iOS simulator included) and `testAndroidHostTest` exist. shared-uitest is an exception.
+KMP_TEST_MODULES=(
+    'domain'
+    'core'
+    'data'
+    'shared'
+)
+# Their test source sets. Device-test source sets are not on it: they are instrumented tests (full).
+KMP_TEST_SOURCE_SETS=(
+    'commonTest'
+    'iosTest'
+    'iosArm64Test'
+    'iosSimulatorArm64Test'
+    'appleTest'
+    'nativeTest'
+    'androidHostTest'
+)
+
+# The test scope of one path. Sets TS_GRADLE (Gradle tasks, space-separated), TS_IOS (iOS packages, space-separated)
+# and TS_RULE (the rule, for the output line). Both lists empty: the path is not a test source (full).
+test_scope_of_path() {
+    local path="$1" module set rest package after
+    TS_GRADLE=""
+    TS_IOS=""
+    TS_RULE="in no test-only rule"
+    case "$path" in
+        */src/androidTest/?* | */src/androidDeviceTest/?* | */src/androidInstrumentedTest/?*)
+            TS_RULE="instrumented test source: the UI suite runs, full"
+            return
+            ;;
+        shared-uitest/?*)
+            TS_RULE="shared-uitest: the full iOS scope runs, full"
+            return
+            ;;
+        androidApp/core-testing/?*)
+            TS_GRADLE="test"
+            TS_RULE="core-testing, a testImplementation dependency: its dependents' tests (gradle test)"
+            return
+            ;;
+        iosApp/Packages/TestSupport/?*)
+            TS_IOS="History Route Tracking"
+            TS_RULE="TestSupport: the tests of History, Route and Tracking"
+            return
+            ;;
+        iosApp/Packages/?*/Tests/?*)
+            rest="${path#iosApp/Packages/}"
+            package="${rest%%/*}"
+            after="${rest#*/}"
+            case "$after" in
+                Tests/?*)
+                    case "$package" in
+                        *[!A-Za-z0-9_-]*) ;;
+                        *)
+                            TS_IOS="$package"
+                            TS_RULE="test source of the iOS package $package"
+                            ;;
+                    esac
+                    ;;
+            esac
+            return
+            ;;
+    esac
+    for module in "${ANDROID_TEST_MODULES[@]}"; do
+        case "$path" in
+            "$module/src/test/"?*)
+                TS_GRADLE=":${module//\//:}:test"
+                TS_RULE="test source of :${module//\//:}"
+                return
+                ;;
+        esac
+    done
+    for module in "${KMP_TEST_MODULES[@]}"; do
+        for set in "${KMP_TEST_SOURCE_SETS[@]}"; do
+            case "$path" in
+                "$module/src/$set/"?*)
+                    TS_GRADLE=":$module:allTests :$module:testAndroidHostTest"
+                    TS_RULE="KMP test source ($set) of :$module"
+                    return
+                    ;;
+            esac
+        done
+    done
+}
+
+# Prints the list $1 (words, each followed by one space) with the words of $2 appended that it does not hold yet.
+test_scope_union() {
+    local list="$1" word
+    for word in $2; do
+        case " $list" in
+            *" $word "*) ;;
+            *) list="$list$word " ;;
+        esac
+    done
+    printf '%s' "$list"
+}
+
 # Returns 0 when path $2 matches allowlist entry $1, 1 when it does not, 2 when the entry has
 # none of the three forms.
 entry_matches() {
@@ -215,6 +353,7 @@ entry_matches() {
 classify_list() {
     local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy
     local ui_lines="" ui_android=0 ui_ios=0 ui_one ui_result
+    local ts_lines="" ts_gradle="" ts_ios="" ts_not_test=0 word
     for entry in "${HEAVY_SCRIPTS[@]}" "${GATE_ONLY_HEAVY_SCRIPTS[@]}"; do
         entry_matches "$entry" "x"
         if [ $? -eq 2 ]; then
@@ -268,6 +407,15 @@ classify_list() {
                 both) ui_android=1; ui_ios=1 ;;
             esac
         fi
+        if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
+            test_scope_of_path "$path"
+            ts_lines="$ts_lines$path  ($TS_RULE)"$'\n'
+            if [ -z "$TS_GRADLE" ] && [ -z "$TS_IOS" ]; then
+                ts_not_test=1
+            fi
+            ts_gradle="$(test_scope_union "$ts_gradle" "$TS_GRADLE")"
+            ts_ios="$(test_scope_union "$ts_ios" "$TS_IOS")"
+        fi
         if [ -n "$heavy" ]; then
             full_lines="$full_lines$path  (heavy script: $heavy)"$'\n'
         elif [ -n "$matched" ]; then
@@ -283,6 +431,15 @@ classify_list() {
         else ui_result=none
         fi
         printf 'ui-scope: %s\n%s' "$ui_result" "$ui_lines"
+    elif [ "$TEST_SCOPE_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
+        if [ "$ts_not_test" -eq 0 ] && [ -n "$ts_gradle$ts_ios" ]; then
+            printf 'test-only\n'
+            for word in $ts_gradle; do printf 'gradle: %s\n' "$word"; done
+            for word in $ts_ios; do printf 'ios: %s\n' "$word"; done
+            printf '%s' "$ts_lines"
+        else
+            printf 'full\n%s' "$ts_lines"
+        fi
     elif [ "$count" -eq 0 ]; then
         printf 'full\n(no file list: the list of changed files is empty)\n'
     elif [ -z "$full_lines" ]; then
@@ -547,15 +704,25 @@ self_test() {
 
 usage_error() {
     printf 'full\n(no file list: usage error: %s)\n' "$1"
-    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope] (--base <ref> | --files <path>... | --github | --self-test)" >&2
+    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --test-scope] (--base <ref> | --files <path>... | --github | --self-test)" >&2
     exit 2
 }
 
 # Runs a classification function. Without --ui-scope its output is the decision. With it, a result that is not
 # a `ui-scope:` line (the function answered `full` with `(no file list: ...)`: an unreadable list, an empty diff,
 # a bad entry) is `both`, the fail-safe, and the reason line is kept.
+# With --test-scope, a result whose first line is neither `test-only` nor `full` is `full` (never reached today: every
+# answer of classify_list starts with one of them; kept so that a later change fails safe).
 ui_scope_wrap() {
     local out
+    if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
+        out="$("$@")"
+        case "${out%%$'\n'*}" in
+            test-only | full) printf '%s\n' "$out" ;;
+            *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
+        esac
+        return
+    fi
     if [ "$UI_SCOPE_MODE" -ne 1 ]; then
         "$@"
         return
@@ -585,6 +752,10 @@ main() {
                 UI_SCOPE_MODE=1
                 shift
                 ;;
+            --test-scope)
+                TEST_SCOPE_MODE=1
+                shift
+                ;;
             --base)
                 [ $# -ge 2 ] && [ -n "$2" ] || usage_error "--base needs a ref"
                 mode=base
@@ -606,6 +777,10 @@ main() {
                 ;;
         esac
     done
+    if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
+        [ "$UI_SCOPE_MODE" -eq 0 ] || usage_error "--test-scope and --ui-scope together"
+        case "$mode" in github | self-test) usage_error "--test-scope with --$mode" ;; esac
+    fi
     case "$mode" in
         base) ui_scope_wrap classify_git "$base" ;;
         files) ui_scope_wrap classify_files ${files[@]+"${files[@]}"} ;;

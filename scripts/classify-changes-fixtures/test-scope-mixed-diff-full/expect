@@ -1,0 +1,5 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: domain/src/commonMain/kotlin/dev/x/UseCase.kt  (in no test-only rule)
+contains: domain/src/commonTest/kotlin/dev/x/UseCaseTest.kt  (KMP test source (commonTest) of :domain)
+absent: gradle: 
