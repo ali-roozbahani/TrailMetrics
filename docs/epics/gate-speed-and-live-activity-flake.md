@@ -4,18 +4,19 @@
 - **Integration branch:** feature/epic/gate-speed-and-live-activity-flake
 - **Goal:** The local gate (`scripts/pre-push-check.sh`) costs less time on every run, and a green gate means what it means
   today. First, the iOS UI flake in `LiveActivityStopUITests` is reproduced within a fixed bound and handled as the owner
-  chooses at this plan's review (S1). Then the gate stops paying for avoidable work: real sleeps in a self-test (S2), an
+  chose at this plan's review: option C, not reproduced (S1). Then the gate stops paying for avoidable work: real sleeps in a self-test (S2), an
   unexplained ~55 s before the first iOS UI test (S3), full builds and UI suites for a diff that holds only test sources
   (S4), the full iOS UI suite for an epic subtask that touches one mapped feature (S5), and self-tests run one after another
   (S6, only if a parallel run is proven safe).
 - **Out of scope:** everything listed under D9 (decided, and not in this epic); any change to CI (`.github/workflows/**`), to
-  what runs on `main` or before an epic PR, or to the coverage floors; any product code change except what option A or B of
-  S1 needs (there is none under A or C, see S1); any change to `BOARD.md` by a subtask (the orchestrator's board commit does
+  what runs on `main` or before an epic PR, or to the coverage floors; any product or test code change (S1's chosen option C
+  needs none); any change to `BOARD.md` by a subtask (the orchestrator's board commit does
   that).
-- **Approved by:** pending
-- **S1 option:** pending (A, B or C, see "S1: the options"; the owner writes the choice here at the review, and deletes the
-  `B only` entries of S1's `allowed_paths` if the choice is not B)
-- **Status:** planned.
+- **Approved by:** Ali Roozbahani, 2026-12-05 (with the changes of "The owner's review of 2026-12-05" below, made in this
+  plan before its merge).
+- **S1 option:** C (not reproduced; the record stays open), chosen by the owner at the review. A and B stay in the text as
+  the options that were considered.
+- **Status:** approved; the run is not started (it starts on the owner's "run the epic `gate-speed-and-live-activity-flake`").
 - **Source:** the gate speed report of 2026-12-05 (written by the agent in the session of that day, in the chat; the numbers
   quoted here keep its marks: "M" measured in that session, "L" read from the gate logs, "D" derived from M or L and not
   timed end-to-end; a number this plan adds is marked the same way), the owner's decisions of 2026-12-05 written below as
@@ -173,7 +174,26 @@ approves the plan as written, or writes the change next to the number.
   `flake-ios-ui-live-activity-background-stop-not-ended`, Order 44, and only if S1 meets that record's Done when.
 - **D13. This plan is a protected path** (`/docs/epics/`). The owner merges its PR, and the agent does not start the run.
 
-## S1: the options (the owner chooses one at the review)
+## The owner's review of 2026-12-05
+
+The owner reviewed this plan in PR #496 and decided the points below. Each is applied where it belongs in the plan.
+
+- **R1. Approved:** Ali Roozbahani, 2026-12-05.
+- **R2. S1 option: C** (not reproduced; the record stays open). S1's three `B only` `allowed_paths` entries are deleted. A
+  and B stay in "S1: the options" as the options that were considered; C is marked chosen.
+- **R3. O1 accepted as proposed:** the epic-subtask detection by branch name, with the narrowed pass writing no push
+  marker. The re-plan trigger for "the owner does not accept O1" is not applicable and is removed.
+- **R4. Open points.** O2, O6 and O8 are accepted as read in the plan. O7: the plan's reading stands (the agent stops
+  nothing it did not start); the owner shuts down the Pixel_10 emulator and the iPhone 17 simulator himself before the run
+  starts, and each measurement still lists the machine state. O4: not in this epic; the owner decides after the epic.
+  O11: stays as decided (full gate, full suite).
+- **R5. Rule lines.** S4's and S5's acceptance carries the exact old and new wording of every line they change in
+  `CLAUDE.md` and in skill files, and what the rule-line check prints on it ("Rule lines S4 and S5 change").
+- **R6. S1's reproduction in the main clone.** No branch is checked out in the main clone from the first iteration to the
+  last; the orchestrator's other main-clone work waits; workers in their worktrees may write code meanwhile ("S1: the
+  options", "Where it runs").
+
+## S1: the options (the owner chose C at the review, R2)
 
 **What every option starts with: the bounded reproduction.**
 
@@ -184,6 +204,14 @@ approves the plan as written, or writes the change next to the number.
   on S1's branch (the integration tip, which is `main` with nothing merged yet).
 - **Where it runs.** In the main clone, by the orchestrator: it is a measurement and writes no code. A worker's worktree
   would start with a cold DerivedData (not measured), and the run takes hours (O5).
+- **The main clone holds still for the whole reproduction (R6).** From the first iteration's start to the last
+  iteration's end, nothing is checked out in the main clone: S1's branch stays checked out, no `git switch`, `checkout`,
+  `merge`, `pull` or `commit` runs there, so the code under test is the same in every iteration. The orchestrator's other
+  work in the main clone waits until the last iteration has ended: S2's gate (a gate waits for the heavy-run lock anyway),
+  every `worktree.sh take`, review, gate and local merge of another subtask, and the creation of a subtask branch. Workers
+  in their own worktrees (S2's, in wave 1) may write code and run their own tests meanwhile; their heavy runs wait for the
+  lock like any other. The orchestrator checks it before the first iteration and after the last (`git -C <main clone>
+  rev-parse HEAD` is the same, and `git status --porcelain` is empty), and writes both lines in `keep-run.log`.
 - **The bound.** 12 iterations, or 2 h 45 min of wall time, whichever comes first (D: 12 × about 12.5 min, from the step's
   697 s median and the ~110 s before the first test, L). If the failure still happened at the old rate of about 30 %, 12 runs
   with no failure would have a probability of about 1.4 % (0.70^12, D). So a clean bound means the rate is lower, but
@@ -194,7 +222,7 @@ approves the plan as written, or writes the change next to the number.
   record (`keep-run.log`, one `note` line each).
 - **Done when.** The 12 iterations contain the record's 5 consecutive runs of the iOS UI suite when 5 of them pass in a row.
 
-**Option A: the app-side fix is #479, shown with an old-code arm.**
+**Option A (considered, not chosen): the app-side fix is #479, shown with an old-code arm.**
 
 - **What the app can do.** The capture shows that the app's update landed 6 to 10 ms before the lost tap. The app cannot see
   a tap coming, so its only lever is to send fewer updates. #479 already did that: a session that shows nothing new sends no
@@ -211,7 +239,7 @@ approves the plan as written, or writes the change next to the number.
 - **The record.** It closes only if the 30-gate count (D3, O6) has reached 30 by the board commit. Otherwise it stays open,
   with the arms' result in `CI_FLAKES.md`.
 
-**Option B: a test-side mitigation (tap again while Stop is still there).**
+**Option B (considered, not chosen): a test-side mitigation (tap again while Stop is still there).**
 
 - **It is built only if the reproduction fails at least once on the integration tip.** With no failure since #479 there is
   nothing to mitigate, and B would only remove the signal the 30-gate count reads. Then S1 ends as C, and that is reported.
@@ -241,16 +269,17 @@ approves the plan as written, or writes the change next to the number.
   applies to any claim that the flake is fixed. So the board commit deletes the record only with the 30-gate count reached
   (retries count as occurrences); otherwise it stays.
 
-**Option C: not reproduced (and the record stays open).**
+**Option C (chosen by the owner, R2): not reproduced (and the record stays open).**
 
 - **What happens.** The reproduction runs on the integration tip. With no failure in the bound, S1 ends as "not reproduced".
   Its only commit is the `CI_FLAKES.md` update: the method, the 12 results, the wall time and the machine state, with the
   current 30-gate count. The record stays open, and the run goes on with S2.
 - **If the bound does reproduce the failure under C,** S1 stops for the owner with the capture and its tap-to-update
-  distance. That is new evidence, and the choice between A and B is the owner's to make again. The run goes on with S2 to
+  distance. That is new evidence, and the choice between A and B is the owner's to make again (S1's paths then change by a
+  `chore(epic)` commit to this plan, approved by the owner). The run goes on with S2 to
   S6, none of which depends on S1.
 
-**Recommendation: C.**
+**The recommendation was C, and the owner chose C (R2).**
 
 - **Why C.** There have been 0 failures in 15 gate runs with an iOS UI step and in 5 full runs on `main` since #479 (L). The
   code gives a reason (no update near the tap in this scenario any more). The 30-gate count already stands at 15 (L) and
@@ -266,28 +295,26 @@ approves the plan as written, or writes the change next to the number.
 - id: S1
   title: Reproduce the Live Activity Stop flake within the bound and apply the owner's option
   branch: bugfix/gate-speed-and-live-activity-flake-live-activity-stop
-  skills: [tm-testing, tm-ios, tm-robustness]
+  skills: [tm-testing]
   depends_on: []
   gate_with: []
   duties:
     - the reproduction stays inside its bound (12 iterations or 2 h 45 min) and keeps the capture of every failure
     - every iteration goes through scripts/heavy-run.sh; nothing it starts outlives the run (simulator log streams included)
-    - (B only) every retry is printed and summarized; nothing in the test hides a lost tap without a line in the log
+    - nothing is checked out, merged or committed in the main clone from the first iteration to the last (R6)
   allowed_paths:
     - CI_FLAKES.md
-    - iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift   # B only
-    - scripts/ios-ui-tests.sh                                             # B only; protected (/scripts/ios-ui-tests.sh)
-    - .claude/skills/tm-testing/xcuitest-rules.md                         # B only; the D6 exception line (O3)
   acceptance:
     - The reproduction ran by "S1: the options" (method, iterations, wall time, machine state written in CI_FLAKES.md and
       keep-run.log); every failure's capture is kept in the run record's directory and its tap-to-update distance is in
       CI_FLAKES.md.
     - The record's Done when - 5 consecutive local runs of the iOS UI suite - is shown, or S1 says that it is not.
-    - The chosen option's evidence, as "S1: the options" lists it; under C with no failure, S1 ends as "not reproduced" and
-      the record stays open.
+    - Option C (R2) - with no failure in the bound, S1 ends as "not reproduced" and the record stays open; with a failure,
+      S1 stops for the owner with the capture (option C, second bullet).
+    - keep-run.log has the main clone's HEAD and an empty `git status --porcelain` before the first iteration and after the
+      last, the same HEAD both times (R6).
     - No claim that the flake is fixed unless D3's 30-gate count (O6) is reached; the description states the count.
-  tier2: none for A and C (no product or test code changes). For B, the UI test itself - LiveActivityStopUITests on the
-    gate's simulator - with its retry count printed on every run.
+  tier2: none - option C changes no product or test code (CI_FLAKES.md only).
 
 - id: S2
   title: The CI-wait self-test runs without real sleeps
@@ -343,8 +370,9 @@ approves the plan as written, or writes the change next to the number.
     - the light/full output and the --ui-scope output that CI and the gate read are unchanged for every existing fixture
     - an iOS test-only diff still builds the test-only XCFramework variant the package tests link (only the production
       framework is skipped, O10)
-    - (O1, if the owner accepts it) an epic subtask is classified from the integration tip it was brought up to; every other
-      base-compared check (Kover floors, Room schema, protected paths, iOS scope) keeps the merge-base with origin/main
+    - (O1, accepted, R3) an epic subtask is classified for test-only from the integration tip it was brought up to; every
+      other base-compared check (Kover floors, Room schema, protected paths, iOS scope) keeps the merge-base with origin/main
+    - every rule line it changes is changed exactly as "Rule lines S4 and S5 change" says, and no other (R5)
   allowed_paths:
     - scripts/classify-changes.sh              # protected (/scripts/classify-changes.sh)
     - scripts/classify-changes-fixtures/**     # protected (/scripts/classify-changes-fixtures/)
@@ -352,6 +380,7 @@ approves the plan as written, or writes the change next to the number.
     - scripts/README.md
     - .claude/skills/tm-pr-workflow/gate-steps.md            # protected (/.claude/)
     - .claude/skills/epic-orchestration/subtask-merge.md     # protected (/.claude/); step 6's sentence on the base (O1)
+    - .claude/skills/tm-testing/SKILL.md       # the sentence on which UI suites the gate runs
     - CLAUDE.md                                # protected (/CLAUDE.md); the hard-rule line on what the gate runs
   acceptance:
     - A new classifier mode (for example `--test-scope`, read by the gate like `--ui-scope`) prints, per diff, either
@@ -366,7 +395,15 @@ approves the plan as written, or writes the change next to the number.
     - The saving on one real test-only change, measured: a scratch branch with an added assertion in an existing test of
       iosApp/Packages/Route/Tests, gated once on the integration tip before S4 (full) and once after (test-only), with the
       step lines and the totals (M) and the machine state; the scratch branch is deleted afterwards and never merged.
-    - The docs sweep: gate-steps.md, CLAUDE.md's hard-rule line and scripts/README.md say what the new class runs and skips.
+    - The epic-subtask detection of O1 (R3) - HEAD's branch is `<type>/<slug>-<subtask>`, exactly one local
+      `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD; only the test-only class is computed from that
+      tip; a narrowed subtask pass is recorded in `.gate-passed-heads` but writes no push marker - with a gate self-test case
+      for each condition that fails (no match, two matches, tip not an ancestor: the main-based classification) and for the
+      missing push marker.
+    - The docs sweep - gate-steps.md, CLAUDE.md's hard-rule line, tm-testing's sentence on the UI suites, subtask-merge.md
+      step 6 and scripts/README.md say what the new class runs and skips - with the exact wording of "Rule lines S4 and S5
+      change", S4 part; `scripts/check-skill-rule-changes.sh feature/epic/gate-speed-and-live-activity-flake HEAD` prints
+      `none` on S4's diff.
   tier2: none - the gate's own behavior; nothing user-visible changes.
 
 - id: S5
@@ -376,7 +413,8 @@ approves the plan as written, or writes the change next to the number.
   depends_on: [S4]
   gate_with: []
   duties:
-    - the selection applies only to an epic subtask's gate (detected as O1 says); an ordinary branch and the integration
+    - every rule line it changes is changed exactly as "Rule lines S4 and S5 change" says, and no other (R5)
+    - the selection applies only to an epic subtask's gate (detected as O1 says, R3); an ordinary branch and the integration
       branch always get the full suite
     - a selected (narrowed) subtask pass is recorded for scripts/epic/merge-subtask.sh but does not write the push marker
       `.git/.pre-push-check-passed`, so no push can rest on it
@@ -389,7 +427,7 @@ approves the plan as written, or writes the change next to the number.
     - scripts/README.md
     - .claude/skills/tm-pr-workflow/gate-steps.md            # protected (/.claude/)
     - .claude/skills/epic-orchestration/subtask-merge.md     # protected (/.claude/); how the flow passes the selection
-    - .claude/skills/tm-testing/xcuitest-rules.md
+    - .claude/skills/tm-testing/SKILL.md       # the sentence on which UI suites the gate runs
     - CLAUDE.md                                # protected (/CLAUDE.md); "the full UI tests of the platform ..." line
   acceptance:
     - The map of D7, from changed paths to UI-test classes - iosApp/Packages/Route/** -> the 5 classes in
@@ -400,8 +438,11 @@ approves the plan as written, or writes the change next to the number.
     - Fixtures for each mapped path, the unmapped path, a mixed diff (mapped plus unmapped: full), two mapped packages (O12)
       and the fail-safe cases; the gate's self-test has a case for a subtask with a selection, an ordinary branch with the
       same diff (full), and the narrowed pass that writes no push marker.
-    - How the subtask-merge flow passes the selection is written in subtask-merge.md, step 6 (no argument to the gate if O1's
-      detection is accepted; the gate prints the selection and why).
+    - How the subtask-merge flow passes the selection is written in subtask-merge.md, step 6 - no argument to the gate (O1's
+      detection, accepted, R3); the gate prints the selection and the paths behind it.
+    - The docs sweep - CLAUDE.md's hard-rule line, gate-steps.md, tm-testing's sentence on the UI suites and subtask-merge.md
+      step 6 - with the exact wording of "Rule lines S4 and S5 change", S5 part; `scripts/check-skill-rule-changes.sh
+      feature/epic/gate-speed-and-live-activity-flake HEAD` prints `none` on S5's diff.
     - The saving on one real Route-only change of subtask size, measured: a scratch subtask branch of this epic with a small
       change in iosApp/Packages/Route/Sources, gated once before S5 (full suite) and once after (selection), with the iOS UI
       step's time and the gate's total (M) and the machine state; the scratch branch is deleted and never merged.
@@ -436,29 +477,143 @@ approves the plan as written, or writes the change next to the number.
   tier2: none - the gate's own behavior; nothing user-visible changes.
 ```
 
+## Rule lines S4 and S5 change (part of S4's and S5's acceptance, R5)
+
+The rule-line check (`subtask-merge.md`, step 4: `scripts/check-skill-rule-changes.sh feature/epic/<slug> HEAD`) lists every
+removed or rewritten line of a skill file or a `CLAUDE.md` that holds a rule word (must, never, always, do not, don't,
+required, forbidden, only, at most, at least) unless each of its rule sentences reappears unchanged. It treats the `only` of
+`test-only` as a rule word.
+
+**How the wording was fixed.** The edits below were drafted in a scratch worktree on this plan's commit, S4's edit first and
+S5's on top, and the check was run on each:
+
+- S4's draft (`HEAD~1..HEAD`): `none`.
+- S5's draft on top of S4's: `none`.
+- Both together against the base: `none`.
+
+An earlier S5 draft that rewrote S4's sentence in `subtask-merge.md` was listed, because that sentence holds `test-only`. So
+S5 appends its own sentence instead.
+
+**The rule these lines carry.** `CLAUDE.md`'s hard rule is the sentence "Before any push, `scripts/pre-push-check.sh` must
+pass locally. Unless ... it runs ...". Its rule word ("must") is on a line that neither subtask changes, and the rule it
+states stays exactly as it is: the gate must pass before any push. What S4 and S5 change is the description of what the gate
+runs, on lines that hold no rule word.
+
+**Using the wording.** Each subtask uses the wording below. If its code names an option differently (`--test-scope`,
+`--ui-select` are this plan's names), it may change that name only, and the check must still print `none` on its diff. A
+line the check lists is a line this section does not name, which is a stop of the subtask (`subtask-merge.md`, step 4).
+
+### S4 part
+
+- **`CLAUDE.md`**, the hard-rule bullet, the line after "decides `light` (no changed file can affect the Android or iOS build
+  or". The old line holds no rule word:
+
+  ```diff
+  -  tests: docs, skills, tooling scripts that no build step runs), it runs Gradle
+  +  tests: docs, skills, tooling scripts that no build step runs) or `test-only` (every changed file is a test
+  +  source: that package's or module's tests run, with SwiftLint, detekt, `koverVerify` and, for Kotlin tests,
+  +  `lint`; `scripts/classify-changes.sh --test-scope` names the tests and the exceptions), it runs Gradle
+  ```
+
+- **`.claude/skills/tm-pr-workflow/gate-steps.md`**, first bullet. The old heading line holds no rule word, and the added lines
+  follow "A skipped step is not a pass: ... why the rest did not." with no line removed:
+
+  ```diff
+  -- **`light` or full.** `scripts/classify-changes.sh` decides. `light` means no changed file can
+  +- **`light`, `test-only` or full.** `scripts/classify-changes.sh` decides. `light` means no changed file can
+  ```
+
+  ```diff
+     diff. A skipped step is not a pass: the PR's Tier 1 says which steps ran and why the rest did not.
+  +  `test-only` (`scripts/classify-changes.sh --test-scope`: every changed file is a test source) runs the tests
+  +  of that package or module, with SwiftLint, detekt, `koverVerify` and, for Kotlin tests, Android lint, and
+  +  skips the production framework, the iOS build, `assembleDebug` and the UI suites. Its exceptions
+  +  (`iosApp/Packages/TestSupport/**`, `shared-uitest/**`, `androidTest/**`, `androidApp/core-testing`) and the
+  +  full gate for any other path or a mixed diff are in the classifier's header. An epic subtask is classified
+  +  for `test-only` from the integration tip it was brought up to (`subtask-merge.md`, step 6), and its narrowed
+  +  pass writes no push marker.
+  ```
+
+- **`.claude/skills/tm-testing/SKILL.md`**, the sentence "The UI tests of both platforms run in the local gate on this
+  machine, ...". The old line holds no rule word:
+
+  ```diff
+  -this machine, the full suite of each platform a branch touches (`scripts/classify-changes.sh --ui-scope`:
+  +this machine (none for a `test-only` diff, `scripts/classify-changes.sh --test-scope`), the full suite of each
+  +platform a branch touches (`scripts/classify-changes.sh --ui-scope`:
+  ```
+
+- **`.claude/skills/epic-orchestration/subtask-merge.md`**, step 6. The line holds a rule word ("never from the exit code
+  ..."). It changes only by one sentence appended after "since it builds iOS against the integrated shared layer.", so every
+  old sentence reappears unchanged. The appended sentence:
+
+  ```text
+  The `test-only` class (`scripts/classify-changes.sh --test-scope`) is the one decision taken from the integration tip the subtask was brought up to (step 2), not from `main`: the gate finds that tip itself, from the subtask's branch name and the local `feature/epic/<slug>`, and a narrowed pass is recorded for step 7 but writes no push marker.
+  ```
+
+### S5 part (on top of S4's)
+
+- **`CLAUDE.md`**, the hard-rule bullet, the line that starts "pinned simulator)." The old line holds no rule word:
+
+  ```diff
+  -  pinned simulator). CI's Android and iOS build and test jobs run on `main`, after the merge
+  +  pinned simulator; on an epic subtask, the iOS classes its changed feature maps to, `--ui-select`). CI's Android and iOS build and test jobs run on `main`, after the merge
+  ```
+
+- **`.claude/skills/tm-pr-workflow/gate-steps.md`**: one new bullet before "- **`--static`.**". No line is removed:
+
+  ```diff
+  +- **iOS UI selection on an epic subtask.** On an epic subtask's gate (found as for `test-only`),
+  +  `scripts/classify-changes.sh --ui-select` maps the changed paths to iOS UI-test classes: `iosApp/Packages/Route/**`
+  +  the classes in `Route/`, `iosApp/Packages/Tracking/**` those in `Tracking/`, `iosApp/Packages/History/**` the two
+  +  `Details*` classes, and `AccessibilityAuditUITests` and `LaunchUITests` in every selection. Any other path, and a
+  +  diff that mixes a mapped and an unmapped path, runs the full suite; the Android suite is not narrowed. An ordinary
+  +  branch and the integration branch run the full suite, and a narrowed pass writes no push marker.
+  ```
+
+- **`.claude/skills/tm-testing/SKILL.md`**, the line S4 wrote. It holds no rule word:
+
+  ```diff
+  -platform a branch touches (`scripts/classify-changes.sh --ui-scope`:
+  +platform a branch touches, on an epic subtask only the iOS classes its feature maps to (`--ui-select`)
+  +(`scripts/classify-changes.sh --ui-scope`:
+  ```
+
+- **`.claude/skills/epic-orchestration/subtask-merge.md`**, step 6, the same line as S4's. It holds rule words ("never",
+  and `test-only`). It changes only by one sentence appended after S4's "... but writes no push marker.", so every old
+  sentence reappears unchanged. The appended sentence:
+
+  ```text
+  The iOS UI selection (`scripts/classify-changes.sh --ui-select`) is taken from the same tip, in the same way; the orchestrator passes nothing to the gate, which prints the selection and the paths behind it.
+  ```
+
+`tm-testing`'s `xcuitest-rules.md` is no longer in S5's paths: none of its lines describes which classes the gate runs. The
+`tm-testing` sentence above is the one that does.
+
 ## Waves
 
 The wave rule of `spawning-subtasks.md` (ready, pairwise disjoint, at most 2 workers writing at a time, the plan's order of ids)
 gives this schedule. The plan also reads disjointness as against the subtasks still in flight, not only within the ready set (O8).
 
-- **Wave 1: S1 ∥ S2.** Disjoint: `CI_FLAKES.md`, and under B the test file, `ios-ui-tests.sh` and `xcuitest-rules.md`, against
-  `wait-for-checks*`. S1's reproduction holds the heavy-run lock for up to 2 h 45 min, so S2's gate waits for it. That wait is
-  not a failure.
+- **Wave 1: S1 ∥ S2.** Disjoint: `CI_FLAKES.md` against `wait-for-checks*`. S1's reproduction holds the heavy-run lock and
+  the main clone for up to 2 h 45 min (R6): S2's worker writes and tests in its worktree meanwhile, and S2's take, review,
+  gate and merge wait until the last iteration has ended. That wait is not a failure.
 - **Wave 2: S3 ∥ S4.** Disjoint: `ios-ui-tests.sh` against the classifier, the gate, `scripts/README.md`, two skill files and
-  `CLAUDE.md`. Under B, S3 starts only after S1 is merged, because both write `ios-ui-tests.sh`.
+  `CLAUDE.md`.
 - **Wave 3: S5.** It needs S4 (`depends_on`). It also writes `ios-ui-tests.sh`, so it waits for S3 too.
 - **Wave 4: S6.** It shares `pre-push-check.sh` and the classifier with S4 and S5, so it runs after them.
 
 No subtask touches the shared layer or the app, but a subtask's gate classifies its diff against `main` (O1). Its expected scope:
 
-- **S1 under A or C:** light (`CI_FLAKES.md`).
-- **S2:** light (a tooling script), unless S1 under B is merged before it.
+- **S1 (option C):** light (`CI_FLAKES.md`).
+- **S2:** light (a tooling script).
 - **S3:** full, with the iOS UI suite (`ios-ui-tests.sh` is a gate-only heavy script with UI scope `ios`).
 - **Every subtask merged after S3, and S4, S5 and S6 in any case:** full (the classifier and the gate are heavy scripts), with
   the iOS UI suite from S3 on.
 
 Those are about 20 min each (1207 s both-scope, 1050 s iOS-scope medians, L). This is what S4 and S5 cannot change for the
-epic's own subtasks, because their diffs are scripts, not tests or one feature.
+epic's own subtasks, because their diffs are scripts, not tests or one feature (O1's detection, R3, does not change that: a
+script diff is neither test-only nor mapped).
 
 ## Protected paths the subtasks touch
 
@@ -467,7 +622,7 @@ fixtures directory of one script. No `allowed_paths` entry opens a whole protect
 
 | Path | Protected by (CODEOWNERS) | Subtasks |
 |---|---|---|
-| `scripts/ios-ui-tests.sh` | `/scripts/ios-ui-tests.sh` | S1 (B only), S3, S5 |
+| `scripts/ios-ui-tests.sh` | `/scripts/ios-ui-tests.sh` | S3, S5 |
 | `scripts/wait-for-checks.sh`, `scripts/wait-for-checks-fixtures/**` | the file, `/scripts/wait-for-checks-fixtures/` | S2 |
 | `scripts/classify-changes.sh`, `scripts/classify-changes-fixtures/**` | the file, `/scripts/classify-changes-fixtures/` | S4, S5, S6 |
 | `scripts/pre-push-check.sh` | `/scripts/pre-push-check.sh` | S4, S5, S6 |
@@ -477,8 +632,9 @@ fixtures directory of one script. No `allowed_paths` entry opens a whole protect
 | `CLAUDE.md` | `/CLAUDE.md` | S4, S5 |
 | `docs/epics/gate-speed-and-live-activity-flake.md` | `/docs/epics/` | the plan PR; the board commit (Status) |
 
-Not protected: `CI_FLAKES.md`, `BOARD.md`, `scripts/README.md`, `LiveActivityStopUITests.swift`, and `tm-testing`'s
-`xcuitest-rules.md` (the reference skills have ownerless CODEOWNERS lines; the rule-change signal still escalates a changed rule line).
+Not protected: `CI_FLAKES.md` (S1), `BOARD.md` (the board commit), `scripts/README.md` (S4, S5), and `tm-testing`'s
+`SKILL.md` (S4, S5; the reference skills have ownerless CODEOWNERS lines, and the rule-line check still applies to them: "Rule
+lines S4 and S5 change").
 The epic PR touches protected paths, so the owner merges it (D13, merge condition 6).
 
 ## Responsibilities moved
@@ -516,8 +672,7 @@ Searched by what they assert: the fixture directories of `classify-changes.sh` (
 - **`scripts/ios-ui-tests.sh --self-test`**. Kept. Its checks match substrings, so a time prefix on a line keeps them (S3).
   S5 adds a case for several classes.
 - **`scripts/checks/self-tests.sh --self-test`**. Kept (S6).
-- **`LiveActivityStopUITests`** (both tests). Kept under A and C. Changed under B as "S1: the options" says: the single tap
-  becomes a tap and at most one logged retry.
+- **`LiveActivityStopUITests`** (both tests). Kept: option C (R2) changes no test.
 
 ## Re-plan triggers
 
@@ -529,13 +684,14 @@ Searched by what they assert: the fixture directories of `classify-changes.sh` (
   the test plan in `iosApp/TrailMetrics.xcodeproj`): stop and ask.
 - **S6 finds the cause outside its `allowed_paths`** (another self-test shares the state): stop. The owner adds that path,
   or S6 ends without a gate change.
-- **The owner does not accept O1:** no re-plan. S4 and S5 apply to a subtask only when its diff against `main` qualifies, and
-  their acceptance fixtures and measurements are made on that basis.
+- ~~The owner does not accept O1~~: not applicable, the owner accepted O1 (R3).
+- **A rule line that the check lists and "Rule lines S4 and S5 change" does not name** (S4 or S5): a stop of that subtask
+  (`subtask-merge.md`, step 4); the owner decides the wording.
 
 ## Epic-level Tier 2 (on the integrated branch before merge to main)
 
-- Nothing user-visible changes under options A and C: the epic changes the gate, its scripts, their docs and `CI_FLAKES.md`.
-  Under option B it also changes one UI test, which the full gate before the epic PR runs.
+- Nothing user-visible changes: the epic changes the gate, its scripts, their docs and `CI_FLAKES.md` (option C, R2, changes
+  no product or test code).
 - The automated proof is the fixtures and self-tests listed in each subtask, the measured before and after times, and the full
   gate of the whole branch (D10: always full before an epic PR, both UI suites).
 - No human check. Each speed subtask's measurements are in its description and in the epic PR's "What changed", marked M or not
@@ -545,9 +701,9 @@ Searched by what they assert: the fixture directories of `classify-changes.sh` (
 
 The last commit of the integration branch (`tm-pr-workflow`, "Board", rule 5):
 
-- **The record `flake-ios-ui-live-activity-background-stop-not-ended`** is deleted only if S1 met its Done when, the chosen
-  option's evidence is in, and D3's count of 30 gate runs without the failure is reached (O6). Otherwise the record stays,
-  with nothing changed in it, and `CI_FLAKES.md` holds S1's result.
+- **The record `flake-ios-ui-live-activity-background-stop-not-ended`** stays open: the owner chose option C, "not
+  reproduced; the record stays open" (R2). The board commit leaves it unchanged, and `CI_FLAKES.md` holds S1's result with
+  the 30-gate count at the end of the run (O6). Closing it is a later decision on that count (D3), not this epic's.
 - **This plan's `Status`** is set to `done`.
 - **Follow-ups** found by the subtasks are queue entries after the epic (an agent-doable one, or an owner one with its
   question), never records (`tm-pr-workflow`, "Board", rule 1).
@@ -566,46 +722,49 @@ The last commit of the integration branch (`tm-pr-workflow`, "Board", rule 5):
     tip. Every other base-compared check keeps the merge-base with `origin/main`.
   - **The guard.** A narrowed pass of a detected subtask writes no push marker, so a branch mistaken for a subtask still
     needs a full gate before it can be pushed.
-  - **What the owner decides.** Accept this, or keep the base as it is (then see "Re-plan triggers", last line).
-- **O2. Multiple test-only modules, and KMP test sources.**
+  - **Decided: accepted as proposed (R3).** S4 makes it and S5 uses it.
+- **O2. Multiple test-only modules, and KMP test sources.** Accepted as read (R4).
   - **Two test-only modules** (for example `domain/src/commonTest` and `data/src/commonTest`). The plan reads "the tests of
     that package or module" as the tests of each, a union, not the full gate.
   - **KMP test sources** (`commonTest`, `iosTest`, `androidHostTest`). They run Android lint too: the conservative reading of
     "android lint for Android test-only changes" (lint costs at most 4 s, L).
-- **O3. Option B and the XCUITest flake rule.** `xcuitest-rules.md`, D6, says "No retries ... red is red", and
+- **O3. Option B and the XCUITest flake rule.** No longer applies: the owner chose C (R2). `xcuitest-rules.md`, D6, says "No retries ... red is red", and
   `docs/epics/ios-ui-tests.md`, D6, explains why (retries "would hide real races"). D6 there is about re-running a test; a
   second tap inside a test is not that, but it has the same effect for this one behavior. If the owner chooses B, S1 writes
   the exception next to D6 for this test only, and the reviewer's rule-change signal will escalate it: that is expected.
-- **O4. A product question that S1 does not answer.**
+- **O4. A product question that S1 does not answer.** Not in this epic: the owner decides after the epic (R4). The run
+  queues nothing for it.
   - **What is not known.** A moving session updates the Activity whenever the shown distance or speed changes. Whether a
     real device loses a tap on Stop during such a redraw is not known. The simulator capture is the only evidence, and no
     test makes updates near a tap since #479.
   - **What the plan does.** It does not add such a test, because that would be a new scenario outside this epic.
-  - **The proposal.** If the owner wants it answered, it becomes an owner entry of the queue after the epic (its question:
-    whether to build a UI-test scenario with fixes that change the shown distance every second, and repeat the Stop tap
-    there).
+  - **What was proposed.** A UI-test scenario with fixes that change the shown distance every second, and the Stop tap
+    repeated there. The owner takes this up after the epic, if at all.
 - **O5. Who runs S1's reproduction.**
   - **The orchestrator runs it,** in the main clone on S1's branch, through `scripts/heavy-run.sh`. It is a measurement, and
     the orchestrator writes no code.
-  - **The worker is started only for option B's code.** Under A and C, S1's only commit is the `CI_FLAKES.md` update, written
-    by the orchestrator within S1's `allowed_paths`, and reviewed and gated like any subtask.
+  - **No worker is started for S1** (option C, R2). Its only commit is the `CI_FLAKES.md` update, written by the
+    orchestrator within S1's `allowed_paths` after the last iteration, and reviewed and gated like any subtask. The main
+    clone holds still for the whole reproduction ("S1: the options", R6).
   - **Why.** A worker's worktree starts with a cold DerivedData (about 40 GB of DerivedData folders exist per checkout path,
     report §2; the cold build is not measured), and a 3 h run is longer than a worker usually runs.
-- **O6. How the 30-gate count is read.**
+- **O6. How the 30-gate count is read.** Accepted as read (R4).
   - **What is counted.** Gate runs that ran the iOS UI step. A light gate does not run the suite, so it cannot show the
     failure; counting it would make the rule weaker.
   - **Where it starts.** From #479's merge, at 15 now (L).
-  - **What restarts it.** Any occurrence: a failure, or under B a logged retry.
-  - **Under this reading** the epic's own gates add to the count only when they run the iOS UI step (S1's gate under B, S3's,
-    S5's, the whole-branch gate). The reproduction's runs are not gate runs and do not count (D3: "no extra gate runs for
+  - **What restarts it.** Any occurrence: a failure of this test.
+  - **Under this reading** the epic's own gates add to the count only when they run the iOS UI step (S3's, S4's, S5's,
+    S6's and the whole-branch gate: "Waves", the expected scope of each). The reproduction's runs are not gate runs and do not count (D3: "no extra gate runs for
     it").
-- **O7. "Nothing else running" for the measurements (D11).**
+- **O7. "Nothing else running" for the measurements (D11).** The reading stands (R4).
   - **What the report found running at start (2026-12-05 17:47),** none of it started by the agent: the owner's Pixel_10
     emulator (emulator-5554), the booted iPhone 17 simulator, and a Gradle and a Kotlin daemon.
   - **The plan's reading.** No other gate, heavy run or worker test run while a measurement runs. The agent stops nothing it
     did not start. Each measurement lists the machine state (load averages, swap, what is running).
-  - **If the owner wants the emulator and the simulator shut down** for the measurements, the owner says so at the review.
-- **O8. Disjointness against subtasks in flight.** `spawning-subtasks.md` checks disjointness within a wave's ready set.
+  - **Decided (R4):** the owner shuts down the Pixel_10 emulator and the iPhone 17 simulator himself before the run starts.
+    The agent still stops nothing it did not start, and each measurement still lists the machine state; one that finds
+    either of them running says so in its machine-state line.
+- **O8. Disjointness against subtasks in flight.** Accepted as read (R4). `spawning-subtasks.md` checks disjointness within a wave's ready set.
   This plan applies it against the subtasks in flight as well, so S3 and S5, S4 and S6, and S5 and S6 are never in flight
   together. That is the conservative reading, and it needs no extra `depends_on` (D1 limits `depends_on` to real needs).
 - **O9. "Its PR description" for S3** (D5). A subtask has no PR. The attribution goes in S3's draft description
@@ -614,7 +773,6 @@ The last commit of the integration branch (`tm-pr-workflow`, "Board", rule 5):
   test-only XCFramework variant (the gate's step "KMP XCFramework (test-only variant)"). S4 skips only the production
   framework build, as D6 says.
 - **O11. iOS UI-test sources (`iosApp/TrailMetricsUITests/**`) are in no rule of D6 and have no map entry in D7.** A diff
-  that touches only them runs the full gate (S4) and the full suite (S5), as decided. Such diffs happen (#492 was one). If the
-  owner wants them treated like `androidTest/**` (the UI suite only), that is a change of D6.
+  that touches only them runs the full gate (S4) and the full suite (S5). Decided: it stays so (R4).
 - **O12. Two mapped packages in one subtask** (for example Route and Tracking). The plan selects the union of their classes.
   A mapped package together with an unmapped path is a mixed diff: the full suite.
