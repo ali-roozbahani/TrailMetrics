@@ -2,7 +2,7 @@
 
 Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from "`light` or full" to "Reviewer verdict"). The rules are unchanged; `SKILL.md` keeps their headline.
 
-- **`light` or full.** `scripts/classify-changes.sh` decides. `light` means no changed file can
+- **`light`, `test-only` or full.** `scripts/classify-changes.sh` decides. `light` means no changed file can
   affect the Android or iOS build or their tests: docs, skills and agent files, CODEOWNERS, the
   reviewer's workflow and the tooling scripts under `scripts/`, except the scripts on its
   `HEAVY_SCRIPTS` list (the ones a CI build or test step starts, the classifier, CI's helpers and the
@@ -15,6 +15,13 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   no build, among them the Kover floors and Room schema checks, still run. A full run adds the
   iOS steps when the committed diff touches iOS or shared code, or when the gate cannot read the
   diff. A skipped step is not a pass: the PR's Tier 1 says which steps ran and why the rest did not.
+  `test-only` (`scripts/classify-changes.sh --test-scope`: every changed file is a test source) runs the tests
+  of that package or module, with SwiftLint, detekt, `koverVerify` and, for Kotlin tests, Android lint, and
+  skips the production framework, the iOS build, `assembleDebug` and the UI suites. Its exceptions
+  (`iosApp/Packages/TestSupport/**`, `shared-uitest/**`, `androidTest/**`, `androidApp/core-testing`) and the
+  full gate for any other path or a mixed diff are in the classifier's header. An epic subtask is classified
+  for `test-only` from the integration tip it was brought up to (`subtask-merge.md`, step 6), and its narrowed
+  pass writes no push marker.
 - **Self-test of a new script.** Its `--self-test` goes on one of the two lists the gate and CI read
   (`scripts/checks/self-tests.sh` reads both): group `tooling` (CI's `tooling` job) on
   `scripts/checks/self-tests-tooling.list`, which `scripts/classify-changes.sh` treats as light, so
