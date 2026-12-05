@@ -18,4 +18,15 @@
     <string name="metric_placeholder_speed_kilometers_per_hour">-- km/h</string>
     <string name="metric_placeholder_speed_miles_per_hour">-- mph</string>
     <string name="metric_placeholder_calories">-- kcal</string>
+    <!-- A metric value with its unit symbol, by MetricTexts; %1$s is the number, already formatted for the locale. -->
+    <string name="metric_value_meters">%1$s m</string>
+    <string name="metric_value_kilometers">%1$s km</string>
+    <string name="metric_value_miles">%1$s mi</string>
+    <string name="metric_value_kilometers_per_hour">%1$s km/h</string>
+    <string name="metric_value_miles_per_hour">%1$s mph</string>
+    <string name="metric_value_kilocalories">%1$s kcal</string>
+    <!-- An elapsed time, by MetricTexts; each argument is a whole number in the locale's digits (hours unpadded,
+         minutes and seconds two digits). -->
+    <string name="metric_elapsed_minutes_seconds">%1$s:%2$s</string>
+    <string name="metric_elapsed_hours_minutes_seconds">%1$s:%2$s:%3$s</string>
 </resources>
