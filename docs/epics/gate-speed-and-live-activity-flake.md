@@ -97,7 +97,7 @@ kept as `~/agent-workspace/keep-la-flake-20261204-simulator.log` (local times, r
 - The iOS UI suite is 28 tests in 21 classes, run one after another: 578 s of test time (L, one run). `LiveActivityStopUITests`
   takes about 72 s: the background case 22.8 s on average (38 passing runs, L), the terminated case 48.9 s (48 runs, L).
 - **A subtask's gate compares against `main`, not against the integration branch.** `pre-push-check.sh` takes
-  `git merge-base HEAD origin/main` as its base (line 830), so a subtask's diff holds every subtask merged before it
+  `git merge-base HEAD origin/main` as its base (the `BASE_REF` computation, next to the iOS scope), so a subtask's diff holds every subtask merged before it
   (`subtask-merge.md`, step 6, says so for the iOS steps). This matters for S4 and S5: see O1.
 
 ## Decisions
@@ -555,7 +555,7 @@ The last commit of the integration branch (`tm-pr-workflow`, "Board", rule 5):
 ## Open points
 
 - **O1. A subtask is classified against `main`, so D6 and D7 would rarely apply to a subtask.**
-  - **What the code does.** `pre-push-check.sh` takes `git merge-base HEAD origin/main` as its base (line 830). After any
+  - **What the code does.** `pre-push-check.sh` takes `git merge-base HEAD origin/main` as its base (the `BASE_REF` computation, next to the iOS scope). After any
     earlier subtask that changed a non-test file, a subtask's diff is mixed, so S4's test-only class never applies. After
     any shared-layer subtask, every later subtask gets the full UI suite, so S5's selection never applies.
   - **The smallest change proposed (S4 makes it, S5 uses it).** The gate detects an epic subtask by itself, with no new
