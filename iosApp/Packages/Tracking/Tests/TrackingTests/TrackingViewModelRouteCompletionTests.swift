@@ -106,11 +106,17 @@ final class TrackingViewModelRouteCompletionTests: TrackingTestCase {
         let subject = makeSubject(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate])
         let viewModel = subject.viewModel
         viewModel.onStartClicked()
-        await waitUntil { viewModel.trackingState is TrackingStateFinished }
+        // trackingState and routeProgress are mirrored from two flows of the manager, so the state can arrive first:
+        // each wait names what the assertion after it reads (main's run 47532414319 failed on the state alone).
+        await waitUntil { viewModel.trackingState is TrackingStateFinished && viewModel.routeProgress != nil }
         XCTAssertNotNil(viewModel.routeProgress, "A finished session that is not cleared keeps its progress")
 
         viewModel.onDiscardClicked()
-        await waitUntil { subject.trackingSessionManager.currentState.value is TrackingStateIdle }
+        // The manager sets the state to Idle before it clears the progress (`clearSession`).
+        await waitUntil {
+            subject.trackingSessionManager.currentState.value is TrackingStateIdle
+                && subject.trackingSessionManager.routeProgress.value == nil
+        }
 
         XCTAssertNil(subject.trackingSessionManager.routeProgress.value, "No session, no progress")
         // The next Tracking screen is a new view model on the same manager: it starts with no traveled segment.
