@@ -19,7 +19,7 @@
 - **Approved by:** Ali Roozbahani on 2026-12-04: D1 to D9 as written, with one change asked in the review of #489 and made in this
   plan: the Live Activity's `showsHours` is measured first and stays false if it shows an hour digit below an hour (D6, S2). The owner
   still merges the PR that adds this plan (`/docs/epics/` is a protected path).
-- **Status:** approved, not started.
+- **Status:** done.
 - **Source:** BOARD.md records `units-setting` (Order 75), `shared-metrics-formatter-user-visible-strings` (Order 226) and
   `ios-hardcoded-number-formatting` (Order 227), and the owner's decisions of 2026-12-04 that answer their open questions
   (D1 and D2 below).
@@ -69,11 +69,11 @@ correct), so no pair has an interim state that only works together (`gate_with` 
 D1 and D2 are the owner's (2026-12-04) and are not open. D3 to D9 are the design that follows from them, each with the agent's
 recommendation; the owner approves the plan with them as written or writes the change next to the number.
 
-- **D1. Units follow the locale (owner).** Metric or imperial as the platform's locale says. No in-app unit setting for now: it needs
+- **D1. Units follow the locale (owner; Android detail changed 2026-12-05, see "Owner decisions at S1's stop").** Metric or imperial as the platform's locale says. No in-app unit setting for now: it needs
   storage and UI that the locale already covers; an override can be added later. On Android the system is
   `android.icu.util.LocaleData.getMeasurementSystem(ULocale)`, on iOS `Locale.measurementSystem` (which follows the "Measurement
   System" choice in the iOS Region settings).
-- **D2. Formatting is per platform and locale, not in the domain (owner).** `domain` hands over numbers; Android formats them with
+- **D2. Formatting is per platform and locale, not in the domain (owner; Android detail changed 2026-12-05, see "Owner decisions at S1's stop").** `domain` hands over numbers; Android formats them with
   `android.icu` (`MeasureFormat`, `MeasureUnit`, `NumberFormat`, all API 24, below `minSdk` 26) and iOS with the Foundation format styles
   (`Measurement.FormatStyle`, `Duration.TimeFormatStyle`), as `tm-ios`, "Numbers, units and durations", already asks.
 - **D3. Which systems are imperial.** The US system and the UK system both show miles and miles per hour (UK roads and running use
@@ -89,7 +89,7 @@ recommendation; the owner approves the plan with them as written or writes the c
 - **D5. Placeholders.** An unknown speed or calories value shows "--" followed by the unit symbol of the locale's system ("-- km/h",
   "-- mph", "-- kcal"), as one string resource per unit on each platform (Android `core-ui` `strings.xml`, iOS DesignSystem's String
   Catalog), so a translator can change them. *Recommended:* as written (no visible change for a metric user). Alternative: a bare "--".
-- **D6. Durations.** "MM:SS" below an hour, as today; "H:MM:SS" from an hour on ("1:40:05" instead of "100:05"), in the locale's
+- **D6. Durations (Android detail changed 2026-12-05, see "Owner decisions at S1's stop").** "MM:SS" below an hour, as today; "H:MM:SS" from an hour on ("1:40:05" instead of "100:05"), in the locale's
   digits, from the platform's elapsed-time formatting (Android: a non-deprecated platform API such as `DateUtils.formatElapsedTime` or
   `MeasureFormat` with `FormatWidth.NUMERIC`, chosen by S1 and pinned by its tests; iOS: `Duration` with `.time(pattern:)`). The Android
   chronometer already shows hours this way. The Live Activity's timer gets `showsHours: true` so it shows hours the same way, **on one
@@ -126,6 +126,25 @@ recommendation; the owner approves the plan with them as written or writes the c
   texts (`TrackingLiveActivityController`). Each platform gets tests in en-US (miles), en-GB (miles), de-DE (comma decimal, kilometres)
   and one screen-level test that shows the locale reaches the screen. *Recommended:* as written (`en_IE` is provisional: S1 and S2
   confirm that both platforms report it as metric, and pick another English metric locale if one does not).
+
+## Owner decisions at S1's stop (2026-12-05)
+
+S1 stopped on the D6 re-plan trigger (on API 26 to 29 no non-deprecated Android API gives "MM:SS" with padded minutes in the passed
+locale's digits) and on a flaw of D1/D2 (`LocaleData.getMeasurementSystem` and `LocaleData.MeasurementSystem` are API 28, `minSdk` 26; and
+ICU before API 29 writes "kph" for km/h). The owner decided, in his words, and these replace the Android parts of D1, D2 and D6 where they
+differ:
+
+1. Durations: build "MM:SS" below an hour and "H:MM:SS" from an hour on from the integer hours, minutes and seconds, each formatted with ICU
+   NumberFormat of the passed locale (minutes and seconds with two minimum integer digits, hours unpadded), joined with ":". One code path on
+   every API level; no DateUtils, no MeasureFormat for durations.
+2. Unit system: on API 28 and above LocaleData.getMeasurementSystem; on API 26 and 27 a fixed list from CLDR's measurementData (US system for
+   US, LR, MM; UK system for GB; every other region metric). minSdk stays 26. Test the list for both API ranges.
+3. Unit symbols (km, m, mi, km/h, mph, kcal) come from core-ui string resources, not from MeasureFormat (older ICU writes "kph"); the number
+   itself is formatted with ICU NumberFormat for the locale. Today's metric texts ("1.23 km", "850 m") stay unchanged for en-IE.
+
+For S2 (merged), the owner decided: the showsHours measurement of S2 is dropped (no tool can tap the simulator); showsHours stays false and
+the acceptance item is waived by the owner. S2's protected-file changes are accepted (the plan names them). The 12.34 km tie rounding on the
+widget is accepted (D4).
 
 ## Subtasks
 

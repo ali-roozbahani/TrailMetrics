@@ -22,7 +22,10 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         TrackingLiveActivityController(
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
-            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now }
+            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
+            // Metric texts whatever the simulator's locale (D9): in en_US 1 m and 2 m both show "0.00 mi", so an update
+            // that changes the distance by a metre would not be sent and the throttle cases would not see it.
+            locale: Locale(identifier: "en_IE")
         )
     }
 

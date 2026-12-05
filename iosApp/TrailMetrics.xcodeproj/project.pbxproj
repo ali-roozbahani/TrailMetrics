@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		25AAE1AE883F2911382651F9 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = EF712D4D45EE7BD29310DF7B /* DesignSystem */; };
+		D7698EDD190509DEFF3AEB64 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 1C67B378823B14D4EBD24BFC /* DesignSystem */; };
 		551756AB30518133008ECF92 /* SharedKit in Frameworks */ = {isa = PBXBuildFile; productRef = 551756AA30518133008ECF92 /* SharedKit */; };
 		551756AE3051853C008ECF92 /* History in Frameworks */ = {isa = PBXBuildFile; productRef = 551756AD3051853C008ECF92 /* History */; };
 		55AF786F3056BD5C0000E3B3 /* Route in Frameworks */ = {isa = PBXBuildFile; productRef = 55AF786E3056BD5C0000E3B3 /* Route */; };
@@ -113,6 +114,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D7698EDD190509DEFF3AEB64 /* DesignSystem in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -165,6 +167,9 @@
 				5904909EA4077D9A0D562472 /* TrackingWidget */,
 			);
 			name = TrackingWidgetExtension;
+			packageProductDependencies = (
+				1C67B378823B14D4EBD24BFC /* DesignSystem */,
+			);
 			productName = TrackingWidgetExtension;
 			productReference = 0D994F7CD8D42649810177B5 /* TrackingWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -913,6 +918,10 @@
 			productName = FirebaseCrashlytics;
 		};
 		EF712D4D45EE7BD29310DF7B /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DesignSystem;
+		};
+		1C67B378823B14D4EBD24BFC /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DesignSystem;
 		};

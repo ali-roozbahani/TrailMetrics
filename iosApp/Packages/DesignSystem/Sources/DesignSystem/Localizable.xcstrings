@@ -1,0 +1,42 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "calories_placeholder" : {
+      "comment" : "An unknown calories value: two dashes and the kilocalorie symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-- kcal"
+          }
+        }
+      }
+    },
+    "speed_placeholder_kilometers_per_hour" : {
+      "comment" : "An unknown speed in a metric locale: two dashes and the kilometres-per-hour symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-- km/h"
+          }
+        }
+      }
+    },
+    "speed_placeholder_miles_per_hour" : {
+      "comment" : "An unknown speed in a locale that uses miles: two dashes and the miles-per-hour symbol.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-- mph"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

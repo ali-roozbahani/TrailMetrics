@@ -23,7 +23,8 @@ final class TrackingLiveActivityShownContentTests: XCTestCase {
         let controller = TrackingLiveActivityController(
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
-            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now }
+            uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
+            locale: Locale(identifier: "en_IE")   // the metric texts in the comments below, whatever the simulator's
         )
         controller.start(activityType: "Running")
         return controller

@@ -7,6 +7,7 @@
 //  screen may be gone (a locked app) when the route ends. The app starts it once, after Koin starts.
 //
 
+import DesignSystem
 import Foundation
 import os
 import SharedKit
@@ -86,6 +87,9 @@ public final class SessionEndedNotifier: ObservableObject {
     private let trackingSessionManager: TrackingSessionManager
     private let notificationCenter: any NotificationCenterClient
     private let backgroundTasks: any BackgroundTaskClient
+    /// The locale the body's metrics are formatted for, read at each post: a notifier has no view, so it takes the
+    /// locale current at the time it posts (a change of region since the app started included). Tests fix it.
+    private let locale: () -> Locale
     private var tasks: [Task<Void, Never>] = []
 
     public convenience init(
@@ -102,11 +106,13 @@ public final class SessionEndedNotifier: ObservableObject {
     init(
         trackingSessionManager: TrackingSessionManager,
         notificationCenter: any NotificationCenterClient,
-        backgroundTasks: any BackgroundTaskClient
+        backgroundTasks: any BackgroundTaskClient,
+        locale: @escaping () -> Locale = { .current }
     ) {
         self.trackingSessionManager = trackingSessionManager
         self.notificationCenter = notificationCenter
         self.backgroundTasks = backgroundTasks
+        self.locale = locale
     }
 
     deinit {
@@ -151,8 +157,9 @@ public final class SessionEndedNotifier: ObservableObject {
             lastPostOutcome = .notAuthorized
             return
         }
-        let distance = formatDistance(meters: event.distanceMeters)
-        let time = formatElapsedTime(millis: event.elapsedMillis)
+        let format = MetricsFormat(locale: locale())
+        let distance = format.distance(meters: event.distanceMeters)
+        let time = format.elapsedTime(milliseconds: event.elapsedMillis)
         do {
             try await notificationCenter.add(
                 identifier: Self.notificationIdentifier,

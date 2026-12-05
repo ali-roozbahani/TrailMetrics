@@ -67,7 +67,8 @@ named here.
   (user defaults, file timestamps, boot time, disk space, active keyboards) adds its entry in the same
   change; fetch Apple's current list of categories and reason codes then, it is not stored here.
 - `iosApp/TrackingWidget/` is the Live Activity widget extension. It is a separate target,
-  but SwiftLint and the iOS build still cover it.
+  but SwiftLint and the iOS build still cover it. It links the `DesignSystem` package (for
+  `MetricsFormat`, "Numbers, units and durations", `strings-and-accessibility.md`) and no `SharedKit`.
 
 ## ViewModel shape
 

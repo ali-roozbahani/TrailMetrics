@@ -10,9 +10,12 @@
 //  host Xcode project — so the usual "one shared file, dual target
 //  membership" pattern for ActivityAttributes can't cross an SPM package
 //  boundary here. Keep both copies byte-identical when editing either.
+//  The extension links DesignSystem (which depends on nothing) for the
+//  formatter both copies call, and no other package.
 //
 
 import ActivityKit
+import DesignSystem
 import Foundation
 
 public struct TrackingActivityAttributes: ActivityAttributes {
@@ -46,21 +49,16 @@ public struct TrackingActivityAttributes: ActivityAttributes {
 }
 
 /// What the Live Activity shows of a state's numbers, as text. The widget draws these, and the app's controller
-/// compares them to decide whether an update has anything new to show; one definition keeps the two the same.
-/// Plain-Swift equivalents of domain/src/commonMain/.../util/MetricsFormatter.kt, kept visually consistent with
-/// MetricsDisplay.swift (same units, thresholds and decimal places). Not shared with that Kotlin file: the widget
-/// must not link SharedKit, and `String(format:)` is plain Swift.
+/// compares them to decide whether an update has anything new to show; one definition keeps the two the same. Both
+/// format through DesignSystem's `MetricsFormat`, the app's own formatter, for `locale`: the widget's process takes
+/// the system's current locale, and the controller passes the one it was given.
 public extension TrackingActivityAttributes.ContentState {
-    var shownDistance: String {
-        if distanceMeters >= 1000 {
-            return String(format: "%.2f km", distanceMeters / 1000)
-        }
-        return "\(Int(distanceMeters)) m"
+    func shownDistance(locale: Locale = .current) -> String {
+        MetricsFormat(locale: locale).distance(meters: distanceMeters)
     }
 
-    var shownSpeed: String {
-        guard let currentSpeedMetersPerSecond else { return "-- km/h" }
-        return String(format: "%.1f km/h", currentSpeedMetersPerSecond * 3.6)
+    func shownSpeed(locale: Locale = .current) -> String {
+        MetricsFormat(locale: locale).speed(metersPerSecond: currentSpeedMetersPerSecond)
     }
 }
 

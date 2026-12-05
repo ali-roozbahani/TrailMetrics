@@ -21,6 +21,7 @@ import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
+import dev.roozbahani.trailmetrics.format.MetricTextsNotificationAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -81,7 +82,7 @@ class SessionEndedNotificationTest {
             trackingSessionStore = FakeTrackingSessionStore(),
             scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
         )
-        notifier = SessionEndedNotifier(application, logger, notifierScope)
+        notifier = SessionEndedNotifier(application, logger, MetricTextsNotificationAdapter(application), notifierScope)
         notifier.start(manager)
     }
 
@@ -121,8 +122,9 @@ class SessionEndedNotificationTest {
         reachTheRouteEnd()
 
         val text = assertNotNull(posted()).extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-        // e.g. "587 m in 00:00. Tap to save it." (FakeClock does not advance): both values from the event.
-        assertEquals(true, Regex("""^\d[\d.,]* (m|km) in [\d:]+\. Tap to save it\.$""").matches(text), text)
+        // e.g. "587 m in 00:00. Tap to save it." (FakeClock does not advance): both values from the event, formatted by
+        // the app's adapter for the machine's locale (miles in Robolectric's default en-US).
+        assertEquals(true, Regex("""^\d[\d.,]* (m|km|mi) in [\d:]+\. Tap to save it\.$""").matches(text), text)
     }
 
     @Test

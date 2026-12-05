@@ -31,18 +31,37 @@ class TrackingNotificationTextAndroidHostTest {
 
     @Test
     fun `a tracking session shows Tracking and the distance`() {
-        assertEquals("Tracking · 1.23 km", trackingNotificationText(context, TrackingState.Tracking(metrics(1234.0))))
+        val metricTexts = FakeNotificationMetricTexts(distanceText = "1.23 km")
+
+        assertEquals(
+            "Tracking · 1.23 km",
+            trackingNotificationText(context, TrackingState.Tracking(metrics(1234.0)), metricTexts)
+        )
+        assertEquals(listOf(1234.0), metricTexts.distancesAsked)
     }
 
     @Test
     fun `a paused session shows Paused, the distance and the elapsed time`() {
-        assertEquals("Paused · 850 m · 01:00", trackingNotificationText(context, TrackingState.Paused(metrics(850.4))))
+        val metricTexts = FakeNotificationMetricTexts(distanceText = "850 m", elapsedTimeText = "01:00")
+
+        assertEquals(
+            "Paused · 850 m · 01:00",
+            trackingNotificationText(context, TrackingState.Paused(metrics(850.4)), metricTexts)
+        )
+        assertEquals(listOf(850.4), metricTexts.distancesAsked)
+        assertEquals(listOf(60_000L), metricTexts.elapsedTimesAsked)
     }
 
     @Test
     fun `an idle or finished session shows Setting up`() {
-        assertEquals("Setting up...", trackingNotificationText(context, TrackingState.Idle))
-        assertEquals("Setting up...", trackingNotificationText(context, TrackingState.Finished(metrics(10.0))))
+        val metricTexts = FakeNotificationMetricTexts()
+
+        assertEquals("Setting up...", trackingNotificationText(context, TrackingState.Idle, metricTexts))
+        assertEquals(
+            "Setting up...",
+            trackingNotificationText(context, TrackingState.Finished(metrics(10.0)), metricTexts)
+        )
+        assertEquals(emptyList<Double>(), metricTexts.distancesAsked)
     }
 
     @Test

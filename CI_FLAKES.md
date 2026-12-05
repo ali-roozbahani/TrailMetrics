@@ -405,8 +405,9 @@ run, and the jobs it hit are counted below.
 - Signature: job `Android build — lint, Detekt, tests, coverage, debug build, Room export`, step `Run unit tests`, every Robolectric
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
-- Count: 3
-- Status: fixed (12 consecutive green runs of the job on `main` from #402's merge commit 9bde0792, runs 45990606300 to
+- Count: 4
+- escalated: flake-robolectric-artifact-download-failed
+- Status: open (reopened 2026-12-05 by run 47523582476; it was `fixed`: 12 consecutive green runs of the job on `main` from #402's merge commit 9bde0792, runs 45990606300 to
   46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
 - Fix: #402 (the Android job caches Robolectric's downloaded jars, keyed on the Robolectric version; no retry)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
@@ -425,6 +426,12 @@ run, and the jobs it hit are counted below.
     test tasks (`:data:testAndroidHostTest` 84 of 161, `:androidApp:app:testDebugUnitTest` 40 of 57, and 21 of 54 in a third
     task), each read failure with the error line "java.lang.AssertionError at MavenArtifactFetcher" and `Caused by:
     java.io.IOException at HttpURLConnection`. The PR's own run of the same head passed. The owner acknowledged the run
+  - 2026-12-05, run 47523582476 (pull_request, the epic PR #490, head 757073aa), re-run: yes, then cancelled with the whole run
+    when a fix of the same run's iOS failure (a defect, not this flake) was decided. 13 of 24 runs of `:androidApp:core-ui:testDebugUnitTest`
+    failed, every one a `MetricTextsTest` run on Robolectric SDK 26, 27 or 28 (`@Config(sdk = [26, 35])` and the API 26/27 and 28+ cases),
+    each with "java.lang.AssertionError at MavenArtifactFetcher" and `Caused by: java.io.IOException at HttpURLConnection`; every SDK 35 run
+    passed. The cache step had an exact hit on `robolectric-Linux-4.14`, which holds no jar for SDK 26 to 28, so those jars are fetched in
+    every run and an exact hit never saves them (the cache's key is the Robolectric version only)
 - Notes: class infra (network from the runner to the artifact repository), not the diff. Nothing is changed for it now (owner decision
   of 2026-11-16: no caching or retry fix at count 1); a recurrence is handled by the normal flake rules.
   At count 3 the owner decided (2026-11-27) to fix it instead of escalating it to a `BOARD.md` record: the Android job of `ci.yml`

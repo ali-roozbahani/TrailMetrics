@@ -66,6 +66,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the flake no longer fails or the test or the end path is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or `scripts/main-ui-run.sh`).
 - Refs: `iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift` (`expectNoLiveActivity`); `iosApp/Packages/Tracking` (`TrackingLiveActivityController`); `CI_FLAKES.md` (`ios-ui-live-activity-background-stop-not-ended`); `scripts/ui-flake.sh`.
 
+### flake-robolectric-artifact-download-failed
+- Type: task
+- Area: .github/workflows, androidApp/core-ui
+- Order: 45
+- Source: the epic PR #490 (locale-formatted-metrics), CI run 47523582476, 2026-12-05; escalated at count 4 when the entry `robolectric-artifact-download-failed` of `CI_FLAKES.md` reopened
+- Problem: Robolectric could not download its Android framework jar for SDK 26, 27 and 28 in the Android job (13 of 24 `MetricTextsTest` runs failed with "java.lang.AssertionError at MavenArtifactFetcher", `Caused by: java.io.IOException at HttpURLConnection`; every SDK 35 run passed). #402 caches `~/.m2/repository/org/robolectric/android-all-instrumented` keyed on the Robolectric version only: the restored entry was saved when only SDK 35 was used, and an exact cache hit does not save again, so the jars of a newly used SDK level (the owner's decision of 2026-12-05 tests API 26/27 and 28+) are fetched from the network in every run until the Robolectric version changes, and every network hiccup fails those tests again. Reason for a record: a flake at count 4, and the fix changes `.github/workflows/ci.yml`, a protected path the owner merges.
+- Done when: the Android job no longer fetches a Robolectric jar that a test's `@Config` names (for example the cache key also covers the SDK levels the tests use, or the job pre-fetches them), shown on 5 consecutive green runs of the job on `main`.
+- Refs: `.github/workflows/ci.yml` ("Cache Robolectric's Android framework jars"); `androidApp/core-ui/src/test/kotlin/dev/roozbahani/trailmetrics/core/ui/format/MetricTextsTest.kt` (`@Config(sdk = [26, 35])`); `CI_FLAKES.md` (`robolectric-artifact-download-failed`); `LEARNINGS.md` ("Robolectric downloaded its Android framework jar in every CI run").
+
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
@@ -128,15 +137,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Exporting an activity as a GPX file is not built. Parked as a product decision: the format version, what is included (time, elevation, pauses) and the share path differ per platform.
 - Done when: A decision (build or decline) with the contents of the file; if built, the writer in `domain` with `kotlin.test` coverage and a share action per platform.
 - Refs: `domain` `ActivityRecord`; `data` activity history.
-
-### units-setting
-- Type: task
-- Area: domain, iosApp, androidApp
-- Order: 75
-- Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: There is no setting for metric or imperial units, and numbers, units and durations are formatted in the Kotlin `domain` today (`MetricsFormatter`) and by hand in the widget. The direction (owner decision 2026-11-16) is to format user-visible numbers per platform and locale, not in the domain; moving the existing formatting is a refactor that is not scheduled. Parked as a product decision.
-- Done when: A decision on the setting (follow the locale or an in-app choice) and on who formats; then the formatting moved per platform with tests, and `shared-metrics-formatter-user-visible-strings` and `ios-hardcoded-number-formatting` resolved.
-- Refs: `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/MetricsFormatter.kt`; `iosApp/TrackingWidget/TrackingLiveActivity.swift`; `shared-metrics-formatter-user-visible-strings`; `ios-hardcoded-number-formatting`; `tm-ios` ('Numbers, units and durations', `strings-and-accessibility.md`).
 
 ### ios-dynamic-type-beyond-the-pass
 - Type: task
@@ -281,25 +281,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: The "use your location?" system alert has so far been seen only in CI logs or result bundles, not locally. A local look found no origin: the production `IosLocationRepositoryImpl` is ruled out (the UI-test module overrides all five bindings that would create it, and `UiTestEntryTest` asserts it is never created in UI-test mode), no Swift file requests location, and on a fresh local simulator (iPhone 17, iOS 26.5, privacy reset, app uninstalled) the alert did not appear in `RouteGenerateTwiceUITests` alone or in the three Route classes run in order; a temporary interruption monitor never fired. The Route tests may still depend on the permission state an earlier test left. The CI logs read since then show the alert in every UI-test log (red and green), only in `RouteGenerateThenResetUITests`, the first Route test, about 9 to 10 s into the test, and the default interruption handler dismisses it with "Don't Allow". It does not appear in the Details tests that run before it, so something in the Route screen's start triggers it; the origin is still not found.
 - Done when: the alert is captured on CI (an interruption monitor in the Route tests that records its label, or a failing run's result bundle), and the Route tests no longer depend on which ran first, either by `XCUIApplication.resetAuthorizationStatus(for: .location)` before launch or by handling the alert explicitly in each Route test. If CI's simulator itself needs a reset step, that touches the protected CI workflow and the human decides.
 - Refs: `RouteGenerateThenResetUITests` and the other Route tests; `iosApp/TrailMetricsUITests/Route/XCUIApplication+RouteMap.swift`.
-
-### shared-metrics-formatter-user-visible-strings
-- Type: task
-- Area: shared, iosApp
-- Order: 226
-- Source: PR for ios-localizable-strings
-- Problem: `domain/.../util/MetricsFormatter.kt` (`formatDistance`, `formatSpeed`, `formatCalories`) returns finished user-visible texts with the unit words and the "no value" placeholder inside the Kotlin string ("1.50 km", "-- km/h", "-- kcal"). iOS shows them verbatim (`Text(value)` in `HistoryMetricCell`, `TrackingMetricCell`), so they cannot come from a String Catalog and a translation of the unit words is impossible on iOS. Android uses the same functions. Left alone in the localization PR because the fix needs a design decision: return the number and unit as values and let each platform format them, or pass localized unit labels in.
-- Done when: the decision is made (an ADR or a plan if it changes the shared API), and iOS and Android both show these values from their own localizable resources; the iOS catalogs carry the unit and placeholder texts.
-- Refs: `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/MetricsFormatter.kt`; `iosApp/Packages/*/Sources` (`formatDistance` callers); `ios-hardcoded-number-formatting`.
-
-### ios-hardcoded-number-formatting
-- Type: task
-- Area: iosApp, shared
-- Order: 227
-- After: shared-metrics-formatter-user-visible-strings
-- Source: PR for ios-localizable-strings
-- Problem: Number and unit formatting is hardcoded and ignores the user's locale: the Live Activity (`shownDistance`, `shownSpeed` in both copies of `TrackingActivityAttributes.swift`, which the widget draws) re-implements the shared formatter in Swift with `String(format: "%.2f km")`, `"%.1f km/h"`, `"\(Int(meters)) m"`, `"-- km/h"` and a fixed `%02d:%02d`; the Kotlin `formatFixed` always writes a `.` as the decimal separator. A comma-decimal locale, or miles for a user who expects them, gets the English-US shape. Dates are not affected: `ActivityRow.dateFormatter` uses `DateFormatter` with `.medium`, which follows the locale. Found, not fixed, in the localization PR (formatting is a separate topic).
-- Done when: distances, speeds, calories and durations on iOS (app and widget) are formatted with the user's locale (`Measurement`/`FormatStyle`, or values formatted by the platform), or the decision to keep metric units fixed is recorded; the widget no longer duplicates the shared formatter by hand.
-- Refs: `iosApp/TrackingWidget/TrackingActivityAttributes.swift` and its twin in `iosApp/Packages/Tracking` (`shownDistance`, `shownSpeed`); `domain/.../util/MetricsFormatter.kt` (`formatFixed`); `shared-metrics-formatter-user-visible-strings`.
 
 ### skill-folder-front-matter-detection
 - Type: task
@@ -496,7 +477,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: androidApp, config, CI
 - Order: 710
 - Source: spike android/skills 2026-11-15
-- Problem: Needs the owner to pick which of these to do; each is a decision, none is a defect the agent can fix alone. The Android app lacks, with no recorded decision: (1) localization: one `strings.xml` per module, no `values-xx`, no `localeConfig`, and the tracking notification's text and channel name are English only (`data`'s `strings.xml`); unit words and number formats are shared code (`shared-metrics-formatter-user-visible-strings` and `ios-hardcoded-number-formatting` cover shared and iOS); (2) accessibility beyond the `cd_*` content descriptions: no TalkBack pass, no font-scale test, touch targets, live regions for the changing numbers, contrast; (3) a network security configuration and a written cleartext and pinning choice for the directions API; (4) a release logging policy: `AndroidLogger` calls `Log.d` for everything and `MapSnapshotSaver` logs exceptions with `Log.e`, and whether coordinates reach a log was not checked; (5) dependency vulnerability and license scanning and an update flow for Gradle, SPM (`ios-maps-sdk` and the other package dependencies) and GitHub Actions (no Dependabot or Renovate, no scan step in CI). A Kotlin bump moves a lockstep group together: Kotlin, SKIE (each release supports specific Kotlin versions), the Compose compiler plugin (its version is the Kotlin version), KSP and Room's KSP processor; (6) lint as a release gate: no `lint-baseline.xml` or severity policy seen; (7) instrumented tests on a device in CI: none by design, so the real foreground service, permission dialogs and Maps are covered only by human checks, and no process-death or startup test exists (`tm-robustness` R1); (8) in-app updates, review prompts, remote config or a kill switch; (9) scheduled background work, needed only when a sync feature exists. (10) large screens and foldables: no `WindowSizeClass` or adaptive layout, and a phone layout is what a tablet or an unfolded device shows at target 37; (11) deep links: `AppRoute` has none, and nothing says how an intent that opens a destination, or a restored back stack that holds the tracking destination, behaves.
+- Problem: Needs the owner to pick which of these to do; each is a decision, none is a defect the agent can fix alone. The Android app lacks, with no recorded decision: (1) localization: one `strings.xml` per module, no `values-xx`, no `localeConfig`, and the tracking notification's text and channel name are English only (`data`'s `strings.xml`); (2) accessibility beyond the `cd_*` content descriptions: no TalkBack pass, no font-scale test, touch targets, live regions for the changing numbers, contrast; (3) a network security configuration and a written cleartext and pinning choice for the directions API; (4) a release logging policy: `AndroidLogger` calls `Log.d` for everything and `MapSnapshotSaver` logs exceptions with `Log.e`, and whether coordinates reach a log was not checked; (5) dependency vulnerability and license scanning and an update flow for Gradle, SPM (`ios-maps-sdk` and the other package dependencies) and GitHub Actions (no Dependabot or Renovate, no scan step in CI). A Kotlin bump moves a lockstep group together: Kotlin, SKIE (each release supports specific Kotlin versions), the Compose compiler plugin (its version is the Kotlin version), KSP and Room's KSP processor; (6) lint as a release gate: no `lint-baseline.xml` or severity policy seen; (7) instrumented tests on a device in CI: none by design, so the real foreground service, permission dialogs and Maps are covered only by human checks, and no process-death or startup test exists (`tm-robustness` R1); (8) in-app updates, review prompts, remote config or a kill switch; (9) scheduled background work, needed only when a sync feature exists. (10) large screens and foldables: no `WindowSizeClass` or adaptive layout, and a phone layout is what a tablet or an unfolded device shows at target 37; (11) deep links: `AppRoute` has none, and nothing says how an intent that opens a destination, or a restored back stack that holds the tracking destination, behaves.
 - Done when: the owner has gone through the list and, for each item, made it a record of its own (a PR narrows this record to the remaining items) or declined it; this record is then deleted.
 - Refs: `androidApp/*/src/main/res/values/strings.xml`; `data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/common/AndroidLogger.kt`; `androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/util/MapSnapshotSaver.kt`; `.github/workflows/ci.yml`; `tm-robustness` R1.
 

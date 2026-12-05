@@ -19,6 +19,10 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
   once a second feature needs it.
 - **`designsystem/component/ErrorSnackbarHost.kt`**: the error snackbar of Route and Tracking, placed at
   the top so it does not cover their bottom controls.
+- **`ui/format/`**: `MetricTexts` (the locale-aware texts of distance, speed, calories and elapsed time:
+  ICU `NumberFormat` numbers, unit symbols and placeholders from `res/values/strings.xml`), `rememberMetricTexts()`
+  for a composition's locale, and `UnitSystem.kt` (metric or imperial for a locale). `data`'s notifications use it
+  through the `NotificationMetricTexts` port, bound in `androidApp/app`.
 - **`map/`**: Google Maps Compose components — `TrailGoogleMap`,
   `RoutePolyline`, `RoutePolylines` (one line per segment of a recorded path), `CurrentLocationMarker`, `StartFinishMarker`. These wrap
   `com.google.maps.android.compose`, which has no iOS equivalent (iOS map

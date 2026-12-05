@@ -23,5 +23,6 @@ val androidTrackingModule = module {
     }
 
     // App lifetime, its own scope; the service starts it once it has the manager (SessionEndedNotifier's comment).
-    single { SessionEndedNotifier(context = get<Context>(), logger = get()) }
+    // NotificationMetricTexts is bound by the app module (androidApp/app), over core-ui's formatter.
+    single { SessionEndedNotifier(context = get<Context>(), logger = get(), metricTexts = get()) }
 }

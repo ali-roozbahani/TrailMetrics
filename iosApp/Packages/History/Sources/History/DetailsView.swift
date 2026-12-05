@@ -76,8 +76,11 @@ private struct DetailsContent: View {
     let activity: ActivityRecord
     let onBackClicked: () -> Void
     let onDeleteClicked: () -> Void
+    /// The metrics follow the locale SwiftUI hands down (the system's, or the one a scene or a test sets).
+    @Environment(\.locale) private var locale
 
     var body: some View {
+        let format = MetricsFormat(locale: locale)
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 DetailsMapView(plan: DetailsMapPlan(activity: activity))
@@ -91,24 +94,26 @@ private struct DetailsContent: View {
                 HStack(spacing: 8) {
                     HistoryMetricCell(
                         label: Text("metric_distance", bundle: .module),
-                        value: formatDistance(meters: activity.distanceMeters),
+                        value: format.distance(meters: activity.distanceMeters),
                         systemImage: "point.topleft.down.curvedto.point.bottomright.up"
                     )
                     HistoryMetricCell(
                         label: Text("metric_duration", bundle: .module),
-                        value: formatElapsedTime(millis: activity.durationMillis),
+                        value: format.elapsedTime(milliseconds: activity.durationMillis),
                         systemImage: "timer"
                     )
                 }
                 HStack(spacing: 8) {
                     HistoryMetricCell(
                         label: Text("Avg. Speed", bundle: .module),
-                        value: formatSpeed(metersPerSecond: activity.averageSpeedMetersPerSecond),
+                        value: format.speed(
+                            metersPerSecond: activity.averageSpeedMetersPerSecond.map { Double($0.floatValue) }
+                        ),
                         systemImage: "speedometer"
                     )
                     HistoryMetricCell(
                         label: Text("metric_calories", bundle: .module),
-                        value: formatCalories(calories: activity.calories),
+                        value: format.calories(kilocalories: activity.calories?.doubleValue),
                         systemImage: "flame"
                     )
                 }

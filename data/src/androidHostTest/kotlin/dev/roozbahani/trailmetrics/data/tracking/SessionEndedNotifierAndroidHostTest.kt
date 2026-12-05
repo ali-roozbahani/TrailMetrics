@@ -74,7 +74,8 @@ open class SessionEndedNotifierHostFixture {
     protected val locations = FakeLocations()
     protected val logger = FakeLog()
     protected val notifierScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
-    protected val notifier = SessionEndedNotifier(context, logger, notifierScope)
+    protected val metricTexts = FakeNotificationMetricTexts(distanceText = "587 m", elapsedTimeText = "00:00")
+    protected val notifier = SessionEndedNotifier(context, logger, metricTexts, notifierScope)
     protected val notificationManager: NotificationManager
         get() = context.getSystemService(NotificationManager::class.java)
 
@@ -175,9 +176,13 @@ class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostF
         val channel = assertNotNull(notificationManager.getNotificationChannel(SessionEndedNotifier.CHANNEL_ID))
         assertEquals("Finished sessions", channel.name.toString())
         assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
-        // The constant clock: the time is 00:00; the distance is the route's, in m or km.
+        // The fake's texts ("m" or "km", as the domain's were); the values asked are the route's distance and the
+        // constant clock's time.
         val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         assertTrue(Regex("""^\d[\d.,]* (m|km) in 00:00\. Tap to save it\.$""").matches(text), text)
+        val finished = manager.currentState.value as TrackingState.Finished
+        assertEquals(listOf(finished.metrics.distanceMeters), metricTexts.distancesAsked)
+        assertEquals(listOf(0L), metricTexts.elapsedTimesAsked)
     }
 
     @Test

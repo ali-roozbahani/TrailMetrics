@@ -55,13 +55,10 @@ import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
+import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
-import dev.roozbahani.trailmetrics.domain.util.formatCalories
-import dev.roozbahani.trailmetrics.domain.util.formatDistance
-import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
-import dev.roozbahani.trailmetrics.domain.util.formatSpeed
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -167,6 +164,7 @@ private fun ActivityDetailsContent(
     onDeleteClicked: () -> Unit
 ) {
     val cameraPositionState = rememberCameraPositionState()
+    val metricTexts = rememberMetricTexts()
 
     LaunchedEffect(activity.actualPath) {
         val boundsPoints = activity.actualPath.ifEmpty { activity.plannedRoutePoints }
@@ -256,13 +254,13 @@ private fun ActivityDetailsContent(
                     MetricCell(
                         icon = Icons.Filled.Route,
                         label = stringResource(CoreStrings.label_distance),
-                        value = formatDistance(activity.distanceMeters),
+                        value = metricTexts.distance(activity.distanceMeters),
                         modifier = Modifier.weight(1f)
                     )
                     MetricCell(
                         icon = Icons.Filled.Timer,
                         label = stringResource(CoreStrings.label_duration),
-                        value = formatElapsedTime(activity.durationMillis),
+                        value = metricTexts.elapsedTime(activity.durationMillis),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -273,13 +271,13 @@ private fun ActivityDetailsContent(
                     MetricCell(
                         icon = Icons.Filled.Speed,
                         label = stringResource(CoreStrings.label_average_speed),
-                        value = formatSpeed(activity.averageSpeedMetersPerSecond),
+                        value = metricTexts.speed(activity.averageSpeedMetersPerSecond),
                         modifier = Modifier.weight(1f)
                     )
                     MetricCell(
                         icon = Icons.Filled.LocalFireDepartment,
                         label = stringResource(CoreStrings.label_calories),
-                        value = formatCalories(activity.calories),
+                        value = metricTexts.calories(activity.calories),
                         modifier = Modifier.weight(1f)
                     )
                 }

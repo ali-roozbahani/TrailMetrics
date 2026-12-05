@@ -13,17 +13,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
-import dev.roozbahani.trailmetrics.domain.util.formatCalories
-import dev.roozbahani.trailmetrics.domain.util.formatDistance
-import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
+import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * Drives the real [HistoryRoot] (ViewModel from Koin) and reads what it shows. The delete
  * button is found by its content description, so a test that deletes shows a single row.
+ * The expected metric texts are those of en-IE, the locale the screen test classes pin.
  */
 class HistoryScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActivity>) {
+
+    private val metricTexts by lazy { MetricTexts(Locale.forLanguageTag("en-IE"), rule.activity.resources) }
 
     fun setContent(onActivityClicked: (Long) -> Unit = {}) = apply {
         rule.setContent {
@@ -71,10 +73,19 @@ class HistoryScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentAc
         rule.onNode(
             hasText(string(typeLabel)) and
                 hasText(startedAt(activity)) and
-                hasText(formatDistance(activity.distanceMeters)) and
-                hasText(formatElapsedTime(activity.durationMillis)) and
-                hasText(formatCalories(activity.calories))
+                hasText(metricTexts.distance(activity.distanceMeters)) and
+                hasText(metricTexts.elapsedTime(activity.durationMillis)) and
+                hasText(metricTexts.calories(activity.calories))
         ).assertExists()
+    }
+
+    /** A text on screen, inside a row (whose card merges its texts) or not. */
+    fun assertTextShown(text: String) = apply {
+        rule.onNode(hasText(text)).assertExists()
+    }
+
+    fun assertTextNotShown(text: String) = apply {
+        rule.onNode(hasText(text)).assertDoesNotExist()
     }
 
     fun assertRowNotShown(activity: ActivityRecord) = apply {

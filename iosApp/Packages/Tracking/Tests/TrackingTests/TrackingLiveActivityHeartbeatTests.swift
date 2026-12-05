@@ -27,7 +27,8 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
             uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
-            heartbeatSleep: { [sleeper] duration in try await sleeper.sleep(duration) }
+            heartbeatSleep: { [sleeper] duration in try await sleeper.sleep(duration) },
+            locale: Locale(identifier: "en_IE")   // metric texts whatever the simulator's locale (D9)
         )
     }
 
