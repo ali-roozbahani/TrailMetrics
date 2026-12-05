@@ -98,6 +98,8 @@ private struct ActivityRow: View {
     let activity: ActivityRecord
     let snapshotURL: URL?
     let onDeleteClicked: () -> Void
+    /// The metrics follow the locale SwiftUI hands down (the system's, or the one a scene or a test sets).
+    @Environment(\.locale) private var locale
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -125,20 +127,21 @@ private struct ActivityRow: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
+            let format = MetricsFormat(locale: locale)
             HStack(spacing: 8) {
                 HistoryMetricCell(
                     label: Text("metric_distance", bundle: .module),
-                    value: formatDistance(meters: activity.distanceMeters),
+                    value: format.distance(meters: activity.distanceMeters),
                     systemImage: "point.topleft.down.curvedto.point.bottomright.up"
                 )
                 HistoryMetricCell(
                     label: Text("metric_duration", bundle: .module),
-                    value: formatElapsedTime(millis: activity.durationMillis),
+                    value: format.elapsedTime(milliseconds: activity.durationMillis),
                     systemImage: "timer"
                 )
                 HistoryMetricCell(
                     label: Text("metric_calories", bundle: .module),
-                    value: formatCalories(calories: activity.calories),
+                    value: format.calories(kilocalories: activity.calories?.doubleValue),
                     systemImage: "flame"
                 )
             }

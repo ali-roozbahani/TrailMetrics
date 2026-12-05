@@ -3,6 +3,7 @@
 //  Tracking
 //
 
+import DesignSystem
 import SharedKit
 import SwiftUI
 
@@ -16,19 +17,22 @@ struct MetricsDisplay: View {
     /// average while Paused and Finished.
     let speed: ShownSpeed?
     let calories: Double?
+    /// The metrics follow the locale SwiftUI hands down (the system's, or the one a scene or a UI test's launch sets).
+    @Environment(\.locale) private var locale
 
     var body: some View {
+        let format = MetricsFormat(locale: locale)
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 TrackingMetricCell(
                     label: Text("Distance", bundle: .module),
-                    value: formatDistance(meters: metrics.distanceMeters),
+                    value: format.distance(meters: metrics.distanceMeters),
                     systemImage: "point.topleft.down.curvedto.point.bottomright.up"
                 )
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     TrackingMetricCell(
                         label: Text("Time", bundle: .module),
-                        value: formatElapsedTime(millis: elapsedMillis()),
+                        value: format.elapsedTime(milliseconds: elapsedMillis()),
                         systemImage: "timer"
                     )
                 }
@@ -36,12 +40,12 @@ struct MetricsDisplay: View {
             HStack(spacing: 8) {
                 TrackingMetricCell(
                     label: speedLabel,
-                    value: formatSpeed(metersPerSecond: speed?.metersPerSecond),
+                    value: format.speed(metersPerSecond: speed?.metersPerSecond.map { Double($0.floatValue) }),
                     systemImage: "speedometer"
                 )
                 TrackingMetricCell(
                     label: Text("Calories", bundle: .module),
-                    value: formatCalories(calories: calories.map { KotlinDouble(double: $0) }),
+                    value: format.calories(kilocalories: calories),
                     systemImage: "flame"
                 )
             }
