@@ -30,14 +30,19 @@ stdlib itself isn't 100% shared:
   known gap (deliberate: locale-aware number formatting isn't something stdlib-common
   standardizes). Three common fixes:
     1. Write a manual fixed-point formatter in pure Kotlin (round before splitting
-       int/fraction parts to avoid truncation bugs — used here, see
-       `MetricsFormatter.formatFixed`)
+       int/fraction parts to avoid truncation bugs)
     2. `expect`/`actual` per platform, delegating to each platform's native formatter
     3. A third-party KMP library (no de facto standard exists, unlike e.g.
        `kotlinx-datetime` for dates)
-       This project uses (1): app's formatting needs are simple (1-2 decimals, no locale
-       requirement), so a manual formatter avoids adding `expect`/`actual` complexity for
-       something this small.
+       This project used (1) at first (`MetricsFormatter.formatFixed` in `domain`): 1-2
+       decimals and no locale requirement made a manual formatter the smallest fix. It was
+       removed (epic `locale-formatted-metrics`) once the units and separators had to follow
+       the user's locale: a manual formatter writes one decimal separator and one set of unit
+       words, and the unit words and placeholders belong in each platform's resources. Now
+       `domain` hands over SI values and each platform formats them with its own locale-aware
+       formatter (Android: ICU `NumberFormat` in `core-ui`'s `MetricTexts`; iOS: Foundation
+       format styles in DesignSystem's `MetricsFormat`), which is neither (1) nor (2): no
+       shared formatting code at all.
 - Lesson: the only way to be sure code is really shareable is to actually compile it
   for a second target (`./gradlew :domain:compileKotlinIosSimulatorArm64`) — reading
   the source isn't enough.
