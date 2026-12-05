@@ -66,6 +66,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the flake no longer fails or the test or the end path is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or `scripts/main-ui-run.sh`).
 - Refs: `iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift` (`expectNoLiveActivity`); `iosApp/Packages/Tracking` (`TrackingLiveActivityController`); `CI_FLAKES.md` (`ios-ui-live-activity-background-stop-not-ended`); `scripts/ui-flake.sh`.
 
+### flake-robolectric-artifact-download-failed
+- Type: task
+- Area: .github/workflows, androidApp/core-ui
+- Order: 45
+- Source: the epic PR #490 (locale-formatted-metrics), CI run 47523582476, 2026-12-05; escalated at count 4 when the entry `robolectric-artifact-download-failed` of `CI_FLAKES.md` reopened
+- Problem: Robolectric could not download its Android framework jar for SDK 26, 27 and 28 in the Android job (13 of 24 `MetricTextsTest` runs failed with "java.lang.AssertionError at MavenArtifactFetcher", `Caused by: java.io.IOException at HttpURLConnection`; every SDK 35 run passed). #402 caches `~/.m2/repository/org/robolectric/android-all-instrumented` keyed on the Robolectric version only: the restored entry was saved when only SDK 35 was used, and an exact cache hit does not save again, so the jars of a newly used SDK level (the owner's decision of 2026-12-05 tests API 26/27 and 28+) are fetched from the network in every run until the Robolectric version changes, and every network hiccup fails those tests again. Reason for a record: a flake at count 4, and the fix changes `.github/workflows/ci.yml`, a protected path the owner merges.
+- Done when: the Android job no longer fetches a Robolectric jar that a test's `@Config` names (for example the cache key also covers the SDK levels the tests use, or the job pre-fetches them), shown on 5 consecutive green runs of the job on `main`.
+- Refs: `.github/workflows/ci.yml` ("Cache Robolectric's Android framework jars"); `androidApp/core-ui/src/test/kotlin/dev/roozbahani/trailmetrics/core/ui/format/MetricTextsTest.kt` (`@Config(sdk = [26, 35])`); `CI_FLAKES.md` (`robolectric-artifact-download-failed`); `LEARNINGS.md` ("Robolectric downloaded its Android framework jar in every CI run").
+
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
