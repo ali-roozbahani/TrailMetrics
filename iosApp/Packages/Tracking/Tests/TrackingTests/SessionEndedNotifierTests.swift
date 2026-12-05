@@ -37,7 +37,7 @@ final class SessionEndedNotifierTests: TrackingTestCase {
     private func makeRig(
         updates: [any LocationUpdate],
         center: FakeNotificationCenterClient = FakeNotificationCenterClient(status: .authorized),
-        locale: Locale = Self.irish
+        locale: Locale = SessionEndedNotifierTests.irish
     ) -> Rig {
         let subject = makeSubject(updates: updates)
         let backgroundTasks = FakeBackgroundTaskClient()
