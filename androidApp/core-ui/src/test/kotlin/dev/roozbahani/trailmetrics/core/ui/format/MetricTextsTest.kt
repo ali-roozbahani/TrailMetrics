@@ -10,9 +10,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
-// Every test names its locale (the plan's D9). The en-IE cases are those of the domain's MetricsFormatterTest,
-// worked out by hand from its rules, except what the plan changes: calories round a tie to even (D4: 122.5 is
-// "122 kcal"), and an hour and more shows hours (the owner's decision 1 of 2026-12-05: "1:40:05", not "100:05").
+// Every test names its locale (the plan's D9). The en-IE cases are those of domain's former
+// MetricsFormatterTest (deleted with MetricsFormatter), worked out by hand from its rules, except what the
+// plan changes: calories round a tie to even (D4: 122.5 is "122 kcal"), and an hour and more shows hours
+// (the owner's decision 1 of 2026-12-05: "1:40:05", not "100:05").
 // Each test runs on API 26 (the oldest ICU the app meets, minSdk) and API 35, unless its own @Config says otherwise.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35])

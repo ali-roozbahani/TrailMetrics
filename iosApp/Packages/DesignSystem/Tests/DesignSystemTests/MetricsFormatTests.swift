@@ -3,8 +3,9 @@
 //  DesignSystemTests
 //
 //  The cases of Android's MetricTextsTest (epic locale-formatted-metrics, S1 and S2): every case of domain's
-//  MetricsFormatterTest in en_IE, with D4's change of the calories tie (half to even) and D6's hours, then the
-//  imperial locales, a comma locale, the placeholders, the negative zero, the non-finite values and the hours.
+//  former MetricsFormatterTest (deleted with MetricsFormatter) in en_IE, with D4's change of the calories tie
+//  (half to even) and D6's hours, then the imperial locales, a comma locale, the placeholders, the negative
+//  zero, the non-finite values and the hours.
 //  Each test names its locale (D9), so none depends on the simulator's.
 //
 
