@@ -6,6 +6,7 @@
 //  notification center and of the UIKit background task: what is posted, when, and when it is removed.
 //
 
+import DesignSystem
 import SharedKit
 import TestSupport
 @testable import Tracking
@@ -21,6 +22,11 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         accuracyMeters: KotlinFloat(value: 5)
     )
 
+    /// Every rig names the locale of the body (D9 of docs/epics/locale-formatted-metrics.md): en_IE is metric, en_US
+    /// shows miles, so the two cases below differ whatever the simulator's own locale is.
+    private static let irish = Locale(identifier: "en_IE")
+    private static let american = Locale(identifier: "en_US")
+
     private struct Rig {
         let subject: TrackingSubject
         let center: FakeNotificationCenterClient
@@ -30,14 +36,16 @@ final class SessionEndedNotifierTests: TrackingTestCase {
 
     private func makeRig(
         updates: [any LocationUpdate],
-        center: FakeNotificationCenterClient = FakeNotificationCenterClient(status: .authorized)
+        center: FakeNotificationCenterClient = FakeNotificationCenterClient(status: .authorized),
+        locale: Locale = Self.irish
     ) -> Rig {
         let subject = makeSubject(updates: updates)
         let backgroundTasks = FakeBackgroundTaskClient()
         let notifier = SessionEndedNotifier(
             trackingSessionManager: subject.trackingSessionManager,
             notificationCenter: center,
-            backgroundTasks: backgroundTasks
+            backgroundTasks: backgroundTasks,
+            locale: { locale }
         )
         notifier.start()
         return Rig(subject: subject, center: center, backgroundTasks: backgroundTasks, notifier: notifier)
@@ -51,9 +59,7 @@ final class SessionEndedNotifierTests: TrackingTestCase {
 
         await waitUntil { !rig.center.posted.isEmpty }
         await Task.yield()
-        let finished = rig.subject.trackingSessionManager.currentState.value as? TrackingStateFinished
-        let expectedBody = "\(formatDistance(meters: finished?.metrics.distanceMeters ?? -1)) in "
-            + "\(formatElapsedTime(millis: finished?.metrics.elapsedMillis ?? -1)). Tap to save it."
+        let expectedBody = expectedBody(of: rig, for: Self.irish)
         XCTAssertEqual(
             rig.center.posted,
             [.init(identifier: "session-ended-by-itself", title: "Route completed", body: expectedBody)]
@@ -61,6 +67,26 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         XCTAssertEqual(rig.backgroundTasks.begun, [1], "The post runs inside a background task")
         XCTAssertEqual(rig.backgroundTasks.ended, [1], "The background task is ended")
         XCTAssertEqual(rig.notifier.lastPostOutcome, .posted)
+    }
+
+    func test_routeEnd_formatsTheBodyForTheLocaleItIsGiven() async {
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate], locale: Self.american)
+
+        rig.subject.viewModel.onStartClicked()
+
+        await waitUntil { !rig.center.posted.isEmpty }
+        await Task.yield()
+        let body = rig.center.posted.first?.body
+        XCTAssertEqual(body, expectedBody(of: rig, for: Self.american))
+        XCTAssertTrue(body?.contains(" mi in ") == true, "The en_US body does not show miles: \(body ?? "nothing posted")")
+    }
+
+    /// The body the notifier posts for the rig's Finished session, formatted with DesignSystem's MetricsFormat.
+    private func expectedBody(of rig: Rig, for locale: Locale) -> String {
+        let finished = rig.subject.trackingSessionManager.currentState.value as? TrackingStateFinished
+        let format = MetricsFormat(locale: locale)
+        return "\(format.distance(meters: finished?.metrics.distanceMeters ?? -1)) in "
+            + "\(format.elapsedTime(milliseconds: finished?.metrics.elapsedMillis ?? -1)). Tap to save it."
     }
 
     func test_stop_postsNothing() async {
