@@ -14,9 +14,16 @@ extension XCUIApplication {
     /// without arguments that follow (a process the system starts, `XCUIApplication().launch()`),
     /// until a launch with a scenario and without the flag removes it: a test that passes it
     /// removes it in its tear-down (`clearPersistedScenarioAndRoomSessionStore()`).
+    ///
+    /// The app runs in English and in `locale` (`localeArguments(_:)`), en_IE unless a test asks for another one.
     @MainActor
-    static func launched(scenario: String, persistsForLaterLaunches: Bool = false) -> XCUIApplication {
+    static func launched(
+        scenario: String,
+        persistsForLaterLaunches: Bool = false,
+        locale: String = defaultLocale
+    ) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments += localeArguments(locale)
         app.launchArguments += ["-uiTestScenario", scenario]
         if persistsForLaterLaunches {
             app.launchArguments += ["-uiTestScenarioPersists", "YES"]
@@ -31,6 +38,7 @@ extension XCUIApplication {
     @MainActor
     static func launchedWithoutScenario() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments += localeArguments()
         app.launchArguments += noScenarioArguments
         app.launch()
         return app
@@ -38,6 +46,17 @@ extension XCUIApplication {
 
     /// The launch arguments of `launchedWithoutScenario()`, for a test that launches the app itself.
     static let noScenarioArguments = ["-uiTestNoScenario", "YES"]
+
+    /// The locale every launch gets unless its test asks for another: English and metric, with "." as the decimal
+    /// separator, so the metric texts the tests assert ("400 m", "4.8 km/h") do not depend on the simulator's region
+    /// (D9 of docs/epics/locale-formatted-metrics.md).
+    static let defaultLocale = "en_IE"
+
+    /// The launch arguments that run the app in English and in `locale` (an identifier such as "en_US"), whatever the
+    /// simulator is set to. Every launch passes them, a test that launches the app itself included.
+    static func localeArguments(_ locale: String = defaultLocale) -> [String] {
+        ["-AppleLanguages", "(en)", "-AppleLocale", locale]
+    }
 
     /// The tear-down of a test on a production (Room) store: a launch of scenario
     /// ClearedRoomSessionStore without the persist flag removes the persisted scenario choice and
