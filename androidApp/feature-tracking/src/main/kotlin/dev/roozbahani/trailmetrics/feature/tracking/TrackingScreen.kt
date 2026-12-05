@@ -87,6 +87,7 @@ import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
+import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
@@ -94,10 +95,6 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
 import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
-import dev.roozbahani.trailmetrics.domain.util.formatCalories
-import dev.roozbahani.trailmetrics.domain.util.formatDistance
-import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
-import dev.roozbahani.trailmetrics.domain.util.formatSpeed
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
 import dev.roozbahani.trailmetrics.feature.tracking.util.saveSnapshotToFile
 import kotlinx.coroutines.CoroutineDispatcher
@@ -574,6 +571,9 @@ fun MetricsDisplay(
     calories: Double?,
     modifier: Modifier = Modifier
 ) {
+    // Remembered here, outside the Card's content where elapsedMillis() is read: the tick each second recomposes
+    // that content and reuses this instance; only a change of the composition's locale builds a new one.
+    val metricTexts = rememberMetricTexts()
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -583,13 +583,13 @@ fun MetricsDisplay(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetricCell(
                     label = stringResource(CoreStrings.label_distance),
-                    value = formatDistance(metrics.distanceMeters),
+                    value = metricTexts.distance(metrics.distanceMeters),
                     icon = Icons.Filled.Route,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
                     label = stringResource(CoreStrings.label_time),
-                    value = formatElapsedTime(elapsedMillis()),
+                    value = metricTexts.elapsedTime(elapsedMillis()),
                     icon = Icons.Filled.Timer,
                     modifier = Modifier.weight(1f)
                 )
@@ -603,13 +603,13 @@ fun MetricsDisplay(
                             SpeedKind.Current, null -> CoreStrings.label_speed
                         }
                     ),
-                    value = formatSpeed(speed?.metersPerSecond),
+                    value = metricTexts.speed(speed?.metersPerSecond),
                     icon = Icons.Filled.Speed,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
                     label = stringResource(CoreStrings.label_calories),
-                    value = formatCalories(calories),
+                    value = metricTexts.calories(calories),
                     icon = Icons.Filled.LocalFireDepartment,
                     modifier = Modifier.weight(1f)
                 )

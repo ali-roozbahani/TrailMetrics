@@ -24,7 +24,8 @@ import kotlin.test.assertEquals
  * screen and scrolls under the bars. The bottom bar stands for a system bar: its height is the inset.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+// en-IE: the metric texts do not depend on the machine's locale (plan D9).
+@Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp")
 class HistoryScreenInsetsTest {
 
     @get:Rule
