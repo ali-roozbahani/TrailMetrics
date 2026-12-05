@@ -1045,3 +1045,15 @@ if (stored != null && restored !is TrackingState.Idle) { /* set the session deta
 Before the next change to a branch of that `when`, or to any `when` whose result is then tested with `is` or `!is`, run
 the iOS tests too (`:domain:iosSimulatorArm64Test`, or the gate's `allTests`): the Android host does not show the
 failure. The cause in the compiler is not known, and no issue has been filed.
+
+## A wait on one mirrored flow, then an assertion on another (2026-12-05)
+
+`TrackingViewModelRouteCompletionTests.test_aDiscardedSession_leavesNoRouteProgressForTheNextScreen` failed once on CI (run
+47532414319, `CI_FLAKES.md`, `ios-package-route-completion-discard-progress-race`) and passed on the same tree in another run.
+It waited until `viewModel.trackingState` was Finished and then asserted `viewModel.routeProgress` was set. The view model
+mirrors the two from separate flows of the manager (`observeTrackingState`, `observeRouteProgress`), each in its own task, so
+the state can arrive first. The same test then waited on the manager's state being Idle and asserted its `routeProgress`
+was cleared, while `clearSession` sets the state before it clears the progress.
+
+A test waits for what it asserts: `waitUntil` names the property the next assertion reads (both, when it reads two
+flows). A sweep of the Tracking view-model tests found no other case of the pattern.

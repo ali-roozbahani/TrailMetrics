@@ -626,3 +626,22 @@ run, and the jobs it hit are counted below.
   Not shown: why the process crashed. The app's logcat went with the emulator (`scripts/android-ui-tests.sh` kept no logcat of
   a failing run; the queue entry `android-ui-keep-logcat-on-failure` makes it keep one), and the emulator's own log has no
   crash of its process.
+
+## ios-package-route-completion-discard-progress-race
+
+- Signature: job `iOS build — lint, app build, package tests`, step `Run iOS package tests`, package `Tracking`, test
+  `TrackingViewModelRouteCompletionTests.test_aDiscardedSession_leavesNoRouteProgressForTheNextScreen`, first error line
+  "XCTAssertNotNil failed - A finished session that is not cleared keeps its progress"
+- Count: 1
+- Status: fixed (unverified)
+- Fix: #492 (the test waits for what it asserts: the view model's `trackingState` and `routeProgress` together after the
+  start, and the manager's state and `routeProgress` together after the discard)
+- Learned: the view model mirrors `trackingState` and `routeProgress` from two separate flows of the manager, and the manager
+  sets its state before it clears the progress (`clearSession`), so a wait on one followed by an assertion on the other races;
+  see `LEARNINGS.md`, "A wait on one mirrored flow, then an assertion on another".
+- Occurrences:
+  - 2026-12-05, run 47532414319 (push to `main`, merge of #490, 5dd257d9), re-run: no (a run on `main` is never re-run). The
+    test failed after 7.3 s; every other test of the Tracking package and every other package passed. The same tree (4afe8aef,
+    the PR head 8c392c65) passed that step in the PR's run 47527753823. The owner acknowledged the run as a new flake.
+- Notes: class flake (a race in the test, not the app). 30 local iterations of the test (`-test-iterations 30`) passed on the
+  unfixed and on the fixed test alike, so it was not reproduced on demand.
