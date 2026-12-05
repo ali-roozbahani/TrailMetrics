@@ -78,7 +78,10 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         await Task.yield()
         let body = rig.center.posted.first?.body
         XCTAssertEqual(body, expectedBody(of: rig, for: Self.american))
-        XCTAssertTrue(body?.contains(" mi in ") == true, "The en_US body does not show miles: \(body ?? "nothing posted")")
+        XCTAssertTrue(
+            body?.contains(" mi in ") == true,
+            "The en_US body does not show miles: \(body ?? "nothing posted")"
+        )
     }
 
     /// The body the notifier posts for the rig's Finished session, formatted with DesignSystem's MetricsFormat.

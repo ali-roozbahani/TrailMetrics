@@ -106,7 +106,9 @@ private struct DetailsContent: View {
                 HStack(spacing: 8) {
                     HistoryMetricCell(
                         label: Text("Avg. Speed", bundle: .module),
-                        value: format.speed(metersPerSecond: activity.averageSpeedMetersPerSecond.map { Double($0.floatValue) }),
+                        value: format.speed(
+                            metersPerSecond: activity.averageSpeedMetersPerSecond.map { Double($0.floatValue) }
+                        ),
                         systemImage: "speedometer"
                     )
                     HistoryMetricCell(
