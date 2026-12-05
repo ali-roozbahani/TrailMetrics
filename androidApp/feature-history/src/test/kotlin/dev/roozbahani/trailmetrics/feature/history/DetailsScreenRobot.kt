@@ -14,14 +14,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
-import dev.roozbahani.trailmetrics.domain.util.formatCalories
-import dev.roozbahani.trailmetrics.domain.util.formatDistance
-import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
-import dev.roozbahani.trailmetrics.domain.util.formatSpeed
+import java.util.Locale
 
-/** Drives the real [DetailsRoot] (ViewModel from Koin) and reads what it shows. */
+/**
+ * Drives the real [DetailsRoot] (ViewModel from Koin) and reads what it shows. The expected metric texts are those of
+ * en-IE, the locale the screen test classes pin.
+ */
 class DetailsScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActivity>) {
+
+    private val metricTexts by lazy { MetricTexts(Locale.forLanguageTag("en-IE"), rule.activity.resources) }
 
     fun setContent(activityId: Long, onNavigateBack: () -> Unit = {}) = apply {
         rule.setContent {
@@ -75,10 +78,18 @@ class DetailsScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentAc
     }
 
     fun assertActivityShown(activity: ActivityRecord) = apply {
-        rule.onNodeWithText(formatDistance(activity.distanceMeters)).assertExists()
-        rule.onNodeWithText(formatElapsedTime(activity.durationMillis)).assertExists()
-        rule.onNodeWithText(formatSpeed(activity.averageSpeedMetersPerSecond)).assertExists()
-        rule.onNodeWithText(formatCalories(activity.calories)).assertExists()
+        rule.onNodeWithText(metricTexts.distance(activity.distanceMeters)).assertExists()
+        rule.onNodeWithText(metricTexts.elapsedTime(activity.durationMillis)).assertExists()
+        rule.onNodeWithText(metricTexts.speed(activity.averageSpeedMetersPerSecond)).assertExists()
+        rule.onNodeWithText(metricTexts.calories(activity.calories)).assertExists()
+    }
+
+    fun assertTextShown(text: String) = apply {
+        rule.onNodeWithText(text).assertExists()
+    }
+
+    fun assertTextNotShown(text: String) = apply {
+        rule.onNodeWithText(text).assertDoesNotExist()
     }
 
     fun assertNotFoundShown() = apply {

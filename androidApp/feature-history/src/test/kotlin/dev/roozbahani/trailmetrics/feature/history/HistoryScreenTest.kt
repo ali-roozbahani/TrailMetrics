@@ -38,8 +38,9 @@ import kotlin.test.assertEquals
  * the `onActivityClicked` callback.
  */
 @RunWith(RobolectricTestRunner::class)
-// A phone-sized screen, so the LazyColumn composes both rows of the two-row tests.
-@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+// A phone-sized screen, so the LazyColumn composes both rows of the two-row tests; en-IE, an English metric locale
+// with "." as the decimal separator, so the metric texts do not depend on the machine's locale (plan D9).
+@Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp")
 class HistoryScreenTest {
 
     @get:Rule
@@ -101,6 +102,18 @@ class HistoryScreenTest {
             .assertEmptyStateNotShown()
             .assertRowShown(RUN, CoreStrings.activity_type_running)
             .assertRowShown(RIDE, CoreStrings.activity_type_cycling)
+    }
+
+    // The locale reaches the screen: the method's qualifiers replace the class's for this case only.
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp")
+    fun `en-US shows the distance in miles`() {
+        // RUN: 1000 m, 0.62 mi.
+        activityHistoryRepository.setActivities(listOf(RUN))
+
+        showHistory()
+            .assertTextShown("0.62 mi")
+            .assertTextNotShown("1.00 km")
     }
 
     @Test

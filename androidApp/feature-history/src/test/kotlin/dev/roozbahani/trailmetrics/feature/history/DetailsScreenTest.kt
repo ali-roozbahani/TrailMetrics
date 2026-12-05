@@ -34,7 +34,9 @@ import kotlin.test.assertEquals
  * the `onNavigateBack` callback.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+// en-IE, an English metric locale with "." as the decimal separator, so the metric texts do not depend on the
+// machine's locale (plan D9).
+@Config(sdk = [35], qualifiers = "en-rIE")
 class DetailsScreenTest {
 
     @get:Rule
@@ -78,6 +80,20 @@ class DetailsScreenTest {
         showDetails(activityId = 1L)
             .assertNotLoading()
             .assertActivityShown(FIRST)
+    }
+
+    // The locale reaches the screen: the method's qualifiers replace the class's for this case only.
+    @Test
+    @Config(qualifiers = "de-rDE")
+    fun `de-DE shows a comma`() {
+        // FIRST: 1000 m at 2.5 m/s (9 km/h).
+        activityHistoryRepository.setActivities(listOf(FIRST))
+
+        showDetails(activityId = 1L)
+            .assertNotLoading()
+            .assertTextShown("1,00 km")
+            .assertTextShown("9,0 km/h")
+            .assertTextNotShown("1.00 km")
     }
 
     @Test

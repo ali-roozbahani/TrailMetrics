@@ -58,12 +58,11 @@ import coil.compose.AsyncImage
 import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.error.stringRes
+import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
+import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
-import dev.roozbahani.trailmetrics.domain.util.formatCalories
-import dev.roozbahani.trailmetrics.domain.util.formatDistance
-import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.text.DateFormat
@@ -111,6 +110,8 @@ fun HistoryScreen(
     var activityPendingDelete by remember { mutableStateOf<ActivityRecord?>(null) }
     // One formatter per screen, not one per row and recomposition (tm-robustness P2).
     val startTimeFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    // The same for the metrics: one per screen, built again only when the composition's locale changes.
+    val metricTexts = rememberMetricTexts()
 
     Scaffold(
         bottomBar = bottomBar,
@@ -145,6 +146,7 @@ fun HistoryScreen(
                             ActivityRow(
                                 activity = activity,
                                 startTimeFormat = startTimeFormat,
+                                metricTexts = metricTexts,
                                 onClick = { onAction(HistoryAction.ActivityClicked(activity.id)) },
                                 onDeleteClicked = { activityPendingDelete = activity }
                             )
@@ -194,6 +196,7 @@ private val LIST_PADDING = 16.dp
 private fun ActivityRow(
     activity: ActivityRecord,
     startTimeFormat: DateFormat,
+    metricTexts: MetricTexts,
     onClick: () -> Unit,
     onDeleteClicked: () -> Unit,
     modifier: Modifier = Modifier
@@ -287,19 +290,19 @@ private fun ActivityRow(
         ) {
             MetricCell(
                 label = stringResource(CoreStrings.label_distance),
-                value = formatDistance(activity.distanceMeters),
+                value = metricTexts.distance(activity.distanceMeters),
                 icon = Icons.Filled.Route,
                 modifier = Modifier.weight(1f)
             )
             MetricCell(
                 label = stringResource(CoreStrings.label_duration),
-                value = formatElapsedTime(activity.durationMillis),
+                value = metricTexts.elapsedTime(activity.durationMillis),
                 icon = Icons.Filled.Timer,
                 modifier = Modifier.weight(1f)
             )
             MetricCell(
                 label = stringResource(CoreStrings.label_calories),
-                value = formatCalories(activity.calories),
+                value = metricTexts.calories(activity.calories),
                 icon = Icons.Filled.LocalFireDepartment,
                 modifier = Modifier.weight(1f)
             )

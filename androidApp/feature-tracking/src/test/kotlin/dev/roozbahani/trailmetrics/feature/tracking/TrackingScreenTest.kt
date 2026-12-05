@@ -49,8 +49,9 @@ import kotlin.test.assertTrue
  * `TrackingEvent.Saved` is seen the same way, as the Root's only reaction to it.
  */
 @RunWith(RobolectricTestRunner::class)
-// A phone-sized screen, as in the other feature modules' UI tests.
-@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+// A phone-sized screen, as in the other feature modules' UI tests; en-IE, an English metric locale with "." as the
+// decimal separator, so the metric literals below do not depend on the machine's locale (plan D9).
+@Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp")
 class TrackingScreenTest {
 
     @get:Rule
@@ -206,6 +207,19 @@ class TrackingScreenTest {
         robot.waitForIdle()
             .assertTrackingControls()
             .assertWalkedMetricsShown()
+    }
+
+    // The locale reaches the screen: the method's qualifiers replace the class's for this case only.
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp")
+    fun `en-US shows the metrics in miles and mph`() {
+        showStartedSession()
+            .assertMetricsShown(distance = "0.00 mi", time = "00:00", speed = "-- mph", calories = "-- kcal")
+        walkTwoFixes()
+
+        // ~166.8 m is 0.10 mi; ~55.6 m in 30 s is 4.1 mph (6.67 km/h); calories and time do not depend on the units.
+        robot.waitForIdle()
+            .assertMetricsShown(distance = "0.10 mi", time = WALKED_TIME, speed = "4.1 mph", calories = WALKED_CALORIES)
     }
 
     @Test
