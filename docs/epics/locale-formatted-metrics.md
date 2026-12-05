@@ -19,7 +19,7 @@
 - **Approved by:** Ali Roozbahani on 2026-12-04: D1 to D9 as written, with one change asked in the review of #489 and made in this
   plan: the Live Activity's `showsHours` is measured first and stays false if it shows an hour digit below an hour (D6, S2). The owner
   still merges the PR that adds this plan (`/docs/epics/` is a protected path).
-- **Status:** approved, not started.
+- **Status:** done.
 - **Source:** BOARD.md records `units-setting` (Order 75), `shared-metrics-formatter-user-visible-strings` (Order 226) and
   `ios-hardcoded-number-formatting` (Order 227), and the owner's decisions of 2026-12-04 that answer their open questions
   (D1 and D2 below).
