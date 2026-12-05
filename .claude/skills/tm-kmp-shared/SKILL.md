@@ -81,7 +81,7 @@ convention. Extend `RouteError`/`RouteUiError` with new cases instead.
 - Not user-visible text: log messages, exception messages, identifiers, keys, test code and fakes.
 - Why: a text in code cannot be translated, and a sentence built in shared code cannot follow each
   platform's resources. Example: `RouteUiError`. Enforced: reviewer only (`tm-pr-review`, item 2).
-  Severity: blocking for a new text in code. The existing ones are known deviations (below).
+  Severity: blocking for a new text in code.
 
 ## Exhaustive `when` over a sealed type
 
@@ -160,6 +160,4 @@ CI-enforced: config `config/detekt/detekt.yml`, rules and limits in `tm-android`
 ## Known deviations in the current code
 
 Don't copy these as a pattern for new code.
-- `MetricsFormatter` (`formatDistance`, `formatSpeed`, `formatCalories`) returns finished texts with unit words
-  and placeholders ("1.50 km", "-- km/h"), which both platforms show (board: `shared-metrics-formatter-user-visible-strings`,
-  `ios-hardcoded-number-formatting`).
+- None today.

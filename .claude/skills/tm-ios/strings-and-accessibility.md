@@ -56,9 +56,6 @@ no code change.
 - A package's tests resolve one of its keys through `Bundle.module` with
   `LocalizationAssertions.assertResolves` (TestSupport); copy `HistoryTests/LocalizationTests.swift`
   for a new package (it needs `@testable import`).
-- Known limits, not fixed here: the texts that `MetricsFormatter` (Kotlin) returns, with their
-  unit words, and the widget's own number formatting are hardcoded (board:
-  `shared-metrics-formatter-user-visible-strings`, `ios-hardcoded-number-formatting`).
 
 ## Accessibility
 
@@ -80,11 +77,15 @@ no code change.
 
 ## Numbers, units and durations
 
-- User-visible numbers, units and durations are formatted per platform and locale. The direction
-  (owner decision) is not to format them in the Kotlin `domain`; moving the existing formatting out of
-  Kotlin is a refactor of its own and is not scheduled (the two board records in "Strings").
+- User-visible numbers, units and durations are formatted per platform and locale.
+  The Kotlin `domain` hands over values in SI units (metres, metres per second, kilocalories,
+  milliseconds) and formats none of them.
+- The iOS formatter of the metrics (distance, speed, calories, elapsed time) is `MetricsFormat(locale:)`
+  in `DesignSystem`, for the app and the Live Activity widget alike: Foundation format styles with
+  `usage: .asProvided`, the units of the locale's measurement system (miles for the US and UK systems),
+  and the placeholders ("-- km/h", "-- kcal") from DesignSystem's `Localizable.xcstrings`. The views build it
+  from `@Environment(\.locale)`; `TrackingActivityAttributes.ContentState` formats with `shownDistance(locale:)`
+  and `shownSpeed(locale:)`; the widget extension links `DesignSystem` (no `SharedKit`).
 - New Swift code does not use `String(format:)` for a number the user reads. Use the format styles
   (`value.formatted(...)`, `Measurement` with `.formatted(.measurement(...))`, `Duration.formatted`,
   `Date.FormatStyle`), which follow the locale, or `Text(value, format:)`.
-- Existing exceptions, not to copy: `TrackingWidget/TrackingLiveActivity.swift` formats
-  distance, pace and elapsed time with `String(format:)` (board: `ios-hardcoded-number-formatting`).
