@@ -17,7 +17,9 @@
 #   any Gradle build) on a new local branch `chore/wt-<name>` that starts at the tip of `--from`
 #   (the committed state: uncommitted changes of the main clone are not in it). Each `--allow` is a
 #   repo-relative path the implementer may write: a directory (a prefix) or one file; no `..`, no
-#   absolute path, no glob, nothing under `.git`. At least one is required. The record is written to
+#   absolute path, no glob, nothing under `.git`. A path written with a trailing `/` (`dir/`) is a
+#   directory whether or not it exists in the start commit (a new directory the task creates); a path
+#   without one is a directory only when it exists there, else one file. At least one is required. The record is written to
 #   the worktree's own git directory (`<git dir>/worktrees/<name>/tm-subagent/`: `allowed`, `from`,
 #   `base`, `branch`), which no file tool of the implementer is allowed to write, and is what the
 #   guard and `take` read.
@@ -154,6 +156,7 @@ cmd_create() {
             --allow)
                 [ $# -ge 2 ] || usage
                 n="$(normalize_allow "$2")" || refuse "--allow '$2' is not a repo-relative path (no '..', no absolute path, no glob, nothing under .git)"
+                case "$2" in */) n="$n/" ;; esac
                 allowed="$allowed$n"$'\n'; shift 2 ;;
             --ios) ios=1; shift ;;
             --android) android=1; shift ;;
@@ -186,10 +189,12 @@ cmd_create() {
     git worktree add -q -b "$branch" "$dir" "$sha" || refuse "git worktree add failed"
     rec="$(record_dir "$dir")" || refuse "cannot read the new worktree's git directory"
     mkdir -p "$rec"
-    # A directory that exists in the start commit is stored with a trailing slash (a prefix).
+    # A directory is stored with a trailing slash (a prefix): one given as `dir/`, or one that exists in the
+    # start commit.
     : > "$rec/allowed"
     printf '%s' "$allowed" | while IFS= read -r e; do
         [ -n "$e" ] || continue
+        case "$e" in */) printf '%s\n' "$e" >> "$rec/allowed"; continue ;; esac
         if [ -d "$dir/$e" ]; then printf '%s/\n' "$e" >> "$rec/allowed"; else printf '%s\n' "$e" >> "$rec/allowed"; fi
     done
     printf '%s\n' "$from" > "$rec/from"
@@ -497,6 +502,12 @@ self_test() {
     check "check-path: a '..' path is not allowed" "" 1 w check-path "$wt" src/../c.txt
     check "check-path: a directory that is not a worktree" "" 1 w check-path "$tmp" src/a.txt
     check "list names the worktree" "impl  branch chore/wt-impl" 0 w list
+    check "create keeps a new directory given with a slash" "created worktree" 0 w create newdir --from chore/task --allow lib/new/ --allow lib/one.kt
+    check "the new directory is stored with its slash" "lib/new/" 0 cat "$repo/.git/worktrees/newdir/tm-subagent/allowed"
+    check "check-path: a file under the new directory" "" 0 w check-path "$tmp/wts/newdir" lib/new/deep/a.kt
+    check "check-path: a sibling of the new directory is not allowed" "" 1 w check-path "$tmp/wts/newdir" lib/new-x/a.kt
+    check "check-path: a path without a slash that does not exist stays one file" "" 1 w check-path "$tmp/wts/newdir" lib/one.kt/a.kt
+    w remove newdir --force >/dev/null 2>&1
 
     check "take with nothing to take" "nothing to take" 0 w take impl
     commit_in src/a.txt "one changed"

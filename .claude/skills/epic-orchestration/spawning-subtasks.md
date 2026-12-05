@@ -27,7 +27,7 @@ integrates its commits. For each subtask of a wave, from the main clone with a c
 1. `git switch -c <the subtask's branch> feature/epic/<slug>`. The branch is the plan's `branch`; it is local and is never pushed, and it stays checked out in the main clone
    until the worker's commits are taken.
 2. `scripts/subagent/worktree.sh create <name> --from <the subtask's branch> --allow <path>... [--ios] [--android]`, with `<name>` the subtask id in lower case
-   (`s2`) and one `--allow` per `allowed_paths` entry: a file path as it is, `dir/**` as `dir`. `--ios` and `--android` as the subtask's tests need them (the links
+   (`s2`) and one `--allow` per `allowed_paths` entry: a file path as it is, `dir/**` as `dir/` (the trailing slash keeps a directory that does not exist yet a directory). `--ios` and `--android` as the subtask's tests need them (the links
    to the git-ignored iOS secrets config and `local.properties`, never read or copied; `worktree.sh` header). It prints the task file's path.
 3. Write the task file there with the Write tool (`subtask-prompt.md`), start the worker (Agent tool, `subagent_type: implementer`, prompt `TASK_FILE: <path>`),
    in the background when the wave has a second worker or other work waits. Its completion notice is handled as `running-an-epic.md`, step 3.7 says (a report
