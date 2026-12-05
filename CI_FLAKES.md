@@ -554,6 +554,19 @@ run, and the jobs it hit are counted below.
   during a redraw. Every failing gate's capture is read for the distance between the tap and the nearest earlier update (the
   app's `Updating activity` line) and the result added to its occurrence here. The claim is made only after 30 gate runs in a row
   without this failure, counted from that PR's merge (no extra gate runs for it), or after a capture that rules the redraw out.
+- Reproduction (2026-12-05, epic `gate-speed-and-live-activity-flake`, subtask S1, option C chosen by the owner): not reproduced.
+  - Method: the whole iOS UI suite, 12 iterations of `scripts/heavy-run.sh scripts/ios-ui-tests.sh --sim-log <file>` in the main
+    clone on commit db4e42d4 (`main` after #496, which contains #479's 52c778a1), bound 12 iterations or 2 h 45 min. The clone's
+    HEAD and an empty `git status --porcelain` were the same before the first iteration and after the last.
+  - Result: 12 of 12 passed, each "Executed 28 tests, with 0 failures", 638 to 659 s per iteration (M), 7780 s of wall time
+    (19:45:14Z to 21:54:53Z, M). No capture was kept (a passing run deletes it), so there is no tap-to-update distance to add.
+    The record's Done when, 5 consecutive local runs of the iOS UI suite, is shown by iterations 1 to 5 (and 1 to 12).
+  - Machine state: no Android emulator, no other booted simulator, no other heavy run during the iterations (the heavy-run log
+    shows only the 12 iterations), load average 1.8 at the start, swap 1.7 to 3.2 GB used.
+  - What it means: at the old rate of about 30 % per suite run, 12 passes in a row has a probability of about 1.4 % (0.70^12),
+    so the rate is lower since #479; it is not the proof that the flake is fixed. The 30-gate count (gate runs with an iOS UI
+    step since #479's merge, without this failure) stands at 15; the reproduction's runs are not gate runs and do not count.
+    The record stays open (option C), and the count keeps growing with the gate runs that run the iOS UI step.
 
 ## android-ui-notification-stop-action-hidden
 
