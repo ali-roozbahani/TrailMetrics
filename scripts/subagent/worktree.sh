@@ -23,6 +23,8 @@
 #   the worktree's own git directory (`<git dir>/worktrees/<name>/tm-subagent/`: `allowed`, `from`,
 #   `base`, `branch`), which no file tool of the implementer is allowed to write, and is what the
 #   guard and `take` read.
+#   A path that already exists refuses, except one that holds only an empty `.gradle` directory (a
+#   leftover that reappears after `remove`), which `create` clears with `rmdir` and reports.
 #   `--ios` / `--android` put a symbolic link to the git-ignored iOS secrets config / `local.properties`
 #   of the main clone into the worktree, so the module's build works there. The files are never read,
 #   printed or copied by this script; a missing one refuses. The worktree path differs from the root
@@ -168,6 +170,12 @@ cmd_create() {
     branch="chore/wt-$name"
     dir="$(wt_root_dir)/$name"
     git show-ref --verify --quiet "refs/heads/$branch" && refuse "the branch $branch already exists"
+    # A removed worktree's path can come back holding only an empty `.gradle` directory (seen after `remove` in
+    # 2026-11 and 2026-12, written later by something outside this script, not by the worktree's own processes). It
+    # holds nothing, so it is cleared; `rmdir` removes only empty directories, so anything else still refuses.
+    if [ -d "$dir" ] && [ -z "$(ls -A "$dir/.gradle" 2>/dev/null)" ] && [ "$(ls -A "$dir")" = ".gradle" ]; then
+        rmdir "$dir/.gradle" "$dir" 2>/dev/null && echo "cleared a leftover empty .gradle at $dir"
+    fi
     [ ! -e "$dir" ] || refuse "$dir already exists"
     if [ "$ios" = 1 ]; then
         src="$MAIN/iosApp/TrailMetrics/Secrets.xcconfig"
@@ -479,6 +487,13 @@ self_test() {
     echo task > "$tmp/wts/impl.task.md"
     check "the branch is chore/wt-impl" "chore/wt-impl" 0 git -C "$wt" symbolic-ref --short HEAD
     check "create refuses a second worktree of the same name" "already exists" 1 w create impl --from chore/task --allow src
+    mkdir -p "$tmp/wts/leftover/.gradle"
+    check "create clears a leftover path that holds only an empty .gradle" "cleared a leftover empty .gradle" 0 w create leftover --from chore/task --allow src
+    w remove leftover --force >/dev/null 2>&1
+    mkdir -p "$tmp/wts/leftover2/.gradle" && : > "$tmp/wts/leftover2/.gradle/x"
+    check "create refuses a leftover whose .gradle holds a file" "already exists" 1 w create leftover2 --from chore/task --allow src
+    mkdir -p "$tmp/wts/leftover3/.gradle" "$tmp/wts/leftover3/other"
+    check "create refuses a leftover that holds more than .gradle" "already exists" 1 w create leftover3 --from chore/task --allow src
     check "check-path: a file under an allowed directory" "" 0 w check-path "$wt" src/deep/x.kt
     check "check-path: the allowed file" "" 0 w check-path "$wt" docs/new.txt
     check "check-path: another file of that directory is not allowed" "" 1 w check-path "$wt" docs/b.txt
