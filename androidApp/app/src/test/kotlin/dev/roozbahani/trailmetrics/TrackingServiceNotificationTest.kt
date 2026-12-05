@@ -16,6 +16,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import dev.roozbahani.trailmetrics.data.tracking.StopTrackingAuthorization
 import dev.roozbahani.trailmetrics.data.tracking.TrackingService
 import dev.roozbahani.trailmetrics.data.tracking.OffMainLazy
+import dev.roozbahani.trailmetrics.di.appModule
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -31,6 +32,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -83,7 +85,10 @@ class TrackingServiceNotificationTest {
         )
         manager.start(Coordinates(47.0, 8.0), ActivityType.Running)
         startKoin {
+            // The app's own binding of the notifications' metric texts (appModule), on this application's resources.
+            androidContext(application)
             modules(
+                appModule,
                 module {
                     single { manager }
                     single { OffMainLazy(lazyOf(manager), UnconfinedTestDispatcher()) }
@@ -178,6 +183,17 @@ class TrackingServiceNotificationTest {
 
         assertFalse(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Paused · "))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun `the paused notification shows miles in en-US`() {
+        manager.pause()
+        val notification = observedNotification()
+
+        // No fix yet: the distance is zero, in miles with two decimals; the frozen clock gives no elapsed time.
+        val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertEquals("Paused · 0.00 mi · 00:00", text)
     }
 
     private companion object {

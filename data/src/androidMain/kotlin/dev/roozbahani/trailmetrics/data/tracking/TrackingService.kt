@@ -27,6 +27,9 @@ class TrackingService : LifecycleService(), KoinComponent {
 
     private val logger by inject<Logger>()
 
+    // Bound by the app over core-ui's formatter; resolved at the first metric text, it builds nothing heavy.
+    private val metricTexts by inject<NotificationMetricTexts>()
+
     private var trackingStateObservationJob: Job? = null
 
     override fun onCreate() {
@@ -67,7 +70,7 @@ class TrackingService : LifecycleService(), KoinComponent {
 
         override fun leaveNotice(notice: RestartNotice) {
             stopForeground(STOP_FOREGROUND_REMOVE)
-            val text = restartNoticeText(this@TrackingService, notice)
+            val text = restartNoticeText(this@TrackingService, notice, metricTexts)
             val notification =
                 buildRestoredNotification(this@TrackingService, CHANNEL_ID, R.drawable.ic_notif_location, text)
             getSystemService(NotificationManager::class.java).notify(RESTORED_NOTIFICATION_ID, notification)
@@ -132,7 +135,7 @@ class TrackingService : LifecycleService(), KoinComponent {
         }
         return builder
             .setContentTitle(getString(R.string.tracking_notification_title))
-            .setContentText(trackingNotificationText(this, state))
+            .setContentText(trackingNotificationText(this, state, metricTexts))
             .setSmallIcon(R.drawable.ic_notif_location)
             .setContentIntent(buildOpenTrackingPendingIntent(this, OPEN_TRACKING_REQUEST_CODE))
             .addAction(0, getString(R.string.tracking_notification_stop), buildStopPendingIntent())

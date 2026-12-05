@@ -11,7 +11,8 @@ class KoinGraphAndroidTest {
     // string. LocationRepository, its only consumer, is overridden.
     // The session-ended notifier needs the application Context, so it is resolved by the device test
     // (SessionEndedNotificationOpensFinishCardTest). Nothing in the graph consumes it: TrackingService
-    // reads it with getOrNull.
+    // reads it with getOrNull. It also needs NotificationMetricTexts, which the app module binds (not part
+    // of this graph); NotificationMetricTextsAdapterTest in androidApp/app asserts that binding.
     @Test
     fun `every definition of the Android graph resolves`() {
         checkKoinGraph(

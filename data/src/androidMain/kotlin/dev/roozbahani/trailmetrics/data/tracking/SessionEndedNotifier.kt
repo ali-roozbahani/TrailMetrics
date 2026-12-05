@@ -9,8 +9,6 @@ import dev.roozbahani.trailmetrics.domain.model.SessionEndedByItself
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
-import dev.roozbahani.trailmetrics.domain.util.formatDistance
-import dev.roozbahani.trailmetrics.domain.util.formatElapsedTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,11 +41,13 @@ enum class SessionEndedRemovalOutcome { Removed, Failed }
  * that hands each event to one collector, so [start] collects once, however often it is called. The post and the
  * removal run under one lock, off the main thread, and a post re-reads the state under it: a session that already
  * left Finished posts nothing, so no post follows the removal for the same session, and an event that waited in the
- * channel posts nothing for another session's Finished ([SessionEndedByItself.finishedState]).
+ * channel posts nothing for another session's Finished ([SessionEndedByItself.finishedState]). The distance and the
+ * time are formatted by [metricTexts] at the post, on [scope]'s thread, for the locale of that moment.
  */
 class SessionEndedNotifier(
     context: Context,
     private val logger: Logger,
+    private val metricTexts: NotificationMetricTexts,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) {
     private val appContext: Context = context.applicationContext
@@ -124,8 +124,8 @@ class SessionEndedNotifier(
         )
         val text = appContext.getString(
             R.string.session_end_notification_text,
-            formatDistance(event.distanceMeters),
-            formatElapsedTime(event.elapsedMillis)
+            metricTexts.distance(event.distanceMeters),
+            metricTexts.elapsedTime(event.elapsedMillis)
         )
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setContentTitle(appContext.getString(R.string.session_end_notification_title))
