@@ -58,8 +58,10 @@ final class LiveActivityStopUITests: XCTestCase {
         springboard.tapLiveActivityStop()
         springboard.expectNoLiveActivity()
 
-        // A launch without arguments, as the intent's process was: it reads the Room store that process left.
+        // A launch without a scenario argument (the locale only), as the intent's process was: it reads the Room
+        // store that process left.
         let app = XCUIApplication()
+        app.launchArguments += XCUIApplication.localeArguments()
         app.launch()
         expectRouteScreenWithNoSession(in: app, after: "the relaunch")
 

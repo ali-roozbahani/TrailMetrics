@@ -32,8 +32,10 @@ final class RoutePlanRelaunchUITests: XCTestCase {
         XCTAssertTrue(scenarioApp.buttons["Start"].waitForExistence(timeout: 10), "The Tracking screen was not shown")
         scenarioApp.terminate()
 
-        // A launch without arguments, as the system's relaunch: it reads the Room store the first launch left.
+        // A launch without a scenario argument (the locale only), as the system's relaunch: it reads the Room store
+        // the first launch left.
         let app = XCUIApplication()
+        app.launchArguments += XCUIApplication.localeArguments()
         app.launch()
         XCTAssertTrue(
             app.buttons["Start Tracking"].waitForExistence(timeout: 10),

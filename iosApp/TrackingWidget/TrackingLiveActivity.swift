@@ -18,14 +18,14 @@ struct TrackingLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     if !context.isStale {
                         metricLabel(systemImage: "point.topleft.down.curvedto.point.bottomright.up") {
-                            Text(context.state.shownDistance)
+                            Text(context.state.shownDistance())
                         }
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !context.isStale {
                         metricLabel(systemImage: "speedometer") {
-                            Text(context.state.shownSpeed)
+                            Text(context.state.shownSpeed())
                         }
                     }
                 }
@@ -56,7 +56,7 @@ struct TrackingLiveActivity: Widget {
                     Image(systemName: "exclamationmark.circle")
                         .accessibilityLabel(Text("Tracking stopped", bundle: .main))
                 } else {
-                    Text(context.state.shownDistance)
+                    Text(context.state.shownDistance())
                         .monospacedDigit()
                 }
             } minimal: {
@@ -110,13 +110,13 @@ private struct TrackingLockScreenView: View {
                         label: Text("Distance", bundle: .main),
                         systemImage: "point.topleft.down.curvedto.point.bottomright.up"
                     ) {
-                        Text(context.state.shownDistance)
+                        Text(context.state.shownDistance())
                     }
                     metric(label: Text("Time", bundle: .main), systemImage: "timer") {
                         ElapsedTimerText(state: context.state)
                     }
                     metric(label: Text("Speed", bundle: .main), systemImage: "speedometer") {
-                        Text(context.state.shownSpeed)
+                        Text(context.state.shownSpeed())
                     }
                 }
             }

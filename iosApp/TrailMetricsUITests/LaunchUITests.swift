@@ -35,6 +35,7 @@ final class LaunchUITests: XCTestCase {
     @MainActor
     func test_launchWithoutScenario_runsTheRealApp_evenWithAScenarioChoiceLeftBehind() {
         let app = XCUIApplication()
+        app.launchArguments += XCUIApplication.localeArguments()
         app.launchArguments += ["-uiTestPersistedScenario", "FailedDelete"] + XCUIApplication.noScenarioArguments
         app.launch()
 
