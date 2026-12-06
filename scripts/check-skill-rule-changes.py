@@ -16,8 +16,12 @@ What is read: the diff of the two commits, for every file under `.claude/skills/
 file named `CLAUDE.md` (at the root or in any directory). Nothing else is read.
 
 What is listed: every removed line (a `-` line of the diff, so a rewritten line too) that holds
-a rule word: must, never, always, do not, don't, required, forbidden, only, at most, at least;
-whole words, case-insensitive, the two-word ones with any whitespace between their words.
+a rule word: must, never, always, do not, don't, required, forbidden, only, at most, at least,
+blocking, and every word that starts with escalat (escalate, escalates, escalated, escalation,
+ESCALATE_TO_HUMAN); whole words, case-insensitive, the two-word ones with any whitespace between
+their words. Why the last two: a rule written as "... stay an escalation" or "is blocking" holds
+none of the others, and its weakening must not slip past (owner decision of 2026-12-06; an extra
+listed line costs only a note in a PR that tm-pr-review item 10 already escalates).
 A rewritten rule line is listed whatever changed in one of its rule sentences, a number included.
 
 What is not listed:
@@ -69,7 +73,8 @@ from pathlib import Path
 USAGE = "usage: check-skill-rule-changes.sh [--repo <dir>] <base> <head> | --self-test"
 
 RULE_WORDS = re.compile(
-    r"\b(?:must|never|always|do\s+not|don['’]t|required|forbidden|only|at\s+most|at\s+least)\b",
+    r"\b(?:must|never|always|do\s+not|don['’]t|required|forbidden|only|at\s+most|at\s+least"
+    r"|blocking|escalat\w*)\b",
     re.IGNORECASE)
 
 DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
@@ -278,6 +283,17 @@ MATCH_CASES = [
     ("do nothing", False),
     ("at mostly", False),
     ("a number: 15 minutes", False),
+    ("Any change to `KoinHelper` stays an escalation.", True),
+    ("It escalates.", True),
+    ("Escalate it.", True),
+    ("escalated", True),
+    ("`ESCALATE_TO_HUMAN` with the reason", True),
+    ("A missing test is blocking.", True),
+    ("a [blocking] finding", True),
+    ("non-blocking report", True),
+    ("the scale and the block", False),
+    ("blocked, blocks, unblock", False),
+    ("de-scalation", False),
 ]
 
 # (line, its sentences joined with " | "): the sentence split of a removed line.
