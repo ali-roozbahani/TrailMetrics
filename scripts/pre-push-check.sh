@@ -167,6 +167,9 @@ gate_self_test_list() {
 # read, or no temp directory for the workers' state, stops the gate; a self-test that left no result is a failure.
 # Parallel since S6 of docs/epics/gate-speed-and-live-activity-flake.md: 10 parallel runs in a row passed after the
 # cause of the one parallel failure was fixed (a pipe race in scripts/classify-changes.sh's fixture check).
+# TM_GATE_SELF_TEST_CLAIMS=<file> (the self-test sets it): each worker appends one line per index it claims (index, name,
+# worker number, pid, time), so a self-test that ran twice (CI_FLAKES.md, tooling-gate-parallel-self-test-double-start)
+# shows which workers claimed it.
 gate_run_self_tests() {
     local label="$1" list name script jobs state n i w rc elapsed result first_failed="" not_started=0
     local -a names=() scripts=() logs=() pids=()
@@ -196,6 +199,8 @@ gate_run_self_tests() {
             i=0
             while [ "$i" -lt "$n" ] && [ ! -e "$state/stop" ]; do
                 if mkdir "$state/claim-$i" 2>/dev/null; then
+                    [ -z "${TM_GATE_SELF_TEST_CLAIMS:-}" ] \
+                        || echo "claim $i (${names[$i]}) worker $w pid ${BASHPID:-$$} at ${SECONDS}s" >>"$TM_GATE_SELF_TEST_CLAIMS"
                     GATE_CURRENT_STEP="${names[$i]}"
                     started=$SECONDS
                     gate_exec "${scripts[$i]}" --self-test >"${logs[$i]}" 2>&1 </dev/null
@@ -1095,8 +1100,10 @@ gate_self_test() {
         local name="$1" jobs="$2"
         shift 2
         : > "$ST_ROOT/$name.events"
+        : > "$ST_ROOT/$name.claims"
         (
             ST_EVENTS="$ST_ROOT/$name.events"
+            TM_GATE_SELF_TEST_CLAIMS="$ST_ROOT/$name.claims"
             ST_PAR_LIST="$(for st_n in "$@"; do printf '%s\tscripts/%s.sh\n' "$st_n" "$st_n"; done)"
             GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
             GATE_STEP_NO=0; GATE_QUIET_PASSED=0
@@ -1128,7 +1135,13 @@ gate_self_test() {
         && [ "$(grep -c '^start ' "$ST_ROOT/par-pass.events")" = 3 ] \
         && grep -qxF 'start pass-2: scripts/pass-2.sh --self-test' "$ST_ROOT/par-pass.events"; then
         st_ok "parallel self-tests: all three ran once and the group prints its one summary line"
-    else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
+    else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events"), claims $(tr '\n' '/' < "$ST_ROOT/par-pass.claims")"; fi
+    # The claim record (TM_GATE_SELF_TEST_CLAIMS): one line per index, each naming its self-test, a worker and a pid.
+    if [ "$(wc -l < "$ST_ROOT/par-pass.claims" | tr -d ' ')" = 3 ] \
+        && grep -qE '^claim 1 \(pass-2\) worker [0-9]+ pid [0-9]+ at [0-9]+s$' "$ST_ROOT/par-pass.claims" \
+        && [ "$(cut -d' ' -f2 "$ST_ROOT/par-pass.claims" | sort -u | tr '\n' ' ')" = '0 1 2 ' ]; then
+        st_ok "parallel self-tests: the claim record has one line per self-test, with its worker and pid"
+    else st_bad "parallel self-tests, the claim record: $(tr '\n' '/' < "$ST_ROOT/par-pass.claims")"; fi
     if [ "$(sed -n 2p "$ST_ROOT/par-pass.events" | cut -c1-6)" = 'start ' ]; then
         st_ok "parallel self-tests: by default the second one starts before the first one ends"
     else st_bad "parallel self-tests ran one after another: $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
