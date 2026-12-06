@@ -4,64 +4,69 @@
 # treats a change to this file as light (no Android or iOS build or test can depend on a tooling self-test), while
 # scripts/checks/self-tests.list, which holds the groups that only the iOS job runs, stays heavy. Register the
 # self-test of a new tooling script here.
-tooling	self-test list self-test	scripts/checks/self-tests.sh
-tooling	PR base self-test	scripts/ci/pr-base.sh
-tooling	full clone check self-test	scripts/check-full-clone.sh
-tooling	scripts index self-test	scripts/checks/scripts-index.sh
-tooling	protected paths self-test	scripts/check-protected-paths.sh
-tooling	workflow guard self-test	scripts/check-workflow-guard.sh
-tooling	stray UI emulator check self-test	scripts/check-ui-emulator-free.sh
-tooling	run-limited self-test	scripts/run-limited.sh
-tooling	main UI run self-test	scripts/main-ui-run.sh
-tooling	ui flake self-test	scripts/ui-flake.sh
-tooling	iOS UI simulator log self-test	scripts/ios-ui-tests.sh
-tooling	Android UI device log self-test	scripts/android-ui-tests.sh
+# The order is the gate's load balance (scripts/pre-push-check.sh, gate_run_self_tests): with its default of 8 workers,
+# worker w runs positions w, w+8, w+16, ... of the list (this file first, then the macos group of scripts/checks/self-tests.list),
+# so the order decides which self-tests share a worker. It was set from the measured durations (2026-12-06, four --static runs:
+# longest first, each to the worker with the least total so far) so each worker's total is about the same; a new self-test
+# goes at the end, which moves no other position. Re-balance when one worker's total stands out (the PR that did it gives the method).
 tooling	change classification self-test	scripts/classify-changes.sh
-tooling	heavy scripts check self-test	scripts/check-heavy-scripts.sh
-tooling	reviewer workflow self-test	scripts/check-pr-review-workflow.sh
-tooling	skill rule-change self-test	scripts/check-skill-rule-changes.sh
-tooling	swiftlint pin self-test	scripts/swiftlint-pin.sh
-tooling	no println check self-test	scripts/check-no-println.sh
-tooling	ci triggers check self-test	scripts/check-ci-triggers.sh
-tooling	kover floors self-test	scripts/check-kover-floors.sh
-tooling	room schema self-test	scripts/check-room-schema.sh
-tooling	iOS scope self-test	scripts/check-ios-scope.sh
-tooling	variant API check self-test	scripts/check-variant-api.sh
-tooling	scrub-env self-test	scripts/scrub-env.sh
-tooling	xcode log filter self-test	scripts/filter-xcode-log.sh
-tooling	CI verdict reader self-test	scripts/read-ci-verdict.sh
-tooling	CI re-run guard self-test	scripts/rerun-failed-once.sh
-tooling	local review gate self-test	scripts/local-review-gate.sh
 tooling	local review hook self-test	scripts/claude-hooks/require-local-review.sh
-tooling	CI wait self-test	scripts/wait-for-checks.sh
-tooling	main CI status self-test	scripts/main-ci-status.sh
-tooling	board check self-test	scripts/check-board.sh
-tooling	push hook self-test	scripts/claude-hooks/block-git-push.sh
-tooling	prune merged branches self-test	scripts/prune-merged-branches.sh
-tooling	branch-create hook self-test	scripts/claude-hooks/block-branch-create-while-merged-branches.sh
-tooling	skill changes digest self-test	scripts/skill-changes-digest.sh
-tooling	PR description helper self-test	scripts/set-pr-body.sh
-tooling	clean agent workspace self-test	scripts/dev/clean-agent-workspace.sh
-tooling	heavy run lock self-test	scripts/heavy-run.sh
+tooling	iOS UI simulator log self-test	scripts/ios-ui-tests.sh
 tooling	PR queue self-test	scripts/queue/queue.sh
-tooling	subagent worktree self-test	scripts/subagent/worktree.sh
+tooling	protected paths self-test	scripts/check-protected-paths.sh
+tooling	reviewer workflow self-test	scripts/check-pr-review-workflow.sh
+tooling	clean agent workspace self-test	scripts/dev/clean-agent-workspace.sh
 tooling	subagent guard self-test	scripts/subagent/guard.sh
-tooling	PR watcher self-test	scripts/queue/watch-prs.sh
-tooling	branch update fallback self-test	scripts/queue/update-branch.sh
-tooling	merge-only check self-test	scripts/queue/merge-only-check.sh
-tooling	local verdict for head self-test	scripts/queue/local-verdict-for-head.sh
-tooling	gate evidence at merge self-test	scripts/queue/gate-evidence.sh
-tooling	local review prepare self-test	scripts/local-review-prepare.sh
-tooling	local review verdict recorder self-test	scripts/local-review-record-verdict.sh
-tooling	cancel head CI self-test	scripts/cancel-head-ci.sh
-tooling	reviewer input check self-test	scripts/review-input-check.sh
+tooling	kover floors self-test	scripts/check-kover-floors.sh
+tooling	iOS scope self-test	scripts/check-ios-scope.sh
 tooling	gate self-test	scripts/pre-push-check.sh
-tooling	gate result self-test	scripts/gate-result.sh
-tooling	epic merge-subtask self-test	scripts/epic/merge-subtask.sh
-tooling	epic report check self-test	scripts/epic/check-report.sh
-tooling	epic device log self-test	scripts/epic/keep-device-log.sh
-tooling	PR description check self-test	scripts/check-pr-description.sh
-tooling	PR comment post self-test	scripts/post-pr-comment.sh
-tooling	no analytics linked self-test	scripts/check-no-analytics-linked.sh
+tooling	skill rule-change self-test	scripts/check-skill-rule-changes.sh
+tooling	run-limited self-test	scripts/run-limited.sh
+tooling	CI wait self-test	scripts/wait-for-checks.sh
+tooling	room schema self-test	scripts/check-room-schema.sh
+tooling	subagent worktree self-test	scripts/subagent/worktree.sh
+tooling	CI verdict reader self-test	scripts/read-ci-verdict.sh
+tooling	merge-only check self-test	scripts/queue/merge-only-check.sh
 tooling	KMP framework build self-test	scripts/build-kmp-framework.sh
+tooling	heavy run lock self-test	scripts/heavy-run.sh
+tooling	main UI run self-test	scripts/main-ui-run.sh
+tooling	push hook self-test	scripts/claude-hooks/block-git-push.sh
+tooling	branch-create hook self-test	scripts/claude-hooks/block-branch-create-while-merged-branches.sh
+tooling	PR watcher self-test	scripts/queue/watch-prs.sh
+tooling	scrub-env self-test	scripts/scrub-env.sh
+tooling	gate evidence at merge self-test	scripts/queue/gate-evidence.sh
+tooling	epic report check self-test	scripts/epic/check-report.sh
+tooling	branch update fallback self-test	scripts/queue/update-branch.sh
+tooling	xcode log filter self-test	scripts/filter-xcode-log.sh
+tooling	local review gate self-test	scripts/local-review-gate.sh
+tooling	local review prepare self-test	scripts/local-review-prepare.sh
+tooling	variant API check self-test	scripts/check-variant-api.sh
+tooling	no analytics linked self-test	scripts/check-no-analytics-linked.sh
+tooling	prune merged branches self-test	scripts/prune-merged-branches.sh
+tooling	PR base self-test	scripts/ci/pr-base.sh
+tooling	workflow guard self-test	scripts/check-workflow-guard.sh
+tooling	heavy scripts check self-test	scripts/check-heavy-scripts.sh
+tooling	local verdict for head self-test	scripts/queue/local-verdict-for-head.sh
+tooling	ui flake self-test	scripts/ui-flake.sh
+tooling	epic merge-subtask self-test	scripts/epic/merge-subtask.sh
+tooling	stray UI emulator check self-test	scripts/check-ui-emulator-free.sh
+tooling	CI re-run guard self-test	scripts/rerun-failed-once.sh
+tooling	epic device log self-test	scripts/epic/keep-device-log.sh
+tooling	skill changes digest self-test	scripts/skill-changes-digest.sh
+tooling	PR description check self-test	scripts/check-pr-description.sh
+tooling	main CI status self-test	scripts/main-ci-status.sh
 tooling	simulate route self-test	scripts/simulate-route.sh
+tooling	board check self-test	scripts/check-board.sh
+tooling	Android UI device log self-test	scripts/android-ui-tests.sh
+tooling	full clone check self-test	scripts/check-full-clone.sh
+tooling	reviewer input check self-test	scripts/review-input-check.sh
+tooling	PR comment post self-test	scripts/post-pr-comment.sh
+tooling	self-test list self-test	scripts/checks/self-tests.sh
+tooling	ci triggers check self-test	scripts/check-ci-triggers.sh
+tooling	cancel head CI self-test	scripts/cancel-head-ci.sh
+tooling	local review verdict recorder self-test	scripts/local-review-record-verdict.sh
+tooling	gate result self-test	scripts/gate-result.sh
+tooling	PR description helper self-test	scripts/set-pr-body.sh
+tooling	no println check self-test	scripts/check-no-println.sh
+tooling	swiftlint pin self-test	scripts/swiftlint-pin.sh
+tooling	scripts index self-test	scripts/checks/scripts-index.sh
