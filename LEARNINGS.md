@@ -1121,3 +1121,14 @@ that runner. The fix (#517) stops the clock in the matcher, which XCTest calls b
 `XCTFail`, time it to the report (the matcher), not to the return of the code, because the time XCTest spends recording is
 not the code's.
 
+## A PR's head moves a moment after the push returns (2026-12-06)
+
+On #518, `scripts/wait-for-checks.sh --review-first 518` was started right after a push and printed `SUPERSEDED 38b6ddc4...`,
+the SHA just pushed; the same command run again worked. The wait takes the SHA it watches from its first read of the PR. That
+read came at 22:29:23Z, and GitHub's first check suite for the pushed head is from 22:29:24Z: the push command had returned, but
+the PR still showed the old head `0906f635`, so the wait watched the old head and saw the new one at its next read, 30 s later.
+Had the old head's checks been finished, the wait would have reported them as the PR's. The fix (#520) is `--expect-head
+<sha>`: the wait after a push names the pushed SHA (`tm-agent-loop`, `watching-ci.md`), watches it from the start, and reads
+the PR again while it shows another head (at most 4 reads, then `HEAD_NOT_ON_PR`). The general rule: after a write to a
+remote service, wait on the value you wrote, not on the first value the service reads back.
+

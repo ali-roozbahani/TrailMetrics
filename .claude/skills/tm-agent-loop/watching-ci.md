@@ -29,14 +29,21 @@ green check run can still carry `[blocking]` findings (`ESCALATE_TO_HUMAN`,
 `APPROVE, <n> important`). So after a push run this first, on its own:
 
 ```bash
-scripts/wait-for-checks.sh --review-first <PR number>
+scripts/wait-for-checks.sh --review-first --expect-head "$(git rev-parse HEAD)" <PR number>
 ```
+
+Every wait started after a push of this session names the pushed SHA with `--expect-head` (run from the
+pushed branch, so `git rev-parse HEAD` is that SHA). GitHub moves the PR's head a moment after the push
+command returns: a wait given only the PR number takes the head from its first read, and on #518 that read
+came one second before the move, so the wait watched the old head and printed `SUPERSEDED <the pushed SHA>`
+(and with the old head's checks already finished it would have reported those). With `--expect-head` the wait
+watches the pushed SHA from the start and reads the PR again while it still shows the old head.
 
 Given a PR number it reads the verdict itself (`scripts/read-ci-verdict.sh`, section 7) the moment
 `Review — pr-reviewer` of the head SHA is completed, prints `REVIEW_VERDICT <the verdict line>`, and then:
 
 - A bare `APPROVE`: it prints `REVIEW_DONE <conclusion>; still running: <names>[; missing: <names>]`
-  (exit 0). Go on with `scripts/wait-for-checks.sh <PR number>` for the rest.
+  (exit 0). Go on with `scripts/wait-for-checks.sh --expect-head "$(git rev-parse HEAD)" <PR number>` for the rest.
 - Anything else ends the wait at once, with the other jobs still running, like a failed job:
   `REVIEW_ACTION <verdict line>; still running: <names>` (exit 4). That is `ESCALATE_TO_HUMAN` (also a
   bare one: its report can hold a `[blocking]` finding the line does not show), `CHANGES`,
@@ -48,7 +55,7 @@ Given a PR number it reads the verdict itself (`scripts/read-ci-verdict.sh`, sec
     `--review-first` on the new head. These rounds count toward the 2 CI-fix rounds below.
   - Nothing to fix (each `[important]` disposed as `board record`, `queued <slug>` or a justified
     `rejected`; an `ESCALATE_TO_HUMAN` only because of a protected path or a human check): run
-    `scripts/wait-for-checks.sh --review-acked <PR number>` for the rest.
+    `scripts/wait-for-checks.sh --review-acked --expect-head "$(git rev-parse HEAD)" <PR number>` for the rest.
 - A finding that contradicts a task decision: stop and report, as below.
 
 The verdict is never read inside a background wait, and the wait for the rest is never started before this
@@ -58,7 +65,7 @@ rest. A head given as a SHA (no PR number) has no verdict to read: read it yours
 **The rest.**
 
 ```bash
-scripts/wait-for-checks.sh [--review-acked] <PR number>
+scripts/wait-for-checks.sh [--review-acked] --expect-head "$(git rev-parse HEAD)" <PR number>
 ```
 
 (`--review-acked` after the reviewer's verdict was read and decided, as above; without it, the wait also
@@ -73,6 +80,9 @@ It exits with one line per check run (name, status, conclusion) and a last line:
 - `REVIEW_ACTION <verdict line>; still running: <names>` (exit 4): the reviewer's verdict needs action
   (above); read the report and decide now.
 - `SUPERSEDED <new sha>` (exit 1): a newer push changed the PR head, so watch that SHA instead.
+- `HEAD_NOT_ON_PR <PR head>; expected <sha>` (exit 1, `--expect-head` only): after 4 reads (about 1.5 minutes)
+  the PR still does not show the pushed SHA. The push did not reach the PR, or another push replaced it:
+  compare `git ls-remote origin <branch>` with the PR's head and report it; it is not a CI failure.
 
 A check run that does not exist yet counts as not finished: `ALL_GREEN` needs the two required
 checks of section 8, the tooling check and `Review — pr-reviewer`, to exist (the list is `REQUIRED_CHECKS` in the
@@ -102,7 +112,7 @@ and the reason, and never read a credential to find out. For any other failed jo
    `scripts/rerun-failed-once.sh <run id>`. It refuses when `run_attempt` is already 2 or more,
    when the run is not completed or its conclusion is not failure. GitHub lets a failed job be
    re-run only once its whole run has completed, so the earliest moment is the end of the
-   slowest job: wait for it with `scripts/wait-for-checks.sh --until-complete <PR number>` (only
+   slowest job: wait for it with `scripts/wait-for-checks.sh --until-complete --expect-head "$(git rev-parse HEAD)" <PR number>` (only
    the reviewer's failure ends that wait early), then re-run, then watch again. A green re-run
    of a (b) is logged in `CI_FLAKES.md` (`tm-pr-workflow`, "Flake log").
 4. A second failure of the same SHA, or a refusal of the script: stop and report the run URL,
