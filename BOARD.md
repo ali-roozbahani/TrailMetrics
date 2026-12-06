@@ -102,15 +102,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: At the first TestFlight upload the owner (1) reads App Store Connect's processing email for missing declarations (ITMS-91053 and similar), (2) checks the reason codes `CA92.1` (user defaults) and `C617.1` (file timestamps) against Apple's own list of required-reason API categories, and (3) checks that precise location declared as collected, not linked and not for tracking, matches the App Privacy label answers; the manifests are corrected if any of the three differs, and this record is deleted.
 - Refs: `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`; `iosApp/TrackingWidget/PrivacyInfo.xcprivacy`; `ios-release-readiness`; `tm-ios` ("Architecture", privacy manifests).
 
-### ios-generated-string-catalog-symbols-experiment
-- Type: task
-- Area: iosApp
-- Order: 71
-- Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: Xcode can generate Swift symbols for String Catalog keys. Whether that works inside the six SPM packages (the bundle is the package's) and replaces the `String(localized:bundle:)` and `Text(..., bundle: .module)` forms is not known. Reason for a record: an experiment whose result changes a rule in `tm-ios` ('Strings', `strings-and-accessibility.md`), so the owner decides what to adopt.
-- Done when: One compile check in one package reports whether generated symbols work there, with the evidence; the owner decides whether `tm-ios` ('Strings', `strings-and-accessibility.md`) and the two SwiftLint custom rules change.
-- Refs: `.claude/skills/tm-ios/strings-and-accessibility.md` ('Strings'); `iosApp/.swiftlint.yml`; `iosApp/Packages/*/Sources/*/Localizable.xcstrings`.
-
 ### pr-description-ios-test-count
 - Type: task
 - Area: docs, scripts
@@ -209,15 +200,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Needs the owner's decision: an idea, and a new gate script (protected paths). The Swift-visible API of `TrailMetricsShared` is checked only by review (`tm-kmp-shared`, "`@Throws` policy", rule 6, and the PR's "Swift-visible API" list); `scripts/check-variant-api.sh` compares the test-only variant with production, not production with its past. A committed dump of the production header (or of SKIE's Swift interface), diffed in the gate, would show every Swift-visible API change mechanically, and the narrowing of the framework's exports would show up in review.
 - Done when: the owner decides; if yes, a script with a self-test (in the gate and CI) fails when the dump differs from the committed one, and a PR that changes the API updates the dump and lists the change under "Swift-visible API".
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
-
-### test-data-remaining-untested-classes
-- Type: task
-- Area: data
-- Order: 170
-- Source: PR #70
-- Problem: After the directions tests, `data` is at 44.38% line coverage (142/320, Android host Kover report, generated code excluded). The five biggest gaps (uncovered lines, nested/lambda classes merged into their source class) all have 0% covered: `AndroidLocationRepositoryImpl` (49), `TrackingService` (44), `di/CommonTrackingModule` (14), `di/NetworkModule` (10), `di/UseCaseModule` (10). iOS-only code (`IosLocationRepositoryImpl`, `IosTrackingServiceLauncher`) isn't in the report at all, because Kover can't measure the iOS run.
-- Done when: those classes have tests (or a documented reason why one can't be tested on the host), and the `data` Kover floor is raised in the same PR.
-- Refs: `data` `location/AndroidLocationRepositoryImpl`, `tracking/TrackingService`, `di/CommonTrackingModule`, `di/NetworkModule`, `di/UseCaseModule`; `data/build.gradle.kts` `kover.reports.verify`; `tm-testing`.
 
 ### swiftlint-disable-requires-reason-rule
 - Type: task
