@@ -567,6 +567,11 @@ run, and the jobs it hit are counted below.
     so the rate is lower since #479; it is not the proof that the flake is fixed. The 30-gate count (gate runs with an iOS UI
     step since #479's merge, without this failure) stands at 15; the reproduction's runs are not gate runs and do not count.
     The record stays open (option C), and the count keeps growing with the gate runs that run the iOS UI step.
+  - The count at the end of the epic's run (its board commit): 21. The 6 gate runs of the run that ran the whole iOS UI suite
+    passed `LiveActivityStopUITests`: S3's (29a69038), the two full measurement gates of S4 and S5 (a0bfb29c,
+    ba458ac7, scratch commits never merged), S4's (0c1a6ae1), S5's (2a427542) and S6's (02dce7fd). Not counted: the light gates,
+    S4's test-only measurement (no UI suite) and S5's selection measurement (a988313e: 7 Route, Accessibility and Launch classes,
+    not this test). The whole-branch gate before the epic PR runs after this commit and is not in the 21.
 
 ## android-ui-notification-stop-action-hidden
 

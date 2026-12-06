@@ -16,7 +16,7 @@
   plan before its merge).
 - **S1 option:** C (not reproduced; the record stays open), chosen by the owner at the review. A and B stay in the text as
   the options that were considered.
-- **Status:** approved; the run is not started (it starts on the owner's "run the epic `gate-speed-and-live-activity-flake`").
+- **Status:** done
 - **Source:** the gate speed report of 2026-12-05 (written by the agent in the session of that day, in the chat; the numbers
   quoted here keep its marks: "M" measured in that session, "L" read from the gate logs, "D" derived from M or L and not
   timed end-to-end; a number this plan adds is marked the same way), the owner's decisions of 2026-12-05 written below as
