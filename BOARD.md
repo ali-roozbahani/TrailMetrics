@@ -219,15 +219,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides; if yes, a script with a self-test (in the gate and CI) fails when the dump differs from the committed one, and a PR that changes the API updates the dump and lists the change under "Swift-visible API".
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
 
-### polyline-decoder-invalid-characters
-- Type: task
-- Area: data
-- Order: 160
-- Source: PR #68 review
-- Problem: `decodePolyline` rejects only truncated input. Characters outside the valid encoded-polyline range (`?`..`~`) are not rejected: `code - 63` is used as-is and silently decodes to garbage coordinates instead of failing.
-- Done when: invalid characters throw `IllegalArgumentException` (which `DirectionsRepositoryImpl` already maps to `DirectionsApiError`), with tests.
-- Refs: `data` `decodePolyline` / `decodeValue`; `PolylineDecoderTest`; `DirectionsRepositoryImpl.getClosedRoute`.
-
 ### test-data-remaining-untested-classes
 - Type: task
 - Area: data

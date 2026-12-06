@@ -45,4 +45,34 @@ class PolylineDecoderTest {
 
         assertTrue(error.message.orEmpty().contains("index 5"), error.message)
     }
+
+    @Test
+    fun `character below the encoded range throws IllegalArgumentException naming the index`() {
+        val error = assertFailsWith<IllegalArgumentException> { decodePolyline(PolylineFixtures.BELOW_RANGE) }
+
+        assertEquals("Malformed polyline: invalid character code 32 at index 4", error.message)
+    }
+
+    @Test
+    fun `character above the encoded range throws IllegalArgumentException naming the index`() {
+        // DEL (code 127) is one above '~', the highest valid character.
+        val error = assertFailsWith<IllegalArgumentException> { decodePolyline("\u007F??") }
+
+        assertEquals("Malformed polyline: invalid character code 127 at index 0", error.message)
+    }
+
+    @Test
+    fun `non-ASCII character throws IllegalArgumentException naming the index`() {
+        val error = assertFailsWith<IllegalArgumentException> { decodePolyline("??\u00E9??") }
+
+        assertEquals("Malformed polyline: invalid character code 233 at index 2", error.message)
+    }
+
+    @Test
+    fun `boundary characters question mark and tilde still decode`() {
+        // '?' is 0 with no continuation; '~@' is a two-chunk value: 0x3f | (1 shl 5) = 63, zig-zag decoded to -32.
+        val points = decodePolyline("?~@")
+
+        assertEquals(listOf(0.0 to -32 / 1E5), points.map { it.coordinates.latitude to it.coordinates.longitude })
+    }
 }
