@@ -1,0 +1,4 @@
+# Self-test route of scripts/simulate-route.sh --self-test: one good waypoint and two malformed lines.
+0.000000,0.000000
+0.001000
+,0.002000

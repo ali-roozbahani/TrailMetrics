@@ -1,0 +1,6 @@
+# Self-test route of scripts/simulate-route.sh --self-test: three waypoints near 0,0.
+# Comments, blank lines, spaces and a CRLF line end are part of the parsing under test.
+
+0.000000,0.000000
+ 0.001000 , 0.000000   # trailing comment
+0.001000,0.001000

@@ -32,6 +32,18 @@
 #   -i, --interval <sec>   Seconds between each `simctl location set` call
 #                           (default: 1). Smaller = smoother but noisier.
 #   -h, --help             Show this help and exit.
+#   --self-test            Run the script under test ($SIMULATE_ROUTE_SCRIPT, or
+#                           this file) against a fake `xcrun` and a fake
+#                           `sleep` first on PATH, with the routes in
+#                           scripts/simulate-route-fixtures/, under /bin/bash
+#                           and the first bash on PATH: the interpolated
+#                           points of two laps' start (compared with
+#                           triangle.expected-calls), the pace (one sleep of
+#                           --interval between points), the loop back to the
+#                           first waypoint (the fake ends the run with TERM,
+#                           and the trap clears the location), and the errors
+#                           for a missing or malformed route, a bad --speed and
+#                           an unknown argument. Exit 0 when every case passed.
 #
 # EDITING WAYPOINTS
 #   Waypoints live in a plain CSV file, one "latitude,longitude" pair per
@@ -72,6 +84,111 @@ trim() {
     value="${value%"${value##*[![:space:]]}"}"
     printf '%s' "$value"
 }
+
+# --- self-test ---------------------------------------------------------------------------------
+
+# The fake xcrun appends its arguments to $ST_CALLS and, at the ST_STOP_AFTER-th `set`, sends TERM to
+# the script (its parent), as Ctrl+C would; past ST_STOP_AFTER + 5 calls of any kind it kills it, so a
+# broken trap cannot loop forever. The fake sleep appends its argument to $ST_SLEEPS and returns at once.
+st_fakes() {
+    local bin="$1"
+    mkdir -p "$bin"
+    cat >"$bin/xcrun" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >>"$ST_CALLS"
+sets=$(grep -c ' set ' "$ST_CALLS")
+if [ "$(wc -l <"$ST_CALLS")" -gt $((ST_STOP_AFTER + 5)) ]; then
+    kill -KILL "$PPID"
+elif [ "$4" = set ] && [ "$sets" -eq "$ST_STOP_AFTER" ]; then
+    kill -TERM "$PPID"
+fi
+FAKE
+    # shellcheck disable=SC2016 # expanded by the fake sleep when it runs
+    printf '#!/bin/sh\necho "$1" >>"$ST_SLEEPS"\n' >"$bin/sleep"
+    chmod +x "$bin/xcrun" "$bin/sleep"
+}
+
+# st_run <bash> <args>...: runs the script under test; sets st_exit, st_out (stdout and stderr).
+st_run() {
+    local shell="$1"
+    shift
+    : >"$ST_CALLS"
+    : >"$ST_SLEEPS"
+    st_out="$(PATH="$ST_BIN:$PATH" "$shell" "$ST_UNDER_TEST" "$@" 2>&1)" && st_exit=0 || st_exit=$?
+}
+
+# st_case <name> <problem, empty when the case passed>
+st_case() {
+    st_total=$((st_total + 1))
+    if [[ -n "$2" ]]; then
+        st_failed=$((st_failed + 1))
+        echo "    FAIL $1: $2"
+        printf '%s\n' "$st_out" | tail -n 15 | sed 's/^/         | /'
+    else
+        echo "    ok   $1"
+    fi
+}
+
+# st_expect <want exit> <text the output contains>: the problem with the last st_run, or nothing.
+st_expect() {
+    local problem=""
+    [[ "$st_exit" == "$1" ]] || problem="exit $st_exit, expected $1"
+    [[ "$st_out" == *"$2"* ]] || problem="${problem:+$problem; }output lacks '$2'"
+    printf '%s' "$problem"
+}
+
+self_test() {
+    local fixtures="$SCRIPT_DIR/simulate-route-fixtures" scratch shells="" candidate shell problem sets sleeps
+    ST_UNDER_TEST="${SIMULATE_ROUTE_SCRIPT:-$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")}"
+    st_total=0
+    st_failed=0
+    scratch="$(mktemp -d)" || { echo "simulate-route self-test: mktemp failed"; return 1; }
+    # shellcheck disable=SC2064 # expanded now: scratch is local
+    trap "rm -rf '$scratch'" EXIT
+    export ST_CALLS="$scratch/calls" ST_SLEEPS="$scratch/sleeps" ST_STOP_AFTER=22
+    ST_BIN="$scratch/bin"
+    st_fakes "$ST_BIN"
+    for candidate in /bin/bash "$(command -v bash)"; do
+        [[ -n "$candidate" && -x "$candidate" && " $shells " != *" $candidate "* ]] && shells="${shells:+$shells }$candidate"
+    done
+    echo "simulate-route self-test of $ST_UNDER_TEST"
+    for shell in $shells; do
+        # shellcheck disable=SC2016 # expanded by the shell under test
+        echo "--- $shell (bash $("$shell" -c 'echo "$BASH_VERSION"'))"
+        st_run "$shell" --route "$fixtures/triangle.csv" --device SELFTEST-DEVICE --speed 36 --interval 2
+        problem="$(st_expect 0 'Lap 2')"
+        st_case "the walk runs until the fake stops it, and exits 0" "$problem"
+        problem=""
+        diff -u "$fixtures/triangle.expected-calls" "$ST_CALLS" >"$scratch/diff" \
+            || problem="xcrun calls differ from triangle.expected-calls: $(tail -n +3 "$scratch/diff" | grep '^[-+]' | head -n 6 | tr '\n' ' ')"
+        st_case "interpolated points (6, 6 and 8 steps), the loop back to the first waypoint, the clear on TERM" "$problem"
+        sets=$(grep -c ' set ' "$ST_CALLS")
+        sleeps="$(sort -u "$ST_SLEEPS" | tr '\n' ' ')"
+        problem=""
+        [[ "$(wc -l <"$ST_SLEEPS" | tr -d ' ')" -eq $((sets - 1)) && "$sleeps" == "2 " ]] \
+            || problem="sleeps '$sleeps' ($(wc -l <"$ST_SLEEPS" | tr -d ' ') of them) for $sets points, expected one sleep of 2 after each point but the last"
+        st_case "the pace: one --interval sleep after each point" "$problem"
+        st_run "$shell" --route "$scratch/no-such.csv"
+        st_case "a missing route file exits 1" "$(st_expect 1 "Route file not found: $scratch/no-such.csv")"
+        st_run "$shell" --route "$fixtures/one-waypoint.csv"
+        problem="$(st_expect 1 'Route must have at least 2 waypoints (found 1')"
+        [[ "$st_out" == *"Skipping malformed waypoint line: 0.001000"* && "$st_out" == *"Skipping malformed waypoint line: ,0.002000"* ]] \
+            || problem="${problem:+$problem; }the two malformed lines are not both reported"
+        [[ ! -s "$ST_CALLS" ]] || problem="${problem:+$problem; }xcrun ran: $(head -n 1 "$ST_CALLS")"
+        st_case "a malformed route reports each bad line and exits 1 without xcrun" "$problem"
+        st_run "$shell" --route "$fixtures/triangle.csv" --speed fast
+        st_case "a non-numeric --speed exits 1" "$(st_expect 1 'Invalid --speed (must be a positive number): fast')"
+        st_run "$shell" --bogus
+        st_case "an unknown argument exits 1" "$(st_expect 1 'Unknown argument: --bogus')"
+    done
+    echo "simulate-route self-test: $((st_total - st_failed))/$st_total cases passed"
+    [[ "$st_total" -gt 0 && "$st_failed" -eq 0 ]]
+}
+
+if [[ "${1:-}" == "--self-test" ]]; then
+    self_test
+    exit $?
+fi
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
