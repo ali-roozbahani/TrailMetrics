@@ -1015,6 +1015,17 @@ push runs on `main` from 2026-11-16 to 2026-11-27). The fix (#402) caches that d
 Robolectric version, which names the jar it fetches; no retry. What it leaves: a cache miss (a version bump, an evicted
 entry) still downloads once, and a new SDK level in a test's `@Config` is downloaded in each run until the version changes.
 
+## A cache key that did not name the SDK levels kept them out of the cache (2026-12-06)
+
+`actions/cache` saves only after a run that missed its exact key; an exact hit restores and never saves. #402's key named the
+Robolectric version only, and its one entry (`robolectric-Linux-4.14`, 178 MiB) was saved when every test used SDK 35. When #490
+added `@Config(sdk = [26, 35])` and cases for SDK 26, 27 and 28, every run hit that entry exactly, fetched the three missing jars
+from Maven Central and threw them away; a network hiccup on the epic PR's run failed 13 of 24 `MetricTextsTest` runs (`CI_FLAKES.md`,
+`robolectric-artifact-download-failed`, count 4). The fix (#501) adds the sorted SDK levels that the tests' `@Config(sdk = [...])`
+name to the key (`robolectric-Linux-4.14-sdk-26-27-28-35`) and keeps the version's older entries as restore keys: a run with a new
+level restores the newest entry of the same version, fetches only the new level, and saves the whole set under the new key; the
+next run hits it exactly and fetches nothing. A cache key names everything the cached directory is expected to hold.
+
 ## Kotlin/Native read a restored Paused session as Idle (2026-11-27)
 
 In `TrackingSessionManager.restore()` (Kotlin 2.4.10), changing the Finished branch of the `when` that maps the stored

@@ -424,12 +424,14 @@ run, and the jobs it hit are counted below.
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
 - Count: 4
-- escalated: flake-robolectric-artifact-download-failed
-- Status: open (reopened 2026-12-05 by run 47523582476; it was `fixed`: 12 consecutive green runs of the job on `main` from #402's merge commit 9bde0792, runs 45990606300 to
-  46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
-- Fix: #402 (the Android job caches Robolectric's downloaded jars, keyed on the Robolectric version; no retry)
+- Status: fixed (unverified) (reopened 2026-12-05 by run 47523582476; it was `fixed`: 12 consecutive green runs of the job on `main`
+  from #402's merge commit 9bde0792, runs 45990606300 to 46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
+- Fix: #402 (the Android job caches Robolectric's downloaded jars; no retry), then #501 (the cache key also names the SDK levels the
+  tests' `@Config(sdk = [...])` use, with the version's older entries as restore keys, so a newly used level is fetched once and saved)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
-  every Robolectric test; see `LEARNINGS.md`, "Robolectric downloaded its Android framework jar in every CI run".
+  every Robolectric test; see `LEARNINGS.md`, "Robolectric downloaded its Android framework jar in every CI run". A cache whose
+  key does not name everything it holds never takes in what a later run adds, because an exact hit does not save; see
+  `LEARNINGS.md`, "A cache key that did not name the SDK levels kept them out of the cache".
 - Occurrences:
   - 2026-11-16, run 43919159264 (push to `main`, merge of #319, a skills-only change), re-run: no (a run on `main` is never re-run).
     138 tests failed in 4 test tasks (`:data:testAndroidHostTest` 71 of 133, and the `testDebugUnitTest` tasks of `feature-history` and
@@ -454,7 +456,9 @@ run, and the jobs it hit are counted below.
   of 2026-11-16: no caching or retry fix at count 1); a recurrence is handled by the normal flake rules.
   At count 3 the owner decided (2026-11-27) to fix it instead of escalating it to a `BOARD.md` record: the Android job of `ci.yml`
   caches Robolectric's downloaded jars (`~/.m2/repository/org/robolectric/android-all-instrumented`, keyed on the Robolectric
-  version), no retry, in #402. It becomes `fixed` after 5 consecutive green runs of the job on `main` after that merge.
+  version), no retry, in #402. Reopened at count 4 (escalated to a `BOARD.md` record, deleted by #501): the key did not name the
+  SDK levels, so the levels 26 to 28 that #490 added were fetched in every run. It becomes `fixed` after 5 consecutive green runs of
+  the job on `main` after #501's merge.
 
 ## ios-package-tests-history-silent-stall
 
