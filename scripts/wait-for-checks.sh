@@ -4,7 +4,7 @@
 # The wait is a command, so an agent runs it in the background and is re-invoked when it exits:
 # a foreground `sleep` is blocked or capped in the agent's shell.
 #
-#   scripts/wait-for-checks.sh [--review-first | --until-complete] [--review-acked] [--max-seconds <n>] <PR number | head SHA (40 hex)>
+#   scripts/wait-for-checks.sh [--review-first | --until-complete] [--review-acked] [--max-seconds <n>] [--expect-head <sha>] <PR number | head SHA (40 hex)>
 #   scripts/wait-for-checks.sh --self-test
 #
 # The reviewer's verdict is acted on the moment it is posted, never after the rest of CI (tm-agent-loop,
@@ -46,6 +46,16 @@
 #
 # Given a PR number it resolves the head SHA, and reads the PR again on every step: a newer push
 # changes the head. Given a SHA there is no PR to compare with, so SUPERSEDED cannot happen.
+#
+# --expect-head <sha> (40 hex, with a PR number only) is the wait right after a push: the SHA watched is the
+# one pushed, not the PR's head at the first read. GitHub moves a PR's head a moment after the push command
+# has returned (#518: the wait read the PR at 22:29:23Z, the pushed head's first check suite is from
+# 22:29:24Z), so a wait that took the head from its first read watched the old head and printed
+# `SUPERSEDED <pushed sha>` at its next read. With --expect-head a PR that does not show the SHA yet is read
+# again (one step of sleep between reads), at most EXPECT_HEAD_READS reads in all (4; the fast step is 30 s,
+# so 1.5 minutes); then `HEAD_NOT_ON_PR <PR head>; expected <sha>` (exit 1): the push did not reach the PR,
+# or another push replaced it before it showed. Once the PR has shown the SHA, a different head is
+# `SUPERSEDED <new sha>` as without the option.
 # Reads only through REST (`gh api` GET):
 #   repos/{owner}/{repo}/pulls/<N>
 #   repos/{owner}/{repo}/commits/<sha>/check-runs?filter=latest&per_page=100   (first page only)
@@ -94,6 +104,9 @@
 #                                   --max-seconds only: n seconds passed, nothing is decided;
 #                                   run the same command again                           exit 3
 #   SUPERSEDED <new sha>            the PR head is no longer the SHA being watched       exit 1
+#   HEAD_NOT_ON_PR <PR head>; expected <sha>
+#                                   --expect-head only: the PR did not show the expected SHA
+#                                   within EXPECT_HEAD_READS reads                       exit 1
 # The reviewer finishes in about 2 minutes, the tooling job of a pull request in about 3 (the Android and iOS jobs,
 # on a push of main or workflow_dispatch, in 15 to 40); the reviewer's
 # verdict is read with scripts/read-ci-verdict.sh, any other failed job by its log. With
@@ -132,7 +145,9 @@ FIXTURES="$ROOT/scripts/wait-for-checks-fixtures"
 REQUIRED_CHECKS="Repo tooling — policy checks and script self-tests
 Review — pr-reviewer"
 REVIEWER_CHECK="Review — pr-reviewer"
-USAGE="usage: scripts/wait-for-checks.sh [--review-first | --until-complete] [--review-acked] [--max-seconds <n>] <PR number | head SHA> | --self-test"
+USAGE="usage: scripts/wait-for-checks.sh [--review-first | --until-complete] [--review-acked] [--max-seconds <n>] [--expect-head <sha>] <PR number | head SHA> | --self-test"
+# --expect-head: how many reads of the PR, in all, may show another head before the expected one (see the header).
+EXPECT_HEAD_READS=4
 
 die() {
     echo "wait-for-checks: $1" >&2
@@ -209,7 +224,20 @@ wait_for_checks() {
             [ -n "$new_sha" ] || die "PR $PR has no head sha"
             if [ -z "$SHA" ]; then
                 SHA="$new_sha"
-            elif [ "$new_sha" != "$SHA" ]; then
+            elif [ "$new_sha" = "$SHA" ]; then
+                HEAD_SHOWN=1
+            elif [ -n "$EXPECT_HEAD" ] && [ -z "$HEAD_SHOWN" ]; then
+                # The PR does not show the pushed SHA yet (see the header): read it again, never adopt the old head.
+                lag_reads=$((lag_reads + 1))
+                if [ "$lag_reads" -ge "$EXPECT_HEAD_READS" ]; then
+                    echo "HEAD_NOT_ON_PR $new_sha; expected $SHA"
+                    exit 1
+                fi
+                next_step
+                pause "$STEP"
+                elapsed=$((elapsed + STEP))
+                continue
+            else
                 echo "SUPERSEDED $new_sha"
                 exit 1
             fi
@@ -367,6 +395,10 @@ self_test() {
     "$0" --max-seconds > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --max-seconds without a value does not exit 2"; failed=1; }
     "$0" --max-seconds x 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric --max-seconds does not exit 2"; failed=1; }
     "$0" 12 13 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL two arguments do not exit 2"; failed=1; }
+    "$0" --expect-head abc 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --expect-head with a short SHA does not exit 2"; failed=1; }
+    "$0" --expect-head 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --expect-head without a SHA does not exit 2"; failed=1; }
+    "$0" --expect-head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > /dev/null 2>&1; [ $? = 2 ] \
+        || { echo "FAIL --expect-head with a SHA argument does not exit 2"; failed=1; }
     WAIT_FOR_CHECKS_MAX_SECONDS=x "$0" 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric time does not exit 2"; failed=1; }
     if [ "$failed" = 0 ]; then echo "wait-for-checks: self-test passed"; else echo "wait-for-checks: self-test FAILED"; fi
     exit "$failed"
@@ -393,6 +425,9 @@ fi
 PR=""
 SHA=""
 CALL_LIMIT=""
+EXPECT_HEAD=""
+HEAD_SHOWN=""
+lag_reads=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --review-first) REVIEW_FIRST=1; shift ;;
@@ -403,6 +438,9 @@ while [ "$#" -gt 0 ]; do
             case "$2" in '' | *[!0-9]*) echo "$USAGE" >&2; echo "--max-seconds takes whole seconds" >&2; exit 2 ;; esac
             [ "$2" -ge 1 ] || { echo "$USAGE" >&2; echo "--max-seconds must be at least 1" >&2; exit 2; }
             CALL_LIMIT="$2"; shift 2 ;;
+        --expect-head)
+            { [ "$#" -ge 2 ] && [[ "$2" =~ ^[0-9a-f]{40}$ ]]; } || { echo "$USAGE" >&2; echo "--expect-head takes a full 40-hex SHA" >&2; exit 2; }
+            EXPECT_HEAD="$2"; shift 2 ;;
         *) break ;;
     esac
 done
@@ -411,9 +449,11 @@ if [ "$#" != 1 ]; then
     exit 2
 fi
 if [[ "$1" =~ ^[0-9a-f]{40}$ ]]; then
+    [ -z "$EXPECT_HEAD" ] || { echo "$USAGE" >&2; echo "--expect-head needs a PR number, not a SHA" >&2; exit 2; }
     SHA="$1"
 elif [[ "$1" =~ ^[0-9]+$ ]]; then
     PR="$1"
+    SHA="$EXPECT_HEAD"
 else
     echo "$USAGE" >&2
     exit 2
