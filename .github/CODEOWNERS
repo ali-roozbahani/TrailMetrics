@@ -90,6 +90,8 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/check-optional-try.sh            @ali-roozbahani
 /scripts/check-optional-try-fixtures/     @ali-roozbahani
 /scripts/build-kmp-framework.sh             @ali-roozbahani
+/scripts/simulate-route.sh                  @ali-roozbahani
+/scripts/simulate-route-fixtures/           @ali-roozbahani
 /scripts/scrub-env.sh                       @ali-roozbahani
 /scripts/filter-xcode-log.sh                @ali-roozbahani
 /scripts/skill-changes-digest.sh            @ali-roozbahani
