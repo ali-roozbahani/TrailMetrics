@@ -28,17 +28,23 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   --self-test`, case "parallel self-tests: all three ran once and the group prints its one summary line" (section 2a), first error
   line "FAIL: parallel self-tests, a passing group: rc 0, output ... 3 passed ..., events start pass-1 ... start pass-2 ... start
   pass-2 ..." (four starts for three self-tests, `pass-2` twice)
-- Count: 1
+- Count: 2
 - Status: open
 - Occurrences:
   - 2026-12-06, run 47646580127 (PR #499, head `24cbbbda`; skill text only, no script change), re-run: yes, fixed it (attempt 2
     green)
+  - 2026-12-06, run 47655560431 (PR #503, head `d33bfceb`; a workflow, board and flake-log change, no script change), re-run: yes,
+    fixed it (attempt 2 green). The same case failed the same way: events `start pass-1`, `start pass-2`, `start pass-2`, `end pass-1`,
+    `end pass-2`, `end pass-2`, `start pass-3`, `end pass-3` (four starts, `pass-2` twice), the summary line "3 passed"
 - Notes: the case was added by S6 of #497 with the parallel runner (`gate_run_self_tests`); it passed in the CI of #497 and #498
   and in every local run. The runner claims a self-test with an atomic `mkdir "$state/claim-$i"`, so a double start is not explained
   yet. Not reproduced locally (a harness of the runner under CPU load: macOS bash 3.2, 300 runs; bash 5.3, 500 runs; always 3
   starts). Owner decision of 2026-12-06: no diagnostic change at count 1 (the queue entry `gate-parallel-self-test-double-run` was
   dropped); if it happens again (count 2), the handling of that occurrence adds the diagnostic (which worker claimed each index,
   printed on failure) as an owner entry.
+  Count 2 (2026-12-06): per the owner decision above, the diagnostic is the owner queue entry
+  `gate-parallel-self-test-claim-diagnostic` (queue: gate-parallel-self-test-claim-diagnostic); its edit of `scripts/pre-push-check.sh`
+  was refused by the session's permission classifier, so the owner decides how it is made.
 
 ## ios-ui-route-map-press-lost
 
@@ -194,6 +200,9 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   after `lint`, `detekt` and the tests had built in the same job. The PR's own CI run of the same tree
   was green. "Same first error line, no cause line" does not show the class: it stays unproven that all
   three are one cause (see the board record for what to capture on the next one).
+  Capture: since the PR that added the steps `Record the build state before assembleDebug` and `Upload the build
+  diagnostics` (2026-12-06), `Build` runs with `--stacktrace --info`; the next occurrence leaves its cause in the job log
+  and in the artifact `android-build-diagnostics`.
 
 ## ios-route-pending-events-wait
 
@@ -423,9 +432,11 @@ run, and the jobs it hit are counted below.
 - Signature: job `Android build — lint, Detekt, tests, coverage, debug build, Room export`, step `Run unit tests`, every Robolectric
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
-- Count: 4
-- Status: fixed (unverified) (reopened 2026-12-05 by run 47523582476; it was `fixed`: 12 consecutive green runs of the job on `main`
-  from #402's merge commit 9bde0792, runs 45990606300 to 46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
+- Count: 5
+- Status: open (reopened 2026-12-06 by run 47652241564, the push run of #501's merge; before that `fixed (unverified)`, reopened
+  2026-12-05 by run 47523582476, and `fixed` from #402: 12 consecutive green runs of the job on `main` from 9bde0792, runs
+  45990606300 to 46092408220, 2026-11-27 to 11-28)
+- escalated: flake-robolectric-artifact-download-failed
 - Fix: #402 (the Android job caches Robolectric's downloaded jars; no retry), then #501 (the cache key also names the SDK levels the
   tests' `@Config(sdk = [...])` use, with the version's older entries as restore keys, so a newly used level is fetched once and saved)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
@@ -459,6 +470,12 @@ run, and the jobs it hit are counted below.
   version), no retry, in #402. Reopened at count 4 (escalated to a `BOARD.md` record, deleted by #501): the key did not name the
   SDK levels, so the levels 26 to 28 that #490 added were fetched in every run. It becomes `fixed` after 5 consecutive green runs of
   the job on `main` after #501's merge.
+  - 2026-12-06, run 47652241564 (push to `main`, merge of #501, head 83d7a154), re-run: no (a run on `main` is never re-run). 13
+    of 24 tests of `:androidApp:core-ui:testDebugUnitTest` failed (`MetricTextsTest` at SDK 26 and 28), each with the error line
+    "java.lang.AssertionError at MavenArtifactFetcher" and `Caused by: java.io.IOException at HttpURLConnection`; no other failure
+    in the log. The cache step missed the new key `robolectric-Linux-4.14-sdk-26-27-28-35` and restored `robolectric-Linux-4.14`
+    (SDK 35 only), as #501 expected for its first run, so SDK 26, 27 and 28 had to be fetched once, and that fetch failed. The job
+    failed, so `actions/cache` saved nothing and the next run fetches them again. The owner acknowledged the run
 
 ## ios-package-tests-history-silent-stall
 

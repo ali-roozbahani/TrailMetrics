@@ -66,6 +66,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the flake no longer fails or the test or the end path is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or `scripts/main-ui-run.sh`).
 - Refs: `iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift` (`expectNoLiveActivity`); `iosApp/Packages/Tracking` (`TrackingLiveActivityController`); `CI_FLAKES.md` (`ios-ui-live-activity-background-stop-not-ended`); `scripts/ui-flake.sh`.
 
+### flake-robolectric-artifact-download-failed
+- Type: task
+- Area: CI (`.github/workflows/ci.yml`), the Android job's Robolectric cache
+- Order: 45
+- Source: CI run 47652241564 (main, push, head 83d7a154, the merge of #501), 2026-12-06; escalated again at count 5 from the reopened entry `robolectric-artifact-download-failed` in `CI_FLAKES.md`
+- Problem: A flake at count 3 or more (`tm-pr-workflow`, "Flake log"). Robolectric fetches its Android framework jars (`android-all-instrumented`, one per SDK level) from the network when the cache does not hold them, and a network failure fails every Robolectric test that needs the missing level. #402 cached the jars and #501 named the SDK levels in the cache key, so a new level is fetched once and saved. The first run after #501 (run 47652241564) had to fetch SDK 26, 27 and 28 and failed: 13 of 24 tests of `:androidApp:core-ui:testDebugUnitTest` with "java.lang.AssertionError at MavenArtifactFetcher" caused by `java.io.IOException at HttpURLConnection`. `actions/cache` saves only after a successful job, so until a run succeeds every run fetches those levels again. Earlier occurrences: runs 43919159264, 44214500058, 45980234652 and 47523582476 (`CI_FLAKES.md`).
+- Done when: the flake no longer fails, or the job is changed so it cannot, shown on 5 consecutive runs of the Android job on `main` (`scripts/main-ci-status.sh --recent 10`).
+- Refs: `CI_FLAKES.md` (`robolectric-artifact-download-failed`); `.github/workflows/ci.yml` (`Cache Robolectric's Android framework jars`); `LEARNINGS.md` ("Robolectric downloaded its Android framework jar in every CI run", "A cache key that did not name the SDK levels kept them out of the cache").
+
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
@@ -227,24 +236,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: the repo's convention is `// swiftlint:disable:next <rule> - <reason>`, but a disable comment with no reason, or with an empty one (` - ` and nothing after it), still passes `--strict` (seen with SwiftLint 0.65.1 on a fixture: exit 0, 0 violations); only review notices.
 - Done when: a check rejects a `swiftlint:disable` comment (any rule, `:next`, `:this`, `:previous` and the block forms) that has no ` - <reason>` text, every existing suppression under `iosApp/` complies or the PR lists the ones that do not with the human's decision, and the check is shown failing on an example without a reason and passing with one (a SwiftLint custom rule on comments, or a small script, whichever the PR justifies).
 - Refs: `iosApp/.swiftlint.yml`; `tm-ios` ("SwiftLint", `swiftlint.md`, suppression convention).
-
-### wait-until-cancellation-spin
-- Type: task
-- Area: iosApp/TestSupport
-- Order: 196
-- Source: agentic-dev-loop run 18 review (PR #104), 2026-10-05
-- Problem: `waitUntil` in TestSupport polls with `try? await Task.sleep(for: .milliseconds(10))`; when the calling test task is cancelled, `Task.sleep` throws at once and the `try?` drops that, so the loop spins without any delay until its deadline (up to 120 seconds, `coldStartTimeout`, for the first wait in a test process). No failure is hidden, but the test burns CPU instead of stopping. The `optional_try` annotation on that line says only that the deadline still ends the wait.
-- Done when: `waitUntil` stops promptly when its task is cancelled (for example it checks `Task.isCancelled` or lets the cancellation error end the wait), a test shows it (red before, green after), and the `swiftlint:disable:next optional_try` comment is updated or removed to match the code.
-- Refs: `iosApp/Packages/TestSupport/Sources/TestSupport/Support/WaitUntil.swift`; PR #104.
-
-### selftest-scratch-repo-hardening-other-scripts
-- Type: task
-- Area: scripts
-- Order: 197
-- Source: fix of the skill rule-change self-test cleanup PR, 2026-10-06
-- Problem: `check-kover-floors.py`, `check-protected-paths.py` and `classify-changes.sh` build scratch git repositories and commit in them without `gc.auto=0` and `maintenance.auto=false`, and remove them with a bare `tempfile.TemporaryDirectory` or `rm -rf`; `check-ios-scope.py` has `gc.auto=0` but not `maintenance.auto=false`. The same "Directory not empty" failure that once stopped the skill rule-change self-test in CI could hit any of them.
-- Done when: each gets the same git flags and the same resilient cleanup as `check-skill-rule-changes.py` (or one shared approach the human agrees), with its self-test still passing.
-- Refs: `scripts/check-kover-floors.py`; `scripts/check-protected-paths.py`; `scripts/classify-changes.sh`; `scripts/check-ios-scope.py`; `scripts/check-skill-rule-changes.py` (`remove_scratch`).
 
 ### simulate-route-self-test
 - Type: task
@@ -468,9 +459,9 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: CI (`.github/workflows/ci.yml`), androidApp/app
 - Order: 720
 - Source: CI run 43707938041 (main, push, head 31b71dd, the merge of #296), 2026-11-15; escalated at count 3 from the entry `android-package-debug-incremental-failure` in `CI_FLAKES.md`
-- Problem: Needs the owner: capturing the cause needs a change to the job in `.github/workflows/ci.yml`, a workflow file (the owner merges that PR). `Android build — lint, Detekt, tests, coverage, debug build, Room export` failed three times on `main` in `Build` at `:androidApp:app:packageDebug` with "A failure occurred while executing com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" and no cause line: run 39606497367 (2026-10-21, head 90a0f7d), run 42835745551 (2026-11-10, the merge of #246, head 79fb11b) and run 43707938041 (2026-11-15, the merge of #296, head 31b71dd; failed after 21 s). None was re-run. The first two merges changed no `androidApp/app` source; the third did (`MainActivity.kt`, plus `data` sources), and the PR's own run of the same tree was green, so whether all three share one cause is not shown by the identical first line. Class `infra` (runner, restored Gradle cache or the incremental packaging state) is a hypothesis, not a finding. The log of every run ends at that line because the build ran without `--stacktrace` or `--info`.
-- Done when: the next occurrence is captured with its cause (the failing task's `--stacktrace` and `--info` output, whether the Gradle cache was restored and from which key, the state of `androidApp/app/build` before `packageDebug`, and the runner image), the cause is named, and then the flake no longer fails, or the step is changed so it cannot, shown on 5 consecutive runs of the job on `main`. If it never recurs, the owner closes the record.
-- Refs: CI runs 39606497367, 42835745551 and 43707938041; `CI_FLAKES.md` (`android-package-debug-incremental-failure`); `.github/workflows/ci.yml` (the `./gradlew assembleDebug` step and `Setup Gradle`).
+- Problem: Needs the owner: the record stays until its Done when is met or the owner closes it (owner decision of 2026-12-06). `Android build — lint, Detekt, tests, coverage, debug build, Room export` failed three times on `main` in `Build` at `:androidApp:app:packageDebug` with "A failure occurred while executing com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" and no cause line: run 39606497367 (2026-10-21, head 90a0f7d), run 42835745551 (2026-11-10, the merge of #246, head 79fb11b) and run 43707938041 (2026-11-15, the merge of #296, head 31b71dd; failed after 21 s). None was re-run. Whether all three share one cause is not shown by the identical first line, and class `infra` is a hypothesis, not a finding. The capture is in place: the job now records, before `Build`, the runner image, whether Setup Gradle restored the Gradle User Home (its step log names each key) and the state of `androidApp/app/build` (step `Record the build state before assembleDebug`); `Build` runs `assembleDebug --stacktrace --info` into a file and prints its last 300 lines on a failure; on a failure the artifact `android-build-diagnostics` holds the whole log, the state before the build and the build directory after it. What is left needs the next occurrence.
+- Done when: the next occurrence's capture (the job log and the artifact `android-build-diagnostics`) names the cause, and then the flake no longer fails, or the step is changed so it cannot, shown on 5 consecutive runs of the job on `main`. If it never recurs, the owner closes the record.
+- Refs: CI runs 39606497367, 42835745551 and 43707938041; `CI_FLAKES.md` (`android-package-debug-incremental-failure`); `.github/workflows/ci.yml` (the Android job's steps `Record the build state before assembleDebug`, `Build` and `Upload the build diagnostics`).
 
 ### release-step-calls-main-ui-run
 - Type: task
