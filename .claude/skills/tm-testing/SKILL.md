@@ -84,7 +84,9 @@ can fail on the defect:
 
 A bug found by hand on a device is not a reason for a human check: write the test that reproduces it (red on
 the unfixed code, "Bugfixes: red test first"), then fix. The UI tests of both platforms run in the local gate on
-this machine, the full suite of each platform a branch touches (`scripts/classify-changes.sh --ui-scope`:
+this machine (none for a `test-only` diff, `scripts/classify-changes.sh --test-scope`), the full suite of each
+platform a branch touches, on an epic subtask only the iOS classes its feature maps to (`--ui-select`)
+(`scripts/classify-changes.sh --ui-scope`:
 `androidApp/` Android, `iosApp/` and `shared-uitest/` iOS, `domain`, `data`, `core`, `shared` and the root Gradle
 and catalog files both, docs, skills, tooling scripts and workflow files none); the gate prints the AVD, simulator, runtime and
 Xcode versions it ran on. CI runs no UI tests, on either platform: they run in the gate and in the full run on `main`.

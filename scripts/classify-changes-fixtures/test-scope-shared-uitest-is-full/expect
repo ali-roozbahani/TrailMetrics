@@ -1,0 +1,4 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: shared-uitest/src/iosTest/kotlin/dev/x/SwiftTestFlowTest.kt  (shared-uitest: the full iOS scope runs, full)
+absent: gradle: 

@@ -1,0 +1,4 @@
+args: --test-scope --base {BASE}
+decision: test-only
+contains: gradle: :androidApp:feature-history:test
+contains: ios: History

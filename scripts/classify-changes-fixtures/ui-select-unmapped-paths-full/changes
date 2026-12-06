@@ -1,0 +1,7 @@
+M	iosApp/Packages/DesignSystem/Sources/DesignSystem/Colors.swift
+M	iosApp/Packages/SharedKit/Package.swift
+M	iosApp/Packages/TestSupport/Sources/TestSupport/Fakes.swift
+M	iosApp/TrailMetrics/ContentView.swift
+M	iosApp/TrailMetricsUITests/Route/RouteGenerateTwiceUITests.swift
+M	shared/src/commonMain/kotlin/dev/x/KoinHelper.kt
+M	domain/src/commonMain/kotlin/dev/x/UseCase.kt

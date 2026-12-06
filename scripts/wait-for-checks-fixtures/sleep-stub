@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stands in for `sleep` in scripts/wait-for-checks.sh --self-test (WAIT_FOR_CHECKS_SLEEP_CMD, honored only
+# with WAIT_FOR_CHECKS_SELF_TEST): returns at once and appends the seconds it was asked for to
+# $FAKE_GH_STATE/slept, so a case can tell whether it was used.
+if [ -n "${FAKE_GH_STATE:-}" ]; then echo "$1" >> "$FAKE_GH_STATE/slept"; fi
+exit 0

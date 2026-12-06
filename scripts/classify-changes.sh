@@ -18,6 +18,10 @@
 #   --ci           (before --base or --files) classify as CI does: the gate-only scripts are light
 #   --ui-scope     (before --base or --files) print which platform's UI tests the diff needs, instead of
 #                  light or full (see "UI scope" below)
+#   --test-scope   (before --base or --files) print whether every changed file is a test source and which tests
+#                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
+#   --ui-select    (before --base or --files) print which iOS UI-test classes an epic subtask's diff maps to, instead
+#                  of light or full (see "iOS UI selection" below); not with --ui-scope, --test-scope or --github
 #   --root <dir>   (first) run git in another repository (used by the fixtures)
 #
 # --base compares two trees (`<ref>` and HEAD), so <ref> is the merge-base (the gate) or the
@@ -60,6 +64,56 @@
 #   and, failing safe, any heavy script, the gate's own scripts and any path not mentioned here.
 # A diff whose file list cannot be read exactly (the cases that make the classification `(no file list: ...)`)
 # is `both`. Callers treat anything but a first line of exactly one of the four values as `both`.
+#
+# Test scope (`--test-scope`, read by the gate when the decision is not light; owner decision D6 of
+# docs/epics/gate-speed-and-live-activity-flake.md). The first line is `test-only` or `full`.
+#   test-only: every changed file is a test source. Then one line per Gradle task to run, `gradle: <task>`, and one
+#     line per iOS package whose tests run, `ios: <package>` (each once, in the order of the diff), then one line per
+#     file as `<file>  (<rule>)`. The gate runs those tests, with SwiftLint, detekt, koverVerify and, when there is a
+#     `gradle:` line, Android lint; it skips the production framework, the iOS build, assembleDebug and the UI suites
+#     (it still builds the test-only framework variant that the iOS package tests link).
+#   full: one line per file as `<file>  (<rule>)`, or one line `(no file list: <reason>)`.
+# The rules, per file, the first that matches:
+#   */src/androidTest/**, */src/androidDeviceTest/**, */src/androidInstrumentedTest/**: full (instrumented tests: the
+#     UI suite runs; D6's androidTest exception)
+#   shared-uitest/**: full (D6's exception: the full iOS scope, that is the full gate)
+#   androidApp/core-testing/**: test-only, `gradle: test` (D6's exception: the module is a `testImplementation`
+#     dependency only, so its dependents' tests run; the root `test` runs the unit tests of every Android module,
+#     whichever of them depends on it now or later)
+#   iosApp/Packages/TestSupport/**: test-only, `ios: History`, `ios: Route`, `ios: Tracking` (D6's exception)
+#   iosApp/Packages/<P>/Tests/**: test-only, `ios: <P>`
+#   androidApp/{app,core-ui,feature-route,feature-tracking,feature-history}/src/test/**: test-only,
+#     `gradle: :androidApp:<module>:test`
+#   {domain,core,data,shared}/src/<set>/** with <set> one of KMP_TEST_SOURCE_SETS: test-only,
+#     `gradle: :<module>:allTests` and `gradle: :<module>:testAndroidHostTest`
+#   anything else: full (a path in no rule: production code, docs, scripts, iosApp/TrailMetricsUITests/**, a module
+#     or a source set not named here)
+# A diff is test-only only when every file is; one file that is not makes it full (a mixed diff). Fail safe as the
+# light/full decision: an error, an unreadable or empty list, or a bad entry is `full`. Callers treat anything but
+# exit 0 with a first line of exactly `test-only` and at least one `gradle:` or `ios:` line as `full`.
+#
+# iOS UI selection (`--ui-select`, read by the gate for an epic subtask only, when the iOS UI suite runs anyway; owner
+# decision D7 of docs/epics/gate-speed-and-live-activity-flake.md). The first line is `select` or `full`.
+#   select: every changed file maps to a feature. Then one line per iOS UI-test class to run,
+#     `class: TrailMetricsUITests/<Class>` (AccessibilityAuditUITests and LaunchUITests first, in every selection, then
+#     the classes of Route, Tracking and History, in that order, each once), then one line per file as `<file>  (<rule>)`.
+#   full: one line per file as `<file>  (<rule>)`, or one line `(no file list: <reason>)`, or, when every file maps but
+#     the map does not match HEAD's UI-test sources, a line `(no selection: <reason>)` before the file lines.
+# The map, per file:
+#   iosApp/Packages/Route/**: the classes in iosApp/TrailMetricsUITests/Route/ (UI_SELECT_ROUTE)
+#   iosApp/Packages/Tracking/**: the classes in iosApp/TrailMetricsUITests/Tracking/ (UI_SELECT_TRACKING)
+#   iosApp/Packages/History/**: DetailsDeleteTwiceUITests and DetailsFailedDeleteUITests (UI_SELECT_HISTORY)
+#   anything else: no map entry, the full suite (DesignSystem, SharedKit, TestSupport, the app target iosApp/TrailMetrics/**,
+#     the UI-test sources themselves, shared Kotlin, androidApp/**, docs, scripts: any path not named here)
+# Two mapped packages select the union of their classes; a mapped and an unmapped path (a mixed diff) is `full`.
+# LaunchPerformanceTests is never selected (scripts/ios-ui-tests.sh leaves it out of the full suite too). There is no
+# Android selection: the Android UI suite is never narrowed. The class lists are written below, not read from the
+# folders, so a reviewer sees what a selection runs; before it answers `select`, the classifier checks them against
+# HEAD's tree: every listed class file is there and declares its class, and the Route/, Tracking/ and Details* class
+# files of a selected feature are exactly the listed ones. A class added, renamed or removed without this list is a
+# `full` answer with its reason (fail safe), never a class left out. Fail safe as the other modes: an error, an
+# unreadable or empty list is `full`. Callers treat anything but exit 0 with a first line of exactly `select` and well
+# formed `class:` lines (AccessibilityAuditUITests and LaunchUITests among them) as `full`.
 #
 # Bash 3.2 (macOS /bin/bash) compatible; needs nothing but git.
 set -uo pipefail
@@ -186,6 +240,244 @@ ui_scope_of_path() {
     esac
 }
 
+# `--test-scope`: classify_list prints the test scope instead of the light/full decision (see "Test scope").
+TEST_SCOPE_MODE=0
+
+# The Gradle modules whose unit tests `src/test/**` holds (com.android.application and com.android.library modules;
+# androidApp/benchmark has none, androidApp/core-testing is an exception of its own).
+ANDROID_TEST_MODULES=(
+    'androidApp/app'
+    'androidApp/core-ui'
+    'androidApp/feature-route'
+    'androidApp/feature-tracking'
+    'androidApp/feature-history'
+)
+# The Kotlin Multiplatform modules with an Android host-test target (`withHostTestBuilder`), so both `allTests`
+# (every target's tests, iOS simulator included) and `testAndroidHostTest` exist. shared-uitest is an exception.
+KMP_TEST_MODULES=(
+    'domain'
+    'core'
+    'data'
+    'shared'
+)
+# Their test source sets. Device-test source sets are not on it: they are instrumented tests (full).
+KMP_TEST_SOURCE_SETS=(
+    'commonTest'
+    'iosTest'
+    'iosArm64Test'
+    'iosSimulatorArm64Test'
+    'appleTest'
+    'nativeTest'
+    'androidHostTest'
+)
+
+# The test scope of one path. Sets TS_GRADLE (Gradle tasks, space-separated), TS_IOS (iOS packages, space-separated)
+# and TS_RULE (the rule, for the output line). Both lists empty: the path is not a test source (full).
+test_scope_of_path() {
+    local path="$1" module set rest package after
+    TS_GRADLE=""
+    TS_IOS=""
+    TS_RULE="in no test-only rule"
+    case "$path" in
+        */src/androidTest/?* | */src/androidDeviceTest/?* | */src/androidInstrumentedTest/?*)
+            TS_RULE="instrumented test source: the UI suite runs, full"
+            return
+            ;;
+        shared-uitest/?*)
+            TS_RULE="shared-uitest: the full iOS scope runs, full"
+            return
+            ;;
+        androidApp/core-testing/?*)
+            TS_GRADLE="test"
+            TS_RULE="core-testing, a testImplementation dependency: its dependents' tests (gradle test)"
+            return
+            ;;
+        iosApp/Packages/TestSupport/?*)
+            TS_IOS="History Route Tracking"
+            TS_RULE="TestSupport: the tests of History, Route and Tracking"
+            return
+            ;;
+        iosApp/Packages/?*/Tests/?*)
+            rest="${path#iosApp/Packages/}"
+            package="${rest%%/*}"
+            after="${rest#*/}"
+            case "$after" in
+                Tests/?*)
+                    case "$package" in
+                        *[!A-Za-z0-9_-]*) ;;
+                        *)
+                            TS_IOS="$package"
+                            TS_RULE="test source of the iOS package $package"
+                            ;;
+                    esac
+                    ;;
+            esac
+            return
+            ;;
+    esac
+    for module in "${ANDROID_TEST_MODULES[@]}"; do
+        case "$path" in
+            "$module/src/test/"?*)
+                TS_GRADLE=":${module//\//:}:test"
+                TS_RULE="test source of :${module//\//:}"
+                return
+                ;;
+        esac
+    done
+    for module in "${KMP_TEST_MODULES[@]}"; do
+        for set in "${KMP_TEST_SOURCE_SETS[@]}"; do
+            case "$path" in
+                "$module/src/$set/"?*)
+                    TS_GRADLE=":$module:allTests :$module:testAndroidHostTest"
+                    TS_RULE="KMP test source ($set) of :$module"
+                    return
+                    ;;
+            esac
+        done
+    done
+}
+
+# Prints the list $1 (words, each followed by one space) with the words of $2 appended that it does not hold yet.
+test_scope_union() {
+    local list="$1" word
+    for word in $2; do
+        case " $list" in
+            *" $word "*) ;;
+            *) list="$list$word " ;;
+        esac
+    done
+    printf '%s' "$list"
+}
+
+# `--ui-select`: classify_list prints the iOS UI selection instead of the light/full decision (see "iOS UI selection").
+UI_SELECT_MODE=0
+# The UI-test target's folder; each entry below is a class file under it, without `.swift`, whose class has the
+# file's name.
+UI_SELECT_DIR='iosApp/TrailMetricsUITests'
+UI_SELECT_ALWAYS=(
+    'Accessibility/AccessibilityAuditUITests'
+    'LaunchUITests'
+)
+UI_SELECT_ROUTE=(
+    'Route/RouteGenerateThenResetUITests'
+    'Route/RouteGenerateTwiceUITests'
+    'Route/RouteMapLongPressUITests'
+    'Route/RouteNoConnectionRetryUITests'
+    'Route/RoutePlanRelaunchUITests'
+)
+UI_SELECT_TRACKING=(
+    'Tracking/AverageSpeedUITests'
+    'Tracking/ElapsedTimeTicksUITests'
+    'Tracking/FinishedSessionDiscardUITests'
+    'Tracking/LiveActivityStopUITests'
+    'Tracking/MetricsFollowTheLocaleUITests'
+    'Tracking/RestoredSessionOfferUITests'
+    'Tracking/SessionEndedNotificationUITests'
+    'Tracking/StartWaitsForRestoreUITests'
+    'Tracking/TrackingFinishTwiceUITests'
+    'Tracking/TrackingSessionNotSavedUITests'
+    'Tracking/TrackingSessionNotSavedWithErrorUITests'
+    'Tracking/TrackingStopConfirmsUITests'
+)
+UI_SELECT_HISTORY=(
+    'DetailsDeleteTwiceUITests'
+    'DetailsFailedDeleteUITests'
+)
+
+# The feature a path maps to (Route, Tracking or History), or nothing (no map entry).
+ui_select_feature_of_path() {
+    case "$1" in
+        iosApp/Packages/Route/?*) echo Route ;;
+        iosApp/Packages/Tracking/?*) echo Tracking ;;
+        iosApp/Packages/History/?*) echo History ;;
+    esac
+}
+
+# The map's entries of `always` or a feature, one per line.
+ui_select_entries() {
+    case "$1" in
+        always) printf '%s\n' "${UI_SELECT_ALWAYS[@]}" ;;
+        Route) printf '%s\n' "${UI_SELECT_ROUTE[@]}" ;;
+        Tracking) printf '%s\n' "${UI_SELECT_TRACKING[@]}" ;;
+        History) printf '%s\n' "${UI_SELECT_HISTORY[@]}" ;;
+    esac
+}
+
+# The rule of a mapped path, for its output line.
+ui_select_rule() {
+    case "$1" in
+        Route) echo "Route: the classes in $UI_SELECT_DIR/Route/" ;;
+        Tracking) echo "Tracking: the classes in $UI_SELECT_DIR/Tracking/" ;;
+        History) echo "History: the two Details* classes" ;;
+    esac
+}
+
+# ui_select_check_tree <feature>...: returns 0 when the map of `always` and of each feature matches HEAD's tree in
+# $ROOT: every entry's file is there and declares its class, and the class files of the feature's folder (Route/,
+# Tracking/, the Details* files of the target's top level) are exactly its entries. Otherwise prints why and returns 1.
+ui_select_check_tree() {
+    local tree feature entry path name content want got re
+    tree="$(git -C "$ROOT" ls-tree -r --name-only HEAD -- "$UI_SELECT_DIR/" 2>/dev/null)" \
+        || { echo "cannot list $UI_SELECT_DIR/ in HEAD"; return 1; }
+    for feature in always "$@"; do
+        for entry in $(ui_select_entries "$feature"); do
+            path="$UI_SELECT_DIR/$entry.swift"
+            name="${entry##*/}"
+            case $'\n'"$tree"$'\n' in
+                *$'\n'"$path"$'\n'*) ;;
+                *) echo "$path is not in HEAD"; return 1 ;;
+            esac
+            content="$(git -C "$ROOT" show "HEAD:$path" 2>/dev/null)" || { echo "cannot read $path in HEAD"; return 1; }
+            re="(^|[^A-Za-z0-9_])class[[:space:]]+$name([^A-Za-z0-9_]|\$)"
+            if ! [[ "$content" =~ $re ]]; then
+                echo "$path does not declare class $name"
+                return 1
+            fi
+        done
+        case "$feature" in
+            Route | Tracking)
+                got="$(printf '%s\n' "$tree" | sed -n "s#^$UI_SELECT_DIR/\\($feature/[^/]*UITests\\)\\.swift\$#\\1#p" | sort)"
+                ;;
+            History)
+                got="$(printf '%s\n' "$tree" | sed -n "s#^$UI_SELECT_DIR/\\(Details[^/]*UITests\\)\\.swift\$#\\1#p" | sort)"
+                ;;
+            *) continue ;;
+        esac
+        want="$(ui_select_entries "$feature" | sort)"
+        if [ "$got" != "$want" ]; then
+            echo "the map of $feature is out of date: HEAD has [$(printf '%s' "$got" | tr '\n' ' ')], the map [$(printf '%s' "$want" | tr '\n' ' ')]"
+            return 1
+        fi
+    done
+    return 0
+}
+
+# Prints the result of a diff whose features are $1 (words, each followed by one space; empty: none) and whose file
+# lines are $2, when $3 is 0 (every file mapped); else `full` with the file lines.
+ui_select_result() {
+    local features="$1" lines="$2" unmapped="$3" reason feature entry
+    if [ "$unmapped" -ne 0 ] || [ -z "$features" ]; then
+        printf 'full\n%s' "$lines"
+        return
+    fi
+    # shellcheck disable=SC2086 # one word per feature
+    if ! reason="$(ui_select_check_tree $features)"; then
+        printf 'full\n(no selection: %s)\n%s' "$reason" "$lines"
+        return
+    fi
+    printf 'select\n'
+    for feature in always Route Tracking History; do
+        case "always $features" in
+            *"$feature "*) ;;
+            *) continue ;;
+        esac
+        for entry in $(ui_select_entries "$feature"); do
+            printf 'class: TrailMetricsUITests/%s\n' "${entry##*/}"
+        done
+    done
+    printf '%s' "$lines"
+}
+
 # Returns 0 when path $2 matches allowlist entry $1, 1 when it does not, 2 when the entry has
 # none of the three forms.
 entry_matches() {
@@ -215,6 +507,8 @@ entry_matches() {
 classify_list() {
     local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy
     local ui_lines="" ui_android=0 ui_ios=0 ui_one ui_result
+    local ts_lines="" ts_gradle="" ts_ios="" ts_not_test=0 word
+    local us_lines="" us_features="" us_unmapped=0 us_feature
     for entry in "${HEAVY_SCRIPTS[@]}" "${GATE_ONLY_HEAVY_SCRIPTS[@]}"; do
         entry_matches "$entry" "x"
         if [ $? -eq 2 ]; then
@@ -268,6 +562,25 @@ classify_list() {
                 both) ui_android=1; ui_ios=1 ;;
             esac
         fi
+        if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
+            test_scope_of_path "$path"
+            ts_lines="$ts_lines$path  ($TS_RULE)"$'\n'
+            if [ -z "$TS_GRADLE" ] && [ -z "$TS_IOS" ]; then
+                ts_not_test=1
+            fi
+            ts_gradle="$(test_scope_union "$ts_gradle" "$TS_GRADLE")"
+            ts_ios="$(test_scope_union "$ts_ios" "$TS_IOS")"
+        fi
+        if [ "$UI_SELECT_MODE" -eq 1 ]; then
+            us_feature="$(ui_select_feature_of_path "$path")"
+            if [ -n "$us_feature" ]; then
+                us_lines="$us_lines$path  ($(ui_select_rule "$us_feature"))"$'\n'
+                us_features="$(test_scope_union "$us_features" "$us_feature")"
+            else
+                us_lines="$us_lines$path  (no map entry: the full suite)"$'\n'
+                us_unmapped=1
+            fi
+        fi
         if [ -n "$heavy" ]; then
             full_lines="$full_lines$path  (heavy script: $heavy)"$'\n'
         elif [ -n "$matched" ]; then
@@ -283,6 +596,17 @@ classify_list() {
         else ui_result=none
         fi
         printf 'ui-scope: %s\n%s' "$ui_result" "$ui_lines"
+    elif [ "$TEST_SCOPE_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
+        if [ "$ts_not_test" -eq 0 ] && [ -n "$ts_gradle$ts_ios" ]; then
+            printf 'test-only\n'
+            for word in $ts_gradle; do printf 'gradle: %s\n' "$word"; done
+            for word in $ts_ios; do printf 'ios: %s\n' "$word"; done
+            printf '%s' "$ts_lines"
+        else
+            printf 'full\n%s' "$ts_lines"
+        fi
+    elif [ "$UI_SELECT_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
+        ui_select_result "$us_features" "$us_lines" "$us_unmapped"
     elif [ "$count" -eq 0 ]; then
         printf 'full\n(no file list: the list of changed files is empty)\n'
     elif [ -z "$full_lines" ]; then
@@ -411,8 +735,10 @@ github_mode() {
 #            repository with a base commit (holding every path that is modified, deleted or
 #            renamed) and a head commit (the changes applied). No changes: head is empty.
 #   expect   `args: ...` (default `--base {BASE}`), `env: NAME=VALUE`, `setup: shallow` (run in
-#            a depth-1 clone that lacks the base) or `setup: no-repo` (run outside any git
-#            repository), `exit: N` (default 0), `decision: light|full` (the first line of
+#            a depth-1 clone that lacks the base), `setup: no-repo` (run outside any git
+#            repository) or `setup: ui-test-classes` (the base commit holds a stub file, declaring its
+#            class, for every class of the --ui-select map, and Performance/LaunchPerformanceTests.swift;
+#            a `files/` directory is copied after them, so it can change one), `exit: N` (default 0), `decision: light|full` (the first line of
 #            stdout), `contains: text`, `absent: text`, `output: line` (a line of
 #            $GITHUB_OUTPUT). `{BASE}` in args and env is the base commit's SHA.
 
@@ -422,9 +748,16 @@ fixture_git() {
 }
 
 make_fixture_repo() {
-    local repo="$1" changes="$2" op a b
+    local repo="$1" changes="$2" setup="${3:-}" op a b entry
     git init -q "$repo" || return 1
     echo seed >"$repo/seed.txt"
+    if [ "$setup" = ui-test-classes ]; then
+        for entry in "${UI_SELECT_ALWAYS[@]}" "${UI_SELECT_ROUTE[@]}" "${UI_SELECT_TRACKING[@]}" "${UI_SELECT_HISTORY[@]}" \
+                'Performance/LaunchPerformanceTests'; do
+            mkdir -p "$repo/$UI_SELECT_DIR/$(dirname "$entry")" || return 1
+            printf 'import XCTest\n\nfinal class %s: XCTestCase {}\n' "${entry##*/}" >"$repo/$UI_SELECT_DIR/$entry.swift" || return 1
+        done
+    fi
     # files/ (optional, next to `changes`): files that exist in the base commit as they are.
     if [ -d "$(dirname "$changes")/files" ]; then
         cp -R "$(dirname "$changes")/files/." "$repo/" || return 1
@@ -452,6 +785,18 @@ make_fixture_repo() {
     fixture_git "$repo" add -A && fixture_git "$repo" commit -q --allow-empty -m head
 }
 
+# fixture_output_has <text> <file>...: whether any of the files holds the text (fixed string). grep reads the files
+# itself, with no pipe: `cat <files> | grep -q` under this script's pipefail is false when grep has its match and exits
+# before cat has written everything (cat dies of SIGPIPE, exit 141). That race made a `contains:` check of a passing
+# fixture fail (github-heavy-scripts-check-fails, whose stdout and stderr are both non-empty) in about 1 of 9 tries
+# when 8 self-tests ran at once, and never seen when they ran one after another (S6 of
+# docs/epics/gate-speed-and-live-activity-flake.md). self_test checks it on an output far larger than a pipe's buffer.
+fixture_output_has() {
+    local text="$1"
+    shift
+    grep -Fq -- "$text" "$@"
+}
+
 run_fixture() {
     local dir="$1" entry="$2" name tmp repo root base line key value
     local args="--base {BASE}" setup="" want_exit=0 want_decision="" got_exit got_decision item
@@ -474,7 +819,7 @@ run_fixture() {
 
     tmp="$(mktemp -d)" || return 1
     repo="$tmp/repo"
-    if ! make_fixture_repo "$repo" "$dir/changes" >"$tmp/setup.log" 2>&1; then
+    if ! make_fixture_repo "$repo" "$dir/changes" "$setup" >"$tmp/setup.log" 2>&1; then
         echo "--- $name: SELF-TEST FAIL: could not build the fixture repository"
         sed 's/^/    /' "$tmp/setup.log"
         rm -rf "$tmp"
@@ -509,10 +854,10 @@ run_fixture() {
     [ -z "$want_decision" ] || [ "$got_decision" = "$want_decision" ] \
         || errors+=("decision '$got_decision', expected '$want_decision'")
     for item in ${contains[@]+"${contains[@]}"}; do
-        cat "$tmp/stdout" "$tmp/stderr" | grep -Fq -- "$item" || errors+=("missing: $item")
+        fixture_output_has "$item" "$tmp/stdout" "$tmp/stderr" || errors+=("missing: $item")
     done
     for item in ${absent[@]+"${absent[@]}"}; do
-        cat "$tmp/stdout" "$tmp/stderr" | grep -Fq -- "$item" && errors+=("unexpected: $item")
+        fixture_output_has "$item" "$tmp/stdout" "$tmp/stderr" && errors+=("unexpected: $item")
     done
     for item in ${outputs[@]+"${outputs[@]}"}; do
         grep -Fxq -- "$item" "$tmp/github_output" || errors+=("GITHUB_OUTPUT lacks: $item")
@@ -528,12 +873,38 @@ run_fixture() {
     return 0
 }
 
+# The output check of the fixtures (fixture_output_has) on a stdout whose first line holds the text and that goes on far
+# past a pipe's buffer (about 1.5 MB): the old `cat stdout stderr | grep -Fq` was false here every time, because grep
+# exits at line 1 and cat then dies of SIGPIPE. Also a text in the second file only, and an absent text.
+output_check_case() {
+    local tmp item errors=()
+    tmp="$(mktemp -d)" || { echo "--- output check: SELF-TEST FAIL: mktemp failed"; return 1; }
+    awk 'BEGIN { print "first-line marker"; for (i = 0; i < 40000; i++) print "padding past the pipe buffer, line " i }' \
+        >"$tmp/stdout"
+    printf 'second-file marker\n' >"$tmp/stderr"
+    fixture_output_has "first-line marker" "$tmp/stdout" "$tmp/stderr" \
+        || errors+=("a text on line 1 of a 1.5 MB output was not found")
+    fixture_output_has "second-file marker" "$tmp/stdout" "$tmp/stderr" \
+        || errors+=("a text in the second file was not found")
+    fixture_output_has "no such marker" "$tmp/stdout" "$tmp/stderr" \
+        && errors+=("an absent text was found")
+    rm -rf "$tmp"
+    echo "--- output check (contains/absent on a 1.5 MB output, no pipe)"
+    if [ ${#errors[@]} -gt 0 ]; then
+        for item in "${errors[@]}"; do echo "    SELF-TEST FAIL: $item"; done
+        return 1
+    fi
+    return 0
+}
+
 self_test() {
     local fixtures="$SCRIPT_DIR/classify-changes-fixtures" entry="$SCRIPT_DIR/classify-changes.sh"
     local dir total=0 failed=0
     # The cases build their own repositories; nothing from the caller's git setup applies.
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    output_check_case || failed=$((failed + 1))
+    total=$((total + 1))
     for dir in "$fixtures"/*/; do
         [ -f "$dir/expect" ] || continue
         total=$((total + 1))
@@ -547,15 +918,34 @@ self_test() {
 
 usage_error() {
     printf 'full\n(no file list: usage error: %s)\n' "$1"
-    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope] (--base <ref> | --files <path>... | --github | --self-test)" >&2
+    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --test-scope | --ui-select] (--base <ref> | --files <path>... | --github | --self-test)" >&2
     exit 2
 }
 
 # Runs a classification function. Without --ui-scope its output is the decision. With it, a result that is not
 # a `ui-scope:` line (the function answered `full` with `(no file list: ...)`: an unreadable list, an empty diff,
 # a bad entry) is `both`, the fail-safe, and the reason line is kept.
+# With --test-scope, a result whose first line is neither `test-only` nor `full` is `full` (never reached today: every
+# answer of classify_list starts with one of them; kept so that a later change fails safe).
 ui_scope_wrap() {
     local out
+    # With --ui-select the same: a first line that is neither `select` nor `full` is `full`.
+    if [ "$UI_SELECT_MODE" -eq 1 ]; then
+        out="$("$@")"
+        case "${out%%$'\n'*}" in
+            select | full) printf '%s\n' "$out" ;;
+            *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
+        esac
+        return
+    fi
+    if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
+        out="$("$@")"
+        case "${out%%$'\n'*}" in
+            test-only | full) printf '%s\n' "$out" ;;
+            *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
+        esac
+        return
+    fi
     if [ "$UI_SCOPE_MODE" -ne 1 ]; then
         "$@"
         return
@@ -585,6 +975,14 @@ main() {
                 UI_SCOPE_MODE=1
                 shift
                 ;;
+            --test-scope)
+                TEST_SCOPE_MODE=1
+                shift
+                ;;
+            --ui-select)
+                UI_SELECT_MODE=1
+                shift
+                ;;
             --base)
                 [ $# -ge 2 ] && [ -n "$2" ] || usage_error "--base needs a ref"
                 mode=base
@@ -606,6 +1004,15 @@ main() {
                 ;;
         esac
     done
+    if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
+        [ "$UI_SCOPE_MODE" -eq 0 ] || usage_error "--test-scope and --ui-scope together"
+        case "$mode" in github | self-test) usage_error "--test-scope with --$mode" ;; esac
+    fi
+    if [ "$UI_SELECT_MODE" -eq 1 ]; then
+        [ "$UI_SCOPE_MODE" -eq 0 ] || usage_error "--ui-select and --ui-scope together"
+        [ "$TEST_SCOPE_MODE" -eq 0 ] || usage_error "--ui-select and --test-scope together"
+        case "$mode" in github | self-test) usage_error "--ui-select with --$mode" ;; esac
+    fi
     case "$mode" in
         base) ui_scope_wrap classify_git "$base" ;;
         files) ui_scope_wrap classify_files ${files[@]+"${files[@]}"} ;;

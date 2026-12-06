@@ -1,0 +1,12 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: select
+contains: class: TrailMetricsUITests/AccessibilityAuditUITests
+contains: class: TrailMetricsUITests/LaunchUITests
+absent: LaunchPerformanceTests
+contains: class: TrailMetricsUITests/DetailsDeleteTwiceUITests
+contains: class: TrailMetricsUITests/DetailsFailedDeleteUITests
+absent: class: TrailMetricsUITests/Route
+absent: class: TrailMetricsUITests/LiveActivityStopUITests
+absent: class: TrailMetricsUITests/AverageSpeedUITests
+contains: iosApp/Packages/History/Sources/History/DetailsScreen.swift  (History: the two Details* classes)

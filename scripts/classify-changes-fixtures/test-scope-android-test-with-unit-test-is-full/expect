@@ -1,0 +1,5 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: androidApp/feature-route/src/androidTest/kotlin/A.kt  (instrumented test source: the UI suite runs, full)
+contains: androidApp/feature-route/src/test/kotlin/B.kt  (test source of :androidApp:feature-route)
+absent: gradle: 

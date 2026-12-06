@@ -7,8 +7,9 @@
 #                                           below), same commands, same lock; last line `STATIC_EXIT <n> HEAD <sha>`.
 #                                           NOT a gate pass: it records nothing, so no push hook, gate-result.sh or
 #                                           merge-subtask.sh accepts it. The implementer may run it in its worktree.
-#   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order, the stop at the first
-#                                           failure and --static (no real step runs; exit 0 = all ok)
+#   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only),
+#                                           the stop at the first failure, --static, the epic-subtask detection, the
+#                                           iOS UI selection and the narrowed pass (no real step runs; exit 0 = all ok)
 #
 # Exit codes: 0 = all required checks passed. Non-zero = do not push (2: usage).
 #
@@ -29,7 +30,28 @@
 #   (c) unit tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
 #   (d) coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build
 #   (e) the Android UI tests, then the iOS UI tests
-# The light/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their order.
+# The light/test-only/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their
+# order.
+#
+# test-only (scripts/classify-changes.sh --test-scope: every changed file is a test source, owner decision D6 of
+# docs/epics/gate-speed-and-live-activity-flake.md): (a) as always; (b) SwiftLint, detekt and, when a Kotlin test
+# changed (a `gradle:` line), Android lint; (c) only the named Gradle test tasks, and for named iOS packages the
+# test-only XCFramework variant they link and only those packages' tests; (d) coverage verify and the Room schema
+# export check. Skipped, each with a `skip` line that says why (a skipped step is not a pass): the full unit tests,
+# the coverage report, assembleDebug and its analytics check, the production XCFramework and its check, the iOS build
+# and its analytics check, the checks before the long steps and both UI suites.
+# An epic subtask (gate_epic_subtask_tip: the branch is `<type>/<slug>-<subtask>`, exactly one local
+# `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD) is classified for test-only from that tip,
+# not from the merge-base with origin/main; every other base-compared check keeps the merge-base. Such a narrowed
+# pass is recorded in `.gate-passed-heads` (scripts/epic/merge-subtask.sh) but writes no push marker, and removes a
+# marker an earlier run left: no push can rest on it.
+# iOS UI selection (owner decision D7 of the same plan): on an epic subtask found the same way, when the iOS UI suite
+# runs anyway, scripts/classify-changes.sh --ui-select maps the changed paths since that tip to iOS UI-test classes, and
+# the iOS UI step runs only those (scripts/ios-ui-tests.sh --tests <class>, once per class, one run). The gate prints
+# the selection and the paths behind it. Any other path, a mixed diff, an error, no integration branch or an answer
+# gate_read_ui_select does not accept is the full suite; an ordinary branch and the integration branch always run the
+# full suite, and the Android UI suite is never narrowed. A pass with a selection is a narrowed pass as above: recorded,
+# no push marker.
 # CI's order is its own (ci.yml); this order is local only. The self-test pins the order: a change of it changes
 # the self-test's expected list in the same diff.
 set -uo pipefail
@@ -124,6 +146,12 @@ gate_quiet_summary() {
     GATE_QUIET_PASSED=0
 }
 
+# gate_skip <name> <reason>: one line for a step that the test-only class does not run. It is not a pass, and it starts
+# nothing (no gate_exec), so the self-test's step lists do not hold it.
+gate_skip() {
+    printf '  skip  %-40s        %s\n' "$1" "$2"
+}
+
 # gate_self_test_list <group>...: the self-tests of the groups, one `<name>\t<script>` line each
 # (scripts/checks/self-tests.sh). Its own function so the self-test of this script can give a fixed list.
 gate_self_test_list() {
@@ -131,10 +159,17 @@ gate_self_test_list() {
 }
 
 # gate_run_self_tests <summary label> <group>...: one quiet gate step per self-test of the groups, each with its own
-# log; the list is read on fd 3, so a self-test cannot read it from stdin. Fail closed: a list that cannot be read
-# stops the gate, it is not zero steps.
+# log (numbered like run_step's), up to TM_GATE_SELF_TEST_JOBS at once (default 8; 1 runs them one after another).
+# Workers take the next self-test of the list that no one has taken (an atomic mkdir claims it); after a failure no
+# worker takes another, the running ones end, then each failed one prints its FAIL line and failure block and the gate
+# stops on the first failed in list order (the self-tests not started are counted). A passing group prints the one
+# summary line. The list is read on fd 3 and every self-test's stdin is /dev/null. Fail closed: a list that cannot be
+# read, or no temp directory for the workers' state, stops the gate; a self-test that left no result is a failure.
+# Parallel since S6 of docs/epics/gate-speed-and-live-activity-flake.md: 10 parallel runs in a row passed after the
+# cause of the one parallel failure was fixed (a pipe race in scripts/classify-changes.sh's fixture check).
 gate_run_self_tests() {
-    local label="$1" list name script
+    local label="$1" list name script jobs state n i w rc elapsed result first_failed="" not_started=0
+    local -a names=() scripts=() logs=() pids=()
     shift
     if ! list="$(gate_self_test_list "$@")"; then
         echo "  FAIL  self-test list (scripts/checks/self-tests.sh --list $* failed)"
@@ -142,8 +177,67 @@ gate_run_self_tests() {
     fi
     while IFS=$'\t' read -r -u 3 name script; do
         [ -n "$name" ] || continue
-        GATE_QUIET=true run_step "$name" "$script" --self-test
+        GATE_STEP_NO=$((GATE_STEP_NO + 1))
+        names+=("$name")
+        scripts+=("$script")
+        logs+=("$(printf '%s/%02d-%s.log' "$GATE_LOG_DIR" "$GATE_STEP_NO" \
+            "$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-' | cut -c1-48)")")
     done 3<<< "$list"
+    n=${#names[@]}
+    jobs="${TM_GATE_SELF_TEST_JOBS:-8}"
+    case "$jobs" in '' | *[!0-9]* | 0) jobs=8 ;; esac
+    if ! state="$(mktemp -d 2>/dev/null)"; then
+        echo "  FAIL  self-tests ($label): no temp directory for the workers"
+        gate_stop "$label"
+    fi
+    w=0
+    while [ "$w" -lt "$jobs" ] && [ "$w" -lt "$n" ]; do
+        (
+            i=0
+            while [ "$i" -lt "$n" ] && [ ! -e "$state/stop" ]; do
+                if mkdir "$state/claim-$i" 2>/dev/null; then
+                    GATE_CURRENT_STEP="${names[$i]}"
+                    started=$SECONDS
+                    gate_exec "${scripts[$i]}" --self-test >"${logs[$i]}" 2>&1 </dev/null
+                    rc=$?
+                    echo "$rc $((SECONDS - started))" >"$state/done-$i"
+                    [ "$rc" -eq 0 ] || : >"$state/stop"
+                fi
+                i=$((i + 1))
+            done
+        ) &
+        pids+=("$!")
+        w=$((w + 1))
+    done
+    [ "${#pids[@]}" -eq 0 ] || wait "${pids[@]}"
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        if [ -f "$state/done-$i" ]; then
+            read -r rc elapsed <"$state/done-$i" || { rc=1; elapsed=0; }
+            result="$rc"
+        elif [ -d "$state/claim-$i" ]; then
+            result=noresult; elapsed=0
+        else
+            not_started=$((not_started + 1)); i=$((i + 1)); continue
+        fi
+        if [ "$result" = 0 ]; then
+            GATE_QUIET_PASSED=$((GATE_QUIET_PASSED + 1))
+        else
+            printf '  FAIL  %-40s %4ss  %s\n' "${names[$i]}" "$elapsed" "${logs[$i]}"
+            [ "$result" = noresult ] && echo "      !! the self-test left no result (its worker ended early)"
+            gate_failure_excerpt "${logs[$i]}"
+            echo "      full log: ${logs[$i]}"
+            [ -n "$first_failed" ] || first_failed="${names[$i]}"
+        fi
+        i=$((i + 1))
+    done
+    rm -rf "$state"
+    if [ -n "$first_failed" ]; then
+        GATE_CURRENT_STEP="$first_failed"
+        [ "$not_started" -eq 0 ] || echo "      $not_started self-test(s) of $label not started after the failure"
+        GATE_QUIET_PASSED=0
+        gate_stop "$first_failed"
+    fi
     gate_quiet_summary "$label"
 }
 
@@ -267,7 +361,8 @@ gate_repo_checks() {
 
 # --- (b) the static checks of both platforms (unless the decision is light), cheapest first ---
 gate_static_checks() {
-    if [ "$RUN_IOS_STEPS" = true ]; then
+    # test-only keeps SwiftLint on whatever the test source is (D6: the steps that stay on).
+    if [ "$RUN_IOS_STEPS" = true ] || [ "$DECISION" = test-only ]; then
         if ! gate_have_swiftlint; then
             echo "  FAIL  swiftlint: not installed (scripts/swiftlint-pin.sh --install <dir>, then put <dir> first on PATH)"
             gate_stop "swiftlint"
@@ -290,6 +385,16 @@ gate_static_checks() {
         rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
         run_step "android lint"  ./gradlew lint --console=plain
         # All of detekt's source sets, androidTest and androidHostTest included (detektTyped is the type-resolution run).
+        run_step "detekt"        ./gradlew detekt detektTyped --console=plain
+    elif [ "$DECISION" = test-only ]; then
+        # The same clearing first (the test tasks run :data:copyRoomSchemas as well), then detekt, and Android lint
+        # only for a Kotlin test change (D6; O2: KMP test sources count as Kotlin).
+        rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
+        if [ -n "$TEST_GRADLE_TASKS" ]; then
+            run_step "android lint"  ./gradlew lint --console=plain
+        else
+            gate_skip "android lint" "test-only: no Kotlin test source changed"
+        fi
         run_step "detekt"        ./gradlew detekt detektTyped --console=plain
     fi
 }
@@ -338,21 +443,43 @@ gate_pre_long_checks() {
     if [ "$RUN_ANDROID_UI" = true ]; then
         pre_long_check "ui emulator free" scripts/check-ui-emulator-free.sh
     fi
+    if [ "$DECISION" = test-only ]; then
+        gate_skip "iOS secrets config" "test-only: no iOS app build (the package tests do not read it)"
+        gate_skip "ui emulator free" "test-only: no UI suite"
+    fi
 }
 
 # --- (c) unit tests of both platforms ---
 gate_unit_tests() {
+    local ios_packages=""
     if [ "$DECISION" = full ]; then
         run_step "unit tests"    ./gradlew allTests test --console=plain
+    elif [ "$DECISION" = test-only ]; then
+        if [ -n "$TEST_GRADLE_TASKS" ]; then
+            # One word per task; gate_read_test_scope accepted only task names (letters, digits, `:`, `_`, `-`).
+            # shellcheck disable=SC2086
+            run_step "unit tests (test-only)" ./gradlew $TEST_GRADLE_TASKS --console=plain
+        else
+            gate_skip "unit tests" "test-only: no Kotlin test source changed"
+        fi
+        if [ -z "$TEST_IOS_PACKAGES" ]; then
+            gate_skip "KMP XCFramework (test-only variant)" "test-only: no iOS package test changed"
+            gate_skip "iOS package tests" "test-only: no iOS package test changed"
+        fi
+        ios_packages="$TEST_IOS_PACKAGES"
     fi
-    if [ "$RUN_IOS_STEPS" = true ]; then
+    # test-only with iOS packages: the test-only variant still builds (O10: the package tests link it), and only the
+    # named packages are tested.
+    if [ "$RUN_IOS_STEPS" = true ] || [ -n "$ios_packages" ]; then
         # The Swift package tests use the Kotlin test support (SwiftTestFlow and the rest), which only
         # the test-only variant of the framework holds (:shared-uitest, ADR-002 "Amendment"). So the
         # variant is built here first (a dependency: it runs before the package tests that link it), the
         # way CI's ios-build job builds it. The production build in (d) switches back (the stamp records the variant).
         run_step "KMP XCFramework (test-only variant)" scripts/build-kmp-framework.sh --variant uitest
 
-        # Every iosApp/Packages/<Name>/ with a Tests/ directory is tested; others are skipped.
+        # Every iosApp/Packages/<Name>/ with a Tests/ directory is tested; others are skipped. With arguments
+        # (test-only), only the packages they name; a named package that does not exist fails the step.
+        # shellcheck disable=SC2016,SC2086 # the script is single-quoted on purpose; one word per package name
         run_step "iOS package tests" bash -c '
             set -uo pipefail
             filter="$PWD/scripts/filter-xcode-log.sh"
@@ -367,7 +494,19 @@ gate_unit_tests() {
                 exit 1
             fi
             status=0
-            for pkg in iosApp/Packages/*/; do
+            if [ "$#" -gt 0 ]; then
+                pkgs=()
+                for name in "$@"; do
+                    if [ ! -f "iosApp/Packages/$name/Package.swift" ]; then
+                        echo "--- $name: no iosApp/Packages/$name/Package.swift, but the test-only scope names it"
+                        exit 1
+                    fi
+                    pkgs+=("iosApp/Packages/$name/")
+                done
+            else
+                pkgs=(iosApp/Packages/*/)
+            fi
+            for pkg in "${pkgs[@]}"; do
                 name="$(basename "$pkg")"
                 if [ ! -d "$pkg/Tests" ]; then
                     echo "--- $name: no Tests/, skipped"
@@ -381,7 +520,7 @@ gate_unit_tests() {
                     CODE_SIGNING_ALLOWED=NO 2>&1 | "$filter") || status=1
             done
             exit $status
-        '
+        ' ios-package-tests $ios_packages
     fi
 }
 
@@ -426,6 +565,18 @@ gate_builds() {
         # the exported schema, so this step does not see it (the migration harness and tm-pr-review
         # item 12 do). Only after the Gradle build ran.
         run_step "room schema export fresh" scripts/check-room-schema.sh --check-export-fresh
+    elif [ "$DECISION" = test-only ]; then
+        # D6 keeps koverVerify on and skips the builds. The schema export check is a check of what the Gradle steps
+        # left (koverVerify builds :data too), so it stays; the analytics check reads assembleDebug's output, so not.
+        gate_skip "coverage report" "test-only: not run (the enforced part, coverage verify, runs)"
+        run_step "coverage verify" ./gradlew koverVerify --console=plain
+        gate_skip "assembleDebug" "test-only: no app build"
+        gate_skip "no analytics (android)" "test-only: no app build to read"
+        run_step "room schema export fresh" scripts/check-room-schema.sh --check-export-fresh
+        gate_skip "KMP XCFramework" "test-only: no production framework build"
+        gate_skip "production framework check" "test-only: no production framework build"
+        gate_skip "iOS build" "test-only: no iOS app build"
+        gate_skip "no analytics (ios)" "test-only: no iOS app build to read"
     fi
     if [ "$RUN_IOS_STEPS" = true ]; then
         # Same hash-gated script as the Xcode scheme pre-action, so the iOS build never links a stale
@@ -465,6 +616,13 @@ gate_builds() {
 
 # --- (e) the UI tests: Android, then iOS ---
 gate_ui_tests() {
+    if [ "$DECISION" = test-only ]; then
+        echo "==> Android UI tests"
+        echo "    skipped: test-only diff (scripts/classify-changes.sh --test-scope): no UI suite runs"
+        echo "==> iOS UI tests"
+        echo "    skipped: test-only diff (scripts/classify-changes.sh --test-scope): no UI suite runs"
+        return 0
+    fi
     # The Android UI tests: the full instrumented suite on the dedicated AVD (scripts/android-ui-tests.sh boots
     # it, prints the emulator, image, API and ABI it ran on, and goes through heavy-run like every Gradle run).
     if [ "$RUN_ANDROID_UI" = true ]; then
@@ -478,9 +636,18 @@ gate_ui_tests() {
     # on and filters the log through scripts/filter-xcode-log.sh; a run that did not pass keeps the simulator's log
     # next to the step's log). Only when the branch's UI scope includes iOS.
     # Last: `--variant uitest` leaves the test-only framework at the debug path, and a normal build after it
-    # rebuilds the production one.
+    # rebuilds the production one. On an epic subtask with an iOS UI selection (gate_ui_select), only the selected
+    # classes run, in the same one run of the script.
     if [ "$RUN_IOS_STEPS" = true ] && [ "$RUN_IOS_UI" = true ]; then
-        run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh
+        if [ -n "${IOS_UI_CLASSES:-}" ]; then
+            local class
+            local -a selected=()
+            for class in $IOS_UI_CLASSES; do selected+=(--tests "$class"); done
+            echo "==> iOS UI tests: the selection of epic subtask $GATE_SUBTASK_LABEL ($((${#selected[@]} / 2)) classes, scripts/classify-changes.sh --ui-select)"
+            run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh "${selected[@]}"
+        else
+            run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh
+        fi
     else
         echo "==> iOS UI tests"
         echo "    skipped: the UI scope of this branch is $UI_SCOPE (decision $DECISION)"
@@ -543,13 +710,24 @@ gate_finish_full() {
     local marker passed
     echo
     echo "Logs of every step: $GATE_LOG_DIR"
-    echo "All required checks passed. Safe to commit/push."
     # --git-path resolves to this checkout's own git dir: .git/ in the main checkout,
     # .git/worktrees/<name>/ in a linked worktree (where .git is a file, not a directory).
     # block-git-push.sh resolves the marker the same way.
-    marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
-        && touch "$marker" \
-        || { echo "!!  could not write the pass marker; the push hook will block. Re-run once fixed."; exit 1; }
+    if [ "$GATE_NARROWED" = true ]; then
+        # A narrowed pass of an epic subtask (test-only, or the iOS UI selection, classified from the integration tip):
+        # recorded below for scripts/epic/merge-subtask.sh, but no push marker, and a marker an earlier run left is
+        # removed, so no push rests on this run. Fail closed: a marker that cannot be removed fails the run.
+        echo "All required checks of the ${GATE_NARROWED_KIND:-test-only class} passed for epic subtask $GATE_SUBTASK_LABEL."
+        echo "Narrowed subtask pass: recorded for scripts/epic/merge-subtask.sh; no push marker written. A push needs a full gate."
+        marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
+            && rm -f "$marker" \
+            || { echo "!!  could not remove the push marker of an earlier run; this narrowed pass records nothing."; exit 1; }
+    else
+        echo "All required checks passed. Safe to commit/push."
+        marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
+            && touch "$marker" \
+            || { echo "!!  could not write the pass marker; the push hook will block. Re-run once fixed."; exit 1; }
+    fi
     if [ "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" = "$GATE_HEAD" ]; then
         passed="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .gate-passed-heads)" \
             && echo "$GATE_HEAD" >> "$passed" \
@@ -583,6 +761,161 @@ gate_set_exit_trap() {
         trap 'rc=$?; echo "STATIC_EXIT $rc HEAD $GATE_HEAD"' EXIT
     else
         trap 'rc=$?; echo "GATE_EXIT $rc HEAD $GATE_HEAD"' EXIT
+    fi
+}
+
+# gate_epic_subtask_tip: is HEAD an epic subtask (O1 of docs/epics/gate-speed-and-live-activity-flake.md, accepted by
+# the owner)? Yes when all three hold: HEAD's branch is `<type>/<slug>-<subtask>` (type feature, bugfix or chore, no
+# further `/`); exactly one local branch `feature/epic/<slug>` matches it (its slug followed by `-` and at least one
+# character); and that branch's tip is an ancestor of HEAD (the subtask was brought up to it, subtask-merge.md, step 2).
+# Then it prints `<tip sha> <integration branch>` and returns 0; otherwise it prints why not and returns 1. Any error
+# is a no: the caller then keeps the merge-base with origin/main, the stricter base. No argument, so the hooks that
+# match the gate's command text are not affected; the iOS UI selection of an epic subtask takes its base the same way.
+gate_epic_subtask_tip() {
+    local branch rest refs ref slug matches=0 match="" tip
+    branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)" || { echo "HEAD is not on a branch"; return 1; }
+    rest="${branch#*/}"
+    case "$branch" in
+        feature/* | bugfix/* | chore/*) ;;
+        *) echo "branch $branch is not <type>/<slug>-<subtask>"; return 1 ;;
+    esac
+    case "$rest" in
+        '' | */*) echo "branch $branch is not <type>/<slug>-<subtask>"; return 1 ;;
+    esac
+    refs="$(git -C "$REPO_ROOT" for-each-ref --format='%(refname)' refs/heads/feature/epic/ 2>/dev/null)" \
+        || { echo "cannot list the local feature/epic/ branches"; return 1; }
+    while IFS= read -r ref; do
+        slug="${ref#refs/heads/feature/epic/}"
+        case "$slug" in '' | */* | "$ref") continue ;; esac
+        case "$rest" in
+            "$slug"-?*) matches=$((matches + 1)); match="feature/epic/$slug" ;;
+        esac
+    done <<< "$refs"
+    if [ "$matches" -eq 0 ]; then
+        echo "no local feature/epic/<slug> matches branch $branch"
+        return 1
+    fi
+    if [ "$matches" -gt 1 ]; then
+        echo "$matches local feature/epic/<slug> branches match branch $branch"
+        return 1
+    fi
+    tip="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/heads/$match^{commit}" 2>/dev/null)" \
+        || { echo "cannot read the tip of $match"; return 1; }
+    if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$tip" HEAD 2>/dev/null; then
+        echo "the tip of $match (${tip:0:12}) is not an ancestor of HEAD"
+        return 1
+    fi
+    echo "$tip $match"
+}
+
+# gate_test_scope_base: the base the test-only class is computed from. TEST_SCOPE_BASE is the integration tip for an
+# epic subtask (gate_epic_subtask_tip) and BASE_REF, the merge-base with origin/main, otherwise. GATE_SUBTASK_LABEL
+# names the subtask (empty when it is none), GATE_SUBTASK_NOTE says which base was taken and why.
+gate_test_scope_base() {
+    local out branch
+    TEST_SCOPE_BASE="$BASE_REF"
+    GATE_SUBTASK_LABEL=""
+    if out="$(gate_epic_subtask_tip)"; then
+        TEST_SCOPE_BASE="${out%% *}"
+        branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)"
+        GATE_SUBTASK_LABEL="$branch of ${out#* } (tip ${TEST_SCOPE_BASE:0:12})"
+        GATE_SUBTASK_NOTE="epic subtask $GATE_SUBTASK_LABEL: the test-only class is taken from that tip"
+    else
+        GATE_SUBTASK_NOTE="not an epic subtask ($out): the test-only class is taken from the merge-base with origin/main"
+    fi
+}
+
+# gate_read_test_scope <output of classify-changes.sh --test-scope>: returns 0 and sets TEST_GRADLE_TASKS and
+# TEST_IOS_PACKAGES (space-separated) when the first line is exactly `test-only`, there is at least one `gradle:` or
+# `ios:` line and every one of them is a plain name (a Gradle task path, a package directory name). Anything else
+# returns 1, and the gate stays full (fail safe).
+gate_read_test_scope() {
+    local out="$1" line gradle="" ios=""
+    TEST_GRADLE_TASKS=""
+    TEST_IOS_PACKAGES=""
+    [ "${out%%$'\n'*}" = test-only ] || return 1
+    while IFS= read -r line; do
+        case "$line" in
+            'gradle: '*)
+                line="${line#gradle: }"
+                [[ "$line" =~ ^:?[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*$ ]] || return 1
+                gradle="$gradle${gradle:+ }$line"
+                ;;
+            'ios: '*)
+                line="${line#ios: }"
+                [[ "$line" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
+                ios="$ios${ios:+ }$line"
+                ;;
+        esac
+    done <<< "$out"
+    [ -n "$gradle$ios" ] || return 1
+    TEST_GRADLE_TASKS="$gradle"
+    TEST_IOS_PACKAGES="$ios"
+}
+
+# gate_read_ui_select <output of classify-changes.sh --ui-select>: returns 0 and sets IOS_UI_CLASSES (space-separated
+# `TrailMetricsUITests/<Class>`) when the first line is exactly `select`, every `class:` line names one plain class of
+# the UI-test target, AccessibilityAuditUITests and LaunchUITests are among them and LaunchPerformanceTests is not.
+# Anything else returns 1, and the full iOS UI suite runs (fail safe).
+gate_read_ui_select() {
+    local out="$1" line classes="" always=0
+    IOS_UI_CLASSES=""
+    [ "${out%%$'\n'*}" = select ] || return 1
+    while IFS= read -r line; do
+        case "$line" in
+            'class: '*)
+                line="${line#class: }"
+                [[ "$line" =~ ^TrailMetricsUITests/[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+                case "$line" in
+                    TrailMetricsUITests/LaunchPerformanceTests) return 1 ;;
+                    TrailMetricsUITests/AccessibilityAuditUITests | TrailMetricsUITests/LaunchUITests) always=$((always + 1)) ;;
+                esac
+                case " $classes " in
+                    *" $line "*) ;;
+                    *) classes="$classes${classes:+ }$line" ;;
+                esac
+                ;;
+        esac
+    done <<< "$out"
+    [ "$always" -ge 2 ] && [ -n "$classes" ] || return 1
+    case " $classes " in
+        *" TrailMetricsUITests/AccessibilityAuditUITests "*) ;;
+        *) return 1 ;;
+    esac
+    case " $classes " in
+        *" TrailMetricsUITests/LaunchUITests "*) ;;
+        *) return 1 ;;
+    esac
+    IOS_UI_CLASSES="$classes"
+}
+
+# gate_classify_ui_select <base>: the classifier's --ui-select answer for the diff from <base> to HEAD. Its own function
+# so the self-test can give a fixed answer.
+gate_classify_ui_select() {
+    scripts/classify-changes.sh --ui-select --base "$1" 2>&1
+}
+
+# gate_ui_select: the iOS UI selection of an epic subtask (D7). Only when the iOS UI suite runs (RUN_IOS_UI) and the
+# branch is an epic subtask (GATE_SUBTASK_LABEL, set by gate_test_scope_base from gate_epic_subtask_tip, so the diff is
+# taken from the integration tip, TEST_SCOPE_BASE). A well-formed `select` answer sets IOS_UI_CLASSES and makes the pass
+# narrowed (GATE_NARROWED, no push marker); anything else leaves the full suite. UI_SELECT_OUT keeps the answer and
+# UI_SELECT_NOTE says what was decided and why, for the report.
+gate_ui_select() {
+    IOS_UI_CLASSES=""
+    UI_SELECT_OUT=""
+    UI_SELECT_NOTE=""
+    [ "$RUN_IOS_UI" = true ] || return 0
+    if [ -z "${GATE_SUBTASK_LABEL:-}" ]; then
+        UI_SELECT_NOTE="not an epic subtask: the full iOS UI suite runs"
+        return 0
+    fi
+    if UI_SELECT_OUT="$(gate_classify_ui_select "$TEST_SCOPE_BASE")" && gate_read_ui_select "$UI_SELECT_OUT"; then
+        GATE_NARROWED=true
+        GATE_NARROWED_KIND="iOS UI selection"
+        UI_SELECT_NOTE="epic subtask $GATE_SUBTASK_LABEL: the iOS UI step runs the selected classes only; a narrowed pass, no push marker"
+    else
+        IOS_UI_CLASSES=""
+        UI_SELECT_NOTE="epic subtask $GATE_SUBTASK_LABEL: no selection, the full iOS UI suite runs"
     fi
 }
 
@@ -628,19 +961,33 @@ gate_self_test() {
     git init -q "$st_repo" && git -C "$st_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m base \
         || { st_bad "no scratch repository"; echo "pre-push-check self-test: $ST_FAIL failed"; return 1; }
     st_sha="$(git -C "$st_repo" rev-parse HEAD)"
-    # st_run <mode> <decision> <ios steps> <android ui> <ios ui> <failing step or -> <name>: output in $ST_ROOT/<name>.out,
-    # steps in $ST_ROOT/<name>.steps, exit code in $ST_ROOT/<name>.rc
+    # st_run <mode> <decision> <ios steps> <android ui> <ios ui> <failing step or -> <name> [<test-only Gradle tasks>
+    # [<test-only iOS packages> [<narrowed: true|false> [<iOS UI classes> [<narrowed kind>]]]]]: output in
+    # $ST_ROOT/<name>.out, steps in $ST_ROOT/<name>.steps,
+    # each step's command as `<step>: <command>` in $ST_ROOT/<name>.args, exit code in $ST_ROOT/<name>.rc. A narrowed run
+    # starts with a push marker of an earlier run in place, to show that it is removed.
     st_run() {
         local name="$7"
         rm -f "$st_repo/.git/.pre-push-check-passed" "$st_repo/.git/.gate-passed-heads"
+        if [ "${10:-false}" = true ]; then touch "$st_repo/.git/.pre-push-check-passed"; fi
         : > "$ST_ROOT/$name.steps"
+        : > "$ST_ROOT/$name.args"
         (
             GATE_MODE="$1"; DECISION="$2"; RUN_IOS_STEPS="$3"; RUN_ANDROID_UI="$4"; RUN_IOS_UI="$5"; ST_FAIL_STEP="$6"
-            ST_STEPS="$ST_ROOT/$name.steps"
+            TEST_GRADLE_TASKS="${8:-}"; TEST_IOS_PACKAGES="${9:-}"; GATE_NARROWED="${10:-false}"
+            IOS_UI_CLASSES="${11:-}"; GATE_NARROWED_KIND="${12:-test-only class}"
+            GATE_SUBTASK_LABEL="chore/demo-s1 of feature/epic/demo (tip 0123456789ab)"
+            ST_STEPS="$ST_ROOT/$name.steps"; ST_ARGS="$ST_ROOT/$name.args"
             REPO_ROOT="$st_repo"; GATE_HEAD="$st_sha"; BASE_REF="$st_sha"; UI_SCOPE=both
             ANDROID_UI_LIMIT=1; IOS_UI_LIMIT=1
+            # One self-test at a time, so the step lists below are exact; the parallel run has its own cases (2a).
+            TM_GATE_SELF_TEST_JOBS=1
             GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
-            gate_exec() { echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"; [ "$GATE_CURRENT_STEP" != "$ST_FAIL_STEP" ]; }
+            gate_exec() {
+                echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"
+                echo "$GATE_CURRENT_STEP: $*" >> "$ST_ARGS"
+                [ "$GATE_CURRENT_STEP" != "$ST_FAIL_STEP" ]
+            }
             gate_self_test_list() {
                 case "$*" in
                     'tooling macos') printf 'fake tooling self-test 1\tscripts/x.sh\nfake tooling self-test 2\tscripts/y.sh\n' ;;
@@ -729,6 +1076,289 @@ gate_self_test() {
     st_run static light false false false - static-light
     if [ "$(st_steps static-light)" = "$a" ]; then st_ok "--static on a light diff runs (a) only"
     else st_bad "--static, light: $(st_steps static-light)"; fi
+
+    # 2a. The self-tests in parallel (S6 of docs/epics/gate-speed-and-live-activity-flake.md): gate_run_self_tests with
+    # a fake list and a fake gate_exec that writes its output, sleeps as its name says and records its start and end.
+    # st_par <name> <jobs, empty for the default> <self-test name>...: output in $ST_ROOT/<name>.out, events in
+    # $ST_ROOT/<name>.events, logs in $ST_ROOT/<name>.logs, exit code in $ST_ROOT/<name>.rc.
+    st_par() {
+        local name="$1" jobs="$2"
+        shift 2
+        : > "$ST_ROOT/$name.events"
+        (
+            ST_EVENTS="$ST_ROOT/$name.events"
+            ST_PAR_LIST="$(for st_n in "$@"; do printf '%s\tscripts/%s.sh\n' "$st_n" "$st_n"; done)"
+            GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
+            GATE_STEP_NO=0; GATE_QUIET_PASSED=0
+            if [ -n "$jobs" ]; then TM_GATE_SELF_TEST_JOBS="$jobs"; else unset TM_GATE_SELF_TEST_JOBS; fi
+            gate_self_test_list() { printf '%s\n' "$ST_PAR_LIST"; }
+            gate_exec() {
+                echo "start $GATE_CURRENT_STEP: $*" >> "$ST_EVENTS"
+                echo "output of $GATE_CURRENT_STEP"
+                case "$GATE_CURRENT_STEP" in
+                    *-slower) sleep 2 ;;
+                    *-slow | pass-*) sleep 1 ;;
+                esac
+                echo "end $GATE_CURRENT_STEP" >> "$ST_EVENTS"
+                case "$GATE_CURRENT_STEP" in
+                    fail-*) echo "!! FAILED $GATE_CURRENT_STEP"; return 1 ;;
+                esac
+                return 0
+            }
+            gate_run_self_tests "script self-tests (par)" tooling
+            echo "AFTER the self-tests"
+        ) > "$ST_ROOT/$name.out" 2>&1
+        echo $? > "$ST_ROOT/$name.rc"
+    }
+    # The default runs them at once (a second one starts before the first ends), each in its own numbered log that holds
+    # its own output only, with the one summary line.
+    st_par par-pass "" pass-1 pass-2 pass-3
+    if [ "$(cat "$ST_ROOT/par-pass.rc")" = 0 ] && grep -qF 'AFTER the self-tests' "$ST_ROOT/par-pass.out" \
+        && grep -qE '^  ok    script self-tests \(par\): 3 passed' "$ST_ROOT/par-pass.out" \
+        && [ "$(grep -c '^start ' "$ST_ROOT/par-pass.events")" = 3 ] \
+        && grep -qxF 'start pass-2: scripts/pass-2.sh --self-test' "$ST_ROOT/par-pass.events"; then
+        st_ok "parallel self-tests: all three ran once and the group prints its one summary line"
+    else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
+    if [ "$(sed -n 2p "$ST_ROOT/par-pass.events" | cut -c1-6)" = 'start ' ]; then
+        st_ok "parallel self-tests: by default the second one starts before the first one ends"
+    else st_bad "parallel self-tests ran one after another: $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
+    local st_k st_log st_logs_ok=true
+    for st_k in 1 2 3; do
+        st_log="$ST_ROOT/par-pass.logs/0$st_k-pass-$st_k.log"
+        [ -f "$st_log" ] && [ "$(cat "$st_log")" = "output of pass-$st_k" ] || st_logs_ok=false
+    done
+    if [ "$st_logs_ok" = true ] && [ "$(find "$ST_ROOT/par-pass.logs" -type f | wc -l | tr -d ' ')" = 3 ]; then
+        st_ok "parallel self-tests: each one has its own numbered log with its own output only"
+    else st_bad "parallel self-tests, the logs: $(cd "$ST_ROOT/par-pass.logs" && ls | tr '\n' ' ')"; fi
+    # Two at once, both fail: no further self-test starts, the gate waits for the running one (its log is complete in
+    # its failure block), prints both failure blocks, counts the ones not started and stops on the first in list order.
+    st_par par-fail 2 fail-slow fail-slower quick-1 quick-2
+    if [ "$(cat "$ST_ROOT/par-fail.rc")" = 1 ] && ! grep -qF 'AFTER the self-tests' "$ST_ROOT/par-fail.out" \
+        && grep -qxF 'Gate stopped after "fail-slow". Fix it and run the gate again. Do not push.' "$ST_ROOT/par-fail.out"; then
+        st_ok "parallel self-tests: a failure stops the gate on the first failed one in list order"
+    else st_bad "parallel self-tests, a failure: rc $(cat "$ST_ROOT/par-fail.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-fail.out")"; fi
+    if ! grep -q '^start quick-' "$ST_ROOT/par-fail.events" && grep -qxF 'end fail-slower' "$ST_ROOT/par-fail.events" \
+        && grep -qF '2 self-test(s) of script self-tests (par) not started after the failure' "$ST_ROOT/par-fail.out"; then
+        st_ok "parallel self-tests: after a failure none starts, the running one ends, the ones not started are counted"
+    else st_bad "parallel self-tests after a failure: events $(tr '\n' '/' < "$ST_ROOT/par-fail.events"), output $(tr '\n' '/' < "$ST_ROOT/par-fail.out")"; fi
+    if grep -qE '^  FAIL  fail-slow +[0-9]+s  .*/01-fail-slow\.log$' "$ST_ROOT/par-fail.out" \
+        && grep -qE '^  FAIL  fail-slower +[0-9]+s  .*/02-fail-slower\.log$' "$ST_ROOT/par-fail.out" \
+        && grep -qxF '      !! FAILED fail-slower' "$ST_ROOT/par-fail.out" \
+        && ! grep -qE '^  ok ' "$ST_ROOT/par-fail.out"; then
+        st_ok "parallel self-tests: each failed one prints its FAIL line, its log and its failure block, and no summary line"
+    else st_bad "parallel self-tests, the failure blocks: $(tr '\n' '/' < "$ST_ROOT/par-fail.out")"; fi
+
+    # 2b. The test-only class (D6 of docs/epics/gate-speed-and-live-activity-flake.md): one sequence for each kind of
+    # test-only diff, the tasks and packages it passes, the steps it skips with their reason, and its pass records.
+    local bs ts_kotlin ts_ios ts_both st_missing
+    bs='swiftlint version|swiftlint|fake swiftlint self-test|'
+    ts_kotlin="$a$bs"'android lint|detekt|unit tests (test-only)|coverage verify|room schema export fresh|'
+    ts_ios="$a$bs"'detekt|KMP XCFramework (test-only variant)|iOS package tests|coverage verify|room schema export fresh|'
+    ts_both="$a$bs"'android lint|detekt|unit tests (test-only)|KMP XCFramework (test-only variant)|iOS package tests|coverage verify|room schema export fresh|'
+    # st_skip <name> <step>...: the steps that have no `skip` line in $ST_ROOT/<name>.out, or nothing.
+    st_skip() {
+        local run="$1" step missing=""
+        shift
+        for step in "$@"; do
+            grep -qF -- "$(printf '  skip  %-40s' "$step")" "$ST_ROOT/$run.out" || missing="$missing [$step]"
+        done
+        printf '%s' "$missing"
+    }
+    st_run full test-only false false false - to-android ":androidApp:feature-route:test"
+    if [ "$(st_steps to-android)" = "$ts_kotlin" ]; then st_ok "Android test-only runs (a), SwiftLint, Android lint, detekt, its tests, coverage verify, the schema check"
+    else st_bad "Android test-only ran: $(st_steps to-android)"; fi
+    if grep -qxF 'unit tests (test-only): ./gradlew :androidApp:feature-route:test --console=plain' "$ST_ROOT/to-android.args"; then
+        st_ok "Android test-only runs only that module's test task"
+    else st_bad "Android test-only, the unit test command: $(grep '^unit tests' "$ST_ROOT/to-android.args")"; fi
+    st_missing="$(st_skip to-android "KMP XCFramework (test-only variant)" "iOS package tests" "coverage report" \
+        "assembleDebug" "no analytics (android)" "KMP XCFramework" "production framework check" "iOS build" "no analytics (ios)" \
+        "iOS secrets config" "ui emulator free")"
+    if [ -z "$st_missing" ]; then st_ok "Android test-only prints a skip line for every step it skips"
+    else st_bad "Android test-only has no skip line for:$st_missing"; fi
+    if [ "$(grep -cxF '    skipped: test-only diff (scripts/classify-changes.sh --test-scope): no UI suite runs' "$ST_ROOT/to-android.out")" = 2 ]; then
+        st_ok "test-only skips both UI suites and says why"
+    else st_bad "test-only, the UI suites: $(grep -A1 '==> .* UI tests' "$ST_ROOT/to-android.out" | tr '\n' '/')"; fi
+
+    st_run full test-only false false false - to-kmp ":domain:allTests :domain:testAndroidHostTest"
+    if [ "$(st_steps to-kmp)" = "$ts_kotlin" ]; then st_ok "KMP test-only runs the Kotlin sequence (Android lint included, O2)"
+    else st_bad "KMP test-only ran: $(st_steps to-kmp)"; fi
+    if grep -qxF 'unit tests (test-only): ./gradlew :domain:allTests :domain:testAndroidHostTest --console=plain' "$ST_ROOT/to-kmp.args"; then
+        st_ok "KMP test-only runs only that module's test tasks"
+    else st_bad "KMP test-only, the unit test command: $(grep '^unit tests' "$ST_ROOT/to-kmp.args")"; fi
+
+    st_run full test-only false false false - to-ios "" "Route"
+    if [ "$(st_steps to-ios)" = "$ts_ios" ]; then st_ok "iOS test-only runs (a), SwiftLint, detekt, the test-only variant, the package tests, coverage verify, the schema check"
+    else st_bad "iOS test-only ran: $(st_steps to-ios)"; fi
+    if grep -qxF 'KMP XCFramework (test-only variant): scripts/build-kmp-framework.sh --variant uitest' "$ST_ROOT/to-ios.args" \
+        && grep -q 'ios-package-tests Route$' "$ST_ROOT/to-ios.args"; then
+        st_ok "iOS test-only builds the test-only variant (O10) and tests only the named package"
+    else st_bad "iOS test-only, the commands: $(grep -E '^KMP|ios-package-tests' "$ST_ROOT/to-ios.args" | tr '\n' '/')"; fi
+    st_missing="$(st_skip to-ios "android lint" "unit tests" "coverage report" "assembleDebug" "no analytics (android)" \
+        "KMP XCFramework" "production framework check" "iOS build" "no analytics (ios)" "iOS secrets config" "ui emulator free")"
+    if [ -z "$st_missing" ]; then st_ok "iOS test-only prints a skip line for every step it skips"
+    else st_bad "iOS test-only has no skip line for:$st_missing"; fi
+    if [ "$(cat "$ST_ROOT/to-ios.rc")" = 0 ] && [ "$(st_last to-ios)" = "GATE_EXIT 0 HEAD $st_sha" ] \
+        && [ -e "$st_repo/.git/.pre-push-check-passed" ] && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null; then
+        st_ok "an ordinary test-only pass writes the push marker and records the pass, as a full pass does"
+    else st_bad "an ordinary test-only pass: rc $(cat "$ST_ROOT/to-ios.rc"), last line '$(st_last to-ios)', or a record missing"; fi
+
+    st_run full test-only false false false - to-both ":androidApp:feature-history:test" "History"
+    if [ "$(st_steps to-both)" = "$ts_both" ]; then st_ok "a Kotlin and iOS test-only diff runs both test sequences in the decided order"
+    else st_bad "Kotlin and iOS test-only ran: $(st_steps to-both)"; fi
+    st_run full test-only false false false "unit tests (test-only)" to-stop ":domain:allTests"
+    if [ "$(st_steps to-stop)" = "$a$bs"'android lint|detekt|unit tests (test-only)|' ] && [ "$(cat "$ST_ROOT/to-stop.rc")" = 1 ] \
+        && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && [ ! -e "$st_repo/.git/.gate-passed-heads" ]; then
+        st_ok "a failed test-only step stops the gate and records nothing"
+    else st_bad "a failed test-only step: $(st_steps to-stop), rc $(cat "$ST_ROOT/to-stop.rc")"; fi
+
+    # The narrowed pass of an epic subtask: recorded for merge-subtask.sh, no push marker (one from an earlier run is
+    # removed), and still GATE_EXIT 0, which subtask-merge.md step 6 reads.
+    st_run full test-only false false false - narrowed "" "Route" true
+    if [ "$(cat "$ST_ROOT/narrowed.rc")" = 0 ] && [ "$(st_last narrowed)" = "GATE_EXIT 0 HEAD $st_sha" ] \
+        && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null; then
+        st_ok "a narrowed subtask pass ends with GATE_EXIT 0 and is recorded in .gate-passed-heads"
+    else st_bad "a narrowed subtask pass: rc $(cat "$ST_ROOT/narrowed.rc"), last line '$(st_last narrowed)', or not recorded"; fi
+    if [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && grep -qF 'no push marker written' "$ST_ROOT/narrowed.out" \
+        && ! grep -qF 'Safe to commit/push' "$ST_ROOT/narrowed.out"; then
+        st_ok "a narrowed subtask pass leaves no push marker (an earlier one is removed) and says so"
+    else st_bad "a narrowed subtask pass left a push marker or did not say so: $(tail -n 4 "$ST_ROOT/narrowed.out" | tr '\n' '/')"; fi
+
+    # Reading the classifier's test-scope answer: only a well-formed test-only answer is test-only (fail safe).
+    local ts_in ts_got
+    for ts_in in "full"$'\n'"x  (in no test-only rule)" "test-only" "test-only"$'\n'"gradle: :a;rm -rf x" \
+        "test-only"$'\n'"ios: ../Route" "Test-only"$'\n'"ios: Route" ""; do
+        if (gate_read_test_scope "$ts_in"); then st_bad "a malformed or full test-scope answer was read as test-only: $(printf '%s' "$ts_in" | tr '\n' '/')"
+        else st_ok "not test-only: '$(printf '%s' "$ts_in" | tr '\n' '/')'"; fi
+    done
+    ts_got="$(gate_read_test_scope "test-only"$'\n'"gradle: :domain:allTests"$'\n'"gradle: test"$'\n'"ios: Route"$'\n'"domain/src/commonTest/A.kt  (x)" \
+        && echo "$TEST_GRADLE_TASKS|$TEST_IOS_PACKAGES")"
+    if [ "$ts_got" = ":domain:allTests test|Route" ]; then st_ok "a test-only answer gives its tasks and packages"
+    else st_bad "a test-only answer was read as '$ts_got'"; fi
+
+    # 2c. The epic-subtask detection (O1, R3), in a scratch repository: the base of the test-only class is the
+    # integration tip only when all three conditions hold; any that fails keeps the merge-base (here: main's commit).
+    local ep="$ST_ROOT/epic" ep_base ep_tip
+    st_git() { git -C "$ep" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+    if git init -q "$ep" && st_git commit -q --allow-empty -m base && st_git branch -M main \
+        && st_git switch -q -c feature/epic/demo && st_git commit -q --allow-empty -m e1; then
+        ep_base="$(st_git rev-parse main)"; ep_tip="$(st_git rev-parse feature/epic/demo)"
+        # st_detect <branch to check out, or --detach>: prints `<rc>|<detection output>|<test-scope base>`
+        st_detect() {
+            if [ "$1" = --detach ]; then st_git switch -q --detach feature/epic/demo; else st_git switch -q "$1"; fi
+            (
+                REPO_ROOT="$ep"; BASE_REF="$ep_base"
+                out="$(gate_epic_subtask_tip)"; rc=$?
+                gate_test_scope_base
+                echo "$rc|$out|$TEST_SCOPE_BASE"
+            )
+        }
+        st_git switch -q -c chore/demo-s1 feature/epic/demo && st_git commit -q --allow-empty -m s1
+        st_git switch -q -c chore/other-s1 main && st_git commit -q --allow-empty -m o1
+        st_git switch -q -c chore/demo-s3 main && st_git commit -q --allow-empty -m s3
+        st_git branch feature/epic/demo-two feature/epic/demo
+        st_git switch -q -c chore/demo-two-s2 feature/epic/demo && st_git commit -q --allow-empty -m s2
+        st_git branch -D -q feature/epic/demo-two
+        st_git switch -q chore/demo-s1
+        # One match, the tip an ancestor: the tip is the base.
+        if [ "$(st_detect chore/demo-s1)" = "0|$ep_tip feature/epic/demo|$ep_tip" ]; then st_ok "an epic subtask is classified for test-only from the integration tip"
+        else st_bad "an epic subtask: $(st_detect chore/demo-s1)"; fi
+        case "$(st_detect chore/other-s1)" in
+            "1|no local feature/epic/<slug> matches branch chore/other-s1|$ep_base") st_ok "no matching feature/epic/ branch: the main-based classification" ;;
+            *) st_bad "no match: $(st_detect chore/other-s1)" ;;
+        esac
+        st_git branch feature/epic/demo-two feature/epic/demo
+        case "$(st_detect chore/demo-two-s2)" in
+            "1|2 local feature/epic/<slug> branches match branch chore/demo-two-s2|$ep_base") st_ok "two matching feature/epic/ branches: the main-based classification" ;;
+            *) st_bad "two matches: $(st_detect chore/demo-two-s2)" ;;
+        esac
+        st_git branch -D -q feature/epic/demo-two
+        case "$(st_detect chore/demo-s3)" in
+            "1|the tip of feature/epic/demo (${ep_tip:0:12}) is not an ancestor of HEAD|$ep_base") st_ok "the integration tip not an ancestor of HEAD: the main-based classification" ;;
+            *) st_bad "tip not an ancestor: $(st_detect chore/demo-s3)" ;;
+        esac
+        case "$(st_detect feature/epic/demo)" in
+            "1|branch feature/epic/demo is not <type>/<slug>-<subtask>|$ep_base") st_ok "the integration branch itself is not a subtask" ;;
+            *) st_bad "the integration branch: $(st_detect feature/epic/demo)" ;;
+        esac
+        case "$(st_detect --detach)" in
+            "1|HEAD is not on a branch|$ep_base") st_ok "a detached HEAD is not a subtask" ;;
+            *) st_bad "a detached HEAD: $(st_detect --detach)" ;;
+        esac
+    else
+        st_bad "no scratch repository for the epic-subtask detection"
+    fi
+
+    # 2d. The iOS UI selection of an epic subtask (D7, O1's detection): gate_ui_select with a fixed classifier answer,
+    # then the sequence with what it decided. A subtask with a selection runs only the selected classes and its pass is
+    # narrowed (recorded, no push marker); an ordinary branch with the same diff runs the full suite and writes the
+    # marker; any answer that is not a well-formed selection is the full suite; the Android suite is never narrowed.
+    local us_answer us_classes us_got us_in
+    us_answer="select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/RouteGenerateTwiceUITests"$'\n'"iosApp/Packages/Route/Sources/Route/A.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)"
+    us_classes="TrailMetricsUITests/AccessibilityAuditUITests TrailMetricsUITests/LaunchUITests TrailMetricsUITests/RouteGenerateTwiceUITests"
+    # st_select <subtask label or ""> <run iOS UI: true|false> <classifier answer> [<classifier exit>]: prints
+    # `<IOS_UI_CLASSES>|<GATE_NARROWED>|<GATE_NARROWED_KIND>|<base the classifier got, or nothing>`.
+    st_select() {
+        rm -f "$ST_ROOT/select.base"
+        (
+            GATE_SUBTASK_LABEL="$1"; RUN_IOS_UI="$2"; ST_ANSWER="$3"; ST_ANSWER_RC="${4:-0}"
+            TEST_SCOPE_BASE=0123456789abcdef; GATE_NARROWED=false; GATE_NARROWED_KIND="test-only class"
+            gate_classify_ui_select() { echo "$1" > "$ST_ROOT/select.base"; printf '%s\n' "$ST_ANSWER"; return "$ST_ANSWER_RC"; }
+            gate_ui_select
+            echo "$IOS_UI_CLASSES|$GATE_NARROWED|$GATE_NARROWED_KIND|$(cat "$ST_ROOT/select.base" 2>/dev/null)"
+        )
+    }
+    us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" true "$us_answer")"
+    if [ "$us_got" = "$us_classes|true|iOS UI selection|0123456789abcdef" ]; then
+        st_ok "an epic subtask whose iOS UI suite runs gets the selection, taken from the integration tip, and a narrowed pass"
+    else st_bad "an epic subtask with a selection: $us_got"; fi
+    us_got="$(st_select "" true "$us_answer")"
+    if [ "$us_got" = "|false|test-only class|" ]; then st_ok "an ordinary branch with the same diff: the full iOS UI suite, the classifier is not asked"
+    else st_bad "an ordinary branch with the same diff: $us_got"; fi
+    us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" false "$us_answer")"
+    if [ "$us_got" = "|false|test-only class|" ]; then st_ok "no iOS UI suite: no selection is made"
+    else st_bad "no iOS UI suite: $us_got"; fi
+    for us_in in "full"$'\n'"iosApp/TrailMetrics/A.swift  (no map entry: the full suite)" "select" \
+        "select"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/RouteGenerateTwiceUITests" \
+        "select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/A;rm -rf x" \
+        "select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/LaunchPerformanceTests" \
+        "select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: OtherTarget/RouteGenerateTwiceUITests" \
+        "Select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests" ""; do
+        us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" true "$us_in")"
+        case "$us_got" in
+            "|false|test-only class|0123456789abcdef") st_ok "not a selection, the full suite: '$(printf '%s' "$us_in" | tr '\n' '/')'" ;;
+            *) st_bad "a full or malformed --ui-select answer gave: $us_got for '$(printf '%s' "$us_in" | tr '\n' '/')'" ;;
+        esac
+    done
+    us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" true "$us_answer" 1)"
+    if [ "$us_got" = "|false|test-only class|0123456789abcdef" ]; then st_ok "a classifier error is the full suite, whatever it printed"
+    else st_bad "a classifier error: $us_got"; fi
+
+    # The sequence with a selection: the same steps, the iOS UI step names each class once, the Android one is unchanged,
+    # and the pass is narrowed: GATE_EXIT 0, recorded in .gate-passed-heads, no push marker (an earlier one removed).
+    st_run full full true true true - ui-select "" "" true "$us_classes" "iOS UI selection"
+    if [ "$(st_steps ui-select)" = "$full" ]; then st_ok "a subtask with a selection runs the full gate's steps in the decided order"
+    else st_bad "a subtask with a selection ran: $(st_steps ui-select)"; fi
+    if grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh --tests TrailMetricsUITests/AccessibilityAuditUITests --tests TrailMetricsUITests/LaunchUITests --tests TrailMetricsUITests/RouteGenerateTwiceUITests" "$ST_ROOT/ui-select.args" \
+        && grep -qxF "Android UI tests: ui_tests_step Android UI tests android 1 scripts/android-ui-tests.sh" "$ST_ROOT/ui-select.args"; then
+        st_ok "the iOS UI step runs only the selected classes in one run; the Android UI step is not narrowed"
+    else st_bad "the UI steps with a selection: $(grep 'UI tests:' "$ST_ROOT/ui-select.args" | tr '\n' '/')"; fi
+    if [ "$(cat "$ST_ROOT/ui-select.rc")" = 0 ] && [ "$(st_last ui-select)" = "GATE_EXIT 0 HEAD $st_sha" ] \
+        && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] \
+        && grep -qF 'All required checks of the iOS UI selection passed for epic subtask' "$ST_ROOT/ui-select.out" \
+        && grep -qF 'no push marker written' "$ST_ROOT/ui-select.out" && ! grep -qF 'Safe to commit/push' "$ST_ROOT/ui-select.out"; then
+        st_ok "a pass with an iOS UI selection is recorded for merge-subtask.sh and writes no push marker (an earlier one is removed)"
+    else st_bad "a pass with an iOS UI selection: rc $(cat "$ST_ROOT/ui-select.rc"), last line '$(st_last ui-select)', marker or record wrong: $(tail -n 4 "$ST_ROOT/ui-select.out" | tr '\n' '/')"; fi
+    # The ordinary branch with the same diff: what gate_ui_select decided for it (no classes, not narrowed).
+    st_run full full true true true - ui-ordinary "" "" false ""
+    if grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh" "$ST_ROOT/ui-ordinary.args" \
+        && [ -e "$st_repo/.git/.pre-push-check-passed" ] && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null; then
+        st_ok "an ordinary branch with the same diff runs the full iOS UI suite and writes the push marker"
+    else st_bad "an ordinary branch with the same diff: $(grep 'iOS UI tests:' "$ST_ROOT/ui-ordinary.args"), marker $([ -e "$st_repo/.git/.pre-push-check-passed" ] && echo present || echo absent)"; fi
+    st_run full full true true true "iOS UI tests" ui-select-fail "" "" true "$us_classes" "iOS UI selection"
+    if [ "$(cat "$ST_ROOT/ui-select-fail.rc")" = 1 ] && [ "$(st_last ui-select-fail)" = "GATE_EXIT 1 HEAD $st_sha" ] \
+        && [ ! -e "$st_repo/.git/.gate-passed-heads" ] && ! grep -qF 'All required checks' "$ST_ROOT/ui-select-fail.out"; then
+        st_ok "a failed selected iOS UI step stops the gate and records no pass"
+    else st_bad "a failed selected iOS UI step: rc $(cat "$ST_ROOT/ui-select-fail.rc")"; fi
 
     # 3. The arguments: --static takes no other argument, and nothing else is accepted.
     local args rc
@@ -872,6 +1502,29 @@ else
     fi
 fi
 
+# --- Decide scope: is every changed file a test source (test-only)? ---
+# Only when the decision is full: light stays light. scripts/classify-changes.sh --test-scope decides, from the
+# integration tip for an epic subtask and from the merge-base with origin/main otherwise (gate_test_scope_base); the
+# iOS scope, the UI scope and every base-compared step keep BASE_REF. Fail-safe: no merge-base, an error of the
+# classifier or an answer gate_read_test_scope does not accept leaves the decision full.
+TEST_GRADLE_TASKS=""
+TEST_IOS_PACKAGES=""
+TEST_SCOPE_OUT=""
+TEST_SCOPE_BASE="$BASE_REF"
+GATE_SUBTASK_LABEL=""
+GATE_SUBTASK_NOTE=""
+GATE_NARROWED=false
+if [ "$DECISION" = full ] && [ "$BASE_REF" != HEAD~1 ]; then
+    gate_test_scope_base
+    if TEST_SCOPE_OUT="$(scripts/classify-changes.sh --test-scope --base "$TEST_SCOPE_BASE" 2>&1)" \
+        && gate_read_test_scope "$TEST_SCOPE_OUT"; then
+        DECISION=test-only
+        if [ -n "$GATE_SUBTASK_LABEL" ]; then
+            GATE_NARROWED=true
+        fi
+    fi
+fi
+
 # Which platform's UI tests this branch needs: the classifier decides (`--ui-scope`: androidApp only Android;
 # iosApp and shared-uitest only iOS; domain, data, core, shared and the root Gradle and catalog files both; docs,
 # skills, tooling scripts and workflow files none; anything else both). The full suite of each runs, never a single test. Fail-safe:
@@ -901,6 +1554,13 @@ if [ "$DECISION" = full ] && { [ "$TOUCHES_IOS_OR_SHARED" = true ] || [ "$RUN_IO
     RUN_IOS_STEPS=true
 fi
 
+# The iOS UI selection of an epic subtask (gate_ui_select): only when the iOS UI suite runs; the full suite otherwise.
+IOS_UI_CLASSES=""
+UI_SELECT_OUT=""
+UI_SELECT_NOTE=""
+GATE_NARROWED_KIND="test-only class"
+gate_ui_select
+
 
 echo "Changed files since $BASE_REF:"
 echo "$CHANGED_FILES" | sed 's/^/  /'
@@ -918,6 +1578,31 @@ echo "==> change classification of this branch (report only, never fails the gat
 echo "$CLASSIFICATION" | tail -n +2 | sed 's/^/    /'
 if [ "$DECISION" = light ]; then
     echo "    no changed file can affect the Android or iOS build or tests: Android/KMP and iOS steps skipped"
+fi
+if [ -n "$GATE_SUBTASK_NOTE" ]; then
+    echo "==> test-only classification (report only): ${TEST_SCOPE_OUT%%$'\n'*}, base $TEST_SCOPE_BASE"
+    echo "    $GATE_SUBTASK_NOTE"
+    echo "$TEST_SCOPE_OUT" | tail -n +2 | sed 's/^/    /'
+fi
+if [ "$DECISION" = test-only ]; then
+    echo "    decision test-only: tests ${TEST_GRADLE_TASKS:-(no Gradle task)}; iOS packages ${TEST_IOS_PACKAGES:-(none)};"
+    echo "    skipped: the full unit tests, the coverage report, assembleDebug, the production framework, the iOS build, both UI suites"
+    if [ "$GATE_NARROWED" = true ]; then
+        # No script path in this block: scripts/check-heavy-scripts.sh reads the gate's DECISION blocks.
+        echo "    narrowed subtask pass: recorded for the epic merge step, no push marker"
+    fi
+fi
+# Report only: the iOS UI selection and the paths behind it (gate_ui_select), whenever the iOS UI suite runs.
+if [ -n "$UI_SELECT_NOTE" ]; then
+    if [ -n "$IOS_UI_CLASSES" ]; then
+        echo "==> iOS UI selection (report only): select, base $TEST_SCOPE_BASE"
+    else
+        echo "==> iOS UI selection (report only): the full suite"
+    fi
+    echo "    $UI_SELECT_NOTE"
+    if [ -n "$UI_SELECT_OUT" ]; then
+        echo "$UI_SELECT_OUT" | tail -n +2 | sed 's/^/    /'
+    fi
 fi
 
 gate_run_sequence

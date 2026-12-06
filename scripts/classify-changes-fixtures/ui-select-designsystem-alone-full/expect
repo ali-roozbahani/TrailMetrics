@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: iosApp/Packages/DesignSystem/Sources/DesignSystem/A.swift  (no map entry: the full suite)
+absent: class: 

@@ -1,0 +1,4 @@
+args: --test-scope --base {BASE}
+decision: test-only
+contains: gradle: :data:allTests
+contains: gradle: :data:testAndroidHostTest

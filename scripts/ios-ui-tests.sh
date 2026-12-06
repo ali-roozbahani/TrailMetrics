@@ -2,10 +2,13 @@
 # Runs the iOS UI tests (scheme TrailMetricsUITests, the full suite unless --tests names a part) once, on a
 # dedicated simulator of this script's own. The full suite leaves out LaunchPerformanceTests (a launch-time
 # measurement that asserts no timing, run on request: docs/performance/ios-cold-start.md; owner decision of
-# 2026-11-26), so the gate and the full run on main never run it; --tests can still name it.
+# 2026-11-26), so the gate and the full run on main never run it; --tests can still name it. --tests may be given
+# more than once: the named classes or tests run in one xcodebuild run (one boot, one `-only-testing:` each), as the
+# gate does for an epic subtask's iOS UI selection (scripts/classify-changes.sh --ui-select).
 #
-#   scripts/ios-ui-tests.sh [--tests <TrailMetricsUITests/Class[/method]>] [--sim-log <file>]
-#   scripts/ios-ui-tests.sh --self-test     the capture's start, bound, verified stop and delete-on-pass rule, with fakes
+#   scripts/ios-ui-tests.sh [--tests <TrailMetricsUITests/Class[/method]>]... [--sim-log <file>]
+#   scripts/ios-ui-tests.sh --self-test     the capture's start, bound, verified stop and delete-on-pass rule, with fakes; the timestamps;
+#                                           the xcodebuild arguments for one, several or no --tests
 #
 # The pins, printed at the start of every run so a gate log says on what it ran: the device type and the
 # runtime below, and the Xcode that `xcodebuild -version` names. The simulator is called TrailMetrics_UITest
@@ -25,6 +28,8 @@
 # checks that no `log stream` is left under the simulator's launchd_sim, because killing `simctl spawn` with SIGKILL
 # can leave the stream running there. The capture never changes the run's result: a capture that cannot start, or a
 # stream that does not end, is a warning.
+# Each phase before the first test prints its start time (`ios-ui-tests: [HH:MM:SS.mmm] ...`), xcodebuild's own phases
+# included, so the step's log alone says where that time goes; xcodebuild's lines pass unchanged (stamp_stream).
 # Exit status: xcodebuild's (65 for a failed test); 2 for an environment problem (the runtime is not installed,
 # the simulator could not be created or booted). A time limit is the caller's (the gate's `run_limited`).
 set -uo pipefail
@@ -239,6 +244,49 @@ FAKE
     [ "$(sim_log_path "/x/a.log" "/g/87-iOS-UI-tests.log")" = "/x/a.log" ] && ok "--sim-log wins" || bad "--sim-log path"
     [ -z "$(sim_log_path "" "")" ] && ok "no file given: no capture" || bad "a capture without a file"
 
+    # The timestamps: xcodebuild's lines pass byte for byte, the added lines have the time format and stop at the
+    # first test, a silence is named with the time of the line before it, and a failing filter changes nothing.
+    local ts_re='^ios-ui-tests: \[[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9][0-9][0-9]\] '
+    printf '%s\n' 'Command line invocation:' 'Resolve Package Graph' '    export X\=y' 'PruneExplicitPrecompiledModules /x' \
+        'ComputeTargetDependencyGraph' "Test Suite 'Selected tests' started at 2026-12-05 16:33:33.730." \
+        "Test Case '-[TrailMetricsUITests.A test_a]' started." '    t =     0.05s Launch dev.roozbahani.TrailMetrics' \
+        "/x/A.swift:1: error: -[TrailMetricsUITests.A test_a] : boom" "Test Case '-[TrailMetricsUITests.A test_a]' failed (1.0 seconds)." \
+        "Test Case '-[TrailMetricsUITests.B test_b]' started." '** TEST FAILED **' > "$tmp/xc.in"
+    { head -n 6 "$tmp/xc.in"; sleep 0.4; tail -n +7 "$tmp/xc.in"; } | STAMP_GAP=0.2 stamp_stream > "$tmp/xc.out"
+    if grep -v '^ios-ui-tests: \[' "$tmp/xc.out" | cmp -s - "$tmp/xc.in"; then ok "xcodebuild's lines pass byte for byte, in order"; else bad "the stream changed xcodebuild's lines"; fi
+    if grep '^ios-ui-tests: \[' "$tmp/xc.out" | grep -qv "$ts_re"; then bad "an added line without the time format: $(grep '^ios-ui-tests: \[' "$tmp/xc.out" | grep -v "$ts_re" | head -1)"
+    else ok "every added line has the [HH:MM:SS.mmm] time"; fi
+    if grep -qE "${ts_re}xcodebuild: first output$" "$tmp/xc.out" && grep -qE "${ts_re}xcodebuild: package graph resolution$" "$tmp/xc.out" \
+        && grep -qE "${ts_re}xcodebuild: build start" "$tmp/xc.out" && grep -qE "${ts_re}xcodebuild: build: last steps" "$tmp/xc.out" \
+        && grep -qE "${ts_re}xcodebuild: first test suite started$" "$tmp/xc.out"; then
+        ok "the first output and xcodebuild's named steps are timed"
+    else bad "a named step has no time: $(grep '^ios-ui-tests' "$tmp/xc.out")"; fi
+    if grep -B1 "^Test Case '-\[TrailMetricsUITests.A test_a\]' started" "$tmp/xc.out" | grep -qE "${ts_re}xcodebuild: first test started$" \
+        && grep -qE "${ts_re}xcodebuild: output again after 0\.[0-9]{3} s without any \(the line before it at [0-9:]{8}\.[0-9]{3}\)$" "$tmp/xc.out"; then
+        ok "the first test and the silence before it are timed"
+    else bad "first test or silence not timed: $(grep '^ios-ui-tests' "$tmp/xc.out")"; fi
+    if [ "$(sed -n "/^Test Case '-\[TrailMetricsUITests.A test_a\]' started/,\$p" "$tmp/xc.out" | grep -c '^ios-ui-tests: \[')" = 1 ] \
+        && tail -n 1 "$tmp/xc.out" | grep -qE "${ts_re}xcodebuild: output ended \(12 lines\)$"; then
+        ok "after the first test only the end of the output is added"
+    else bad "lines added after the first test: $(sed -n "/A test_a\]' started/,\$p" "$tmp/xc.out" | grep '^ios-ui-tests')"; fi
+    printf '%s\n' "11:05:01 /x/A.swift:16: error: -[TrailMetricsUITests.DetailsUITests test_x] : Failed to launch" > "$tmp/sig.in"
+    if [ "$(stamp_stream < "$tmp/sig.in" | sed -n 's/.*error: -\[TrailMetricsUITests\.\([A-Za-z0-9_]*\) \([A-Za-z0-9_]*\)\] : \(.*\)$/\1.\2: \3/p')" = "DetailsUITests.test_x: Failed to launch" ]; then
+        ok "the failure signature that scripts/ui-flake.sh reads is unchanged"
+    else bad "the failure signature changed"; fi
+    # A filter that fails: every line still arrives, and the producer's status is its own (not cut off by SIGPIPE).
+    local real_perl="$STAMP_PERL" rcs
+    STAMP_PERL='exit 3;'
+    rcs="$( { seq 1 20000; exit 65; } | stamp_stream > "$tmp/fail.out"; echo "${PIPESTATUS[0]} ${PIPESTATUS[1]}")"
+    STAMP_PERL="$real_perl"
+    if [ "$rcs" = "65 0" ] && [ "$(wc -l < "$tmp/fail.out" | tr -d ' ')" = 20000 ]; then ok "a failing filter passes every line and keeps the producer's status"
+    else bad "a failing filter: statuses $rcs, $(wc -l < "$tmp/fail.out" | tr -d ' ') lines"; fi
+    if stamp "a phase start" | grep -qE "${ts_re}a phase start$"; then ok "a phase start prints its time"; else bad "stamp printed: $(stamp "a phase start")"; fi
+
+    # The xcodebuild arguments for one, several or no --tests.
+    local args_out
+    args_out="$(ui_test_args_self_test)" || fails=$((fails + $?))
+    printf '%s\n' "$args_out"
+
     # Nothing of the fakes is left.
     kill -TERM "$launchd_pid" 2>/dev/null; wait "$launchd_pid" 2>/dev/null
     if any_alive || kill -0 "$launchd_pid" 2>/dev/null; then bad "a fake process is left running"; else ok "no stream is left running"; fi
@@ -253,26 +301,131 @@ sim_log_path() {
     [ -n "$2" ] && printf '%s-simulator.log' "${2%.log}"
 }
 
+# --- the timestamps (where the time before the first test goes) ---
+# The script's own phases print `ios-ui-tests: [HH:MM:SS.mmm] <phase> start` (stamp). xcodebuild's output passes
+# through stamp_stream, one long-lived perl process: every line passes byte for byte, so whatever reads the step's log
+# (scripts/ui-flake.sh's failure signature) reads the same lines. Until the first `Test Case '...' started` line it adds
+# its own lines, `ios-ui-tests: [HH:MM:SS.mmm] xcodebuild: <what>`, before the line they time: the first output, the
+# steps xcodebuild names (package graph, pre-actions, the build's start, its last steps, the result lines, install or
+# launch lines, the runner's `Running tests...`, the first suite) and every line that comes after STAMP_GAP seconds
+# or more without output, with the time of the line before it (the end of the build-for-testing is the line before
+# the silence that ends with `Running tests...`). After the first test it adds nothing but the end of the output. The
+# time is the line's arrival at the filter. The timestamps never change the run: a perl that is missing or fails hands
+# the rest of the stream to `cat`, so xcodebuild is never cut off by a closed pipe, and its exit status is still
+# ${PIPESTATUS[0]}.
+STAMP_GAP="${TM_STAMP_GAP:-1}"
+# shellcheck disable=SC2016 # perl code, expanded by perl
+STAMP_PERL='
+use strict; use warnings; use Time::HiRes qw(time);
+$| = 1;
+my $gap = $ENV{STAMP_GAP} || 1;
+sub ts { my $t = shift; my @l = localtime($t); sprintf("%02d:%02d:%02d.%03d", $l[2], $l[1], $l[0], int(($t - int($t)) * 1000)); }
+my ($last, $n, $tested, %once) = (0, 0, 0);
+my $line;
+while (defined($line = <STDIN>)) {
+    if (!$tested) {
+        my $now = time; my $s = ts($now); my $what;
+        if ($n == 0) { print "ios-ui-tests: [$s] xcodebuild: first output\n"; }
+        elsif ($now - $last >= $gap) {
+            printf "ios-ui-tests: [%s] xcodebuild: output again after %.3f s without any (the line before it at %s)\n", $s, $now - $last, ts($last);
+        }
+        if ($line =~ /Test Case \x27.*\x27 started/) { $what = "first test started"; $tested = 1; }
+        elsif ($line =~ /^Resolve Package Graph/) { $what = "package graph resolution"; }
+        elsif ($line =~ /^Run pre-actions/) { $what = "scheme pre-actions"; }
+        elsif ($line =~ /^ComputeTargetDependencyGraph/) { $what = "build start (target dependency graph)"; }
+        elsif ($line =~ /^PruneExplicitPrecompiledModules/ && !$once{prune}++) { $what = "build: last steps (PruneExplicitPrecompiledModules)"; }
+        elsif ($line =~ /^note: Removed stale file/ && !$once{stale}++) { $what = "build: removing stale files"; }
+        elsif ($line =~ /^\*\* .+ \*\*\s*$/) { $what = "result line"; }
+        elsif ($line =~ /\b(?:install(?:ed|ing)?|launch(?:ed|ing)?)\b/i) { $what = "install or launch line"; }
+        elsif ($line =~ /Running tests\.\.\./) { $what = "the test runner is running tests"; }
+        elsif ($line =~ /^Test Suite \x27.*\x27 started/ && !$once{suite}++) { $what = "first test suite started"; }
+        print "ios-ui-tests: [$s] xcodebuild: $what\n" if defined $what;
+        $last = $now;
+    }
+    $n++;
+    print $line;
+}
+print "\n" if defined($line) && $line !~ /\n\z/;
+printf "ios-ui-tests: [%s] xcodebuild: output ended (%d lines)\n", ts(time), $n;
+'
+
+# stamp_stream: copies standard input to standard output with the timestamp lines above. Never fails: whatever perl
+# did not read (perl missing, or failing) goes through cat.
+stamp_stream() {
+    STAMP_GAP="$STAMP_GAP" perl -e "$STAMP_PERL" 2>/dev/null || cat
+}
+
+# stamp <phase>: prints `ios-ui-tests: [HH:MM:SS.mmm] <phase>`. Never fails: without perl, the time has whole seconds.
+stamp() {
+    local t
+    t="$(perl -MTime::HiRes=time -e 'my $t = time; my @l = localtime($t); printf("%02d:%02d:%02d.%03d", $l[2], $l[1], $l[0], int(($t - int($t)) * 1000))' 2>/dev/null)" \
+        || t="$(date +%H:%M:%S).???"
+    echo "ios-ui-tests: [$t] $*"
+}
+
 SIM_NAME="TrailMetrics_UITest"
 DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17"
 DEVICE_TYPE_NAME="iPhone 17"
 RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-26-5"
 RUNTIME_NAME="iOS 26.5"
 
+# ui_test_args <simulator id> [<test>...]: sets the array `args`, the arguments of the one xcodebuild run: one
+# `-only-testing:` per named test (a class or a method), in the order given; with none, the full suite without
+# LaunchPerformanceTests.
+ui_test_args() {
+    local sim="$1" t
+    shift
+    args=(
+        test
+        -project TrailMetrics.xcodeproj
+        -scheme TrailMetricsUITests
+        -destination "platform=iOS Simulator,id=$sim"
+        -test-timeouts-enabled YES
+        -maximum-test-execution-time-allowance 90
+        -skipMacroValidation
+    )
+    if [ $# -gt 0 ]; then
+        for t in "$@"; do args+=(-only-testing:"$t"); done
+    else
+        args+=(-skip-testing:TrailMetricsUITests/LaunchPerformanceTests)
+    fi
+    args+=(CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO)
+}
+
+# The self-test of ui_test_args: one test keeps the arguments of a single --tests run, several give one
+# -only-testing: each in one run, none the full suite.
+ui_test_args_self_test() {
+    local fails=0 got
+    local base='test -project TrailMetrics.xcodeproj -scheme TrailMetricsUITests -destination platform=iOS Simulator,id=SIM -test-timeouts-enabled YES -maximum-test-execution-time-allowance 90 -skipMacroValidation'
+    local tail='CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO'
+    ui_test_args SIM TrailMetricsUITests/LaunchUITests; got="${args[*]}"
+    if [ "$got" = "$base -only-testing:TrailMetricsUITests/LaunchUITests $tail" ] && [ ${#args[@]} = 17 ]; then echo "ok   one class: one -only-testing:, as before"
+    else echo "FAIL one class: $got"; fails=$((fails + 1)); fi
+    ui_test_args SIM TrailMetricsUITests/AccessibilityAuditUITests TrailMetricsUITests/LaunchUITests TrailMetricsUITests/RouteGenerateTwiceUITests/test_a; got="${args[*]}"
+    if [ "$got" = "$base -only-testing:TrailMetricsUITests/AccessibilityAuditUITests -only-testing:TrailMetricsUITests/LaunchUITests -only-testing:TrailMetricsUITests/RouteGenerateTwiceUITests/test_a $tail" ]; then
+        echo "ok   several classes: one xcodebuild run with one -only-testing: each, in order, no -skip-testing:"
+    else echo "FAIL several classes: $got"; fails=$((fails + 1)); fi
+    ui_test_args SIM; got="${args[*]}"
+    if [ "$got" = "$base -skip-testing:TrailMetricsUITests/LaunchPerformanceTests $tail" ]; then echo "ok   no --tests: the full suite without LaunchPerformanceTests"
+    else echo "FAIL no --tests: $got"; fails=$((fails + 1)); fi
+    return $fails
+}
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-only=""
+only=()
 sim_log=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --tests) only="${2:?--tests needs TrailMetricsUITests/Class[/method]}"; shift 2 ;;
+        --tests) only+=("${2:?--tests needs TrailMetricsUITests/Class[/method]}"); shift 2 ;;
         --sim-log) sim_log="${2:?--sim-log needs a file}"; shift 2 ;;
         --self-test) sim_log_self_test; exit $? ;;
-        -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
         *) echo "ios-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 
 fail_env() { echo "ios-ui-tests: $*" >&2; exit 2; }
+stamp "step start: checks and the simulator's lookup"
 
 filter="$ROOT/scripts/filter-xcode-log.sh"
 [ -x "$filter" ] || fail_env "scripts/filter-xcode-log.sh is missing or not executable: xcodebuild not run"
@@ -313,37 +466,40 @@ fi
 cleanup() { sim_log_stop 1 >/dev/null; xcrun simctl shutdown "$SIM_ID" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
+stamp "simulator shutdown start"
 xcrun simctl shutdown "$SIM_ID" >/dev/null 2>&1 || true
+stamp "simulator erase start"
 xcrun simctl erase "$SIM_ID" || fail_env "could not erase the simulator $SIM_ID"
+stamp "simulator boot start"
 xcrun simctl boot "$SIM_ID" || fail_env "could not boot the simulator $SIM_ID"
+stamp "simulator bootstatus start"
 xcrun simctl bootstatus "$SIM_ID" -b >/dev/null 2>&1 || fail_env "the simulator $SIM_ID did not finish booting"
 
+stamp "pins start (runtime build, xcodebuild -version)"
 runtime_build="$(xcrun simctl list runtimes | grep -F "$RUNTIME" | sed -n 's/.*(\([0-9.]*\) - \([A-Za-z0-9]*\)).*/\1 \2/p' | head -1)"
 xcode="$(xcodebuild -version 2>/dev/null | tr '\n' ' ')"
 echo "ios-ui-tests: simulator $SIM_NAME $SIM_ID, $DEVICE_TYPE_NAME, $RUNTIME_NAME (${runtime_build:-unknown}), $xcode"
 sim_log="$(sim_log_path "$sim_log" "${TM_UI_STEP_LOG:-}")"
+stamp "simulator log capture start"
 [ -z "$sim_log" ] || sim_log_start "$SIM_ID" "$sim_log"
 
 cd "$ROOT" || fail_env "cannot enter $ROOT"
+stamp "framework build start (scripts/build-kmp-framework.sh --variant uitest)"
 scripts/build-kmp-framework.sh --variant uitest || { status=$?; sim_log_stop "$status"; exit 1; }
 cd iosApp || fail_env "no iosApp directory"
-args=(
-    test
-    -project TrailMetrics.xcodeproj
-    -scheme TrailMetricsUITests
-    -destination "platform=iOS Simulator,id=$SIM_ID"
-    -test-timeouts-enabled YES
-    -maximum-test-execution-time-allowance 90
-    -skipMacroValidation
-)
-if [ -n "$only" ]; then
-    args+=(-only-testing:"$only")
-else
-    args+=(-skip-testing:TrailMetricsUITests/LaunchPerformanceTests)
-fi
-args+=(CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO)
+args=()
+ui_test_args "$SIM_ID" ${only[@]+"${only[@]}"}
 set -o pipefail
-xcodebuild "${args[@]}" 2>&1 | "$filter"
+if [ ${#only[@]} -gt 0 ]; then
+    echo "ios-ui-tests: tests: ${#only[@]} named (${only[*]})"
+else
+    echo "ios-ui-tests: tests: the full suite (without LaunchPerformanceTests)"
+fi
+stamp "xcodebuild start"
+# The status is xcodebuild's, whatever the filters after it do (stamp_stream never closes the pipe early).
+xcodebuild "${args[@]}" 2>&1 | "$filter" | stamp_stream
 status=${PIPESTATUS[0]}
+stamp "xcodebuild end (status $status)"
 sim_log_stop "$status"
+stamp "step end"
 exit "$status"

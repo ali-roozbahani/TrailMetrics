@@ -2,7 +2,7 @@
 
 Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from "`light` or full" to "Reviewer verdict"). The rules are unchanged; `SKILL.md` keeps their headline.
 
-- **`light` or full.** `scripts/classify-changes.sh` decides. `light` means no changed file can
+- **`light`, `test-only` or full.** `scripts/classify-changes.sh` decides. `light` means no changed file can
   affect the Android or iOS build or their tests: docs, skills and agent files, CODEOWNERS, the
   reviewer's workflow and the tooling scripts under `scripts/`, except the scripts on its
   `HEAVY_SCRIPTS` list (the ones a CI build or test step starts, the classifier, CI's helpers and the
@@ -15,6 +15,13 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   no build, among them the Kover floors and Room schema checks, still run. A full run adds the
   iOS steps when the committed diff touches iOS or shared code, or when the gate cannot read the
   diff. A skipped step is not a pass: the PR's Tier 1 says which steps ran and why the rest did not.
+  `test-only` (`scripts/classify-changes.sh --test-scope`: every changed file is a test source) runs the tests
+  of that package or module, with SwiftLint, detekt, `koverVerify` and, for Kotlin tests, Android lint, and
+  skips the production framework, the iOS build, `assembleDebug` and the UI suites. Its exceptions
+  (`iosApp/Packages/TestSupport/**`, `shared-uitest/**`, `androidTest/**`, `androidApp/core-testing`) and the
+  full gate for any other path or a mixed diff are in the classifier's header. An epic subtask is classified
+  for `test-only` from the integration tip it was brought up to (`subtask-merge.md`, step 6), and its narrowed
+  pass writes no push marker.
 - **Self-test of a new script.** Its `--self-test` goes on one of the two lists the gate and CI read
   (`scripts/checks/self-tests.sh` reads both): group `tooling` (CI's `tooling` job) on
   `scripts/checks/self-tests-tooling.list`, which `scripts/classify-changes.sh` treats as light, so
@@ -22,6 +29,13 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   `scripts/checks/self-tests.list`, a heavy file, when the script tests iOS-only things. Never into the
   Android build job; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
+- **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once
+  (`TM_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
+  group. After a failure it starts no further self-test, waits for the running ones, prints the failure block
+  of each one that failed and stops on the first failed in list order. The classifier's self-test once failed
+  in a parallel run: a `cat <files> | grep -q` check under `pipefail` turned false when grep exited at its match
+  and cat got SIGPIPE under load; its fixture runner now checks with `grep -Fq <text> <files>` (S6 of
+  `docs/epics/gate-speed-and-live-activity-flake.md`).
 - **A shallow clone.** The gate's first check, `scripts/check-full-clone.sh`, stops the gate before any
   step when the clone is shallow (CI's checkout is exempt); the fix is `git fetch --unshallow`. No
   script fetches at depth in a full clone: `scripts/check-board.py` and `scripts/ci/pr-base.sh` do it
@@ -38,6 +52,12 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
   UI-test emulator (`emulator-5560`) already attached (`scripts/check-ui-emulator-free.sh`; it never ends an
   emulator, the developer's own one does not trip it).
+- **iOS UI selection on an epic subtask.** On an epic subtask's gate (found as for `test-only`),
+  `scripts/classify-changes.sh --ui-select` maps the changed paths to iOS UI-test classes: `iosApp/Packages/Route/**`
+  the classes in `Route/`, `iosApp/Packages/Tracking/**` those in `Tracking/`, `iosApp/Packages/History/**` the two
+  `Details*` classes, and `AccessibilityAuditUITests` and `LaunchUITests` in every selection. Any other path, and a
+  diff that mixes a mapped and an unmapped path, runs the full suite; the Android suite is not narrowed. An ordinary
+  branch and the integration branch run the full suite, and a narrowed pass writes no push marker.
 - **`--static`.** `scripts/pre-push-check.sh --static` runs only the repo checks, the self-tests and the
   static checks, with the gate's commands, under the same lock, and stops at the first failure. It is
   not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, it records nothing, and neither the

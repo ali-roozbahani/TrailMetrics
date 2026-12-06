@@ -113,6 +113,11 @@
 # optionally `verdict` (the line the verdict reader prints; default APPROVE; the self-test replaces
 # scripts/read-ci-verdict.sh by scripts/wait-for-checks-fixtures/verdict-stub, which prints it, through
 # WAIT_FOR_CHECKS_VERDICT_CMD together with WAIT_FOR_CHECKS_SELF_TEST; either alone is ignored).
+# The self-test also replaces every `sleep` (the step between reads, the retry of a failed `gh` read, the
+# re-read of an UNKNOWN verdict) by scripts/wait-for-checks-fixtures/sleep-stub, which returns at once,
+# through WAIT_FOR_CHECKS_SLEEP_CMD together with WAIT_FOR_CHECKS_SELF_TEST; either alone is ignored, so a
+# real wait always sleeps. The elapsed time is a counter that advances by the step after each sleep, not
+# the wall clock, so the fast phase, the slow phase, --max-seconds and the maximum keep their meaning.
 # Bash 3.2 compatible.
 set -u
 
@@ -143,6 +148,17 @@ VERDICT_CMD="$ROOT/scripts/read-ci-verdict.sh"
 if [ -n "${WAIT_FOR_CHECKS_SELF_TEST:-}" ] && [ -n "${WAIT_FOR_CHECKS_VERDICT_CMD:-}" ]; then
     VERDICT_CMD="$WAIT_FOR_CHECKS_VERDICT_CMD"
 fi
+SLEEP_CMD="sleep"
+# Only the self-test may replace the sleep (it sets both variables): a leaked WAIT_FOR_CHECKS_SLEEP_CMD
+# must not be able to turn a real wait into a busy loop of reads.
+if [ -n "${WAIT_FOR_CHECKS_SELF_TEST:-}" ] && [ -n "${WAIT_FOR_CHECKS_SLEEP_CMD:-}" ]; then
+    SLEEP_CMD="$WAIT_FOR_CHECKS_SLEEP_CMD"
+fi
+
+# pause <seconds>: every sleep of the wait goes through here (see the header).
+pause() {
+    "$SLEEP_CMD" "$1"
+}
 
 # read_verdict: reads the reviewer's verdict for $PR and $SHA into VERDICT_LINE (up to 3 reads, one fast
 # step apart, while it says UNKNOWN) and prints it.
@@ -154,7 +170,7 @@ read_verdict() {
         case "$VERDICT_LINE" in UNKNOWN*) ;; *) break ;; esac
         i=$((i + 1))
         [ "$i" -lt 3 ] || break
-        sleep "$FAST_STEP"
+        pause "$FAST_STEP"
     done
     echo "REVIEW_VERDICT $VERDICT_LINE${ACKED:+ (acknowledged)}"
 }
@@ -175,7 +191,7 @@ fetch() {
         fails=$((fails + 1))
         [ "$fails" -le 3 ] || die "gh api failed $fails times in a row reading $3"
         next_step
-        sleep "$STEP"
+        pause "$STEP"
         elapsed=$((elapsed + STEP))
     done
     fails=0
@@ -278,7 +294,7 @@ wait_for_checks() {
         fi
 
         next_step
-        sleep "$STEP"
+        pause "$STEP"
         elapsed=$((elapsed + STEP))
     done
 }
@@ -296,7 +312,8 @@ self_test() {
         state="$(mktemp -d)"
         err="$state/stderr"
         actual="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$dir" FAKE_GH_STATE="$state" \
-            WAIT_FOR_CHECKS_SELF_TEST=1 WAIT_FOR_CHECKS_VERDICT_CMD="$FIXTURES/verdict-stub" WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
+            WAIT_FOR_CHECKS_SELF_TEST=1 WAIT_FOR_CHECKS_VERDICT_CMD="$FIXTURES/verdict-stub" WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" \
+            WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
             WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$0" $(cat "$dir/arg") 2>"$err")"
         code=$?
         if [ -e "$dir/expected-stderr" ] && ! grep -qF -- "$(cat "$dir/expected-stderr")" "$err"; then
@@ -326,6 +343,26 @@ self_test() {
     rm -rf "$state"
     if [ "$code" = 4 ] && printf '%s' "$out" | grep -q '^REVIEW_ACTION UNKNOWN'; then echo "ok   the verdict reader cannot be replaced outside the self-test"; else
         echo "FAIL a leaked WAIT_FOR_CHECKS_VERDICT_CMD was honored (exit $code): $out"; failed=1; fi
+    # The sleep stub records each call in $FAKE_GH_STATE/slept. Under the self-test it replaces the sleep: this case
+    # sleeps once between its two reads, so the record exists.
+    state="$(mktemp -d)"
+    out="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/verdict-approve-keeps-waiting" FAKE_GH_STATE="$state" \
+        WAIT_FOR_CHECKS_SELF_TEST=1 WAIT_FOR_CHECKS_VERDICT_CMD="$FIXTURES/verdict-stub" WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" \
+        WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
+        WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$0" 77 2>/dev/null)"; code=$?
+    if [ "$code" = 0 ] && [ -s "$state/slept" ]; then echo "ok   the self-test replaces the sleep"; else
+        echo "FAIL the sleep stub was not used under the self-test (exit $code, record: $(cat "$state/slept" 2>/dev/null)): $out"; failed=1; fi
+    rm -rf "$state"
+    # A leaked override of the sleep is ignored outside the self-test: the wait sleeps for real (one step of 1 s
+    # before the timeout) and the stub leaves no record.
+    state="$(mktemp -d)"
+    out="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/not-started-timeout" FAKE_GH_STATE="$state" \
+        WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" WAIT_FOR_CHECKS_MAX_SECONDS=1 WAIT_FOR_CHECKS_FAST_SECONDS=1 \
+        WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$0" "$(cat "$FIXTURES/not-started-timeout/arg")" 2>/dev/null)"; code=$?
+    if [ "$code" = 1 ] && printf '%s' "$out" | grep -q '^TIMEOUT' && [ ! -e "$state/slept" ]; then
+        echo "ok   the sleep cannot be replaced outside the self-test"; else
+        echo "FAIL a leaked WAIT_FOR_CHECKS_SLEEP_CMD was honored (exit $code, record: $(cat "$state/slept" 2>/dev/null)): $out"; failed=1; fi
+    rm -rf "$state"
     "$0" --review-acked > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --review-acked without a PR or SHA does not exit 2"; failed=1; }
     "$0" --max-seconds > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --max-seconds without a value does not exit 2"; failed=1; }
     "$0" --max-seconds x 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric --max-seconds does not exit 2"; failed=1; }

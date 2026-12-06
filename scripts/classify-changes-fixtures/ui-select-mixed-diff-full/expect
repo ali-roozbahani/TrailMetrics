@@ -1,0 +1,6 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: iosApp/Packages/Route/Sources/Route/RouteScreen.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)
+contains: iosApp/TrailMetrics/TrailMetricsApp.swift  (no map entry: the full suite)
+absent: class: 

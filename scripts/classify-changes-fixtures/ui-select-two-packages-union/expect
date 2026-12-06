@@ -1,0 +1,24 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: select
+contains: class: TrailMetricsUITests/AccessibilityAuditUITests
+contains: class: TrailMetricsUITests/LaunchUITests
+absent: LaunchPerformanceTests
+contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
+contains: class: TrailMetricsUITests/RouteGenerateTwiceUITests
+contains: class: TrailMetricsUITests/RouteMapLongPressUITests
+contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+contains: class: TrailMetricsUITests/AverageSpeedUITests
+contains: class: TrailMetricsUITests/ElapsedTimeTicksUITests
+contains: class: TrailMetricsUITests/FinishedSessionDiscardUITests
+contains: class: TrailMetricsUITests/LiveActivityStopUITests
+contains: class: TrailMetricsUITests/MetricsFollowTheLocaleUITests
+contains: class: TrailMetricsUITests/RestoredSessionOfferUITests
+contains: class: TrailMetricsUITests/SessionEndedNotificationUITests
+contains: class: TrailMetricsUITests/StartWaitsForRestoreUITests
+contains: class: TrailMetricsUITests/TrackingFinishTwiceUITests
+contains: class: TrailMetricsUITests/TrackingSessionNotSavedUITests
+contains: class: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
+contains: class: TrailMetricsUITests/TrackingStopConfirmsUITests
+absent: class: TrailMetricsUITests/Details

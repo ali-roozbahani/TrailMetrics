@@ -1,0 +1,6 @@
+args: --test-scope --base {BASE}
+decision: test-only
+contains: ios: Route
+contains: iosApp/Packages/Route/Tests/RouteTests/RouteViewModelTests.swift  (test source of the iOS package Route)
+absent: gradle: 
+absent: ios: History

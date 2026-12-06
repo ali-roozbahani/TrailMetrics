@@ -1,0 +1,3 @@
+args: --test-scope --base {BASE}
+decision: full
+contains: androidApp/app/src/androidTest/kotlin/dev/x/RouteScreenTest.kt  (instrumented test source: the UI suite runs, full)

@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+setup: no-repo
+decision: full
+contains: is not a git repository)
+absent: class: 
