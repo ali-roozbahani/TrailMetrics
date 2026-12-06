@@ -137,8 +137,8 @@ from memory.
    `.claude/skills/tm-pr-workflow/board.md`, which you Read). Every bullet under
    "Follow-ups" and "Drift found" ends with `(#<n>)`, `(queue: <slug>)` or `(board: <slug>)`; a
    bullet with none is blocking. Each `BOARD.md` record the diff adds states in its Problem one
-   of the reasons rule 1 admits (an owner decision or design the owner opened, an epic or its board commit's
-   records, an owner-opened sweep, a flake escalated at count 3, never a "job not acquired by a runner" one);
+   of the reasons rule 1 admits (an owner decision or design the owner opened, an epic,
+   an owner-opened sweep, a flake escalated at count 3, never a "job not acquired by a runner" one);
    a record whose only reason is that the agent could do it, and a record or follow-up whose
    reason is a same-subject fix within the sweep bound, are blocking; a record the task
    started from is deleted in its own commit (`chore(board): remove <slug>`); no `After` or
