@@ -150,7 +150,7 @@ from memory.
    names it; a missing Source line or sentence is blocking. Exception
    (rule 5): a parallel subtask of an epic with an integration branch never edits
    `BOARD.md` and lists its follow-ups and drift in its draft description instead, without the
-   ending (the epic's board commit, a commit of the one epic PR, records them).
+   ending (they become queue entries after the epic is merged, `tm-pr-workflow`, Board rule 5).
 9. **Docs follow the code** (`tm-pr-workflow`, "Docs follow the code you changed"). A skill
    or `CLAUDE.md` line that describes code this diff changed is updated in the diff. No line
    numbers in docs, skills, board records or comments (a `<path>:<number>` reference, or
