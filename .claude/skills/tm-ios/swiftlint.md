@@ -40,7 +40,7 @@ Gradle build: `gradlew`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gr
   best-effort side effect whose failure the user can't act on, the reason saying why the error can
   be dropped there. The only two in production code are `SnapshotFileDeleter.deleteBestEffort` (an orphaned image
   file after the record is gone) and `ActivityKitLiveActivityClient`'s `Activity.request` (Live
-  Activities can be turned off); no other `try?` is left under `iosApp/`. SwiftLint does not check that a reason is there or true: review does. An invalid `excluded_match_kinds` name only prints "Invalid configuration for
+  Activities can be turned off); no other `try?` is left under `iosApp/`. SwiftLint does not check that a reason is there or true; `scripts/check-swiftlint-disable-reason.sh` checks that one is there, and review checks that it is true. An invalid `excluded_match_kinds` name only prints "Invalid configuration for
   'optional_try' rule" and turns the rule off, without failing `--strict`; `scripts/check-optional-try.sh --self-test`
   (in the gate's iOS steps and CI's `ios-build`) lints fixtures with the committed config, fails on that message,
   and shows the rule silently off on a config with an unknown kind.
@@ -52,3 +52,6 @@ Gradle build: `gradlew`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gr
   violation pass. Refactor instead, or ask if the rule genuinely doesn't fit. A suppression
   needs explicit human approval and a stated reason. Every existing one has the form
   `// swiftlint:disable:next <rule> - <reason>`.
+  `scripts/check-swiftlint-disable-reason.sh` (gate and CI's tooling job) fails on a `swiftlint:disable` comment of
+  any form (`:next`, `:this`, `:previous`, the block form) under `iosApp/` that has no ` - <reason>` text; SwiftLint
+  itself accepts one, even with `--strict`.
