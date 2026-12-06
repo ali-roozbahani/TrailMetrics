@@ -1068,3 +1068,16 @@ was cleared, while `clearSession` sets the state before it clears the progress.
 
 A test waits for what it asserts: `waitUntil` names the property the next assertion reads (both, when it reads two
 flows). A sweep of the Tracking view-model tests found no other case of the pattern.
+
+## The gate's self-test workers: a claim taken twice, removed instead of explained (2026-12-06)
+
+The gate runs its script self-tests up to 8 at once (#497). Each worker took the next self-test by claiming its list index with
+`mkdir "$state/claim-$i"`, which is atomic, so no index could run twice. In CI it did, four times (`CI_FLAKES.md`,
+`tooling-gate-parallel-self-test-double-start`): the fake self-test `pass-2` started twice in the case that checks the runner.
+It never failed in 800 local runs under load. The claim record added for it (#507) showed, at the fourth occurrence (run
+47680419198), two workers claiming index 1 in the same second. The cause was not looked for (owner decision of 2026-12-06).
+Instead #512 removed the shared claim: the split is fixed before any worker starts (worker w runs list positions w, w+jobs,
+... in list order), and each worker writes only its own positions' files. The cost is balance: a worker whose positions hold
+the slow self-tests ends last. That was measured with `--static` before and after (the PR gives the times). When a
+synchronisation primitive that should be safe fails in one environment and the cause is out of reach, a design with nothing to
+synchronise ends the question at a known price.

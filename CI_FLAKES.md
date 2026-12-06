@@ -28,9 +28,11 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   --self-test`, case "parallel self-tests: all three ran once and the group prints its one summary line" (section 2a), first error
   line "FAIL: parallel self-tests, a passing group: rc 0, output ... 3 passed ..., events start pass-1 ... start pass-2 ... start
   pass-2 ..." (four starts for three self-tests, `pass-2` twice)
-- Count: 3
-- Status: open
-- escalated: flake-tooling-gate-parallel-self-test-double-start
+- Count: 4
+- Status: fixed (unverified)
+- Fix: #512 (the split of the self-tests among the workers is fixed before they start, so nothing is claimed)
+- Learned: a shared claim that the record shows taken twice, although `mkdir` is atomic, was removed instead of explained
+  (`LEARNINGS.md`, "The gate's self-test workers: a claim taken twice, removed instead of explained")
 - Occurrences:
   - 2026-12-06, run 47646580127 (PR #499, head `24cbbbda`; skill text only, no script change), re-run: yes, fixed it (attempt 2
     green)
@@ -41,6 +43,11 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
     same case failed the same way (four starts, `pass-2` twice, "3 passed"); 1 of 60 self-tests, nothing else failed. The tree was
     from before #507, so the log has no claim record. The next push run of `main` (#506, 093f9924) was green. The owner acknowledged
     the run
+  - 2026-12-06, run 47680419198 (push to `main`, merge of #509, head 7c0edb65), re-run: no (a run on `main` is never re-run). The
+    same case failed the same way (four starts, `pass-2` twice, "3 passed"); 1 of 61 self-tests, every other job green. The first
+    occurrence with the claim record: `claim 0 (pass-1) worker 0 pid 68771 at 1s`, `claim 1 (pass-2) worker 1 pid 68772 at 1s`,
+    `claim 1 (pass-2) worker 2 pid 68775 at 1s`, `claim 2 (pass-3) worker 0 pid 68771 at 2s`: two workers claimed index 1. The
+    owner acknowledged the run
 - Notes: the case was added by S6 of #497 with the parallel runner (`gate_run_self_tests`); it passed in the CI of #497 and #498
   and in every local run. The runner claims a self-test with an atomic `mkdir "$state/claim-$i"`, so a double start is not explained
   yet. Not reproduced locally (a harness of the runner under CPU load: macOS bash 3.2, 300 runs; bash 5.3, 500 runs; always 3
@@ -52,6 +59,10 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   ends with `claims <record>`, one line per claimed index with its worker number and pid
   (`TM_GATE_SELF_TEST_CLAIMS`), so the next occurrence shows which workers claimed the self-test that ran twice.
   Count 3 (2026-12-06): escalated to the board record `flake-tooling-gate-parallel-self-test-double-start`.
+  Count 4 (2026-12-06): the claim record shows two workers claiming the same index although `mkdir` is atomic. Owner decision:
+  do not look for the cause; remove the shared claim. #512 fixes the split before the workers start (worker w runs positions
+  w, w+jobs, ...); the board record is deleted and the entry is `fixed (unverified)` until 5 consecutive tooling-job runs on
+  `main` after its merge are green.
 
 ## ios-ui-route-map-press-lost
 
