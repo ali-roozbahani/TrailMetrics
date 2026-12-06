@@ -160,16 +160,20 @@ gate_self_test_list() {
 
 # gate_run_self_tests <summary label> <group>...: one quiet gate step per self-test of the groups, each with its own
 # log (numbered like run_step's), up to TM_GATE_SELF_TEST_JOBS at once (default 8; 1 runs them one after another).
-# Workers take the next self-test of the list that no one has taken (an atomic mkdir claims it); after a failure no
-# worker takes another, the running ones end, then each failed one prints its FAIL line and failure block and the gate
+# The split is fixed before any worker starts: worker w runs the self-tests at list positions w, w+jobs, w+2*jobs, ...,
+# in list order, so no worker claims anything another one could also claim (no shared claim at all). After a failure no
+# worker starts another, the running ones end, then each failed one prints its FAIL line and failure block and the gate
 # stops on the first failed in list order (the self-tests not started are counted). A passing group prints the one
 # summary line. The list is read on fd 3 and every self-test's stdin is /dev/null. Fail closed: a list that cannot be
 # read, or no temp directory for the workers' state, stops the gate; a self-test that left no result is a failure.
 # Parallel since S6 of docs/epics/gate-speed-and-live-activity-flake.md: 10 parallel runs in a row passed after the
 # cause of the one parallel failure was fixed (a pipe race in scripts/classify-changes.sh's fixture check).
-# TM_GATE_SELF_TEST_CLAIMS=<file> (the self-test sets it): each worker appends one line per index it claims (index, name,
-# worker number, pid, time), so a self-test that ran twice (CI_FLAKES.md, tooling-gate-parallel-self-test-double-start)
-# shows which workers claimed it.
+# The split replaced a shared claim (each worker took the next index with `mkdir "$state/claim-$i"`): in CI two workers
+# once claimed the same index although mkdir is atomic, and the self-test ran twice (CI_FLAKES.md,
+# tooling-gate-parallel-self-test-double-start, run 47680419198). The owner decided not to look for the cause and to
+# remove the shared claim, at some cost of the balance between workers.
+# TM_GATE_SELF_TEST_RUNS=<file> (the self-test sets it): each worker appends one line per self-test it starts (index,
+# name, worker number, pid, time).
 gate_run_self_tests() {
     local label="$1" list name script jobs state n i w rc elapsed result first_failed="" not_started=0
     local -a names=() scripts=() logs=() pids=()
@@ -196,19 +200,20 @@ gate_run_self_tests() {
     w=0
     while [ "$w" -lt "$jobs" ] && [ "$w" -lt "$n" ]; do
         (
-            i=0
+            # This worker's own positions only: w, w+jobs, ... (the started-, done- files of an index are written by
+            # its one worker; the stop file is the only one every worker reads).
+            i=$w
             while [ "$i" -lt "$n" ] && [ ! -e "$state/stop" ]; do
-                if mkdir "$state/claim-$i" 2>/dev/null; then
-                    [ -z "${TM_GATE_SELF_TEST_CLAIMS:-}" ] \
-                        || echo "claim $i (${names[$i]}) worker $w pid ${BASHPID:-$$} at ${SECONDS}s" >>"$TM_GATE_SELF_TEST_CLAIMS"
-                    GATE_CURRENT_STEP="${names[$i]}"
-                    started=$SECONDS
-                    gate_exec "${scripts[$i]}" --self-test >"${logs[$i]}" 2>&1 </dev/null
-                    rc=$?
-                    echo "$rc $((SECONDS - started))" >"$state/done-$i"
-                    [ "$rc" -eq 0 ] || : >"$state/stop"
-                fi
-                i=$((i + 1))
+                : >"$state/started-$i"
+                [ -z "${TM_GATE_SELF_TEST_RUNS:-}" ] \
+                    || echo "run $i (${names[$i]}) worker $w pid ${BASHPID:-$$} at ${SECONDS}s" >>"$TM_GATE_SELF_TEST_RUNS"
+                GATE_CURRENT_STEP="${names[$i]}"
+                started=$SECONDS
+                gate_exec "${scripts[$i]}" --self-test >"${logs[$i]}" 2>&1 </dev/null
+                rc=$?
+                echo "$rc $((SECONDS - started))" >"$state/done-$i"
+                [ "$rc" -eq 0 ] || : >"$state/stop"
+                i=$((i + jobs))
             done
         ) &
         pids+=("$!")
@@ -220,7 +225,7 @@ gate_run_self_tests() {
         if [ -f "$state/done-$i" ]; then
             read -r rc elapsed <"$state/done-$i" || { rc=1; elapsed=0; }
             result="$rc"
-        elif [ -d "$state/claim-$i" ]; then
+        elif [ -f "$state/started-$i" ]; then
             result=noresult; elapsed=0
         else
             not_started=$((not_started + 1)); i=$((i + 1)); continue
@@ -1100,10 +1105,10 @@ gate_self_test() {
         local name="$1" jobs="$2"
         shift 2
         : > "$ST_ROOT/$name.events"
-        : > "$ST_ROOT/$name.claims"
+        : > "$ST_ROOT/$name.runs"
         (
             ST_EVENTS="$ST_ROOT/$name.events"
-            TM_GATE_SELF_TEST_CLAIMS="$ST_ROOT/$name.claims"
+            TM_GATE_SELF_TEST_RUNS="$ST_ROOT/$name.runs"
             ST_PAR_LIST="$(for st_n in "$@"; do printf '%s\tscripts/%s.sh\n' "$st_n" "$st_n"; done)"
             GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
             GATE_STEP_NO=0; GATE_QUIET_PASSED=0
@@ -1135,13 +1140,22 @@ gate_self_test() {
         && [ "$(grep -c '^start ' "$ST_ROOT/par-pass.events")" = 3 ] \
         && grep -qxF 'start pass-2: scripts/pass-2.sh --self-test' "$ST_ROOT/par-pass.events"; then
         st_ok "parallel self-tests: all three ran once and the group prints its one summary line"
-    else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events"), claims $(tr '\n' '/' < "$ST_ROOT/par-pass.claims")"; fi
-    # The claim record (TM_GATE_SELF_TEST_CLAIMS): one line per index, each naming its self-test, a worker and a pid.
-    if [ "$(wc -l < "$ST_ROOT/par-pass.claims" | tr -d ' ')" = 3 ] \
-        && grep -qE '^claim 1 \(pass-2\) worker [0-9]+ pid [0-9]+ at [0-9]+s$' "$ST_ROOT/par-pass.claims" \
-        && [ "$(cut -d' ' -f2 "$ST_ROOT/par-pass.claims" | sort -u | tr '\n' ' ')" = '0 1 2 ' ]; then
-        st_ok "parallel self-tests: the claim record has one line per self-test, with its worker and pid"
-    else st_bad "parallel self-tests, the claim record: $(tr '\n' '/' < "$ST_ROOT/par-pass.claims")"; fi
+    else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events"), runs $(tr '\n' '/' < "$ST_ROOT/par-pass.runs")"; fi
+    # The run record (TM_GATE_SELF_TEST_RUNS): one line per self-test, each naming its self-test, its worker and a pid.
+    if [ "$(wc -l < "$ST_ROOT/par-pass.runs" | tr -d ' ')" = 3 ] \
+        && grep -qE '^run 1 \(pass-2\) worker 1 pid [0-9]+ at [0-9]+s$' "$ST_ROOT/par-pass.runs" \
+        && [ "$(cut -d' ' -f2 "$ST_ROOT/par-pass.runs" | sort -u | tr '\n' ' ')" = '0 1 2 ' ]; then
+        st_ok "parallel self-tests: the run record has one line per self-test, with its worker and pid"
+    else st_bad "parallel self-tests, the run record: $(tr '\n' '/' < "$ST_ROOT/par-pass.runs")"; fi
+    # The fixed split, no shared claim: with 2 workers and 5 self-tests, worker 0 runs positions 0, 2 and 4 and worker 1
+    # runs 1 and 3, each in list order, each self-test once.
+    st_par par-split 2 pass-1 pass-2 pass-3 pass-4 pass-5
+    if [ "$(cat "$ST_ROOT/par-split.rc")" = 0 ] && grep -qE '^  ok    script self-tests \(par\): 5 passed' "$ST_ROOT/par-split.out" \
+        && [ "$(grep -c '^start ' "$ST_ROOT/par-split.events")" = 5 ] \
+        && [ "$(sed -E 's/^run ([0-9]+) \(([^)]*)\) worker ([0-9]+) .*/\3:\1:\2/' "$ST_ROOT/par-split.runs" | sort | tr '\n' ' ')" \
+            = '0:0:pass-1 0:2:pass-3 0:4:pass-5 1:1:pass-2 1:3:pass-4 ' ]; then
+        st_ok "parallel self-tests: the split is fixed, worker w runs positions w, w+jobs, ... once each"
+    else st_bad "parallel self-tests, the split: rc $(cat "$ST_ROOT/par-split.rc"), runs $(tr '\n' '/' < "$ST_ROOT/par-split.runs"), events $(tr '\n' '/' < "$ST_ROOT/par-split.events")"; fi
     if [ "$(sed -n 2p "$ST_ROOT/par-pass.events" | cut -c1-6)" = 'start ' ]; then
         st_ok "parallel self-tests: by default the second one starts before the first one ends"
     else st_bad "parallel self-tests ran one after another: $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
