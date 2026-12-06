@@ -116,8 +116,49 @@ jobs:
           path: build/reports/kover/
           if-no-files-found: warn
 
+      # Diagnostics for the flake android-package-debug-incremental-failure (CI_FLAKES.md; BOARD.md record
+      # flake-android-package-debug-incremental-failure): packageDebug failed three times on main with
+      # "IncrementalSplitterRunnable" and no cause line. Recorded before the build: the runner image, whether Setup Gradle
+      # restored the Gradle User Home (its own log names each key) and the state of androidApp/app/build. The build keeps
+      # its --stacktrace --info output in a file, prints its tail on a failure and uploads it with the state below.
+      - name: Record the build state before assembleDebug
+        run: |
+          diag="$RUNNER_TEMP/android-build-diagnostics"
+          mkdir -p "$diag"
+          {
+            echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            uname -a
+            echo "Gradle User Home restored by Setup Gradle: ${GRADLE_BUILD_ACTION_CACHE_RESTORED:-unset} (keys: the Setup Gradle step's log)"
+            du -sh "$HOME/.gradle/caches"/* 2>/dev/null || true
+            echo "--- androidApp/app/build before assembleDebug"
+            du -sh androidApp/app/build 2>/dev/null || echo "androidApp/app/build: absent"
+            find androidApp/app/build -maxdepth 3 -type d 2>/dev/null | sort || true
+          } | tee "$diag/state-before-build.txt"
+
       - name: Build
-        run: ./gradlew assembleDebug
+        id: build
+        run: |
+          diag="$RUNNER_TEMP/android-build-diagnostics"
+          mkdir -p "$diag"
+          log="$diag/assembleDebug-info.log"
+          if ./gradlew assembleDebug --stacktrace --info > "$log" 2>&1; then
+            tail -n 20 "$log"
+          else
+            status=$?
+            echo "::error::assembleDebug failed (exit $status); the last 300 lines of its --stacktrace --info output follow, the whole log is in the artifact android-build-diagnostics"
+            tail -n 300 "$log"
+            find androidApp/app/build -maxdepth 4 2>/dev/null | sort > "$diag/app-build-after-failure.txt" || true
+            exit "$status"
+          fi
+
+      - name: Upload the build diagnostics
+        if: ${{ failure() && steps.build.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-build-diagnostics
+          path: ${{ runner.temp }}/android-build-diagnostics/
+          if-no-files-found: warn
 
       # Crashlytics without Analytics or the advertising ID (owner decision 2026-11-25): the merged manifest of the build above.
       - name: No analytics (Android)
