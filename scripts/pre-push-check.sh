@@ -159,10 +159,17 @@ gate_self_test_list() {
 }
 
 # gate_run_self_tests <summary label> <group>...: one quiet gate step per self-test of the groups, each with its own
-# log; the list is read on fd 3, so a self-test cannot read it from stdin. Fail closed: a list that cannot be read
-# stops the gate, it is not zero steps.
+# log (numbered like run_step's), up to TM_GATE_SELF_TEST_JOBS at once (default 8; 1 runs them one after another).
+# Workers take the next self-test of the list that no one has taken (an atomic mkdir claims it); after a failure no
+# worker takes another, the running ones end, then each failed one prints its FAIL line and failure block and the gate
+# stops on the first failed in list order (the self-tests not started are counted). A passing group prints the one
+# summary line. The list is read on fd 3 and every self-test's stdin is /dev/null. Fail closed: a list that cannot be
+# read, or no temp directory for the workers' state, stops the gate; a self-test that left no result is a failure.
+# Parallel since S6 of docs/epics/gate-speed-and-live-activity-flake.md: 10 parallel runs in a row passed after the
+# cause of the one parallel failure was fixed (a pipe race in scripts/classify-changes.sh's fixture check).
 gate_run_self_tests() {
-    local label="$1" list name script
+    local label="$1" list name script jobs state n i w rc elapsed result first_failed="" not_started=0
+    local -a names=() scripts=() logs=() pids=()
     shift
     if ! list="$(gate_self_test_list "$@")"; then
         echo "  FAIL  self-test list (scripts/checks/self-tests.sh --list $* failed)"
@@ -170,8 +177,67 @@ gate_run_self_tests() {
     fi
     while IFS=$'\t' read -r -u 3 name script; do
         [ -n "$name" ] || continue
-        GATE_QUIET=true run_step "$name" "$script" --self-test
+        GATE_STEP_NO=$((GATE_STEP_NO + 1))
+        names+=("$name")
+        scripts+=("$script")
+        logs+=("$(printf '%s/%02d-%s.log' "$GATE_LOG_DIR" "$GATE_STEP_NO" \
+            "$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-' | cut -c1-48)")")
     done 3<<< "$list"
+    n=${#names[@]}
+    jobs="${TM_GATE_SELF_TEST_JOBS:-8}"
+    case "$jobs" in '' | *[!0-9]* | 0) jobs=8 ;; esac
+    if ! state="$(mktemp -d 2>/dev/null)"; then
+        echo "  FAIL  self-tests ($label): no temp directory for the workers"
+        gate_stop "$label"
+    fi
+    w=0
+    while [ "$w" -lt "$jobs" ] && [ "$w" -lt "$n" ]; do
+        (
+            i=0
+            while [ "$i" -lt "$n" ] && [ ! -e "$state/stop" ]; do
+                if mkdir "$state/claim-$i" 2>/dev/null; then
+                    GATE_CURRENT_STEP="${names[$i]}"
+                    started=$SECONDS
+                    gate_exec "${scripts[$i]}" --self-test >"${logs[$i]}" 2>&1 </dev/null
+                    rc=$?
+                    echo "$rc $((SECONDS - started))" >"$state/done-$i"
+                    [ "$rc" -eq 0 ] || : >"$state/stop"
+                fi
+                i=$((i + 1))
+            done
+        ) &
+        pids+=("$!")
+        w=$((w + 1))
+    done
+    [ "${#pids[@]}" -eq 0 ] || wait "${pids[@]}"
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        if [ -f "$state/done-$i" ]; then
+            read -r rc elapsed <"$state/done-$i" || { rc=1; elapsed=0; }
+            result="$rc"
+        elif [ -d "$state/claim-$i" ]; then
+            result=noresult; elapsed=0
+        else
+            not_started=$((not_started + 1)); i=$((i + 1)); continue
+        fi
+        if [ "$result" = 0 ]; then
+            GATE_QUIET_PASSED=$((GATE_QUIET_PASSED + 1))
+        else
+            printf '  FAIL  %-40s %4ss  %s\n' "${names[$i]}" "$elapsed" "${logs[$i]}"
+            [ "$result" = noresult ] && echo "      !! the self-test left no result (its worker ended early)"
+            gate_failure_excerpt "${logs[$i]}"
+            echo "      full log: ${logs[$i]}"
+            [ -n "$first_failed" ] || first_failed="${names[$i]}"
+        fi
+        i=$((i + 1))
+    done
+    rm -rf "$state"
+    if [ -n "$first_failed" ]; then
+        GATE_CURRENT_STEP="$first_failed"
+        [ "$not_started" -eq 0 ] || echo "      $not_started self-test(s) of $label not started after the failure"
+        GATE_QUIET_PASSED=0
+        gate_stop "$first_failed"
+    fi
     gate_quiet_summary "$label"
 }
 
@@ -914,6 +980,8 @@ gate_self_test() {
             ST_STEPS="$ST_ROOT/$name.steps"; ST_ARGS="$ST_ROOT/$name.args"
             REPO_ROOT="$st_repo"; GATE_HEAD="$st_sha"; BASE_REF="$st_sha"; UI_SCOPE=both
             ANDROID_UI_LIMIT=1; IOS_UI_LIMIT=1
+            # One self-test at a time, so the step lists below are exact; the parallel run has its own cases (2a).
+            TM_GATE_SELF_TEST_JOBS=1
             GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
             gate_exec() {
                 echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"
@@ -1008,6 +1076,77 @@ gate_self_test() {
     st_run static light false false false - static-light
     if [ "$(st_steps static-light)" = "$a" ]; then st_ok "--static on a light diff runs (a) only"
     else st_bad "--static, light: $(st_steps static-light)"; fi
+
+    # 2a. The self-tests in parallel (S6 of docs/epics/gate-speed-and-live-activity-flake.md): gate_run_self_tests with
+    # a fake list and a fake gate_exec that writes its output, sleeps as its name says and records its start and end.
+    # st_par <name> <jobs, empty for the default> <self-test name>...: output in $ST_ROOT/<name>.out, events in
+    # $ST_ROOT/<name>.events, logs in $ST_ROOT/<name>.logs, exit code in $ST_ROOT/<name>.rc.
+    st_par() {
+        local name="$1" jobs="$2"
+        shift 2
+        : > "$ST_ROOT/$name.events"
+        (
+            ST_EVENTS="$ST_ROOT/$name.events"
+            ST_PAR_LIST="$(for st_n in "$@"; do printf '%s\tscripts/%s.sh\n' "$st_n" "$st_n"; done)"
+            GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
+            GATE_STEP_NO=0; GATE_QUIET_PASSED=0
+            if [ -n "$jobs" ]; then TM_GATE_SELF_TEST_JOBS="$jobs"; else unset TM_GATE_SELF_TEST_JOBS; fi
+            gate_self_test_list() { printf '%s\n' "$ST_PAR_LIST"; }
+            gate_exec() {
+                echo "start $GATE_CURRENT_STEP: $*" >> "$ST_EVENTS"
+                echo "output of $GATE_CURRENT_STEP"
+                case "$GATE_CURRENT_STEP" in
+                    *-slower) sleep 2 ;;
+                    *-slow | pass-*) sleep 1 ;;
+                esac
+                echo "end $GATE_CURRENT_STEP" >> "$ST_EVENTS"
+                case "$GATE_CURRENT_STEP" in
+                    fail-*) echo "!! FAILED $GATE_CURRENT_STEP"; return 1 ;;
+                esac
+                return 0
+            }
+            gate_run_self_tests "script self-tests (par)" tooling
+            echo "AFTER the self-tests"
+        ) > "$ST_ROOT/$name.out" 2>&1
+        echo $? > "$ST_ROOT/$name.rc"
+    }
+    # The default runs them at once (a second one starts before the first ends), each in its own numbered log that holds
+    # its own output only, with the one summary line.
+    st_par par-pass "" pass-1 pass-2 pass-3
+    if [ "$(cat "$ST_ROOT/par-pass.rc")" = 0 ] && grep -qF 'AFTER the self-tests' "$ST_ROOT/par-pass.out" \
+        && grep -qE '^  ok    script self-tests \(par\): 3 passed' "$ST_ROOT/par-pass.out" \
+        && [ "$(grep -c '^start ' "$ST_ROOT/par-pass.events")" = 3 ] \
+        && grep -qxF 'start pass-2: scripts/pass-2.sh --self-test' "$ST_ROOT/par-pass.events"; then
+        st_ok "parallel self-tests: all three ran once and the group prints its one summary line"
+    else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
+    if [ "$(sed -n 2p "$ST_ROOT/par-pass.events" | cut -c1-6)" = 'start ' ]; then
+        st_ok "parallel self-tests: by default the second one starts before the first one ends"
+    else st_bad "parallel self-tests ran one after another: $(tr '\n' '/' < "$ST_ROOT/par-pass.events")"; fi
+    local st_k st_log st_logs_ok=true
+    for st_k in 1 2 3; do
+        st_log="$ST_ROOT/par-pass.logs/0$st_k-pass-$st_k.log"
+        [ -f "$st_log" ] && [ "$(cat "$st_log")" = "output of pass-$st_k" ] || st_logs_ok=false
+    done
+    if [ "$st_logs_ok" = true ] && [ "$(find "$ST_ROOT/par-pass.logs" -type f | wc -l | tr -d ' ')" = 3 ]; then
+        st_ok "parallel self-tests: each one has its own numbered log with its own output only"
+    else st_bad "parallel self-tests, the logs: $(cd "$ST_ROOT/par-pass.logs" && ls | tr '\n' ' ')"; fi
+    # Two at once, both fail: no further self-test starts, the gate waits for the running one (its log is complete in
+    # its failure block), prints both failure blocks, counts the ones not started and stops on the first in list order.
+    st_par par-fail 2 fail-slow fail-slower quick-1 quick-2
+    if [ "$(cat "$ST_ROOT/par-fail.rc")" = 1 ] && ! grep -qF 'AFTER the self-tests' "$ST_ROOT/par-fail.out" \
+        && grep -qxF 'Gate stopped after "fail-slow". Fix it and run the gate again. Do not push.' "$ST_ROOT/par-fail.out"; then
+        st_ok "parallel self-tests: a failure stops the gate on the first failed one in list order"
+    else st_bad "parallel self-tests, a failure: rc $(cat "$ST_ROOT/par-fail.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-fail.out")"; fi
+    if ! grep -q '^start quick-' "$ST_ROOT/par-fail.events" && grep -qxF 'end fail-slower' "$ST_ROOT/par-fail.events" \
+        && grep -qF '2 self-test(s) of script self-tests (par) not started after the failure' "$ST_ROOT/par-fail.out"; then
+        st_ok "parallel self-tests: after a failure none starts, the running one ends, the ones not started are counted"
+    else st_bad "parallel self-tests after a failure: events $(tr '\n' '/' < "$ST_ROOT/par-fail.events"), output $(tr '\n' '/' < "$ST_ROOT/par-fail.out")"; fi
+    if grep -qE '^  FAIL  fail-slow +[0-9]+s  .*/01-fail-slow\.log$' "$ST_ROOT/par-fail.out" \
+        && grep -qE '^  FAIL  fail-slower +[0-9]+s  .*/02-fail-slower\.log$' "$ST_ROOT/par-fail.out" \
+        && grep -qxF '      !! FAILED fail-slower' "$ST_ROOT/par-fail.out" \
+        && ! grep -qE '^  ok ' "$ST_ROOT/par-fail.out"; then
+        st_ok "parallel self-tests: each failed one prints its FAIL line, its log and its failure block, and no summary line"
+    else st_bad "parallel self-tests, the failure blocks: $(tr '\n' '/' < "$ST_ROOT/par-fail.out")"; fi
 
     # 2b. The test-only class (D6 of docs/epics/gate-speed-and-live-activity-flake.md): one sequence for each kind of
     # test-only diff, the tasks and packages it passes, the steps it skips with their reason, and its pass records.
