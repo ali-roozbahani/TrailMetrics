@@ -26,7 +26,7 @@ step of the gate and of CI's `tooling` job.
      is built after the owner answers (owner agreement of 2026-11-29). An entry whose only reason was the
      question then becomes an agent entry (`tm-agent-loop`, `queue.md`, "An answered question ends `kind owner`").
    - **A `BOARD.md` record, in the same PR**, only for: an owner decision or design the owner
-     opened; an epic, and the follow-ups its board commit records (rule 5); a finding of an owner-opened sweep (rule 4); and a flake escalated
+     opened; an epic; a finding of an owner-opened sweep (rule 4); and a flake escalated
      at count 3 ("Flake log"; a runner-not-acquired failure never is).
      An `[important]` reviewer finding not fixed in the PR is deferred as
      `queued <slug>` (a queue entry and a PR of its own, the push hook checks that the entry exists)
@@ -64,9 +64,10 @@ step of the gate and of CI's `tooling` job.
    would conflict on it (this overrides rule 1 for them). It lists drift and follow-ups in the run
    record of the epic. Once every subtask is merged into the integration branch, the orchestrator makes
    **one** board commit, the last commit of the branch, which is part of the epic PR. It is not a plan
-   subtask (not in the plan, no `allowed_paths`). It adds the records the subtasks reported, deletes the
-   epic's own record if the epic started from one, sets the plan's `Status` to `done`, and the epic
-   PR's `Board:` line lists those changes. An epic record points to its plan under `docs/epics/`.
+   subtask (not in the plan, no `allowed_paths`). It deletes the epic's own record if the epic started
+   from one, sets the plan's `Status` to `done`, and the epic PR's `Board:` line lists those changes. The
+   follow-ups the subtasks reported are queue entries after the epic is merged (rule 1), owner ones with
+   their question. An epic record points to its plan under `docs/epics/`.
 6. **Leave other records alone.** Don't delete or rewrite a record you aren't resolving.
    Never rename or renumber a slug. The one exception: a PR may change the `Order` of other
    records only to make room for an insertion, and says so under "What changed".

@@ -137,8 +137,8 @@ from memory.
    `.claude/skills/tm-pr-workflow/board.md`, which you Read). Every bullet under
    "Follow-ups" and "Drift found" ends with `(#<n>)`, `(queue: <slug>)` or `(board: <slug>)`; a
    bullet with none is blocking. Each `BOARD.md` record the diff adds states in its Problem one
-   of the reasons rule 1 admits (an owner decision or design the owner opened, an epic or its board commit's
-   records, an owner-opened sweep, a flake escalated at count 3, never a "job not acquired by a runner" one);
+   of the reasons rule 1 admits (an owner decision or design the owner opened, an epic,
+   an owner-opened sweep, a flake escalated at count 3, never a "job not acquired by a runner" one);
    a record whose only reason is that the agent could do it, and a record or follow-up whose
    reason is a same-subject fix within the sweep bound, are blocking; a record the task
    started from is deleted in its own commit (`chore(board): remove <slug>`); no `After` or
@@ -150,7 +150,7 @@ from memory.
    names it; a missing Source line or sentence is blocking. Exception
    (rule 5): a parallel subtask of an epic with an integration branch never edits
    `BOARD.md` and lists its follow-ups and drift in its draft description instead, without the
-   ending (the epic's board commit, a commit of the one epic PR, records them).
+   ending (they become queue entries after the epic is merged, `tm-pr-workflow`, Board rule 5).
 9. **Docs follow the code** (`tm-pr-workflow`, "Docs follow the code you changed"). A skill
    or `CLAUDE.md` line that describes code this diff changed is updated in the diff. No line
    numbers in docs, skills, board records or comments (a `<path>:<number>` reference, or
