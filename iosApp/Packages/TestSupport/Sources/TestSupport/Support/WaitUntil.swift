@@ -22,7 +22,8 @@ public let defaultWaitTimeout: Duration = .seconds(10)
 @MainActor private var hasWaitStarted = false
 
 /// Suspends until `condition` is true, polling on the main actor, or fails the test after
-/// `timeout` (at least `coldStartTimeout` for the first wait in the process). For ViewModel
+/// `timeout` (at least `coldStartTimeout` for the first wait in the process). A cancelled task ends
+/// the wait at once and fails the test if the condition does not hold yet. For ViewModel
 /// work started in a fire-and-forget `Task { }` that a test can't `await` directly. Wait on an
 /// observable outcome (published state, a fake's recorded calls), never on a fixed delay.
 @MainActor
@@ -41,8 +42,13 @@ public func waitUntil(
             XCTFail("Condition not met within \(effectiveTimeout)", file: file, line: line)
             return
         }
-        // swiftlint:disable:next optional_try - sleep throws only on cancellation; the deadline still ends the wait
-        try? await Task.sleep(for: .milliseconds(10))
+        do {
+            try await Task.sleep(for: .milliseconds(10))
+        } catch {
+            // Task.sleep throws only when the task is cancelled; polling on would spin without a pause.
+            XCTFail("Wait cancelled before the condition was met", file: file, line: line)
+            return
+        }
     }
 }
 
