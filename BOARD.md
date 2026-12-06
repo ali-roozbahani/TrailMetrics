@@ -111,15 +111,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: At the first TestFlight upload the owner (1) reads App Store Connect's processing email for missing declarations (ITMS-91053 and similar), (2) checks the reason codes `CA92.1` (user defaults) and `C617.1` (file timestamps) against Apple's own list of required-reason API categories, and (3) checks that precise location declared as collected, not linked and not for tracking, matches the App Privacy label answers; the manifests are corrected if any of the three differs, and this record is deleted.
 - Refs: `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`; `iosApp/TrackingWidget/PrivacyInfo.xcprivacy`; `ios-release-readiness`; `tm-ios` ("Architecture", privacy manifests).
 
-### ios-generated-string-catalog-symbols-experiment
-- Type: task
-- Area: iosApp
-- Order: 71
-- Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: Xcode can generate Swift symbols for String Catalog keys. Whether that works inside the six SPM packages (the bundle is the package's) and replaces the `String(localized:bundle:)` and `Text(..., bundle: .module)` forms is not known. Reason for a record: an experiment whose result changes a rule in `tm-ios` ('Strings', `strings-and-accessibility.md`), so the owner decides what to adopt.
-- Done when: One compile check in one package reports whether generated symbols work there, with the evidence; the owner decides whether `tm-ios` ('Strings', `strings-and-accessibility.md`) and the two SwiftLint custom rules change.
-- Refs: `.claude/skills/tm-ios/strings-and-accessibility.md` ('Strings'); `iosApp/.swiftlint.yml`; `iosApp/Packages/*/Sources/*/Localizable.xcstrings`.
-
 ### pr-description-ios-test-count
 - Type: task
 - Area: docs, scripts
