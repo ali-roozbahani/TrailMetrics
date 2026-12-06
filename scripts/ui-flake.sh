@@ -4,7 +4,7 @@
 # this script only records what already ran, and says when a pass follows a failure that nothing explains.
 #
 #   scripts/ui-flake.sh --record --platform <android|ios> --result <pass|fail> --log <file> --context <gate|main>
-#                       [--sha <sha>]      called after every UI-test step of the gate and of scripts/main-ui-run.sh
+#                       [--sha <sha>] [--selected]   called after every UI-test step of the gate and of scripts/main-ui-run.sh
 #   scripts/ui-flake.sh --pending           the flakes detected and not yet in CI_FLAKES.md, one block each
 #   scripts/ui-flake.sh --pending-count     just the number
 #   scripts/ui-flake.sh --logged <id>       mark one as logged (after the entry or occurrence is in CI_FLAKES.md)
@@ -22,6 +22,11 @@
 # branch, is not a flake: the script says why. A flake is added to the pending list with the evidence for
 # CI_FLAKES.md; `--record` never fails the caller and never changes the test result: exit 0 unless the
 # usage is wrong (2).
+# A selected run (`--selected`: the gate ran only the iOS UI classes an epic subtask's changed feature maps to,
+# scripts/classify-changes.sh --ui-select) is recorded with `selected` in a 7th column (a line without it is a full
+# run). A selected pass is never the pass of a flake: the test that failed before may not have run. For a full pass,
+# the run before it is the last one on that platform that is not a selected pass, so a selected pass in between
+# hides nothing; a selected failure followed by a pass of the same class is compared like any failure.
 #
 # Where it lives: ${TM_UI_FLAKE_DIR:-~/agent-workspace/ui-flakes}/history.tsv, pending.tsv and logged.tsv (a folder
 # of the agent workspace, which the cleaner does not delete). The gate prints the pending flakes in a report-only
@@ -81,7 +86,7 @@ count_of() { # <platform> <signature>: how many flakes of this signature are pen
 }
 
 cmd_record() {
-    local platform="" result="" log="" context="" sha="" now sig prev p_time p_sha p_result p_context id count
+    local platform="" result="" log="" context="" sha="" scope=full now sig prev p_time p_sha p_result p_context id count
     while [ $# -gt 0 ]; do
         case "$1" in
             --platform) platform="${2:-}"; shift 2 ;;
@@ -89,6 +94,7 @@ cmd_record() {
             --log) log="${2:-}"; shift 2 ;;
             --context) context="${2:-}"; shift 2 ;;
             --sha) sha="${2:-}"; shift 2 ;;
+            --selected) scope=selected; shift ;;
             *) usage ;;
         esac
     done
@@ -100,10 +106,15 @@ cmd_record() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     sig="-"
     [ "$result" = fail ] && sig="$(signature "$platform" "$log")"
-    prev="$(awk -F '\t' -v p="$platform" '$3 == p {l = $0} END {print l}' "$HISTORY" 2>/dev/null)"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" >> "$HISTORY"
+    # The run before this one: the last on this platform that is not a selected pass (see the header).
+    prev="$(awk -F '\t' -v p="$platform" '$3 == p && !($7 == "selected" && $4 == "pass") {l = $0} END {print l}' "$HISTORY" 2>/dev/null)"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" "$scope" >> "$HISTORY"
     if [ "$result" = fail ]; then
-        echo "ui-flake: recorded the $platform UI failure on $(short "$sha") ($context): $sig"
+        echo "ui-flake: recorded the $platform UI failure on $(short "$sha") ($context$([ "$scope" = selected ] && echo ", selected")): $sig"
+        return 0
+    fi
+    if [ "$scope" = selected ]; then
+        echo "ui-flake: recorded a selected $platform UI pass on $(short "$sha") ($context): a selection is never the pass of a flake"
         return 0
     fi
     [ -n "$prev" ] || return 0
@@ -205,6 +216,12 @@ self_test() {
     mkdir -p "$repo/docs"
     commit docs/b.md "elsewhere"
     t "a failure on an unrelated history is not counted" "not on this commit's history" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --sha '$(git -C "$repo" rev-parse main)' --context gate >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
+    # A selected run (--selected): its pass is never the pass of a flake, and a full pass looks past it.
+    t "a full failure, then a selected pass on the same commit: no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
+    t "then a full pass on the same commit: a flake (the selected pass in between hides nothing)" "FLAKE" rec ios pass "$tmp/pass.log"
+    awk -F '\t' 'END {exit !($7 == "full")}' "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
+    t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
+    grep -q "	fail	gate	.*	selected$" "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
     if [ "$fails" -eq 0 ]; then echo "ui-flake self-test: all cases passed"; return 0; fi
     echo "ui-flake self-test: $fails case(s) failed" >&2
