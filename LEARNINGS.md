@@ -1068,3 +1068,18 @@ was cleared, while `clearSession` sets the state before it clears the progress.
 
 A test waits for what it asserts: `waitUntil` names the property the next assertion reads (both, when it reads two
 flows). A sweep of the Tracking view-model tests found no other case of the pattern.
+
+## Generated String Catalog symbols work in an SPM package, for manual keys only; not adopted (2026-12-06)
+
+Xcode can generate a Swift symbol for each String Catalog key (`Text(.caloriesPlaceholder)`,
+`String(localized: .caloriesPlaceholder)`). The experiment (board record 71, scratch worktree of `main` e98b5459, Xcode 27.2,
+iPhone 17 Pro simulator) used both forms in the `DesignSystem` package, one in its sources and one in a test asserting
+`"-- kcal"`: `** TEST SUCCEEDED **`, 10 tests. No package setting was needed (the app's project already sets
+`STRING_CATALOG_GENERATE_SYMBOLS = YES`), and the generated `GeneratedStringSymbols_Localizable.swift` reads
+`Bundle.module` under `#if SWIFT_PACKAGE`, so a symbol resolves from the package's own catalog, which was the open question.
+Two limits decided it: symbols exist only for keys whose `extractionState` is `manual` (3 in `DesignSystem`, none in
+`History`, `Route` and `Tracking`, whose keys are the English text), and they are `internal` (a test needs `@testable import`).
+Owner decision of 2026-12-06: not adopted. Adopting means rewriting every key and call site in four packages and running two
+string styles side by side, for a gain that the two SwiftLint rules (`localized_text_without_bundle`,
+`literal_text_in_view_initializer`) and the UI tests mostly cover already. The `tm-ios` "Strings" rule and the SwiftLint
+rules stay as they are.
