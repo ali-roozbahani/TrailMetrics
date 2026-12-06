@@ -98,9 +98,9 @@ a line names a file that does not exist. Each script's header says how to run it
 
 ## Build and local tools
 
-- `scripts/build-kmp-framework.sh`: builds the KMP XCFramework for iOS when its inputs changed (Xcode build phase, gate, CI).
+- `scripts/build-kmp-framework.sh`: builds the KMP XCFramework for iOS when its inputs changed (Xcode build phase, gate, CI); `--self-test` (a scratch tree with a fake `gradlew`).
 - `scripts/filter-xcode-log.sh`: drops Xcode's environment dumps from `xcodebuild` output.
 - `scripts/scrub-env.sh`: removes secret-looking variables from the environment (sourced by the gate).
 - `scripts/prune-merged-branches.sh`: deletes the local branches whose PR is merged.
-- `scripts/simulate-route.sh`: walks an iOS Simulator along a GPS route from `scripts/routes/`.
+- `scripts/simulate-route.sh`: walks an iOS Simulator along a GPS route from `scripts/routes/`; `--self-test` (a fake `xcrun`, routes in `scripts/simulate-route-fixtures/`).
 - `scripts/dev/clean-agent-workspace.sh`: deletes the agent workspace's loose files of any name (drafts, logs, scratch scripts, diffs) and review records of finished work older than 3 days, and inside `queue/` the task texts of merged or dropped entries and the log lines of the guard and the heavy-run lock older than 3 days. It never deletes state or what an open entry of the PR queue uses, and runs at the start of a task and whenever `queue.sh set` records an entry as merged or dropped.
