@@ -785,6 +785,18 @@ make_fixture_repo() {
     fixture_git "$repo" add -A && fixture_git "$repo" commit -q --allow-empty -m head
 }
 
+# fixture_output_has <text> <file>...: whether any of the files holds the text (fixed string). grep reads the files
+# itself, with no pipe: `cat <files> | grep -q` under this script's pipefail is false when grep has its match and exits
+# before cat has written everything (cat dies of SIGPIPE, exit 141). That race made a `contains:` check of a passing
+# fixture fail (github-heavy-scripts-check-fails, whose stdout and stderr are both non-empty) in about 1 of 9 tries
+# when 8 self-tests ran at once, and never seen when they ran one after another (S6 of
+# docs/epics/gate-speed-and-live-activity-flake.md). self_test checks it on an output far larger than a pipe's buffer.
+fixture_output_has() {
+    local text="$1"
+    shift
+    grep -Fq -- "$text" "$@"
+}
+
 run_fixture() {
     local dir="$1" entry="$2" name tmp repo root base line key value
     local args="--base {BASE}" setup="" want_exit=0 want_decision="" got_exit got_decision item
@@ -842,10 +854,10 @@ run_fixture() {
     [ -z "$want_decision" ] || [ "$got_decision" = "$want_decision" ] \
         || errors+=("decision '$got_decision', expected '$want_decision'")
     for item in ${contains[@]+"${contains[@]}"}; do
-        cat "$tmp/stdout" "$tmp/stderr" | grep -Fq -- "$item" || errors+=("missing: $item")
+        fixture_output_has "$item" "$tmp/stdout" "$tmp/stderr" || errors+=("missing: $item")
     done
     for item in ${absent[@]+"${absent[@]}"}; do
-        cat "$tmp/stdout" "$tmp/stderr" | grep -Fq -- "$item" && errors+=("unexpected: $item")
+        fixture_output_has "$item" "$tmp/stdout" "$tmp/stderr" && errors+=("unexpected: $item")
     done
     for item in ${outputs[@]+"${outputs[@]}"}; do
         grep -Fxq -- "$item" "$tmp/github_output" || errors+=("GITHUB_OUTPUT lacks: $item")
@@ -861,12 +873,38 @@ run_fixture() {
     return 0
 }
 
+# The output check of the fixtures (fixture_output_has) on a stdout whose first line holds the text and that goes on far
+# past a pipe's buffer (about 1.5 MB): the old `cat stdout stderr | grep -Fq` was false here every time, because grep
+# exits at line 1 and cat then dies of SIGPIPE. Also a text in the second file only, and an absent text.
+output_check_case() {
+    local tmp item errors=()
+    tmp="$(mktemp -d)" || { echo "--- output check: SELF-TEST FAIL: mktemp failed"; return 1; }
+    awk 'BEGIN { print "first-line marker"; for (i = 0; i < 40000; i++) print "padding past the pipe buffer, line " i }' \
+        >"$tmp/stdout"
+    printf 'second-file marker\n' >"$tmp/stderr"
+    fixture_output_has "first-line marker" "$tmp/stdout" "$tmp/stderr" \
+        || errors+=("a text on line 1 of a 1.5 MB output was not found")
+    fixture_output_has "second-file marker" "$tmp/stdout" "$tmp/stderr" \
+        || errors+=("a text in the second file was not found")
+    fixture_output_has "no such marker" "$tmp/stdout" "$tmp/stderr" \
+        && errors+=("an absent text was found")
+    rm -rf "$tmp"
+    echo "--- output check (contains/absent on a 1.5 MB output, no pipe)"
+    if [ ${#errors[@]} -gt 0 ]; then
+        for item in "${errors[@]}"; do echo "    SELF-TEST FAIL: $item"; done
+        return 1
+    fi
+    return 0
+}
+
 self_test() {
     local fixtures="$SCRIPT_DIR/classify-changes-fixtures" entry="$SCRIPT_DIR/classify-changes.sh"
     local dir total=0 failed=0
     # The cases build their own repositories; nothing from the caller's git setup applies.
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    output_check_case || failed=$((failed + 1))
+    total=$((total + 1))
     for dir in "$fixtures"/*/; do
         [ -f "$dir/expect" ] || continue
         total=$((total + 1))
