@@ -98,7 +98,7 @@ a line names a file that does not exist. Each script's header says how to run it
 
 ## Build and local tools
 
-- `scripts/build-kmp-framework.sh`: builds the KMP XCFramework for iOS when its inputs changed (Xcode build phase, gate, CI).
+- `scripts/build-kmp-framework.sh`: builds the KMP XCFramework for iOS when its inputs changed (Xcode build phase, gate, CI); `--self-test` (a scratch tree with a fake `gradlew`).
 - `scripts/filter-xcode-log.sh`: drops Xcode's environment dumps from `xcodebuild` output.
 - `scripts/scrub-env.sh`: removes secret-looking variables from the environment (sourced by the gate).
 - `scripts/prune-merged-branches.sh`: deletes the local branches whose PR is merged.

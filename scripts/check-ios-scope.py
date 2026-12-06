@@ -63,6 +63,7 @@ The groups of checks are listed in GROUPS; a later check of the filter is a new 
 uses scope_of_paths(), as group_build_files does.
 """
 
+import errno
 import os
 import re
 import shutil
@@ -70,6 +71,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BEGIN_RE = re.compile(r"^# >>> iOS scope: .+ \(begin\) >>>$")
@@ -83,7 +85,7 @@ SETUPS = ("no-merge-base", "no-merge-base-root-commit", "git-diff-fails", "mktem
 STEP_TIMEOUT = 60
 GIT_CONFIG = ("-c", "user.name=ios-scope-self-test", "-c", "user.email=self-test@example.invalid",
               "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0",
-              "-c", "init.defaultBranch=work")
+              "-c", "maintenance.auto=false", "-c", "init.defaultBranch=work")
 # Printed after the block, NUL-separated, to $IOS_SCOPE_SELFTEST_OUT.
 REPORT = ('printf \'%s\\0\' "${TOUCHES_IOS_OR_SHARED-<unset>}" "${BASE_REF-<unset>}" '
           '"${CHANGED_FILES-<unset>}" "${IOS_PATHS-<unset>}" "${IOS_PATHS_EXCLUDED-<unset>}" '
@@ -276,13 +278,16 @@ def run_block(block, bash, repo, env, tmp, setup=""):
 
 def scope_of_paths(block, bash, paths):
     """TOUCHES_IOS_OR_SHARED ("true"/"false") for a branch that adds the given paths."""
-    with tempfile.TemporaryDirectory(prefix="ios-scope-") as t:
+    t = tempfile.mkdtemp(prefix="ios-scope-")
+    try:
         tmp = Path(t)
         repo, env = build_repo(tmp, [("A", p) for p in paths])
         code, _, stderr, variables = run_block(block, bash, repo, env, tmp)
         if code != 0 or variables is None:
             raise FixtureError(f"the block failed (exit {code}): {stderr.strip()}")
         return variables["touches"]
+    finally:
+        remove_scratch(t)
 
 
 # --- Fixtures ------------------------------------------------------------------------------
@@ -332,11 +337,14 @@ def load_case(fixture):
 def run_case(fixture, block, bash):
     """Returns (errors, description, output lines)."""
     changes, case = load_case(fixture)
-    with tempfile.TemporaryDirectory(prefix="ios-scope-") as t:
+    t = tempfile.mkdtemp(prefix="ios-scope-")
+    try:
         tmp = Path(t)
         repo, env = build_repo(tmp, changes, case["setup"])
         base, diff_error = expected_base(repo, env)
         code, stdout, stderr, got = run_block(block, bash, repo, env, tmp, case["setup"])
+    finally:
+        remove_scratch(t)
 
     lines = stdout.splitlines()
     output = [f"out> {line}" for line in lines] + [f"err> {line}" for line in stderr.splitlines()]
@@ -449,6 +457,102 @@ def _shown(path, script_dir):
         return path
 
 
+def remove_scratch(path, rmtree=shutil.rmtree, sleep=time.sleep, attempts=5):
+    """Removes a scratch directory, as scripts/check-skill-rule-changes.py does. Only `Directory not
+    empty` (ENOTEMPTY) is retried, after 0.2 seconds: something may still be writing into it (one CI
+    run of that script failed this way; the writer is unknown). Any other error is raised at once.
+    When every attempt fails, the error names the path and what is left under it (at most 50
+    relative paths), so a CI log shows it."""
+    for attempt in range(attempts):
+        if attempt:
+            sleep(0.2)
+        try:
+            rmtree(path)
+            return
+        except OSError as error:
+            if error.errno != errno.ENOTEMPTY:
+                raise
+            last = error
+    left = []
+    for root, dirs, files in os.walk(path):
+        dirs.sort()
+        left += [os.path.relpath(os.path.join(root, name), path) for name in dirs + sorted(files)]
+        if len(left) > 50:
+            break
+    shown = ", ".join(left[:50]) + (", ..." if len(left) > 50 else "")
+    raise OSError(errno.ENOTEMPTY, f"cannot remove {path} after {attempts} attempts ({last}); "
+                                   f"still present: {shown or 'nothing'}") from last
+
+
+def fake_rmtree(errors, always=False):
+    """An rmtree that raises `errors` one per call, then succeeds, or with `always` keeps raising
+    the last one. Returns it and the list of paths it was called with."""
+    calls = []
+
+    def rmtree(path):
+        calls.append(path)
+        if len(calls) <= len(errors) or always:
+            raise errors[min(len(calls), len(errors)) - 1]
+    return rmtree, calls
+
+
+def enotempty():
+    return OSError(errno.ENOTEMPTY, os.strerror(errno.ENOTEMPTY))
+
+
+def check_retries_then_succeeds():
+    rmtree, calls = fake_rmtree([enotempty(), enotempty()])
+    sleeps = []
+    try:
+        remove_scratch("/scratch/x", rmtree=rmtree, sleep=sleeps.append)
+    except OSError as error:
+        return f"raised {error!r}"
+    if len(calls) != 3 or len(sleeps) != 2:
+        return f"{len(calls)} rmtree calls and {len(sleeps)} sleeps, expected 3 and 2"
+    return ""
+
+
+def check_gives_up_and_names_what_is_left():
+    tmp = tempfile.mkdtemp(prefix="ios-scope-left-")
+    try:
+        (Path(tmp) / ".git").mkdir()
+        (Path(tmp) / ".git" / "gc.pid").write_text("1\n")
+        rmtree, _ = fake_rmtree([enotempty()], always=True)
+        try:
+            remove_scratch(tmp, rmtree=rmtree, sleep=lambda _: None)
+        except OSError as error:
+            message = str(error)
+            if error.errno != errno.ENOTEMPTY or tmp not in message \
+                    or os.path.join(".git", "gc.pid") not in message:
+                return f"error does not name the path and the file left: {message!r}"
+            return ""
+        return "returned, expected an OSError"
+    finally:
+        shutil.rmtree(tmp)
+
+
+def check_other_error_raised_at_once():
+    rmtree, calls = fake_rmtree([PermissionError(errno.EACCES, os.strerror(errno.EACCES))])
+    sleeps = []
+    try:
+        remove_scratch("/scratch/x", rmtree=rmtree, sleep=sleeps.append)
+    except PermissionError:
+        if len(calls) != 1 or sleeps:
+            return f"{len(calls)} rmtree calls and {len(sleeps)} sleeps, expected 1 and 0"
+        return ""
+    except OSError as error:
+        return f"raised {error!r}, expected the PermissionError"
+    return "returned, expected the PermissionError"
+
+
+REMOVE_SCRATCH_CASES = [
+    ("ENOTEMPTY twice, then removed: returns after 2 sleeps", check_retries_then_succeeds),
+    ("ENOTEMPTY every time: raises, naming the path and what is left",
+     check_gives_up_and_names_what_is_left),
+    ("PermissionError: raised at once, no sleep", check_other_error_raised_at_once),
+]
+
+
 def self_test(script_dir, script, build_script):
     fixtures = script_dir / "check-ios-scope-fixtures"
     missing = [tool for tool in ("bash", "git") if shutil.which(tool) is None]
@@ -473,7 +577,8 @@ def self_test(script_dir, script, build_script):
         return 1
     shown = _shown(script, script_dir)
     shown_build = _shown(build_script, script_dir)
-    with tempfile.TemporaryDirectory(prefix="ios-scope-") as t:
+    t = tempfile.mkdtemp(prefix="ios-scope-")
+    try:
         tmp = Path(t)
         try:
             repo, env = build_repo(tmp, [])
@@ -481,6 +586,8 @@ def self_test(script_dir, script, build_script):
             print(f"check-ios-scope: FAILED, cannot build a scratch repository: {e}")
             return 1
         _, _, _, probe = run_block(block, bash, repo, env, tmp)
+    finally:
+        remove_scratch(t)
     probe = probe or {"ios_paths": "<block failed>", "ios_paths_excluded": "<block failed>"}
     print(f"--- iOS scope block extracted from {shown} (lines {first}-{last}): "
           f"IOS_PATHS={probe['ios_paths']} IOS_PATHS_EXCLUDED={probe['ios_paths_excluded']}; "
@@ -488,6 +595,12 @@ def self_test(script_dir, script, build_script):
           f"run with {bash} (bash {bash_version}), {git_version}")
 
     total = failed = 0
+    print("--- remove_scratch (injected rmtree and sleep)")
+    for name, check in REMOVE_SCRATCH_CASES:
+        total += 1
+        problem = check()
+        failed += bool(problem)
+        print(f"    {'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
     for group in GROUPS:
         for label, run in group(fixtures, block, bash, (shown_build, build_files)):
             total += 1
