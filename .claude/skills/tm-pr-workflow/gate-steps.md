@@ -29,6 +29,14 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   `scripts/checks/self-tests.list`, a heavy file, when the script tests iOS-only things. Never into the
   Android build job; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
+- **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once
+  (`TM_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
+  group. After a failure it starts no further self-test, waits for the running ones, prints the failure block
+  of each one that failed and stops on the first failed in list order. A self-test therefore keeps its state
+  its own: temp files and repositories from `mktemp`, no fixed path, nothing shared under HOME or in the clone's
+  `.git`, and no `cat <files> | grep -q` under `pipefail` (grep exits at its match and cat's SIGPIPE turns the
+  check false under load: the cause of the parallel failure of the classifier's self-test, S6 of
+  `docs/epics/gate-speed-and-live-activity-flake.md`).
 - **A shallow clone.** The gate's first check, `scripts/check-full-clone.sh`, stops the gate before any
   step when the clone is shallow (CI's checkout is exempt); the fix is `git fetch --unshallow`. No
   script fetches at depth in a full clone: `scripts/check-board.py` and `scripts/ci/pr-base.sh` do it
