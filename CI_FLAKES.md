@@ -22,6 +22,21 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 `local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`tm-pr-workflow`, "Flake log",
 "Local UI flakes").
 
+## tooling-gate-parallel-self-test-double-start
+
+- Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`, test `scripts/pre-push-check.sh
+  --self-test`, case "parallel self-tests: all three ran once and the group prints its one summary line" (section 2a), first error
+  line "FAIL: parallel self-tests, a passing group: rc 0, output ... 3 passed ..., events start pass-1 ... start pass-2 ... start
+  pass-2 ..." (four starts for three self-tests, `pass-2` twice)
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-06, run 47646580127 (PR #499, head `24cbbbda`; skill text only, no script change), re-run: yes, fixed it (attempt 2
+    green)
+- Notes: the case was added by S6 of #497 with the parallel runner (`gate_run_self_tests`); it passed in the CI of #497 and #498
+  and in every local run. The runner claims a self-test with an atomic `mkdir "$state/claim-$i"`, so a double start is not explained
+  yet; whether the real gate can run a self-test twice is the question of the queue entry `gate-parallel-self-test-double-run`.
+
 ## ios-ui-route-map-press-lost
 
 - Signature: job `iOS 3 — run UI tests (after 2a)` (formerly `iOS — run UI tests`), step `Run iOS UI
