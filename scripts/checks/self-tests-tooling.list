@@ -70,3 +70,4 @@ tooling	PR description helper self-test	scripts/set-pr-body.sh
 tooling	no println check self-test	scripts/check-no-println.sh
 tooling	swiftlint pin self-test	scripts/swiftlint-pin.sh
 tooling	scripts index self-test	scripts/checks/scripts-index.sh
+tooling	swiftlint disable reason self-test	scripts/check-swiftlint-disable-reason.sh
