@@ -44,6 +44,8 @@ integrates its commits. For each subtask of a wave, from the main clone with a c
 A subtask that is small (a few files, a plan line) may be done by the orchestrator itself, as `tm-agent-loop`, "Subagents" says for any task; it
 still stays inside `allowed_paths`, and is integrated like a worker's (`subtask-merge.md`).
 
+When a subtask's `allowed_paths` name a script that the implementer guard reserves to the orchestrator (`scripts/pre-push-check.sh`, `scripts/wait-for-checks.sh` and the others of `scripts/subagent/guard.sh`'s list), the task file tells the worker to edit it with its file tools and leave it uncommitted, and the orchestrator stages it, runs its self-test and commits it in the worktree before the `take`, saying so in the commit message (owner decision of 2026-12-06; the guard is not opened for it).
+
 ### Isolation (read before running two workers at once)
 
 Parallel workers need separate working trees: two agents on one checkout would switch branches under each other. The worktrees are those of
