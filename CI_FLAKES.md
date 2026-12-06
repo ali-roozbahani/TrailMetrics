@@ -22,6 +22,27 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 `local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`tm-pr-workflow`, "Flake log",
 "Local UI flakes").
 
+## tooling-ios-ui-tests-stamp-silence-late-filter
+
+- Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`, test `scripts/ios-ui-tests.sh
+  --self-test` (the iOS UI simulator log self-test), case "the first test and the silence before it are timed", first error line
+  "FAIL first test or silence not timed: ios-ui-tests: [..] xcodebuild: first output" (no "output again after ... s without any"
+  line before the first test)
+- Count: 1
+- Status: fixed (unverified)
+- Fix: #514 (the case's producer starts its 0.4 s silence only once the filter has passed the line before it, and the silence
+  regex accepts any number of seconds)
+- Learned: a silence measured at a consumer that starts with its producer shrinks by the consumer's start delay; the producer
+  waits for the consumer's output before the pause (`LEARNINGS.md`, "A pause timed at a filter that started late")
+- Occurrences:
+  - 2026-12-06, run 47691802985 (push to `main`, merge of #513, head c591334f), re-run: no (a run on `main` is never re-run). 1 of
+    61 self-tests, every other job green. The filter stamped lines 1 to 6 at 19:30:48.889 and line 7 at 19:30:49.060 (0.171 s,
+    under `STAMP_GAP=0.2`) although the producer slept 0.4 s between them. The owner acknowledged the run
+- Notes: CI runs the tooling self-tests one after another (`scripts/checks/self-tests.sh --run tooling`), so the gate's parallel
+  runner (#512) is not involved; #513 moved this self-test to third place, after the local review hook's self-test, whose
+  background jobs end within 1.5 s, 18 s before the failing case. Reproduced locally by starting the filter 0.3 s late: the old
+  case failed 3 of 3, the fixed one passed 3 of 3.
+
 ## tooling-gate-parallel-self-test-double-start
 
 - Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`, test `scripts/pre-push-check.sh

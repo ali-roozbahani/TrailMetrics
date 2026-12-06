@@ -1096,3 +1096,14 @@ Instead #512 removed the shared claim: the split is fixed before any worker star
 the slow self-tests ends last. That was measured with `--static` before and after (the PR gives the times). When a
 synchronisation primitive that should be safe fails in one environment and the cause is out of reach, a design with nothing to
 synchronise ends the question at a known price.
+
+## A pause timed at a filter that started late (2026-12-06)
+
+The self-test of `scripts/ios-ui-tests.sh` checks that its timestamp filter (`stamp_stream`, one `perl` process) names a
+silence in xcodebuild's output: the producer wrote 6 lines, slept 0.4 s, wrote the rest, and the filter, with a 0.2 s gap,
+had to print "output again after ... s without any". The filter measures the silence where it reads, and it starts together
+with the producer. In CI run 47691802985 it read the first 6 lines about 0.23 s after they were written, so the 0.4 s pause
+arrived as 0.171 s and no silence line was printed (`CI_FLAKES.md`, `tooling-ios-ui-tests-stamp-silence-late-filter`). Starting
+the filter 0.3 s late made the old case fail every time. The fix (#514) makes the producer wait until the filter's output holds
+line 6 before it pauses, and the check accepts a silence of any length. The general rule: a timed pause in a pipe is timed
+from what the consumer has shown it has read, not from what the producer has written.
