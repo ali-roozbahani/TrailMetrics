@@ -7,7 +7,8 @@ import dev.roozbahani.trailmetrics.domain.model.RoutePoint
  * Decodes a Google encoded polyline.
  *
  * @throws IllegalArgumentException if the input ends in the middle of a coordinate
- * (truncated, or its final character still has the continuation bit set).
+ * (truncated, or its final character still has the continuation bit set), or holds a
+ * character outside the encoded range `?`..`~`.
  */
 fun decodePolyline(encoded: String): List<RoutePoint> {
     val points = mutableListOf<RoutePoint>()
@@ -38,6 +39,10 @@ fun decodePolyline(encoded: String): List<RoutePoint> {
     return points
 }
 
+// '?' and '~': every character of an encoded polyline is a 5-bit chunk plus 63.
+private const val FIRST_ENCODED_CODE = 63
+private const val LAST_ENCODED_CODE = 126
+
 private class DecodedValue(val value: Int, val nextIndex: Int)
 
 private fun decodeValue(encoded: String, startIndex: Int): DecodedValue {
@@ -47,7 +52,12 @@ private fun decodeValue(encoded: String, startIndex: Int): DecodedValue {
     var byte: Int
     do {
         require(index < encoded.length) { "Malformed polyline: truncated at index $index" }
-        byte = encoded[index++].code - 63
+        val code = encoded[index].code
+        require(code in FIRST_ENCODED_CODE..LAST_ENCODED_CODE) {
+            "Malformed polyline: invalid character code $code at index $index"
+        }
+        index++
+        byte = code - FIRST_ENCODED_CODE
         result = result or ((byte and 0x1f) shl shift)
         shift += 5
     } while (byte >= 0x20)
