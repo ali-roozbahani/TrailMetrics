@@ -194,6 +194,9 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   after `lint`, `detekt` and the tests had built in the same job. The PR's own CI run of the same tree
   was green. "Same first error line, no cause line" does not show the class: it stays unproven that all
   three are one cause (see the board record for what to capture on the next one).
+  Capture: since the PR that added the steps `Record the build state before assembleDebug` and `Upload the build
+  diagnostics` (2026-12-06), `Build` runs with `--stacktrace --info`; the next occurrence leaves its cause in the job log
+  and in the artifact `android-build-diagnostics`.
 
 ## ios-route-pending-events-wait
 
