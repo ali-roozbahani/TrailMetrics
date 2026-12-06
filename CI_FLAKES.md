@@ -42,9 +42,10 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   starts). Owner decision of 2026-12-06: no diagnostic change at count 1 (the queue entry `gate-parallel-self-test-double-run` was
   dropped); if it happens again (count 2), the handling of that occurrence adds the diagnostic (which worker claimed each index,
   printed on failure) as an owner entry.
-  Count 2 (2026-12-06): per the owner decision above, the diagnostic is the owner queue entry
-  `gate-parallel-self-test-claim-diagnostic` (queue: gate-parallel-self-test-claim-diagnostic); its edit of `scripts/pre-push-check.sh`
-  was refused by the session's permission classifier, so the owner decides how it is made.
+  Count 2 (2026-12-06): per the owner decision above, the diagnostic is in place (the owner queue entry
+  `gate-parallel-self-test-claim-diagnostic`; the owner asked for its edit of `scripts/pre-push-check.sh`): the case's failure message
+  ends with `claims <record>`, one line per claimed index with its worker number and pid
+  (`TM_GATE_SELF_TEST_CLAIMS`), so the next occurrence shows which workers claimed the self-test that ran twice.
 
 ## ios-ui-route-map-press-lost
 
