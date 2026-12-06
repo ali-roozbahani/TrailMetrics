@@ -75,6 +75,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the flake no longer fails, or the job is changed so it cannot, shown on 5 consecutive runs of the Android job on `main` (`scripts/main-ci-status.sh --recent 10`).
 - Refs: `CI_FLAKES.md` (`robolectric-artifact-download-failed`); `.github/workflows/ci.yml` (`Cache Robolectric's Android framework jars`); `LEARNINGS.md` ("Robolectric downloaded its Android framework jar in every CI run", "A cache key that did not name the SDK levels kept them out of the cache").
 
+### flake-tooling-gate-parallel-self-test-double-start
+- Type: task
+- Area: scripts (`scripts/pre-push-check.sh`, `gate_run_self_tests` and its self-test)
+- Order: 46
+- Source: CI run 47662116154 (main, push, head 9ffc1f6e, the merge of #505), 2026-12-06; escalated at count 3 from the entry `tooling-gate-parallel-self-test-double-start` in `CI_FLAKES.md`
+- Problem: A flake at count 3 (`tm-pr-workflow`, "Flake log"). The case "parallel self-tests: all three ran once and the group prints its one summary line" of `scripts/pre-push-check.sh --self-test` failed three times in CI's tooling job with four starts for three fake self-tests (`pass-2` started and ended twice), the summary line still "3 passed": runs 47646580127 (PR #499) and 47655560431 (PR #503), each green on its one re-run, and 47662116154 (push to `main`, merge of #505). A worker claims an index with an atomic `mkdir "$state/claim-$i"`, so the double start is not explained, and it was never reproduced locally (800 runs under CPU load on bash 3.2 and 5.3). The claim diagnostic exists since #507, merged after the third run, so no occurrence has claims data yet: on a failure the case's message ends with `claims <record>`, one line per claimed index with its worker number and pid. The next occurrence's claims line is what to read: two claims of index 1 point at the claim; if every index shows one claim, the cause is outside the claim (for example the self-test script itself starting twice).
+- Done when: the cause is named from an occurrence's claims line and fixed, or the runner or the case is changed so it cannot happen, shown on 5 consecutive runs of the tooling job on `main` (`scripts/main-ci-status.sh --recent 10`). If it never recurs, the owner closes the record.
+- Refs: `CI_FLAKES.md` (`tooling-gate-parallel-self-test-double-start`); `scripts/pre-push-check.sh` (`gate_run_self_tests`, `TM_GATE_SELF_TEST_CLAIMS`, self-test section 2a `st_par`); #497 (S6, the parallel runner); #507 (the claim record).
+
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts

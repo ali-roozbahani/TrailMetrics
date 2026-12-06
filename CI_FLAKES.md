@@ -28,14 +28,19 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   --self-test`, case "parallel self-tests: all three ran once and the group prints its one summary line" (section 2a), first error
   line "FAIL: parallel self-tests, a passing group: rc 0, output ... 3 passed ..., events start pass-1 ... start pass-2 ... start
   pass-2 ..." (four starts for three self-tests, `pass-2` twice)
-- Count: 2
+- Count: 3
 - Status: open
+- escalated: flake-tooling-gate-parallel-self-test-double-start
 - Occurrences:
   - 2026-12-06, run 47646580127 (PR #499, head `24cbbbda`; skill text only, no script change), re-run: yes, fixed it (attempt 2
     green)
   - 2026-12-06, run 47655560431 (PR #503, head `d33bfceb`; a workflow, board and flake-log change, no script change), re-run: yes,
     fixed it (attempt 2 green). The same case failed the same way: events `start pass-1`, `start pass-2`, `start pass-2`, `end pass-1`,
     `end pass-2`, `end pass-2`, `start pass-3`, `end pass-3` (four starts, `pass-2` twice), the summary line "3 passed"
+  - 2026-12-06, run 47662116154 (push to `main`, merge of #505, head 9ffc1f6e), re-run: no (a run on `main` is never re-run). The
+    same case failed the same way (four starts, `pass-2` twice, "3 passed"); 1 of 60 self-tests, nothing else failed. The tree was
+    from before #507, so the log has no claim record. The next push run of `main` (#506, 093f9924) was green. The owner acknowledged
+    the run
 - Notes: the case was added by S6 of #497 with the parallel runner (`gate_run_self_tests`); it passed in the CI of #497 and #498
   and in every local run. The runner claims a self-test with an atomic `mkdir "$state/claim-$i"`, so a double start is not explained
   yet. Not reproduced locally (a harness of the runner under CPU load: macOS bash 3.2, 300 runs; bash 5.3, 500 runs; always 3
@@ -46,6 +51,7 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `gate-parallel-self-test-claim-diagnostic`; the owner asked for its edit of `scripts/pre-push-check.sh`): the case's failure message
   ends with `claims <record>`, one line per claimed index with its worker number and pid
   (`TM_GATE_SELF_TEST_CLAIMS`), so the next occurrence shows which workers claimed the self-test that ran twice.
+  Count 3 (2026-12-06): escalated to the board record `flake-tooling-gate-parallel-self-test-double-start`.
 
 ## ios-ui-route-map-press-lost
 
