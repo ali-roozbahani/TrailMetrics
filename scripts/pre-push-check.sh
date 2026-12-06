@@ -257,9 +257,12 @@ run_limited() {
 # related explains: a local flake, counted and logged like a CI flake (tm-pr-workflow, "Flake log"). The record never
 # changes the step's result. The runner gets the step's log as TM_UI_STEP_LOG: scripts/ios-ui-tests.sh keeps the
 # simulator's log of a run that did not pass next to it (`<step log without .log>-simulator.log`),
-# scripts/android-ui-tests.sh the device log (`<step log without .log>-logcat.log`).
+# scripts/android-ui-tests.sh the device log (`<step log without .log>-logcat.log`). An iOS run of an epic subtask's
+# selection (IOS_UI_CLASSES, gate_ui_select) is recorded with --selected, so ui-flake.sh never takes its pass as the
+# pass of a flake.
 ui_tests_step() {
     local label="$1" platform="$2" limit="$3" started=$SECONDS status log result
+    local -a selected=()
     shift 3
     log="$(mktemp)"
     TM_UI_STEP_LOG="$GATE_STEP_LOG" run_limited "$limit" "$@" 2>&1 | tee "$log"
@@ -270,10 +273,17 @@ ui_tests_step() {
     echo "$label: $((SECONDS - started)) s (limit ${limit} s)"
     result=fail
     [ $status -eq 0 ] && result=pass
-    scripts/ui-flake.sh --record --platform "$platform" --result "$result" --log "$log" --context gate || true
+    if [ "$platform" = ios ] && [ -n "${IOS_UI_CLASSES:-}" ]; then selected=(--selected); fi
+    gate_ui_flake_record --platform "$platform" --result "$result" --log "$log" --context gate ${selected[@]+"${selected[@]}"} || true
     rm -f "$log"
     return $status
 }
+# gate_ui_flake_record <args>: records a UI-test run with scripts/ui-flake.sh. Its own function so the self-test can
+# see the arguments.
+gate_ui_flake_record() {
+    scripts/ui-flake.sh --record "$@"
+}
+
 # Limits for the whole UI step of each platform: config/ui-test-limits.properties is their one source of truth
 # (scripts/main-ui-run.sh reads the same file), with the measurements they come from.
 ui_test_limit() {
@@ -1359,6 +1369,29 @@ gate_self_test() {
         && [ ! -e "$st_repo/.git/.gate-passed-heads" ] && ! grep -qF 'All required checks' "$ST_ROOT/ui-select-fail.out"; then
         st_ok "a failed selected iOS UI step stops the gate and records no pass"
     else st_bad "a failed selected iOS UI step: rc $(cat "$ST_ROOT/ui-select-fail.rc")"; fi
+
+    # 2e. The record of a UI-test run: an iOS run with a selection is recorded with --selected, a full run without it,
+    # and an Android run never with it (scripts/ui-flake.sh: a selected pass is never the pass of a flake).
+    local rec_out
+    rec_out="$(
+        run_limited() { return 0; }
+        gate_ui_flake_record() { echo "record: $*"; }
+        GATE_STEP_LOG="$ST_ROOT/rec-step.log"
+        IOS_UI_CLASSES="TrailMetricsUITests/LaunchUITests TrailMetricsUITests/AccessibilityAuditUITests"
+        echo "sel-ios $(ui_tests_step "iOS UI tests" ios 1 true | grep '^record:')"
+        echo "sel-android $(ui_tests_step "Android UI tests" android 1 true | grep '^record:')"
+        IOS_UI_CLASSES=""
+        echo "full-ios $(ui_tests_step "iOS UI tests" ios 1 true | grep '^record:')"
+    )"
+    if printf '%s\n' "$rec_out" | grep -qx 'sel-ios record: --platform ios --result pass --log .* --context gate --selected'; then
+        st_ok "an iOS run with a selection is recorded with --selected"
+    else st_bad "an iOS run with a selection: $(printf '%s' "$rec_out" | grep '^sel-ios')"; fi
+    if printf '%s\n' "$rec_out" | grep -qx 'sel-android record: --platform android --result pass --log .* --context gate'; then
+        st_ok "an Android run is never recorded with --selected"
+    else st_bad "an Android run during a selection: $(printf '%s' "$rec_out" | grep '^sel-android')"; fi
+    if printf '%s\n' "$rec_out" | grep -qx 'full-ios record: --platform ios --result pass --log .* --context gate'; then
+        st_ok "a full iOS run is recorded without --selected"
+    else st_bad "a full iOS run: $(printf '%s' "$rec_out" | grep '^full-ios')"; fi
 
     # 3. The arguments: --static takes no other argument, and nothing else is accepted.
     local args rc

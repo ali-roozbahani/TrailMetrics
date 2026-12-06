@@ -14,8 +14,9 @@ format). It is not protected, and a PR that touches only that file is not a boar
   `scripts/main-ui-run.sh` (commit, platform, result, the failure's signature) and detects the flake by itself:
   a pass whose previous run on the same platform failed, on the same commit or on a later one whose changes
   since then are not in that platform's UI scope (`classify-changes.sh --ui-scope`). A pass after a change in
-  that scope is a fix, not a flake. A detected flake is printed by that run, listed in the gate's report-only
-  step "local UI flakes not yet logged" and counted by `scripts/main-ui-run.sh --status` until it is logged.
+  that scope is a fix, not a flake. A pass of an epic subtask's iOS UI selection (`--selected`) is recorded but
+  not counted as the pass of a flake, and a full pass looks past it. A detected flake is printed by that run,
+  listed in the gate's report-only step "local UI flakes not yet logged" and counted by `scripts/main-ui-run.sh --status` until it is logged.
   Logging it is the CI flake rule with these differences: the **job** is `local gate: <Android|iOS> UI tests`
   or `local main run: <Android|iOS> UI tests` (the run where it failed), the step and test and first error line
   are the signature the script printed, "re-run: no" (the next run that passed was not a re-run), the run id
