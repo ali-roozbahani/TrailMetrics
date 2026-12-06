@@ -52,23 +52,20 @@ import kotlin.test.assertTrue
 
 /**
  * The real [TrackingService], built by Robolectric, on a real [TrackingSessionManager] made of fakes, bound in a Koin
- * started for each test: its channel, its foreground notification and the updates of it, its Stop action, the restart
- * with no intent (each [RestartEffects] the service implements) and its teardown.
+ * started for each test (stopped after it).
  */
 @OptIn(ExperimentalCoroutinesApi::class) // the test dispatchers have no stable replacement
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class TrackingServiceAndroidHostTest {
+open class TrackingServiceHostFixture {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private val notificationManager: NotificationManager = context.getSystemService(NotificationManager::class.java)
-    private val scheduler = TestCoroutineScheduler()
-    private val managerScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
-    private val store = FakeTrackingSessionStore()
-    private val fakeLogger = FakeLogger()
-    private val metricTexts = FakeNotificationMetricTexts(distanceText = "850 m", elapsedTimeText = "01:00")
+    protected val context: Context = ApplicationProvider.getApplicationContext()
+    protected val notificationManager: NotificationManager = context.getSystemService(NotificationManager::class.java)
+    protected val scheduler = TestCoroutineScheduler()
+    protected val managerScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
+    protected val store = FakeTrackingSessionStore()
+    protected val fakeLogger = FakeLogger()
+    protected val metricTexts = FakeNotificationMetricTexts(distanceText = "850 m", elapsedTimeText = "01:00")
 
-    private val manager = TrackingSessionManager(
+    protected val manager = TrackingSessionManager(
         locationRepository = FakeLocationRepository(),
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
         trackingServiceLauncher = FakeTrackingServiceLauncher(),
@@ -80,7 +77,7 @@ class TrackingServiceAndroidHostTest {
     )
 
     // The services a test built: destroyed before Koin stops, so no collector outlives the graph.
-    private val services = mutableListOf<ServiceController<TrackingService>>()
+    protected val services = mutableListOf<ServiceController<TrackingService>>()
 
     @Before
     fun setUp() {
@@ -94,7 +91,7 @@ class TrackingServiceAndroidHostTest {
         managerScope.cancel()
     }
 
-    private fun startGraph(extra: Module = module {}) {
+    protected fun startGraph(extra: Module = module {}) {
         startKoin {
             modules(
                 module {
@@ -108,7 +105,7 @@ class TrackingServiceAndroidHostTest {
     }
 
     // The launcher Activity of the app module, which the notifications' intents target.
-    private fun registerLauncherActivity() {
+    protected fun registerLauncherActivity() {
         val launcherActivity = ComponentName(context.packageName, "${context.packageName}.MainActivity")
         shadowOf(context.packageManager).run {
             addOrUpdateActivity(
@@ -124,30 +121,43 @@ class TrackingServiceAndroidHostTest {
         }
     }
 
-    private fun createdService(): ServiceController<TrackingService> =
+    protected fun createdService(): ServiceController<TrackingService> =
         Robolectric.buildService(TrackingService::class.java).create().also { services += it }
 
     /** Starts the service as the launcher does (with an intent) or as the system restarts it (with none). */
-    private fun ServiceController<TrackingService>.startCommand(intent: Intent?): Int {
+    protected fun ServiceController<TrackingService>.startCommand(intent: Intent?): Int {
         val result = get().onStartCommand(intent, 0, 1)
         shadowOf(Looper.getMainLooper()).idle()
         return result
     }
 
-    private fun posted(id: Int): Notification? = shadowOf(notificationManager).getNotification(id)
+    protected fun posted(id: Int): Notification? = shadowOf(notificationManager).getNotification(id)
 
-    private fun Notification.text(): String? = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+    protected fun Notification.text(): String? = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
 
-    private fun postPlaceholder(id: Int) {
+    protected fun postPlaceholder(id: Int) {
         notificationManager.notify(id, Notification.Builder(context, "placeholder").build())
     }
 
-    private fun metrics(distanceMeters: Double) = TrackingMetrics(
+    protected fun metrics(distanceMeters: Double) = TrackingMetrics(
         elapsedMillis = 60_000L,
         lastUpdateElapsedRealtimeMillis = 60_000L,
         distanceMeters = distanceMeters,
         path = listOf(Coordinates(47.0, 8.0))
     )
+
+    protected companion object {
+        // TrackingService's private NOTIFICATION_ID and CHANNEL_ID.
+        const val NOTIFICATION_ID = 1
+        const val CHANNEL_ID = "tracking_channel"
+    }
+}
+
+/** The service's channel, its foreground notification and the updates of it, its Stop action and its teardown. */
+@OptIn(ExperimentalCoroutinesApi::class) // the test dispatchers have no stable replacement
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TrackingServiceAndroidHostTest : TrackingServiceHostFixture() {
 
     @Test
     fun `creating the service creates the tracking channel`() {
@@ -220,6 +230,50 @@ class TrackingServiceAndroidHostTest {
     }
 
     @Test
+    fun `the service starts the bound session-ended notifier on the manager`() = runTest(scheduler) {
+        val notifierScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
+        val notifier = SessionEndedNotifier(context, fakeLogger, metricTexts, notifierScope)
+        startGraph(module { single { notifier } })
+        manager.start(Coordinates(47.0, 8.0), ActivityType.Running)
+        createdService().startCommand(Intent())
+
+        // The notifier removes its notification when the session leaves Finished: only a started one sees that.
+        manager.stop()
+        manager.clearSession()
+
+        assertEquals(SessionEndedRemovalOutcome.Removed, notifier.lastRemovalOutcome)
+        notifierScope.cancel()
+    }
+
+    @Test
+    fun `destroying the service removes the tracking notification and keeps the restart notice`() {
+        startGraph()
+        val controller = createdService()
+        controller.startCommand(Intent())
+        postPlaceholder(NOTIFICATION_ID)
+        postPlaceholder(TrackingService.RESTORED_NOTIFICATION_ID)
+
+        controller.destroy()
+        services -= controller
+
+        assertNull(posted(NOTIFICATION_ID))
+        assertNotNull(posted(TrackingService.RESTORED_NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `binding is not supported`() {
+        startGraph()
+
+        assertNull(createdService().get().onBind(Intent()))
+    }
+}
+
+/** A restart with no intent: each [RestartEffects] the service implements. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TrackingServiceRestartAndroidHostTest : TrackingServiceHostFixture() {
+
+    @Test
     fun `a restart with nothing stored stops the service and leaves no notification`() {
         startGraph()
         val controller = createdService()
@@ -277,49 +331,5 @@ class TrackingServiceAndroidHostTest {
         assertFalse(shadow.isForegroundStopped)
         assertEquals("Tracking · 850 m", posted(NOTIFICATION_ID)?.text())
         assertNull(posted(TrackingService.RESTORED_NOTIFICATION_ID))
-    }
-
-    @Test
-    fun `the service starts the bound session-ended notifier on the manager`() = runTest(scheduler) {
-        val notifierScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(scheduler))
-        val notifier = SessionEndedNotifier(context, fakeLogger, metricTexts, notifierScope)
-        startGraph(module { single { notifier } })
-        manager.start(Coordinates(47.0, 8.0), ActivityType.Running)
-        createdService().startCommand(Intent())
-
-        // The notifier removes its notification when the session leaves Finished: only a started one sees that.
-        manager.stop()
-        manager.clearSession()
-
-        assertEquals(SessionEndedRemovalOutcome.Removed, notifier.lastRemovalOutcome)
-        notifierScope.cancel()
-    }
-
-    @Test
-    fun `destroying the service removes the tracking notification and keeps the restart notice`() {
-        startGraph()
-        val controller = createdService()
-        controller.startCommand(Intent())
-        postPlaceholder(NOTIFICATION_ID)
-        postPlaceholder(TrackingService.RESTORED_NOTIFICATION_ID)
-
-        controller.destroy()
-        services -= controller
-
-        assertNull(posted(NOTIFICATION_ID))
-        assertNotNull(posted(TrackingService.RESTORED_NOTIFICATION_ID))
-    }
-
-    @Test
-    fun `binding is not supported`() {
-        startGraph()
-
-        assertNull(createdService().get().onBind(Intent()))
-    }
-
-    private companion object {
-        // TrackingService's private NOTIFICATION_ID and CHANNEL_ID.
-        const val NOTIFICATION_ID = 1
-        const val CHANNEL_ID = "tracking_channel"
     }
 }

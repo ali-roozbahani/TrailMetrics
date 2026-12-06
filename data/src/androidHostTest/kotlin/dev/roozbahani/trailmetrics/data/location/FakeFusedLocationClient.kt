@@ -7,6 +7,7 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.tasks.TaskCompletionSource
 import java.lang.reflect.Proxy
 
@@ -48,7 +49,7 @@ class FakeFusedLocationClient {
         }
     } as FusedLocationProviderClient
 
-    private fun completedTask(): Task<Void?> = TaskCompletionSource<Void?>().apply { setResult(null) }.task
+    private fun completedTask(): Task<Any?> = Tasks.forResult(null)
 }
 
 /**
