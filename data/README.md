@@ -84,6 +84,7 @@ no response after those retries (a timeout or a connection failure), and
 `RouteError.DirectionsApiError` for every other directions failure: HTTP,
 response parsing or non-`OK` status (via `safeApiCall`), no routes, and a
 malformed overview polyline
-(`decodePolyline` throws `IllegalArgumentException` for truncated input,
+(`decodePolyline` throws `IllegalArgumentException` for truncated input and
+for a character outside the encoded range `?`..`~`,
 which the repository maps). An empty polyline is not an error: it yields a
 route with no points.

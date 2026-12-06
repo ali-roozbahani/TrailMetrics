@@ -60,6 +60,15 @@ class DirectionsRepositoryImplTest {
     }
 
     @Test
+    fun `polyline with a character outside the encoded range returns DirectionsApiError`() = runTest {
+        val repository = repositoryRespondingWith(polyline = PolylineFixtures.BELOW_RANGE)
+
+        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+
+        assertIs<IllegalArgumentException>(cause)
+    }
+
+    @Test
     fun `empty polyline currently returns a successful route with no points`() = runTest {
         val repository = repositoryRespondingWith(polyline = "", legDistances = listOf(500))
 
