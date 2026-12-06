@@ -164,11 +164,13 @@ from memory.
     a file under `.claude/skills/` or in a `CLAUDE.md`, as `<file>:<line on the base side>:
     <text>`; a line is left out when every sentence of it that holds a rule word reappears
     unchanged in the added lines of one hunk of the same file, and the listed text is the
-    whole line. A line whose text starts with `(front matter changed)` is item 3's, not this
-    item's: it is judged there and is not a `rule-weakened` line. Any other content than exactly
-    one of the two `none` lines (an empty file too) is
-    `ESCALATE_TO_HUMAN` with one finding `rule-weakened` that quotes each listed line, unless
-    `TASK` explicitly names that exact change for every listed line. Judge each listed line
+    whole line. A front-matter line is a listed line whose text (after `<file>:-: `) starts with
+    `(front matter changed)`: it is judged under item 3 only, never under this item, and a
+    `rule-changes` that holds only front-matter lines gives no `rule-weakened` finding. Everything
+    else in it is covered here: each listed line that is not a front-matter line, and any content
+    that is neither one of the two `none` lines nor a front-matter line (an empty file too). Any of
+    that is `ESCALATE_TO_HUMAN` with one finding `rule-weakened` that quotes each such line, unless
+    `TASK` explicitly names that exact change for every such line. Judge each such line
     against the diff and say in the finding whether it really weakens a rule (removed,
     softened, a limit loosened) or not (moved, reworded with the same force, a count
     corrected); the verdict escalates either way. The list is the input as given: a line the
