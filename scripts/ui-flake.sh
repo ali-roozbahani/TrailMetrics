@@ -24,9 +24,12 @@
 # usage is wrong (2).
 # A selected run (`--selected`: the gate ran only the iOS UI classes an epic subtask's changed feature maps to,
 # scripts/classify-changes.sh --ui-select) is recorded with `selected` in a 7th column (a line without it is a full
-# run). A selected pass is never the pass of a flake: the test that failed before may not have run. For a full pass,
-# the run before it is the last one on that platform that is not a selected pass, so a selected pass in between
-# hides nothing; a selected failure followed by a pass of the same class is compared like any failure.
+# run). A selected pass is never the pass of a flake: the test that failed before may not have run. So:
+#   - a selected failure followed by a full pass is compared like any failure (a flake if nothing in that platform's
+#     UI scope changed in between);
+#   - a selected failure followed by a selected pass is not compared (a selected pass is never the pass of a flake);
+#   - a full failure followed by a selected pass is not compared either, and a later full pass looks past the selected
+#     pass: the run before a full pass is the last one on that platform that is not a selected pass.
 #
 # Where it lives: ${TM_UI_FLAKE_DIR:-~/agent-workspace/ui-flakes}/history.tsv, pending.tsv and logged.tsv (a folder
 # of the agent workspace, which the cleaner does not delete). The gate prints the pending flakes in a report-only
@@ -222,6 +225,7 @@ self_test() {
     awk -F '\t' 'END {exit !($7 == "full")}' "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
     t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
     grep -q "	fail	gate	.*	selected$" "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
+    t "a selected failure, then a selected pass on the same commit: not compared, no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
     if [ "$fails" -eq 0 ]; then echo "ui-flake self-test: all cases passed"; return 0; fi
     echo "ui-flake self-test: $fails case(s) failed" >&2
