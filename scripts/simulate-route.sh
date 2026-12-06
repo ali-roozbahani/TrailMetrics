@@ -148,6 +148,8 @@ self_test() {
     export ST_CALLS="$scratch/calls" ST_SLEEPS="$scratch/sleeps" ST_STOP_AFTER=22
     ST_BIN="$scratch/bin"
     st_fakes "$ST_BIN"
+    # Every line ends in CRLF here: git can drop a committed CR (core.autocrlf), and the parser's CR handling is under test.
+    awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' "$fixtures/triangle.csv" >"$scratch/triangle-crlf.csv"
     for candidate in /bin/bash "$(command -v bash)"; do
         [[ -n "$candidate" && -x "$candidate" && " $shells " != *" $candidate "* ]] && shells="${shells:+$shells }$candidate"
     done
@@ -155,7 +157,7 @@ self_test() {
     for shell in $shells; do
         # shellcheck disable=SC2016 # expanded by the shell under test
         echo "--- $shell (bash $("$shell" -c 'echo "$BASH_VERSION"'))"
-        st_run "$shell" --route "$fixtures/triangle.csv" --device SELFTEST-DEVICE --speed 36 --interval 2
+        st_run "$shell" --route "$scratch/triangle-crlf.csv" --device SELFTEST-DEVICE --speed 36 --interval 2
         problem="$(st_expect 0 'Lap 2')"
         st_case "the walk runs until the fake stops it, and exits 0" "$problem"
         problem=""
