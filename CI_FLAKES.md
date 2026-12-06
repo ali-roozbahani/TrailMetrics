@@ -58,7 +58,7 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `gate-parallel-self-test-claim-diagnostic`; the owner asked for its edit of `scripts/pre-push-check.sh`): the case's failure message
   ends with `claims <record>`, one line per claimed index with its worker number and pid
   (`TM_GATE_SELF_TEST_CLAIMS`), so the next occurrence shows which workers claimed the self-test that ran twice.
-  Count 3 (2026-12-06): escalated to the board record `flake-tooling-gate-parallel-self-test-double-start`.
+  Count 3 (2026-12-06): escalated to a board record (Order 46), deleted by #512 at count 4.
   Count 4 (2026-12-06): the claim record shows two workers claiming the same index although `mkdir` is atomic. Owner decision:
   do not look for the cause; remove the shared claim. #512 fixes the split before the workers start (worker w runs positions
   w, w+jobs, ...); the board record is deleted and the entry is `fixed (unverified)` until 5 consecutive tooling-job runs on
