@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: (no selection: iosApp/TrailMetricsUITests/LaunchUITests.swift does not declare class LaunchUITests)
+absent: class: 

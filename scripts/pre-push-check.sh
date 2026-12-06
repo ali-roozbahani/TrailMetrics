@@ -8,8 +8,8 @@
 #                                           NOT a gate pass: it records nothing, so no push hook, gate-result.sh or
 #                                           merge-subtask.sh accepts it. The implementer may run it in its worktree.
 #   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only),
-#                                           the stop at the first failure, --static, the epic-subtask detection and
-#                                           the narrowed pass (no real step runs; exit 0 = all ok)
+#                                           the stop at the first failure, --static, the epic-subtask detection, the
+#                                           iOS UI selection and the narrowed pass (no real step runs; exit 0 = all ok)
 #
 # Exit codes: 0 = all required checks passed. Non-zero = do not push (2: usage).
 #
@@ -45,6 +45,13 @@
 # not from the merge-base with origin/main; every other base-compared check keeps the merge-base. Such a narrowed
 # pass is recorded in `.gate-passed-heads` (scripts/epic/merge-subtask.sh) but writes no push marker, and removes a
 # marker an earlier run left: no push can rest on it.
+# iOS UI selection (owner decision D7 of the same plan): on an epic subtask found the same way, when the iOS UI suite
+# runs anyway, scripts/classify-changes.sh --ui-select maps the changed paths since that tip to iOS UI-test classes, and
+# the iOS UI step runs only those (scripts/ios-ui-tests.sh --tests <class>, once per class, one run). The gate prints
+# the selection and the paths behind it. Any other path, a mixed diff, an error, no integration branch or an answer
+# gate_read_ui_select does not accept is the full suite; an ordinary branch and the integration branch always run the
+# full suite, and the Android UI suite is never narrowed. A pass with a selection is a narrowed pass as above: recorded,
+# no push marker.
 # CI's order is its own (ci.yml); this order is local only. The self-test pins the order: a change of it changes
 # the self-test's expected list in the same diff.
 set -uo pipefail
@@ -563,9 +570,18 @@ gate_ui_tests() {
     # on and filters the log through scripts/filter-xcode-log.sh; a run that did not pass keeps the simulator's log
     # next to the step's log). Only when the branch's UI scope includes iOS.
     # Last: `--variant uitest` leaves the test-only framework at the debug path, and a normal build after it
-    # rebuilds the production one.
+    # rebuilds the production one. On an epic subtask with an iOS UI selection (gate_ui_select), only the selected
+    # classes run, in the same one run of the script.
     if [ "$RUN_IOS_STEPS" = true ] && [ "$RUN_IOS_UI" = true ]; then
-        run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh
+        if [ -n "${IOS_UI_CLASSES:-}" ]; then
+            local class
+            local -a selected=()
+            for class in $IOS_UI_CLASSES; do selected+=(--tests "$class"); done
+            echo "==> iOS UI tests: the selection of epic subtask $GATE_SUBTASK_LABEL ($((${#selected[@]} / 2)) classes, scripts/classify-changes.sh --ui-select)"
+            run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh "${selected[@]}"
+        else
+            run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh
+        fi
     else
         echo "==> iOS UI tests"
         echo "    skipped: the UI scope of this branch is $UI_SCOPE (decision $DECISION)"
@@ -632,10 +648,10 @@ gate_finish_full() {
     # .git/worktrees/<name>/ in a linked worktree (where .git is a file, not a directory).
     # block-git-push.sh resolves the marker the same way.
     if [ "$GATE_NARROWED" = true ]; then
-        # A narrowed pass of an epic subtask (test-only, classified from the integration tip): recorded below for
-        # scripts/epic/merge-subtask.sh, but no push marker, and a marker an earlier run left is removed, so no push
-        # rests on this run. Fail closed: a marker that cannot be removed fails the run.
-        echo "All required checks of the test-only class passed for epic subtask $GATE_SUBTASK_LABEL."
+        # A narrowed pass of an epic subtask (test-only, or the iOS UI selection, classified from the integration tip):
+        # recorded below for scripts/epic/merge-subtask.sh, but no push marker, and a marker an earlier run left is
+        # removed, so no push rests on this run. Fail closed: a marker that cannot be removed fails the run.
+        echo "All required checks of the ${GATE_NARROWED_KIND:-test-only class} passed for epic subtask $GATE_SUBTASK_LABEL."
         echo "Narrowed subtask pass: recorded for scripts/epic/merge-subtask.sh; no push marker written. A push needs a full gate."
         marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
             && rm -f "$marker" \
@@ -771,6 +787,72 @@ gate_read_test_scope() {
     TEST_IOS_PACKAGES="$ios"
 }
 
+# gate_read_ui_select <output of classify-changes.sh --ui-select>: returns 0 and sets IOS_UI_CLASSES (space-separated
+# `TrailMetricsUITests/<Class>`) when the first line is exactly `select`, every `class:` line names one plain class of
+# the UI-test target, AccessibilityAuditUITests and LaunchUITests are among them and LaunchPerformanceTests is not.
+# Anything else returns 1, and the full iOS UI suite runs (fail safe).
+gate_read_ui_select() {
+    local out="$1" line classes="" always=0
+    IOS_UI_CLASSES=""
+    [ "${out%%$'\n'*}" = select ] || return 1
+    while IFS= read -r line; do
+        case "$line" in
+            'class: '*)
+                line="${line#class: }"
+                [[ "$line" =~ ^TrailMetricsUITests/[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+                case "$line" in
+                    TrailMetricsUITests/LaunchPerformanceTests) return 1 ;;
+                    TrailMetricsUITests/AccessibilityAuditUITests | TrailMetricsUITests/LaunchUITests) always=$((always + 1)) ;;
+                esac
+                case " $classes " in
+                    *" $line "*) ;;
+                    *) classes="$classes${classes:+ }$line" ;;
+                esac
+                ;;
+        esac
+    done <<< "$out"
+    [ "$always" -ge 2 ] && [ -n "$classes" ] || return 1
+    case " $classes " in
+        *" TrailMetricsUITests/AccessibilityAuditUITests "*) ;;
+        *) return 1 ;;
+    esac
+    case " $classes " in
+        *" TrailMetricsUITests/LaunchUITests "*) ;;
+        *) return 1 ;;
+    esac
+    IOS_UI_CLASSES="$classes"
+}
+
+# gate_classify_ui_select <base>: the classifier's --ui-select answer for the diff from <base> to HEAD. Its own function
+# so the self-test can give a fixed answer.
+gate_classify_ui_select() {
+    scripts/classify-changes.sh --ui-select --base "$1" 2>&1
+}
+
+# gate_ui_select: the iOS UI selection of an epic subtask (D7). Only when the iOS UI suite runs (RUN_IOS_UI) and the
+# branch is an epic subtask (GATE_SUBTASK_LABEL, set by gate_test_scope_base from gate_epic_subtask_tip, so the diff is
+# taken from the integration tip, TEST_SCOPE_BASE). A well-formed `select` answer sets IOS_UI_CLASSES and makes the pass
+# narrowed (GATE_NARROWED, no push marker); anything else leaves the full suite. UI_SELECT_OUT keeps the answer and
+# UI_SELECT_NOTE says what was decided and why, for the report.
+gate_ui_select() {
+    IOS_UI_CLASSES=""
+    UI_SELECT_OUT=""
+    UI_SELECT_NOTE=""
+    [ "$RUN_IOS_UI" = true ] || return 0
+    if [ -z "${GATE_SUBTASK_LABEL:-}" ]; then
+        UI_SELECT_NOTE="not an epic subtask: the full iOS UI suite runs"
+        return 0
+    fi
+    if UI_SELECT_OUT="$(gate_classify_ui_select "$TEST_SCOPE_BASE")" && gate_read_ui_select "$UI_SELECT_OUT"; then
+        GATE_NARROWED=true
+        GATE_NARROWED_KIND="iOS UI selection"
+        UI_SELECT_NOTE="epic subtask $GATE_SUBTASK_LABEL: the iOS UI step runs the selected classes only; a narrowed pass, no push marker"
+    else
+        IOS_UI_CLASSES=""
+        UI_SELECT_NOTE="epic subtask $GATE_SUBTASK_LABEL: no selection, the full iOS UI suite runs"
+    fi
+}
+
 # The self-test, run before anything else (no heavy-run lock, no real step).
 gate_self_test() {
     local ST_ROOT ST_FAIL=0 st_repo st_sha
@@ -814,7 +896,8 @@ gate_self_test() {
         || { st_bad "no scratch repository"; echo "pre-push-check self-test: $ST_FAIL failed"; return 1; }
     st_sha="$(git -C "$st_repo" rev-parse HEAD)"
     # st_run <mode> <decision> <ios steps> <android ui> <ios ui> <failing step or -> <name> [<test-only Gradle tasks>
-    # [<test-only iOS packages> [<narrowed: true|false>]]]: output in $ST_ROOT/<name>.out, steps in $ST_ROOT/<name>.steps,
+    # [<test-only iOS packages> [<narrowed: true|false> [<iOS UI classes> [<narrowed kind>]]]]]: output in
+    # $ST_ROOT/<name>.out, steps in $ST_ROOT/<name>.steps,
     # each step's command as `<step>: <command>` in $ST_ROOT/<name>.args, exit code in $ST_ROOT/<name>.rc. A narrowed run
     # starts with a push marker of an earlier run in place, to show that it is removed.
     st_run() {
@@ -826,6 +909,7 @@ gate_self_test() {
         (
             GATE_MODE="$1"; DECISION="$2"; RUN_IOS_STEPS="$3"; RUN_ANDROID_UI="$4"; RUN_IOS_UI="$5"; ST_FAIL_STEP="$6"
             TEST_GRADLE_TASKS="${8:-}"; TEST_IOS_PACKAGES="${9:-}"; GATE_NARROWED="${10:-false}"
+            IOS_UI_CLASSES="${11:-}"; GATE_NARROWED_KIND="${12:-test-only class}"
             GATE_SUBTASK_LABEL="chore/demo-s1 of feature/epic/demo (tip 0123456789ab)"
             ST_STEPS="$ST_ROOT/$name.steps"; ST_ARGS="$ST_ROOT/$name.args"
             REPO_ROOT="$st_repo"; GATE_HEAD="$st_sha"; BASE_REF="$st_sha"; UI_SCOPE=both
@@ -1065,6 +1149,78 @@ gate_self_test() {
         st_bad "no scratch repository for the epic-subtask detection"
     fi
 
+    # 2d. The iOS UI selection of an epic subtask (D7, O1's detection): gate_ui_select with a fixed classifier answer,
+    # then the sequence with what it decided. A subtask with a selection runs only the selected classes and its pass is
+    # narrowed (recorded, no push marker); an ordinary branch with the same diff runs the full suite and writes the
+    # marker; any answer that is not a well-formed selection is the full suite; the Android suite is never narrowed.
+    local us_answer us_classes us_got us_in
+    us_answer="select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/RouteGenerateTwiceUITests"$'\n'"iosApp/Packages/Route/Sources/Route/A.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)"
+    us_classes="TrailMetricsUITests/AccessibilityAuditUITests TrailMetricsUITests/LaunchUITests TrailMetricsUITests/RouteGenerateTwiceUITests"
+    # st_select <subtask label or ""> <run iOS UI: true|false> <classifier answer> [<classifier exit>]: prints
+    # `<IOS_UI_CLASSES>|<GATE_NARROWED>|<GATE_NARROWED_KIND>|<base the classifier got, or nothing>`.
+    st_select() {
+        rm -f "$ST_ROOT/select.base"
+        (
+            GATE_SUBTASK_LABEL="$1"; RUN_IOS_UI="$2"; ST_ANSWER="$3"; ST_ANSWER_RC="${4:-0}"
+            TEST_SCOPE_BASE=0123456789abcdef; GATE_NARROWED=false; GATE_NARROWED_KIND="test-only class"
+            gate_classify_ui_select() { echo "$1" > "$ST_ROOT/select.base"; printf '%s\n' "$ST_ANSWER"; return "$ST_ANSWER_RC"; }
+            gate_ui_select
+            echo "$IOS_UI_CLASSES|$GATE_NARROWED|$GATE_NARROWED_KIND|$(cat "$ST_ROOT/select.base" 2>/dev/null)"
+        )
+    }
+    us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" true "$us_answer")"
+    if [ "$us_got" = "$us_classes|true|iOS UI selection|0123456789abcdef" ]; then
+        st_ok "an epic subtask whose iOS UI suite runs gets the selection, taken from the integration tip, and a narrowed pass"
+    else st_bad "an epic subtask with a selection: $us_got"; fi
+    us_got="$(st_select "" true "$us_answer")"
+    if [ "$us_got" = "|false|test-only class|" ]; then st_ok "an ordinary branch with the same diff: the full iOS UI suite, the classifier is not asked"
+    else st_bad "an ordinary branch with the same diff: $us_got"; fi
+    us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" false "$us_answer")"
+    if [ "$us_got" = "|false|test-only class|" ]; then st_ok "no iOS UI suite: no selection is made"
+    else st_bad "no iOS UI suite: $us_got"; fi
+    for us_in in "full"$'\n'"iosApp/TrailMetrics/A.swift  (no map entry: the full suite)" "select" \
+        "select"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/RouteGenerateTwiceUITests" \
+        "select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/A;rm -rf x" \
+        "select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/LaunchPerformanceTests" \
+        "select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: OtherTarget/RouteGenerateTwiceUITests" \
+        "Select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests" ""; do
+        us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" true "$us_in")"
+        case "$us_got" in
+            "|false|test-only class|0123456789abcdef") st_ok "not a selection, the full suite: '$(printf '%s' "$us_in" | tr '\n' '/')'" ;;
+            *) st_bad "a full or malformed --ui-select answer gave: $us_got for '$(printf '%s' "$us_in" | tr '\n' '/')'" ;;
+        esac
+    done
+    us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" true "$us_answer" 1)"
+    if [ "$us_got" = "|false|test-only class|0123456789abcdef" ]; then st_ok "a classifier error is the full suite, whatever it printed"
+    else st_bad "a classifier error: $us_got"; fi
+
+    # The sequence with a selection: the same steps, the iOS UI step names each class once, the Android one is unchanged,
+    # and the pass is narrowed: GATE_EXIT 0, recorded in .gate-passed-heads, no push marker (an earlier one removed).
+    st_run full full true true true - ui-select "" "" true "$us_classes" "iOS UI selection"
+    if [ "$(st_steps ui-select)" = "$full" ]; then st_ok "a subtask with a selection runs the full gate's steps in the decided order"
+    else st_bad "a subtask with a selection ran: $(st_steps ui-select)"; fi
+    if grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh --tests TrailMetricsUITests/AccessibilityAuditUITests --tests TrailMetricsUITests/LaunchUITests --tests TrailMetricsUITests/RouteGenerateTwiceUITests" "$ST_ROOT/ui-select.args" \
+        && grep -qxF "Android UI tests: ui_tests_step Android UI tests android 1 scripts/android-ui-tests.sh" "$ST_ROOT/ui-select.args"; then
+        st_ok "the iOS UI step runs only the selected classes in one run; the Android UI step is not narrowed"
+    else st_bad "the UI steps with a selection: $(grep 'UI tests:' "$ST_ROOT/ui-select.args" | tr '\n' '/')"; fi
+    if [ "$(cat "$ST_ROOT/ui-select.rc")" = 0 ] && [ "$(st_last ui-select)" = "GATE_EXIT 0 HEAD $st_sha" ] \
+        && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] \
+        && grep -qF 'All required checks of the iOS UI selection passed for epic subtask' "$ST_ROOT/ui-select.out" \
+        && grep -qF 'no push marker written' "$ST_ROOT/ui-select.out" && ! grep -qF 'Safe to commit/push' "$ST_ROOT/ui-select.out"; then
+        st_ok "a pass with an iOS UI selection is recorded for merge-subtask.sh and writes no push marker (an earlier one is removed)"
+    else st_bad "a pass with an iOS UI selection: rc $(cat "$ST_ROOT/ui-select.rc"), last line '$(st_last ui-select)', marker or record wrong: $(tail -n 4 "$ST_ROOT/ui-select.out" | tr '\n' '/')"; fi
+    # The ordinary branch with the same diff: what gate_ui_select decided for it (no classes, not narrowed).
+    st_run full full true true true - ui-ordinary "" "" false ""
+    if grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh" "$ST_ROOT/ui-ordinary.args" \
+        && [ -e "$st_repo/.git/.pre-push-check-passed" ] && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null; then
+        st_ok "an ordinary branch with the same diff runs the full iOS UI suite and writes the push marker"
+    else st_bad "an ordinary branch with the same diff: $(grep 'iOS UI tests:' "$ST_ROOT/ui-ordinary.args"), marker $([ -e "$st_repo/.git/.pre-push-check-passed" ] && echo present || echo absent)"; fi
+    st_run full full true true true "iOS UI tests" ui-select-fail "" "" true "$us_classes" "iOS UI selection"
+    if [ "$(cat "$ST_ROOT/ui-select-fail.rc")" = 1 ] && [ "$(st_last ui-select-fail)" = "GATE_EXIT 1 HEAD $st_sha" ] \
+        && [ ! -e "$st_repo/.git/.gate-passed-heads" ] && ! grep -qF 'All required checks' "$ST_ROOT/ui-select-fail.out"; then
+        st_ok "a failed selected iOS UI step stops the gate and records no pass"
+    else st_bad "a failed selected iOS UI step: rc $(cat "$ST_ROOT/ui-select-fail.rc")"; fi
+
     # 3. The arguments: --static takes no other argument, and nothing else is accepted.
     local args rc
     for args in "--static --self-test" "--static extra" "--fast" "--self-test --static"; do
@@ -1259,6 +1415,13 @@ if [ "$DECISION" = full ] && { [ "$TOUCHES_IOS_OR_SHARED" = true ] || [ "$RUN_IO
     RUN_IOS_STEPS=true
 fi
 
+# The iOS UI selection of an epic subtask (gate_ui_select): only when the iOS UI suite runs; the full suite otherwise.
+IOS_UI_CLASSES=""
+UI_SELECT_OUT=""
+UI_SELECT_NOTE=""
+GATE_NARROWED_KIND="test-only class"
+gate_ui_select
+
 
 echo "Changed files since $BASE_REF:"
 echo "$CHANGED_FILES" | sed 's/^/  /'
@@ -1288,6 +1451,18 @@ if [ "$DECISION" = test-only ]; then
     if [ "$GATE_NARROWED" = true ]; then
         # No script path in this block: scripts/check-heavy-scripts.sh reads the gate's DECISION blocks.
         echo "    narrowed subtask pass: recorded for the epic merge step, no push marker"
+    fi
+fi
+# Report only: the iOS UI selection and the paths behind it (gate_ui_select), whenever the iOS UI suite runs.
+if [ -n "$UI_SELECT_NOTE" ]; then
+    if [ -n "$IOS_UI_CLASSES" ]; then
+        echo "==> iOS UI selection (report only): select, base $TEST_SCOPE_BASE"
+    else
+        echo "==> iOS UI selection (report only): the full suite"
+    fi
+    echo "    $UI_SELECT_NOTE"
+    if [ -n "$UI_SELECT_OUT" ]; then
+        echo "$UI_SELECT_OUT" | tail -n +2 | sed 's/^/    /'
     fi
 fi
 

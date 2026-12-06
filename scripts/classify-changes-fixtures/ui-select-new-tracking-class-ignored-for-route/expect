@@ -1,0 +1,12 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: select
+contains: class: TrailMetricsUITests/AccessibilityAuditUITests
+contains: class: TrailMetricsUITests/LaunchUITests
+absent: LaunchPerformanceTests
+contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
+contains: class: TrailMetricsUITests/RouteGenerateTwiceUITests
+contains: class: TrailMetricsUITests/RouteMapLongPressUITests
+contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+absent: TrackingNewUITests

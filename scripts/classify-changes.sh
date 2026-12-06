@@ -20,6 +20,8 @@
 #                  light or full (see "UI scope" below)
 #   --test-scope   (before --base or --files) print whether every changed file is a test source and which tests
 #                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
+#   --ui-select    (before --base or --files) print which iOS UI-test classes an epic subtask's diff maps to, instead
+#                  of light or full (see "iOS UI selection" below); not with --ui-scope, --test-scope or --github
 #   --root <dir>   (first) run git in another repository (used by the fixtures)
 #
 # --base compares two trees (`<ref>` and HEAD), so <ref> is the merge-base (the gate) or the
@@ -89,6 +91,29 @@
 # A diff is test-only only when every file is; one file that is not makes it full (a mixed diff). Fail safe as the
 # light/full decision: an error, an unreadable or empty list, or a bad entry is `full`. Callers treat anything but
 # exit 0 with a first line of exactly `test-only` and at least one `gradle:` or `ios:` line as `full`.
+#
+# iOS UI selection (`--ui-select`, read by the gate for an epic subtask only, when the iOS UI suite runs anyway; owner
+# decision D7 of docs/epics/gate-speed-and-live-activity-flake.md). The first line is `select` or `full`.
+#   select: every changed file maps to a feature. Then one line per iOS UI-test class to run,
+#     `class: TrailMetricsUITests/<Class>` (AccessibilityAuditUITests and LaunchUITests first, in every selection, then
+#     the classes of Route, Tracking and History, in that order, each once), then one line per file as `<file>  (<rule>)`.
+#   full: one line per file as `<file>  (<rule>)`, or one line `(no file list: <reason>)`, or, when every file maps but
+#     the map does not match HEAD's UI-test sources, a line `(no selection: <reason>)` before the file lines.
+# The map, per file:
+#   iosApp/Packages/Route/**: the classes in iosApp/TrailMetricsUITests/Route/ (UI_SELECT_ROUTE)
+#   iosApp/Packages/Tracking/**: the classes in iosApp/TrailMetricsUITests/Tracking/ (UI_SELECT_TRACKING)
+#   iosApp/Packages/History/**: DetailsDeleteTwiceUITests and DetailsFailedDeleteUITests (UI_SELECT_HISTORY)
+#   anything else: no map entry, the full suite (DesignSystem, SharedKit, TestSupport, the app target iosApp/TrailMetrics/**,
+#     the UI-test sources themselves, shared Kotlin, androidApp/**, docs, scripts: any path not named here)
+# Two mapped packages select the union of their classes; a mapped and an unmapped path (a mixed diff) is `full`.
+# LaunchPerformanceTests is never selected (scripts/ios-ui-tests.sh leaves it out of the full suite too). There is no
+# Android selection: the Android UI suite is never narrowed. The class lists are written below, not read from the
+# folders, so a reviewer sees what a selection runs; before it answers `select`, the classifier checks them against
+# HEAD's tree: every listed class file is there and declares its class, and the Route/, Tracking/ and Details* class
+# files of a selected feature are exactly the listed ones. A class added, renamed or removed without this list is a
+# `full` answer with its reason (fail safe), never a class left out. Fail safe as the other modes: an error, an
+# unreadable or empty list is `full`. Callers treat anything but exit 0 with a first line of exactly `select` and well
+# formed `class:` lines (AccessibilityAuditUITests and LaunchUITests among them) as `full`.
 #
 # Bash 3.2 (macOS /bin/bash) compatible; needs nothing but git.
 set -uo pipefail
@@ -324,6 +349,135 @@ test_scope_union() {
     printf '%s' "$list"
 }
 
+# `--ui-select`: classify_list prints the iOS UI selection instead of the light/full decision (see "iOS UI selection").
+UI_SELECT_MODE=0
+# The UI-test target's folder; each entry below is a class file under it, without `.swift`, whose class has the
+# file's name.
+UI_SELECT_DIR='iosApp/TrailMetricsUITests'
+UI_SELECT_ALWAYS=(
+    'Accessibility/AccessibilityAuditUITests'
+    'LaunchUITests'
+)
+UI_SELECT_ROUTE=(
+    'Route/RouteGenerateThenResetUITests'
+    'Route/RouteGenerateTwiceUITests'
+    'Route/RouteMapLongPressUITests'
+    'Route/RouteNoConnectionRetryUITests'
+    'Route/RoutePlanRelaunchUITests'
+)
+UI_SELECT_TRACKING=(
+    'Tracking/AverageSpeedUITests'
+    'Tracking/ElapsedTimeTicksUITests'
+    'Tracking/FinishedSessionDiscardUITests'
+    'Tracking/LiveActivityStopUITests'
+    'Tracking/MetricsFollowTheLocaleUITests'
+    'Tracking/RestoredSessionOfferUITests'
+    'Tracking/SessionEndedNotificationUITests'
+    'Tracking/StartWaitsForRestoreUITests'
+    'Tracking/TrackingFinishTwiceUITests'
+    'Tracking/TrackingSessionNotSavedUITests'
+    'Tracking/TrackingSessionNotSavedWithErrorUITests'
+    'Tracking/TrackingStopConfirmsUITests'
+)
+UI_SELECT_HISTORY=(
+    'DetailsDeleteTwiceUITests'
+    'DetailsFailedDeleteUITests'
+)
+
+# The feature a path maps to (Route, Tracking or History), or nothing (no map entry).
+ui_select_feature_of_path() {
+    case "$1" in
+        iosApp/Packages/Route/?*) echo Route ;;
+        iosApp/Packages/Tracking/?*) echo Tracking ;;
+        iosApp/Packages/History/?*) echo History ;;
+    esac
+}
+
+# The map's entries of `always` or a feature, one per line.
+ui_select_entries() {
+    case "$1" in
+        always) printf '%s\n' "${UI_SELECT_ALWAYS[@]}" ;;
+        Route) printf '%s\n' "${UI_SELECT_ROUTE[@]}" ;;
+        Tracking) printf '%s\n' "${UI_SELECT_TRACKING[@]}" ;;
+        History) printf '%s\n' "${UI_SELECT_HISTORY[@]}" ;;
+    esac
+}
+
+# The rule of a mapped path, for its output line.
+ui_select_rule() {
+    case "$1" in
+        Route) echo "Route: the classes in $UI_SELECT_DIR/Route/" ;;
+        Tracking) echo "Tracking: the classes in $UI_SELECT_DIR/Tracking/" ;;
+        History) echo "History: the two Details* classes" ;;
+    esac
+}
+
+# ui_select_check_tree <feature>...: returns 0 when the map of `always` and of each feature matches HEAD's tree in
+# $ROOT: every entry's file is there and declares its class, and the class files of the feature's folder (Route/,
+# Tracking/, the Details* files of the target's top level) are exactly its entries. Otherwise prints why and returns 1.
+ui_select_check_tree() {
+    local tree feature entry path name content want got re
+    tree="$(git -C "$ROOT" ls-tree -r --name-only HEAD -- "$UI_SELECT_DIR/" 2>/dev/null)" \
+        || { echo "cannot list $UI_SELECT_DIR/ in HEAD"; return 1; }
+    for feature in always "$@"; do
+        for entry in $(ui_select_entries "$feature"); do
+            path="$UI_SELECT_DIR/$entry.swift"
+            name="${entry##*/}"
+            case $'\n'"$tree"$'\n' in
+                *$'\n'"$path"$'\n'*) ;;
+                *) echo "$path is not in HEAD"; return 1 ;;
+            esac
+            content="$(git -C "$ROOT" show "HEAD:$path" 2>/dev/null)" || { echo "cannot read $path in HEAD"; return 1; }
+            re="(^|[^A-Za-z0-9_])class[[:space:]]+$name([^A-Za-z0-9_]|\$)"
+            if ! [[ "$content" =~ $re ]]; then
+                echo "$path does not declare class $name"
+                return 1
+            fi
+        done
+        case "$feature" in
+            Route | Tracking)
+                got="$(printf '%s\n' "$tree" | sed -n "s#^$UI_SELECT_DIR/\\($feature/[^/]*UITests\\)\\.swift\$#\\1#p" | sort)"
+                ;;
+            History)
+                got="$(printf '%s\n' "$tree" | sed -n "s#^$UI_SELECT_DIR/\\(Details[^/]*UITests\\)\\.swift\$#\\1#p" | sort)"
+                ;;
+            *) continue ;;
+        esac
+        want="$(ui_select_entries "$feature" | sort)"
+        if [ "$got" != "$want" ]; then
+            echo "the map of $feature is out of date: HEAD has [$(printf '%s' "$got" | tr '\n' ' ')], the map [$(printf '%s' "$want" | tr '\n' ' ')]"
+            return 1
+        fi
+    done
+    return 0
+}
+
+# Prints the result of a diff whose features are $1 (words, each followed by one space; empty: none) and whose file
+# lines are $2, when $3 is 0 (every file mapped); else `full` with the file lines.
+ui_select_result() {
+    local features="$1" lines="$2" unmapped="$3" reason feature entry
+    if [ "$unmapped" -ne 0 ] || [ -z "$features" ]; then
+        printf 'full\n%s' "$lines"
+        return
+    fi
+    # shellcheck disable=SC2086 # one word per feature
+    if ! reason="$(ui_select_check_tree $features)"; then
+        printf 'full\n(no selection: %s)\n%s' "$reason" "$lines"
+        return
+    fi
+    printf 'select\n'
+    for feature in always Route Tracking History; do
+        case "always $features" in
+            *"$feature "*) ;;
+            *) continue ;;
+        esac
+        for entry in $(ui_select_entries "$feature"); do
+            printf 'class: TrailMetricsUITests/%s\n' "${entry##*/}"
+        done
+    done
+    printf '%s' "$lines"
+}
+
 # Returns 0 when path $2 matches allowlist entry $1, 1 when it does not, 2 when the entry has
 # none of the three forms.
 entry_matches() {
@@ -354,6 +508,7 @@ classify_list() {
     local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy
     local ui_lines="" ui_android=0 ui_ios=0 ui_one ui_result
     local ts_lines="" ts_gradle="" ts_ios="" ts_not_test=0 word
+    local us_lines="" us_features="" us_unmapped=0 us_feature
     for entry in "${HEAVY_SCRIPTS[@]}" "${GATE_ONLY_HEAVY_SCRIPTS[@]}"; do
         entry_matches "$entry" "x"
         if [ $? -eq 2 ]; then
@@ -416,6 +571,16 @@ classify_list() {
             ts_gradle="$(test_scope_union "$ts_gradle" "$TS_GRADLE")"
             ts_ios="$(test_scope_union "$ts_ios" "$TS_IOS")"
         fi
+        if [ "$UI_SELECT_MODE" -eq 1 ]; then
+            us_feature="$(ui_select_feature_of_path "$path")"
+            if [ -n "$us_feature" ]; then
+                us_lines="$us_lines$path  ($(ui_select_rule "$us_feature"))"$'\n'
+                us_features="$(test_scope_union "$us_features" "$us_feature")"
+            else
+                us_lines="$us_lines$path  (no map entry: the full suite)"$'\n'
+                us_unmapped=1
+            fi
+        fi
         if [ -n "$heavy" ]; then
             full_lines="$full_lines$path  (heavy script: $heavy)"$'\n'
         elif [ -n "$matched" ]; then
@@ -440,6 +605,8 @@ classify_list() {
         else
             printf 'full\n%s' "$ts_lines"
         fi
+    elif [ "$UI_SELECT_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
+        ui_select_result "$us_features" "$us_lines" "$us_unmapped"
     elif [ "$count" -eq 0 ]; then
         printf 'full\n(no file list: the list of changed files is empty)\n'
     elif [ -z "$full_lines" ]; then
@@ -568,8 +735,10 @@ github_mode() {
 #            repository with a base commit (holding every path that is modified, deleted or
 #            renamed) and a head commit (the changes applied). No changes: head is empty.
 #   expect   `args: ...` (default `--base {BASE}`), `env: NAME=VALUE`, `setup: shallow` (run in
-#            a depth-1 clone that lacks the base) or `setup: no-repo` (run outside any git
-#            repository), `exit: N` (default 0), `decision: light|full` (the first line of
+#            a depth-1 clone that lacks the base), `setup: no-repo` (run outside any git
+#            repository) or `setup: ui-test-classes` (the base commit holds a stub file, declaring its
+#            class, for every class of the --ui-select map, and Performance/LaunchPerformanceTests.swift;
+#            a `files/` directory is copied after them, so it can change one), `exit: N` (default 0), `decision: light|full` (the first line of
 #            stdout), `contains: text`, `absent: text`, `output: line` (a line of
 #            $GITHUB_OUTPUT). `{BASE}` in args and env is the base commit's SHA.
 
@@ -579,9 +748,16 @@ fixture_git() {
 }
 
 make_fixture_repo() {
-    local repo="$1" changes="$2" op a b
+    local repo="$1" changes="$2" setup="${3:-}" op a b entry
     git init -q "$repo" || return 1
     echo seed >"$repo/seed.txt"
+    if [ "$setup" = ui-test-classes ]; then
+        for entry in "${UI_SELECT_ALWAYS[@]}" "${UI_SELECT_ROUTE[@]}" "${UI_SELECT_TRACKING[@]}" "${UI_SELECT_HISTORY[@]}" \
+                'Performance/LaunchPerformanceTests'; do
+            mkdir -p "$repo/$UI_SELECT_DIR/$(dirname "$entry")" || return 1
+            printf 'import XCTest\n\nfinal class %s: XCTestCase {}\n' "${entry##*/}" >"$repo/$UI_SELECT_DIR/$entry.swift" || return 1
+        done
+    fi
     # files/ (optional, next to `changes`): files that exist in the base commit as they are.
     if [ -d "$(dirname "$changes")/files" ]; then
         cp -R "$(dirname "$changes")/files/." "$repo/" || return 1
@@ -631,7 +807,7 @@ run_fixture() {
 
     tmp="$(mktemp -d)" || return 1
     repo="$tmp/repo"
-    if ! make_fixture_repo "$repo" "$dir/changes" >"$tmp/setup.log" 2>&1; then
+    if ! make_fixture_repo "$repo" "$dir/changes" "$setup" >"$tmp/setup.log" 2>&1; then
         echo "--- $name: SELF-TEST FAIL: could not build the fixture repository"
         sed 's/^/    /' "$tmp/setup.log"
         rm -rf "$tmp"
@@ -704,7 +880,7 @@ self_test() {
 
 usage_error() {
     printf 'full\n(no file list: usage error: %s)\n' "$1"
-    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --test-scope] (--base <ref> | --files <path>... | --github | --self-test)" >&2
+    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --test-scope | --ui-select] (--base <ref> | --files <path>... | --github | --self-test)" >&2
     exit 2
 }
 
@@ -715,6 +891,15 @@ usage_error() {
 # answer of classify_list starts with one of them; kept so that a later change fails safe).
 ui_scope_wrap() {
     local out
+    # With --ui-select the same: a first line that is neither `select` nor `full` is `full`.
+    if [ "$UI_SELECT_MODE" -eq 1 ]; then
+        out="$("$@")"
+        case "${out%%$'\n'*}" in
+            select | full) printf '%s\n' "$out" ;;
+            *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
+        esac
+        return
+    fi
     if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
         out="$("$@")"
         case "${out%%$'\n'*}" in
@@ -756,6 +941,10 @@ main() {
                 TEST_SCOPE_MODE=1
                 shift
                 ;;
+            --ui-select)
+                UI_SELECT_MODE=1
+                shift
+                ;;
             --base)
                 [ $# -ge 2 ] && [ -n "$2" ] || usage_error "--base needs a ref"
                 mode=base
@@ -780,6 +969,11 @@ main() {
     if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
         [ "$UI_SCOPE_MODE" -eq 0 ] || usage_error "--test-scope and --ui-scope together"
         case "$mode" in github | self-test) usage_error "--test-scope with --$mode" ;; esac
+    fi
+    if [ "$UI_SELECT_MODE" -eq 1 ]; then
+        [ "$UI_SCOPE_MODE" -eq 0 ] || usage_error "--ui-select and --ui-scope together"
+        [ "$TEST_SCOPE_MODE" -eq 0 ] || usage_error "--ui-select and --test-scope together"
+        case "$mode" in github | self-test) usage_error "--ui-select with --$mode" ;; esac
     fi
     case "$mode" in
         base) ui_scope_wrap classify_git "$base" ;;

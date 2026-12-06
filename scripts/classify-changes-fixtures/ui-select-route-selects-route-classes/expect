@@ -1,0 +1,15 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: select
+contains: class: TrailMetricsUITests/AccessibilityAuditUITests
+contains: class: TrailMetricsUITests/LaunchUITests
+absent: LaunchPerformanceTests
+contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
+contains: class: TrailMetricsUITests/RouteGenerateTwiceUITests
+contains: class: TrailMetricsUITests/RouteMapLongPressUITests
+contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+absent: class: TrailMetricsUITests/LiveActivityStopUITests
+absent: class: TrailMetricsUITests/AverageSpeedUITests
+absent: class: TrailMetricsUITests/Details
+contains: iosApp/Packages/Route/Sources/Route/RouteScreen.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)

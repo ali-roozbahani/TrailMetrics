@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+decision: full
+contains: (no selection: iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift is not in HEAD)
+contains: iosApp/Packages/Route/Sources/Route/A.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)
+absent: class: 

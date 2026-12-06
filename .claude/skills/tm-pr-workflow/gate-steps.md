@@ -45,6 +45,12 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
   UI-test emulator (`emulator-5560`) already attached (`scripts/check-ui-emulator-free.sh`; it never ends an
   emulator, the developer's own one does not trip it).
+- **iOS UI selection on an epic subtask.** On an epic subtask's gate (found as for `test-only`),
+  `scripts/classify-changes.sh --ui-select` maps the changed paths to iOS UI-test classes: `iosApp/Packages/Route/**`
+  the classes in `Route/`, `iosApp/Packages/Tracking/**` those in `Tracking/`, `iosApp/Packages/History/**` the two
+  `Details*` classes, and `AccessibilityAuditUITests` and `LaunchUITests` in every selection. Any other path, and a
+  diff that mixes a mapped and an unmapped path, runs the full suite; the Android suite is not narrowed. An ordinary
+  branch and the integration branch run the full suite, and a narrowed pass writes no push marker.
 - **`--static`.** `scripts/pre-push-check.sh --static` runs only the repo checks, the self-tests and the
   static checks, with the gate's commands, under the same lock, and stops at the first failure. It is
   not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, it records nothing, and neither the

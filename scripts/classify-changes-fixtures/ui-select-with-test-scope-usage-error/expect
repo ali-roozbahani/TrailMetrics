@@ -1,0 +1,4 @@
+args: --test-scope --ui-select --files a
+exit: 2
+decision: full
+contains: usage error: --ui-select and --test-scope together

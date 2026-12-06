@@ -2,10 +2,13 @@
 # Runs the iOS UI tests (scheme TrailMetricsUITests, the full suite unless --tests names a part) once, on a
 # dedicated simulator of this script's own. The full suite leaves out LaunchPerformanceTests (a launch-time
 # measurement that asserts no timing, run on request: docs/performance/ios-cold-start.md; owner decision of
-# 2026-11-26), so the gate and the full run on main never run it; --tests can still name it.
+# 2026-11-26), so the gate and the full run on main never run it; --tests can still name it. --tests may be given
+# more than once: the named classes or tests run in one xcodebuild run (one boot, one `-only-testing:` each), as the
+# gate does for an epic subtask's iOS UI selection (scripts/classify-changes.sh --ui-select).
 #
-#   scripts/ios-ui-tests.sh [--tests <TrailMetricsUITests/Class[/method]>] [--sim-log <file>]
-#   scripts/ios-ui-tests.sh --self-test     the capture's start, bound, verified stop and delete-on-pass rule, with fakes; the timestamps
+#   scripts/ios-ui-tests.sh [--tests <TrailMetricsUITests/Class[/method]>]... [--sim-log <file>]
+#   scripts/ios-ui-tests.sh --self-test     the capture's start, bound, verified stop and delete-on-pass rule, with fakes; the timestamps;
+#                                           the xcodebuild arguments for one, several or no --tests
 #
 # The pins, printed at the start of every run so a gate log says on what it ran: the device type and the
 # runtime below, and the Xcode that `xcodebuild -version` names. The simulator is called TrailMetrics_UITest
@@ -279,6 +282,11 @@ FAKE
     else bad "a failing filter: statuses $rcs, $(wc -l < "$tmp/fail.out" | tr -d ' ') lines"; fi
     if stamp "a phase start" | grep -qE "${ts_re}a phase start$"; then ok "a phase start prints its time"; else bad "stamp printed: $(stamp "a phase start")"; fi
 
+    # The xcodebuild arguments for one, several or no --tests.
+    local args_out
+    args_out="$(ui_test_args_self_test)" || fails=$((fails + $?))
+    printf '%s\n' "$args_out"
+
     # Nothing of the fakes is left.
     kill -TERM "$launchd_pid" 2>/dev/null; wait "$launchd_pid" 2>/dev/null
     if any_alive || kill -0 "$launchd_pid" 2>/dev/null; then bad "a fake process is left running"; else ok "no stream is left running"; fi
@@ -361,15 +369,57 @@ DEVICE_TYPE_NAME="iPhone 17"
 RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-26-5"
 RUNTIME_NAME="iOS 26.5"
 
+# ui_test_args <simulator id> [<test>...]: sets the array `args`, the arguments of the one xcodebuild run: one
+# `-only-testing:` per named test (a class or a method), in the order given; with none, the full suite without
+# LaunchPerformanceTests.
+ui_test_args() {
+    local sim="$1" t
+    shift
+    args=(
+        test
+        -project TrailMetrics.xcodeproj
+        -scheme TrailMetricsUITests
+        -destination "platform=iOS Simulator,id=$sim"
+        -test-timeouts-enabled YES
+        -maximum-test-execution-time-allowance 90
+        -skipMacroValidation
+    )
+    if [ $# -gt 0 ]; then
+        for t in "$@"; do args+=(-only-testing:"$t"); done
+    else
+        args+=(-skip-testing:TrailMetricsUITests/LaunchPerformanceTests)
+    fi
+    args+=(CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO)
+}
+
+# The self-test of ui_test_args: one test keeps the arguments of a single --tests run, several give one
+# -only-testing: each in one run, none the full suite.
+ui_test_args_self_test() {
+    local fails=0 got
+    local base='test -project TrailMetrics.xcodeproj -scheme TrailMetricsUITests -destination platform=iOS Simulator,id=SIM -test-timeouts-enabled YES -maximum-test-execution-time-allowance 90 -skipMacroValidation'
+    local tail='CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO'
+    ui_test_args SIM TrailMetricsUITests/LaunchUITests; got="${args[*]}"
+    if [ "$got" = "$base -only-testing:TrailMetricsUITests/LaunchUITests $tail" ] && [ ${#args[@]} = 17 ]; then echo "ok   one class: one -only-testing:, as before"
+    else echo "FAIL one class: $got"; fails=$((fails + 1)); fi
+    ui_test_args SIM TrailMetricsUITests/AccessibilityAuditUITests TrailMetricsUITests/LaunchUITests TrailMetricsUITests/RouteGenerateTwiceUITests/test_a; got="${args[*]}"
+    if [ "$got" = "$base -only-testing:TrailMetricsUITests/AccessibilityAuditUITests -only-testing:TrailMetricsUITests/LaunchUITests -only-testing:TrailMetricsUITests/RouteGenerateTwiceUITests/test_a $tail" ]; then
+        echo "ok   several classes: one xcodebuild run with one -only-testing: each, in order, no -skip-testing:"
+    else echo "FAIL several classes: $got"; fails=$((fails + 1)); fi
+    ui_test_args SIM; got="${args[*]}"
+    if [ "$got" = "$base -skip-testing:TrailMetricsUITests/LaunchPerformanceTests $tail" ]; then echo "ok   no --tests: the full suite without LaunchPerformanceTests"
+    else echo "FAIL no --tests: $got"; fails=$((fails + 1)); fi
+    return $fails
+}
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-only=""
+only=()
 sim_log=""
 while [ $# -gt 0 ]; do
     case "$1" in
-        --tests) only="${2:?--tests needs TrailMetricsUITests/Class[/method]}"; shift 2 ;;
+        --tests) only+=("${2:?--tests needs TrailMetricsUITests/Class[/method]}"); shift 2 ;;
         --sim-log) sim_log="${2:?--sim-log needs a file}"; shift 2 ;;
         --self-test) sim_log_self_test; exit $? ;;
-        -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
         *) echo "ios-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -437,22 +487,14 @@ cd "$ROOT" || fail_env "cannot enter $ROOT"
 stamp "framework build start (scripts/build-kmp-framework.sh --variant uitest)"
 scripts/build-kmp-framework.sh --variant uitest || { status=$?; sim_log_stop "$status"; exit 1; }
 cd iosApp || fail_env "no iosApp directory"
-args=(
-    test
-    -project TrailMetrics.xcodeproj
-    -scheme TrailMetricsUITests
-    -destination "platform=iOS Simulator,id=$SIM_ID"
-    -test-timeouts-enabled YES
-    -maximum-test-execution-time-allowance 90
-    -skipMacroValidation
-)
-if [ -n "$only" ]; then
-    args+=(-only-testing:"$only")
-else
-    args+=(-skip-testing:TrailMetricsUITests/LaunchPerformanceTests)
-fi
-args+=(CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO)
+args=()
+ui_test_args "$SIM_ID" ${only[@]+"${only[@]}"}
 set -o pipefail
+if [ ${#only[@]} -gt 0 ]; then
+    echo "ios-ui-tests: tests: ${#only[@]} named (${only[*]})"
+else
+    echo "ios-ui-tests: tests: the full suite (without LaunchPerformanceTests)"
+fi
 stamp "xcodebuild start"
 # The status is xcodebuild's, whatever the filters after it do (stamp_stream never closes the pipe early).
 xcodebuild "${args[@]}" 2>&1 | "$filter" | stamp_stream
