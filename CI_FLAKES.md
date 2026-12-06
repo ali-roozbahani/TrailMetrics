@@ -426,9 +426,11 @@ run, and the jobs it hit are counted below.
 - Signature: job `Android build — lint, Detekt, tests, coverage, debug build, Room export`, step `Run unit tests`, every Robolectric
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
-- Count: 4
-- Status: fixed (unverified) (reopened 2026-12-05 by run 47523582476; it was `fixed`: 12 consecutive green runs of the job on `main`
-  from #402's merge commit 9bde0792, runs 45990606300 to 46092408220, 2026-11-27 to 11-28; counted 2026-12-03)
+- Count: 5
+- Status: open (reopened 2026-12-06 by run 47652241564, the push run of #501's merge; before that `fixed (unverified)`, reopened
+  2026-12-05 by run 47523582476, and `fixed` from #402: 12 consecutive green runs of the job on `main` from 9bde0792, runs
+  45990606300 to 46092408220, 2026-11-27 to 11-28)
+- escalated: flake-robolectric-artifact-download-failed
 - Fix: #402 (the Android job caches Robolectric's downloaded jars; no retry), then #501 (the cache key also names the SDK levels the
   tests' `@Config(sdk = [...])` use, with the version's older entries as restore keys, so a newly used level is fetched once and saved)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
@@ -462,6 +464,12 @@ run, and the jobs it hit are counted below.
   version), no retry, in #402. Reopened at count 4 (escalated to a `BOARD.md` record, deleted by #501): the key did not name the
   SDK levels, so the levels 26 to 28 that #490 added were fetched in every run. It becomes `fixed` after 5 consecutive green runs of
   the job on `main` after #501's merge.
+  - 2026-12-06, run 47652241564 (push to `main`, merge of #501, head 83d7a154), re-run: no (a run on `main` is never re-run). 13
+    of 24 tests of `:androidApp:core-ui:testDebugUnitTest` failed (`MetricTextsTest` at SDK 26 and 28), each with the error line
+    "java.lang.AssertionError at MavenArtifactFetcher" and `Caused by: java.io.IOException at HttpURLConnection`; no other failure
+    in the log. The cache step missed the new key `robolectric-Linux-4.14-sdk-26-27-28-35` and restored `robolectric-Linux-4.14`
+    (SDK 35 only), as #501 expected for its first run, so SDK 26, 27 and 28 had to be fetched once, and that fetch failed. The job
+    failed, so `actions/cache` saved nothing and the next run fetches them again. The owner acknowledged the run
 
 ## ios-package-tests-history-silent-stall
 

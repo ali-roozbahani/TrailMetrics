@@ -66,6 +66,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the flake no longer fails or the test or the end path is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or `scripts/main-ui-run.sh`).
 - Refs: `iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift` (`expectNoLiveActivity`); `iosApp/Packages/Tracking` (`TrackingLiveActivityController`); `CI_FLAKES.md` (`ios-ui-live-activity-background-stop-not-ended`); `scripts/ui-flake.sh`.
 
+### flake-robolectric-artifact-download-failed
+- Type: task
+- Area: CI (`.github/workflows/ci.yml`), the Android job's Robolectric cache
+- Order: 45
+- Source: CI run 47652241564 (main, push, head 83d7a154, the merge of #501), 2026-12-06; escalated again at count 5 from the reopened entry `robolectric-artifact-download-failed` in `CI_FLAKES.md`
+- Problem: A flake at count 3 or more (`tm-pr-workflow`, "Flake log"). Robolectric fetches its Android framework jars (`android-all-instrumented`, one per SDK level) from the network when the cache does not hold them, and a network failure fails every Robolectric test that needs the missing level. #402 cached the jars and #501 named the SDK levels in the cache key, so a new level is fetched once and saved. The first run after #501 (run 47652241564) had to fetch SDK 26, 27 and 28 and failed: 13 of 24 tests of `:androidApp:core-ui:testDebugUnitTest` with "java.lang.AssertionError at MavenArtifactFetcher" caused by `java.io.IOException at HttpURLConnection`. `actions/cache` saves only after a successful job, so until a run succeeds every run fetches those levels again. Earlier occurrences: runs 43919159264, 44214500058, 45980234652 and 47523582476 (`CI_FLAKES.md`).
+- Done when: the flake no longer fails, or the job is changed so it cannot, shown on 5 consecutive runs of the Android job on `main` (`scripts/main-ci-status.sh --recent 10`).
+- Refs: `CI_FLAKES.md` (`robolectric-artifact-download-failed`); `.github/workflows/ci.yml` (`Cache Robolectric's Android framework jars`); `LEARNINGS.md` ("Robolectric downloaded its Android framework jar in every CI run", "A cache key that did not name the SDK levels kept them out of the cache").
+
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
