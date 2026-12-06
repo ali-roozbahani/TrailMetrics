@@ -22,6 +22,29 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 `local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`tm-pr-workflow`, "Flake log",
 "Local UI flakes").
 
+## ios-package-wait-until-cancel-expected-failure-recording-stall
+
+- Signature: job `iOS build — lint, app build, package tests`, step `Run iOS package tests`, test
+  `HistoryTests.WaitUntilCancellationTests test_waitUntil_cancelledTask_stopsPromptlyAndReportsTheUnmetCondition`, first error
+  line "XCTAssertLessThan failed: ("30.141235625 seconds") is not less than ("10.0 seconds")"
+- Count: 1
+- Status: fixed (unverified)
+- Fix: #517 (the test stops its clock when the matcher accepts the wait's "cancelled" issue, before XCTest records it; the
+  10 s bound and `waitUntil` are unchanged)
+- Learned: XCTest records an issue after its `XCTExpectFailure` matcher accepts it, and that recording once took 30 s on a
+  CI runner; a test that times code which calls `XCTFail` stops its clock at the report, not after it (`LEARNINGS.md`, "A
+  timed test that counted XCTest's recording of an issue")
+- Occurrences:
+  - 2026-12-06, run 47703345786 (push to `main`, merge of #515, head 85c97ec1), re-run: no (a run on `main` is never re-run).
+    1 of 29 History tests, every other package and job green. The log shows "XCTExpectFailure: matcher accepted ... Wait
+    cancelled before the condition was met" at 21:32:35.5718, 0.2 ms after the test started, and "Expected failure in ..."
+    at 21:33:05.995; the wait itself had ended at once. The owner acknowledged the run
+- Notes: in the green runs 47697999906 (#514) and 47689676326 (#512) the same recording took under 25 ms. #515 changed no
+  Swift code. Reproduced locally by making the old matcher stall 11 s: the old test failed ("11.6840465 seconds" is not less
+  than "10.0 seconds"), the fixed one passed; with `waitUntil` made to ignore its cancellation, the fixed test still failed
+  ("Condition not met within 30.0 seconds"). Why the recording stalled on that runner is not known (a 30 s timeout inside
+  XCTest, for example its call-stack symbolication, would fit the length, but the log does not show it).
+
 ## tooling-ios-ui-tests-stamp-silence-late-filter
 
 - Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`, test `scripts/ios-ui-tests.sh

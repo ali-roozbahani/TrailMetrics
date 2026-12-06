@@ -1107,3 +1107,17 @@ arrived as 0.171 s and no silence line was printed (`CI_FLAKES.md`, `tooling-ios
 the filter 0.3 s late made the old case fail every time. The fix (#514) makes the producer wait until the filter's output holds
 line 6 before it pauses, and the check accepts a silence of any length. The general rule: a timed pause in a pipe is timed
 from what the consumer has shown it has read, not from what the producer has written.
+
+## A timed test that counted XCTest's recording of an issue (2026-12-06)
+
+`WaitUntilCancellationTests` checks that a cancelled `waitUntil` ends promptly: it cancels the wait, expects the wait's
+"cancelled" `XCTFail` with `XCTExpectFailure`, awaits the wait and asserts that under 10 s have passed. In the push run
+47703345786 of `main` it failed with 30.14 s (`CI_FLAKES.md`, `ios-package-wait-until-cancel-expected-failure-recording-stall`),
+although the log shows the wait reported its cancellation 0.2 ms after the test started: XCTest's line "matcher accepted"
+came at once, its "Expected failure" line 30.4 s later. The wait's `XCTFail` returns only after XCTest has recorded the issue,
+so the test's clock, read after `await wait.value`, counted that recording, which took under 25 ms in green runs and 30 s on
+that runner. The fix (#517) stops the clock in the matcher, which XCTest calls before it records the issue, and keeps the
+10 s bound; a wait that ignores its cancellation still fails it. The general rule: when a timed test's code under test calls
+`XCTFail`, time it to the report (the matcher), not to the return of the code, because the time XCTest spends recording is
+not the code's.
+
