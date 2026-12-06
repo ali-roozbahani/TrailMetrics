@@ -252,7 +252,14 @@ FAKE
         "Test Case '-[TrailMetricsUITests.A test_a]' started." '    t =     0.05s Launch dev.roozbahani.TrailMetrics' \
         "/x/A.swift:1: error: -[TrailMetricsUITests.A test_a] : boom" "Test Case '-[TrailMetricsUITests.A test_a]' failed (1.0 seconds)." \
         "Test Case '-[TrailMetricsUITests.B test_b]' started." '** TEST FAILED **' > "$tmp/xc.in"
-    { head -n 6 "$tmp/xc.in"; sleep 0.4; tail -n +7 "$tmp/xc.in"; } | STAMP_GAP=0.2 stamp_stream > "$tmp/xc.out"
+    # The silence is measured where the filter reads, so it starts only once the filter has passed line 6 (polled, at most
+    # 10 s): a filter that starts late (CI run 47691802985: 0.23 s) would otherwise shorten the 0.4 s below STAMP_GAP.
+    local st_wait=0
+    { head -n 6 "$tmp/xc.in"
+        until grep -qF "Test Suite 'Selected tests' started" "$tmp/xc.out" 2>/dev/null || [ "$st_wait" -ge 100 ]; do
+            sleep 0.1; st_wait=$((st_wait + 1))
+        done
+        sleep 0.4; tail -n +7 "$tmp/xc.in"; } | STAMP_GAP=0.2 stamp_stream > "$tmp/xc.out"
     if grep -v '^ios-ui-tests: \[' "$tmp/xc.out" | cmp -s - "$tmp/xc.in"; then ok "xcodebuild's lines pass byte for byte, in order"; else bad "the stream changed xcodebuild's lines"; fi
     if grep '^ios-ui-tests: \[' "$tmp/xc.out" | grep -qv "$ts_re"; then bad "an added line without the time format: $(grep '^ios-ui-tests: \[' "$tmp/xc.out" | grep -v "$ts_re" | head -1)"
     else ok "every added line has the [HH:MM:SS.mmm] time"; fi
@@ -262,7 +269,7 @@ FAKE
         ok "the first output and xcodebuild's named steps are timed"
     else bad "a named step has no time: $(grep '^ios-ui-tests' "$tmp/xc.out")"; fi
     if grep -B1 "^Test Case '-\[TrailMetricsUITests.A test_a\]' started" "$tmp/xc.out" | grep -qE "${ts_re}xcodebuild: first test started$" \
-        && grep -qE "${ts_re}xcodebuild: output again after 0\.[0-9]{3} s without any \(the line before it at [0-9:]{8}\.[0-9]{3}\)$" "$tmp/xc.out"; then
+        && grep -qE "${ts_re}xcodebuild: output again after [0-9]+\.[0-9]{3} s without any \(the line before it at [0-9:]{8}\.[0-9]{3}\)$" "$tmp/xc.out"; then
         ok "the first test and the silence before it are timed"
     else bad "first test or silence not timed: $(grep '^ios-ui-tests' "$tmp/xc.out")"; fi
     if [ "$(sed -n "/^Test Case '-\[TrailMetricsUITests.A test_a\]' started/,\$p" "$tmp/xc.out" | grep -c '^ios-ui-tests: \[')" = 1 ] \
