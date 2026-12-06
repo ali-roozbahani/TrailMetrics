@@ -51,14 +51,21 @@ final class WaitUntilCancellationTests: XCTestCase {
     }
 }
 
-/// The time of the first accepted issue. XCTest calls the matcher on the thread that records the issue,
-/// the main actor here, so the test reads it after `await wait.value` without a lock.
-private final class FirstReport {
-    private(set) var time: ContinuousClock.Instant?
+/// The time of the first accepted issue. The matcher is a plain closure that XCTest may call on any
+/// thread, so the time is kept behind a lock rather than on an assumed actor.
+private final class FirstReport: @unchecked Sendable {
+    private let lock = NSLock()
+    private var noted: ContinuousClock.Instant?
+
+    var time: ContinuousClock.Instant? {
+        lock.withLock { noted }
+    }
 
     func note(_ instant: ContinuousClock.Instant) {
-        if time == nil {
-            time = instant
+        lock.withLock {
+            if noted == nil {
+                noted = instant
+            }
         }
     }
 }
