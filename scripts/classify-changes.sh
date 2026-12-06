@@ -744,7 +744,30 @@ github_mode() {
 
 fixture_git() {
     git -C "$1" -c user.name=classify-self-test -c user.email=self-test@example.invalid \
-        -c commit.gpgsign=false -c core.hooksPath=/dev/null "${@:2}"
+        -c commit.gpgsign=false -c core.hooksPath=/dev/null -c gc.auto=0 -c maintenance.auto=false "${@:2}"
+}
+
+# remove_scratch <dir>: removes a scratch directory as scripts/check-skill-rule-changes.py's remove_scratch does. Only
+# "Directory not empty" is retried, up to 5 attempts 0.2 s apart: something may still be writing into it (one CI run of
+# that script failed this way; the writer is unknown). Any other error fails at once. When every attempt fails, it names
+# the directory and what is left under it (at most 50 relative paths) on stderr, so a CI log shows it. SCRATCH_RM and
+# SCRATCH_SLEEP stand in for rm and sleep in remove_scratch_cases.
+remove_scratch() {
+    local dir="$1" attempt err left
+    for attempt in 1 2 3 4 5; do
+        [ "$attempt" -eq 1 ] || ${SCRATCH_SLEEP:-sleep} 0.2
+        if err="$(${SCRATCH_RM:-rm} -rf -- "$dir" 2>&1)"; then
+            return 0
+        fi
+        case "$err" in
+            *"irectory not empty"*) ;;
+            *) printf 'cannot remove %s: %s\n' "$dir" "$err" >&2; return 1 ;;
+        esac
+    done
+    left="$(cd "$dir" 2>/dev/null && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort \
+        | awk 'NR <= 50 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } NR == 51 { printf ", ..."; exit }')"
+    printf 'cannot remove %s after 5 attempts (%s); still present: %s\n' "$dir" "$err" "${left:-nothing}" >&2
+    return 1
 }
 
 make_fixture_repo() {
@@ -822,7 +845,7 @@ run_fixture() {
     if ! make_fixture_repo "$repo" "$dir/changes" "$setup" >"$tmp/setup.log" 2>&1; then
         echo "--- $name: SELF-TEST FAIL: could not build the fixture repository"
         sed 's/^/    /' "$tmp/setup.log"
-        rm -rf "$tmp"
+        remove_scratch "$tmp"
         return 1
     fi
     base="$(git -C "$repo" rev-parse HEAD~1)"
@@ -865,7 +888,7 @@ run_fixture() {
 
     echo "--- $name (classify-changes.sh ${args}${setup:+, setup $setup}): exit $got_exit"
     cat "$tmp/stdout" "$tmp/stderr" | sed 's/^/    /'
-    rm -rf "$tmp"
+    remove_scratch "$tmp" || errors+=("could not remove the scratch directory $tmp")
     if [ ${#errors[@]} -gt 0 ]; then
         for item in "${errors[@]}"; do echo "    SELF-TEST FAIL: $item"; done
         return 1
@@ -888,7 +911,7 @@ output_check_case() {
         || errors+=("a text in the second file was not found")
     fixture_output_has "no such marker" "$tmp/stdout" "$tmp/stderr" \
         && errors+=("an absent text was found")
-    rm -rf "$tmp"
+    remove_scratch "$tmp" || errors+=("could not remove the scratch directory $tmp")
     echo "--- output check (contains/absent on a 1.5 MB output, no pipe)"
     if [ ${#errors[@]} -gt 0 ]; then
         for item in "${errors[@]}"; do echo "    SELF-TEST FAIL: $item"; done
@@ -897,12 +920,78 @@ output_check_case() {
     return 0
 }
 
+# remove_scratch with a stand-in rm and sleep (SCRATCH_RM, SCRATCH_SLEEP), the cases of check-skill-rule-changes.py's
+# remove_scratch: "Directory not empty" twice, then removed (3 rm calls, 2 sleeps); every time (fails, naming the
+# directory and the file left); "Permission denied" (fails at once: 1 rm call, no sleep). Prints one line per case and
+# returns the number of failed cases.
+fake_rm() {
+    local calls
+    calls=$(($(cat "$FAKE_DIR/rm") + 1))
+    echo "$calls" >"$FAKE_DIR/rm"
+    if [ "$FAKE_RM_ERROR" = permission ]; then
+        echo "rm: $3: Permission denied" >&2
+        return 1
+    fi
+    if [ "$FAKE_RM_FAILS" = always ] || [ "$calls" -le "$FAKE_RM_FAILS" ]; then
+        echo "rm: $3: Directory not empty" >&2
+        return 1
+    fi
+}
+
+fake_sleep() {
+    echo $(($(cat "$FAKE_DIR/sleep") + 1)) >"$FAKE_DIR/sleep"
+}
+
+remove_scratch_case() {
+    local name="$1" fails="$2" error="$3" want_status="$4" want_rm="$5" want_sleep="$6" target="$7" err status problem=""
+    echo 0 >"$FAKE_DIR/rm"
+    echo 0 >"$FAKE_DIR/sleep"
+    err="$(FAKE_RM_FAILS="$fails" FAKE_RM_ERROR="$error" SCRATCH_RM=fake_rm SCRATCH_SLEEP=fake_sleep \
+        remove_scratch "$target" 2>&1)"
+    status=$?
+    [ "$status" -eq "$want_status" ] || problem="status $status, expected $want_status"
+    [ -n "$want_rm" ] && [ "$(cat "$FAKE_DIR/rm")" != "$want_rm" ] \
+        && problem="${problem:+$problem; }$(cat "$FAKE_DIR/rm") rm calls, expected $want_rm"
+    [ -n "$want_sleep" ] && [ "$(cat "$FAKE_DIR/sleep")" != "$want_sleep" ] \
+        && problem="${problem:+$problem; }$(cat "$FAKE_DIR/sleep") sleeps, expected $want_sleep"
+    if [ "$fails" = always ]; then
+        case "$err" in
+            *"$target"*".git/gc.pid"*) ;;
+            *) problem="${problem:+$problem; }error does not name the directory and the file left: $err" ;;
+        esac
+    fi
+    if [ -n "$problem" ]; then
+        echo "    FAIL $name: $problem"
+        return 1
+    fi
+    echo "    ok   $name"
+}
+
+remove_scratch_cases() {
+    local failed=0 left
+    FAKE_DIR="$(mktemp -d)" || { echo "    FAIL remove_scratch: mktemp failed"; return 3; }
+    left="$FAKE_DIR/left"
+    mkdir -p "$left/.git" && echo 1 >"$left/.git/gc.pid"
+    echo "--- remove_scratch (stand-in rm and sleep)"
+    remove_scratch_case 'ENOTEMPTY twice, then removed: returns after 2 sleeps' 2 '' 0 3 2 /scratch/x \
+        || failed=$((failed + 1))
+    remove_scratch_case 'ENOTEMPTY every time: fails, naming the directory and what is left' always '' 1 5 4 "$left" \
+        || failed=$((failed + 1))
+    remove_scratch_case 'Permission denied: fails at once, no sleep' 0 permission 1 1 0 /scratch/x \
+        || failed=$((failed + 1))
+    rm -rf "$FAKE_DIR"
+    return "$failed"
+}
+
 self_test() {
     local fixtures="$SCRIPT_DIR/classify-changes-fixtures" entry="$SCRIPT_DIR/classify-changes.sh"
     local dir total=0 failed=0
     # The cases build their own repositories; nothing from the caller's git setup applies.
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    remove_scratch_cases
+    failed=$((failed + $?))
+    total=$((total + 3))
     output_check_case || failed=$((failed + 1))
     total=$((total + 1))
     for dir in "$fixtures"/*/; do
