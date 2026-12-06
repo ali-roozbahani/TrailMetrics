@@ -199,6 +199,10 @@ jobs:
       - name: No println in production Kotlin
         run: scripts/check-no-println.sh
 
+      # SwiftLint accepts a swiftlint:disable comment with no reason; the convention needs ` - <reason>` (tm-ios).
+      - name: SwiftLint disable comments have a reason
+        run: scripts/check-swiftlint-disable-reason.sh
+
       # The self-tests of group `tooling` (scripts/checks/self-tests-tooling.list), which the gate reads
       # too. The list check fails when a script with a --self-test is on neither list.
       - name: Script self-tests
