@@ -52,10 +52,24 @@ Files:
     that only gains or loses its newline reappears unchanged and is not listed.
   - Control characters in a path or a line are printed as \\xNN; a line's trailing CR is dropped.
 
+Front matter: for every Markdown file (`*.md`) in the five reference skill folders that CODEOWNERS
+leaves ownerless (FRONT_MATTER_FOLDERS, the same folders as UNOWNED_PATTERNS in
+check-protected-paths.py, which the self-test checks), the YAML front matter on the base side and on
+the head side are compared, and a file whose front matter differs is one item
+`<file>:-: (front matter changed) <how>`, reported under its base path (its head path when it is new).
+Front matter is the block from a first line `---` to the next line `---`; a file whose first line
+is not `---` has none, and one with no closing `---` counts its whole rest as front matter (an
+unsure case lists, it does not hide). Added, removed and edited front matter all count, a new or
+deleted file and a rename into or out of those folders included (the side outside them has none).
+Why: an agent may edit those folders without a human (their CODEOWNERS lines are ownerless), and
+front matter can carry settings; tm-pr-review item 3 escalates each such item. These items are not
+rule-word items, and item 10 does not judge them.
+
 The diff options are fixed (myers, indent heuristic, no context, no external diff or textconv)
 so the user's git config can't change which lines are removed.
 """
 
+import ast
 import errno
 import os
 import re
@@ -84,6 +98,16 @@ SENTENCE_END = re.compile(r"([.!?])[)\"*_`]*$")
 OPENERS = "([\"*_`"
 ABBREVIATIONS = {"e.g.", "i.e.", "etc.", "vs.", "cf."}
 LIST_MARKER = re.compile(r"[-*+]|\d+\.")
+# The reference skill folders an agent may edit (ownerless in CODEOWNERS): a change of the front
+# matter of a Markdown file in them is listed. Kept equal to UNOWNED_PATTERNS of
+# check-protected-paths.py (checked by the self-test; CI runs this script without that one).
+FRONT_MATTER_FOLDERS = (
+    ".claude/skills/tm-ios/",
+    ".claude/skills/tm-android/",
+    ".claude/skills/tm-kmp-shared/",
+    ".claude/skills/tm-testing/",
+    ".claude/skills/tm-robustness/",
+)
 
 
 class GitError(Exception):
@@ -244,11 +268,51 @@ def items_for(repo, base, head, status, old, old_blob, new):
     return items
 
 
+def front_matter_scope(path):
+    return path.endswith(".md") and path.startswith(FRONT_MATTER_FOLDERS)
+
+
+def front_matter(content):
+    """The front matter lines of a file's bytes, or None when its first line is not `---`. With no
+    closing `---` line the whole rest of the file counts."""
+    lines = content.decode("utf-8", "replace").split("\n")
+    lines = [line[:-1] if line.endswith("\r") else line for line in lines]
+    if not lines or lines[0].rstrip() != "---":
+        return None
+    for i in range(1, len(lines)):
+        if lines[i].rstrip() == "---":
+            return lines[1:i]
+    return lines[1:]
+
+
+def front_matter_item(repo, head, status, old, old_blob, new):
+    """The front-matter item of one raw diff entry, as (path, None, text), or None."""
+    old_in = status != "A" and front_matter_scope(old)
+    new_in = status != "D" and front_matter_scope(new)
+    if not old_in and not new_in:
+        return None
+    before = front_matter(git(repo, ["cat-file", "blob", old_blob])) if old_in else None
+    after = front_matter(git(repo, ["show", f"{head}:{new}"])) if new_in else None
+    if before == after:
+        return None
+    if before is None:
+        how = "front matter added"
+    elif after is None:
+        how = "front matter removed"
+    else:
+        how = "front matter edited"
+    return (old if old_in else new, None,
+            f"(front matter changed) {how}; front matter can carry settings (tm-pr-review, item 3)")
+
+
 def list_items(repo, base, head):
     base, head = resolve(repo, base), resolve(repo, head)
     items = []
     for status, old, old_blob, new in changed_entries(repo, base, head):
         items.extend(items_for(repo, base, head, status, old, old_blob, new))
+        fm_item = front_matter_item(repo, head, status, old, old_blob, new)
+        if fm_item:
+            items.append(fm_item)
     items.sort(key=lambda item: (item[0], item[1] or 0))
     return [f"{printable(path)}:{'-' if line is None else line}: {printable(text)}"
             for path, line, text in items] or ["none"]
@@ -482,6 +546,23 @@ def run_fixture(entry, fixture):
     return errors, result.returncode, output + err
 
 
+def front_matter_folders_problem(script_dir):
+    """None when FRONT_MATTER_FOLDERS names the same folders as UNOWNED_PATTERNS, else a message."""
+    source = script_dir / "check-protected-paths.py"
+    try:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError) as error:
+        return f"cannot read {source}: {error}"
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and getattr(node.targets[0], "id", None) == "UNOWNED_PATTERNS"):
+            unowned = tuple(p.lstrip("/") for p in ast.literal_eval(node.value))
+            if sorted(unowned) != sorted(FRONT_MATTER_FOLDERS):
+                return f"UNOWNED_PATTERNS {unowned} differ from FRONT_MATTER_FOLDERS {FRONT_MATTER_FOLDERS}"
+            return None
+    return f"no UNOWNED_PATTERNS assignment in {source}"
+
+
 def self_test(script_dir):
     failed = total = 0
     print("--- rule-word matcher")
@@ -503,6 +584,12 @@ def self_test(script_dir):
         problem = check()
         failed += bool(problem)
         print(f"    {'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
+
+    print("--- front-matter folders equal UNOWNED_PATTERNS of check-protected-paths.py")
+    total += 1
+    problem = front_matter_folders_problem(script_dir)
+    failed += bool(problem)
+    print(f"    {'FAIL' if problem else 'ok  '} FRONT_MATTER_FOLDERS" + (f": {problem}" if problem else ""))
 
     fixtures = script_dir / FIXTURES
     entry = script_dir / "check-skill-rule-changes.sh"

@@ -6,6 +6,9 @@
 # check-skill-rule-changes.py). Both reviewers get its output as the review input `rule-changes`,
 # computed by the BASE branch's copy of this script (tm-pr-review, "Inputs";
 # .github/workflows/pr-review.yml, "Rule changes from the base").
+# It also lists, as `<file>:-: (front matter changed) <how>; ...`, every Markdown file in the five
+# reference skill folders (ownerless in CODEOWNERS) whose YAML front matter the diff adds, removes or
+# edits (tm-pr-review, item 3).
 #
 #   scripts/check-skill-rule-changes.sh [--repo <dir>] <base> <head>   git diff <base> <head>
 #   scripts/check-skill-rule-changes.sh --self-test                     run the fixtures in

@@ -99,10 +99,11 @@ from memory.
    A new or changed Markdown file in those folders is judged like any other diff. The classifier
    reports a file there whose name does not end in `.md` (a script, a binary, a settings or hook
    file) as protected, so that case is `ESCALATE_TO_HUMAN` through its output. The classifier does
-   not read content: you read the diff, and one that changes the YAML front matter (the block
-   between the first two `---` lines) of a `SKILL.md` or reference file there is
-   `ESCALATE_TO_HUMAN` with the reason `protected path` and a note saying it is a front-matter
-   change: front matter can carry settings, and item 10 does not look at it.
+   not read content; `rule-changes` (item 10's input) does: it lists every Markdown file there whose
+   YAML front matter (the block between the first two `---` lines) the diff adds, removes or edits,
+   as one line `<file>:-: (front matter changed) <how>; ...`. Each such line is `ESCALATE_TO_HUMAN`
+   with the reason `protected path` and a note saying it is a front-matter change: front matter can
+   carry settings.
 4. **Bugfix: red test first** (`tm-testing`, "Bugfixes: red test first"). A bugfix task
    (`bugfix/` branch, `fix` type, or a task that describes a defect) needs a test that
    reproduces the defect in the diff, in a commit before or the same as the fix (see
@@ -163,7 +164,9 @@ from memory.
     a file under `.claude/skills/` or in a `CLAUDE.md`, as `<file>:<line on the base side>:
     <text>`; a line is left out when every sentence of it that holds a rule word reappears
     unchanged in the added lines of one hunk of the same file, and the listed text is the
-    whole line. Anything other than exactly one of the two `none` lines (an empty file too) is
+    whole line. A line whose text starts with `(front matter changed)` is item 3's, not this
+    item's: it is judged there and is not a `rule-weakened` line. Any other content than exactly
+    one of the two `none` lines (an empty file too) is
     `ESCALATE_TO_HUMAN` with one finding `rule-weakened` that quotes each listed line, unless
     `TASK` explicitly names that exact change for every listed line. Judge each listed line
     against the diff and say in the finding whether it really weakens a rule (removed,
