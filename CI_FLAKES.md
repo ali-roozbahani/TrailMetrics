@@ -35,7 +35,10 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
     green)
 - Notes: the case was added by S6 of #497 with the parallel runner (`gate_run_self_tests`); it passed in the CI of #497 and #498
   and in every local run. The runner claims a self-test with an atomic `mkdir "$state/claim-$i"`, so a double start is not explained
-  yet; whether the real gate can run a self-test twice is the question of the queue entry `gate-parallel-self-test-double-run`.
+  yet. Not reproduced locally (a harness of the runner under CPU load: macOS bash 3.2, 300 runs; bash 5.3, 500 runs; always 3
+  starts). Owner decision of 2026-12-06: no diagnostic change at count 1 (the queue entry `gate-parallel-self-test-double-run` was
+  dropped); if it happens again (count 2), the handling of that occurrence adds the diagnostic (which worker claimed each index,
+  printed on failure) as an owner entry.
 
 ## ios-ui-route-map-press-lost
 
