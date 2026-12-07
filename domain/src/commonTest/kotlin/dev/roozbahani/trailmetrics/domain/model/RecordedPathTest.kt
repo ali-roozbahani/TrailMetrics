@@ -10,7 +10,7 @@ class RecordedPathTest {
     private fun point(index: Int) = Coordinates(latitude = index / 1000.0, longitude = -index / 1000.0)
 
     @Test
-    fun `every point added is read back in order, across a tail, a first tree level and a deeper one`() {
+    fun `every point added is read back in order across the tail and three tree levels`() {
         // 32 fill the tail, 1056 fill the first tree level, 32800 the second: this count reaches a third.
         val count = 40_000
         var path = RecordedPath.of(emptyList())
@@ -37,7 +37,7 @@ class RecordedPathTest {
     }
 
     @Test
-    fun `a recorded path is taken as it is, any other list is copied`() {
+    fun `a recorded path is taken as it is and any other list is copied`() {
         val path = RecordedPath.of(listOf(point(0), point(1)))
 
         assertSame(path, RecordedPath.of(path))
