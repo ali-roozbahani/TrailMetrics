@@ -61,7 +61,7 @@ internal class RecordedPath private constructor(
         copy[childIndex] = if (level == BITS) {
             Node(leaf)
         } else {
-            val child = parent[childIndex] as Node?
+            val child = parent[childIndex] as? Node
             Node(if (child != null) pushTail(level - BITS, child.children, leaf) else newPath(level - BITS, leaf))
         }
         return copy

@@ -363,8 +363,8 @@ fun TrackingScreen(
                     RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
                 }
 
-                // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its index:
-                // a line that is the same instance as before is skipped, so a new point redraws only the last line.
+                // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
+                // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
                 state.recordedLines.forEachIndexed { index, line ->
                     key(index) {
                         RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)

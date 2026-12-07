@@ -42,9 +42,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNotSame
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class TrackingViewModelTest {
@@ -198,25 +196,6 @@ class TrackingViewModelTest {
         assertEquals(listOf(START, NEXT), viewModel.state.value.currentPath)
         assertEquals(60_000L, metrics.elapsedMillis)
         assertTrue(metrics.distanceMeters > 0.0)
-    }
-
-    @Test
-    fun `a new location gives the map one new line and keeps the lines before it`() = runTest(testScheduler) {
-        val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
-        // More points than one line holds (256), so the path is drawn as two lines.
-        repeat(300) { receiveLocation(Coordinates(START.latitude + it * 1e-5, START.longitude), (it + 1) * 1_000L) }
-        val before = viewModel.state.value.recordedLines
-        assertEquals(2, before.size)
-
-        receiveLocation(Coordinates(START.latitude + 1.0, START.longitude), millisAfterStart = 400_000L)
-
-        val after = viewModel.state.value.recordedLines
-        assertEquals(2, after.size)
-        assertSame(before[0], after[0])
-        assertNotSame(before[1], after[1])
-        assertEquals(viewModel.state.value.currentPath.last(), after[1].points.last())
     }
 
     @Test

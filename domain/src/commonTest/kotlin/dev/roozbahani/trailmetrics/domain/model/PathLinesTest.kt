@@ -27,7 +27,8 @@ class PathLinesTest {
         assertEquals(listOf(MAX_POINTS_PER_LINE, MAX_POINTS_PER_LINE, 2), lines.map { it.points.size })
         assertEquals(lines[0].points.last(), lines[1].points.first())
         assertEquals(lines[1].points.last(), lines[2].points.first())
-        assertEquals(List(count) { point(it) }, lines.flatMapIndexed { i, line -> if (i == 0) line.points else line.points.drop(1) })
+        val joined = lines.first().points + lines.drop(1).flatMap { it.points.drop(1) }
+        assertEquals(List(count) { point(it) }, joined)
     }
 
     @Test
