@@ -396,12 +396,12 @@ class RouteScreenTest {
     }
 
     @Test
-    fun `a missing location permission shows its error and asks for the permission at once`() {
+    fun `a missing location permission asks for the permission at once without an error message`() {
         locationRepository.currentLocationResult = Result.failure(RouteError.MissingLocationPermission())
 
         showRoute().waitForIdle()
 
-        robot.assertMessageShown(RouteError.MissingLocationPermission().toUiError().stringRes)
+        robot.assertMessageNotShown(RouteError.MissingLocationPermission().toUiError().stringRes)
         val request = assertNotNull(shadowOf(composeRule.activity).lastRequestedPermission, "a permission request")
         assertContentEquals(LOCATION_PERMISSIONS, request.requestedPermissions)
     }

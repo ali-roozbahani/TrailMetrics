@@ -98,10 +98,12 @@ class RouteViewModel(
     }
 
     private suspend fun handleCurrentLocationErrors(error: RouteError) {
-        _events.send(RouteEvent.ShowError(error.toUiError()))
-
+        // A missing permission is explained by the location disclosure the request shows; a snackbar behind it
+        // would repeat it.
         if (error is RouteError.MissingLocationPermission) {
             _events.send(RouteEvent.RequestLocationPermission)
+        } else {
+            _events.send(RouteEvent.ShowError(error.toUiError()))
         }
     }
 
