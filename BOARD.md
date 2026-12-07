@@ -264,15 +264,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: audit 61 has compared the local and the CI reviewer on this diff and decided whether a concurrency-specific checklist item or a fixed `TASK` input (the local run got the PR title and description as of the commit, the CI run gets the final description) closes the gap, and the chosen change is done or the record is deleted.
 - Refs: `.claude/skills/tm-robustness/SKILL.md` (D7); `.claude/skills/tm-pr-review/SKILL.md` (item 15); PR #219.
 
-### local-reviewer-reads-working-tree-rules
-- Type: task
-- Area: skills
-- Order: 280
-- Source: PR for review-task-rehearsal (task 61a, decision 5)
-- Problem: The local `pr-reviewer` reads the PR's own `.claude/` and `CLAUDE.md` files from the working tree, while CI's reviewer reads the base's copies (the "Build review inputs" step replaces them), so a PR that edits a skill is judged by the edited skill locally and by the old one in CI. It showed on #234: rule D7 was visible only locally. The `TASK` header that `scripts/review-task.sh` prints repeats CI's sentence that the working tree holds the base's copies, which is not true for a local run. This is an owner decision, not a same-subject fix.
-- Done when: the owner decides whether the local input builder copies the base's instruction files into a scratch tree like CI does, and the skills and `scripts/review-task.sh` say what the decision is.
-- Refs: `.github/workflows/pr-review.yml` ("Build review inputs"); `scripts/review-task.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); PR #234.
-
 ### widget-catalog-keys-go-stale-on-build
 - Type: task
 - Area: iosApp/TrackingWidget
