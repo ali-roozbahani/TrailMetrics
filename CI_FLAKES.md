@@ -327,7 +327,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 15 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 12 (the current name of the first two jobs' merged job)
+- Count: 16 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 13 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -393,6 +393,12 @@ run, and the jobs it hit are counted below.
     abandoned". Android and tooling passed. The next push run of `main`, 47143491665 (merge of #476, c32e9a13, which contains
     8efb08b8), was green with its macOS job acquired, so no `workflow_dispatch` run was needed; the run was acknowledged
     (`scripts/main-ci-status.sh --ack 47140364447`) on the owner's decision of 2026-12-03 to ack it once that run was green.
+  - 2026-12-07, run 47836510602 (push to `main`, merge of #528, 65db9450), job `iOS build — lint, app build, package tests`, re-run:
+    no. The job waited 15 minutes (13:59:02Z to 14:14:03Z) and was cancelled with no step run; the check-run annotation says "The
+    job was not acquired by Runner of type hosted even after multiple attempts", with the macOS arm64 capacity notice; `iOS — all
+    stages` failed. Android and tooling passed. The next push run of `main`, 47841029038 (merge of #529, c2e3a905, which contains
+    65db9450), was `success full` with its macOS job acquired, so the agent acknowledged the run itself
+    (`scripts/main-ci-status.sh --ack 47836510602`, `tm-pr-workflow`, "Before starting"; the owner's plan of 2026-12-07 named it).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
