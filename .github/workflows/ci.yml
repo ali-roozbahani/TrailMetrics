@@ -193,6 +193,11 @@ jobs:
           path: ${{ runner.temp }}/android-build-diagnostics/
           if-no-files-found: warn
 
+      # The minified release variant (R8 with the app's keep rules), unsigned: the upload key never reaches CI
+      # (docs/release/android-release-build.md). A change that breaks R8 fails here, not at the owner's next upload.
+      - name: Build the minified release
+        run: ./gradlew :androidApp:app:assembleRelease
+
       # Crashlytics without Analytics or the advertising ID (owner decision 2026-11-25): the merged manifest of the build above.
       - name: No analytics (Android)
         run: scripts/check-no-analytics-linked.sh --android
