@@ -55,6 +55,26 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The heaps of this job's Gradle and Kotlin daemons (owner decision of 2026-12-07, after run 47828867527 of main:
+      # packageDebug ran out of heap, "java.lang.OutOfMemoryError: Java heap space" in zipflinger, the flake
+      # android-package-debug-incremental-failure of CI_FLAKES.md). For this job only: the repository's gradle.properties
+      # (-Xmx2048m) also serves the local gate and the owner's machine, where it never ran out. Gradle reads
+      # $GRADLE_USER_HOME/gradle.properties over the project's, and org.gradle.jvmargs there is the JVM of the build daemon
+      # itself (GRADLE_OPTS would reach only the client). kotlin.daemon.jvmargs is set too: without it the Kotlin daemon
+      # copies the Gradle daemon's -Xmx, and two 4 GB heaps plus the test workers would crowd the runner. The runner of a
+      # public repository has 4 CPUs and 16 GB (GitHub's hosted-runner reference): 4 GB + 2 GB of heap, with metaspace,
+      # the test workers and the OS, stays well inside it. The step runs before the first ./gradlew of the job, so every
+      # step's run uses the one daemon started with these arguments; "Record the build state before assembleDebug"
+      # prints the running daemons' flags.
+      - name: Set the Gradle and Kotlin daemon heaps for this runner
+        run: |
+          {
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+            echo 'kotlin.daemon.jvmargs=-Xmx2g'
+          } >> "$GRADLE_USER_HOME/gradle.properties"
+          echo "--- $GRADLE_USER_HOME/gradle.properties"
+          cat "$GRADLE_USER_HOME/gradle.properties"
+
       # Robolectric downloads its Android framework jar (android-all-instrumented, one per SDK level, about 190 MB for
       # SDK 35) into the local Maven repository the first time a test needs it. Downloading it in every run failed three
       # runs on main (CI_FLAKES.md, robolectric-artifact-download-failed), so the jar is cached. Keyed on the Robolectric
@@ -122,7 +142,9 @@ jobs:
       # Diagnostics for the flake android-package-debug-incremental-failure (CI_FLAKES.md; BOARD.md record
       # flake-android-package-debug-incremental-failure): packageDebug failed three times on main with
       # "IncrementalSplitterRunnable" and no cause line. Recorded before the build: the runner image, whether Setup Gradle
-      # restored the Gradle User Home (its own log names each key) and the state of androidApp/app/build. The build keeps
+      # restored the Gradle User Home (its own log names each key), the runner's memory and CPUs, the running Gradle and
+      # Kotlin daemons with their JVM flags (the heap in effect, set by "Set the Gradle and Kotlin daemon heaps for this
+      # runner") and the state of androidApp/app/build. The build keeps
       # its --stacktrace --info output in a file, prints its tail on a failure and uploads it with the state below.
       - name: Record the build state before assembleDebug
         run: |
@@ -132,6 +154,11 @@ jobs:
             echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
             uname -a
             echo "Gradle User Home restored by Setup Gradle: ${GRADLE_BUILD_ACTION_CACHE_RESTORED:-unset} (keys: the Setup Gradle step's log)"
+            echo "--- runner memory and CPUs"
+            free -m
+            nproc
+            echo "--- running Gradle and Kotlin daemons and their JVM flags (the -Xmx is the heap in effect)"
+            jps -lvm 2>/dev/null | grep -E 'GradleDaemon|KotlinCompileDaemon' || echo "no Gradle or Kotlin daemon running"
             du -sh "$HOME/.gradle/caches"/* 2>/dev/null || true
             echo "--- androidApp/app/build before assembleDebug"
             du -sh androidApp/app/build 2>/dev/null || echo "androidApp/app/build: absent"

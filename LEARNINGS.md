@@ -1142,3 +1142,15 @@ was right to refuse; #526's own review, with the `cd`, a `pwd` and the Agent cal
 was recorded. The hook's reason went to its stderr on exit 0, which the session never sees, so the three refusals gave no
 reason. Since then the hook stores the reason and `scripts/local-review-gate.sh check <sha>` prints it; `tm-pr-review`,
 "Orchestrator's part", step 2 says the `cd` is a turn of its own.
+
+## packageDebug on CI: an OutOfMemoryError behind "IncrementalSplitterRunnable" (2026-12-07)
+
+The flake `android-package-debug-incremental-failure` (`CI_FLAKES.md`) failed `:androidApp:app:packageDebug` on `main`
+four times with "A failure occurred while executing ...PackageAndroidArtifact$IncrementalSplitterRunnable" and, for the
+first three, no cause line. With `--stacktrace --info` (added 2026-12-06), run 47828867527 showed it: "Caused by:
+java.lang.OutOfMemoryError: Java heap space" in zipflinger's `Compressor.deflate`. The Android build job runs lint,
+detekt, the tests and `assembleDebug` in one Gradle daemon with the repository's `-Xmx2048m`, and the packaging step
+needed more. The fix (#529) is CI-only: a step before the job's first `./gradlew` writes `org.gradle.jvmargs=-Xmx4g`
+and `kotlin.daemon.jvmargs=-Xmx2g` to `$GRADLE_USER_HOME/gradle.properties`, which Gradle reads over the project's
+file and which sets the daemon's own JVM (`GRADLE_OPTS` reaches only the client). Setting the Kotlin daemon's heap
+keeps it from copying the 4 GB. The local gate and the owner's machine keep `-Xmx2048m`: they never ran out.
