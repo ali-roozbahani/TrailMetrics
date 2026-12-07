@@ -117,8 +117,8 @@ worker only; a wait of a frame or two. Leave out what the chain does not prove.
   drops debug lines (`AndroidLogger` writes `debug` only when the app is debuggable) and keeps error lines, so the rule
   holds at every level. Why: the owner's decision of 2026-12-07 keeps location history on the device, and a log is
   read by other tools (adb, a bug report). Example: `RouteDraftSaver` (logs the exception's class). Enforced: reviewer
-  only; `git grep -nE 'logger\.(debug|error)\(.*\$\{?(expected|failure|e)\b' -- '*.kt'` lists every logged exception,
-  each to be followed by `::class`. Severity: blocking.
+  only; `git grep -nE '\.(debug|error)\(.*\$' -- '*.kt'` lists every interpolating log line (a `Logger` through any
+  name), and `git grep -nE 'Log\.[a-z]\(.*\$' -- '*.kt'` the direct ones, each to be read. Severity: blocking.
 
 ## Dispatchers and threads
 

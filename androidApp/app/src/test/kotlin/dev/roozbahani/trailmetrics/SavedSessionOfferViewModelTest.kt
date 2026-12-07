@@ -301,7 +301,7 @@ class SavedSessionOfferViewModelTest {
 
         assertEquals(1, launcher.stopCalls)
         assertTrue(uncaught.isEmpty())
-        assertTrue("service gone" in logger.messages.single())
+        assertTrue("IllegalStateException" in logger.messages.single())
         assertEquals(listOf<SavedSessionOfferEvent>(SavedSessionOfferEvent.DiscardFailed), events)
     }
 

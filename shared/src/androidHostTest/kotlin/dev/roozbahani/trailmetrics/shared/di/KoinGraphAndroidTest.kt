@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.shared.di
 
 import android.content.SharedPreferences
+import dev.roozbahani.trailmetrics.domain.util.Logger
 import org.koin.dsl.module
 import kotlin.test.Test
 
@@ -24,8 +25,15 @@ class KoinGraphAndroidTest {
         )
     }
 
-    // KeyValueStorage stays real; only the SharedPreferences it wraps, which comes from a Context, is faked.
+    // KeyValueStorage stays real; only the SharedPreferences it wraps, which comes from a Context, is faked. The
+    // Logger reads whether the app is debuggable from the Context (AndroidLogger), so it is faked too.
     private val androidFakesModule = module {
         single<SharedPreferences> { FakeSharedPreferences() }
+        single<Logger> { SilentLogger }
+    }
+
+    private object SilentLogger : Logger {
+        override fun debug(tag: String, message: String) = Unit
+        override fun error(tag: String, message: String) = Unit
     }
 }

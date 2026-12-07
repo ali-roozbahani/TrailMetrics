@@ -36,7 +36,7 @@ internal fun warmUp(
         } catch (e: CancellationException) {
             throw e
         } catch (expected: Exception) {
-            logger.debug(TAG, "Warming up failed, the first caller builds it again: $expected")
+            logger.debug(TAG, "Warming up failed, the first caller builds it again: ${expected::class.simpleName}")
             expected
         }
     }
