@@ -111,17 +111,18 @@ class AppBackupRulesTest {
         val result = linkedMapOf<String, MutableList<Rule>>()
         val parser = application.resources.getXml(xmlRes)
         var rulesDepth = 3
-        var section: MutableList<Rule>? = null
+        var section: String? = null
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG) continue
             val depth = parser.depth
             when {
                 depth == 1 && parser.name == FULL_BACKUP_CONTENT -> {
                     rulesDepth = 2
-                    section = mutableListOf<Rule>().also { result[parser.name] = it }
+                    section = parser.name.also { result[it] = mutableListOf() }
                 }
-                depth == rulesDepth -> checkNotNull(section) { "a rule outside a section" }.add(parser.rule())
-                depth == 2 -> section = mutableListOf<Rule>().also { result[parser.name] = it }
+                depth == rulesDepth ->
+                    result.getValue(checkNotNull(section) { "a rule outside a section" }).add(parser.rule())
+                depth == 2 -> section = parser.name.also { result[it] = mutableListOf() }
             }
         }
         return result
