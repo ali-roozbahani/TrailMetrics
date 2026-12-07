@@ -205,7 +205,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostF
         assertNull(posted)
         assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
         assertTrue(
-            logger.errors.any { it.contains("Posting the session-ended notification failed") },
+            logger.errors.any { it == "Posting the session-ended notification failed: SecurityException" },
             "a failed post is logged at error level (owner decision of 2026-12-03): ${logger.errors}"
         )
     }
@@ -220,7 +220,7 @@ class SessionEndedNotifierTransitionsAndroidHostTest : SessionEndedNotifierHostF
         assertNull(posted)
         assertEquals(SessionEndedPostOutcome.Failed, notifier.lastPostOutcome)
         assertTrue(
-            logger.errors.any { it.contains("Posting the session-ended notification failed") },
+            logger.errors.any { it == "Posting the session-ended notification failed: UnsupportedOperationException" },
             "a failed post is logged at error level (owner decision of 2026-12-03): ${logger.errors}"
         )
 
@@ -311,7 +311,7 @@ class SessionEndedNotifierRemovalAndroidHostTest : SessionEndedNotifierHostFixtu
 
         assertEquals(SessionEndedRemovalOutcome.Failed, notifier.lastRemovalOutcome)
         assertTrue(
-            logger.messages.any { it.contains("Removing the session-ended notification failed") },
+            "Removing the session-ended notification failed: UnsupportedOperationException" in logger.messages,
             logger.messages.toString()
         )
 

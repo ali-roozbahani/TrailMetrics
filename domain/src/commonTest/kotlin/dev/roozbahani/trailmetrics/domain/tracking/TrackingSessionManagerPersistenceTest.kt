@@ -429,7 +429,10 @@ class TrackingSessionManagerPersistenceTest {
 
             assertEquals(TrackingState.Idle, manager.currentState.value)
             assertNull(manager.sessionDetails.value)
-            assertTrue(logger.loggedMessages.any { "disk full" in it.second })
+            assertTrue(
+                logger.loggedMessages.any { it.second == "Clearing the stored session failed: IllegalStateException" },
+                logger.loggedMessages.toString()
+            )
             // The stored row stays, to be offered again by the next restore.
             assertIs<TrackingState.Finished>(store.stored)
 
@@ -579,7 +582,10 @@ class TrackingSessionManagerPersistenceTest {
 
         assertEquals(TrackingState.Idle, manager.currentState.value)
         assertNull(manager.sessionDetails.value)
-        assertTrue(logger.loggedMessages.any { "disk full" in it.second })
+        assertTrue(
+            logger.loggedMessages.any { it.second == "Clearing the stored session failed: IllegalStateException" },
+            logger.loggedMessages.toString()
+        )
     }
 
     @Test
@@ -614,7 +620,10 @@ class TrackingSessionManagerPersistenceTest {
 
         manager.clearSession()
 
-        assertTrue(logger.loggedMessages.any { "disk full" in it.second })
+        assertTrue(
+            logger.loggedMessages.any { it.second == "Clearing the stored session failed: IllegalStateException" },
+            logger.loggedMessages.toString()
+        )
     }
 
     @Test
@@ -628,7 +637,10 @@ class TrackingSessionManagerPersistenceTest {
 
         val tracking = assertIs<TrackingState.Tracking>(manager.currentState.value)
         assertEquals(listOf(point1, point2), tracking.metrics.path)
-        assertTrue(logger.loggedMessages.any { "disk full" in it.second })
+        assertTrue(
+            logger.loggedMessages.any { it.second == "Saving the session failed: IllegalStateException" },
+            logger.loggedMessages.toString()
+        )
         assertEquals(emptyList(), store.savedStates)
 
         store.saveFailure = null

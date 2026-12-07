@@ -100,7 +100,7 @@ class RouteDraftSaverTest {
         testScheduler.runCurrent()
 
         assertEquals(listOf<StoredRouteDraft?>(draftB), store.writes)
-        assertTrue(logger.loggedMessages.single().second.contains("disk full"))
+        assertEquals("Writing the route draft failed: IllegalStateException", logger.loggedMessages.single().second)
     }
 
     @Test
@@ -123,7 +123,10 @@ class RouteDraftSaverTest {
 
         assertNull(saver.restore())
 
-        assertTrue(logger.loggedMessages.single().second.contains("corrupt row"))
+        assertEquals(
+            "Reading the stored route draft failed: IllegalStateException",
+            logger.loggedMessages.single().second
+        )
         assertEquals(draftA, store.stored)
         assertEquals(emptyList(), store.writes)
     }

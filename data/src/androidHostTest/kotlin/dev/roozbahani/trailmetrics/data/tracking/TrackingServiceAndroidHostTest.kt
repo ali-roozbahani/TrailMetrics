@@ -315,7 +315,10 @@ class TrackingServiceRestartAndroidHostTest : TrackingServiceHostFixture() {
         val notice = assertNotNull(posted(TrackingService.RESTORED_NOTIFICATION_ID))
         assertEquals("Could not restore your saved session, tap to open", notice.text())
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
-        assertTrue(fakeLogger.debugMessages.any { "unreadable" in it }, fakeLogger.debugMessages.toString())
+        assertTrue(
+            "Restoring the session after a restart failed: IllegalStateException" in fakeLogger.debugMessages,
+            fakeLogger.debugMessages.toString()
+        )
     }
 
     @Test

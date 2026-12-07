@@ -186,7 +186,7 @@ class RouteViewModelDraftTest {
 
         assertEquals(RouteState(startPoint = CURRENT_LOCATION), viewModel.state.value)
         assertEquals(emptyList(), events)
-        assertTrue(logger.messages.single().contains("corrupt row"))
+        assertEquals("Reading the stored route draft failed: IllegalStateException", logger.messages.single())
         assertEquals(STORED_PLAN, store.stored, "the stored row was replaced before the user changed the plan")
         assertEquals(0, store.clearCallCount)
     }
@@ -282,7 +282,7 @@ class RouteViewModelDraftTest {
 
         assertEquals(listOf(RoutePoint(WP_A, 0), RoutePoint(WP_B, 1)), viewModel.state.value.waypoints)
         assertEquals(emptyList(), events)
-        assertEquals(2, logger.messages.count { it.contains("disk full") })
+        assertEquals(2, logger.messages.count { it == "Writing the route draft failed: IllegalStateException" })
     }
 
     // endregion

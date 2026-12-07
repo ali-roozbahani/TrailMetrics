@@ -107,7 +107,10 @@ class RestartActionTest {
         handleRestart({ error("unreadable") }, logger, effects)
 
         assertEquals(listOf("notice: ${RestartNotice.RestoreFailed}"), effects.calls)
-        assertTrue(logger.messages.any { "unreadable" in it })
+        assertTrue(
+            "Restoring the session after a restart failed: IllegalStateException" in logger.messages,
+            logger.messages.toString()
+        )
     }
 
     @Test

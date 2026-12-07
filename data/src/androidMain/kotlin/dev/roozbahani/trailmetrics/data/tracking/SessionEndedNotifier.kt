@@ -88,7 +88,7 @@ class SessionEndedNotifier(
             failure: Exception
         ) {
             lastRemovalOutcome = SessionEndedRemovalOutcome.Failed
-            logger.debug(TAG, "Removing the session-ended notification failed: $failure")
+            logger.debug(TAG, "Removing the session-ended notification failed: ${failure::class.simpleName}")
         }
     }
 
@@ -102,7 +102,7 @@ class SessionEndedNotifier(
             failure: Exception
         ) {
             lastPostOutcome = SessionEndedPostOutcome.Failed
-            logger.error(TAG, "Posting the session-ended notification failed: $failure")
+            logger.error(TAG, "Posting the session-ended notification failed: ${failure::class.simpleName}")
         }
     }
 

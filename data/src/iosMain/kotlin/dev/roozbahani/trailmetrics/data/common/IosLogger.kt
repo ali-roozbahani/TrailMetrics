@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.data.common
 
 import dev.roozbahani.trailmetrics.domain.util.Logger
+import org.koin.core.scope.Scope
 import platform.Foundation.NSLog
 
 class IosLogger : Logger {
@@ -13,4 +14,4 @@ class IosLogger : Logger {
     }
 }
 
-actual fun createLogger(): Logger = IosLogger()
+actual fun Scope.createLogger(): Logger = IosLogger()
