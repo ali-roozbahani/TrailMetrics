@@ -54,8 +54,7 @@ dependencies {
 }
 
 // Coverage regression gate (`koverVerify`, run by scripts/pre-push-check.sh and CI): a floor a
-// little below this module's measured line coverage from its own tests (36.87% when MetricTextsTest,
-// its first tests, landed in the locale-formatted-metrics epic; the Compose UI and map composables are
+// little below this module's measured line coverage from its own tests (the Compose UI and map composables are
 // covered by the feature modules' tests, which this module's koverVerify does not see).
 // The number is this module's entry in config/kover-floors.properties (key: the directory name),
 // which scripts/check-kover-floors.sh lets only go up; no file, no entry or no integer fails the build.
