@@ -53,7 +53,7 @@ private fun writeSnapshot(file: File, bitmap: Bitmap): String? {
         }
         file.absolutePath
     } catch (ex: IOException) {
-        Log.e("MapSnapshotSaver", "Failed to save map snapshot", ex)
+        Log.e("MapSnapshotSaver", "Failed to save map snapshot: ${ex::class.simpleName}")
         null
     } finally {
         // The scaled copy is ours to release; the original belongs to the Maps callback.

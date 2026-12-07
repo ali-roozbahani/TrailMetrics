@@ -248,7 +248,7 @@ class TrackingSessionManager(
         } catch (e: CancellationException) {
             throw e
         } catch (expected: Exception) {
-            logger.debug(TAG, "Clearing the stored session failed: $expected")
+            logger.debug(TAG, "Clearing the stored session failed: ${expected::class.simpleName}")
         }
         // Compare-and-set: a session started while the clear ran is not touched.
         if (clearing is TrackingState.Finished) {
@@ -290,7 +290,7 @@ class TrackingSessionManager(
         } catch (expected: Exception) {
             // Tracking goes on and the next state is saved again; the user is told once per session that the
             // recording may not be saved ([unsavedSessionWarning]).
-            logger.debug(TAG, "Saving the session failed: $expected")
+            logger.debug(TAG, "Saving the session failed: ${expected::class.simpleName}")
             unsavedSessionWarning.onSaveFailed()
         }
     }
@@ -339,7 +339,7 @@ class TrackingSessionManager(
 
                     is LocationUpdate.Unavailable -> {
                         consecutiveUnavailableCount++
-                        logger.debug(TAG, "Location unavailable: ${update.reason}")
+                        logger.debug(TAG, "Location unavailable: ${update.reason::class.simpleName}")
                         if (consecutiveUnavailableCount >= UNAVAILABLE_THRESHOLD) {
                             _locationIssues.tryEmit(update.reason)
                         }

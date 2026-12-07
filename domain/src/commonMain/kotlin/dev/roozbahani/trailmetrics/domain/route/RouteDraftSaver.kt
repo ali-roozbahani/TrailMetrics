@@ -47,7 +47,7 @@ class RouteDraftSaver(
         } catch (e: CancellationException) {
             throw e
         } catch (expected: Exception) {
-            logger.debug(TAG, "Reading the stored route draft failed: $expected")
+            logger.debug(TAG, "Reading the stored route draft failed: ${expected::class.simpleName}")
             null
         }
 
@@ -61,7 +61,7 @@ class RouteDraftSaver(
         } catch (e: CancellationException) {
             throw e
         } catch (expected: Exception) {
-            logger.debug(TAG, "Writing the route draft failed: $expected")
+            logger.debug(TAG, "Writing the route draft failed: ${expected::class.simpleName}")
         }
     }
 

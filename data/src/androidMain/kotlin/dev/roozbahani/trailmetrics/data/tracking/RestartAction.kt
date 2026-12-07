@@ -64,7 +64,7 @@ internal suspend fun handleRestart(restore: suspend () -> TrackingState, logger:
     } catch (e: CancellationException) {
         throw e
     } catch (expected: Exception) {
-        logger.debug(TAG, "Restoring the session after a restart failed: $expected")
+        logger.debug(TAG, "Restoring the session after a restart failed: ${expected::class.simpleName}")
         RestartAction.ShowNotice(RestartNotice.RestoreFailed)
     }
     when (action) {
