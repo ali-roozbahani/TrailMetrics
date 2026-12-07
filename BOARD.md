@@ -329,15 +329,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: `cold_start_first_frame_ms` has a baseline on a named real device of each platform (same test, same build as the emulator or simulator baseline, its runs recorded), or the owner decided not to take one.
 - Refs: `docs/performance/README.md`; `docs/performance/ios-cold-start.md`; `performance-baseline-remaining-metrics`.
 
-### android-predictive-back
-- Type: task
-- Area: androidApp/app, androidApp/feature-tracking
-- Order: 700
-- Source: spike android/skills 2026-11-15
-- Problem: Needs the owner's decision (polish, and a possible new dependency). The manifest does not set `android:enableOnBackInvokedCallback`, so the system default applies: predictive back is on for API 36 and later at target 37 and not on API 33 to 35. The only back handling is `BackHandler(enabled = hasActiveSession)` in `TrackingScreen.kt`, which confirms before leaving an active session. `androidx.navigationevent`'s `NavigationBackHandler` would add the back-gesture progress for an animation; it is a new dependency.
-- Done when: the owner decided whether predictive back is wanted below API 36 (the manifest attribute set to `true`) and whether the tracking confirmation moves to `NavigationBackHandler`, and the decision is implemented or this record is deleted as declined.
-- Refs: `androidApp/app/src/main/AndroidManifest.xml`; `androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/TrackingScreen.kt` (`BackHandler`).
-
 ### android-production-gaps-unassigned
 - Type: task
 - Area: androidApp, config, CI
