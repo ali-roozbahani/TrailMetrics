@@ -74,7 +74,7 @@ final class HistoryViewModelTests: XCTestCase {
             snapshotFileDeleter: deleter
         )
 
-        let url = viewModel.snapshotURL(for: activity)
+        let url = viewModel.snapshotURL(for: activity.toSummary())
 
         XCTAssertEqual(url, URL(fileURLWithPath: "/current/snapshot-9.png"))
         XCTAssertEqual(deleter.resolvedStoredPaths, ["/old-container/snapshot-9.png"])
@@ -87,6 +87,6 @@ final class HistoryViewModelTests: XCTestCase {
             snapshotFileDeleter: FakeSnapshotFileDeleter(resolvedPath: nil)
         )
 
-        XCTAssertNil(viewModel.snapshotURL(for: activity))
+        XCTAssertNil(viewModel.snapshotURL(for: activity.toSummary()))
     }
 }
