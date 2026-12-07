@@ -184,9 +184,6 @@ Kotlin-declared library function stays unresolved. Off for that reason, with the
 ## Known deviations in the current code
 
 Don't copy these as a pattern for new code. Each names its board record.
-- The location launchers in `RouteScreen` and `TrackingScreen` do nothing on a refusal, there is no
-  rationale and no way to the app's settings, and the notification permission is asked on every entry
-  with an empty result (S2; `android-location-permission-denial-and-disclosure`).
 - `TrackingSessionManager` keeps a scope (`scope`) and launches `_state.collect { persist(it) }` from
   `init`; `RouteDraftSaver` has the same shape. Both are documented in the code and stay as they are
   (M9).

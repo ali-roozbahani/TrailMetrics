@@ -1,13 +1,14 @@
 package dev.roozbahani.trailmetrics.feature.route
 
-import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.error.toUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
@@ -41,6 +42,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * [RouteRoot] with the real [RouteViewModel] from [routeModule], on fake repositories, under
@@ -396,14 +398,31 @@ class RouteScreenTest {
     }
 
     @Test
-    fun `a missing location permission shows its error and asks for the permission at once`() {
+    fun `a missing location permission shows the disclosure and asks the system only after Continue`() {
         locationRepository.currentLocationResult = Result.failure(RouteError.MissingLocationPermission())
 
         showRoute().waitForIdle()
+            .assertLocationDisclosureShown()
+            .assertMessageNotShown(RouteError.MissingLocationPermission().toUiError().stringRes)
+        assertNull(shadowOf(composeRule.activity).lastRequestedPermission, "no system request before Continue")
 
-        robot.assertMessageShown(RouteError.MissingLocationPermission().toUiError().stringRes)
+        robot.clickLocationContinue().waitForIdle()
+            .assertLocationDisclosureNotShown()
         val request = assertNotNull(shadowOf(composeRule.activity).lastRequestedPermission, "a permission request")
         assertContentEquals(LOCATION_PERMISSIONS, request.requestedPermissions)
+    }
+
+    @Test
+    fun `granting location after the disclosure loads the current location`() {
+        locationRepository.currentLocationResult = Result.failure(RouteError.MissingLocationPermission())
+        showRoute().waitForIdle().clickLocationContinue().waitForIdle()
+        locationRepository.currentLocationResult = Result.success(START)
+
+        robot.answerLastPermissionRequest(granted = true).waitForIdle()
+
+        assertEquals(2, locationRepository.getCurrentLocationCalls)
+        robot.assertLocationDisclosureNotShown()
+        assertEquals(START, ViewModelProvider(composeRule.activity)[RouteViewModel::class.java].state.value.startPoint)
     }
 
     @Test
@@ -450,9 +469,5 @@ class RouteScreenTest {
             distanceMeters = 1234.0
         )
         val ROUTE_COORDINATES = GENERATED_ROUTE.points.map { it.coordinates }
-        val LOCATION_PERMISSIONS = arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        )
     }
 }
