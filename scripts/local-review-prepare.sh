@@ -16,10 +16,19 @@
 # whole integration branch before the one push (and of any ordinary branch) uses no option: its base is origin/main.
 #
 # Run it from the repository root (`git rev-parse --show-toplevel`) after the last commit (the working tree must be
-# clean). Anywhere else it refuses and names the root: the pr-reviewer started next runs from the session's working
-# directory and reads the repository's files from there, so a review started in a subdirectory reads wrong paths,
-# and one started inside the git directory (.git/review-input, in the first epic run) is not recorded by the
-# SubagentStop hook (scripts/claude-hooks/require-local-review.sh, which records only a review run from the root).
+# clean). Anywhere else it refuses and names the root, so the paths it computes are the clone's. The pr-reviewer
+# started next runs from the session's working directory and reads the repository's files from there: that is the
+# review tree below, which the session enters with `cd` before the reviewer and leaves after it. A review started
+# anywhere else (the root, a subdirectory, or inside the git directory as .git/review-input was in the first epic run)
+# is not recorded by the SubagentStop hook (scripts/claude-hooks/require-local-review.sh).
+# It also checks out the review tree, `<git common dir>/review-tree` (a linked worktree, detached at HEAD), and replaces
+# its instruction files with the base's copies the way the "Build review inputs" step of .github/workflows/pr-review.yml
+# does for the CI reviewer: every .claude/ directory, CLAUDE.md, CLAUDE.local.md and .mcp.json and .github/CODEOWNERS
+# are removed and the base's are extracted, from the tip of the base branch (origin/main, or <ref> with --base), as CI
+# takes them from the pull request's base SHA. The reviewer runs from that tree (owner decision of 2026-12-07: a PR is
+# not judged by rules it changes itself, and a local APPROVE that CI would not give is a false signal); the SubagentStop
+# hook records only a review run there, at HEAD. The tree is reused: each run checks it out again and removes what an
+# earlier run left (`git clean -fdx` inside it).
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
@@ -39,7 +48,7 @@ USAGE="usage: scripts/local-review-prepare.sh [--base <ref>] <body file> | --sel
 refuse() { echo "local-review-prepare: refused: $*" >&2; exit 1; }
 
 prepare() {
-    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc status problems
+    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc status problems tree
     [ -f "$body" ] || refuse "the PR description draft '$body' does not exist"
     local root here gd
     if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
@@ -92,15 +101,45 @@ $problems"
     fi
     "$SCRIPT_DIR/review-task.sh" --base "$base" "$body" > "$in/message.tmp"
     mv -- "$in/message.tmp" "$in/message"
+    review_tree "$sha" "$(git rev-parse "$against^{commit}")"
     echo "prepared the review of $sha (base $base)"
     echo "input directory: $in"
     echo "message file: $in/message ($(wc -c < "$in/message" | tr -d ' ') bytes)"
-    echo "The session's working directory is the repository root $root: start the reviewer from here, with no cd before it."
-    echo "Start the reviewer (Agent tool, subagent_type pr-reviewer) with exactly this prompt and nothing else:"
+    echo "review tree: $tree (HEAD's files, with the instruction files of $against as CI's reviewer gets them)"
+    echo "Start the reviewer from the review tree: run 'cd $tree' as a command of its own, then start the reviewer (Agent tool,"
+    echo "subagent_type pr-reviewer) with exactly this prompt and nothing else, then run 'cd $root' as a command of its own:"
     echo "---"
     printf 'SHA: %s\nMESSAGE_FILE: %s\n' "$sha" "$in/message"
     echo "---"
     [ -s "$in/rule-changes" ] || echo "WARNING: $in/rule-changes was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING rule-changes" >&2
+}
+
+# review_tree <sha> <rules sha>: the linked worktree <git common dir>/review-tree, detached at <sha>, with the instruction
+# files of <rules sha> in place of its own (the "Build review inputs" step of pr-review.yml). Sets `tree`.
+review_tree() {
+    local sha="$1" rules="$2" common p
+    local -a trusted
+    common="$(git rev-parse --path-format=absolute --git-common-dir)"
+    common="$(cd "$common" && pwd -P)"
+    tree="$common/review-tree"
+    if git worktree list --porcelain | grep -qxF "worktree $tree" && [ -e "$tree/.git" ]; then
+        git -C "$tree" checkout -q --detach --force "$sha" || refuse "the review tree $tree cannot be checked out at $sha"
+        git -C "$tree" clean -q -f -f -d -x || refuse "the review tree $tree cannot be cleaned"
+    else
+        rm -rf -- "$tree"
+        git worktree prune
+        git worktree add -q --detach "$tree" "$sha" || refuse "the review tree $tree cannot be created"
+    fi
+    find "$tree" -type l -delete
+    find "$tree" -name .claude -type d -prune -exec rm -rf {} +
+    find "$tree" \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name .mcp.json \) -type f -exec rm -f {} +
+    rm -f -- "$tree/.github/CODEOWNERS"
+    trusted=()
+    while IFS= read -r p; do trusted+=("$p"); done < <(git ls-tree -r --name-only "$rules" \
+        | grep -E '(^|/)(\.claude/|CLAUDE(\.local)?\.md$)|^\.github/CODEOWNERS$' || true)
+    if [ "${#trusted[@]}" -gt 0 ]; then
+        git archive "$rules" -- "${trusted[@]}" | tar -x -C "$tree" || refuse "the base's instruction files cannot be extracted into $tree"
+    fi
 }
 
 self_test() {
@@ -131,6 +170,9 @@ self_test() {
         cp "$SCRIPT_DIR/$f" "$repo/scripts/$f"
     done
     printf '/scripts/ @owner\n' > "$repo/.github/CODEOWNERS"
+    mkdir -p "$repo/.claude/skills/s" "$repo/sub"
+    printf 'base rule\n' > "$repo/.claude/skills/s/SKILL.md"
+    printf 'base claude\n' > "$repo/CLAUDE.md"
     printf '# Board\n\n## Tasks\n\n### gone-task\n- Type: task\n' > "$repo/BOARD.md"
     git -C "$repo" add -A && git -C "$repo" commit -q -m base
     git -C "$repo" remote add origin "$tmp/origin.git"
@@ -138,6 +180,9 @@ self_test() {
     git -C "$repo" fetch -q origin
     git -C "$repo" switch -q -c chore/x
     echo hello > "$repo/a.txt"
+    printf 'head rule\n' > "$repo/.claude/skills/s/SKILL.md"
+    printf 'head claude\n' > "$repo/sub/CLAUDE.md"
+    mkdir -p "$repo/.claude/agents" && printf 'new agent\n' > "$repo/.claude/agents/x.md"
     git -C "$repo" add -A && git -C "$repo" commit -q -m "chore: add a"
     printf '## What changed\nx\n\n## Skills/docs followed\ny\n\n## Tier 1\nz\n\n## Tier 2\nn\n\nBoard: -gone-task\n' > "$tmp/body.md"
     local sha
@@ -152,6 +197,21 @@ self_test() {
     check "message file starts with SHA" "SHA: $sha" 0 cat "$in/message"
     check "message file carries the description" "Board: -gone-task" 0 cat "$in/message"
     check "message file carries the board record" "### gone-task" 0 cat "$in/message"
+    # The review tree: HEAD's files, the base's instruction files (pr-review.yml, "Build review inputs").
+    local rt
+    rt="$(cd "$repo/.git" && pwd -P)/review-tree"
+    check "the review tree is named" "review tree: $rt" 0 run "$tmp/body.md"
+    check "the review tree is at HEAD" "$sha" 0 git -C "$rt" rev-parse HEAD
+    check "the review tree has HEAD's files" "hello" 0 cat "$rt/a.txt"
+    check "the review tree has the base's skill" "base rule" 0 cat "$rt/.claude/skills/s/SKILL.md"
+    check "the review tree has the base's CLAUDE.md" "base claude" 0 cat "$rt/CLAUDE.md"
+    check "the review tree has the base's CODEOWNERS" "/scripts/ @owner" 0 cat "$rt/.github/CODEOWNERS"
+    check "a CLAUDE.md the PR adds is not in the review tree" "absent" 0 bash -c "[ -e '$rt/sub/CLAUDE.md' ] && echo present || echo absent"
+    check "a .claude file the PR adds is not in the review tree" "absent" 0 bash -c "[ -e '$rt/.claude/agents/x.md' ] && echo present || echo absent"
+    check "the main clone's own files are untouched" "head rule" 0 cat "$repo/.claude/skills/s/SKILL.md"
+    echo leftover > "$rt/left.txt"
+    check "a second run reuses and cleans the review tree" "absent" 0 bash -c "cd '$repo' && bash scripts/local-review-prepare.sh '$tmp/body.md' >/dev/null && { [ -e '$rt/left.txt' ] && echo present || echo absent; }"
+    check "the prompt names the review tree to start from" "run 'cd $rt' as a command of its own" 0 run "$tmp/body.md"
     printf 'What changed only\n\nBoard: no changes\n' > "$tmp/bad.md"
     check "a description that CI's reviewer would fault is refused" "missing heading: skills/docs followed" 1 run "$tmp/bad.md"
     check "a missing draft is refused" "refused: the PR description draft" 1 run "$tmp/none.md"
@@ -188,7 +248,7 @@ self_test() {
     mkdir -p "$repo/sub"
     check "a run from a subdirectory is refused and names the root" "run it from the repository root (cd $(cd "$repo" && pwd -P))" 1 bash -c "cd '$repo/sub' && bash ../scripts/local-review-prepare.sh '$tmp/body.md'"
     check "a run from inside the git directory is refused and names the root" "inside the git directory, not in the work tree: run it from the repository root (cd $(cd "$repo" && pwd -P))" 1 bash -c "cd '$repo/.git/review-input' && bash '$repo/scripts/local-review-prepare.sh' '$tmp/body.md'"
-    check "the prompt says the reviewer starts from the root" "start the reviewer from here, with no cd before it" 0 run "$tmp/body.md"
+    check "the prompt says to come back to the root" "then run 'cd $(cd "$repo" && pwd -P)' as a command of its own" 0 run "$tmp/body.md"
     if [ "$fails" = 0 ]; then echo "local-review-prepare.sh self-test: all passed"; else echo "local-review-prepare.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?

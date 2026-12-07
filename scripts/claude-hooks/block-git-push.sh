@@ -213,7 +213,7 @@ fi
 {
     echo "Blocked: no local pr-reviewer verdict of APPROVE or ESCALATE_TO_HUMAN is recorded for HEAD ${HEAD_SHA:0:12}."
     echo "A missing or malformed record, a verdict for another commit, and CHANGES all block."
-    echo "Run: scripts/local-review-prepare.sh <pr body draft>, start the pr-reviewer on the message file it prints,"
+    echo "Run: scripts/local-review-prepare.sh <pr body draft>, start the pr-reviewer from the review tree it names,"
     echo "then record the reply with scripts/local-review-record-verdict.sh (tm-pr-review, \"Orchestrator's part\"), then push."
 } >&2
 exit 2

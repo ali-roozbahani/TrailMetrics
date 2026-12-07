@@ -28,7 +28,9 @@
 # SubagentStop (matcher "pr-reviewer"): records the reviewer's final report (the `message` of its
 # last SubagentHandback call in `.agent_transcript_path`) with `local-review-gate.sh record`, keyed by the SHA the reviewer was
 # started on (the `SHA:` line of its first message, read from `.agent_transcript_path`); the gate
-# refuses a report whose REVIEWED_SHA differs. The transcript is read line by line (a line that is
+# refuses a report whose REVIEWED_SHA differs. Only a reviewer that ran from the review tree
+# (`<git common dir>/review-tree`, which scripts/local-review-prepare.sh checks out at that SHA with the
+# base's instruction files) is recorded, in the clone that holds the tree. The transcript is read line by line (a line that is
 # not valid JSON is skipped) and polled every 0.25 s until the report appears or
 # LOCAL_REVIEW_CAPTURE_WAIT_SECONDS (default 10) are over, because the hook can run before the
 # handback line is flushed; a wait that ends with no report says the lines read, the type of the last
@@ -433,20 +435,32 @@ handle_subagent_stop() {
         echo "local review not recorded: no 'SHA: <full sha>' line in the reviewer's first message" >&2
         return 0
     fi
-    # The reviewer reads the repository's files from the session's working directory, so only a review run from the
-    # repository root is recorded. In the first epic run a reviewer started in .git/review-input approved, and its
-    # report was dropped with "not a git work tree" and no word on where to start it.
-    local where="${cwd:-$PWD}" here gd hint=""
-    if ! root="$(git -C "$where" rev-parse --show-toplevel 2>/dev/null)"; then
-        if gd="$(git -C "$where" rev-parse --absolute-git-dir 2>/dev/null)" && [ "$(basename "$gd")" = .git ]; then
-            hint=" (cd $(dirname "$gd"))"
-        fi
-        echo "local review not recorded: the reviewer ran in $where, which is not in a git work tree (inside the git directory?); start the reviewer from the repository root$hint and review again" >&2
+    # The reviewer reads the repository's files from the session's working directory, and judges the PR by the rule files
+    # it finds there. So only a review run from the review tree is recorded: `<git common dir>/review-tree`, the linked
+    # worktree scripts/local-review-prepare.sh checks out at the reviewed commit with the base's instruction files
+    # (.claude/, CLAUDE.md files, .github/CODEOWNERS), as CI's "Build review inputs" step gives them (owner decision of
+    # 2026-12-07: a PR is not judged by rules it changes itself). In the first epic run a reviewer started in
+    # .git/review-input approved, and its report was dropped with "not a git work tree" and no word on where to start it.
+    local where="${cwd:-$PWD}" here common tree tree_head
+    if ! common="$(git -C "$where" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+        || ! common="$(cd "$common" 2>/dev/null && pwd -P)"; then
+        echo "local review not recorded: the reviewer ran in $where, which is not in a git repository; run scripts/local-review-prepare.sh, start the reviewer from the review tree it names and review again" >&2
         return 0
     fi
+    tree="$common/review-tree"
+    if [ "$(basename "$common")" != .git ]; then
+        echo "local review not recorded: the reviewer ran in $where, whose git directory $common is not a clone's .git; review from the main clone's review tree" >&2
+        return 0
+    fi
+    root="$(dirname "$common")"
     here="$(cd "$where" 2>/dev/null && pwd -P)" || here="$where"
-    if [ "$here" != "$root" ]; then
-        echo "local review not recorded: the reviewer ran in $where, not at the repository root, and read the repository's files from there; start the reviewer from the repository root (cd $root) and review again" >&2
+    if [ "$here" != "$tree" ] || [ "$(git -C "$where" rev-parse --show-toplevel 2>/dev/null)" != "$tree" ]; then
+        echo "local review not recorded: the reviewer ran in $where, not in the review tree, and read the rule files from there; run scripts/local-review-prepare.sh, start the reviewer from the review tree (cd $tree) and review again" >&2
+        return 0
+    fi
+    tree_head="$(git -C "$tree" rev-parse HEAD 2>/dev/null || true)"
+    if [ "$tree_head" != "$sha" ]; then
+        echo "local review not recorded: the review tree is at ${tree_head:-no commit}, the reviewer was started on $sha; run scripts/local-review-prepare.sh again and review again" >&2
         return 0
     fi
     printf '%s\n' "$msg" | (cd "$root" && "$GATE" record "$sha") >&2 || echo "local review not recorded (see the reason above)" >&2
@@ -644,13 +658,19 @@ self_test() {
     # SubagentStop: capture the reviewer's own report. The transcript has the format of Claude Code
     # 2.1.310: the first user entry holds the session's inputs, the report is the `message` input of
     # the last SubagentHandback tool call.
-    local tr="$tmp/transcript.jsonl" head3 head4 head5
+    local tr="$tmp/transcript.jsonl" head3 head4 head5 rtree
     head3="$(git -C "$repo" rev-parse HEAD)"
+    # The review tree, as scripts/local-review-prepare.sh makes it: a linked worktree at <git dir>/review-tree, at the
+    # reviewed commit. at_tree <sha> moves it there.
+    git -C "$repo" worktree add -q --detach "$repo/.git/review-tree" "$head3"
+    rtree="$(cd "$repo/.git/review-tree" && pwd -P)"
+    at_tree() { git -C "$rtree" checkout -q --detach --force "$1"; }
     capture() { # capture <agent_type> <run-on sha> <report>
+        at_tree "$2"
         jq -nc --arg s "$2" --arg m "$3" \
             '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x\nINPUT_DIR: /x\nTASK: t")}},
              {type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
-        jq -n --arg t "$1" --arg p "$tr" --arg d "$repo" \
+        jq -n --arg t "$1" --arg p "$tr" --arg d "$rtree" \
             '{hook_event_name:"SubagentStop",agent_type:$t,agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err"
     }
     report() { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nNo findings.' "$1"; }
@@ -671,25 +691,39 @@ self_test() {
     head5="$(git -C "$repo" rev-parse HEAD)"
     jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
         '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"text",text:$m}]}}' >"$tr"
-    jq -n --arg p "$tr" --arg d "$repo" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>&1 || fails=$((fails + 1))
+    at_tree "$head5"
+    jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>&1 || fails=$((fails + 1))
     expect "a plain final message is recorded too" 0 "git push"
-    # The start directory: a review run anywhere but the repository root is not recorded, and the message names the root.
-    local where root_p
-    root_p="$(cd "$repo" && pwd -P)"
+    # The start directory: a review run anywhere but the review tree (the root and the review input included) is not
+    # recorded, and the message names the review tree; so is one whose tree is at another commit.
+    local where
     mkdir -p "$repo/sub" "$repo/.git/review-input"
-    for where in "$repo/.git/review-input" "$repo/sub"; do
+    for where in "$repo" "$repo/.git/review-input" "$repo/sub"; do
         git -C "$repo" commit -q --allow-empty -m "start in $(basename "$where")"
         head5="$(git -C "$repo" rev-parse HEAD)"
+        at_tree "$head5"
         jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
             '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
         jq -n --arg p "$tr" --arg d "$where" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
-        if grep -qF "start the reviewer from the repository root (cd $root_p)" "$tmp/err"; then
-            echo "ok   a review run from $(basename "$where") names the repository root"
+        if grep -qF "start the reviewer from the review tree (cd $rtree)" "$tmp/err"; then
+            echo "ok   a review run from $(basename "$where") names the review tree"
         else
-            echo "FAIL a review run from $(basename "$where") names the repository root: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1))
+            echo "FAIL a review run from $(basename "$where") names the review tree: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1))
         fi
         expect "a review run from $(basename "$where") is not recorded" 2 "git push"
     done
+    git -C "$repo" commit -q --allow-empty -m "tree behind"
+    head5="$(git -C "$repo" rev-parse HEAD)"
+    at_tree "$head4"
+    jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
+        '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
+    jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
+    if grep -qF "the review tree is at $head4, the reviewer was started on $head5" "$tmp/err"; then
+        echo "ok   a review tree at another commit is named"
+    else
+        echo "FAIL a review tree at another commit is named: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1))
+    fi
+    expect "a review from a tree at another commit is not recorded" 2 "git push"
     rmdir "$repo/sub"
 
     # The report may reach the transcript after the hook starts (SubagentStop can run before the
@@ -697,8 +731,9 @@ self_test() {
     local pre hb cut t0 elapsed n dbg wait_cfg
     pre="$tmp/pre.jsonl"
     new_head() { git -C "$repo" commit -q --allow-empty -m "$1"; git -C "$repo" rev-parse HEAD; }
-    stop_input() { jq -n --arg p "$tr" --arg d "$repo" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d,session_id:"s1",last_assistant_message:null}'; }
-    prepare() { # prepare <sha>: the transcript so far (the first user entry and a tool call), no report; hb = the handback line
+    stop_input() { jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d,session_id:"s1",last_assistant_message:null}'; }
+    prepare() { # prepare <sha>: the review tree at <sha>, the transcript so far (the first user entry and a tool call), no report; hb = the handback line
+        at_tree "$1"
         jq -nc --arg s "$1" '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x\nINPUT_DIR: /x\nTASK: t")}},
             {type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"Read",input:{file_path:"/x"}}]}}' >"$tr"
         hb="$(jq -nc --arg m "$(report "$1")" '{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}')"
