@@ -65,7 +65,8 @@ Front matter is the block from a first line `---` to the next line `---`; a file
 is not `---` has none, and one with no closing `---` counts its whole rest as front matter (an
 unsure case lists, it does not hide). Added, removed and edited front matter all count, a new or
 deleted file and a rename into or out of those folders included (the side outside them has none).
-Why: an agent may edit those folders without a human (their CODEOWNERS lines are ownerless), and
+Why: an agent may edit the Markdown files of those folders without a human (their CODEOWNERS lines
+are ownerless, and check-protected-paths.py leaves only Markdown there open), and
 front matter can carry settings; tm-pr-review item 3 escalates each such item. These items are not
 rule-word items, and item 10 does not judge them.
 
@@ -103,7 +104,7 @@ SENTENCE_END = re.compile(r"([.!?])[)\"*_`]*$")
 OPENERS = "([\"*_`"
 ABBREVIATIONS = {"e.g.", "i.e.", "etc.", "vs.", "cf."}
 LIST_MARKER = re.compile(r"[-*+]|\d+\.")
-# The reference skill folders an agent may edit (ownerless in CODEOWNERS): a change of the front
+# The reference skill folders whose Markdown an agent may edit (ownerless in CODEOWNERS): a change of the front
 # matter of a Markdown file in them is listed. Kept equal to UNOWNED_PATTERNS of
 # check-protected-paths.py (checked by the self-test; CI runs this script without that one).
 FRONT_MATTER_FOLDERS = (
