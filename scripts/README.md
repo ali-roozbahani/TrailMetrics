@@ -54,7 +54,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/review-task.sh`: prints the local `pr-reviewer`'s message, as CI's reviewer gets it.
 - `scripts/gate-result.sh`: the result of a gate run, read from the gate's own `GATE_EXIT <n> HEAD <sha>` line, never from the exit code of what started it.
 - `scripts/local-review-gate.sh`: records the local reviewer's report per commit and decides whether a push is allowed.
-- `scripts/local-review-prepare.sh`: fills the review input directory, writes the reviewer's whole message to a file in it, and checks out the review tree (`.git/review-tree`: HEAD's files with the base's instruction files, as CI's reviewer gets them) that the reviewer runs from.
+- `scripts/local-review-prepare.sh`: fills the review input directory, writes the reviewer's whole message to a file in it, and checks out the review tree (`.git/review-tree`, on the branch `local-review-tree`: HEAD's files with the base's instruction files, as CI's reviewer gets them) that the reviewer runs from.
 - `scripts/local-review-record-verdict.sh`: writes `.review-verdict` from the reviewer's recorded report after checking its format.
 - `scripts/skill-changes-digest.sh`: what changed in the skills and `CLAUDE.md` files on `main` since a date.
 - `scripts/check-pr-description.sh`: checks a description draft against the rules CI's reviewer reads it by (headings, `Board:`, an ending on every follow-up bullet; `--final`: no placeholder, the gate's line `GATE_EXIT 0 HEAD <sha>` in Tier 1, with `--head` for that SHA, the attribution line); the local review preparation runs it.

@@ -389,6 +389,15 @@ write_capture_debug() { # write_capture_debug <input> <transcript> <lines> <last
     } 2>/dev/null || true
 }
 
+# not_recorded <sha|-> <reason>: says on stderr why a review is not recorded, and stores the reason with
+# `local-review-gate.sh not-recorded`, because this hook ends on exit 0 and its stderr never reaches the session:
+# `local-review-gate.sh check <sha>` and scripts/local-review-record-verdict.sh print it (entry 7 of the queue of
+# 2026-12-07 was refused three times with no reason the session could read).
+not_recorded() {
+    echo "local review not recorded: $2" >&2
+    "$GATE" not-recorded "$1" "$2" >/dev/null 2>&1 || echo "local review: the reason could not be stored" >&2
+}
+
 handle_subagent_stop() {
     local input="$1" agent msg transcript cwd root sha
     agent="$(printf '%s' "$input" | jq -r '.agent_type // empty')"
@@ -396,7 +405,7 @@ handle_subagent_stop() {
     transcript="$(printf '%s' "$input" | jq -r '.agent_transcript_path // empty')"
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty')"
     if [ ! -f "$transcript" ]; then
-        echo "local review not recorded: the reviewer's transcript is missing" >&2
+        not_recorded "${sha:--}" "the reviewer's transcript is missing"
         return 0
     fi
     # Verified on Claude Code 2.1.310 (2026-10-25): the SubagentStop input has no
@@ -424,7 +433,7 @@ handle_subagent_stop() {
         msg="$(printf '%s' "$input" | jq -r '.last_assistant_message // empty')"
     fi
     if [ -z "$msg" ]; then
-        echo "local review not recorded: no final report in the reviewer's transcript" >&2
+        not_recorded "${sha:--}" "no final report in the reviewer's transcript"
         return 0
     fi
     # The SHA the reviewer was started on: the `SHA: <full sha>` line of the first user message
@@ -432,7 +441,7 @@ handle_subagent_stop() {
     sha="$(transcript_entries "$transcript" | jq -rs '[.[] | select(.type == "user")][0] | .message.content | if type == "array" then map(.text // "") | join("\n") else . end // empty' 2>/dev/null \
         | grep -E -m1 '^SHA: ([0-9a-f]{40}|[0-9a-f]{64})$' | sed 's/^SHA: //' || true)"
     if [ -z "$sha" ]; then
-        echo "local review not recorded: no 'SHA: <full sha>' line in the reviewer's first message" >&2
+        not_recorded "${sha:--}" "no 'SHA: <full sha>' line in the reviewer's first message"
         return 0
     fi
     # The reviewer reads the repository's files from the session's working directory, and judges the PR by the rule files
@@ -444,26 +453,31 @@ handle_subagent_stop() {
     local where="${cwd:-$PWD}" here common tree tree_head
     if ! common="$(git -C "$where" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
         || ! common="$(cd "$common" 2>/dev/null && pwd -P)"; then
-        echo "local review not recorded: the reviewer ran in $where, which is not in a git repository; run scripts/local-review-prepare.sh, start the reviewer from the review tree it names and review again" >&2
+        not_recorded "${sha:--}" "the reviewer ran in $where, which is not in a git repository; run scripts/local-review-prepare.sh, start the reviewer from the review tree it names and review again"
         return 0
     fi
     tree="$common/review-tree"
     if [ "$(basename "$common")" != .git ]; then
-        echo "local review not recorded: the reviewer ran in $where, whose git directory $common is not a clone's .git; review from the main clone's review tree" >&2
+        not_recorded "${sha:--}" "the reviewer ran in $where, whose git directory $common is not a clone's .git; review from the main clone's review tree"
         return 0
     fi
     root="$(dirname "$common")"
     here="$(cd "$where" 2>/dev/null && pwd -P)" || here="$where"
     if [ "$here" != "$tree" ] || [ "$(git -C "$where" rev-parse --show-toplevel 2>/dev/null)" != "$tree" ]; then
-        echo "local review not recorded: the reviewer ran in $where, not in the review tree, and read the rule files from there; run scripts/local-review-prepare.sh, start the reviewer from the review tree (cd $tree) and review again" >&2
+        not_recorded "${sha:--}" "the reviewer ran in $where, not in the review tree, and read the rule files from there; run scripts/local-review-prepare.sh, start the reviewer from the review tree (cd $tree) and review again. The cd is a tool call of its own turn, before the Agent call: a cd sent in the same message as the Agent call does not move the reviewer"
         return 0
     fi
     tree_head="$(git -C "$tree" rev-parse HEAD 2>/dev/null || true)"
     if [ "$tree_head" != "$sha" ]; then
-        echo "local review not recorded: the review tree is at ${tree_head:-no commit}, the reviewer was started on $sha; run scripts/local-review-prepare.sh again and review again" >&2
+        not_recorded "${sha:--}" "the review tree is at ${tree_head:-no commit}, the reviewer was started on $sha; run scripts/local-review-prepare.sh again and review again"
         return 0
     fi
-    printf '%s\n' "$msg" | (cd "$root" && "$GATE" record "$sha") >&2 || echo "local review not recorded (see the reason above)" >&2
+    local out
+    if out="$(printf '%s\n' "$msg" | (cd "$root" && "$GATE" record "$sha") 2>&1)"; then
+        echo "$out" >&2
+    else
+        not_recorded "$sha" "the record step refused the report: $out"
+    fi
     return 0
 }
 
@@ -711,7 +725,18 @@ self_test() {
             echo "FAIL a review run from $(basename "$where") names the review tree: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1))
         fi
         expect "a review run from $(basename "$where") is not recorded" 2 "git push"
+        # check exits 1 here, so its output is read first (a pipe into grep would fail under pipefail).
+        out="$(cd "$repo" && "$GATE" check "$head5" 2>&1)" || true
+        case "$out" in
+            *"did not record the last review of ${head5:0:12}: "*) echo "ok   check names the reason a review run from $(basename "$where") was not recorded" ;;
+            *) echo "FAIL check does not name the reason for $(basename "$where"): $(printf '%s' "$out" | head -c 300)" >&2; fails=$((fails + 1)) ;;
+        esac
     done
+    out="$(cd "$repo" && "$GATE" check "$head5" 2>&1)" || true
+    case "$out" in
+        *"a cd sent in the same message as the Agent call does not move the reviewer"*) echo "ok   the reason for a review run outside the tree says the cd is a turn of its own" ;;
+        *) echo "FAIL the reason does not mention the cd turn" >&2; fails=$((fails + 1)) ;;
+    esac
     git -C "$repo" commit -q --allow-empty -m "tree behind"
     head5="$(git -C "$repo" rev-parse HEAD)"
     at_tree "$head4"
