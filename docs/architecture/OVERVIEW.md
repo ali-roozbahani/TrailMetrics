@@ -133,7 +133,7 @@ project — read this before touching any module.
 
 Coding standards (naming, deprecated-API policy, module dependency rules,
 etc.) are documented in the Skills under `.claude/skills/` (`tm-kmp-shared`,
-`tm-android`, `tm-ios`, `tm-testing`) and are **enforced by tooling, not
+`tm-android`, `tm-ios`, `tm-testing`, `tm-robustness`) and are **enforced by tooling, not
 just convention**:
 - Android/Kotlin: Detekt (`config/detekt/detekt.yml`), run in CI (`ci.yml`).
 - iOS/Swift: SwiftLint (`iosApp/.swiftlint.yml`), run in CI (`ci.yml`, `ios-build` job).
@@ -149,6 +149,6 @@ resistance, not a safety net.
 - `docs/architecture/ADR-001-no-compose-multiplatform.md`
 - `docs/architecture/ADR-002-shared-umbrella-module.md`
 - `docs/architecture/ADR-003-core-ui-split.md`
-- `.claude/skills/` — `tm-kmp-shared`, `tm-android`, `tm-ios`, `tm-testing`,
-  `tm-pr-workflow`, `epic-orchestration`
+- `.claude/skills/` — the coding-standard and agent-workflow skills, one folder per skill
+  (the "Skills" list in `CLAUDE.md` routes each task to its skill)
 - `LEARNINGS.md` (chronological gotchas log, complements this document)

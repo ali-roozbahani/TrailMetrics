@@ -121,8 +121,7 @@ buildkonfig {
 }
 
 // Coverage regression gate (`koverVerify`, run by scripts/pre-push-check.sh and CI): a floor a
-// little below this module's measured line coverage from its own host tests (44.38%, 142/320
-// lines, once the directions error-path, safeApiCall and DTO tests ran on the host; generated code excluded). Room's
+// little below this module's measured line coverage from its own host tests (generated code excluded). Room's
 // KSP output and BuildKonfig are excluded here only, so the root merged report still shows raw
 // numbers. Kover can't measure the iOS test run.
 // The number is this module's entry in config/kover-floors.properties (key: the directory name),
