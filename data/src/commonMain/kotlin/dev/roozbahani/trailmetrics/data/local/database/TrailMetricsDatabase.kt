@@ -23,7 +23,7 @@ import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPointEntity
         TrackingSessionPlanPointEntity::class,
         RouteDraftEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @ColumnTypeConverters(Converters::class)

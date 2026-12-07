@@ -1,9 +1,11 @@
 package dev.roozbahani.trailmetrics.data.fakes
 
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
@@ -15,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /*
  * Hand-written fakes of the domain interfaces that the host tests of `data` build real classes on (the domain's own
@@ -102,7 +105,8 @@ class FakeActivityHistoryRepository : ActivityHistoryRepository {
         return id
     }
 
-    override fun observeActivities(): Flow<List<ActivityRecord>> = activities
+    override fun observeActivities(): Flow<List<ActivitySummary>> =
+        activities.map { records -> records.map { it.toSummary() } }
 
     override suspend fun getActivity(id: Long): ActivityRecord? = activities.value.getOrNull((id - 1).toInt())
 

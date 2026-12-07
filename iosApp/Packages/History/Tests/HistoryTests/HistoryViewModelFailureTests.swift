@@ -47,7 +47,7 @@ final class HistoryViewModelFailureTests: XCTestCase {
         let deleter = FakeSnapshotFileDeleter()
         let viewModel = HistoryViewModel.subject(repository: repository, snapshotFileDeleter: deleter)
 
-        viewModel.onDeleteActivity(activity)
+        viewModel.onDeleteActivity(activity.toSummary())
 
         await waitUntil { viewModel.errorMessage != nil }
         await Task.yield()

@@ -3,7 +3,9 @@
 package dev.roozbahani.trailmetrics.data.local.database
 
 import androidx.sqlite.SQLiteDriver
+import dev.roozbahani.trailmetrics.data.local.dao.ActivityDao
 import dev.roozbahani.trailmetrics.data.local.entity.ActivityEntity
+import dev.roozbahani.trailmetrics.data.local.entity.ActivitySummaryRow
 import dev.roozbahani.trailmetrics.data.local.entity.RouteDraftEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPointEntity
@@ -27,6 +29,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
@@ -174,7 +177,7 @@ abstract class TrailMetricsMigrationTest {
             databaseVersion3.writeTo(fixtureDriver, databasePath)
             val database = openWithAppPipeline(databasePath)
             try {
-                assertEquals(listOf(version3Activity), database.activityDao().observeAll().first())
+                assertEquals(listOf(version3Activity), database.activityDao().allRows())
                 assertEquals(version3Activity, database.activityDao().getById(version3Activity.id))
                 val sessionDao = database.trackingSessionDao()
                 assertEquals(
@@ -216,7 +219,7 @@ abstract class TrailMetricsMigrationTest {
             databaseVersion4.writeTo(fixtureDriver, databasePath)
             val database = openWithAppPipeline(databasePath)
             try {
-                assertEquals(listOf(version4Activity), database.activityDao().observeAll().first())
+                assertEquals(listOf(version4Activity), database.activityDao().allRows())
                 val sessionDao = database.trackingSessionDao()
                 assertEquals(
                     TrackingSessionEntity(
@@ -280,7 +283,7 @@ abstract class TrailMetricsMigrationTest {
             val database = openWithAppPipeline(databasePath)
             try {
                 val activityDao = database.activityDao()
-                val activities = activityDao.observeAll().first()
+                val activities = activityDao.allRows()
                 assertEquals(version5ActivitiesAtVersion6, activities)
                 activities.forEach { assertEquals(it, activityDao.getById(it.id)) }
                 val records = activities.map { it.toDomain() }
@@ -358,6 +361,93 @@ abstract class TrailMetricsMigrationTest {
         assertEquals(listOf(version5SessionPath, listOf(resumedPoint)), reloaded.metrics.pathSegments)
     }
 
+    @Test
+    fun `MIGRATION_6_7 keeps every row and indexes the start time the list sorts by`() = runTest {
+        databaseVersion6.writeTo(fixtureDriver, databasePath)
+        val database = openWithAppPipeline(databasePath)
+        try {
+            val activityDao = database.activityDao()
+            assertEquals(version6ActivitiesAtVersion7, activityDao.allRows())
+            assertEquals(
+                version6ActivitiesAtVersion7.map {
+                    ActivitySummaryRow(
+                        it.id, it.activityType, it.startedAtEpochMillis, it.distanceMeters, it.durationMillis,
+                        it.calories, it.snapshotFilePath
+                    )
+                },
+                activityDao.observeSummaries().first()
+            )
+
+            val sessionDao = database.trackingSessionDao()
+            assertEquals(
+                TrackingSessionEntity(
+                    id = 1,
+                    stateKind = "Paused",
+                    elapsedMillis = 900_000,
+                    lastUpdateElapsedRealtimeMillis = 12_800_000,
+                    distanceMeters = 812.5,
+                    currentSpeedMetersPerSecond = 2.25f,
+                    savedAtEpochMillis = 1_701_400_000_000,
+                    activityType = "Walking",
+                    startedAtEpochMillis = 1_701_399_100_000,
+                    pathSegmentStarts = listOf(2),
+                ),
+                sessionDao.getSession()
+            )
+            assertEquals(
+                listOf(
+                    TrackingSessionPointEntity(1, 0, 59.3293, 18.0686),
+                    TrackingSessionPointEntity(1, 1, 59.3299, 18.069),
+                    TrackingSessionPointEntity(1, 2, 59.34, 18.07),
+                ),
+                sessionDao.getPoints()
+            )
+            assertEquals(
+                RouteDraftEntity(
+                    id = 1,
+                    startLatitude = 59.3293,
+                    startLongitude = 18.0686,
+                    waypoints = emptyList(),
+                    generatedRoutePoints = null,
+                    generatedRouteDistanceMeters = null,
+                    activityType = ActivityType.Running,
+                ),
+                database.routeDraftDao().get()
+            )
+        } finally {
+            database.close()
+        }
+        assertEquals(CURRENT_DATABASE_VERSION, storedUserVersion())
+        assertEquals(listOf("index_tbl_activities_startedAtEpochMillis"), activityIndexNames())
+    }
+
+    /**
+     * Every activity row, newest start first: the ids through the list query, each row then read whole by id, as
+     * the list query reads no path.
+     */
+    private suspend fun ActivityDao.allRows(): List<ActivityEntity> =
+        observeSummaries().first().map { assertNotNull(getById(it.id)) }
+
+    /** The names of the indexes SQLite holds on `tbl_activities`, outside Room. */
+    private fun activityIndexNames(): List<String> {
+        val connection = fixtureDriver.open(databasePath)
+        try {
+            val statement = connection.prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tbl_activities' " +
+                    "AND sql IS NOT NULL ORDER BY name"
+            )
+            try {
+                val names = mutableListOf<String>()
+                while (statement.step()) names += statement.getText(0)
+                return names
+            } finally {
+                statement.close()
+            }
+        } finally {
+            connection.close()
+        }
+    }
+
     /**
      * Writes [fixture] to the file, opens it through the app's pipeline (which runs the app's
      * migrations), and returns every row through the DAO, newest first, each also read by id.
@@ -367,7 +457,7 @@ abstract class TrailMetricsMigrationTest {
         val database = openWithAppPipeline(databasePath)
         try {
             val dao = database.activityDao()
-            val rows = dao.observeAll().first()
+            val rows = dao.allRows()
             rows.forEach { assertEquals(it, dao.getById(it.id)) }
             return rows
         } finally {
@@ -394,6 +484,57 @@ abstract class TrailMetricsMigrationTest {
             connection.close()
         }
     }
+
+    // The activity rows of databaseVersion6 at version 7, newest start first: unchanged, the index adds no column.
+    private val version6ActivitiesAtVersion7 = listOf(
+        ActivityEntity(
+            id = 5,
+            activityType = ActivityType.Cycling,
+            startedAtEpochMillis = 1_701_300_000_000,
+            endedAtEpochMillis = 1_701_300_600_000,
+            distanceMeters = 0.0,
+            durationMillis = 600_000,
+            averageSpeedMetersPerSecond = null,
+            calories = null,
+            plannedRoutePoints = emptyList(),
+            actualPath = emptyList(),
+            snapshotFilePath = null,
+            actualPathSegmentStarts = emptyList(),
+        ),
+        ActivityEntity(
+            id = 3,
+            activityType = ActivityType.Running,
+            startedAtEpochMillis = 1_701_100_000_000,
+            endedAtEpochMillis = 1_701_101_800_000,
+            distanceMeters = 5120.75,
+            durationMillis = 1_800_000,
+            averageSpeedMetersPerSecond = 2.5f,
+            calories = 380.25,
+            plannedRoutePoints = listOf(Coordinates(45.4642, 9.19)),
+            actualPath = listOf(
+                Coordinates(45.4642, 9.19),
+                Coordinates(45.465, 9.191),
+                Coordinates(45.47, 9.2),
+                Coordinates(45.471, 9.201),
+            ),
+            snapshotFilePath = "/snapshots/activity-3.png",
+            actualPathSegmentStarts = listOf(2),
+        ),
+        ActivityEntity(
+            id = 4,
+            activityType = ActivityType.Walking,
+            startedAtEpochMillis = 1_701_000_000_000,
+            endedAtEpochMillis = 1_701_000_900_000,
+            distanceMeters = 1000.5,
+            durationMillis = 900_000,
+            averageSpeedMetersPerSecond = 1.1f,
+            calories = null,
+            plannedRoutePoints = emptyList(),
+            actualPath = listOf(Coordinates(45.4642, 9.19), Coordinates(45.465, 9.191)),
+            snapshotFilePath = "/snapshots/activity-4.png",
+            actualPathSegmentStarts = emptyList(),
+        ),
+    )
 
     // The activity row of databaseVersion2 as the app reads it at the current version.
     private val version2Activity =

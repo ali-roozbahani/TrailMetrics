@@ -24,8 +24,9 @@ A performance claim names its measurement file under `docs/performance/`; the bu
   every fix is recorded (owner decision of 2026-12-07, P6). Enforced: reviewer only. Severity: important.
 - **P5** Room: queries run off the main thread, a filtered or sorted column has an index, no query
   per item (N+1), no loading a whole table for one row. Why: query cost grows with the table.
-  Example: `ActivityDao.getById` (primary key); the sorted `startedAtEpochMillis` has no index (see
-  "Known deviations in the current code", `SKILL.md`). Enforced: reviewer only; a new index is a schema change (`tm-kmp-shared`).
+  Example: `ActivityDao.getById` (primary key); `ActivityDao.observeSummaries`, the History list, sorts by the
+  indexed `startedAtEpochMillis` and reads only the columns the list shows (`ActivitySummaryRow`), not the
+  coordinate lists (owner decision of 2026-12-07, version 7). Enforced: reviewer only; a new index is a schema change (`tm-kmp-shared`).
   Severity: important.
 - **P6** Battery: the location priority and interval are the lowest that meet the feature, and
   updates stop when no screen or session needs them. Why: location is the largest battery cost.

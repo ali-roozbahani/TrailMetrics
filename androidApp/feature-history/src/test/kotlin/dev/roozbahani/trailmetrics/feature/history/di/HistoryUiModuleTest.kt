@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.history.di
 
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
@@ -61,7 +62,10 @@ class HistoryUiModuleTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         testScheduler.runCurrent()
 
-        assertEquals(HistoryState(activities = listOf(FIRST, SECOND), isLoading = false), viewModel.state.value)
+        assertEquals(
+            HistoryState(activities = listOf(FIRST, SECOND).map { it.toSummary() }, isLoading = false),
+            viewModel.state.value
+        )
     }
 
     @Test

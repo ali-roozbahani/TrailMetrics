@@ -1,11 +1,13 @@
 package dev.roozbahani.trailmetrics.uitest
 
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
@@ -19,6 +21,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlin.coroutines.cancellation.CancellationException
@@ -160,7 +163,8 @@ internal class UiTestActivityHistoryRepository(
         return id
     }
 
-    override fun observeActivities(): Flow<List<ActivityRecord>> = activities
+    override fun observeActivities(): Flow<List<ActivitySummary>> =
+        activities.map { records -> records.map { it.toSummary() } }
 
     @Throws(Exception::class, CancellationException::class)
     override suspend fun getActivity(id: Long): ActivityRecord? = activities.value.firstOrNull { it.id == id }

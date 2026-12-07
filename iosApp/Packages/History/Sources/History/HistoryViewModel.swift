@@ -10,7 +10,7 @@ import SharedKit
 
 @MainActor
 public class HistoryViewModel: ObservableObject {
-    @Published public private(set) var activities: [ActivityRecord] = []
+    @Published public private(set) var activities: [ActivitySummary] = []
     @Published public private(set) var isLoading = true
     @Published public private(set) var errorMessage: String?
 
@@ -50,7 +50,7 @@ public class HistoryViewModel: ObservableObject {
     }
 
     /// Deletes the record, then its snapshot file. A failed delete keeps both and shows an error.
-    public func onDeleteActivity(_ activity: ActivityRecord) {
+    public func onDeleteActivity(_ activity: ActivitySummary) {
         Task {
             do {
                 try await activityHistoryRepository.deleteActivity(id: activity.id)
@@ -63,7 +63,7 @@ public class HistoryViewModel: ObservableObject {
     }
 
     /// The image file of the activity's snapshot, resolved by the same Kotlin rule that deletes it.
-    public func snapshotURL(for activity: ActivityRecord) -> URL? {
+    public func snapshotURL(for activity: ActivitySummary) -> URL? {
         snapshotFileDeleter.snapshotURL(forStoredPath: activity.snapshotFilePath)
     }
 

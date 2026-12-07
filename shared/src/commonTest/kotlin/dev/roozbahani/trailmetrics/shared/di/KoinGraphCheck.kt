@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.data.local.dao.TrackingSessionPlanDao
 import dev.roozbahani.trailmetrics.data.local.database.WriteTransaction
 import dev.roozbahani.trailmetrics.data.local.database.TrailMetricsDatabase
 import dev.roozbahani.trailmetrics.data.local.entity.ActivityEntity
+import dev.roozbahani.trailmetrics.data.local.entity.ActivitySummaryRow
 import dev.roozbahani.trailmetrics.data.local.entity.RouteDraftEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPlanPointEntity
@@ -56,7 +57,7 @@ private val DEVICE_BOUND = setOf(TrailMetricsDatabase::class.qualifiedName!!)
 
 internal class FakeActivityDao : ActivityDao {
     override suspend fun insert(activity: ActivityEntity): Long = 0L
-    override fun observeAll(): Flow<List<ActivityEntity>> = emptyFlow()
+    override fun observeSummaries(): Flow<List<ActivitySummaryRow>> = emptyFlow()
     override suspend fun getById(id: Long): ActivityEntity? = null
     override suspend fun delete(id: Long) = Unit
 }

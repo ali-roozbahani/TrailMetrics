@@ -190,8 +190,6 @@ Don't copy these as a pattern for new code. Each names its board record.
 - `TrackingSessionManager` keeps a scope (`scope`) and launches `_state.collect { persist(it) }` from
   `init`; `RouteDraftSaver` has the same shape. Both are documented in the code and stay as they are
   (M9).
-- `tbl_activities` has no index on the sorted `startedAtEpochMillis` and the history list reads
-  whole rows including both coordinate lists (P5; `history-query-index-and-columns`).
 - A failed post of the session-ended notification is not shown to the user, on either platform (owner decision of
   2026-12-03): no line on the Finish card or anywhere else. The notifier records it (`lastPostOutcome`: `Failed` or
   `NotificationsDisabled` on Android, `.failed` or `.notAuthorized` on iOS) and logs a failed post at error level
