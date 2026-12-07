@@ -21,14 +21,18 @@
 # review tree below, which the session enters with `cd` before the reviewer and leaves after it. A review started
 # anywhere else (the root, a subdirectory, or inside the git directory as .git/review-input was in the first epic run)
 # is not recorded by the SubagentStop hook (scripts/claude-hooks/require-local-review.sh).
-# It also checks out the review tree, `<git common dir>/review-tree` (a linked worktree, detached at HEAD), and replaces
+# It also checks out the review tree, `<git common dir>/review-tree` (a linked worktree on the local branch
+# `local-review-tree`, reset to HEAD on every run), and replaces
 # its instruction files with the base's copies the way the "Build review inputs" step of .github/workflows/pr-review.yml
 # does for the CI reviewer: every .claude/ directory, CLAUDE.md, CLAUDE.local.md and .mcp.json and .github/CODEOWNERS
 # are removed and the base's are extracted, from the tip of the base branch (origin/main, or <ref> with --base), as CI
 # takes them from the pull request's base SHA. The reviewer runs from that tree (owner decision of 2026-12-07: a PR is
 # not judged by rules it changes itself, and a local APPROVE that CI would not give is a false signal); the SubagentStop
 # hook records only a review run there, at HEAD. The tree is reused: each run checks it out again and removes what an
-# earlier run left (`git clean -fdx` inside it).
+# earlier run left (`git clean -fdx` inside it). A branch, not a detached HEAD: tm-pr-review's input check
+# GIT_HEAD_MISMATCH wants the checkout's HEAD to name a branch whose SHA is the reviewed one, and a detached tree failed it
+# (NO_VERDICT on the first review of the fix PR of 2026-12-07). The branch is the tree's own, checked out nowhere else;
+# scripts/prune-merged-branches.sh leaves it alone.
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
@@ -116,7 +120,8 @@ $problems"
     [ -s "$in/rule-changes" ] || echo "WARNING: $in/rule-changes was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING rule-changes" >&2
 }
 
-# review_tree <sha> <rules sha>: the linked worktree <git common dir>/review-tree, detached at <sha>, with the instruction
+# review_tree <sha> <rules sha>: the linked worktree <git common dir>/review-tree, on the branch local-review-tree reset
+# to <sha>, with the instruction
 # files of <rules sha> in place of its own (the "Build review inputs" step of pr-review.yml). Sets `tree`.
 review_tree() {
     local sha="$1" rules="$2" common p
@@ -125,12 +130,12 @@ review_tree() {
     common="$(cd "$common" && pwd -P)"
     tree="$common/review-tree"
     if git worktree list --porcelain | grep -qxF "worktree $tree" && [ -e "$tree/.git" ]; then
-        git -C "$tree" checkout -q --detach --force "$sha" || refuse "the review tree $tree cannot be checked out at $sha"
+        git -C "$tree" checkout -q --force -B local-review-tree "$sha" || refuse "the review tree $tree cannot be checked out at $sha"
         git -C "$tree" clean -q -f -f -d -x || refuse "the review tree $tree cannot be cleaned"
     else
         rm -rf -- "$tree"
         git worktree prune
-        git worktree add -q --detach "$tree" "$sha" || refuse "the review tree $tree cannot be created"
+        git worktree add -q -B local-review-tree "$tree" "$sha" || refuse "the review tree $tree cannot be created"
     fi
     find "$tree" -type l -delete
     find "$tree" -name .claude -type d -prune -exec rm -rf {} +
@@ -204,6 +209,8 @@ self_test() {
     rt="$(cd "$repo/.git" && pwd -P)/review-tree"
     check "the review tree is named" "review tree: $rt" 0 run "$tmp/body.md"
     check "the review tree is at HEAD" "$sha" 0 git -C "$rt" rev-parse HEAD
+    check "the review tree's HEAD names its branch (GIT_HEAD_MISMATCH)" "ref: refs/heads/local-review-tree" 0 cat "$(git -C "$rt" rev-parse --absolute-git-dir)/HEAD"
+    check "the review tree's branch is at HEAD" "$sha" 0 git -C "$repo" rev-parse refs/heads/local-review-tree
     check "the review tree has HEAD's files" "hello" 0 cat "$rt/a.txt"
     check "the review tree has the base's skill" "base rule" 0 cat "$rt/.claude/skills/s/SKILL.md"
     check "the review tree has the base's CLAUDE.md" "base claude" 0 cat "$rt/CLAUDE.md"

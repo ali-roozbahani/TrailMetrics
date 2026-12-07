@@ -365,7 +365,8 @@ as part of that HEAD, not one by one.
    message to `message` in that directory (the output of `scripts/review-task.sh --base <its base> <draft>`) and
    prints the prompt of step 2. It refuses on a dirty tree. It runs only from the repository root
    (`git rev-parse --show-toplevel`) and refuses anywhere else with the root's path. It also checks out
-   the **review tree**, `.git/review-tree` (a linked worktree, detached at HEAD), with the base's
+   the **review tree**, `.git/review-tree` (a linked worktree on its own local branch `local-review-tree`, reset
+   to HEAD on every run, so `GIT_HEAD_MISMATCH` finds a branch at `SHA`), with the base's
    instruction files in place of the PR's: every `.claude/` directory, `CLAUDE.md`, `CLAUDE.local.md`,
    `.mcp.json` and `.github/CODEOWNERS` come from the tip of the base branch, as CI's "Build review
    inputs" step takes them from the PR's base. The reviewer runs from that tree, so the local and the CI
