@@ -8,7 +8,15 @@ import SharedKit
 
 @MainActor
 public class TrackingViewModel: ObservableObject {
-    @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared
+    @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared {
+        didSet {
+            recordedLines = trackingState.sessionMetrics()?.pathLines(previous: recordedLines) ?? []
+        }
+    }
+    /// The lines the map draws of the recorded path (`domain`'s `pathLines`, one or more per segment to draw). Each new
+    /// state reuses the lines of the one before, so an unchanged line is the same instance and a new point gives the
+    /// map one new line to draw, not the whole path (`tm-robustness` P4).
+    @Published public private(set) var recordedLines: [PathLine] = []
     /// The time the metrics panel shows, computed when read (`domain`'s `displayedElapsedMillis` at the monotonic
     /// clock's now): while Tracking it moves between location events. Not published: `MetricsDisplay` reads it
     /// once a second while it is on screen (a `TimelineView`), so nothing ticks for a hidden screen or in the

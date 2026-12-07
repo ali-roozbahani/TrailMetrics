@@ -3,7 +3,7 @@
 //  Tracking
 //
 //  The map decisions that need no map: which lines are drawn, what changes between two updates and what the camera
-//  does. The recorded lines are `domain`'s `pathSegmentsToDraw`, as Android's `recordedSegmentsToDraw`; the camera
+//  does. The recorded lines are `domain`'s `pathLines`, as Android's `recordedLines`; the camera
 //  follows the same rule as Android's `cameraPlanFor` (TrackingViewModel.kt).
 //
 
@@ -15,7 +15,7 @@ private let minimumPointsForLine = 2
 /// The traveled segment of the planned route is drawn only while no recorded line is. Once one is, the recorded
 /// lines alone show the way travelled and the planned route stays gray under them: drawing both gave a doubled ring,
 /// as the two lines differ a little.
-func traveledSegmentToDraw(_ traveledSegment: [Coordinates], recordedLines: [[Coordinates]]) -> [Coordinates] {
+func traveledSegmentToDraw(_ traveledSegment: [Coordinates], recordedLines: [PathLine]) -> [Coordinates] {
     recordedLines.isEmpty ? traveledSegment : []
 }
 
@@ -36,19 +36,20 @@ func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool) -> CameraPlan {
     return .followLastPoint
 }
 
-/// What the tracking map shows: the planned route, its traveled segment, one recorded line per segment of the path
-/// (nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker.
+/// What the tracking map shows: the planned route, its traveled segment, the recorded lines of the path (one or more
+/// per segment; nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker.
 struct TrackingMapContent: Equatable {
     var plannedRoute: [Coordinates]
     var traveledSegment: [Coordinates]
-    var recordedLines: [[Coordinates]]
+    var recordedLines: [PathLine]
     var marker: Coordinates
 
-    /// `recordedLines` are `domain`'s `pathSegmentsToDraw`: a segment of fewer than two points is already left out.
+    /// `recordedLines` are `domain`'s `pathLines`: a segment of fewer than two points is already left out, and two
+    /// lines are equal only when they are the same instance (a `PathLine` compares by identity).
     init(
         plannedRoutePoints: [Coordinates],
         traveledSegment: [Coordinates],
-        recordedLines: [[Coordinates]],
+        recordedLines: [PathLine],
         marker: Coordinates
     ) {
         self.plannedRoute = plannedRoutePoints
@@ -59,12 +60,13 @@ struct TrackingMapContent: Equatable {
 }
 
 /// What the map has to change to go from the content it shows to the new one: a line whose points differ is
-/// redrawn (or removed when it is empty now), a recorded line is redrawn only when its own segment changed, and the
-/// marker moves when the location differs.
+/// redrawn (or removed when it is empty now), a recorded line is redrawn only when it is not the same `PathLine` as
+/// before (a check per line that reads no point), and the marker moves when the location differs.
 struct TrackingMapChanges: Equatable {
     var redrawsPlannedRoute: Bool
     var redrawsTraveledSegment: Bool
-    /// The indexes of the recorded lines to draw again or add: a fix changes only the last one, a Resume adds one.
+    /// The indexes of the recorded lines to draw again or add: a fix changes only the last one, a new segment or a
+    /// full line adds one.
     var redrawsRecordedLines: [Int]
     /// The recorded lines from this index on are removed (a new session with fewer segments); nil removes none.
     var removesRecordedLinesFrom: Int?
@@ -85,7 +87,7 @@ func trackingMapChanges(from old: TrackingMapContent?, to new: TrackingMapConten
     return TrackingMapChanges(
         redrawsPlannedRoute: (old?.plannedRoute ?? []) != new.plannedRoute,
         redrawsTraveledSegment: (old?.traveledSegment ?? []) != new.traveledSegment,
-        redrawsRecordedLines: newLines.indices.filter { $0 >= oldLines.count || oldLines[$0] != newLines[$0] },
+        redrawsRecordedLines: newLines.indices.filter { $0 >= oldLines.count || oldLines[$0] !== newLines[$0] },
         removesRecordedLinesFrom: oldLines.count > newLines.count ? newLines.count : nil,
         movesMarker: old?.marker != new.marker
     )

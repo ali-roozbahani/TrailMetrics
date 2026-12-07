@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -85,7 +86,6 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
-import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -93,6 +93,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.model.pathLines
 import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
 import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
@@ -362,8 +363,13 @@ fun TrackingScreen(
                     RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
                 }
 
-                // Last, so the recorded lines are on top of the planned route.
-                RoutePolylines(segments = state.recordedSegmentsToDraw, color = MaterialTheme.colorScheme.primary)
+                // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its index:
+                // a line that is the same instance as before is skipped, so a new point redraws only the last line.
+                state.recordedLines.forEachIndexed { index, line ->
+                    key(index) {
+                        RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
 
                 CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)
 
@@ -630,18 +636,18 @@ private fun TrackingScreenPreview() {
         Coordinates(latitude = 52.520, longitude = 13.405)
     )
     val path = plannedRoute.take(2)
+    val metrics = TrackingMetrics(
+        elapsedMillis = 754_000L,
+        lastUpdateElapsedRealtimeMillis = 754_000L,
+        distanceMeters = 2_140.0,
+        path = path,
+        currentSpeedMetersPerSecond = 2.8f
+    )
     TrailMetricsTheme {
         TrackingScreen(
             state = TrackingScreenState(
-                trackingState = TrackingState.Tracking(
-                    TrackingMetrics(
-                        elapsedMillis = 754_000L,
-                        lastUpdateElapsedRealtimeMillis = 754_000L,
-                        distanceMeters = 2_140.0,
-                        path = path,
-                        currentSpeedMetersPerSecond = 2.8f
-                    )
-                ),
+                trackingState = TrackingState.Tracking(metrics),
+                recordedLines = metrics.pathLines(previous = emptyList()),
                 calories = 148.0,
                 plannedRoutePoints = plannedRoute,
                 routeProgress = RouteProgress(

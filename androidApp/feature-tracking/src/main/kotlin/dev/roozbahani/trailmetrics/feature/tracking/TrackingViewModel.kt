@@ -6,6 +6,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.toUiError
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.PathLine
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingControls
@@ -14,6 +15,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.availableControls
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
+import dev.roozbahani.trailmetrics.domain.model.pathLines
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -139,6 +142,13 @@ class TrackingViewModel(
         initialValue = trackingSessionManager.currentState.value.displayedElapsedMillis(clock.elapsedRealtimeMillis())
     )
 
+    private val initialState = TrackingScreenState(plannedRoutePoints = plannedRoutePoints, isRestoring = true)
+
+    /**
+     * Conflated, as a `StateFlow` is: a screen that is slower than the updates gets the latest state, never a queue of
+     * them (`tm-robustness` P4). Each state's [TrackingScreenState.recordedLines] reuse the lines of the state before,
+     * so a new point gives the map one new line to draw, not the whole path (`domain`'s `pathLines`).
+     */
     val state: StateFlow<TrackingScreenState> = combine(
         trackingSessionManager.currentState,
         trackingSessionManager.routeProgress,
@@ -157,10 +167,12 @@ class TrackingViewModel(
             isSaveStarted = saving,
             isRestoring = restoring
         )
+    }.scan(initialState) { shown, next ->
+        next.copy(recordedLines = next.currentMetrics?.pathLines(shown.recordedLines).orEmpty())
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = TrackingScreenState(plannedRoutePoints = plannedRoutePoints, isRestoring = true)
+        initialValue = initialState
     )
 
     // Location issues keep the session manager's SharedFlow delivery (dropped while nothing
@@ -329,7 +341,12 @@ data class TrackingScreenState(
      */
     val isSaveStarted: Boolean = false,
     /** True until the stored session has been loaded; Start is not offered meanwhile. */
-    val isRestoring: Boolean = false
+    val isRestoring: Boolean = false,
+    /**
+     * The lines the map draws of the recorded path ([recordedSegmentsToDraw] cut into `domain`'s [PathLine]s); the
+     * ViewModel sets them, reusing the lines of its previous state, so an unchanged line is the same instance.
+     */
+    val recordedLines: List<PathLine> = emptyList()
 ) {
     val currentPath: List<Coordinates>
         get() = trackingState.sessionMetrics()?.path.orEmpty()
