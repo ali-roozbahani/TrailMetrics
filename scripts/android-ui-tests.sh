@@ -13,13 +13,16 @@
 #   - if $SERIAL is already attached, the script refuses instead of reusing it (it may not be ours).
 # It prints the pins the run used (emulator version, image, API level, ABI) so a gate log says on what it ran.
 # The Gradle call goes through scripts/heavy-run.sh (one heavy run at a time on this Mac).
-# Two runs on that one emulator, in order. First the normal instrumented tests through Gradle, which leave out the
+# Three runs on that one emulator, in order. First the normal instrumented tests through Gradle, which leave out the
 # classes annotated @HostDrivenPhase. Then the host-driven block: the process-death test of the Route screen's plan
 # (ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test). It installs the app and test APKs once (Gradle has
 # uninstalled them), runs phase 1 with `adb shell am instrument`, force-stops the app from the host, and runs phase 2
 # the same way; the state between them is the app's Room database, and phase 2 clears it. Phase 2 does not run after
-# a failed phase 1. `--tests <class-or-method>` filters the normal tests; a filter that names ProcessDeathPlan runs
-# only the host-driven block.
+# a failed phase 1. Third, the minified app's smoke test: androidApp/benchmark's MinifiedAppSmokeTest against the
+# app's `benchmark` build type (release with R8 and its keep rules, debug-signed), a black box that fails when a keep
+# rule the app needs is missing (docs/release/android-release-build.md); the module's ColdStartBenchmark does not run.
+# `--tests <class-or-method>` filters the normal tests; a filter that names ProcessDeathPlan runs only the host-driven
+# block, and one that names MinifiedAppSmokeTest only the smoke test.
 # A run that does not pass keeps the device log: `adb logcat -d`, written right after the normal tests failed and right
 # after a host-driven phase failed (before the next phase or the emulator's end), each under a header line, to
 # `--logcat <file>` or, when TM_UI_STEP_LOG names the step's log (the gate sets it), `<that log without .log>-logcat.log`
@@ -254,14 +257,25 @@ run_host_driven() {
     return "$result"
 }
 
+# The smoke test of the minified app. Gradle installs the benchmark build and the test APK, and uninstalls both after.
+run_minified_smoke() {
+    local smoke=0
+    scripts/heavy-run.sh ./gradlew :androidApp:benchmark:connectedBenchmarkAndroidTest \
+        "-Pandroid.testInstrumentationRunnerArguments.class=$APP_PACKAGE.benchmark.MinifiedAppSmokeTest" || smoke=$?
+    keep_logcat_if_failed "$smoke" "the minified app's smoke test"
+    return "$smoke"
+}
+
 status=0
 case "$tests_filter" in
     *ProcessDeathPlan*) run_host_driven || status=1 ;;
+    *MinifiedAppSmokeTest*) run_minified_smoke || status=1 ;;
     *)
         run_normal_tests || status=$?
         keep_logcat_if_failed "$status" "the normal tests"
         if [ -z "$tests_filter" ]; then
             run_host_driven || status=1
+            run_minified_smoke || status=1
         fi
         ;;
 esac
