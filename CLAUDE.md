@@ -74,7 +74,8 @@ MockK and Turbine are not in the catalog. No JUnit5, no AssertK, no Truth. Detai
   `koverVerify` (per-module minimum line coverage) and the full UI tests of the platform or platforms
   the diff touches (`scripts/classify-changes.sh --ui-scope`: Android on a dedicated AVD, iOS on a
   pinned simulator; on an epic subtask, the iOS classes its changed feature maps to, `--ui-select`). CI's Android and iOS build and test jobs run on `main`, after the merge
-  (every push full), and on an epic PR (`feature/epic/**`, full); any other pull request gets the tooling check and the CI reviewer, and merge condition 7
+  (a push is classified light or full from its own diff, like a pull request; a light push skips them and verifies
+  nothing older, `scripts/main-ci-status.sh`), and on an epic PR (`feature/epic/**`, full); any other pull request gets the tooling check and the CI reviewer, and merge condition 7
   (`tm-agent-loop`) checks that the gate passed on its exact head. A full CI run of a branch, or again
   after a runner-not-acquired red run, is `workflow_dispatch` (`gh workflow run CI --ref <branch>`).
   `./gradlew test` alone runs zero KMP tests.
