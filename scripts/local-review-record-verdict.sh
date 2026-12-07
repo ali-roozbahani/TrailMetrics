@@ -30,7 +30,11 @@ record() {
     file="$(mktemp)"
     trap 'rm -f -- "$file"' RETURN
     if [ -z "$src" ]; then
-        [ -f "$REVIEWS_DIR/$head/report" ] || refuse "no report is recorded for HEAD ${head:0:12}: the reviewer has not finished, or the SubagentStop hook did not capture it (scripts/local-review-gate.sh check $head says what is held)"
+        if [ ! -f "$REVIEWS_DIR/$head/report" ]; then
+            why=""
+            [ -f "$REVIEWS_DIR/$head/not-recorded" ] && why=" The hook's reason: $(cat "$REVIEWS_DIR/$head/not-recorded")"
+            refuse "no report is recorded for HEAD ${head:0:12}: the reviewer has not finished, or the SubagentStop hook did not capture it (scripts/local-review-gate.sh check $head says what is held).$why"
+        fi
         head -c 200000 "$REVIEWS_DIR/$head/report" > "$file"
     elif [ "$src" = - ]; then
         head -c 200000 > "$file"

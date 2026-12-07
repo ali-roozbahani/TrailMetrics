@@ -6,6 +6,7 @@
 #   local-review-gate.sh record <run-on-sha>          the reviewer's final report on stdin
 #   local-review-gate.sh disposition <sha> <disp>...  one argument per [important] finding, in order
 #   local-review-gate.sh check <sha>                  exit 0 allowed, 1 blocked (reason on stderr)
+#   local-review-gate.sh not-recorded <sha|-> <reason>  the SubagentStop hook's reason for not recording a review
 #   local-review-gate.sh --self-test
 #
 # `record` accepts a report only if line 1 is `VERDICT: APPROVE|CHANGES|ESCALATE_TO_HUMAN`, line 2 is
@@ -30,6 +31,14 @@
 # Records: ${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}/<sha>/report (latest report),
 # report.<n> (earlier reports of the same sha, kept), dispositions (first line `report <sha256>`,
 # then one disposition per line). Outside the repo; nothing here deletes a record.
+#
+# `not-recorded <sha|-> <reason>` (the hook's call, like `record`): the SubagentStop hook ends on exit 0 and its stderr
+# never reaches the session, so a review it refused to record left no reason anywhere (entry 7 of the queue of
+# 2026-12-07: three refusals, no reason). It writes `<time> <reason>` to <sha>/not-recorded (the SHA the reviewer was
+# started on, when the hook knows it; scripts/dev/clean-agent-workspace.sh ages it out with the SHA's directory) and to
+# not-recorded-last, in the records directory. `check <sha>` with no report
+# prints the stored reason for that SHA, or the last one with its time when none names it;
+# scripts/local-review-record-verdict.sh does the same. It records no report and allows nothing.
 
 set -euo pipefail
 
@@ -157,12 +166,40 @@ cmd_disposition() {
 
 block() { echo "Blocked: $*" >&2; exit 1; }
 
+cmd_not_recorded() {
+    local sha="${1:-}" reason="${2:-}" line
+    { [ "$sha" = - ] || [[ "$sha" =~ $SHA_RE ]]; } && [ -n "$reason" ] && [ "$#" -eq 2 ] \
+        || die "not-recorded: usage: not-recorded <full sha|-> <reason>"
+    mkdir -p "$REVIEWS_DIR"
+    line="$(date -u +%Y-%m-%dT%H:%M:%SZ) $(printf '%s' "$reason" | tr '\n' ' ')"
+    if [ "$sha" != - ]; then
+        mkdir -p "$REVIEWS_DIR/$sha"
+        printf '%s\n' "$line" >"$REVIEWS_DIR/$sha/not-recorded"
+    fi
+    printf '%s\n' "$line" >"$REVIEWS_DIR/not-recorded-last"
+}
+
+# not_recorded_reason <sha>: the hook's stored reason for not recording a review of <sha>, or the last one it stored
+# for any review (labelled), or nothing.
+not_recorded_reason() {
+    local f="$REVIEWS_DIR/$1/not-recorded"
+    if [ -f "$f" ]; then
+        printf 'The SubagentStop hook did not record the last review of %s: %s\n' "${1:0:12}" "$(cat "$f")"
+    elif [ -f "$REVIEWS_DIR/not-recorded-last" ]; then
+        printf "The SubagentStop hook's last refusal (it names no SHA or another one): %s\n" "$(cat "$REVIEWS_DIR/not-recorded-last")"
+    fi
+}
+
 cmd_check() {
-    local sha="${1:-}" dir report verdict reviewed blocking imp unparsed lines want got line n=0
+    local sha="${1:-}" dir report verdict reviewed blocking imp unparsed lines want got line n=0 why
     [[ "$sha" =~ $SHA_RE ]] || die "check: usage: check <full sha>"
     dir="$REVIEWS_DIR/$sha"
     report="$dir/report"
-    [ -f "$report" ] || block "no local review is recorded for ${sha:0:12}. Run the pr-reviewer on this exact commit (tm-pr-review, \"Orchestrator's part\"); a review of another commit does not count."
+    if [ ! -f "$report" ]; then
+        why="$(not_recorded_reason "$sha")"
+        block "no local review is recorded for ${sha:0:12}. Run the pr-reviewer on this exact commit (tm-pr-review, \"Orchestrator's part\"); a review of another commit does not count.${why:+
+$why}"
+    fi
     # Re-validate the stored report: a hand-placed or altered file must not pass.
     [[ "$(sed -n 1p "$report")" =~ ^VERDICT:\ (APPROVE|CHANGES|ESCALATE_TO_HUMAN)$ ]] \
         || block "the recorded review of ${sha:0:12} has no VERDICT line (UNKNOWN verdict)."
@@ -311,6 +348,24 @@ self_test() {
     reset; out="$(rec blocking-quotes-important "$sha" "$sha")"
     case "$out" in *"blocking 1, important 0") echo "ok   a numbered [blocking] line that quotes [important] is counted once, as blocking" ;; *) echo "FAIL blocking line quoting [important] is not counted once: $out" >&2; fails=$((fails + 1)) ;; esac
     [ -f "$LOCAL_REVIEWS_DIR/$sha/report" ] && echo "ok   records are kept" || { echo "FAIL records are kept" >&2; fails=$((fails + 1)); }
+    # not-recorded: the hook's reason reaches `check` (the hook's stderr never reaches the session).
+    local nr_sha
+    nr_sha="$(printf '%040d' 7)"
+    out="$("$SCRIPT_DIR/local-review-gate.sh" not-recorded "$nr_sha" "the reviewer ran in /x, not in the review tree" 2>&1)" && rc=0 || rc=$?
+    [ "$rc" = 0 ] && echo "ok   not-recorded stores a reason" || { echo "FAIL not-recorded: exit $rc: $out" >&2; fails=$((fails + 1)); }
+    out="$("$SCRIPT_DIR/local-review-gate.sh" check "$nr_sha" 2>&1)" && rc=0 || rc=$?
+    case "$rc:$out" in 1:*"did not record the last review of ${nr_sha:0:12}: "*"not in the review tree"*) echo "ok   check prints the stored reason for that SHA" ;;
+        *) echo "FAIL check does not print the stored reason: exit $rc: $out" >&2; fails=$((fails + 1)) ;; esac
+    "$SCRIPT_DIR/local-review-gate.sh" not-recorded - "no 'SHA: <full sha>' line in the reviewer's first message" >/dev/null 2>&1
+    out="$("$SCRIPT_DIR/local-review-gate.sh" check "$(printf '%040d' 8)" 2>&1)" && rc=0 || rc=$?
+    case "$rc:$out" in 1:*"last refusal (it names no SHA or another one): "*"no 'SHA: <full sha>' line"*) echo "ok   check prints the last reason when none names the SHA" ;;
+        *) echo "FAIL check does not print the last reason: exit $rc: $out" >&2; fails=$((fails + 1)) ;; esac
+    out="$("$SCRIPT_DIR/local-review-gate.sh" check "$nr_sha" 2>&1)" && rc=0 || rc=$?
+    case "$out" in *"did not record the last review of ${nr_sha:0:12}"*) echo "ok   a reason for the SHA wins over the last one" ;;
+        *) echo "FAIL a reason for the SHA does not win: $out" >&2; fails=$((fails + 1)) ;; esac
+    [ ! -e "$LOCAL_REVIEWS_DIR/$nr_sha/report" ] && echo "ok   not-recorded records no report" || { echo "FAIL not-recorded wrote a report" >&2; fails=$((fails + 1)); }
+    out="$("$SCRIPT_DIR/local-review-gate.sh" not-recorded "$nr_sha" 2>&1)" && rc=0 || rc=$?
+    [ "$rc" = 1 ] && echo "ok   not-recorded without a reason is a usage error" || { echo "FAIL not-recorded without a reason: exit $rc" >&2; fails=$((fails + 1)); }
 
     if [ "$fails" -ne 0 ]; then
         echo "local-review-gate.sh self-test: $fails failed" >&2
@@ -324,5 +379,6 @@ case "${1:-}" in
     record) shift; cmd_record "$@" ;;
     disposition) shift; cmd_disposition "$@" ;;
     check) shift; cmd_check "$@" ;;
-    *) echo "usage: $0 record <run-on-sha> | disposition <sha> <disp>... | check <sha> | --self-test" >&2; exit 2 ;;
+    not-recorded) shift; cmd_not_recorded "$@" ;;
+    *) echo "usage: $0 record <run-on-sha> | disposition <sha> <disp>... | check <sha> | not-recorded <sha|-> <reason> | --self-test" >&2; exit 2 ;;
 esac

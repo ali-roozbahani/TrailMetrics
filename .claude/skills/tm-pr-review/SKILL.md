@@ -378,8 +378,11 @@ as part of that HEAD, not one by one.
    else: two lines, `SHA: <full sha>` (the SubagentStop hook reads the commit from it) and
    `MESSAGE_FILE: <absolute path>`; the reviewer reads that file, which holds the four Inputs
    (SHA, BASE, INPUT_DIR and TASK) exactly as `scripts/review-task.sh --base <base> <draft>` prints them. Start it
-   right after step 1 from the review tree: `cd <review tree>` as a command of its own (the script prints
-   it), the Agent tool call, then `cd <repository root>` as a command of its own before anything else. Do not
+   right after step 1 from the review tree, in three turns: `cd <review tree>` as a tool call of its own (the
+   script prints it) and `pwd` showing the tree; then the Agent tool call alone, in a later message; then
+   `cd <repository root>` as a tool call of its own. Never send the `cd` and the Agent call in the same message:
+   the tool calls of one message start together, so the reviewer starts in the old directory, reads the PR's own
+   rule files, and the hook does not record it (entry 7 of the queue of 2026-12-07, three times). Do not
    paste the file's content into the prompt. The Agent tool with
    `subagent_type: pr-reviewer` is the one documented start; its report is recorded (step 3).
    Only for a session that doesn't list the agent (a new `.claude/agents/` directory needs a
@@ -395,7 +398,8 @@ as part of that HEAD, not one by one.
    reviewer's own report when the Agent tool run finishes, only for a reviewer that ran from the review tree
    while the tree was at the reviewed SHA (another directory, the repository root included, or a tree at
    another commit: nothing is recorded, and the hook names the tree to start it from); `scripts/local-review-gate.sh check
-   <sha>` says what it holds. The hook does not write `.review-verdict`: the session still
+   <sha>` says what it holds, and, when nothing is recorded, the hook's reason (the hook's own stderr never reaches
+   the session; `scripts/local-review-record-verdict.sh` prints the reason too). The hook does not write `.review-verdict`: the session still
    writes it, as the older push hook requires, with
 
    ```bash
