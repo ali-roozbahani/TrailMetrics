@@ -201,23 +201,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the alert is captured on CI (an interruption monitor in the Route tests that records its label, or a failing run's result bundle), and the Route tests no longer depend on which ran first, either by `XCUIApplication.resetAuthorizationStatus(for: .location)` before launch or by handling the alert explicitly in each Route test. If CI's simulator itself needs a reset step, that touches the protected CI workflow and the human decides.
 - Refs: `RouteGenerateThenResetUITests` and the other Route tests; `iosApp/TrailMetricsUITests/Route/XCUIApplication+RouteMap.swift`.
 
-### tracking-location-update-path-cost
-- Type: task
-- Area: domain, data, androidApp/feature-tracking, iosApp/Tracking
-- Order: 241
-- Source: PR for tm-robustness-skill
-- Problem: Every location update (every 3 s on Android, every callback on iOS with no `distanceFilter`) copies the whole path (`path + coordinates` in `UpdateTrackingStateUseCase`), emits a new state, and the Android polyline is rebuilt from the full list (`RoutePolyline`, `remember(points)`); nothing is conflated or sampled, and both platforms request the highest accuracy for the whole session. Cost grows with session length; the right sampling and accuracy are a product and battery decision.
-- Done when: the path grows without a full copy per update (or is sampled by distance), the UI receives conflated updates, and the owner's accuracy and interval choice is recorded in `tm-robustness` P4 and P6.
-- Refs: `domain/.../usecase/UpdateTrackingStateUseCase.kt`; `data/src/androidMain/.../location/AndroidLocationRepositoryImpl.kt`; `data/src/iosMain/.../location/IosLocationRepositoryImpl.kt`; `androidApp/core-ui/.../map/RoutePolyline.kt`; `tm-robustness` P4, P6.
-
-### ios-snapshot-stored-at-full-resolution
-- Type: task
-- Area: iosApp/Tracking
-- Order: 244
-- Source: PR for snapshot-save-off-main-thread
-- Problem: The iOS map snapshot is rendered at the map view's full bounds and screen scale and stored as that PNG (`renderMapSnapshot`, `writeMapSnapshot` in `MapSnapshotSaver.swift`), while Android scales to 600 px wide (`saveSnapshotToFile`). The stored file is several times larger on iOS (`tm-robustness` M5). Changing the stored size or format is a product decision about what the history screens show, so it is not made in the PR that moved the save off the main thread.
-- Done when: the owner has decided the stored snapshot size, and iOS stores the same size as Android (or the difference is recorded as intended in `tm-ios`).
-- Refs: `iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift`; `androidApp/feature-tracking/.../util/MapSnapshotSaver.kt`; `tm-robustness` M5.
 
 ### ios-snapshot-request-guard-test-seam
 - Type: task

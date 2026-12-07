@@ -190,9 +190,6 @@ Don't copy these as a pattern for new code. Each names its board record.
 - `TrackingSessionManager` keeps a scope (`scope`) and launches `_state.collect { persist(it) }` from
   `init`; `RouteDraftSaver` has the same shape. Both are documented in the code and stay as they are
   (M9).
-- Every location update copies the whole path (`path + coordinates` in `UpdateTrackingStateUseCase`)
-  and the polyline is rebuilt from it; no conflation or distance filter on either platform (P4,
-  P6; `tracking-location-update-path-cost`).
 - A failed post of the session-ended notification is not shown to the user, on either platform (owner decision of
   2026-12-03): no line on the Finish card or anywhere else. The notifier records it (`lastPostOutcome`: `Failed` or
   `NotificationsDisabled` on Android, `.failed` or `.notAuthorized` on iOS) and logs a failed post at error level

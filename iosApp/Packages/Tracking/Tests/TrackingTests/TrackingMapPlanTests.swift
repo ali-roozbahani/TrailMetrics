@@ -48,12 +48,15 @@ final class TrackingMapPlanTests: XCTestCase {
     }
 
     func test_traveledSegmentToDraw_withARecordedLine_drawsNothing() {
-        XCTAssertEqual(traveledSegmentToDraw(points, recordedLines: [Array(points.prefix(2))]), [])
+        let lines = TrackingFixtures.metrics(path: Array(points.prefix(2))).pathLines(previous: [])
+
+        XCTAssertEqual(traveledSegmentToDraw(points, recordedLines: lines), [])
     }
 
     func test_traveledSegmentToDraw_withoutASegment_drawsNothing() {
         XCTAssertEqual(traveledSegmentToDraw([], recordedLines: []), [])
-        XCTAssertEqual(traveledSegmentToDraw([], recordedLines: [points]), [])
+        let lines = TrackingFixtures.metrics(path: points).pathLines(previous: [])
+        XCTAssertEqual(traveledSegmentToDraw([], recordedLines: lines), [])
     }
 
     // MARK: - Camera

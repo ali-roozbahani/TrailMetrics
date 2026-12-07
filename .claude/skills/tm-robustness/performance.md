@@ -18,7 +18,10 @@ A performance claim names its measurement file under `docs/performance/`; the bu
   Severity: important (blocking when it blocks the main actor: D6).
 - **P4** A per-location-update or per-tick path allocates little and is conflated or sampled before
   it reaches the UI (map polylines especially). Why: it runs for as long as the session. Example:
-  no example yet (see "Known deviations in the current code", `SKILL.md`). Enforced: reviewer only. Severity: important.
+  `UpdateTrackingStateUseCase` adds a fix to a `RecordedPath` (a persistent list: no copy of the earlier points), the
+  screens get the state through a `StateFlow` (conflated), and both maps draw `domain`'s `pathLines` (lines of at most
+  256 points, an unchanged line kept as the same instance), so a fix redraws one line. The points are not sampled:
+  every fix is recorded (owner decision of 2026-12-07, P6). Enforced: reviewer only. Severity: important.
 - **P5** Room: queries run off the main thread, a filtered or sorted column has an index, no query
   per item (N+1), no loading a whole table for one row. Why: query cost grows with the table.
   Example: `ActivityDao.getById` (primary key); `ActivityDao.observeSummaries`, the History list, sorts by the
@@ -29,6 +32,9 @@ A performance claim names its measurement file under `docs/performance/`; the bu
   updates stop when no screen or session needs them. Why: location is the largest battery cost.
   Example: `TrackingSessionManager.pause` cancels the observation. Enforced: reviewer only.
   Severity: important.
+  Owner decision of 2026-12-07: while a session records, both platforms keep the highest accuracy, Android keeps its
+  3 s interval and iOS has no distance filter. Why: this is an activity tracker, and a change in the quality of the
+  recorded data needs a measurement first, which the epic `performance-baseline-remaining-metrics` will give.
 
 - **P8** Compose: no `@Stable` or `@Immutable` and no `ImmutableList` parameter by reflex. Why: with
   strong skipping a parameter that is not stable is compared by instance, which is cheap; an annotation
