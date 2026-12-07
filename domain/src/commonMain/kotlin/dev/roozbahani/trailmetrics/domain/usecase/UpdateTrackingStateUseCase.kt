@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.domain.usecase
 
+import dev.roozbahani.trailmetrics.domain.model.RecordedPath
 import dev.roozbahani.trailmetrics.domain.model.TrackingEvent
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
@@ -33,7 +34,7 @@ class UpdateTrackingStateUseCase {
                     elapsedMillis = 0,
                     lastUpdateElapsedRealtimeMillis = startEvent.elapsedRealtimeMillis,
                     distanceMeters = 0.0,
-                    path = listOf(startEvent.startPoint)
+                    path = RecordedPath.of(listOf(startEvent.startPoint))
                 )
                 TrackingState.Tracking(metrics)
             }
@@ -99,7 +100,9 @@ class UpdateTrackingStateUseCase {
                         metrics.millisSinceLastUpdate(newEvent.elapsedRealtimeMillis),
                     lastUpdateElapsedRealtimeMillis = newEvent.elapsedRealtimeMillis,
                     distanceMeters = metrics.distanceMeters + deltaDistance,
-                    path = metrics.path + newEvent.coordinates,
+                    // Adds the point without copying the path (`tm-robustness` P4); a path restored from the store
+                    // is copied once, at its first new point.
+                    path = RecordedPath.of(metrics.path).plus(newEvent.coordinates),
                     currentSpeedMetersPerSecond = newEvent.speedMetersPerSecond,
                     awaitingFirstFixAfterResume = false,
                     pathSegmentStarts = segmentStarts

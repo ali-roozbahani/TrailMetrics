@@ -8,7 +8,12 @@ import SharedKit
 
 @MainActor
 public class TrackingViewModel: ObservableObject {
-    @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared
+    @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared {
+        didSet { recordedLines = trackingState.sessionMetrics()?.pathLines(previous: recordedLines) ?? [] }
+    }
+    /// The lines the map draws (`domain`'s `pathLines`): each state reuses the lines of the one before, so an unchanged
+    /// line is the same instance and a fix gives the map one line to redraw (`tm-robustness` P4).
+    @Published public private(set) var recordedLines: [PathLine] = []
     /// The time the metrics panel shows, computed when read (`domain`'s `displayedElapsedMillis` at the monotonic
     /// clock's now): while Tracking it moves between location events. Not published: `MetricsDisplay` reads it
     /// once a second while it is on screen (a `TimelineView`), so nothing ticks for a hidden screen or in the
@@ -80,10 +85,6 @@ public class TrackingViewModel: ObservableObject {
     /// A Finished session waits to be saved: the route's end, or a restored one. Not while it is discarded
     /// (a presentation detail of this screen: Stop passes through Finished on its way to Idle).
     public var canFinish: Bool { controls.canSave && !isDiscarding && !isDiscardingFinished }
-
-    public var canResume: Bool { controls.canResume }
-
-    public var canStop: Bool { controls.canStop }
 
     /// What the metrics panel shows, from the shared `TrackingMetricsUseCase` (the same one Android uses).
     private var metricsSummary: TrackingMetricsSummary {

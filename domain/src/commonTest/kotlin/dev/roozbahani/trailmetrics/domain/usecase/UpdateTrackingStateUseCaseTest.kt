@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.domain.usecase
 
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.RecordedPath
 import dev.roozbahani.trailmetrics.domain.model.TrackingEvent
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
@@ -144,6 +145,21 @@ class UpdateTrackingStateUseCaseTest {
         val expectedPath = listOf(point1, point2)
         assertTrue(newState.metrics.path.size == expectedPath.size && newState.metrics.path.containsAll(expectedPath))
         assertEquals(newUpdateEvent.elapsedRealtimeMillis, newState.metrics.lastUpdateElapsedRealtimeMillis)
+    }
+
+    @Test
+    fun `a location adds its point to the path without copying the points before it`() {
+        var state: TrackingState = useCase(TrackingState.Idle, TrackingEvent.Start(point1, elapsedRealtimeMillis = 0))
+        val afterStart = assertIs<TrackingState.Tracking>(state).metrics.path
+        listOf(point2, point3).forEachIndexed { index, point ->
+            state = useCase(state, TrackingEvent.LocationReceived(point, elapsedRealtimeMillis = index + 1L, null))
+        }
+
+        val path = assertIs<TrackingState.Tracking>(state).metrics.path
+        // A RecordedPath adds a point by sharing the earlier ones (RecordedPathTest); the earlier state keeps its path.
+        assertIs<RecordedPath>(path)
+        assertEquals(listOf(point1, point2, point3), path)
+        assertEquals(listOf(point1), afterStart)
     }
 
     @Test
