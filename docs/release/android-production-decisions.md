@@ -1,7 +1,8 @@
 # Android: production gaps decided for the first release
 
-The owner's decisions of 2026-12-07 on the items of the board record `android-production-gaps-unassigned` (deleted
-with this document), for an app that goes to internal testing first. Each item says what exists, what was decided and
+The owner's decisions of 2026-12-07 on the eleven production gaps of the Android app that the Android spike of
+2026-11-15 listed and that no record owned, for an app that goes to internal testing first. The item numbers are
+the spike's. Each item says what exists, what was decided and
 why; a declined item is reopened only by a new reason, not by a new list.
 
 ## Before the first release
