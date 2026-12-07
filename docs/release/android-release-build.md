@@ -15,19 +15,10 @@ Console steps around it are in `android-play-console.md` in this folder.
 
 ## The upload key
 
-The keystore file and its two passwords are never in the repository, and the agent never reads them. They come from
-the owner's environment or from the git-ignored `local.properties` at the repository root, as the Maps key does.
-
-`androidApp/app/build.gradle.kts` has no signing config for them yet: a config that reads the four values
-(keystore path, keystore password, key alias, key password) at build time is the owner's to add. Until then,
-`release` builds unsigned. The owner signs the bundle in Android Studio (Build > Generate Signed App Bundle or APK,
-with the upload keystore), which asks for the passwords and keeps them out of the repository.
-
-Create the upload key once (owner, outside the repository):
-
-```bash
-keytool -genkeypair -v -keystore ~/keys/trailmetrics-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
-```
+The keystore file and its two passwords are never in the repository, and the agent never reads them. The build has
+no signing config (owner decision of 2026-12-07): `release` builds unsigned, and the owner signs the bundle in
+Android Studio with his upload key (Build > Generate Signed App Bundle or APK), which asks for the passwords. The
+steps are in `android-play-console.md`, section 5, "App signing and upload".
 
 ## Version numbers
 
@@ -40,8 +31,8 @@ keytool -genkeypair -v -keystore ~/keys/trailmetrics-upload.jks -alias upload -k
 From a clean checkout of the commit to release:
 
 1. `scripts/main-ui-run.sh --release` exits 0: the full UI run of this commit is green.
-2. Build and sign the bundle with the upload key (above). The unsigned build is
-   `./gradlew :androidApp:app:bundleRelease`, which writes `androidApp/app/build/outputs/bundle/release/app-release.aab`.
+2. Build and sign the bundle in Android Studio with the upload key (above). For a check without signing,
+   `./gradlew :androidApp:app:bundleRelease` writes the unsigned `androidApp/app/build/outputs/bundle/release/app-release.aab`.
 3. Keep `androidApp/app/build/outputs/mapping/release/mapping.txt` with the release. Play Console takes it to show
    readable crash stacks. With `google-services.json` in `androidApp/app/`, the Crashlytics Gradle plugin uploads it
    for Crashlytics; without the file the upload is off, so CI and the gate build.
