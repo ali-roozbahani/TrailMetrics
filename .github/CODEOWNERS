@@ -15,7 +15,9 @@
 # root line it generalises, so a file protected before keeps its line.
 .claude/                                    @ali-roozbahani
 /.claude/                                   @ali-roozbahani
-# Reference skills: not owned, so an agent may edit them and add files to them; the reviewer
+# Reference skills: not owned, so an agent may edit the Markdown files in them and add Markdown
+# files to them. Any other file there (a script, a binary, a settings file) is protected anyway:
+# scripts/check-protected-paths.py holds that rule, because CODEOWNERS has no negation. The reviewer
 # judges the diff and the rule-change signal escalates a removed or rewritten rule line. Whole
 # folders, so a reference file added later needs no edit here. Only these five folders: a
 # sibling skill folder and the rest of .claude/ stay protected by /.claude/. A CLAUDE.md or

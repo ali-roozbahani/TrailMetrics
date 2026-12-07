@@ -177,9 +177,10 @@ The user-visible behavior of a change is validated by automated tests, not by a 
   single paths). If a protected file is wrong and not of this task's subject (see "Docs
   follow the code you changed"), list it under "Follow-ups" instead and queue it as an owner
   entry ("Board", rule 1; #32, #33, #34 and #37 reported such files).
-  The five reference skills (`tm-ios`, `tm-android`, `tm-kmp-shared`, `tm-testing`, `tm-robustness`) are not
-  protected (their folders have ownerless lines in CODEOWNERS, so every file in them is open),
-  so an agent may edit them in a task that calls for it; the reviewer judges that diff like any other, and the
+  The Markdown files of the five reference skills (`tm-ios`, `tm-android`, `tm-kmp-shared`, `tm-testing`,
+  `tm-robustness`) are not protected (their folders have ownerless lines in CODEOWNERS; `scripts/check-protected-paths.py`
+  leaves a file there open when its name ends in `.md` and protects any other file there, a script, a binary or a
+  settings file), so an agent may edit them in a task that calls for it; the reviewer judges that diff like any other, and the
   rule-change signal (`tm-pr-review` item 10) escalates any removed or rewritten rule line.
 - An agent never merges a PR that touches a protected path. The human merges those. The epic PR into
   `main` is always the human's; the subtasks of an epic are not PRs (`epic-orchestration`).
