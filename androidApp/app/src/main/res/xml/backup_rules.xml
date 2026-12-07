@@ -1,13 +1,20 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 8 to 11 (API 26 to 30): nothing is backed up (owner decision of 2026-12-07; the reason is in
+    data_extraction_rules.xml). android:allowBackup="false" in the manifest switches Auto Backup and adb backup off on
+    these versions, and the platform reads this file only when backup is allowed. It excludes every domain all the same,
+    so the decision holds if the attribute is ever changed, and lint's DataExtractionRules check asks for it at
+    minSdk 26. An empty <full-backup-content> backs up everything.
+    API 31 and later read data_extraction_rules.xml instead. AppBackupRulesTest checks both files.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="device_root" path="." />
+    <exclude domain="device_file" path="." />
+    <exclude domain="device_database" path="." />
+    <exclude domain="device_sharedpref" path="." />
 </full-backup-content>
