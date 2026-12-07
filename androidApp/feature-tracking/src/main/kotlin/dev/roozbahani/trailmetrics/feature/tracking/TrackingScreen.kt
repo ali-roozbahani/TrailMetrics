@@ -1,10 +1,11 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
 import android.Manifest
-import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +60,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +91,7 @@ import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
+import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
@@ -127,24 +131,11 @@ fun TrackingRoot(
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val permissionHandler = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val granted = permissions.values.any { granted -> granted }
-        if (granted) {
-            viewModel.onAction(TrackingAction.LocationPermissionGranted(initialStartPoint))
-        }
-    }
+    val locationPermission = rememberLocationPermissionRequest(
+        onGranted = { viewModel.onAction(TrackingAction.LocationPermissionGranted(initialStartPoint)) }
+    )
 
-    val notificationPermissionHandler = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { /** no op */ }
-
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionHandler.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    AskForNotificationsOnEntry(snackBarHostState)
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -175,9 +166,7 @@ fun TrackingRoot(
                         }
                     }
 
-                    is TrackingEvent.RequestLocationPermission -> {
-                        permissionHandler.launch(LOCATION_PERMISSIONS)
-                    }
+                    is TrackingEvent.RequestLocationPermission -> locationPermission.request()
 
                     is TrackingEvent.Saved -> currentOnNavigateBack()
 
@@ -187,9 +176,9 @@ fun TrackingRoot(
         }
     }
 
-    val platformActions = remember(permissionHandler, context, snapshotDispatcher) {
+    val platformActions = remember(locationPermission, context, snapshotDispatcher) {
         TrackingPlatformActions(
-            requestLocationPermission = { permissionHandler.launch(LOCATION_PERMISSIONS) },
+            requestLocationAndStart = { locationPermission.request() },
             saveSnapshot = { bitmap -> saveSnapshotToFile(context, bitmap, snapshotDispatcher) },
             navigateBack = { currentOnNavigateBack() }
         )
@@ -210,7 +199,8 @@ fun TrackingRoot(
  * provides them.
  */
 class TrackingPlatformActions(
-    val requestLocationPermission: () -> Unit,
+    /** Start: asks for location as needed (the disclosure first) and starts the session once it is granted. */
+    val requestLocationAndStart: () -> Unit,
     val saveSnapshot: suspend (Bitmap) -> String?,
     val navigateBack: () -> Unit
 )
@@ -497,13 +487,7 @@ fun TrackingScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (state.canStart) {
                                 Button( // Start
-                                    onClick = {
-                                        if (hasLocationPermission(context)) {
-                                            onAction(TrackingAction.Start(initialStartPoint))
-                                        } else {
-                                            platformActions.requestLocationPermission()
-                                        }
-                                    }
+                                    onClick = { platformActions.requestLocationAndStart() }
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.PlayArrow,
@@ -661,7 +645,7 @@ private fun TrackingScreenPreview() {
             initialStartPoint = plannedRoute.first(),
             snackBarHostState = remember { SnackbarHostState() },
             platformActions = TrackingPlatformActions(
-                requestLocationPermission = {},
+                requestLocationAndStart = {},
                 saveSnapshot = { null },
                 navigateBack = {}
             )
@@ -675,16 +659,48 @@ private const val DEFAULT_ZOOM = 15f
 
 // Keeps the fitted path off the screen edge; well under half of any phone's width.
 private const val FIT_PADDING_PX = 120
-private val LOCATION_PERMISSIONS = arrayOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION
-)
 
-private fun hasLocationPermission(context: Context): Boolean {
-    return ContextCompat.checkSelfPermission(
-        context, Manifest.permission.ACCESS_FINE_LOCATION
-    ) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
+/**
+ * Asks for the notification permission (API 33+) on entry, only when it is not granted at that moment. A refusal is
+ * explained by a snackbar whose action opens the app's notification settings: without the permission, the
+ * recording's notification and its Stop button are not shown.
+ */
+@Composable
+private fun AskForNotificationsOnEntry(snackBarHostState: SnackbarHostState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val deniedMessage = stringResource(R.string.msg_notifications_denied)
+    val settingsLabel = stringResource(R.string.btn_notification_settings)
+    // Asked once per entry, not again after a recreation (a rotation): view-local UI state, not the permission state.
+    var isAsked by rememberSaveable { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) {
+            scope.launch {
+                val result = snackBarHostState.showSnackbar(
+                    message = deniedMessage,
+                    actionLabel = settingsLabel,
+                    duration = SnackbarDuration.Long
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    )
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!isAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            isAsked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }
