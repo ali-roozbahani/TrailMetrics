@@ -794,3 +794,19 @@ run, and the jobs it hit are counted below.
     the PR head 8c392c65) passed that step in the PR's run 47527753823. The owner acknowledged the run as a new flake.
 - Notes: class flake (a race in the test, not the app). 30 local iterations of the test (`-test-iterations 30`) passed on the
   unfixed and on the fixed test alike, so it was not reproduced on demand.
+
+## android-ui-minified-smoke-emulator-reboot
+
+- Signature: job `local gate: Android UI tests`, step the minified app's smoke test (`androidApp:benchmark`
+  `connectedBenchmarkAndroidTest`), test `MinifiedAppSmokeTest.theMinifiedAppStartsAndOpensRouteAndHistory` FAILED, first error
+  line "com.android.ddmlib.AdbCommandRejectedException: device offline"; the kept device log starts at a fresh boot, no app crash
+- Count: 1
+- Status: fixed (unverified)
+- Occurrences:
+  - 2026-12-07, local gate on commit f205e7e0 (#542, android-release-logging; failed 22:45:13Z, the next gate run on the same
+    commit passed the Android UI tests at 22:53:52Z), re-run: no (`scripts/ui-flake.sh` id `20261207-225352-android`).
+- Notes: the emulator rebooted during the test. A hand run of the same test on 2026-12-07 (about 19:46Z, before the test was in
+  the gate) saw the same reboot ("Instrumentation did not complete", system_server's boot phases in the log). Both times the test
+  added and removed the shell's `fused` and `gps` test location providers, the only system-level change it made. The fix
+  (`bugfix/smoke-test-without-mock-location`) drops the mock location: Route shows its Generate Route button without a start
+  point. `fixed` after 5 consecutive passing gate runs of the step with the fix.
