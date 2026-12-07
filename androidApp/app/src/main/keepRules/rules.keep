@@ -1,12 +1,10 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# R8 keep rules of the app, beyond the consumer rules its libraries ship and proguard-android-optimize.txt
+# (androidApp/app/build.gradle.kts, release). Only what a minified build needs: each rule says what it protects and
+# which run showed it. MinifiedAppSmokeTest (androidApp/benchmark) runs the minified app through every screen in the
+# gate's Android UI step and fails when a rule the app needs is missing (docs/release/android-release-build.md).
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Type-safe navigation reads an enum argument's class by its fully qualified name (Class.forName of the serial name):
+# AppRoute.Tracking carries the ActivityType. Renamed by R8, the app crashed at start with "Cannot find class with
+# name dev.roozbahani.trailmetrics.domain.model.ActivityType" (MinifiedAppSmokeTest, 2026-12-07; lint
+# MissingKeepAnnotation). Only the name is kept: R8 may still shrink and optimize the class.
+-keepnames class dev.roozbahani.trailmetrics.domain.model.ActivityType

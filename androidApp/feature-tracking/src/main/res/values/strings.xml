@@ -17,4 +17,6 @@
     <string name="dialog_exit_tracking_dismiss">Cancel</string>
     <string name="cd_navigate_back">Back</string>
     <string name="msg_session_not_saved">Your recording may not be saved. Finish and save it before you close the app.</string>
+    <string name="msg_notifications_denied">Notifications are off: while a session records, TrailMetrics cannot show its notification with the Stop button.</string>
+    <string name="btn_notification_settings">Settings</string>
 </resources>

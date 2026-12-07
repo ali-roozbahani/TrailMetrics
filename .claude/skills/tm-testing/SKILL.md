@@ -39,15 +39,16 @@ testing stack is fixed). Hand-written fakes and `kotlin.test` cover every layer:
   entries plus `:androidApp:core-testing`; a new Android module's first test adds the same
   lines to its `build.gradle.kts` (not a new dependency).
 - Compose UI tests run on the JVM under Robolectric inside `testDebugUnitTest` (no emulator,
-  no `androidTest`) in all three feature modules. Their `build.gradle.kts` lists the catalog
+  no `androidTest`) in all three feature modules and in `core-ui`. Their `build.gradle.kts` lists the catalog
   entries (`robolectric`, `androidx-compose-ui-test-*`) and sets
   `testOptions.unitTests.isIncludeAndroidResources = true` so tests can read string
   resources. See "Compose UI tests" (`compose-ui-test-rules.md`).
 - The one `androidTest` source set is in `androidApp/app` ("Which test goes where"); it adds
   `androidx.test.uiautomator` (catalog entry `androidx-test-uiautomator`) and the existing `kotlin-test`
-  to that source set. `androidApp/benchmark`, a `com.android.test` module that measures the app's cold
-  start (`docs/performance/`) and holds no correctness test, also uses `androidx-test-uiautomator`, with
-  `androidx-junit` and `androidx-benchmark-macro-junit4`.
+  to that source set. `androidApp/benchmark`, a `com.android.test` module against the app's minified `benchmark`
+  build type, measures the app's cold start (`docs/performance/`) and holds one correctness test, the black-box
+  `MinifiedAppSmokeTest` that the gate's Android UI step runs (`docs/release/android-release-build.md`); it uses
+  `androidx-test-uiautomator`, with `androidx-junit`, `androidx-benchmark-macro-junit4` and `kotlin-test`.
 - Ktor `MockEngine` is a `data` commonTest dependency (Android host and iOS simulator).
   Build the real repository on `HttpClient(MockEngine { respond(...) })` with the same
   `ContentNegotiation`/`Json` setup as `networkModule` and JSON shaped like the DTO (see
@@ -227,8 +228,9 @@ behavior when the defect is fixed, not deleted.
 
 ## What to test, and coverage priorities (current state: measured, uneven)
 
-The merged Kover report (see `tm-pr-workflow`, Tier 1) is the current measure; `core`
-and `androidApp/core-ui` have no tests of their own.
+The merged Kover report (see `tm-pr-workflow`, Tier 1) is the current measure; `core` has no tests
+of its own, and `androidApp/core-ui`'s own tests cover `MetricTexts` and `LocationPermissionRequest` (its map
+composables are covered by the feature modules' tests).
 `domain`, `data`, `shared`, `androidApp/app` and the feature modules have a `koverVerify` minimum, so adding untested code there can fail the gate.
 When asked to raise coverage without a more specific target, prioritize in this order:
 1. `domain`: pure logic first — `CalorieCalculator`, speed/Haversine calculations,

@@ -1,6 +1,10 @@
 package dev.roozbahani.trailmetrics.feature.route
 
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -25,6 +29,9 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import org.robolectric.Shadows.shadowOf
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Drives the real [RouteRoot] (ViewModel from Koin) and reads what it shows. The map is not
@@ -106,6 +113,32 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNodeWithText(string(R.string.btn_save)).performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    /** The Continue button of the location disclosure, which launches the system request. */
+    fun clickLocationContinue() = apply {
+        rule.onNodeWithText(string(CoreStrings.permission_location_continue)).performClick()
+    }
+
+    /**
+     * What the system's permission dialog returns for the last request the screen made: with [granted], both
+     * location permissions are granted first, as the system would have done.
+     */
+    fun answerLastPermissionRequest(granted: Boolean) = apply {
+        val request = assertNotNull(shadowOf(rule.activity).lastRequestedPermission, "a permission request")
+        if (granted) shadowOf(rule.activity.application).grantPermissions(*request.requestedPermissions)
+        val result = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+        val data = Intent()
+            .putExtra(RequestMultiplePermissions.EXTRA_PERMISSIONS, request.requestedPermissions)
+            .putExtra(
+                RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS,
+                IntArray(request.requestedPermissions.size) { result }
+            )
+        rule.runOnUiThread {
+            val registry = rule.activity.activityResultRegistry
+            val delivered = registry.dispatchResult(request.requestCode, Activity.RESULT_OK, data)
+            assertTrue(delivered, "a launcher waits for request ${request.requestCode}")
+        }
+    }
+
     fun waitForIdle() = apply {
         rule.waitForIdle()
     }
@@ -180,6 +213,15 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
 
     fun assertMessageNotShown(@StringRes message: Int) = apply {
         rule.onNodeWithText(string(message)).assertDoesNotExist()
+    }
+
+    fun assertLocationDisclosureShown() = apply {
+        rule.onNodeWithText(string(CoreStrings.permission_location_disclosure_title)).assertExists()
+        rule.onNodeWithText(string(CoreStrings.permission_location_disclosure_text)).assertExists()
+    }
+
+    fun assertLocationDisclosureNotShown() = apply {
+        rule.onNodeWithText(string(CoreStrings.permission_location_disclosure_title)).assertDoesNotExist()
     }
 
     /** Two taps with no move in between, so the second lands before any recomposition can remove the button. */

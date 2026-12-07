@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
+import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
@@ -304,10 +306,40 @@ class TrackingScreenTest {
     // region Start and the location permission
 
     @Test
-    fun `on first composition the screen asks for the notification permission`() {
+    fun `on first composition the screen asks for the notification permission when it is not granted`() {
         showScreen(notificationsGranted = false).waitForIdle()
 
         assertContentEquals(arrayOf(Manifest.permission.POST_NOTIFICATIONS), lastRequestedPermissions())
+    }
+
+    @Test
+    fun `a refused notification permission is explained and its Settings action opens the notification settings`() {
+        showScreen(notificationsGranted = false).waitForIdle()
+
+        robot.answerLastPermissionRequest(granted = false).waitForIdle()
+
+        robot.assertMessageShown(R.string.msg_notifications_denied)
+        robot.clickNotificationSettings().waitForIdle()
+        val started = assertNotNull(shadowOf(composeRule.activity).nextStartedActivity, "an activity started")
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, started.action)
+        assertEquals(composeRule.activity.packageName, started.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+    }
+
+    @Test
+    fun `a granted notification permission is not asked for and nothing is shown about it`() {
+        showScreen(notificationsGranted = true).waitForIdle()
+
+        assertNull(lastPermissionRequest(), "no permission request")
+        robot.assertMessageNotShown(R.string.msg_notifications_denied)
+    }
+
+    @Test
+    fun `a notification permission granted by the user is not explained`() {
+        showScreen(notificationsGranted = false).waitForIdle()
+
+        robot.answerLastPermissionRequest(granted = true).waitForIdle()
+
+        robot.assertMessageNotShown(R.string.msg_notifications_denied)
     }
 
     @Test
@@ -332,18 +364,30 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `Start without the location permission asks for it and does not start`() {
-        showScreen().clickStart()
+    fun `Start without the location permission shows the disclosure, not the system request, and does not start`() {
+        showScreen().clickStart().waitForIdle()
 
-        assertContentEquals(LOCATION_PERMISSIONS, lastRequestedPermissions())
+        robot.assertLocationDisclosureShown()
+        assertNull(lastPermissionRequest(), "no system request before Continue")
         assertIs<TrackingState.Idle>(trackingState())
         robot.assertIdleControls()
         assertEquals(0, fixture.trackingServiceLauncher.startCalls)
     }
 
     @Test
+    fun `Continue on the disclosure asks the system for location`() {
+        showScreen().clickStart().waitForIdle()
+
+        robot.clickLocationContinue().waitForIdle()
+
+        robot.assertLocationDisclosureNotShown()
+        assertContentEquals(LOCATION_PERMISSIONS, lastRequestedPermissions())
+        assertIs<TrackingState.Idle>(trackingState())
+    }
+
+    @Test
     fun `granting the requested location permission starts a session at the start point`() {
-        showScreen().clickStart()
+        showScreen().clickStart().waitForIdle().clickLocationContinue().waitForIdle()
 
         answerLocationPermissionRequest(granted = true)
 
@@ -354,7 +398,7 @@ class TrackingScreenTest {
 
     @Test
     fun `denying the requested location permission does not start`() {
-        showScreen().clickStart()
+        showScreen().clickStart().waitForIdle().clickLocationContinue().waitForIdle()
 
         answerLocationPermissionRequest(granted = false)
 
@@ -368,8 +412,10 @@ class TrackingScreenTest {
         shadowOf(composeRule.activity.application).denyPermissions(*LOCATION_PERMISSIONS)
 
         fixture.receiveUnavailable(RouteError.MissingLocationPermission())
-        robot.waitForIdle()
+        robot.waitForIdle().assertLocationDisclosureShown()
+        assertNull(lastPermissionRequest(), "no system request before Continue")
 
+        robot.clickLocationContinue().waitForIdle()
         assertContentEquals(LOCATION_PERMISSIONS, lastRequestedPermissions())
     }
 
@@ -626,7 +672,7 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `a missing location permission while a location error is shown asks for the permission at once`() {
+    fun `a missing location permission while a location error is shown shows the disclosure at once`() {
         showStartedSession()
         fixture.receiveUnavailable(RouteError.LocationUnavailable())
         robot.waitForIdle().assertMessageShown(RouteUiError.LocationUnavailable.stringRes)
@@ -639,7 +685,7 @@ class TrackingScreenTest {
 
         // The test clock has not passed the snackbar's duration: the error is still shown.
         robot.assertMessageShown(RouteUiError.LocationUnavailable.stringRes)
-        assertContentEquals(LOCATION_PERMISSIONS, lastRequestedPermissions())
+            .assertLocationDisclosureShown()
     }
 
     // endregion
@@ -844,10 +890,5 @@ class TrackingScreenTest {
 
         // Average 10.0 km/h: running MET 9.8 x 70 kg x 1/60 h = 11.4 kcal.
         const val WALKED_CALORIES = "11 kcal"
-
-        val LOCATION_PERMISSIONS = arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        )
     }
 }
