@@ -45,8 +45,8 @@ struct TrackingMapView: UIViewRepresentable {
     let traveledSegment: [Coordinates]
     /// The GPS points of the session: the camera fits or follows them.
     let recordedPath: [Coordinates]
-    /// The lines drawn of `recordedPath`, one per segment, above the planned route and the traveled segment.
-    let recordedLines: [[Coordinates]]
+    /// The lines drawn of `recordedPath` (`domain`'s `pathLines`), above the planned route and the traveled segment.
+    let recordedLines: [PathLine]
     let currentLocation: Coordinates?
 
     // Inversion of control for the Finish-snapshot flow: TrackingView never holds a
@@ -139,7 +139,7 @@ struct TrackingMapView: UIViewRepresentable {
         }
         for index in changes.redrawsRecordedLines {
             var line: GMSPolyline? = index < coordinator.recordedLines.count ? coordinator.recordedLines[index] : nil
-            update(&line, to: content.recordedLines[index], color: Self.travelColor,
+            update(&line, to: content.recordedLines[index].points, color: Self.travelColor,
                    layer: TrackingMapLayer.recordedLine, on: mapView)
             if let line {
                 if index < coordinator.recordedLines.count {

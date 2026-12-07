@@ -18,7 +18,7 @@ final class TrackingMapChangesTests: XCTestCase {
     private func content(
         planned: [Coordinates]? = nil,
         traveled: [Coordinates] = [],
-        recorded: [[Coordinates]] = [],
+        recorded: [PathLine] = [],
         marker: Coordinates? = nil
     ) -> TrackingMapContent {
         TrackingMapContent(
@@ -29,6 +29,11 @@ final class TrackingMapChangesTests: XCTestCase {
         )
     }
 
+    /// The lines `domain` gives for `path` cut at `starts`, reusing the lines of `previous` as the ViewModel does.
+    private func lines(_ path: [Coordinates], starts: [Int32] = [], previous: [PathLine] = []) -> [PathLine] {
+        TrackingFixtures.metrics(path: path, segmentStarts: starts).pathLines(previous: previous)
+    }
+
     private let afterResume = [
         Coordinates(latitude: 52.38, longitude: 4.9),
         Coordinates(latitude: 52.381, longitude: 4.9),
@@ -36,7 +41,7 @@ final class TrackingMapChangesTests: XCTestCase {
     ]
 
     func test_firstContent_drawsWhatThereIsAndPlacesTheMarker() {
-        let changes = trackingMapChanges(from: nil, to: content(recorded: [walked]))
+        let changes = trackingMapChanges(from: nil, to: content(recorded: lines(walked)))
 
         XCTAssertEqual(changes, TrackingMapChanges(
             redrawsPlannedRoute: true,
@@ -48,7 +53,7 @@ final class TrackingMapChangesTests: XCTestCase {
     }
 
     func test_sameContent_changesNothing() {
-        let shown = content(recorded: [walked])
+        let shown = content(recorded: lines(walked))
 
         let changes = trackingMapChanges(from: shown, to: shown)
 
@@ -56,8 +61,9 @@ final class TrackingMapChangesTests: XCTestCase {
     }
 
     func test_oneMoreRecordedPoint_redrawsOnlyTheRecordedLineAndMovesTheMarker() {
-        let before = content(recorded: [Array(walked.prefix(2))], marker: walked[1])
-        let after = content(recorded: [walked], marker: walked[2])
+        let shownLines = lines(Array(walked.prefix(2)))
+        let before = content(recorded: shownLines, marker: walked[1])
+        let after = content(recorded: lines(walked, previous: shownLines), marker: walked[2])
 
         let changes = trackingMapChanges(from: before, to: after)
 
@@ -71,8 +77,9 @@ final class TrackingMapChangesTests: XCTestCase {
     }
 
     func test_locationMovesWithTheSamePath_onlyMovesTheMarker() {
-        let before = content(recorded: [walked], marker: walked[1])
-        let after = content(recorded: [walked], marker: walked[2])
+        let shownLines = lines(walked)
+        let before = content(recorded: shownLines, marker: walked[1])
+        let after = content(recorded: lines(walked, previous: shownLines), marker: walked[2])
 
         let changes = trackingMapChanges(from: before, to: after)
 
@@ -88,7 +95,7 @@ final class TrackingMapChangesTests: XCTestCase {
     func test_theRecordedLineStartsWhileTheTraveledSegmentWasShown_replacesBoth() {
         let traveled = Array(planned.prefix(2))
         let before = content(traveled: traveled, recorded: [])
-        let after = content(traveled: traveled, recorded: [Array(walked.prefix(2))])
+        let after = content(traveled: traveled, recorded: lines(Array(walked.prefix(2))))
 
         let changes = trackingMapChanges(from: before, to: after)
 
@@ -98,8 +105,13 @@ final class TrackingMapChangesTests: XCTestCase {
     }
 
     func test_aNewSegment_addsOneLineAndRedrawsNoClosedSegment() {
-        let before = content(recorded: [walked], marker: walked[2])
-        let after = content(recorded: [walked, Array(afterResume.prefix(2))], marker: afterResume[1])
+        let starts = [Int32(walked.count)]
+        let shownLines = lines(walked)
+        let before = content(recorded: shownLines, marker: walked[2])
+        let after = content(
+            recorded: lines(walked + afterResume.prefix(2), starts: starts, previous: shownLines),
+            marker: afterResume[1]
+        )
 
         let changes = trackingMapChanges(from: before, to: after)
 
@@ -108,8 +120,13 @@ final class TrackingMapChangesTests: XCTestCase {
     }
 
     func test_aFixOnTheLastSegment_redrawsOnlyIt() {
-        let before = content(recorded: [walked, Array(afterResume.prefix(2))], marker: afterResume[1])
-        let after = content(recorded: [walked, afterResume], marker: afterResume[2])
+        let starts = [Int32(walked.count)]
+        let shownLines = lines(walked + afterResume.prefix(2), starts: starts)
+        let before = content(recorded: shownLines, marker: afterResume[1])
+        let after = content(
+            recorded: lines(walked + afterResume, starts: starts, previous: shownLines),
+            marker: afterResume[2]
+        )
 
         let changes = trackingMapChanges(from: before, to: after)
 
@@ -117,8 +134,21 @@ final class TrackingMapChangesTests: XCTestCase {
         XCTAssertNil(changes.removesRecordedLinesFrom)
     }
 
+    func test_aFixOnAPathLongerThanOneLine_redrawsOnlyTheLastLine() {
+        // More points than one line holds (256): the path is drawn as two lines.
+        let long = (0..<300).map { Coordinates(latitude: 52.0 + Double($0) * 0.0001, longitude: 4.9) }
+        let shownLines = lines(long)
+        let before = content(recorded: shownLines)
+        let after = content(recorded: lines(long + [Coordinates(latitude: 53.0, longitude: 4.9)], previous: shownLines))
+
+        let changes = trackingMapChanges(from: before, to: after)
+
+        XCTAssertEqual(shownLines.count, 2)
+        XCTAssertEqual(changes.redrawsRecordedLines, [1], "The full first line is not drawn again")
+    }
+
     func test_aNewSessionWithFewerSegments_removesTheLinesItNoLongerHas() {
-        let before = content(recorded: [walked, afterResume])
+        let before = content(recorded: lines(walked + afterResume, starts: [Int32(walked.count)]))
         let after = content(recorded: [])
 
         let changes = trackingMapChanges(from: before, to: after)
@@ -128,8 +158,9 @@ final class TrackingMapChangesTests: XCTestCase {
     }
 
     func test_aPlannedRouteThatArrivesLater_redrawsOnlyThePlannedRoute() {
-        let before = content(planned: [], recorded: [walked])
-        let after = content(planned: planned, recorded: [walked])
+        let shownLines = lines(walked)
+        let before = content(planned: [], recorded: shownLines)
+        let after = content(planned: planned, recorded: shownLines)
 
         let changes = trackingMapChanges(from: before, to: after)
 
