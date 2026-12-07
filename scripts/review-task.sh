@@ -19,7 +19,9 @@
 # after the commit being reviewed, from the repository.
 #
 # The TASK lines below are the CI step's lines; scripts/check-pr-review-workflow.sh --self-test
-# runs both on the same fixtures and fails when their output differs by one byte.
+# runs both on the same fixtures and fails when their output differs by one byte. Their sentence that the
+# working tree holds the base's copies of .claude/, CLAUDE.md files and .github/CODEOWNERS holds locally too:
+# the local reviewer runs from the review tree that scripts/local-review-prepare.sh fills with those copies.
 set -euo pipefail
 
 USAGE="usage: scripts/review-task.sh [--base <full commit sha>] <body file>"
