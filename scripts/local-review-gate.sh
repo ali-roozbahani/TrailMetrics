@@ -36,7 +36,8 @@
 # never reaches the session, so a review it refused to record left no reason anywhere (entry 7 of the queue of
 # 2026-12-07: three refusals, no reason). It writes `<time> <reason>` to <sha>/not-recorded (the SHA the reviewer was
 # started on, when the hook knows it; scripts/dev/clean-agent-workspace.sh ages it out with the SHA's directory) and to
-# not-recorded-last, in the records directory. `check <sha>` with no report
+# not-recorded-last, in the records directory (replaced on every refusal; the cleaner deletes it once it is over 3 days
+# old and never counts it as unknown). `check <sha>` with no report
 # prints the stored reason for that SHA, or the last one with its time when none names it;
 # scripts/local-review-record-verdict.sh does the same. It records no report and allows nothing.
 

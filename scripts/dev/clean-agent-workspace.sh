@@ -54,7 +54,10 @@
 # deleted only when it is older than 3 days (its directory and every file directly in it) AND its
 # SHA is neither the head of an open PR (`gh pr list --state open`, run in TrailMetrics/) nor the
 # HEAD of a local branch of TrailMetrics/ that is not merged into origin/main. If `gh` or `git`
-# fails, or gh returns 200 heads (the list may be cut), no record is deleted. An entry that is
+# fails, or gh returns 200 heads (the list may be cut), no record is deleted. The one known file there,
+# `not-recorded-last` (the SubagentStop hook's last reason for not recording a review, which
+# `local-review-gate.sh not-recorded` replaces on every refusal; a reason for a SHA lives in that SHA's directory and
+# goes with it), is deleted when it is older than 3 days and kept otherwise, like a loose file. Any other entry that is
 # not a SHA-named directory is kept as unknown.
 #
 # Output: `deleted <name>` (with --dry-run: `would delete <name>`) per deleted file or record,
@@ -220,6 +223,10 @@ clean_records() {
     for e in "$dir"/* "$dir"/.[!.]*; do
         [ -e "$e" ] || [ -L "$e" ] || continue
         name="${e##*/}"
+        if [ "$name" = not-recorded-last ] && [ -f "$e" ] && [ ! -L "$e" ]; then
+            if is_old "$e"; then remove "$e" "local-reviews/$name" file; else FRESH=$((FRESH + 1)); fi
+            continue
+        fi
         if [ -L "$e" ] || [ ! -d "$e" ] || ! [[ "$name" =~ $SHA_RE ]]; then
             echo "kept, unknown: local-reviews/$name"
             UNKNOWN=$((UNKNOWN + 1))
@@ -623,6 +630,21 @@ STUB
         check "unknown queue ($bad): the old loose files are kept" bash -c "[ -e '$d7/mc-264.md' ] && [ -e '$d7/scratch' ] && [ -e '$d7/Weird Name (1).txt' ]"
         check "unknown queue ($bad): said so" grep -q "no loose file deleted" <<<"$out"
     done
+
+    # 8. The hook's last not-recorded reason (local-review-gate.sh not-recorded): a known file, never "unknown"; aged out
+    # when old, kept when fresh.
+    ws="$tmp/ws8"; make_ws "$ws"
+    echo "2000-01-01T00:00:00Z old reason" >"$ws/local-reviews/not-recorded-last"; touch -t "$OLD" "$ws/local-reviews/not-recorded-last"
+    out="$(run "$ws" 2>&1)" && rc=0 || rc=$?
+    check "not-recorded-last: a run exits 0" [ "$rc" = 0 ]
+    check "not-recorded-last: an old one is deleted" gone "$ws/local-reviews/not-recorded-last"
+    check "not-recorded-last: printed as deleted, not unknown" grep -qxF "deleted local-reviews/not-recorded-last" <<<"$out"
+    check "not-recorded-last: never unknown" bash -c "! grep -qF 'unknown: local-reviews/not-recorded-last' <<<\"\$1\"" _ "$out"
+    check "not-recorded-last: the old one counts as a file" grep -qxF "clean-agent-workspace: removed 8 files, 2 review records; kept 8 fresh or in use, 1 unknown" <<<"$out"
+    echo "2026-12-07T00:00:00Z fresh reason" >"$ws/local-reviews/not-recorded-last"
+    out="$(run "$ws" 2>&1)" && rc=0 || rc=$?
+    check "not-recorded-last: a fresh one is kept" there "$ws/local-reviews/not-recorded-last"
+    check "not-recorded-last: a fresh one is fresh, not unknown" grep -qxF "clean-agent-workspace: removed 0 files, 0 review records; kept 9 fresh or in use, 1 unknown" <<<"$out"
 
     # 5. The guard refuses a wrong dir.
     mkdir -p "$tmp/wrong/TrailMetrics"
