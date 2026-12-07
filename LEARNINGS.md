@@ -842,7 +842,7 @@ linked.
 
 ## detekt 1.23.8 exception rules: nothing to turn on (spike, 2026-10-22)
 
-detekt runs without type resolution. Five exception rules are already on and report 0, because their name allow-list accepts `_`. `SuspendFunSwallowedCancellation` is off by default and did not fire on a known-bad `runCatching { suspendCall() }` fixture; nothing analyses `commonMain` with type resolution.
+detekt runs without type resolution. Five exception rules are already on and report 0, because their name allow-list, `_|(ignore|expected).*`, accepts `_` (and any name starting with `ignore` or `expected`: `tm-robustness` E1, E2). `SuspendFunSwallowedCancellation` is off by default and did not fire on a known-bad `runCatching { suspendCall() }` fixture; nothing analyses `commonMain` with type resolution.
 Decision: turn nothing on and keep `_` allowed: the `catch (_: Exception)` sites are boundaries that rethrow `CancellationException`. (The typed run exists since 2026-11-18: see "Typed detekt: a Kotlin 2.4 library call is unresolved".)
 
 ## Swift test wait helper: a 2 s default bound failed three times on CI
