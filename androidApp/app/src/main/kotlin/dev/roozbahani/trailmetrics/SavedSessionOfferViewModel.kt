@@ -110,7 +110,10 @@ class SavedSessionOfferViewModel(
                 // already on its way back to Route; the stored session is offered again by the next restore, and
                 // the user is told (tm-robustness E4). A buffered channel: trySend never suspends, and with the
                 // ViewModel gone nothing collects it.
-                log.debug(TAG, "Discarding the session from the notification Stop failed: ${expected::class.simpleName}")
+                log.debug(
+                    TAG,
+                    "Discarding the session from the notification Stop failed: ${expected::class.simpleName}"
+                )
                 events.trySend(SavedSessionOfferEvent.DiscardFailed)
             }
         }
