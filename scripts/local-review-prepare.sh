@@ -32,7 +32,8 @@
 # earlier run left (`git clean -fdx` inside it). A branch, not a detached HEAD: tm-pr-review's input check
 # GIT_HEAD_MISMATCH wants the checkout's HEAD to name a branch whose SHA is the reviewed one, and a detached tree failed it
 # (NO_VERDICT on the first review of the fix PR of 2026-12-07). The branch is the tree's own, checked out nowhere else;
-# scripts/prune-merged-branches.sh leaves it alone.
+# scripts/prune-merged-branches.sh never deletes it, and moves it to `main` once no other ref holds its tip (the
+# reviewed PR is merged and its branch gone), so it leaves no side line of merged commits in the git graph.
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
