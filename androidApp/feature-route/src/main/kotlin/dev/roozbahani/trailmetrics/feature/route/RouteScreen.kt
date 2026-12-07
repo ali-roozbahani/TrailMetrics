@@ -1,8 +1,5 @@
 package dev.roozbahani.trailmetrics.feature.route
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +76,7 @@ import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
+import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
@@ -102,14 +100,9 @@ fun RouteRoot(
     var showProfileSheet: Boolean by remember { mutableStateOf(false) }
     val currentOnStartTrackingClicked by rememberUpdatedState(onStartTrackingClicked)
 
-    val permissionHandler = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val granted = permissions.values.any { granted -> granted }
-        if (granted) {
-            viewModel.onAction(RouteAction.LocationPermissionGranted)
-        }
-    }
+    val locationPermission = rememberLocationPermissionRequest(
+        onGranted = { viewModel.onAction(RouteAction.LocationPermissionGranted) }
+    )
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -136,14 +129,7 @@ fun RouteRoot(
                     }
                 }
 
-                is RouteEvent.RequestLocationPermission -> {
-                    permissionHandler.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        )
-                    )
-                }
+                is RouteEvent.RequestLocationPermission -> locationPermission.request()
 
                 is RouteEvent.RequestUserProfile -> {
                     showProfileSheet = true

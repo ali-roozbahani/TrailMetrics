@@ -39,7 +39,7 @@ testing stack is fixed). Hand-written fakes and `kotlin.test` cover every layer:
   entries plus `:androidApp:core-testing`; a new Android module's first test adds the same
   lines to its `build.gradle.kts` (not a new dependency).
 - Compose UI tests run on the JVM under Robolectric inside `testDebugUnitTest` (no emulator,
-  no `androidTest`) in all three feature modules. Their `build.gradle.kts` lists the catalog
+  no `androidTest`) in all three feature modules and in `core-ui`. Their `build.gradle.kts` lists the catalog
   entries (`robolectric`, `androidx-compose-ui-test-*`) and sets
   `testOptions.unitTests.isIncludeAndroidResources = true` so tests can read string
   resources. See "Compose UI tests" (`compose-ui-test-rules.md`).
@@ -228,8 +228,9 @@ behavior when the defect is fixed, not deleted.
 
 ## What to test, and coverage priorities (current state: measured, uneven)
 
-The merged Kover report (see `tm-pr-workflow`, Tier 1) is the current measure; `core`
-and `androidApp/core-ui` have no tests of their own.
+The merged Kover report (see `tm-pr-workflow`, Tier 1) is the current measure; `core` has no tests
+of its own, and `androidApp/core-ui`'s own tests cover `MetricTexts` and `LocationPermissionRequest` (its map
+composables are covered by the feature modules' tests).
 `domain`, `data`, `shared`, `androidApp/app` and the feature modules have a `koverVerify` minimum, so adding untested code there can fail the gate.
 When asked to raise coverage without a more specific target, prioritize in this order:
 1. `domain`: pure logic first — `CalorieCalculator`, speed/Haversine calculations,

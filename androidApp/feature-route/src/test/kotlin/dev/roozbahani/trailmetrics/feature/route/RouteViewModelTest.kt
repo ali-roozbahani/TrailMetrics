@@ -95,23 +95,17 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `missing location permission emits ShowError then RequestLocationPermission in that order`() =
-        runTest(testScheduler) {
-            locationRepository.currentLocationResult = Result.failure(RouteError.MissingLocationPermission())
+    fun `missing location permission emits only RequestLocationPermission`() = runTest(testScheduler) {
+        // The location disclosure explains the missing permission; a snackbar behind it would repeat it.
+        locationRepository.currentLocationResult = Result.failure(RouteError.MissingLocationPermission())
 
-            val viewModel = createViewModel()
-            val events = collectEvents(viewModel)
-            testScheduler.runCurrent()
+        val viewModel = createViewModel()
+        val events = collectEvents(viewModel)
+        testScheduler.runCurrent()
 
-            assertEquals(
-                listOf(
-                    RouteEvent.ShowError(RouteUiError.MissingLocationPermission),
-                    RouteEvent.RequestLocationPermission
-                ),
-                events
-            )
-            assertNull(viewModel.state.value.startPoint)
-        }
+        assertEquals(listOf<RouteEvent>(RouteEvent.RequestLocationPermission), events)
+        assertNull(viewModel.state.value.startPoint)
+    }
 
     @Test
     fun `unavailable location emits only ShowError`() = runTest(testScheduler) {
@@ -151,13 +145,7 @@ class RouteViewModelTest {
             viewModel.onAction(RouteAction.LocationPermissionGranted)
             testScheduler.runCurrent()
 
-            assertEquals(
-                listOf(
-                    RouteEvent.ShowError(RouteUiError.MissingLocationPermission),
-                    RouteEvent.RequestLocationPermission
-                ),
-                events
-            )
+            assertEquals(listOf<RouteEvent>(RouteEvent.RequestLocationPermission), events)
         }
 
     // endregion
@@ -754,7 +742,6 @@ class RouteViewModelTest {
 
             assertEquals(
                 listOf(
-                    RouteEvent.ShowError(RouteUiError.MissingLocationPermission),
                     RouteEvent.RequestLocationPermission,
                     RouteEvent.ShowError(RouteUiError.LocationUnavailable),
                     RouteEvent.RequestUserProfile
