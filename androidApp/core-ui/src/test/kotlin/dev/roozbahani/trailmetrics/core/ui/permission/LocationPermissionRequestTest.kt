@@ -89,7 +89,9 @@ class LocationPermissionRequestTest {
 
     private fun setRationaleDue(isDue: Boolean) {
         val packageManager = shadowOf(composeRule.activity.packageManager)
-        LOCATION_PERMISSIONS.forEach { permission -> packageManager.setShouldShowRequestPermissionRationale(permission, isDue) }
+        LOCATION_PERMISSIONS.forEach { permission ->
+            packageManager.setShouldShowRequestPermissionRationale(permission, isDue)
+        }
     }
 
     /** Request, Continue, and the system's answer. */

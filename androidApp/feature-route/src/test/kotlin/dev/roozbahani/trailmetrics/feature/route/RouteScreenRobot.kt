@@ -133,7 +133,8 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
                 IntArray(request.requestedPermissions.size) { result }
             )
         rule.runOnUiThread {
-            val delivered = rule.activity.activityResultRegistry.dispatchResult(request.requestCode, Activity.RESULT_OK, data)
+            val registry = rule.activity.activityResultRegistry
+            val delivered = registry.dispatchResult(request.requestCode, Activity.RESULT_OK, data)
             assertTrue(delivered, "a launcher waits for request ${request.requestCode}")
         }
     }
