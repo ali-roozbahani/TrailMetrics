@@ -16,11 +16,14 @@
 # keeps the tip of the last reviewed PR branch, and after that PR is squash-merged it was the one ref still pointing at
 # the branch's commits: a side line next to `main` in an IDE's git graph. So, without --check and after the branches
 # above are deleted, the branch is moved to the local `main` when no other local branch or remote-tracking ref contains
-# its tip (the branch it reviewed is merged and gone, nothing is in flight). The linked worktree that has it checked
-# out is checked out again there (`checkout --force -B`, then `clean -ffdx`, as the next review does anyway). A tip
+# its tip (the branch it reviewed is merged and gone, nothing is in flight). Only the review tree itself,
+# `<git common dir>/review-tree` (the path scripts/local-review-prepare.sh uses), is checked out again there
+# (`checkout --force -B`, then `clean -ffdx`, as the next review does anyway). The branch checked out in any other
+# worktree, the primary clone included, is left alone, because `clean -ffdx` would delete that worktree's untracked
+# and ignored files (local.properties, signing properties): `KEPT checked out in <path>`. A tip
 # that another ref contains (an open PR, an unpushed queue entry, a branch under review, a merged branch kept in a
 # worktree) is left alone, and so is a tip already on `main`. One line: `local-review-tree <RESET <old> -> main <new>|
-# KEPT held by <ref>|ON-main>`; none when the branch does not exist or with --check.
+# KEPT checked out in <path>|KEPT held by <ref>|ON-main>`; none when the branch does not exist or with --check.
 #
 # Output: one line per branch, `<branch> <MERGED-deleted|MERGED-in-worktree <path>|OPEN #n|NO_PR>`, the review tree's
 # line, then one summary line.
@@ -152,7 +155,7 @@ STUB
             [ "$(git -C "$repo" rev-list --count "main..$r")" = 0 ] || return 1
         done
     }
-    rtree="$tmp/review-tree"
+    rtree="$(cd "$repo/.git" && pwd -P)/review-tree"
 
     # 1. A finished queue: the reviewed branch is squash-merged and deleted, the tree still holds its tip, with the
     #    base's instruction files written over it (a changed tracked file and an untracked one).
@@ -197,8 +200,20 @@ STUB
     check "a tree held by a remote-tracking ref is not moved" rt_at "$b1"
     git -C "$repo" update-ref -d refs/remotes/origin/feat-b
 
-    # 4. The branch without its worktree (the tree was removed): the branch alone is moved.
+    # 4. The branch checked out in a worktree that is not <git common dir>/review-tree, holding an ignored file: nothing
+    #    moves, nothing is cleaned.
     git -C "$repo" worktree remove --force "$rtree"
+    git -C "$repo" worktree add -q "$tmp/other-wt" local-review-tree
+    echo local.properties >>"$repo/.git/info/exclude"
+    echo sdk.dir=/x >"$tmp/other-wt/local.properties"
+    run
+    check "a branch checked out elsewhere is kept" contains "local-review-tree KEPT checked out in $(cd "$tmp/other-wt" && pwd -P)"
+    check "a branch checked out elsewhere is not moved" rt_at "$b1"
+    check "the other worktree is not checked out again" test "$(git -C "$tmp/other-wt" rev-parse HEAD)" = "$b1"
+    check "the other worktree's ignored file stays" test "$(cat "$tmp/other-wt/local.properties")" = sdk.dir=/x
+    git -C "$repo" worktree remove --force "$tmp/other-wt"
+
+    # 5. The branch without its worktree (the tree was removed): the branch alone is moved.
     run
     check "a branch without its tree is reported reset" contains "local-review-tree RESET ${b1:0:8} -> main $(git -C "$repo" rev-parse --short=8 main)"
     check "a branch without its tree is moved to main" test "$(side_count)" = 0
@@ -299,16 +314,25 @@ if [ "$MODE" = prune ] && git show-ref --verify --quiet refs/heads/local-review-
     if git merge-base --is-ancestor "$rt_tip" "$main_tip"; then
         echo "local-review-tree ON-main"
     else
+        # Only <git common dir>/review-tree, the path scripts/local-review-prepare.sh uses, is ever checked out again
+        # and cleaned. The branch checked out anywhere else (the primary clone included) is left alone: `clean -ffdx`
+        # there would delete its untracked and ignored files (local.properties, signing properties).
+        rt_expected="$(git rev-parse --path-format=absolute --git-common-dir)" || fail "could not read the git common dir"
+        rt_expected="$(cd "$rt_expected" && pwd -P)/review-tree" || fail "could not resolve the git common dir"
+        rt_path="$(printf '%s\n' "$WORKTREES" | awk -F '\t' '$1 == "local-review-tree" { print $2; exit }')"
+        rt_real="$rt_path"
+        [ -z "$rt_path" ] || rt_real="$(cd "$rt_path" 2>/dev/null && pwd -P)" || rt_real="$rt_path"
         holder="$(git for-each-ref --contains "$rt_tip" --format='%(refname)' refs/heads refs/remotes \
             | grep -v -x -e refs/heads/local-review-tree -e 'refs/remotes/.*/HEAD' | head -n 1 || true)"
-        if [ -n "$holder" ]; then
+        if [ -n "$rt_path" ] && [ "$rt_real" != "$rt_expected" ]; then
+            echo "local-review-tree KEPT checked out in $rt_real"
+        elif [ -n "$holder" ]; then
             echo "local-review-tree KEPT held by ${holder#refs/}"
         else
-            rt_path="$(printf '%s\n' "$WORKTREES" | awk -F '\t' '$1 == "local-review-tree" { print $2; exit }')"
-            if [ -n "$rt_path" ] && [ -e "$rt_path/.git" ]; then
-                moved="$(git -C "$rt_path" checkout -q --force -B local-review-tree "$main_tip" 2>&1 \
-                    && git -C "$rt_path" clean -q -f -f -d -x 2>&1)" \
-                    || fail "could not move the review tree $rt_path to main: $moved"
+            if [ -n "$rt_path" ] && [ -e "$rt_expected/.git" ]; then
+                moved="$(git -C "$rt_expected" checkout -q --force -B local-review-tree "$main_tip" 2>&1 \
+                    && git -C "$rt_expected" clean -q -f -f -d -x 2>&1)" \
+                    || fail "could not move the review tree $rt_expected to main: $moved"
             else
                 [ -z "$rt_path" ] || git worktree prune || fail "could not prune the missing review tree $rt_path"
                 moved="$(git branch -f local-review-tree "$main_tip" 2>&1)" \
