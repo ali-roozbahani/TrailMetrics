@@ -85,6 +85,9 @@ from memory.
    `type(scope): summary` commit format, Boundaries). Read them under
    `.claude/skills/<name>/SKILL.md`. Also `CLAUDE.md`'s hard rules. For the commit format and the headings of
    the PR description, which are in `.claude/skills/tm-pr-workflow/commits-push-pr.md`, Read that file too.
+   For a diff that adds or removes tests, also Read `.claude/skills/tm-pr-workflow/test-counts.md`: Tier 1
+   gives the before and after counts it describes, for each Gradle module and iOS package whose tests the diff
+   changes and for the iOS UI tests when the diff changes them, or says the step that would count them was skipped.
    A new hardcoded user-visible string is blocking, in any module of either platform: iOS code (`tm-ios`, "Strings"),
    Android code (`tm-android`, "Compose": text from `R.string`) and the shared modules, where `domain`, `data` and
    `core` hand over a typed value instead of a sentence (`tm-kmp-shared`, "User-visible text"). So is a localized
