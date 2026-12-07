@@ -21,11 +21,13 @@ import kotlin.test.assertNotNull
  * app's own androidTest run unminified classes, so only the minified APK itself can show it. This runs the app's
  * `benchmark` build type, which is `release` (R8 on, the same keep rules) signed with the debug key, as a black box:
  * the start (Application, Koin, the navigation graph with the serialized arguments of every route, the `ActivityType`
- * enum of Tracking included), Route with the current location, History from Room, and the bottom bar back. A keep
+ * enum of Tracking included), Route, History from Room, and the bottom bar back. A keep
  * rule removed that the app needs makes one of the waits fail, mostly because the process crashed (the message then
  * names the foreground package): without the `ActivityType` rule the app crashed at start.
  *
- * Location comes from the shell's test providers. Tracking is reached only through a generated route, which needs the
+ * No location is mocked: Route shows its Generate Route button without a start point, and the shell's test location
+ * providers are not touched (the emulator rebooted twice while the test added and removed them). Tracking is reached
+ * only through a generated route, which needs the
  * directions API (network, paid), so a session, its save and Details are left to the owner's manual smoke run of the
  * signed build (docs/release/android-release-build.md).
  * Not a benchmark: the gate's Android UI step runs this class alone (`scripts/android-ui-tests.sh`).
@@ -43,18 +45,10 @@ class MinifiedAppSmokeTest {
         // No stored session, no history and no permission: the run starts from the state of a new install.
         runSetupCommand("pm clear $TARGET_PACKAGE")
         PERMISSIONS.forEach { runSetupCommand("pm grant $TARGET_PACKAGE $it") }
-        // The shell user (uid 2000) may not mock locations until its app op is allowed.
-        runSetupCommand("cmd appops set --uid 2000 MOCK_LOCATION allow")
-        PROVIDERS.forEach {
-            runSetupCommand("cmd location providers add-test-provider $it")
-            runSetupCommand("cmd location providers set-test-provider-enabled $it true")
-        }
-        sendFix(START)
     }
 
     @After
-    fun removeTestProviders() {
-        PROVIDERS.forEach { shell("cmd location providers remove-test-provider $it") }
+    fun stopTheApp() {
         shell("am force-stop $TARGET_PACKAGE")
     }
 
@@ -63,7 +57,7 @@ class MinifiedAppSmokeTest {
         launchApp()
 
         // Route: built with the navigation graph, which resolves every route's arguments at start (the ActivityType
-        // of Tracking included), Koin's graph and the current location from the test provider.
+        // of Tracking included) and Koin's graph.
         waitFor(By.text("Generate Route"), "Route did not open")
 
         // History: the activities list from Room, empty after the fresh start.
@@ -90,22 +84,10 @@ class MinifiedAppSmokeTest {
         "$message (foreground package ${device.currentPackageName})"
     )
 
-    /**
-     * A command the test needs (the setup, a location fix): one that did not end in time fails the test here, with its
-     * own name, not at a later wait.
-     */
+    /** A setup command: one that did not end in time fails the test here, with its own name, not at a later wait. */
     private fun runSetupCommand(command: String) {
         val output = shell(command)
         check(!output.startsWith(TIMEOUT_PREFIX)) { "the setup command did not end in time: $command" }
-    }
-
-    private fun sendFix(point: Pair<Double, Double>) {
-        PROVIDERS.forEach {
-            runSetupCommand(
-                "cmd location providers set-test-provider-location $it " +
-                    "--location ${point.first},${point.second} --accuracy 5"
-            )
-        }
     }
 
     // executeShellCommandRwe returns [stdout (read), stdin (write), stderr (read)]. Read on a thread that is given up
@@ -131,12 +113,10 @@ class MinifiedAppSmokeTest {
         const val WAIT_MS = 15_000L
         const val SHELL_TIMEOUT_MS = 5_000L
         const val TIMEOUT_PREFIX = "<timeout:"
-        val PROVIDERS = listOf("gps", "fused")
         val PERMISSIONS = listOf(
             "android.permission.ACCESS_FINE_LOCATION",
             "android.permission.ACCESS_COARSE_LOCATION",
             "android.permission.POST_NOTIFICATIONS",
         )
-        val START = 47.0 to 8.0
     }
 }
