@@ -30,12 +30,14 @@ series taken with the method below.
   CP31.260623.005), 4 cores, 4 GB RAM, emulator 36.6.11.0, started headless with `-wipe-data -no-snapshot` on
   port 5560 for each series. CPU clocks not locked (an emulator cannot lock them).
 - Host: Mac with Apple M4, 16 GB, macOS 27.2.1.
-- Build: the app's **`benchmark`** build type: the `release` build type as it is today (R8 off, no keep rules,
+- Build: the app's **`benchmark`** build type: the `release` build type as it was then (R8 off, no keep rules,
   `isDebuggable = false`), signed with the debug key so it installs, profileable, and with crash reporting
   collection off. The series were measured before that last setting was added; in a build without
   `google-services.json` it changes only a manifest value that nothing reads, since no Firebase app starts. What it is not:
-  - Not minified. No minified release build exists yet (`android-first-minified-release-build`); the first
-    one is a new setup with its own baseline, and it is the one that represents what users will run.
+  - Not minified. Since the release build type turned R8 on (`docs/release/android-release-build.md`), the
+    `benchmark` build type that follows it is minified, so a new run measures a different build: its number is not
+    comparable with the 852 ms above, and the minified build needs a baseline of its own (the one that represents
+    what users will run), measured with this method.
   - No `google-services.json`, so no Firebase app was initialised: the measured start contains no
     Crashlytics. With the file, the `benchmark` build type still has Crashlytics' collection off
     (`crashReportingEnabled = false`, so a benchmark run never reports); its start is then still not the
