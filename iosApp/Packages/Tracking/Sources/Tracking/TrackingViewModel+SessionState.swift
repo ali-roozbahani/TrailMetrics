@@ -2,7 +2,8 @@
 //  TrackingViewModel+SessionState.swift
 //  Tracking
 //
-//  What the screen reads of the session's state: whether it is paused and its recorded path.
+//  What the screen reads of the session's state: whether it is paused, whether it can resume or stop, and its
+//  recorded path.
 //
 
 import SharedKit
@@ -13,6 +14,10 @@ extension TrackingViewModel {
         if case .paused = onEnum(of: trackingState) { return true }
         return false
     }
+
+    public var canResume: Bool { controls.canResume }
+
+    public var canStop: Bool { controls.canStop }
 
     public var currentPath: [Coordinates] {
         switch onEnum(of: trackingState) {
