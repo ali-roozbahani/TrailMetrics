@@ -80,12 +80,19 @@ worker only; a wait of a frame or two. Leave out what the chain does not prove.
   catch hides bugs and can swallow `Error`s. Example: `SafeApiCall.kt`, `RouteViewModel`'s
   `catch (e: CancellationException) { throw e } catch (_: Exception)`. Enforced: detekt
   `TooGenericExceptionCaught` and `TooGenericExceptionThrown` (on by default, `@Suppress` needs
-  human approval). Severity: blocking.
+  human approval). `TooGenericExceptionCaught` skips a catch whose variable name matches detekt's
+  default `allowedExceptionNameRegex`, `_|(ignore|expected).*` (detekt 1.23.8; `config/detekt/detekt.yml`
+  keeps it), so a catch named `expected` or `ignore` is checked by neither this rule nor E2's
+  `SwallowedException`, and the review reads it. Such a catch must still handle or surface its failure
+  (E2). Severity: blocking.
 - **E2** Never swallow an exception: handle it, rethrow it, or turn it into state or an event; the
   rules are `tm-pr-review` item 13 and `tm-kmp-shared` ("Cancellation"). Why: a swallowed failure
   is invisible to the user and to the next developer. Example: `TrackingViewModel` Finish
-  (`keepForRetry` plus `ShowError`). Enforced: detekt `SwallowedException` (on by default; an
-  exception named `_` is not checked), SwiftLint `optional_try`. Severity: blocking.
+  (`keepForRetry` plus `ShowError`). Enforced: detekt `SwallowedException` (on by default; it
+  skips an exception whose name matches `_|(ignore|expected).*`, the same exemption as E1's
+  `TooGenericExceptionCaught`, so no tool checks a catch named `expected` or `ignore`: the review reads it),
+  SwiftLint `optional_try`. A catch with such a name must still handle or surface its failure.
+  Severity: blocking.
 - **E3** An error the user can act on reaches the UI state through the existing error model
   (`RouteError` to `RouteUiError`, `tm-kmp-shared` "Existing error model"), not a log line. Why: a
   logged error leaves the screen as if it worked. Example: `TrackingViewModel` (`ShowError`).
