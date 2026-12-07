@@ -106,10 +106,22 @@ Inputs from the code:
 
 ## 5. Steps that stay the owner's in Play Console
 
-- [ ] **App signing and upload**: Play App Signing (mandatory for new apps,
-  https://developer.android.com/studio/publish/app-signing); create the upload key, build and sign the AAB and keep
-  its `mapping.txt` as `android-release-build.md` says; upload it to the internal testing track, with
-  `versionCode` raised by 1 for every later upload.
+- [ ] **App signing and upload** (Play App Signing, mandatory for new apps:
+  https://developer.android.com/studio/publish/app-signing). The build has no signing config (owner decision of
+  2026-12-07); the owner signs the bundle in Android Studio with his upload key:
+  1. Once: create the upload keystore outside the repository (Android Studio's "Create new..." in the dialog of step
+     3, or `keytool -genkeypair -v -keystore ~/keys/trailmetrics-upload.jks -alias upload -keyalg RSA -keysize 4096
+     -validity 10000`), and keep it and its passwords backed up outside the repository. Never commit either.
+  2. Check out the commit to release; `scripts/main-ui-run.sh --release` exits 0 on it; for a later release,
+     `versionCode` in `androidApp/app/build.gradle.kts` is raised by 1 in the PR that prepares it.
+  3. Android Studio: Build > Generate Signed App Bundle or APK > Android App Bundle; module `androidApp.app`; the
+     upload keystore, its password, the alias `upload` and the key password; build variant `release`.
+  4. In the dialog's last page, set the destination folder outside the repository (for example
+     `~/trailmetrics-releases/`): its default, `androidApp/app/release/`, is not git-ignored, and a signed bundle must
+     not be committed. Keep `androidApp/app/build/outputs/mapping/release/mapping.txt` with the bundle.
+  5. Play Console: create the release on the internal testing track, upload the bundle (the first upload enrols the
+     app in Play App Signing with the upload key's certificate), and upload `mapping.txt` as its deobfuscation file.
+  6. Run the final smoke test (below).
 - [ ] **Maps API key restriction**: in Google Cloud Console, restrict the key to Android apps with package name
   `dev.roozbahani.trailmetrics` and the SHA-1 of each certificate that signs a build using it: the app signing key
   (Play Console, the App signing page of App integrity), the upload key if uploaded builds are installed directly,
