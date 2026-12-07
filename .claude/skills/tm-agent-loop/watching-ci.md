@@ -22,7 +22,7 @@ request and show as skipped (owner decision of 2026-11-30): they run on the push
 push is full (a light push skips them, as its files cannot affect either build), and the
 local gate on the exact head is their check before it (`merge.md`, condition 7). The exception is an epic PR (head
 `feature/epic/**` of this repository; owner decision of 2026-12-03): it gets the CI of a full push of `main`, `plan`
-(decision `full`, always), the Android and iOS build jobs and the checks `Android — all stages` and `iOS — all stages`, 15 to
+(decision `full`, whatever the diff), the Android and iOS build jobs and the checks `Android — all stages` and `iOS — all stages`, 15 to
 40 minutes in all (`epic-orchestration`, `merging-the-epic.md`, condition 3).
 
 **Reviewer first, and acted on the moment it is posted.** The reviewer finishes in about 2 minutes, and a

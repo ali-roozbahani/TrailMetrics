@@ -27,7 +27,7 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   only gates pushes made from a Claude Code session. A push from a terminal skips it.
 - **CI doesn't mirror the gate exactly.** CI's Android and iOS build and test jobs run on a push of `main` (after the
   merge), on `workflow_dispatch` and on an epic PR (head `feature/epic/**` of this repository), never on another pull
-  request (owner decisions of 2026-11-30 and 2026-12-03). On `workflow_dispatch` and an epic PR they always run in full;
+  request (owner decisions of 2026-11-30 and 2026-12-03). On `workflow_dispatch` and an epic PR they run in full, whatever the diff;
   a push of `main` is classified from its own diff like a pull request (owner decision of 2026-12-07,
   `scripts/classify-changes.sh --github`), so a light push (docs, skills, tooling) skips them, and an unsure one
   (a force push, no usable before commit) is full. Unlike the gate, CI's iOS job has
