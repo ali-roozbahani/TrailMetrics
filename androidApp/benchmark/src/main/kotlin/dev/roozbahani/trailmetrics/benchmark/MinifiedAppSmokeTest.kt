@@ -90,7 +90,10 @@ class MinifiedAppSmokeTest {
         "$message (foreground package ${device.currentPackageName})"
     )
 
-    /** A setup command: one that did not end in time fails the test here, with its own name, not at a later wait. */
+    /**
+     * A command the test needs (the setup, a location fix): one that did not end in time fails the test here, with its
+     * own name, not at a later wait.
+     */
     private fun runSetupCommand(command: String) {
         val output = shell(command)
         check(!output.startsWith(TIMEOUT_PREFIX)) { "the setup command did not end in time: $command" }
@@ -98,7 +101,7 @@ class MinifiedAppSmokeTest {
 
     private fun sendFix(point: Pair<Double, Double>) {
         PROVIDERS.forEach {
-            shell(
+            runSetupCommand(
                 "cmd location providers set-test-provider-location $it " +
                     "--location ${point.first},${point.second} --accuracy 5"
             )
