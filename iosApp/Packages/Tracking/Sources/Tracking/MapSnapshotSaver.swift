@@ -30,8 +30,28 @@ func snapshotDirectory() -> URL? {
     return directory
 }
 
-/// PNG-encodes `image` and writes it into `directory`. Returns the file path, or nil when the encoding or
-/// the write fails.
+/// The widest snapshot that is stored, in pixels: Android's `SNAPSHOT_MAX_WIDTH` (`MapSnapshotSaver.kt`), so both
+/// platforms store one size, which History and Details show (owner decision of 2026-12-07).
+let snapshotMaxWidthPixels = 600
+
+/// `image` as it is stored: scaled to `snapshotMaxWidthPixels` pixels wide at scale 1, its height in proportion and
+/// rounded down (as Android's integer division); an image that is not wider is returned as it is. A full-screen render
+/// is several times that width (the screen's points times its scale), so the stored file is several times smaller
+/// (`tm-robustness` M5). Drawing into an image renderer is safe off the main thread, where `writeMapSnapshot` runs.
+func scaledForStorage(_ image: UIImage) -> UIImage {
+    let pixelWidth = Int(image.size.width * image.scale)
+    guard pixelWidth > snapshotMaxWidthPixels else { return image }
+    let pixelHeight = Int(image.size.height * image.scale)
+    let size = CGSize(width: snapshotMaxWidthPixels, height: pixelHeight * snapshotMaxWidthPixels / pixelWidth)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+        image.draw(in: CGRect(origin: .zero, size: size))
+    }
+}
+
+/// Scales `image` for storage (`scaledForStorage`), PNG-encodes it and writes it into `directory`. Returns the file
+/// path, or nil when the encoding or the write fails.
 ///
 /// Isolation, as this module is compiled: the `Tracking` package sets no default actor isolation and no
 /// upcoming feature (its compiler call has `-swift-version 5` and no `-default-isolation`), so this
@@ -39,7 +59,7 @@ func snapshotDirectory() -> URL? {
 /// file write blocks the main actor. The caller hops off the main actor first (`TrackingMapView` calls it
 /// from `Task.detached`).
 func writeMapSnapshot(_ image: UIImage, to directory: URL) -> String? {
-    guard let data = image.pngData() else { return nil }
+    guard let data = scaledForStorage(image).pngData() else { return nil }
 
     let fileName = "activity_\(Int(Date().timeIntervalSince1970 * 1000)).png"
     let fileURL = directory.appendingPathComponent(fileName)

@@ -36,6 +36,50 @@ final class MapSnapshotWriterTests: XCTestCase {
         XCTAssertNotNil(UIImage(contentsOfFile: writtenPath))
     }
 
+    /// An image `pixelWidth` x `pixelHeight` pixels, drawn at `scale`.
+    private func image(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let size = CGSize(width: CGFloat(pixelWidth) / scale, height: CGFloat(pixelHeight) / scale)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+    }
+
+    /// The pixel size of the PNG file written for `image`.
+    private func storedPixelSize(of image: UIImage) throws -> CGSize {
+        let path = try XCTUnwrap(writeMapSnapshot(image, to: directory))
+        let stored = try XCTUnwrap(UIImage(contentsOfFile: path)?.cgImage)
+        return CGSize(width: stored.width, height: stored.height)
+    }
+
+    func test_write_wideImage_isStoredAt600PixelsWideLikeAndroid() throws {
+        let size = try storedPixelSize(of: image(pixelWidth: 1_200, pixelHeight: 900, scale: 1))
+
+        XCTAssertEqual(size, CGSize(width: 600, height: 450))
+    }
+
+    func test_write_screenScaleRender_isStoredAt600PixelsWide() throws {
+        // A 400-point map rendered at the screen's scale of 3 is 1,200 pixels wide.
+        let size = try storedPixelSize(of: image(pixelWidth: 1_200, pixelHeight: 2_400, scale: 3))
+
+        XCTAssertEqual(size, CGSize(width: 600, height: 1_200))
+    }
+
+    func test_write_heightInProportion_isRoundedDownLikeAndroid() throws {
+        // 333 * 600 / 1000 = 199.8: Android's integer division stores 199.
+        let size = try storedPixelSize(of: image(pixelWidth: 1_000, pixelHeight: 333, scale: 1))
+
+        XCTAssertEqual(size, CGSize(width: 600, height: 199))
+    }
+
+    func test_write_imageNotWiderThan600Pixels_isStoredAsItIs() throws {
+        let size = try storedPixelSize(of: image(pixelWidth: 500, pixelHeight: 300, scale: 1))
+
+        XCTAssertEqual(size, CGSize(width: 500, height: 300))
+    }
+
     func test_write_unwritableDirectory_returnsNil() throws {
         // A regular file where the directory should be: creating the directory fails.
         let blocker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
