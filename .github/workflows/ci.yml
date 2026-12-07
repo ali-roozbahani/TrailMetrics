@@ -68,12 +68,15 @@ jobs:
       # prints the running daemons' flags.
       - name: Set the Gradle and Kotlin daemon heaps for this runner
         run: |
+          # setup-gradle exports GRADLE_USER_HOME (/home/runner/.gradle); unset, Gradle uses ~/.gradle, and so does this.
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
           {
             echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
             echo 'kotlin.daemon.jvmargs=-Xmx2g'
-          } >> "$GRADLE_USER_HOME/gradle.properties"
-          echo "--- $GRADLE_USER_HOME/gradle.properties"
-          cat "$GRADLE_USER_HOME/gradle.properties"
+          } >> "$home/gradle.properties"
+          echo "--- $home/gradle.properties"
+          cat "$home/gradle.properties"
 
       # Robolectric downloads its Android framework jar (android-all-instrumented, one per SDK level, about 190 MB for
       # SDK 35) into the local Maven repository the first time a test needs it. Downloading it in every run failed three
