@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.uitest
 import dev.roozbahani.trailmetrics.domain.model.RouteDraft
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
@@ -117,7 +118,11 @@ class UiTestEntryTest {
             assertNotSame(first, second, "$scenario: controls")
             assertNotSame(firstHistory, history, "$scenario: history fake")
             assertEquals(listOf(0, 0, 0, 0), second.counters(), "$scenario: counters")
-            assertEquals(initialHistory(scenario), history.observeActivities().first(), "$scenario: history")
+            assertEquals(
+                initialHistory(scenario).map { it.toSummary() },
+                history.observeActivities().first(),
+                "$scenario: history"
+            )
             scenario.heldCall?.let { heldCall ->
                 val call = startCall(heldCall, history, KoinPlatform.getKoin().get())
                 testScheduler.runCurrent()

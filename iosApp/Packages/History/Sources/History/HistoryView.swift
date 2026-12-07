@@ -11,7 +11,7 @@ import SwiftUI
 
 public struct HistoryView: View {
     @StateObject private var viewModel = HistoryViewModel()
-    @State private var activityPendingDelete: ActivityRecord?
+    @State private var activityPendingDelete: ActivitySummary?
 
     let onActivitySelected: (Int64) -> Void
 
@@ -95,7 +95,7 @@ public struct HistoryView: View {
 }
 
 private struct ActivityRow: View {
-    let activity: ActivityRecord
+    let activity: ActivitySummary
     let snapshotURL: URL?
     let onDeleteClicked: () -> Void
     /// The metrics follow the locale SwiftUI hands down (the system's, or the one a scene or a test sets).
@@ -207,7 +207,7 @@ private struct ActivityRow: View {
     }
 }
 
-extension ActivityRecord {
+extension ActivitySummary {
     var startedAtDate: Date {
         Date(timeIntervalSince1970: Double(startedAtEpochMillis) / 1000)
     }

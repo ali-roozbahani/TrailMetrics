@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.feature.history.fakes.activityRecord
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +37,7 @@ class HistoryScreenInsetsTest {
         composeRule.setContent {
             TrailMetricsTheme {
                 HistoryScreen(
-                    state = HistoryState(activities = (1L..3L).map { activityRecord(it) }),
+                    state = HistoryState(activities = (1L..3L).map { activityRecord(it).toSummary() }),
                     onAction = {},
                     snackBarHostState = SnackbarHostState(),
                     bottomBar = { Box(Modifier.fillMaxWidth().height(BAR_HEIGHT)) }

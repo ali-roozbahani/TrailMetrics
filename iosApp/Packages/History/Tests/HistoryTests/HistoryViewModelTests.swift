@@ -49,7 +49,7 @@ final class HistoryViewModelTests: XCTestCase {
         let deleter = FakeSnapshotFileDeleter()
         let viewModel = HistoryViewModel.subject(repository: repository, snapshotFileDeleter: deleter)
 
-        viewModel.onDeleteActivity(activity)
+        viewModel.onDeleteActivity(activity.toSummary())
 
         await waitUntil { !deleter.storedPaths.isEmpty }
         XCTAssertEqual(deleter.storedPaths, ["/stored/snapshot-7.png"])
@@ -61,7 +61,7 @@ final class HistoryViewModelTests: XCTestCase {
         let repository = FakeActivityHistoryRepository(activities: [activity])
         let viewModel = HistoryViewModel.subject(repository: repository)
 
-        viewModel.onDeleteActivity(activity)
+        viewModel.onDeleteActivity(activity.toSummary())
 
         await waitUntil { repository.deletedIds == [8] }
     }

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.history
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
 import dev.roozbahani.trailmetrics.feature.history.fakes.activityRecord
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +85,10 @@ class HistoryViewModelTest {
         activityHistoryRepository.setActivities(listOf(FIRST, SECOND))
         testScheduler.runCurrent()
 
-        assertEquals(HistoryState(activities = listOf(FIRST, SECOND), isLoading = false), viewModel.state.value)
+        assertEquals(
+            HistoryState(activities = listOf(FIRST, SECOND).map { it.toSummary() }, isLoading = false),
+            viewModel.state.value
+        )
         assertFalse(viewModel.state.value.isEmpty)
     }
 
@@ -108,7 +112,7 @@ class HistoryViewModelTest {
         activityHistoryRepository.setActivities(listOf(FIRST, SECOND))
         testScheduler.runCurrent()
 
-        assertEquals(listOf(FIRST, SECOND), viewModel.state.value.activities)
+        assertEquals(listOf(FIRST, SECOND).map { it.toSummary() }, viewModel.state.value.activities)
     }
 
     @Test
@@ -120,12 +124,15 @@ class HistoryViewModelTest {
         subscribe(viewModel)
         testScheduler.runCurrent()
 
-        viewModel.onAction(HistoryAction.DeleteConfirmed(withSnapshot))
+        viewModel.onAction(HistoryAction.DeleteConfirmed(withSnapshot.toSummary()))
         testScheduler.runCurrent()
 
         assertEquals(listOf(1L), activityHistoryRepository.deletedIds)
         assertFalse(snapshot.exists())
-        assertEquals(HistoryState(activities = listOf(SECOND), isLoading = false), viewModel.state.value)
+        assertEquals(
+            HistoryState(activities = listOf(SECOND).map { it.toSummary() }, isLoading = false),
+            viewModel.state.value
+        )
     }
 
     @Test
@@ -135,7 +142,7 @@ class HistoryViewModelTest {
         subscribe(viewModel)
         testScheduler.runCurrent()
 
-        viewModel.onAction(HistoryAction.DeleteConfirmed(FIRST))
+        viewModel.onAction(HistoryAction.DeleteConfirmed(FIRST.toSummary()))
         testScheduler.runCurrent()
 
         assertEquals(listOf(1L), activityHistoryRepository.deletedIds)
@@ -150,12 +157,12 @@ class HistoryViewModelTest {
         subscribe(viewModel)
         testScheduler.runCurrent()
 
-        viewModel.onAction(HistoryAction.DeleteConfirmed(SECOND))
+        viewModel.onAction(HistoryAction.DeleteConfirmed(SECOND.toSummary()))
         testScheduler.runCurrent()
 
         assertEquals(listOf(2L), activityHistoryRepository.deletedIds)
         assertTrue(unrelatedFile.exists())
-        assertEquals(listOf(FIRST), viewModel.state.value.activities)
+        assertEquals(listOf(FIRST).map { it.toSummary() }, viewModel.state.value.activities)
     }
 
     @Test
@@ -183,7 +190,7 @@ class HistoryViewModelTest {
             activityHistoryRepository.setActivities(listOf(FIRST, SECOND))
             testScheduler.runCurrent()
 
-            assertEquals(listOf(FIRST, SECOND), viewModel.state.value.activities)
+            assertEquals(listOf(FIRST, SECOND).map { it.toSummary() }, viewModel.state.value.activities)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class) // advanceTimeBy has no stable replacement
@@ -201,7 +208,7 @@ class HistoryViewModelTest {
             activityHistoryRepository.setActivities(listOf(FIRST, SECOND))
             testScheduler.runCurrent()
 
-            assertEquals(listOf(FIRST), viewModel.state.value.activities)
+            assertEquals(listOf(FIRST).map { it.toSummary() }, viewModel.state.value.activities)
         }
 
     @Test
@@ -212,11 +219,14 @@ class HistoryViewModelTest {
             subscribe(viewModel)
             testScheduler.runCurrent()
 
-            viewModel.onAction(HistoryAction.DeleteConfirmed(activityRecord(id = 99L)))
+            viewModel.onAction(HistoryAction.DeleteConfirmed(activityRecord(id = 99L).toSummary()))
             testScheduler.runCurrent()
 
             assertEquals(listOf(99L), activityHistoryRepository.deletedIds)
-            assertEquals(HistoryState(activities = listOf(FIRST, SECOND), isLoading = false), viewModel.state.value)
+            assertEquals(
+                HistoryState(activities = listOf(FIRST, SECOND).map { it.toSummary() }, isLoading = false),
+                viewModel.state.value
+            )
         }
 
     @Test
@@ -231,13 +241,13 @@ class HistoryViewModelTest {
             testScheduler.runCurrent()
             activityHistoryRepository.deleteActivityFailure = IllegalStateException("database locked")
 
-            viewModel.onAction(HistoryAction.DeleteConfirmed(withSnapshot))
+            viewModel.onAction(HistoryAction.DeleteConfirmed(withSnapshot.toSummary()))
             testScheduler.runCurrent()
 
             assertEquals(listOf<HistoryEvent>(HistoryEvent.ShowError(RouteUiError.General)), events)
             assertEquals(emptyList(), activityHistoryRepository.deletedIds)
             assertTrue(snapshot.exists())
-            assertEquals(listOf(withSnapshot, SECOND), viewModel.state.value.activities)
+            assertEquals(listOf(withSnapshot, SECOND).map { it.toSummary() }, viewModel.state.value.activities)
         }
 
     @Test
@@ -260,11 +270,11 @@ class HistoryViewModelTest {
         subscribe(viewModel)
         testScheduler.runCurrent()
 
-        viewModel.onAction(HistoryAction.DeleteConfirmed(blankPath))
+        viewModel.onAction(HistoryAction.DeleteConfirmed(blankPath.toSummary()))
         testScheduler.runCurrent()
 
         assertEquals(listOf(1L), activityHistoryRepository.deletedIds)
-        assertEquals(listOf(SECOND), viewModel.state.value.activities)
+        assertEquals(listOf(SECOND).map { it.toSummary() }, viewModel.state.value.activities)
     }
 
     @Test
@@ -277,11 +287,11 @@ class HistoryViewModelTest {
             subscribe(viewModel)
             testScheduler.runCurrent()
 
-            viewModel.onAction(HistoryAction.DeleteConfirmed(withMissingSnapshot))
+            viewModel.onAction(HistoryAction.DeleteConfirmed(withMissingSnapshot.toSummary()))
             testScheduler.runCurrent()
 
             assertEquals(listOf(1L), activityHistoryRepository.deletedIds)
-            assertEquals(listOf(SECOND), viewModel.state.value.activities)
+            assertEquals(listOf(SECOND).map { it.toSummary() }, viewModel.state.value.activities)
         }
 
     // New Action/Event surface with no pre-migration counterpart: the row click used to call

@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.domain.model.ActivitiesUpdate
-import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
@@ -65,7 +65,7 @@ class HistoryViewModel(
         }
     }
 
-    private fun deleteActivity(activity: ActivityRecord) {
+    private fun deleteActivity(activity: ActivitySummary) {
         viewModelScope.launch {
             try {
                 activityHistoryRepository.deleteActivity(activity.id)
@@ -82,7 +82,7 @@ class HistoryViewModel(
 }
 
 data class HistoryState(
-    val activities: List<ActivityRecord> = emptyList(),
+    val activities: List<ActivitySummary> = emptyList(),
     val isLoading: Boolean = false
 ) {
     val isEmpty: Boolean
@@ -91,7 +91,7 @@ data class HistoryState(
 
 sealed interface HistoryAction {
     data class ActivityClicked(val activityId: Long) : HistoryAction
-    data class DeleteConfirmed(val activity: ActivityRecord) : HistoryAction
+    data class DeleteConfirmed(val activity: ActivitySummary) : HistoryAction
 }
 
 sealed interface HistoryEvent {

@@ -1,11 +1,12 @@
 package dev.roozbahani.trailmetrics.uitest
 
-import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.calculateRouteProgress
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
@@ -38,21 +39,21 @@ class UiTestFakesTest {
             val launch = launchUiTest(scenario)
             launch.controls.releaseHeldCalls()
             val initial = initialHistory(scenario)
-            val emissions = mutableListOf<List<ActivityRecord>>()
+            val emissions = mutableListOf<List<ActivitySummary>>()
             val collector = backgroundScope.launch { launch.history.observeActivities().toList(emissions) }
             testScheduler.runCurrent()
-            assertEquals(listOf(initial), emissions, "$scenario: first emission")
+            assertEquals(listOf(initial.map { it.toSummary() }), emissions, "$scenario: first emission")
 
             val id = launch.history.saveActivity(newActivity)
             val saved = newActivity.copy(id = id)
             testScheduler.runCurrent()
             assertEquals(initial.size + 1L, id, "$scenario: next id")
-            assertEquals(initial + saved, emissions.last(), "$scenario: after the save")
+            assertEquals((initial + saved).map { it.toSummary() }, emissions.last(), "$scenario: after the save")
             assertEquals(saved, launch.history.getActivity(id), "$scenario: getActivity after the save")
 
             launch.history.deleteActivity(id)
             testScheduler.runCurrent()
-            assertEquals(initial, emissions.last(), "$scenario: after the delete")
+            assertEquals(initial.map { it.toSummary() }, emissions.last(), "$scenario: after the delete")
             assertNull(launch.history.getActivity(id), "$scenario: getActivity after the delete")
             assertEquals(listOf(0, 0, 1, 1), launch.controls.counters(), "$scenario: counters")
             collector.cancel()
@@ -131,7 +132,7 @@ class UiTestFakesTest {
         assertFailsWith<Exception> { launch.history.deleteActivity(UiTestFixtures.SEEDED_ACTIVITY_ID) }
 
         assertEquals(
-            listOf(UiTestFixtures.seededActivity),
+            listOf(UiTestFixtures.seededActivity.toSummary()),
             launch.history.observeActivities().take(1).toList().single(),
         )
         assertEquals(UiTestFixtures.seededActivity, launch.history.getActivity(UiTestFixtures.SEEDED_ACTIVITY_ID))

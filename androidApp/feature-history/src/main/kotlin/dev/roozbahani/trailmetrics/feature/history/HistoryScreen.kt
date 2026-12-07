@@ -60,9 +60,8 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
 import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
-import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
-import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.text.DateFormat
@@ -107,7 +106,7 @@ fun HistoryScreen(
     snackBarHostState: SnackbarHostState,
     bottomBar: @Composable () -> Unit = {}
 ) {
-    var activityPendingDelete by remember { mutableStateOf<ActivityRecord?>(null) }
+    var activityPendingDelete by remember { mutableStateOf<ActivitySummary?>(null) }
     // One formatter per screen, not one per row and recomposition (tm-robustness P2).
     val startTimeFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     // The same for the metrics: one per screen, built again only when the composition's locale changes.
@@ -194,7 +193,7 @@ private val LIST_PADDING = 16.dp
 
 @Composable
 private fun ActivityRow(
-    activity: ActivityRecord,
+    activity: ActivitySummary,
     startTimeFormat: DateFormat,
     metricTexts: MetricTexts,
     onClick: () -> Unit,
@@ -329,35 +328,26 @@ private fun labelFor(type: ActivityType): String = when (type) {
 @Preview(showBackground = true)
 @Composable
 private fun HistoryScreenPreview() {
-    val start = Coordinates(latitude = 52.52, longitude = 13.405)
     TrailMetricsTheme {
         HistoryScreen(
             state = HistoryState(
                 activities = listOf(
-                    ActivityRecord(
+                    ActivitySummary(
                         id = 1L,
                         activityType = ActivityType.Running,
                         startedAtEpochMillis = 1_758_000_000_000L,
-                        endedAtEpochMillis = 1_758_001_800_000L,
                         distanceMeters = 5_230.0,
                         durationMillis = 1_800_000L,
-                        averageSpeedMetersPerSecond = 2.9f,
                         calories = 412.0,
-                        plannedRoutePoints = listOf(start),
-                        actualPath = listOf(start),
                         snapshotFilePath = null
                     ),
-                    ActivityRecord(
+                    ActivitySummary(
                         id = 2L,
                         activityType = ActivityType.Cycling,
                         startedAtEpochMillis = 1_758_100_000_000L,
-                        endedAtEpochMillis = 1_758_103_600_000L,
                         distanceMeters = 21_400.0,
                         durationMillis = 3_600_000L,
-                        averageSpeedMetersPerSecond = 5.9f,
                         calories = null,
-                        plannedRoutePoints = listOf(start),
-                        actualPath = listOf(start),
                         snapshotFilePath = null
                     )
                 ),

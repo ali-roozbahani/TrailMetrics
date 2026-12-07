@@ -98,8 +98,9 @@ public final class FakeActivityHistoryRepository: NSObject, ActivityHistoryRepos
         lock.withLock { isFailingStorage = isFailing }
     }
 
-    public func observeActivities() -> SkieSwiftFlow<[ActivityRecord]> {
-        let values = emissions.map { $0 as NSArray }
+    /// Each emission's records as the list rows the repository gives (`toSummary()`), as the real one reads no path.
+    public func observeActivities() -> SkieSwiftFlow<[ActivitySummary]> {
+        let values = emissions.map { records in records.map { $0.toSummary() } as NSArray }
         if isObserveFailing {
             return SkieSwiftFlow(SkieKotlinFlow(SwiftFailingTestFlow<NSArray>(values: values)))
         }
