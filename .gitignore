@@ -14,4 +14,7 @@ iosApp/TrailMetrics/Secrets.xcconfig
 /.claude/worktrees/
 # Firebase config files (owner-supplied; without them crash reporting is off)
 androidApp/app/google-services.json
+# Android Studio's default destination of a signed bundle or APK (Generate Signed Bundle): a signed release is never
+# committed (docs/release/android-play-console.md, section 5).
+/androidApp/app/release/
 iosApp/TrailMetrics/GoogleService-Info.plist
