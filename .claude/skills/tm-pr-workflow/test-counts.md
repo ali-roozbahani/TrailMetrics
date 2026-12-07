@@ -20,10 +20,12 @@ Read from `commits-push-pr.md`, "PR description". The rules are there; this file
      - UI tests: one count, for a PR that changes `iosApp/TrailMetricsUITests/`, from the `iOS UI tests` log
        (`<nn>-iOS-UI-tests.log`): the number in its last `Executed <n> tests` line,
        `awk '/Executed [0-9]+ tests?,/ {n = $0; sub(/.*Executed /, "", n); sub(/ .*/, "", n)} END {print n}' <log>`.
-       A run of selected classes (the test-only scope, or `--ui-select` on an epic subtask) counts only those
-       classes; Tier 1 says which classes it counted.
+       A change under `iosApp/TrailMetricsUITests/` makes the gate's decision `full`, so the UI suite runs whole,
+       except on an epic subtask, where `--ui-select` runs the classes its changed feature maps to: that count covers
+       those classes and no others, and Tier 1 says which classes it counted. A `test-only` run runs no UI suite.
    - **Before.** A before count is the same count read from a gate run on the base, when one is at hand. Without
      one, it is the after count minus the tests the diff adds plus the tests it removes (Gradle: test functions;
      iOS: XCTest `func test...` methods), and Tier 1 says that it was derived from the diff.
-   - A step the gate skipped (a `light` or `test-only` run, no iOS change) has no count: Tier 1 says the step was
-     skipped instead of giving a number.
+   - A step the gate skipped has no count: Tier 1 says the step was skipped instead of giving a number. A `light`
+     run skips both iOS test steps; a `test-only` run skips the UI suites and runs the package tests of the packages
+     it names and no others; a diff with no iOS change skips both.
