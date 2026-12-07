@@ -2,7 +2,7 @@ package dev.roozbahani.trailmetrics.domain.usecase
 
 import dev.roozbahani.trailmetrics.domain.fakes.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.model.ActivitiesUpdate
-import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -100,17 +100,13 @@ class ObserveActivitiesUseCaseTest {
         assertFailsWith<NotImplementedError> { useCase().toList() }
     }
 
-    private fun record(id: Long) = ActivityRecord(
+    private fun record(id: Long) = ActivitySummary(
         id = id,
         activityType = ActivityType.Running,
         startedAtEpochMillis = 1_000L,
-        endedAtEpochMillis = 61_000L,
         distanceMeters = 250.0,
         durationMillis = 60_000L,
-        averageSpeedMetersPerSecond = 4.2f,
         calories = 18.0,
-        plannedRoutePoints = emptyList(),
-        actualPath = emptyList(),
         snapshotFilePath = null
     )
 }

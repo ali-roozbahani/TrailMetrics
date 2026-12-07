@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.data.local.dao.ActivityDao
 import dev.roozbahani.trailmetrics.data.local.mapper.toDomain
 import dev.roozbahani.trailmetrics.data.local.mapper.toEntity
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -19,8 +20,8 @@ class ActivityHistoryRepositoryImpl(
             activityDao.insert(activity.toEntity())
         }
 
-    override fun observeActivities(): Flow<List<ActivityRecord>> =
-        activityDao.observeAll().map { entities -> entities.map { it.toDomain() } }
+    override fun observeActivities(): Flow<List<ActivitySummary>> =
+        activityDao.observeSummaries().map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun getActivity(id: Long): ActivityRecord? =
         withContext(ioDispatcher) {

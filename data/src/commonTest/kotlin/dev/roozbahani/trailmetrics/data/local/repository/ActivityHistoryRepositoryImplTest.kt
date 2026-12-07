@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.data.local.database.TrailMetricsDatabase
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.toSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -90,7 +91,7 @@ abstract class ActivityHistoryRepositoryImplTest {
         newRecord = newRecord.copy(id = generatedId)
 
         val observedActivities = repository.observeActivities().first()
-        assertEquals(listOf(newRecord), observedActivities)
+        assertEquals(listOf(newRecord.toSummary()), observedActivities)
     }
 
     @Test
@@ -139,7 +140,7 @@ abstract class ActivityHistoryRepositoryImplTest {
 
         val observedActivities = repository.observeActivities().first()
         assertEquals(
-            listOf(activity3, activity2, activity1),
+            listOf(activity3, activity2, activity1).map { it.toSummary() },
             observedActivities
         ) // ORDERED DESC
     }

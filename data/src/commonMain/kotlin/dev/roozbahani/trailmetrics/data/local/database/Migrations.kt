@@ -56,6 +56,17 @@ internal val MIGRATION_5_6: Migration = Migration(5, 6) { connection ->
 }
 
 /**
+ * Adds the index on the saved activities' start time, which the History list sorts by (`tm-robustness` P5). No row
+ * changes; the statement is the one Room writes for the entity's `Index`.
+ */
+internal val MIGRATION_6_7: Migration = Migration(6, 7) { connection ->
+    connection.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_tbl_activities_startedAtEpochMillis` " +
+            "ON `tbl_activities` (`startedAtEpochMillis`)"
+    )
+}
+
+/**
  * Every migration of [TrailMetricsDatabase], oldest first. `getRoomDatabase` adds them to the
  * builder, and the migration harness in commonTest opens old databases through the same list.
  */
@@ -65,4 +76,5 @@ internal val appMigrations: List<Migration> = listOf(
     MIGRATION_3_4,
     MIGRATION_4_5,
     MIGRATION_5_6,
+    MIGRATION_6_7,
 )

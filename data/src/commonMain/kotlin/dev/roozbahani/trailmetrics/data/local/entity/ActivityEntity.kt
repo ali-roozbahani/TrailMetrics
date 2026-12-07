@@ -2,11 +2,13 @@ package dev.roozbahani.trailmetrics.data.local.entity
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 
-@Entity(tableName = "tbl_activities")
+/** Indexed on [startedAtEpochMillis], which the History list sorts by (version 7, `tm-robustness` P5). */
+@Entity(tableName = "tbl_activities", indices = [Index(value = ["startedAtEpochMillis"])])
 data class ActivityEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val activityType: ActivityType,
