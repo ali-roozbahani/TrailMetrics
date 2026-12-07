@@ -1,0 +1,7 @@
+args: --github
+env: EVENT_NAME=push
+env: PUSH_BEFORE_SHA=0123456789abcdef0123456789abcdef01234567
+env: PUSH_FORCED=false
+decision: full
+contains: is not a commit here
+output: decision=full

@@ -215,7 +215,7 @@ duties of the old owner it must cover, and the local review asks whether the dif
   epic PR is against `main`, `pull_request` filters on the PR's base branch, and `ci.yml` has no push trigger for
   an epic branch (it would start a second run for the same commit; `scripts/check-ci-triggers.sh` keeps it so).
   The branch is pushed once, when the epic PR is opened, and not as a backup. The epic PR gets the full CI run of a
-  push of `main`, the Android and iOS jobs included (owner decision of 2026-12-03): `ci.yml`'s `plan` runs for a
+  full push of `main`, the Android and iOS jobs included, whatever its diff (a push of `main` itself can be light) (owner decision of 2026-12-03): `ci.yml`'s `plan` runs for a
   pull request whose head is `feature/epic/**` of this repository, and `scripts/classify-changes.sh --github` decides
   `full` for it (`running-an-epic.md`, step 5).
 - **`epic/` segment, so a rule (a ruleset, a pre-flight check, a pattern in a script) can target integration

@@ -112,7 +112,8 @@ What the log shows and what it does not:
 
 ## What `ios-build` checks that the gate does not, and the reverse
 
-- **Every push of `main`, whatever its diff.** The gate's iOS steps run only when the diff has a file under
+- **Every push of `main`, whatever its diff** (when these runs were measured; since 2026-12-07 a light push, docs,
+  skills or tooling only, skips the job, `scripts/classify-changes.sh --github`). The gate's iOS steps run only when the diff has a file under
   `iosApp/`, `domain/`, `data/`, `core/`, `shared/` or `shared-uitest/`, one of the root Gradle files, or
   `scripts/build-kmp-framework.sh`. Markdown does not count. Of the 30 pushes, 9 touched such a file. For the other
   21, CI's job was the only iOS build and test of the commit:

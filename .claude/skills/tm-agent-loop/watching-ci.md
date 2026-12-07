@@ -18,10 +18,11 @@ While that command runs, you do not end your turn, do not send a report and do n
 
 **What runs on a pull request.** The tooling job (`Repo tooling — policy checks and script self-tests`, about
 3 minutes) and the CI reviewer (`Review — pr-reviewer`, about 2). ci.yml's Android and iOS jobs do not run on a pull
-request and show as skipped (owner decision of 2026-11-30): they run on the push of `main` after the merge, and the
+request and show as skipped (owner decision of 2026-11-30): they run on the push of `main` after the merge when that
+push is full (a light push skips them, as its files cannot affect either build), and the
 local gate on the exact head is their check before it (`merge.md`, condition 7). The exception is an epic PR (head
-`feature/epic/**` of this repository; owner decision of 2026-12-03): it gets the CI of a push of `main`, `plan`
-(decision `full`), the Android and iOS build jobs and the checks `Android — all stages` and `iOS — all stages`, 15 to
+`feature/epic/**` of this repository; owner decision of 2026-12-03): it gets the CI of a full push of `main`, `plan`
+(decision `full`, whatever the diff), the Android and iOS build jobs and the checks `Android — all stages` and `iOS — all stages`, 15 to
 40 minutes in all (`epic-orchestration`, `merging-the-epic.md`, condition 3).
 
 **Reviewer first, and acted on the moment it is posted.** The reviewer finishes in about 2 minutes, and a

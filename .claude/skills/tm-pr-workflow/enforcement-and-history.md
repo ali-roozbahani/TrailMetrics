@@ -27,11 +27,13 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   only gates pushes made from a Claude Code session. A push from a terminal skips it.
 - **CI doesn't mirror the gate exactly.** CI's Android and iOS build and test jobs run on a push of `main` (after the
   merge), on `workflow_dispatch` and on an epic PR (head `feature/epic/**` of this repository), never on another pull
-  request (owner decisions of 2026-11-30 and 2026-12-03); there they always run in full (`scripts/classify-changes.sh`
-  gives `full` for any event but a pull request, and for an epic PR). Unlike the gate, CI's iOS job has
+  request (owner decisions of 2026-11-30 and 2026-12-03). On `workflow_dispatch` and an epic PR they run in full, whatever the diff;
+  a push of `main` is classified from its own diff like a pull request (owner decision of 2026-12-07,
+  `scripts/classify-changes.sh --github`), so a light push (docs, skills, tooling) skips them, and an unsure one
+  (a force push, no usable before commit) is full. Unlike the gate, CI's iOS job has
   no iOS path filter: `ios-build` ("iOS build — lint, app build, package tests") runs SwiftLint, the iOS build, the
-  test-only framework variant build with its API check and the iOS simulator and package tests on every push of
-  `main`, while the gate skips its iOS steps for a diff with no iOS or shared file. So an iOS problem that such a diff
+  test-only framework variant build with its API check and the iOS simulator and package tests on every full
+  push of `main`, while the gate skips its iOS steps for a diff with no iOS or shared file. So an iOS problem that such a diff
   causes, or one already on `main`, is first seen in `main`'s push run. The UI tests of both platforms are not run in
   CI (the two iOS UI jobs, `ios-build-ui` and `ios-ui`, left CI in the cleanup of the owner's step 5:
   `git log -S ios-build-ui -- .github/workflows/ci.yml` finds the commit): for a diff whose UI scope

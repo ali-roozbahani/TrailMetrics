@@ -1,27 +1,30 @@
 #!/usr/bin/env bash
-# The base commit a CI step compares the pull request with: the one place that validates
-# PR_BASE_SHA and fetches it when the checkout lacks it. scripts/classify-changes.sh --github
-# and the "Kover floors check" and "Room schema check" steps of .github/workflows/ci.yml call it.
+# The base commit a CI step compares the pull request, or a push to main, with: the one place that validates
+# PR_BASE_SHA and PUSH_BEFORE_SHA and fetches the base when the checkout lacks it. scripts/classify-changes.sh --github
+# and the "Kover floors check" and "Room schema check" steps of .github/workflows/ci.yml call it; only the classifier's
+# step passes PUSH_BEFORE_SHA (`github.event.before`), so those two steps still have no base on a push (exit 3).
 #
 #   scripts/ci/pr-base.sh [--root <dir>]   EVENT_NAME and PR_BASE_SHA from the workflow's env
 #   scripts/ci/pr-base.sh --self-test      the cases in scripts/ci/pr-base-fixtures/
 #
-# EVENT_NAME and PR_BASE_SHA come from the workflow's env (`github.event_name`,
-# `github.event.pull_request.base.sha`), never from interpolated event text. --root runs git in
+# EVENT_NAME, PR_BASE_SHA and PUSH_BEFORE_SHA come from the workflow's env (`github.event_name`,
+# `github.event.pull_request.base.sha`, `github.event.before`), never from interpolated event text. --root runs git in
 # another repository (default: the current directory).
 #
 # Exit and output:
 #   0  pull_request, and the base is a commit here (fetched when it was missing, at depth 1 only in a
 #      shallow checkout, so a full clone stays full):
 #      prints the SHA
-#   3  no base: any other event (push, workflow_dispatch, ...); prints nothing, says why on stderr
-#   4  pull_request, and PR_BASE_SHA is not a commit SHA (40 or 64 hex)
-#   1  pull_request, and the base is not a commit here even after the fetch
+#   0  push with PUSH_BEFORE_SHA set, and that commit is here (fetched as for a pull request): prints the SHA
+#   3  no base: any other event (workflow_dispatch, ...), a push without PUSH_BEFORE_SHA, or a push whose
+#      before is all zeros (a new branch); prints nothing, says why on stderr
+#   4  pull_request, and PR_BASE_SHA is not a commit SHA (40 or 64 hex); push, and PUSH_BEFORE_SHA is not one
+#   1  pull_request or push, and the base is not a commit here even after the fetch
 #   2  usage error
 # Callers: 3 is "nothing to compare with" (a step skips, the classifier says full); every other
 # non-zero exit is a failure (a step fails, the classifier says full).
 #
-# --self-test: each case directory holds `env` (EVENT_NAME=..., PR_BASE_SHA=... lines, where
+# --self-test: each case directory holds `env` (EVENT_NAME=..., PR_BASE_SHA=..., PUSH_BEFORE_SHA=... lines, where
 # {BASE} is the base commit and {UNFETCHED} a commit only the origin has), `expect-exit` and, for
 # exit 0, `expect-base` ({BASE} or {UNFETCHED}); a case with a `full-clone` file runs in a full clone and must
 # leave it full. The cases run in a scratch clone of a scratch
@@ -32,13 +35,25 @@ set -u
 USAGE="usage: scripts/ci/pr-base.sh [--root <dir>] | --self-test"
 
 pr_base() {
-    local root="$1" event="${EVENT_NAME:-}" base="${PR_BASE_SHA:-}"
-    if [ "$event" != pull_request ]; then
+    local root="$1" event="${EVENT_NAME:-}" base="${PR_BASE_SHA:-}" name=PR_BASE_SHA
+    if [ "$event" = push ]; then
+        # The push's before commit (owner decision of 2026-12-07: a push to main is classified like a pull request).
+        base="${PUSH_BEFORE_SHA:-}"
+        name=PUSH_BEFORE_SHA
+        if [ -z "$base" ]; then
+            echo "pr-base: a push without PUSH_BEFORE_SHA has no base commit" >&2
+            return 3
+        fi
+        if [[ "$base" =~ ^0+$ ]]; then
+            echo "pr-base: the push's before commit is all zeros (a new branch): no base commit" >&2
+            return 3
+        fi
+    elif [ "$event" != pull_request ]; then
         echo "pr-base: a '${event:-<unset>}' event has no base commit" >&2
         return 3
     fi
     if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]] && [[ ! "$base" =~ ^[0-9a-f]{64}$ ]]; then
-        echo "pr-base: PR_BASE_SHA is not a commit SHA" >&2
+        echo "pr-base: $name is not a commit SHA" >&2
         return 4
     fi
     if ! git -C "$root" cat-file -e "$base^{commit}" 2>/dev/null; then
@@ -85,7 +100,7 @@ self_test() {
             && g -C "$clone" remote add origin "file://$origin" \
             || { echo "FAIL $name: could not build the clone"; failed=1; continue; }
         out="$(
-            unset EVENT_NAME PR_BASE_SHA
+            unset EVENT_NAME PR_BASE_SHA PUSH_BEFORE_SHA
             while IFS= read -r line || [ -n "$line" ]; do
                 [ -n "$line" ] || continue
                 line="${line//\{BASE\}/$base}"
