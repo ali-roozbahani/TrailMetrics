@@ -27,7 +27,7 @@ file when the task or the diff reaches its topic, not before; a reviewer reads i
 
 | File | Rules | Read it when |
 |---|---|---|
-| `SKILL.md` (this file) | C1 to C6, E1 to E5, D1 to D9 | every Kotlin or Swift change |
+| `SKILL.md` (this file) | C1 to C6, E1 to E6, D1 to D9 | every Kotlin or Swift change |
 | `lifecycle-and-permissions.md` | S1, S2, R1, R2, R3, R5, R7 | a change touches an exported component or an `Intent`, a runtime permission, saved or restored state, a service or a Live Activity, a scene phase, or how a flow is collected |
 | `memory-and-leaks.md` | M1, M2, M3, M5, M6, M7, M8, M9 | a change adds a non-UI class that creates or keeps a `CoroutineScope` or launches from `init`, or registers a listener, observer, receiver, timer or callback, keeps a `Context`, a closure or a coroutine in a long-lived object, holds an image or a cache, or adds a leak check |
 | `performance.md` | P1 to P6, P8, P9 | a change touches a lazy list, composition or `body` work, a per-update or per-tick path, a Room query, location priority or interval, or `@Stable`/`@Immutable` |
@@ -111,6 +111,14 @@ worker only; a wait of a frame or two. Leave out what the chain does not prove.
   the owner's decision of 2026-11-25 keeps location and route data out of it. Example:
   `failOnNonSuccessStatus` (names the HTTP status, not the request URL). Enforced: reviewer only.
   Severity: blocking.
+- **E6** No log line carries location or route data: a `Logger` call or a direct `Log.*` call never interpolates
+  coordinates, a path, a waypoint, a location update or a stored draft or session, and it names an exception by its
+  class (`${expected::class.simpleName}`), never by its message, which can hold a stored row's JSON. A release build
+  drops debug lines (`AndroidLogger` writes `debug` only when the app is debuggable) and keeps error lines, so the rule
+  holds at every level. Why: the owner's decision of 2026-12-07 keeps location history on the device, and a log is
+  read by other tools (adb, a bug report). Example: `RouteDraftSaver` (logs the exception's class). Enforced: reviewer
+  only; `git grep -nE 'logger\.(debug|error)\(.*\$\{?(expected|failure|e)\b' -- '*.kt'` lists every logged exception,
+  each to be followed by `::class`. Severity: blocking.
 
 ## Dispatchers and threads
 
