@@ -53,7 +53,7 @@ which run showed it. Everything else comes from the consumer rules the libraries
 the build is signed with the debug key, and it is never shipped. `MinifiedAppSmokeTest` (`androidApp/benchmark`) runs
 it as a black box in the gate's Android UI step (`scripts/android-ui-tests.sh`):
 - the start: Application, Koin, and the navigation graph with every route's serialized arguments;
-- Route, with a location fix from the shell's test providers;
+- Route (its Generate Route button; no location is mocked);
 - History (Room);
 - the bottom bar back to Route.
 
