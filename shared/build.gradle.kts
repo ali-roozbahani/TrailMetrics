@@ -65,8 +65,8 @@ kotlin {
 }
 
 // Coverage regression gate (`koverVerify`, run by scripts/pre-push-check.sh and CI): a floor a
-// little below this module's measured line coverage from its own tests (100% on the Android host,
-// 2026-10-22: `initKoin` and the Android platform modules, which the Koin graph test resolves; the
+// little below this module's measured line coverage from its own tests on the Android host
+// (`initKoin` and the Android platform modules, which the Koin graph test resolves; the
 // iOS-only `KoinHelper` is not measured on the host). The test is `KoinGraphAndroidTest` and, for
 // iOS, `KoinGraphIosTest`; the Swift test support's tests are in :shared-uitest.
 // The number is this module's entry in config/kover-floors.properties (key: the directory name),
