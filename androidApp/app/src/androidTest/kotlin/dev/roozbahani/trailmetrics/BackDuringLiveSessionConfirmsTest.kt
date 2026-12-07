@@ -37,7 +37,8 @@ class BackDuringLiveSessionConfirmsTest {
         val title = context.getString(TrackingR.string.dialog_exit_tracking_title)
         assertNotNull(
             device.wait(Until.findObject(By.pkg(session.packageName).text(title)), LiveSessionRule.WAIT_MS),
-            "system back on the Tracking screen of a live session did not ask before leaving it. ${session.screenState()}"
+            "system back on the Tracking screen of a live session did not ask before leaving it. " +
+                session.screenState()
         )
 
         val keepRecording = context.getString(TrackingR.string.dialog_exit_tracking_dismiss)
