@@ -8,6 +8,9 @@ name: CI
 # (never a fork), gets the same jobs as a push to main, all of them, full: its exact head is confirmed by CI too.
 # The condition is written once, on `plan`; the build jobs need `plan` and the aggregators `android` and `ios` run only
 # when `plan` was not skipped, so on any other pull request all of them are skipped with it.
+# A push to main is classified light or full from its own diff (owner decision of 2026-12-07; `plan`, below): a light
+# push (docs, skills, tooling only) skips both build jobs, and its green run verifies nothing beyond "nothing broke"
+# (scripts/main-ci-status.sh, "Light and full").
 on:
   pull_request:
     branches: [ main, 'feature/**' ]
@@ -30,8 +33,8 @@ jobs:
   # Pinned to ubuntu-26.04 after a trial on the PR that moved the pin; the pin is explicit so image
   # changes are chosen, not inherited from ubuntu-latest. This applies to every Ubuntu job below.
   # The Android build and tests. Skipped with the plan job (plan, below) on a pull request other than an epic PR, and
-  # when the plan decides "light", which it never does for a push, workflow_dispatch or an epic PR
-  # (scripts/classify-changes.sh: anything but a pull request, and an epic PR, is full). Its result is the check "Android — all stages", the aggregator `android` at the end of this file.
+  # when the plan decides "light", which it can for a push to main and never does for workflow_dispatch or an epic PR
+  # (scripts/classify-changes.sh: workflow_dispatch, an epic PR and an unsure push are full). Its result is the check "Android — all stages", the aggregator `android` at the end of this file.
   android-build:
     name: Android build — lint, Detekt, tests, coverage, debug build, Room export
     needs: plan
@@ -267,11 +270,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Decides whether the Android and macOS jobs run: "light" only when no changed file of a pull
-      # request can affect the Android or iOS build or tests (the allowlist in
-      # scripts/classify-changes.sh, minus its heavy scripts); any other event (push, workflow_dispatch), an epic PR
-      # (PR_HEAD_REF, PR_HEAD_REPO and PR_BASE_REPO: the rule is in the script) and any error give "full". The job runs
-      # on no other pull request, so the decision is always "full" today.
+      # Decides whether the Android and macOS jobs run: "light" only when no changed file can affect the Android or
+      # iOS build or tests (the allowlist in scripts/classify-changes.sh, minus its heavy scripts). A push to main is
+      # classified from its own diff, github.event.before to the pushed commit (PUSH_BEFORE_SHA, fetched by
+      # scripts/ci/pr-base.sh); a force push (PUSH_FORCED), a before that is missing or all zeros, workflow_dispatch,
+      # an epic PR (PR_HEAD_REF, PR_HEAD_REPO and PR_BASE_REPO: the rule is in the script) and any error give "full".
+      # The job runs on no other pull request, so a light decision comes from a push to main.
       # continue-on-error: if this step fails, the output is unset and every Android and macOS
       # job runs (and the aggregators accept no skipped result for it).
       - name: Classify changes
@@ -280,6 +284,8 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_FORCED: ${{ github.event.forced }}
           PR_HEAD_REF: ${{ github.head_ref }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_BASE_REPO: ${{ github.repository }}

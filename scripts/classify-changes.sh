@@ -8,10 +8,14 @@
 #
 #   scripts/classify-changes.sh --base <ref>       files of `git diff --no-renames <ref> HEAD`
 #   scripts/classify-changes.sh --files <path>...  classify the given paths instead
-#   scripts/classify-changes.sh --github           CI: `push` is always full; `pull_request`
-#                                                  classifies the diff from PR_BASE_SHA (fetched
-#                                                  if missing, by scripts/ci/pr-base.sh) to HEAD; an
-#                                                  epic PR (below) is always full. Writes
+#   scripts/classify-changes.sh --github           CI: `pull_request` classifies the diff from
+#                                                  PR_BASE_SHA to HEAD, and a `push` (to main) the
+#                                                  diff from PUSH_BEFORE_SHA (`github.event.before`)
+#                                                  to HEAD, each base fetched if missing by
+#                                                  scripts/ci/pr-base.sh, with the same rules; a
+#                                                  force push (PUSH_FORCED=true), a push without a
+#                                                  usable before commit, workflow_dispatch and an
+#                                                  epic PR (below) are always full. Writes
 #                                                  `decision=<light|full>` to $GITHUB_OUTPUT and
 #                                                  the result to $GITHUB_STEP_SUMMARY.
 #   scripts/classify-changes.sh --self-test        run the fixtures in scripts/classify-changes-fixtures/
@@ -661,9 +665,15 @@ is_epic_pr() {
     [ -n "$head_repo" ] && [ "$head_repo" = "$base_repo" ]
 }
 
-# CI mode (see the header). EVENT_NAME, PR_BASE_SHA, PR_HEAD_REF, PR_HEAD_REPO and PR_BASE_REPO come from the
-# workflow's env, never from interpolated event text. scripts/ci/pr-base.sh validates and fetches the base, as it does
-# for CI's other base-comparing steps; this function only words its answer.
+# CI mode (see the header). EVENT_NAME, PR_BASE_SHA, PUSH_BEFORE_SHA, PUSH_FORCED, PR_HEAD_REF, PR_HEAD_REPO and
+# PR_BASE_REPO come from the workflow's env, never from interpolated event text. scripts/ci/pr-base.sh validates and
+# fetches the base (a pull request's base, or a push's before commit), as it does for CI's other base-comparing steps;
+# this function only words its answer.
+# A push to main is classified like a pull request (owner decision of 2026-12-07): since the build jobs moved to main
+# (2026-11-30), an always-full push ran both build jobs for every merged docs, skill or tooling PR. Anything unsure stays
+# full: a force push (the before commit need not be an ancestor), a before that is missing or all zeros, one that is not
+# a commit here after the fetch, and any error. A light push run verifies nothing beyond "nothing broke"
+# (scripts/main-ci-status.sh, "Light and full").
 github_mode() {
     local result decision=full event="${EVENT_NAME:-}" base rc heavy_report="" heavy_failed=0
     CLASSIFY_FOR=ci
@@ -674,22 +684,29 @@ github_mode() {
         heavy_report="scripts/check-heavy-scripts.sh is missing or not executable"
         heavy_failed=1
     fi
+    local base_name=PR_BASE_SHA
+    [ "$event" = push ] && base_name=PUSH_BEFORE_SHA
     base="$("$SCRIPT_DIR/ci/pr-base.sh" --root "$ROOT" 2>/dev/null)"
     rc=$?
-    case "$rc" in
-        0) result="$(classify_git "$base")" ;;
-        # Not a commit here even after the fetch: classify_git names the base it cannot read.
-        1) result="$(classify_git "${PR_BASE_SHA:-}")" ;;
-        4) result=$'full\n(no file list: PR_BASE_SHA is not a commit SHA)' ;;
-        3)
-            if [ "$event" = push ]; then
-                result=$'full\n(push event: always full)'
-            else
-                result="full"$'\n'"(event '$event': always full)"
-            fi
-            ;;
-        *) result="full"$'\n'"(no file list: scripts/ci/pr-base.sh exited $rc)" ;;
-    esac
+    if [ "$event" = push ] && [ "${PUSH_FORCED:-}" != false ]; then
+        # Only a push GitHub reports as not forced is classified; true, empty or anything else is unsure.
+        result=$'full\n(push event: a force push, or PUSH_FORCED is not false: always full)'
+    else
+        case "$rc" in
+            0) result="$(classify_git "$base")" ;;
+            # Not a commit here even after the fetch: classify_git names the base it cannot read.
+            1) result="$(classify_git "${!base_name:-}")" ;;
+            4) result="full"$'\n'"(no file list: $base_name is not a commit SHA)" ;;
+            3)
+                if [ "$event" = push ]; then
+                    result=$'full\n(push event without a usable before commit (missing or all zeros): always full)'
+                else
+                    result="full"$'\n'"(event '$event': always full)"
+                fi
+                ;;
+            *) result="full"$'\n'"(no file list: scripts/ci/pr-base.sh exited $rc)" ;;
+        esac
+    fi
     [ "${result%%$'\n'*}" = "light" ] && decision=light
     if [ "$event" = pull_request ] && is_epic_pr; then
         result="full"$'\n'"(epic pull request, head ${PR_HEAD_REF}: always full; the diff alone would be ${decision})"

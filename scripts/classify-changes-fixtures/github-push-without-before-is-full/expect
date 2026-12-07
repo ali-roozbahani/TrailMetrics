@@ -1,0 +1,6 @@
+args: --github
+env: EVENT_NAME=push
+env: PUSH_FORCED=false
+decision: full
+contains: (push event without a usable before commit (missing or all zeros): always full)
+output: decision=full

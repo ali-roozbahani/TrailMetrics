@@ -57,20 +57,26 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   `scripts/main-ui-run.sh --auto` before the task (`tm-agent-loop`, section 9), so a run that was due when the
   last session ended is not forgotten. It never fails the start of a task.
 - `scripts/main-ci-status.sh --recent 5` prints, newest first, one line per run (run id, merge SHA,
-  PR number or `-`, conclusion or `running`, failed job names) and `RECENT green=<n> red=<n>
-  running=<n> unverified=<n> unacknowledged-red=<n>`; its exit code is that of the newest run (0 green, 1 red,
-  3 running, 5 unverified, 4 unknown). It covers merges the agent did not make. Put the output first in the report.
+  PR number or `-`, conclusion or `running`, `full` or `light` for a green run, failed job names) and
+  `RECENT green=<n> light=<n> red=<n> running=<n> unverified=<n> unacknowledged-red=<n>`; its exit code is that of
+  the newest run (0 green, full or light, 1 red, 3 running, 5 unverified, 4 unknown). It covers merges the agent did
+  not make. Put the output first in the report.
+  - A push run of `main` is classified like a pull request (owner decision of 2026-12-07): a merge whose files cannot
+    affect the Android or iOS build (docs, skills, tooling) gets a **light** run, which skips both build jobs.
+    `success light` says nothing broke; it verifies nothing else. Wherever a rule below needs "a later green run of
+    `main`", it means a full one (`success full`): a light run does not verify a cancelled run, does not meet
+    condition 3 of the self-acknowledgement, and is not a green run of a build job in a flake count (`flake-log.md`).
   - `running`: skip it, say so in the report, go on. The next task looks again.
   - `unverified` (a line `cancelled unverified`, exit 5): the commit's push run was cancelled, so it is neither green nor red and
     nothing re-runs `main`. Report it with what verifies the commit instead: a green full UI run on that very commit
-    (`scripts/main-ui-run.sh --status` prints the last one and its SHA) or the next push run of `main`, which tests a tree that holds
-    it (a line `cancelled verified-by <run id>` says a later green run exists). It is not a stop, and nothing is re-run on `main`;
+    (`scripts/main-ui-run.sh --status` prints the last one and its SHA) or the next full push run of `main` that is green, which tests
+    a tree that holds it (a line `cancelled verified-by <run id>` says a later full green run exists; a light run does not count). It is not a stop, and nothing is re-run on `main`;
     the owner decides whether to re-run it. Who cancelled it is not known from the run: do not assume a tool of this session did.
-  - All `success`: say nothing but the summary line.
+  - All `success` (full or light): say nothing but the summary line.
   - An unacknowledged `failure`: STOP before any edit. Report the PR and merge SHA, the failed jobs,
     your classification from reading the log as data (`defect`, a flake already in `CI_FLAKES.md`,
     `infra` or `unknown`, with the evidence line) and your recommended way out; wait for the
-    owner. Never fix or re-run anything on `main`. The Android and iOS jobs run on the push of `main`, after
+    owner. Never fix or re-run anything on `main`. The Android and iOS jobs run on a full push run of `main`, after
     the merge, and on no pull request but an epic PR (owner decisions of 2026-11-30 and 2026-12-03), so a red build or test job is most likely a `defect` of the merged
     commit, and the way out is its fix or its revert as a PR (below). A full run of a branch, or again after the
     runner shortage, is the owner's `workflow_dispatch` (`gh workflow run CI --ref <branch>`). A dispatch run is read
@@ -87,8 +93,8 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
     three hold, each read from GitHub as data:
     1. a failed job's check-run annotation says "The job was not acquired by Runner of type hosted";
     2. that job ran no step (its `steps` list is empty);
-    3. a later push run of `main` is green, or the full UI run (`scripts/main-ui-run.sh --status`) is
-       green, on a commit that contains the red run's commit (`git merge-base --is-ancestor <red sha>
+    3. a later full push run of `main` is green (`success full`; a light run built nothing), or the full UI run
+       (`scripts/main-ui-run.sh --status`) is green, on a commit that contains the red run's commit (`git merge-base --is-ancestor <red sha>
        <green sha>`).
 
     Then the agent runs `--ack <run id>` without the owner, logs the run in `CI_FLAKES.md` as for any

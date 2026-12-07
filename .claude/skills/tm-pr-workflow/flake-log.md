@@ -43,6 +43,7 @@ format). It is not protected, and a PR that touches only that file is not a boar
   branch name) and one line of what was learned, deletes the `BOARD.md` record, and adds an entry
   to `LEARNINGS.md` (why it flaked, what fixed it). The entry becomes `fixed` once 5 consecutive
   runs of its job on `main` after the fix's merge commit are green (`scripts/main-ci-status.sh
-  --recent 10`; a run that skipped the job does not count). The first later PR that touches
+  --recent 10`; a run that skipped the job does not count, so a `success light` run, whose build jobs were skipped,
+  is not a green run of a build job). The first later PR that touches
   `CI_FLAKES.md` makes that change. A failure with the signature of a `fixed (unverified)` or
   `fixed` entry reopens it: status `open`, the occurrence added, the count incremented.

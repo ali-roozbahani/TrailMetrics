@@ -15,7 +15,7 @@ run id, PR, whether a re-run fixed it), Notes; `escalated: flake-<slug>` once th
 exists; for a fixed entry the Fix (`#<PR number>`) and Learned (one line, the full entry is in
 `LEARNINGS.md`). A PR that fixes a flake sets `fixed (unverified)`, the status of a board record
 until its Done when is shown (5 consecutive green runs of the job on `main` after the fix's merge
-commit); `fixed` only once they are. A failure with the signature of a `fixed (unverified)` or
+commit; a light push run, whose build jobs were skipped, is not a green run of them); `fixed` only once they are. A failure with the signature of a `fixed (unverified)` or
 `fixed` entry reopens it to `open` and adds the occurrence. A failure of the kind "job not acquired by a
 runner" (infra: no test or code involved) is counted and never escalated to a board record (`tm-pr-workflow`,
 "Flake log"). UI flakes of the local gate and of the full run on `main` are logged here too, with the job
