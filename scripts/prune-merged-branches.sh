@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deletes the local branches whose pull request is merged (tm-pr-workflow, "Before starting").
 #
-# For every local branch except `main` and the checked-out one:
+# For every local branch except `main`, the checked-out one and `local-review-tree` (the branch of the local review
+# tree, which scripts/local-review-prepare.sh resets on every review; it never has a PR):
 #   gh pr list --head <branch> --state all --json number,state
 #   - a MERGED PR (and no OPEN one): `git branch -D <branch>`. The repo squash-merges, so git
 #     never sees the branch as merged: `git branch -d` and `--merged` would keep it.
@@ -63,7 +64,7 @@ STUB
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
     git -C "$repo" commit -q --allow-empty -m init
-    for b in chore/merged-b open-b nopr-b closed-b cur-b; do git -C "$repo" branch "$b"; done
+    for b in chore/merged-b open-b nopr-b closed-b cur-b local-review-tree; do git -C "$repo" branch "$b"; done
     git -C "$repo" switch -q cur-b
     echo '[{"number":3,"state":"MERGED"}]' >"$tmp/prs/chore_merged-b"
     echo '[{"number":7,"state":"OPEN"}]' >"$tmp/prs/open-b"
@@ -98,6 +99,8 @@ STUB
     check "branch without a PR is kept" has_branch nopr-b
     check "branch with only a closed PR is kept" has_branch closed-b
     check "current branch is kept" has_branch cur-b
+    check "the review tree's branch is not listed" not_listed local-review-tree
+    check "the review tree's branch is kept" has_branch local-review-tree
     check "current branch is not listed" not_listed cur-b
     check "main is kept" has_branch main
     check "main is not listed" not_listed main
@@ -177,6 +180,7 @@ while IFS= read -r branch; do
     [ -n "$branch" ] || continue
     [ "$branch" = main ] && continue
     [ "$branch" = "$CURRENT" ] && continue
+    [ "$branch" = local-review-tree ] && continue
 
     prs="$(gh pr list --head "$branch" --state all --json number,state 2>&1)" \
         || fail "gh pr list failed for $branch: $prs"

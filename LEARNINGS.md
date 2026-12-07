@@ -1132,3 +1132,13 @@ Had the old head's checks been finished, the wait would have reported them as th
 the PR again while it shows another head (at most 4 reads, then `HEAD_NOT_ON_PR`). The general rule: after a write to a
 remote service, wait on the value you wrote, not on the first value the service reads back.
 
+## The local reviewer started in the root: a cd sent with the Agent call in one message (2026-12-07)
+
+After #526 the local `pr-reviewer` runs from `.git/review-tree`, which holds the base's instruction files, and the
+SubagentStop hook records only a review run there. Entry 7 of that day's queue was reviewed three times and never
+recorded: the session sent `cd .git/review-tree` and the Agent call as parallel tool calls of one message, and the
+transcripts of all three reviewers show `cwd` = the repository root, where they read the PR's own rule files. The hook
+was right to refuse; #526's own review, with the `cd`, a `pwd` and the Agent call as separate turns, ran in the tree and
+was recorded. The hook's reason went to its stderr on exit 0, which the session never sees, so the three refusals gave no
+reason. Since then the hook stores the reason and `scripts/local-review-gate.sh check <sha>` prints it; `tm-pr-review`,
+"Orchestrator's part", step 2 says the `cd` is a turn of its own.

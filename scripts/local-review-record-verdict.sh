@@ -25,12 +25,20 @@ SHA_RE='^([0-9a-f]{40}|[0-9a-f]{64})$'
 refuse() { echo "local-review-record-verdict: refused: $*" >&2; exit 1; }
 
 record() {
-    local src="${1:-}" head file l1 l2 verdict reviewed out
+    local src="${1:-}" head file l1 l2 verdict reviewed out why
     head="$(git rev-parse HEAD 2>/dev/null)" || refuse "not inside a git work tree"
     file="$(mktemp)"
     trap 'rm -f -- "$file"' RETURN
     if [ -z "$src" ]; then
-        [ -f "$REVIEWS_DIR/$head/report" ] || refuse "no report is recorded for HEAD ${head:0:12}: the reviewer has not finished, or the SubagentStop hook did not capture it (scripts/local-review-gate.sh check $head says what is held)"
+        if [ ! -f "$REVIEWS_DIR/$head/report" ]; then
+            why=""
+            if [ -f "$REVIEWS_DIR/$head/not-recorded" ]; then
+                why=" The hook's reason: $(cat "$REVIEWS_DIR/$head/not-recorded")"
+            elif [ -f "$REVIEWS_DIR/not-recorded-last" ]; then
+                why=" The hook's last refusal (it names no SHA or another one): $(cat "$REVIEWS_DIR/not-recorded-last")"
+            fi
+            refuse "no report is recorded for HEAD ${head:0:12}: the reviewer has not finished, or the SubagentStop hook did not capture it (scripts/local-review-gate.sh check $head says what is held).$why"
+        fi
         head -c 200000 "$REVIEWS_DIR/$head/report" > "$file"
     elif [ "$src" = - ]; then
         head -c 200000 > "$file"
