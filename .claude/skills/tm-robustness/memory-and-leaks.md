@@ -28,7 +28,8 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - **M5** An image, bitmap, snapshot or large buffer is released or downsampled before it is held or
   saved. Why: bitmaps are the usual out-of-memory crash, and memory and storage grow with pixels.
   Example: `saveSnapshotToFile` scales to 600 px
-  wide and recycles the scaled copy. Enforced: reviewer only (Android lint `Recycle` covers
+  wide and recycles the scaled copy; iOS's `scaledForStorage` (`MapSnapshotSaver.swift`) stores the same 600 px
+  width (owner decision of 2026-12-07). Enforced: reviewer only (Android lint `Recycle` covers
   streams and cursors, not bitmaps). Severity: important.
 - **M6** Swift: a closure stored by an object that outlives the caller captures `self` weakly
   (`[weak self]`); delegates are `weak`; a `Timer` or `NotificationCenter` observer is invalidated or
