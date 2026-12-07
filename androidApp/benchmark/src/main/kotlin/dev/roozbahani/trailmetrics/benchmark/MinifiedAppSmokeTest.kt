@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertNotNull
 
 /**
@@ -103,14 +104,17 @@ class MinifiedAppSmokeTest {
     private fun shell(command: String): String {
         val streams = instrumentation.uiAutomation.executeShellCommandRwe(command)
         streams[1].close()
-        var output = "<timeout: $command>"
+        // Written by the reader thread, read here after the join, which may time out first.
+        val output = AtomicReference("<timeout: $command>")
         val reader = Thread {
-            output = listOf(streams[0], streams[2]).joinToString("") { fd ->
-                ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().decodeToString() }
-            }.trim()
+            output.set(
+                listOf(streams[0], streams[2]).joinToString("") { fd ->
+                    ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().decodeToString() }
+                }.trim()
+            )
         }.apply { isDaemon = true; start() }
         reader.join(SHELL_TIMEOUT_MS)
-        return output
+        return output.get()
     }
 
     private companion object {

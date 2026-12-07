@@ -1,7 +1,8 @@
 # Android release build
 
 How the release build of the Android app is made, signed and numbered (owner decisions of 2026-12-07). The Play
-Console steps around it are in `android-play-console.md` in this folder.
+Console steps around it, the signing steps included, are the owner's checklist of the board record
+`android-play-release-checklist`.
 
 ## Who builds what
 
@@ -18,7 +19,7 @@ Console steps around it are in `android-play-console.md` in this folder.
 The keystore file and its two passwords are never in the repository, and the agent never reads them. The build has
 no signing config (owner decision of 2026-12-07): `release` builds unsigned, and the owner signs the bundle in
 Android Studio with his upload key (Build > Generate Signed App Bundle or APK), which asks for the passwords. The
-steps are in `android-play-console.md`, section 5, "App signing and upload".
+detailed steps are part of the Play checklist (board record `android-play-release-checklist`).
 
 ## Version numbers
 
