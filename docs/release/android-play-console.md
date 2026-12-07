@@ -116,9 +116,9 @@ Inputs from the code:
      `versionCode` in `androidApp/app/build.gradle.kts` is raised by 1 in the PR that prepares it.
   3. Android Studio: Build > Generate Signed App Bundle or APK > Android App Bundle; module `androidApp.app`; the
      upload keystore, its password, the alias `upload` and the key password; build variant `release`.
-  4. In the dialog's last page, set the destination folder outside the repository (for example
-     `~/trailmetrics-releases/`): its default, `androidApp/app/release/`, is not git-ignored, and a signed bundle must
-     not be committed. Keep `androidApp/app/build/outputs/mapping/release/mapping.txt` with the bundle.
+  4. The signed bundle goes to the dialog's destination folder (by default `androidApp/app/release/`, which git
+     ignores: a signed bundle is never committed). Keep `androidApp/app/build/outputs/mapping/release/mapping.txt`
+     with the bundle.
   5. Play Console: create the release on the internal testing track, upload the bundle (the first upload enrols the
      app in Play App Signing with the upload key's certificate), and upload `mapping.txt` as its deobfuscation file.
   6. Run the final smoke test (below).
