@@ -243,14 +243,21 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   step `Build`, task
   `:androidApp:app:packageDebug`, first error line "A failure occurred while executing
   com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" (24 s, no cause
-  line in the log)
-- Count: 3
-- Status: open
+  line in the log until occurrence 4, whose cause line is "java.lang.OutOfMemoryError: Java heap space")
+- Count: 4
+- Status: fixed (unverified): `fixed` once 5 consecutive full green runs of the job on `main` follow the fix's merge
+  commit (a light push run skips the job and does not count)
 - escalated: flake-android-package-debug-incremental-failure
+- Fix: #529 (the Android build job sets its own daemon heaps, `-Xmx4g` for the Gradle daemon and `-Xmx2g` for the
+  Kotlin daemon, in `$GRADLE_USER_HOME/gradle.properties`; the repository's `gradle.properties` keeps `-Xmx2048m`)
+- Learned: the APK packaging (zipflinger) needs more heap than the 2 GB daemon left on the CI runner after lint,
+  detekt and the tests ran in the same daemon; a cause line appears only with `--stacktrace` (full entry: `LEARNINGS.md`).
 - Occurrences:
   - 2026-10-21, run 39606497367 (push to `main`, head 90a0f7d), re-run: no
   - 2026-11-10, run 42835745551 (push to `main`, merge of #246, head 79fb11b), re-run: no
   - 2026-11-15, run 43707938041 (push to `main`, merge of #296, head 31b71dd), re-run: no (never on `main`; the owner acknowledged the run)
+  - 2026-12-07, run 47828867527 (push to `main`, merge of #527, head a60d6cad), re-run: no (the owner acknowledged the
+    run, `scripts/main-ci-status.sh --ack 47828867527`)
 - Notes: class infra (runner or restored Gradle cache), not shown. `androidApp` and the Gradle files
   did not change between 90a0f7d and 184beba, and run 39598565016 (184beba) was green.
   Occurrence 2: the build failed in 15 s with the same first error line and no cause line in the log.
@@ -265,6 +272,12 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   Capture: since the PR that added the steps `Record the build state before assembleDebug` and `Upload the build
   diagnostics` (2026-12-06), `Build` runs with `--stacktrace --info`; the next occurrence leaves its cause in the job log
   and in the artifact `android-build-diagnostics`.
+  Occurrence 4: the capture named the cause. `Build` failed in 23 s at `:androidApp:app:packageDebug` with the same first
+  error line, followed by "Caused by: java.lang.OutOfMemoryError: Java heap space" at
+  `com.android.zipflinger.NoCopyByteArrayOutputStream.<init>` (`Compressor.deflate`, `BytesSource.build`): the APK
+  packaging ran out of the Gradle daemon's heap, `-Xmx2048m` from the repository's `gradle.properties` (nothing in
+  `ci.yml` overrode it). #527 changed no Android file (scripts, hooks, skills, `LEARNINGS.md`), and the previous push
+  run, 47814780356 (#526), was full and green: the class is infra (the runner's heap), not a defect of the merge.
 
 ## ios-route-pending-events-wait
 
