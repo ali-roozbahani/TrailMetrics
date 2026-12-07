@@ -74,8 +74,10 @@ added after the reviews. Use these headings, and keep all four even when one is
    were skipped if they were. It quotes the gate's last line as printed, `GATE_EXIT 0 HEAD <full sha>`, for the commit
    that is pushed: that line is what merge condition 7 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
    `merge.md`). For test changes, include test counts before and after
-   (from `allTests` JUnit XML, not `./gradlew test`), counted as `test-counts.md` says:
-   - Report before and after for each module the PR touches. No repo-wide total.
+   (Gradle: from `allTests` JUnit XML, not `./gradlew test`; iOS: from the gate's `xcodebuild` step logs),
+   counted as `test-counts.md` says:
+   - Report before and after for each module and iOS package the PR touches, and for the iOS UI tests when
+     the PR changes them. No repo-wide total.
 4. **Tier 2**: for each user-visible behavior the change alters, the automated test that
    covers it (by name), or a human check with its reason and steps (see "Tier 2: what
    automated tests cannot show", `SKILL.md`); or, for a docs-, test-, CI- or skill-only change, an
