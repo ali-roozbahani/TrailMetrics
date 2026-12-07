@@ -39,15 +39,15 @@ class MinifiedAppSmokeTest {
 
     @Before
     fun startFromAFreshInstall() {
-        shell("am force-stop $TARGET_PACKAGE")
+        runSetupCommand("am force-stop $TARGET_PACKAGE")
         // No stored session, no history and no permission: the run starts from the state of a new install.
-        shell("pm clear $TARGET_PACKAGE")
-        PERMISSIONS.forEach { shell("pm grant $TARGET_PACKAGE $it") }
+        runSetupCommand("pm clear $TARGET_PACKAGE")
+        PERMISSIONS.forEach { runSetupCommand("pm grant $TARGET_PACKAGE $it") }
         // The shell user (uid 2000) may not mock locations until its app op is allowed.
-        shell("cmd appops set --uid 2000 MOCK_LOCATION allow")
+        runSetupCommand("cmd appops set --uid 2000 MOCK_LOCATION allow")
         PROVIDERS.forEach {
-            shell("cmd location providers add-test-provider $it")
-            shell("cmd location providers set-test-provider-enabled $it true")
+            runSetupCommand("cmd location providers add-test-provider $it")
+            runSetupCommand("cmd location providers set-test-provider-enabled $it true")
         }
         sendFix(START)
     }
@@ -90,6 +90,12 @@ class MinifiedAppSmokeTest {
         "$message (foreground package ${device.currentPackageName})"
     )
 
+    /** A setup command: one that did not end in time fails the test here, with its own name, not at a later wait. */
+    private fun runSetupCommand(command: String) {
+        val output = shell(command)
+        check(!output.startsWith(TIMEOUT_PREFIX)) { "the setup command did not end in time: $command" }
+    }
+
     private fun sendFix(point: Pair<Double, Double>) {
         PROVIDERS.forEach {
             shell(
@@ -105,7 +111,7 @@ class MinifiedAppSmokeTest {
         val streams = instrumentation.uiAutomation.executeShellCommandRwe(command)
         streams[1].close()
         // Written by the reader thread, read here after the join, which may time out first.
-        val output = AtomicReference("<timeout: $command>")
+        val output = AtomicReference("$TIMEOUT_PREFIX $command>")
         val reader = Thread {
             output.set(
                 listOf(streams[0], streams[2]).joinToString("") { fd ->
@@ -121,6 +127,7 @@ class MinifiedAppSmokeTest {
         const val TARGET_PACKAGE = "dev.roozbahani.trailmetrics"
         const val WAIT_MS = 15_000L
         const val SHELL_TIMEOUT_MS = 5_000L
+        const val TIMEOUT_PREFIX = "<timeout:"
         val PROVIDERS = listOf("gps", "fused")
         val PERMISSIONS = listOf(
             "android.permission.ACCESS_FINE_LOCATION",
@@ -128,6 +135,5 @@ class MinifiedAppSmokeTest {
             "android.permission.POST_NOTIFICATIONS",
         )
         val START = 47.0 to 8.0
-
     }
 }
