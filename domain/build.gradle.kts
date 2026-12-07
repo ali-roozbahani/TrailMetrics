@@ -34,9 +34,7 @@ kotlin {
 }
 
 // Coverage regression gate (`koverVerify`, run by scripts/pre-push-check.sh and CI): a floor a
-// little below this module's measured line coverage from its own tests (97.99% at the end of the
-// locale-formatted-metrics epic, which moved the metric texts out of this module; 96.76% once the
-// GenerateClosedRouteUseCase and session-manager tests landed; 76.26% before).
+// little below this module's measured line coverage from its own tests.
 // Not the root merged figure, which also counts the feature ViewModel tests: a module's
 // koverVerify only sees its own tests, and Kover has no per-rule filters in the merged project.
 // The number is this module's entry in config/kover-floors.properties (key: the directory name),
