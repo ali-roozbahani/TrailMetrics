@@ -1,4 +1,5 @@
 import com.android.build.api.variant.HostTestBuilder
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.util.Properties
 
@@ -20,6 +21,10 @@ plugins {
 // `trailmetrics.crashReportingInDebug=true`, given on the command line (-P...) or in the user's own
 // ~/.gradle/gradle.properties, never in a file of the repository.
 val crashReportingInDebug = providers.gradleProperty("trailmetrics.crashReportingInDebug").orNull == "true"
+
+// The Crashlytics plugin uploads the release build's R8 mapping file to the Firebase project, which needs the owner's
+// google-services.json: without it (CI, the gate, an agent) the upload task has no app id and fails the build.
+val hasGoogleServices = file("google-services.json").exists()
 
 googleServices {
     missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN
@@ -44,7 +49,9 @@ android {
         applicationId = "dev.roozbahani.trailmetrics"
         minSdk = 26
         targetSdk = 37
+        // A plain integer, raised by 1 for each release uploaded to Play (Play refuses a versionCode it has seen).
         versionCode = 1
+        // "1.0" until the owner changes it.
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -58,13 +65,16 @@ android {
         }
         release {
             manifestPlaceholders["crashReportingEnabled"] = "true"
-            optimization {
-                enable = false
-            }
+            // R8 (shrinking, optimization, obfuscation) and resource shrinking. AGP 9.2's `optimization { enable }`
+            // needs the experimental `android.r8.gradual.support` flag, so this uses the stable minify DSL.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "src/main/keepRules/rules.keep")
+            configure<CrashlyticsExtension> { mappingFileUploadEnabled = hasGoogleServices }
         }
-        // Only for the Macrobenchmark in androidApp/benchmark (docs/performance/android-cold-start.md): the
-        // release build type as it is, signed with the debug key so that it installs, and profileable so that
-        // the benchmark can trace it. Never shipped.
+        // Only for androidApp/benchmark: the Macrobenchmark (docs/performance/android-cold-start.md) and
+        // MinifiedAppSmokeTest. The release build type as it is (R8 on, the same keep rules), signed with the debug
+        // key so that it installs, and profileable so that the benchmark can trace it. Never shipped.
         create("benchmark") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
@@ -72,6 +82,7 @@ android {
             isProfileable = true
             // A benchmark run on a developer's device never reports to the Firebase project.
             manifestPlaceholders["crashReportingEnabled"] = "false"
+            configure<CrashlyticsExtension> { mappingFileUploadEnabled = false }
         }
     }
     compileOptions {
