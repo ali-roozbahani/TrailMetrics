@@ -16,7 +16,7 @@ final class RouteNoConnectionRetryUITests: XCTestCase {
 
     @MainActor
     func test_generateWithNoConnection_showsAlertAndRetryShowsRoute() throws {
-        let app = XCUIApplication.launched(scenario: "NoConnectionThenRoute")
+        let app = launchedRouteScenario("NoConnectionThenRoute")
         try app.addRouteWaypoints(count: 3)
 
         app.buttons["route.generateButton"].tap()
