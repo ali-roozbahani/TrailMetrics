@@ -2,7 +2,7 @@
 
 How the release build of the iOS app is numbered (owner-approved plan of 2026-12-08,
 `docs/epics/ios-release-readiness.md` once merged). The App Store Connect steps around it are in
-`ios-app-store.md` in this folder once that checklist exists. The Android counterpart is
+`ios-app-store.md` in this folder. The Android counterpart is
 `android-release-build.md`.
 
 ## Version numbers
