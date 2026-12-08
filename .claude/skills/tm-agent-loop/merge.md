@@ -65,7 +65,7 @@ hold:
    `Review — pr-reviewer` (names exactly; the reviewer's verdict is condition 4). The Android and iOS builds do not
    run on a pull request other than an epic PR, which the agent never merges (ci.yml, owner decisions of 2026-11-30
    and 2026-12-03); their proof before the merge is condition 7, and `main`'s push run is their first CI run when it is full (a light
-   push run, for a diff no build can depend on, skips them).
+   push run, for a diff no build can depend on, skips them, and a one-platform push run skips the other platform's).
 2. The PR head is a branch of this repository (`isCrossRepository` is `false`).
 3. The author is `peter-christofer-bot`.
 4. The CI annotation says `APPROVE` for that head SHA (section 7), and each `[important]` finding of

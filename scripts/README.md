@@ -69,7 +69,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/read-ci-verdict.sh`: the CI reviewer's verdict from its check run's annotation.
 - `scripts/rerun-failed-once.sh`: re-runs a finished run's failed jobs, once.
 - `scripts/cancel-head-ci.sh`: cancels the unfinished runs of an open PR's current head when a reviewer finding is going to be fixed.
-- `scripts/main-ci-status.sh`: the last push runs on `main`, a green one marked `full` or `light` (a light run verifies nothing older); `--ack <run id>` acknowledges every red run up to that id.
+- `scripts/main-ci-status.sh`: the last push runs on `main`, a green one marked `full`, `light`, `android-only` or `ios-only` (only a full run verifies anything older); `--ack <run id>` acknowledges every red run up to that id.
 
 ## Epics
 

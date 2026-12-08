@@ -162,8 +162,8 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   merge commit, the agent's or the owner's: `main` requires branches to be up to date, so the tree
   that lands is the tree the local gate tested on the PR's head (merge condition 7). A full push run of `main` is the
   first CI build of the Android and iOS code (they do not run on a queue PR), so a red run there is a
-  regression or the runner shortage; a light push run (a merge of docs, skills or tooling) builds neither and
-  verifies nothing older (`tm-pr-workflow`, "Before starting"). Each merge has its own push run (never cancelled), so a red run names its
+  regression or the runner shortage; a light push run (a merge of docs, skills or tooling) builds neither, a
+  one-platform run (`android-only`, `ios-only`) builds one, and neither verifies anything older (`tm-pr-workflow`, "Before starting"). Each merge has its own push run (never cancelled), so a red run names its
   commit, and the next entry merges `origin/main` and runs the full gate before it is pushed, which builds the
   previous merge again. Before every merge (and before the start of a task, as
   `tm-pr-workflow`, "Before starting" says) take one instant, non-blocking read:

@@ -29,11 +29,12 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   merge), on `workflow_dispatch` and on an epic PR (head `feature/epic/**` of this repository), never on another pull
   request (owner decisions of 2026-11-30 and 2026-12-03). On `workflow_dispatch` and an epic PR they run in full, whatever the diff;
   a push of `main` is classified from its own diff like a pull request (owner decision of 2026-12-07,
-  `scripts/classify-changes.sh --github`), so a light push (docs, skills, tooling) skips them, and an unsure one
-  (a force push, no usable before commit) is full. Unlike the gate, CI's iOS job has
+  `scripts/classify-changes.sh --github`), so a light push (docs, skills, tooling) skips them, a push whose files can
+  affect one platform only runs that platform's job alone (owner decision of 2026-12-08, the classifier's "CI
+  platform"), and an unsure one (a force push, no usable before commit) is full. Unlike the gate, CI's iOS job has
   no iOS path filter: `ios-build` ("iOS build — lint, app build, package tests") runs SwiftLint, the iOS build, the
-  test-only framework variant build with its API check and the iOS simulator and package tests on every full
-  push of `main`, while the gate skips its iOS steps for a diff with no iOS or shared file. So an iOS problem that such a diff
+  test-only framework variant build with its API check and the iOS simulator and package tests on every full or
+  ios-only push of `main`, while the gate skips its iOS steps for a diff with no iOS or shared file. So an iOS problem that such a diff
   causes, or one already on `main`, is first seen in `main`'s push run. The UI tests of both platforms are not run in
   CI (the two iOS UI jobs, `ios-build-ui` and `ios-ui`, left CI in the cleanup of the owner's step 5:
   `git log -S ios-build-ui -- .github/workflows/ci.yml` finds the commit): for a diff whose UI scope
@@ -43,7 +44,8 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   where the iOS simulator tests are skipped; they run in `ios-build`, `domain`'s and `data`'s since #34,
   `shared`'s since S3 of `protected-paths-review-2`. The `ios` job is the aggregator that carries the check
   name `iOS — all stages`: it runs no build step and is green only when `plan` and `ios-build` passed, or `ios-build`
-  was skipped on a `light` decision.
+  was skipped on a `light` or `android` decision (`android` accepts a skipped `android-build` on `light` or `ios`).
+  Neither is a required check, so a skipped build job leaves branch protection nothing to wait for.
 - **CI only runs on push for `main`.** `ci.yml`'s push trigger doesn't include `bugfix/**`, `chore/**`
   or `feature/**` (epic integration branches included), so those branches get CI only once the PR is open, and
   there only the tooling check and the CI reviewer, except an epic PR, which gets the full run (above). A full run of
