@@ -57,15 +57,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 
 ## Tasks
 
-### flake-ios-ui-live-activity-background-stop-not-ended
-- Type: task
-- Area: iosApp/TrailMetricsUITests, iosApp/Packages/Tracking
-- Order: 44
-- Source: local gate on commit e3c93b0c (#464), 2026-12-01; escalated at count 3 from the entry `ios-ui-live-activity-background-stop-not-ended` in `CI_FLAKES.md`
-- Problem: `LiveActivityStopUITests.test_stopWithTheAppInTheBackground_discardsTheSession_leavesForTheRouteScreen_andEndsTheLiveActivity` failed three times in the local gate's iOS UI suite with "The Live Activity was not ended" (`expectNoLiveActivity`: the Live Activity's Stop button was still in the Notification Center after 10 s), each time after 28.6 s, and passed on the next gate run of the same commit each time (commits 1d0d8dbc and 872f6fde on 2026-11-29, e3c93b0c on 2026-12-01). None of the three diffs touched the Live Activity's end path except #426 (it removed the Darwin-notification Stop path), and on #426's commit the test passed 4 of 5 runs. The assertion that the Notification Center was open passed each time, and the other test of the class (Stop with the app terminated) passed in the same runs. Not known: whether the activity ended late or the Notification Center kept a stale snapshot of it.
-- Done when: the flake no longer fails or the test or the end path is changed so it cannot, shown on 5 consecutive local runs of the iOS UI suite (the gate's iOS UI tests step, or `scripts/main-ui-run.sh`).
-- Refs: `iosApp/TrailMetricsUITests/Tracking/LiveActivityStopUITests.swift` (`expectNoLiveActivity`); `iosApp/Packages/Tracking` (`TrackingLiveActivityController`); `CI_FLAKES.md` (`ios-ui-live-activity-background-stop-not-ended`); `scripts/ui-flake.sh`.
-
 ### flake-robolectric-artifact-download-failed
 - Type: task
 - Area: CI (`.github/workflows/ci.yml`), the Android job's Robolectric cache
