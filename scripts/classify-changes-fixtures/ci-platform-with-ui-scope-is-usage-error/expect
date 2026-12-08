@@ -1,0 +1,3 @@
+args: --ci-platform --ui-scope --files androidApp/A.kt
+exit: 2
+decision: full

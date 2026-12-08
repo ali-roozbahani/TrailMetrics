@@ -15,13 +15,17 @@
 #                                                  scripts/ci/pr-base.sh, with the same rules; a
 #                                                  force push (PUSH_FORCED=true), a push without a
 #                                                  usable before commit, workflow_dispatch and an
-#                                                  epic PR (below) are always full. Writes
-#                                                  `decision=<light|full>` to $GITHUB_OUTPUT and
-#                                                  the result to $GITHUB_STEP_SUMMARY.
+#                                                  epic PR (below) are always full. A full diff
+#                                                  then gets its CI platform (below). Writes
+#                                                  `decision=<light|android|ios|full>` to
+#                                                  $GITHUB_OUTPUT and the result to
+#                                                  $GITHUB_STEP_SUMMARY.
 #   scripts/classify-changes.sh --self-test        run the fixtures in scripts/classify-changes-fixtures/
 #   --ci           (before --base or --files) classify as CI does: the gate-only scripts are light
 #   --ui-scope     (before --base or --files) print which platform's UI tests the diff needs, instead of
 #                  light or full (see "UI scope" below)
+#   --ci-platform  (before --base or --files) print which platform's CI build job the diff needs, instead of
+#                  light or full, as --github reads it (see "CI platform" below); implies --ci
 #   --test-scope   (before --base or --files) print whether every changed file is a test source and which tests
 #                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
 #   --ui-select    (before --base or --files) print which iOS UI-test classes an epic subtask's diff maps to, instead
@@ -68,6 +72,25 @@
 #   and, failing safe, any heavy script, the gate's own scripts and any path not mentioned here.
 # A diff whose file list cannot be read exactly (the cases that make the classification `(no file list: ...)`)
 # is `both`. Callers treat anything but a first line of exactly one of the four values as `both`.
+#
+# CI platform (`--ci-platform`, and `--github` for a full diff; owner decision of 2026-12-08, task ci-platform-scope). The
+# first line is `ci-platform: <android|ios|both|none>`, then one line per file as `<file>  (<scope>)`. It decides
+# which of CI's two build jobs a full push of main needs: `--github` writes `decision=android` (only the Android job
+# runs), `decision=ios` (only the iOS job) or `decision=full` (both) for `android`, `ios` and `both`. The map, per
+# file, the first that matches (a diff's scope is the union), read as CI reads the classification (`--ci`):
+#   a heavy script: both (a build step runs it)
+#   a file that is light (on the allowlist): none
+#   androidApp/**/*.gradle.kts, androidApp/**/*.gradle, androidApp/**/gradle.properties: both (Gradle build files:
+#     the iOS job's Gradle configures every module, so they can break it)
+#   androidApp/**: android
+#   iosApp/**: ios (no Android step reads it)
+#   everything else: both. That is domain/, data/, core/, shared/, shared-uitest/ (a Gradle module the Android job
+#     lints and tests, unlike the UI scope's ios), the root Gradle files, gradle/**, .github/workflows/** and any path
+#     not mentioned here.
+# `--github` prints the first line of this answer after its own result lines (whose first line stays light or full).
+# Fail safe as the other modes: a diff whose file list cannot be read exactly is `both`, and `--github` writes
+# `full` for any answer but exactly `ci-platform: android` or `ci-platform: ios`. workflow_dispatch, an epic PR, a
+# force push, a push without a usable before commit and a failed heavy-scripts check stay `full` without a platform.
 #
 # Test scope (`--test-scope`, read by the gate when the decision is not light; owner decision D6 of
 # docs/epics/gate-speed-and-live-activity-flake.md). The first line is `test-only` or `full`.
@@ -240,6 +263,28 @@ ui_scope_of_path() {
     case "$1" in
         androidApp/*) echo android ;;
         iosApp/* | shared-uitest/*) echo ios ;;
+        *) echo both ;;
+    esac
+}
+
+# `--ci-platform`: classify_list prints the CI platform instead of the light/full decision (see "CI platform").
+CI_PLATFORM_MODE=0
+
+# The CI platform of one path: $1 the path, $2 the heavy-script entry it matched (or ""), $3 the allowlist entry
+# it matched (or ""). Prints android, ios, both or none.
+ci_platform_of_path() {
+    if [ -n "$2" ]; then
+        echo both
+        return
+    fi
+    if [ -n "$3" ]; then
+        echo none
+        return
+    fi
+    case "$1" in
+        androidApp/*.gradle.kts | androidApp/*.gradle | androidApp/*/gradle.properties | androidApp/gradle.properties) echo both ;;
+        androidApp/*) echo android ;;
+        iosApp/*) echo ios ;;
         *) echo both ;;
     esac
 }
@@ -511,6 +556,7 @@ entry_matches() {
 classify_list() {
     local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy
     local ui_lines="" ui_android=0 ui_ios=0 ui_one ui_result
+    local cp_lines="" cp_android=0 cp_ios=0 cp_one cp_result
     local ts_lines="" ts_gradle="" ts_ios="" ts_not_test=0 word
     local us_lines="" us_features="" us_unmapped=0 us_feature
     for entry in "${HEAVY_SCRIPTS[@]}" "${GATE_ONLY_HEAVY_SCRIPTS[@]}"; do
@@ -566,6 +612,15 @@ classify_list() {
                 both) ui_android=1; ui_ios=1 ;;
             esac
         fi
+        if [ "$CI_PLATFORM_MODE" -eq 1 ]; then
+            cp_one="$(ci_platform_of_path "$path" "$heavy" "$matched")"
+            cp_lines="$cp_lines$path  ($cp_one)"$'\n'
+            case "$cp_one" in
+                android) cp_android=1 ;;
+                ios) cp_ios=1 ;;
+                both) cp_android=1; cp_ios=1 ;;
+            esac
+        fi
         if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
             test_scope_of_path "$path"
             ts_lines="$ts_lines$path  ($TS_RULE)"$'\n'
@@ -600,6 +655,13 @@ classify_list() {
         else ui_result=none
         fi
         printf 'ui-scope: %s\n%s' "$ui_result" "$ui_lines"
+    elif [ "$CI_PLATFORM_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
+        if [ "$cp_android" -eq 1 ] && [ "$cp_ios" -eq 1 ]; then cp_result=both
+        elif [ "$cp_android" -eq 1 ]; then cp_result=android
+        elif [ "$cp_ios" -eq 1 ]; then cp_result=ios
+        else cp_result=none
+        fi
+        printf 'ci-platform: %s\n%s' "$cp_result" "$cp_lines"
     elif [ "$TEST_SCOPE_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
         if [ "$ts_not_test" -eq 0 ] && [ -n "$ts_gradle$ts_ios" ]; then
             printf 'test-only\n'
@@ -674,8 +736,12 @@ is_epic_pr() {
 # full: a force push (the before commit need not be an ancestor), a before that is missing or all zeros, one that is not
 # a commit here after the fetch, and any error. A light push run verifies nothing beyond "nothing broke"
 # (scripts/main-ci-status.sh, "Light and full").
+# A full diff read from git then gets its CI platform (see "CI platform"; owner decision of 2026-12-08): `android` or
+# `ios` when only that platform's build job is needed, `full` otherwise. Only a diff classified from its base gets one;
+# every "always full" answer above stays `full`.
 github_mode() {
     local result decision=full event="${EVENT_NAME:-}" base rc heavy_report="" heavy_failed=0
+    local platform_base="" platform_result="" platform_first
     CLASSIFY_FOR=ci
     # The list of heavy scripts must be complete before any decision is trusted (see the header).
     if [ -x "$SCRIPT_DIR/check-heavy-scripts.sh" ]; then
@@ -693,8 +759,8 @@ github_mode() {
         result=$'full\n(push event: a force push, or PUSH_FORCED is not false: always full)'
     else
         case "$rc" in
-            0) result="$(classify_git "$base")" ;;
-            # Not a commit here even after the fetch: classify_git names the base it cannot read.
+            0) result="$(classify_git "$base")"; platform_base="$base" ;;
+            # Not a commit here even after the fetch: classify_git names the base it cannot read (and is full).
             1) result="$(classify_git "${!base_name:-}")" ;;
             4) result="full"$'\n'"(no file list: $base_name is not a commit SHA)" ;;
             3)
@@ -708,15 +774,27 @@ github_mode() {
         esac
     fi
     [ "${result%%$'\n'*}" = "light" ] && decision=light
+    if [ "$decision" = full ] && [ -n "$platform_base" ]; then
+        platform_result="$(CI_PLATFORM_MODE=1 classify_git "$platform_base")"
+        platform_first="${platform_result%%$'\n'*}"
+        case "$platform_first" in
+            'ci-platform: android') decision=android ;;
+            'ci-platform: ios') decision=ios ;;
+            *) decision=full ;;
+        esac
+    fi
     if [ "$event" = pull_request ] && is_epic_pr; then
         result="full"$'\n'"(epic pull request, head ${PR_HEAD_REF}: always full; the diff alone would be ${decision})"
         decision=full
+        platform_result=""
     fi
     if [ "$heavy_failed" = 1 ]; then
         decision=full
         result="full"$'\n'"(heavy-scripts check failed: every change is full until it passes)"
+        platform_result=""
     fi
     printf '%s\n' "$result"
+    [ -z "$platform_result" ] || printf '%s\n' "${platform_result%%$'\n'*}"
     if [ -z "${GITHUB_OUTPUT:-}" ] || ! printf 'decision=%s\n' "$decision" >>"$GITHUB_OUTPUT"; then
         echo "classify-changes: could not write to GITHUB_OUTPUT" >&2
         return 2
@@ -726,10 +804,17 @@ github_mode() {
             printf '### Change classification: %s\n\n' "$decision"
             if [ "$decision" = light ]; then
                 printf 'No changed file can affect the Android or iOS build or tests, so the heavy steps are skipped.\n\n'
+            elif [ "$decision" = android ]; then
+                printf 'Only the Android build job runs: no changed file can affect the iOS build or tests.\n\n'
+            elif [ "$decision" = ios ]; then
+                printf 'Only the iOS build job runs: no changed file can affect the Android build or tests.\n\n'
             else
                 printf 'All steps run.\n\n'
             fi
             printf '%s\n' "$result" | sed 's/^/    /'
+            if [ -n "$platform_result" ]; then
+                printf '\nCI platform:\n\n%s\n' "$platform_result" | sed 's/^/    /'
+            fi
             if [ "$heavy_failed" = 1 ]; then
                 printf '\nThe heavy-scripts check failed:\n\n%s\n' "$heavy_report" | sed 's/^/    /'
             fi
@@ -1024,7 +1109,7 @@ self_test() {
 
 usage_error() {
     printf 'full\n(no file list: usage error: %s)\n' "$1"
-    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --test-scope | --ui-select] (--base <ref> | --files <path>... | --github | --self-test)" >&2
+    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --ci-platform | --test-scope | --ui-select] (--base <ref> | --files <path>... | --github | --self-test)" >&2
     exit 2
 }
 
@@ -1035,6 +1120,15 @@ usage_error() {
 # answer of classify_list starts with one of them; kept so that a later change fails safe).
 ui_scope_wrap() {
     local out
+    # With --ci-platform: a result that is not a `ci-platform:` line is `both`, the fail-safe, as for --ui-scope.
+    if [ "$CI_PLATFORM_MODE" -eq 1 ]; then
+        out="$("$@")"
+        case "$out" in
+            'ci-platform: '*) printf '%s\n' "$out" ;;
+            *) printf 'ci-platform: both\n%s\n' "${out#*$'\n'}" ;;
+        esac
+        return
+    fi
     # With --ui-select the same: a first line that is neither `select` nor `full` is `full`.
     if [ "$UI_SELECT_MODE" -eq 1 ]; then
         out="$("$@")"
@@ -1081,6 +1175,11 @@ main() {
                 UI_SCOPE_MODE=1
                 shift
                 ;;
+            --ci-platform)
+                CI_PLATFORM_MODE=1
+                CLASSIFY_FOR=ci
+                shift
+                ;;
             --test-scope)
                 TEST_SCOPE_MODE=1
                 shift
@@ -1118,6 +1217,11 @@ main() {
         [ "$UI_SCOPE_MODE" -eq 0 ] || usage_error "--ui-select and --ui-scope together"
         [ "$TEST_SCOPE_MODE" -eq 0 ] || usage_error "--ui-select and --test-scope together"
         case "$mode" in github | self-test) usage_error "--ui-select with --$mode" ;; esac
+    fi
+    if [ "$CI_PLATFORM_MODE" -eq 1 ]; then
+        [ "$UI_SCOPE_MODE$TEST_SCOPE_MODE$UI_SELECT_MODE" = 000 ] \
+            || usage_error "--ci-platform with --ui-scope, --test-scope or --ui-select"
+        case "$mode" in github | self-test) usage_error "--ci-platform with --$mode" ;; esac
     fi
     case "$mode" in
         base) ui_scope_wrap classify_git "$base" ;;

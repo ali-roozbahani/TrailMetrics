@@ -1,0 +1,10 @@
+args: --github
+env: EVENT_NAME=pull_request
+env: PR_BASE_SHA={BASE}
+env: PR_HEAD_REF=feature/epic/demo
+env: PR_HEAD_REPO=owner/repo
+env: PR_BASE_REPO=owner/repo
+decision: full
+contains: (epic pull request, head feature/epic/demo: always full; the diff alone would be android)
+absent: ci-platform:
+output: decision=full
