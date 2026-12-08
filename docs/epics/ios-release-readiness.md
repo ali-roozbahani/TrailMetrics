@@ -28,7 +28,7 @@
 | Android | iOS | Decision |
 |---|---|---|
 | Prominent disclosure before the system location request (#537) | none before; the system alert came first | a disclosure plus explicit permission, owner decision 2 below: #552 |
-| No backup, no device transfer (#535) | the database (Documents) and the map snapshots (Application Support) were backed up | excluded from backup, owner decision 1: PR 6 |
+| No backup, no device transfer (#535) | the database (Documents) and the map snapshots (Application Support) were backed up | excluded from backup, owner decision 1: #553 |
 | Release logging (#542) | debug lines stay in release (owner decision of 2026-12-08); lines that carried a path or message name the error by class or code (#545) | done |
 | Privacy policy link in the app (`android-privacy-policy-link-in-app`) | none | an in-app link, owner decision 4; waits for the owner's URL |
 | Background location justification | the purpose string named the map and route planning only | reworded to name recording with the screen off: #551 |
@@ -69,8 +69,8 @@ merged. Each PR's own description has its Done when in full.
 | 2 | Release and Archive link the release XCFramework | owner (`Package.swift`, `build-kmp-framework.sh`) | the record's Done when: a symbol check of the Release binary, the Kotlin functions in the app's dSYM, the gate and CI on the debug framework, the cold-start baseline measured again |
 | 3 | Version and build number policy | merged, #550 | both plists read the build settings; the policy in `ios-release-build.md` |
 | 4 | Export key and purpose string | merged, #551 | `ITSAppUsesNonExemptEncryption` NO; the purpose string names recording with the screen off; UI-tested |
-| 5 | The disclosure sheet | agent, #552 | decision 2, with its UI tests |
-| 6 | Backup exclusion | agent | decision 1, the flag read back from the files in tests |
+| 5 | The disclosure sheet | merged, #552 | decision 2, with its UI tests |
+| 6 | Backup exclusion | merged, #553 | decision 1, the flag read back from the files in tests |
 | 7 | Restricted keys per platform | owner (`data/build.gradle.kts`) | decision 3: each platform reads its own key; no value in the repository |
 | 8 | Release smoke test | owner (UI test scripts) | decision 6: the Release build launched without the UI-test seam reaches Route and History |
 | 9 | `docs/release/ios-app-store.md` | agent, after 7 and 8 | the owner checklist below |
