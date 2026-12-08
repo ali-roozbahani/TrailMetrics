@@ -250,7 +250,7 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   47873263695 (#532), 47879776352 (#533), 47895825920 (#535) and 47898019011 (#536), 5 in a row, and in every run since that
   ran it (the job of each push run since 47841029038, read with `gh run view`, 2026-12-08). A failure with this signature
   reopens the entry.
-- escalated: flake-android-package-debug-incremental-failure
+- Escalated to a `BOARD.md` record at count 3; the owner closed the record on 2026-12-08, the entry being `fixed`.
 - Fix: #529 (the Android build job sets its own daemon heaps, `-Xmx4g` for the Gradle daemon and `-Xmx2g` for the
   Kotlin daemon, in `$GRADLE_USER_HOME/gradle.properties`; the repository's `gradle.properties` keeps `-Xmx2048m`)
 - Learned: the APK packaging (zipflinger) needs more heap than the 2 GB daemon left on the CI runner after lint,
