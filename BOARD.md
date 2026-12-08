@@ -283,6 +283,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: each owner step of `docs/release/android-play-console.md`, section 5, is done and the first internal-testing release is accepted.
 - Refs: `docs/release/android-play-console.md`; `docs/release/android-release-build.md`; `android-first-minified-release-build`.
 
+### android-privacy-policy-link-in-app
+- Type: task
+- Area: androidApp/feature-route (release)
+- Order: 675
+- Source: owner decision 2026-12-08 (queue 3)
+- Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
+- Done when: the owner has given the URL; the link is in the app (string resources, an `Intent.ACTION_VIEW`) with a Compose test that the entry exists and starts the view intent with the URL; `docs/release/android-play-console.md` no longer says it is missing; on iOS the same in a task of its own if the owner wants it there too.
+- Refs: `docs/release/android-play-console.md`; `android-play-release-checklist`.
+
 ### android-tracking-service-restart-and-battery-killing
 - Type: task
 - Area: data (TrackingService), androidApp
