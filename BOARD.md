@@ -338,4 +338,13 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: a release step exists and its first action is `scripts/main-ui-run.sh --release`; the step stops when that exits non-zero, and a test or self-test of the step shows it.
 - Refs: `scripts/main-ui-run.sh`; `.claude/skills/tm-agent-loop/SKILL.md` (section 9).
 
+### ci-platform-scope-first-runs-check
+- Type: task
+- Area: ci, scripts
+- Order: 920
+- Source: owner decision 2026-12-08 (task ci-platform-scope)
+- Problem: A push of `main` whose files can affect one platform only now runs that platform's build job alone (`.github/workflows/ci.yml`, `plan` decision `android` or `ios`; `scripts/classify-changes.sh`, "CI platform"). The job conditions and the result jobs were checked locally (self-tests, the result jobs' shell over every decision and result), but no such run of `main` has happened yet, so the behaviour on GitHub is not verified. Reason for a record: the owner opened this check on 2026-12-08.
+- Done when: the first android-only and the first ios-only push run of `main` have been read, and each shows the other platform's build job skipped, `scripts/main-ci-status.sh --recent` printing it as `success android-only` or `success ios-only`, and both `Android — all stages` and `iOS — all stages` passed; then this record is deleted.
+- Refs: `.github/workflows/ci.yml` (jobs `plan`, `android-build`, `ios-build`, `android`, `ios`); `scripts/classify-changes.sh`; `scripts/main-ci-status.sh`.
+
 ## Drift
