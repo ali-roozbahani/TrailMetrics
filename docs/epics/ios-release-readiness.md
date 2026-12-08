@@ -14,7 +14,7 @@
 | # | Item (board record) | State | Where |
 |---|---|---|---|
 | 1 | Privacy manifests: app, widget, KMP framework | done (#322); the first-upload check is the owner's (`ios-privacy-manifest-first-upload-check`) | `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`, `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` |
-| 2 | The Release build links the debug XCFramework (`release-build-links-debug-xcframework`) | open: PR 2 below | `iosApp/Packages/SharedKit/Package.swift`, `scripts/build-kmp-framework.sh` |
+| 2 | The Release build linked the debug XCFramework (its board record is deleted by PR 2) | done in PR 2: Release and Archive link the release XCFramework | `scripts/build-kmp-framework.sh` (variant `release`), `docs/release/ios-release-build.md` |
 | 3 | The Always location request removed | done | `Info.plist` has the when-in-use string only; `IosLocationRepositoryImpl` calls `requestWhenInUseAuthorization` |
 | 4 | Signing, archive, TestFlight | owner; the project side is in place (team, automatic signing, Archive uses Release, the Release-only "Upload Crashlytics dSYM" phase) | `ios-app-store.md` (PR 9) |
 | 5 | A version and build number policy | done in #550 | `docs/release/ios-release-build.md` |

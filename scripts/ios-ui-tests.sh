@@ -508,7 +508,8 @@ stamp "simulator log capture start"
 cd "$ROOT" || fail_env "cannot enter $ROOT"
 if [ "$release_smoke" = 1 ]; then
     [ ${#only[@]} -eq 0 ] || fail_env "--release-smoke runs ReleaseSmokeUITests alone: no --tests with it"
-    # The scheme's pre-action builds the release variant itself (CONFIGURATION=Release); no UI-test seam in it.
+    # Built here, before xcodebuild, as the uitest variant is below; the scheme's pre-action and the app's build phase
+    # (CONFIGURATION=Release) then find it up to date. The release variant has no UI-test seam.
     stamp "framework build start (scripts/build-kmp-framework.sh --variant release)"
     scripts/build-kmp-framework.sh --variant release || { status=$?; sim_log_stop "$status"; exit 1; }
 else
