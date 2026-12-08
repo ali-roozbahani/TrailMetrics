@@ -33,7 +33,8 @@ internal val databaseFileProtection: NSFileProtectionType = NSFileProtectionComp
 private val sqliteCompanionSuffixes = listOf("-wal", "-shm", "-journal")
 
 /**
- * Sets the protection class of one file or directory; returns why it failed, or null. A seam: the simulator
+ * Sets the protection class of one file or directory; returns why it failed, or null. The reason names the
+ * failure without a message or a path (tm-robustness E6): it is logged. A seam: the simulator
  * neither stores nor reports a protection class, so a test records the calls instead.
  */
 internal fun interface FileProtectionSetter {
@@ -52,14 +53,22 @@ internal val fileManagerProtectionSetter = FileProtectionSetter { path, protecti
             ofItemAtPath = path,
             error = error.ptr
         )
-        if (isSet) null else error.value?.localizedDescription ?: "no reason given"
+        if (isSet) null else protectionFailureReason(error.value)
     }
 }
 
 /**
+ * Names a failed `setAttributes` by its error domain and code. Not by its localized description: that names
+ * the file's path, and the reason is logged (tm-robustness E6).
+ */
+internal fun protectionFailureReason(error: NSError?): String =
+    if (error == null) "no error given" else "${error.domain} ${error.code}"
+
+/**
  * Gives [databaseFileProtection] to the directory of [databasePath] (a file created in it later, such as a
  * journal SQLite makes again after a close, gets the directory's class) and to the database file and its
- * companions that exist. Returns one line per path whose class could not be set; empty when all were.
+ * companions that exist. Returns one line per path whose class could not be set, naming the directory as
+ * `directory` and a file by its name, never by its path (the lines are logged); empty when all were.
  */
 internal fun applyDatabaseFileProtection(
     databasePath: String,
@@ -69,7 +78,8 @@ internal fun applyDatabaseFileProtection(
     val directory = databasePath.substringBeforeLast('/', missingDelimiterValue = ".")
     val files = (listOf(databasePath) + sqliteCompanionSuffixes.map { databasePath + it }).filter(fileExists)
     return (listOf(directory) + files).mapNotNull { path ->
-        setter.setProtection(path, databaseFileProtection)?.let { reason -> "$path: $reason" }
+        val name = if (path == directory) "directory" else path.substringAfterLast('/')
+        setter.setProtection(path, databaseFileProtection)?.let { reason -> "$name: $reason" }
     }
 }
 

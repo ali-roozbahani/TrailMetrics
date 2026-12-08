@@ -169,7 +169,7 @@ public final class SessionEndedNotifier: ObservableObject {
             lastPostOutcome = .posted
         } catch {
             lastPostOutcome = .failed
-            notifierLogger.error("The session-ended notification was not posted: \(error.localizedDescription)")
+            notifierLogger.error("The session-ended notification was not posted: \(logName(of: error))")
         }
     }
 

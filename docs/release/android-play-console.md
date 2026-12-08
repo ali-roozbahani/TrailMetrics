@@ -13,7 +13,7 @@ decides it is named, so the answer can be checked again when the code changes.
 | A foreground service of type `location` runs only while a session the user started records | `TrackingService` (`data/src/androidMain/.../tracking/TrackingService.kt`), `TrackingSessionManager` |
 | Recorded sessions (GPS path, distance, times, calories), map snapshots and the planned route stay in local storage | Room database (`data`), `filesDir` (`MapSnapshotSaver`) |
 | Nothing is backed up or transferred to another device | `allowBackup="false"`, `res/xml/data_extraction_rules.xml`, `backup_rules.xml` (#535) |
-| No privacy policy link inside the app yet | queue entry `android-privacy-policy-link` (it needs the policy's URL) |
+| No privacy policy link inside the app yet | board record `android-privacy-policy-link-in-app` (it needs the policy's URL) |
 | Planning a route sends its start point and the waypoints the user placed, over HTTPS, to the Google Directions API, with the API key | `DirectionsRepositoryImpl` (`data`) |
 | The map tiles come from the Google Maps SDK for Android | `maps-compose`, `play-services-maps` |
 | Crash reports: Firebase Crashlytics, release build only, no Analytics; no location or route data in a report (rule E5) | `androidApp/app/build.gradle.kts`, `tm-robustness` E5 |
@@ -101,7 +101,7 @@ Inputs from the code:
 - Crash reports: Firebase Crashlytics (what it collects as in section 3, kept 90 days, no location or route data,
   no advertising ID).
 - No account, no ads, no sale of data, no analytics beyond crash reports.
-- The link inside the app is not built yet: queue entry `android-privacy-policy-link`, built once the owner gives
+- The link inside the app is not built yet: board record `android-privacy-policy-link-in-app`, built once the owner gives
   the URL.
 
 ## 5. Steps that stay the owner's in Play Console

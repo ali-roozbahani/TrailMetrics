@@ -63,7 +63,7 @@ public struct UserNotificationCenterClient: NotificationCenterClient {
         do {
             return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         } catch {
-            notificationLogger.error("Notification authorization request failed: \(error.localizedDescription)")
+            notificationLogger.error("Notification authorization request failed: \(logName(of: error))")
             return false
         }
     }

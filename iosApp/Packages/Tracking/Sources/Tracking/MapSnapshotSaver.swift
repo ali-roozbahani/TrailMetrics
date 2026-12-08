@@ -85,6 +85,6 @@ func discardSnapshotFile(atPath path: String?) {
     do {
         try FileManager.default.removeItem(atPath: path)
     } catch {
-        snapshotLogger.error("Failed to remove discarded map snapshot: \(error.localizedDescription)")
+        snapshotLogger.error("Failed to remove discarded map snapshot: \(logName(of: error))")
     }
 }
