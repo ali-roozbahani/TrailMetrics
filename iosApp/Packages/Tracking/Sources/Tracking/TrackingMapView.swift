@@ -88,33 +88,14 @@ struct TrackingMapView: UIViewRepresentable {
 
         updateCamera(mapView, markerCoordinates: markerCoordinates, coordinator: context.coordinator)
 
-        if let requestID = snapshotRequestID, requestID != context.coordinator.handledSnapshotRequestID {
-            context.coordinator.handledSnapshotRequestID = requestID
-            // The render needs the main thread; the PNG encoding and the write run off it.
-            let image = renderMapSnapshot(mapView)
-            let coordinator = context.coordinator
-            coordinator.snapshotTask?.cancel()
-            coordinator.snapshotTask = Task {
-                let path: String?
-                if let directory = snapshotDirectory() {
-                    // Explicit hop: the encoding and the write must not run on the main actor.
-                    path = await Task.detached { writeMapSnapshot(image, to: directory) }.value
-                } else {
-                    path = nil
-                }
-                // A result for a request that was cancelled (the map view went away) or replaced
-                // is dropped, and its file removed.
-                guard !Task.isCancelled, coordinator.handledSnapshotRequestID == requestID else {
-                    // File access: off the main actor, like the write.
-                    Task.detached { discardSnapshotFile(atPath: path) }
-                    return
-                }
-                // The binding is reset only now, so the Finish tap guard
-                // (`TrackingView.finishTracking`) holds until the path is delivered.
-                snapshotRequestID = nil
-                onSnapshotReady(path)
-            }
-        }
+        // The request handling (once per id, the write off the main actor, a dropped result for a request that is no
+        // longer current, the reset after delivery) is `MapSnapshotRequestHandler`'s, so a package test drives it.
+        context.coordinator.snapshotRequests.handle(
+            requestID: snapshotRequestID,
+            render: { renderMapSnapshot(mapView) },
+            resetRequest: { snapshotRequestID = nil },
+            deliver: onSnapshotReady
+        )
     }
 
     /// Only what changed is touched: a line is updated in place (or removed when it is empty now) and the
@@ -217,13 +198,14 @@ struct TrackingMapView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ mapView: GMSMapView, coordinator: Coordinator) {
-        coordinator.snapshotTask?.cancel()
+        coordinator.snapshotRequests.cancel()
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
 
+    @MainActor
     final class Coordinator {
         var lastCameraCoordinates: Coordinates?
         /// True once a non-empty recorded path was handled (`cameraPlan(for:pathAlreadySeen:)`).
@@ -235,8 +217,7 @@ struct TrackingMapView: UIViewRepresentable {
         /// One line per drawn segment, in segment order.
         var recordedLines: [GMSPolyline] = []
         var marker: GMSMarker?
-        var handledSnapshotRequestID: UUID?
-        var snapshotTask: Task<Void, Never>?
+        let snapshotRequests = MapSnapshotRequestHandler()
     }
 }
 
