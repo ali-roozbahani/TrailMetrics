@@ -70,9 +70,25 @@ func writeMapSnapshot(_ image: UIImage, to directory: URL) -> String? {
             withIntermediateDirectories: true
         )
         try data.write(to: fileURL)
-        return fileURL.path
     } catch {
         return nil
+    }
+    excludeFromBackup(fileURL)
+    return fileURL.path
+}
+
+/// Excludes a written snapshot from backup (owner decision of 2026-12-08, as Android's #535): the map of a recorded
+/// route stays on this device. Set on each file as it is written, the one time it is saved (Apple: some file operations
+/// reset the flag, so it is set each time a file is saved). A failure is logged and the snapshot is kept: the activity
+/// is saved with it either way.
+func excludeFromBackup(_ fileURL: URL) {
+    var url = fileURL
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    do {
+        try url.setResourceValues(values)
+    } catch {
+        snapshotLogger.error("Failed to exclude the map snapshot from backup: \(logName(of: error))")
     }
 }
 

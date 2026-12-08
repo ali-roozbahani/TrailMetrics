@@ -30,7 +30,7 @@ import platform.Foundation.NSFileProtectionType
 internal val databaseFileProtection: NSFileProtectionType = NSFileProtectionCompleteUntilFirstUserAuthentication
 
 /** The files SQLite keeps next to the database file, by suffix. */
-private val sqliteCompanionSuffixes = listOf("-wal", "-shm", "-journal")
+internal val sqliteCompanionSuffixes = listOf("-wal", "-shm", "-journal")
 
 /**
  * Sets the protection class of one file or directory; returns why it failed, or null. The reason names the
