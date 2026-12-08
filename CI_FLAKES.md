@@ -644,7 +644,13 @@ run, and the jobs it hit are counted below.
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
 - Count: 13
-- Status: escalated: flake-ios-ui-live-activity-background-stop-not-ended
+- Status: fixed: no failure of this test in the 78 full iOS UI runs since #479's merge (2026-12-04T07:46Z), 60 gate runs and 18
+  full runs of `main`, the last on 15a6082c on 2026-12-08 (`~/agent-workspace/ui-flakes/history.tsv`); the owner's measurement
+  below asked for 30 gate runs in a row.
+- Fix: #479 (the Live Activity's heartbeat went from 2 s to 60 s, and an update whose shown content did not change is not sent)
+- Learned: the tap on the Live Activity's Stop was lost, not the end: in the failing capture the tap never became the intent, and it
+  landed 6 to 10 ms after one of the 2 s heartbeat updates. The test's scenario (`RestoredPausedSession`, no location fixes) now
+  sends one update at the Resume and then only the 60 s heartbeat, which the 28 s test never reaches (full entry: `LEARNINGS.md`).
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261129-130826-ios`)
@@ -683,7 +689,7 @@ run, and the jobs it hit are counted below.
     app code. The first failure with the capture on, kept as `~/agent-workspace/keep-la-flake-20261204-simulator.log`: the tap
     (07:01:34.308 local) never became the intent (no `Handle action`, no `perform()` until the app exited 14 s later), the
     Activity stayed active and was updated every 2 s, and the app's update landed 6 to 10 ms before the tap (07:01:34.298 to .302).
-- Escalated: flake-ios-ui-live-activity-background-stop-not-ended (`BOARD.md`), at count 3.
+- Escalated to a `BOARD.md` record at count 3; the record was deleted when the entry became fixed.
 - Cost in the epic of the session-ended notification (2026-12-01 to 12-02): it failed 7 of the epic's gate runs (24 by the owner's
   count; the run record lists 22 that ended or were stopped). Four of them failed on this flake alone and were run again on the
   same commit, about 1 h 20 min of reruns (19.5, 18.6, 18.0 and 19.7 min by the run record); the other three also failed on
