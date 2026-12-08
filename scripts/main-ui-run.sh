@@ -24,9 +24,11 @@
 # at a red run's SHA is not run again (it is the queue's entry now), and the next merge makes a run due.
 #
 # A run needs the clone on a clean `main` that equals `origin/main` (the iOS secrets config lives in this clone),
-# fetches first, runs scripts/android-ui-tests.sh and scripts/ios-ui-tests.sh in that order under heavy-run and the
-# gate's time limits, runs both even when the first is red, and has no retry: red is red (tm-testing). A red run
-# keeps both logs (~/agent-workspace/keep-main-ui-<sha>-<suite>.log) and adds the entry
+# fetches first, runs scripts/android-ui-tests.sh, scripts/ios-ui-tests.sh and scripts/ios-ui-tests.sh --release-smoke
+# (the Release-configuration smoke test, owner decision of 2026-12-08; it runs here and not in the per-PR gate) in that
+# order under heavy-run and the gate's time limits, runs all three even when one is red, and has no retry: red is red
+# (tm-testing). The iOS result is pass only when the suite and the smoke test both passed. A red run
+# keeps its logs (~/agent-workspace/keep-main-ui-<sha>-<suite>.log) and adds the entry
 # `main-ui-red-<sha>` (bugfix/ branch, agent) to the queue, where it is the first entry because the queue is empty
 # when the run happens; it says what failed and that a flake is logged in CI_FLAKES.md, not retried.
 #
@@ -95,10 +97,11 @@ decide() {
     esac
 }
 
-run_suite() { # <label> <limit> <script> <logfile>: prints pass or fail
+run_suite() { # <label> <limit> <script> <logfile> [<script argument>...]: prints pass or fail
     local label="$1" limit="$2" script="$3" log="$4" status
+    shift 4
     echo "main-ui-run: $label ..." >&2
-    "$ROOT/scripts/heavy-run.sh" "$ROOT/scripts/run-limited.sh" "$limit" "$ROOT/scripts/$script" >"$log" 2>&1
+    "$ROOT/scripts/heavy-run.sh" "$ROOT/scripts/run-limited.sh" "$limit" "$ROOT/scripts/$script" "$@" >"$log" 2>&1
     status=$?
     # Recorded by scripts/ui-flake.sh: a red that goes green later with no related change is a local flake.
     if [ -x "$ROOT/scripts/ui-flake.sh" ]; then
@@ -133,7 +136,7 @@ add_red_entry() { # <sha> <android> <ios> <logs...>
 }
 
 do_run() {
-    local sha started android ios result tmpstate android_limit ios_limit
+    local sha started android ios ios_smoke result tmpstate android_limit ios_limit
     require_synced_main || die "$SYNC_PROBLEM: no run"
     android_limit="$(ui_test_limit ANDROID_UI_LIMIT)"
     ios_limit="$(ui_test_limit IOS_UI_LIMIT)"
@@ -145,6 +148,9 @@ do_run() {
     echo "main-ui-run: full UI run on main at $sha ($started)"
     android="$(run_suite "Android UI tests" "$android_limit" android-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-android.log")"
     ios="$(run_suite "iOS UI tests" "$ios_limit" ios-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-ios.log")"
+    ios_smoke="$(run_suite "iOS Release smoke test" "$ios_limit" ios-ui-tests.sh \
+        "$LOG_DIR/keep-main-ui-$(short "$sha")-ios-release-smoke.log" --release-smoke)"
+    [ "$ios_smoke" = pass ] || ios=fail
     result=green
     [ "$android" = pass ] && [ "$ios" = pass ] || result=red
     mkdir -p "$(dirname "$STATE")" && tmpstate="$STATE.tmp.$$" \
@@ -152,7 +158,8 @@ do_run() {
         && mv "$tmpstate" "$STATE" || die "cannot write the state file $STATE"
     echo "main-ui-run: Android $android, iOS $ios: $result at $(short "$sha")"
     if [ "$result" = green ]; then
-        rm -f "$LOG_DIR/keep-main-ui-$(short "$sha")-android.log" "$LOG_DIR/keep-main-ui-$(short "$sha")-ios.log"
+        rm -f "$LOG_DIR/keep-main-ui-$(short "$sha")-android.log" "$LOG_DIR/keep-main-ui-$(short "$sha")-ios.log" \
+            "$LOG_DIR/keep-main-ui-$(short "$sha")-ios-release-smoke.log"
         return 0
     fi
     add_red_entry "$sha" "$android" "$ios"
@@ -217,7 +224,7 @@ self_test() {
     cp "$ROOT/scripts/ui-flake.sh" "$clone/scripts/ui-flake.sh"
     printf '#!/usr/bin/env bash\nexec "$@"\n' > "$clone/scripts/heavy-run.sh"
     for s in android ios; do
-        printf '#!/usr/bin/env bash\necho ran >> "$TM_TEST_RAN"\n[ "${TM_TEST_FAIL:-}" = %s ] && exit 1\nexit 0\n' "$s" > "$clone/scripts/$s-ui-tests.sh"
+        printf '#!/usr/bin/env bash\necho "ran %s $*" >> "$TM_TEST_RAN"\n[ "${TM_TEST_FAIL:-}" = %s ] && [ "$1" != --release-smoke ] && exit 1\n[ "${TM_TEST_FAIL:-}" = smoke ] && [ "$1" = --release-smoke ] && exit 1\nexit 0\n' "$s" "$s" > "$clone/scripts/$s-ui-tests.sh"
     done
     printf '#!/usr/bin/env bash\necho "$@" >> "$TM_TEST_QUEUE"\nexit 0\n' > "$clone/scripts/queue/queue.sh"
     chmod +x "$clone"/scripts/*.sh "$clone"/scripts/queue/queue.sh
@@ -242,29 +249,35 @@ self_test() {
 
     t "no run recorded: due" 0 "DUE no full run is recorded" "$run" --due
     t "--auto runs both suites when due" 0 "Android pass, iOS pass: green" "$run" --auto
-    [ "$(ran)" = 2 ] && echo "ok   both suites ran (2)" || { echo "FAIL suites ran: $(ran), wanted 2"; fails=$((fails + 1)); }
+    [ "$(ran)" = 3 ] && echo "ok   both suites and the iOS Release smoke test ran (3)" || { echo "FAIL suites ran: $(ran), wanted 3"; fails=$((fails + 1)); }
+    grep -qx "ran ios --release-smoke" "$TM_TEST_RAN" && echo "ok   the iOS Release smoke test ran with --release-smoke" \
+        || { echo "FAIL no --release-smoke run: $(cat "$TM_TEST_RAN")"; fails=$((fails + 1)); }
     grep -q "^$(git -C "$clone" rev-parse HEAD) green " "$TM_MAIN_UI_STATE" && echo "ok   the state names HEAD and green" || { echo "FAIL state: $(cat "$TM_MAIN_UI_STATE" 2>&1)"; fails=$((fails + 1)); }
     t "a green run leaves no kept logs" 0 "" sh -c "! ls '$tmp/logs'/keep-main-ui-* >/dev/null 2>&1"
     t "main at the last run: not due" 3 "NOT_DUE main is at the last full run" "$run" --due
     commit docs/a.md "docs only"
     t "only docs since the run: not due" 3 "NOT_DUE only docs, skills, tooling scripts and workflow files" "$run" --due
     t "--auto when not due runs nothing" 0 "NOT_DUE" "$run" --auto
-    [ "$(ran)" = 2 ] && echo "ok   nothing ran for a docs-only change" || { echo "FAIL ran $(ran)"; fails=$((fails + 1)); }
+    [ "$(ran)" = 3 ] && echo "ok   nothing ran for a docs-only change" || { echo "FAIL ran $(ran)"; fails=$((fails + 1)); }
     mkdir -p "$clone/.github/workflows"; commit .github/workflows/ci.yml "name: CI"
     t "only a workflow file since the run: not due" 3 "NOT_DUE only docs, skills, tooling scripts and workflow files" "$run" --due
     commit androidApp/X.kt "code"
     t "a code change since the run: due" 0 "DUE code changed since the last full run" "$run" --due
     t "--release runs the due run first and allows a green one" 0 "release allowed" "$run" --release
-    [ "$(ran)" = 4 ] && echo "ok   --release ran both suites (4 in all)" || { echo "FAIL ran $(ran), wanted 4"; fails=$((fails + 1)); }
+    [ "$(ran)" = 6 ] && echo "ok   --release ran both suites and the smoke test (6 in all)" || { echo "FAIL ran $(ran), wanted 6"; fails=$((fails + 1)); }
     commit androidApp/Y.kt "more code"
     export TM_TEST_FAIL=android
     t "a red Android suite: exit 1, both suites ran" 1 "Android fail, iOS pass: red" "$run" --auto
-    [ "$(ran)" = 6 ] && echo "ok   the iOS suite ran after the red Android one" || { echo "FAIL ran $(ran), wanted 6"; fails=$((fails + 1)); }
+    [ "$(ran)" = 9 ] && echo "ok   the iOS suite and the smoke test ran after the red Android one" || { echo "FAIL ran $(ran), wanted 9"; fails=$((fails + 1)); }
     grep -q "^$(git -C "$clone" rev-parse HEAD) red " "$TM_MAIN_UI_STATE" && echo "ok   the state names HEAD and red" || { echo "FAIL state: $(cat "$TM_MAIN_UI_STATE")"; fails=$((fails + 1)); }
     local sha7; sha7="$(git -C "$clone" rev-parse HEAD | cut -c1-7)"
     grep -q "add main-ui-red-$sha7 --branch bugfix/main-ui-red-$sha7 --kind agent" "$TM_TEST_QUEUE" \
         && echo "ok   the red run added the queue entry main-ui-red-$sha7" || { echo "FAIL queue calls: $(cat "$TM_TEST_QUEUE")"; fails=$((fails + 1)); }
     t "a red run keeps its logs" 0 "" sh -c "ls '$tmp/logs'/keep-main-ui-*-android.log >/dev/null"
+    commit androidApp/Z.kt "code for the smoke case"
+    export TM_TEST_FAIL=smoke
+    t "a red iOS Release smoke test makes the iOS result and the run red" 1 "Android pass, iOS fail: red" "$run" --auto
+    t "a red smoke test keeps its log" 0 "" sh -c "ls '$tmp/logs'/keep-main-ui-*-ios-release-smoke.log >/dev/null"
     unset TM_TEST_FAIL
     t "main at a red run's SHA is not run again" 3 "(" "$run" --due
     t "--release refuses while the last run is red" 1 "no release" "$run" --release
