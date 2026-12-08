@@ -35,7 +35,7 @@ final class RoutePlanRelaunchUITests: XCTestCase {
         // A launch without a scenario argument (the locale only), as the system's relaunch: it reads the Room store
         // the first launch left.
         let app = XCUIApplication()
-        app.launchArguments += XCUIApplication.localeArguments()
+        app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.disclosureAcceptedArguments
         app.launch()
         XCTAssertTrue(
             app.buttons["Start Tracking"].waitForExistence(timeout: 10),

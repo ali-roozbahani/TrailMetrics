@@ -37,6 +37,7 @@ final class LaunchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += XCUIApplication.localeArguments()
         app.launchArguments += ["-uiTestPersistedScenario", "FailedDelete"] + XCUIApplication.noScenarioArguments
+        app.launchArguments += XCUIApplication.disclosureAcceptedArguments
         app.launch()
 
         XCTAssertTrue(app.tabBars.buttons["Route"].waitForExistence(timeout: 10), "Route tab button not found")

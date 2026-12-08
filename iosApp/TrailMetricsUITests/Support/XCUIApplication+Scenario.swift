@@ -16,14 +16,17 @@ extension XCUIApplication {
     /// removes it in its tear-down (`clearPersistedScenarioAndRoomSessionStore()`).
     ///
     /// The app runs in English and in `locale` (`localeArguments(_:)`), en_IE unless a test asks for another one.
+    /// The location disclosure counts as accepted (`disclosureAcceptedArguments`) unless `disclosureAccepted` is false.
     @MainActor
     static func launched(
         scenario: String,
         persistsForLaterLaunches: Bool = false,
-        locale: String = defaultLocale
+        locale: String = defaultLocale,
+        disclosureAccepted: Bool = true
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += localeArguments(locale)
+        app.launchArguments += disclosureAccepted ? disclosureAcceptedArguments : disclosureNotAcceptedArguments
         app.launchArguments += ["-uiTestScenario", scenario]
         if persistsForLaterLaunches {
             app.launchArguments += ["-uiTestScenarioPersists", "YES"]
@@ -40,9 +43,18 @@ extension XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += localeArguments()
         app.launchArguments += noScenarioArguments
+        app.launchArguments += disclosureAcceptedArguments
         app.launch()
         return app
     }
+
+    /// The location disclosure of the Route screen counts as accepted for this launch, without being stored: the
+    /// argument domain answers `UserDefaultsLocationDisclosureConsent`'s key. Every launch passes it except the
+    /// disclosure's own tests, so no other test meets the sheet.
+    static let disclosureAcceptedArguments = ["-locationDisclosureAccepted", "YES"]
+
+    /// The disclosure counts as not accepted for this launch, whatever an earlier test stored.
+    static let disclosureNotAcceptedArguments = ["-locationDisclosureAccepted", "NO"]
 
     /// The launch arguments of `launchedWithoutScenario()`, for a test that launches the app itself.
     static let noScenarioArguments = ["-uiTestNoScenario", "YES"]

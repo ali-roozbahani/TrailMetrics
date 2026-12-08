@@ -44,6 +44,7 @@ final class LaunchPerformanceTests: XCTestCase {
         measure(metrics: [XCTApplicationLaunchMetric()] + signpostMetrics, options: options) {
             let app = XCUIApplication()
             app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.noScenarioArguments
+            app.launchArguments += XCUIApplication.disclosureAcceptedArguments
             app.launch()
         }
     }

@@ -44,7 +44,7 @@ public struct RouteView: View {
             .ignoresSafeArea()
             .accessibilityIdentifier("route.map")
 
-            if viewModel.startPoint == nil {
+            if viewModel.startPoint == nil, !viewModel.isRoutePlanningOff, !viewModel.isDisclosurePresented {
                 ProgressView()
             }
 
@@ -58,6 +58,12 @@ public struct RouteView: View {
                 bottomPanel
             }
             .padding()
+            .sheet(isPresented: Binding(get: { viewModel.isDisclosurePresented }, set: { _ in })) {
+                LocationDisclosureSheet(
+                    onContinue: viewModel.onDisclosureAccepted,
+                    onNotNow: viewModel.onDisclosureDeclined
+                )
+            }
         }
         .sheet(isPresented: $showProfileSheet) {
             UserProfileSheet(
@@ -176,7 +182,9 @@ public struct RouteView: View {
                 )
             }
 
-            if viewModel.generatedRoute == nil {
+            if viewModel.isRoutePlanningOff {
+                routePlanningOffMessage
+            } else if viewModel.generatedRoute == nil {
                 Button {
                     viewModel.onGenerateRouteClicked()
                 } label: {
@@ -192,5 +200,23 @@ public struct RouteView: View {
                 .accessibilityIdentifier("route.generateButton")
             }
         }
+    }
+
+    /// After "Not now": why nothing is planned, and the way to the disclosure again.
+    private var routePlanningOffMessage: some View {
+        VStack(spacing: 8) {
+            Text("route_planning_off_message", bundle: .module)
+                .font(.callout)
+                .multilineTextAlignment(.center)
+            Button {
+                viewModel.onTurnOnRoutePlanningClicked()
+            } label: {
+                Text("route_planning_turn_on", bundle: .module)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.trailGreen)
+        }
+        .padding()
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 }
