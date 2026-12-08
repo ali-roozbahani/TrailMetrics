@@ -11,6 +11,7 @@ import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -144,6 +145,7 @@ class UiTestFakesTest {
         assertEquals(0, launch.controls.deleteCount)
     }
 
+    @OptIn(BetaInteropApi::class) // NSData's base64 initializer, to compare the written file
     @Test
     fun `HistoryWithSnapshot seeds an old container's stored path that resolves to the written snapshot file`() =
         runTest {

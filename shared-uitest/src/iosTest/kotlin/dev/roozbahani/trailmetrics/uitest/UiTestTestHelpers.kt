@@ -11,8 +11,11 @@ import kotlinx.coroutines.test.TestScope
 import org.koin.mp.KoinPlatform
 
 /** The history a scenario starts with. */
-internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> =
-    if (scenario.seedsHistory) listOf(UiTestFixtures.seededActivity) else emptyList()
+internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> = when {
+    scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
+    scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)
+    else -> emptyList()
+}
 
 /** The scenarios whose session store is the in-memory fake (the others' is the production Room store). */
 internal fun inMemorySessionStoreScenarios(): List<UiTestScenario> =

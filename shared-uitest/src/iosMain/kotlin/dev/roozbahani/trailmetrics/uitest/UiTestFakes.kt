@@ -17,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -215,7 +216,8 @@ internal class UiTestDeleteFailedException : Exception("UI test scenario FailedD
  * in the current Application Support directory, replacing an earlier launch's file. A failure stops the launch: a
  * scenario that cannot seed its file would make the UI test's red mean nothing.
  */
-@OptIn(ExperimentalForeignApi::class) // createDirectoryAtPath takes the error out-parameter
+// createDirectoryAtPath takes the error out-parameter; NSData's base64 initializer is a beta interop API
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal fun writeSeededSnapshotFile() {
     val directory = (NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask)
         .firstOrNull() as? NSURL)?.path
