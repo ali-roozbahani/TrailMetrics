@@ -71,3 +71,4 @@ tooling	no println check self-test	scripts/check-no-println.sh
 tooling	swiftlint pin self-test	scripts/swiftlint-pin.sh
 tooling	scripts index self-test	scripts/checks/scripts-index.sh
 tooling	swiftlint disable reason self-test	scripts/check-swiftlint-disable-reason.sh
+tooling	ios version settings self-test	scripts/check-ios-version-settings.sh
