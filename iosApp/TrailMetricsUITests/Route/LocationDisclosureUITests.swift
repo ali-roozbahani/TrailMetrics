@@ -17,7 +17,7 @@ final class LocationDisclosureUITests: XCTestCase {
 
     @MainActor
     func test_notNow_leavesPlanningOff_andContinue_turnsItOn() throws {
-        let app = XCUIApplication.launched(scenario: "GenerateTwice", disclosureAccepted: false)
+        let app = launchedRouteScenario("GenerateTwice", disclosureAccepted: false)
 
         XCTAssertTrue(app.staticTexts["Location use"].waitForExistence(timeout: 10), "No disclosure on launch")
         let googleSentence = NSPredicate(format: "label CONTAINS %@", "sent to Google's directions service")
@@ -46,7 +46,7 @@ final class LocationDisclosureUITests: XCTestCase {
     }
 
     /// The real app (no fakes): the system's location alert comes after "Continue", never before the disclosure. The
-    /// location answer is reset before and after, so no other test sees it.
+    /// test answers the alert, and the location answer is reset before and after, so no other test sees either.
     @MainActor
     func test_realApp_asksTheSystemForLocation_onlyAfterContinue() {
         let app = XCUIApplication()
@@ -64,5 +64,7 @@ final class LocationDisclosureUITests: XCTestCase {
         continueButton.tap()
 
         XCTAssertTrue(systemAlert.waitForExistence(timeout: 10), "No location alert after Continue")
+        // Answered here, so the alert is not left up for the next test.
+        Springboard().answerLocationAlertWithDontAllow()
     }
 }
