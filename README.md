@@ -140,7 +140,7 @@ The goal is that anyone reading this repository — human or automated — can t
    ```
    > Note: `ANDROID_CERT_SHA1` must be provided **without colons** — the Directions API otherwise returns `REQUEST_DENIED`.
    >
-   > `DIRECTIONS_API_KEY` is shared by both platforms — the Directions API call lives in the KMP `data` module, so this single key is baked into the `shared` XCFramework when it's built and used by iOS too. It only needs to be set here, not in iOS's own config.
+   > `DIRECTIONS_API_KEY` is the key both platforms use when they have no key of their own — the Directions API call lives in the KMP `data` module, so the key is compiled into the Android app and baked into the `shared` XCFramework when it's built. It only needs to be set here, not in iOS's own config. For a distributed build each platform gets its own restricted key: add `DIRECTIONS_API_KEY_ANDROID` and `DIRECTIONS_API_KEY_IOS` to the same file; a platform whose key is missing uses `DIRECTIONS_API_KEY`. Which restrictions Google supports for these keys: `docs/release/ios-app-store.md`.
 3. Optional, crash reporting: put the Firebase project's `google-services.json` in `androidApp/app/` (git-ignored). Without it the build only warns and Crashlytics stays off. With it only the release build reports; a debug build reports only with `-Ptrailmetrics.crashReportingInDebug=true` (for a manual check, never committed).
 4. Open the project in Android Studio and let Gradle sync.
 5. Run the `androidApp:app` configuration on a device or emulator with Google Play services (min SDK 26).
@@ -157,7 +157,7 @@ The goal is that anyone reading this repository — human or automated — can t
    INFOPLIST_KEY_GMSApiKey = $(GMS_API_KEY)
    ```
 3. Optional, crash reporting: put the Firebase project's `GoogleService-Info.plist` in `iosApp/TrailMetrics/` (git-ignored). Without it Firebase is not configured and nothing is reported; with it a Release build reports and uploads its dSYM, and a Debug build reports only with the launch argument `-crashReportingInDebug` (for a manual check, never committed). Every Kotlin fatal crash shares the top frame `weakRefReadBarrier (.cold.1)` (the Kotlin terminate path), so Crashlytics groups them into one crash issue: triage from the non-fatal event the Kotlin hook records with `record(exceptionModel:)`, which is grouped by Kotlin exception type and frames (no custom key is set, because it is unverified that a custom key reaches disk before the abort).
-4. Build the shared Kotlin framework once before first open (this is also where `DIRECTIONS_API_KEY` from Android's `local.properties` gets picked up, since the shared module is compiled once for both platforms):
+4. Build the shared Kotlin framework once before first open (this is also where `DIRECTIONS_API_KEY_IOS`, or `DIRECTIONS_API_KEY` when it is missing, from `local.properties` gets picked up):
    ```bash
    ./gradlew :shared:assembleTrailMetricsSharedDebugXCFramework
    ```
