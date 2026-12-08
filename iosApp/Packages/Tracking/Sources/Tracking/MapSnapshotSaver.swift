@@ -50,15 +50,22 @@ func scaledForStorage(_ image: UIImage) -> UIImage {
     }
 }
 
-/// Scales `image` for storage (`scaledForStorage`), PNG-encodes it and writes it into `directory`. Returns the file
-/// path, or nil when the encoding or the write fails.
+/// Scales `image` for storage (`scaledForStorage`), PNG-encodes it, writes it into `directory` and excludes the file
+/// from backup (`excludeFromBackup`, a parameter so a test can make it fail). Returns the file path, or nil when the
+/// encoding or the write fails, or when the file cannot be excluded from backup: that file is removed, because the
+/// owner's decision of 2026-12-08 keeps the map of a recorded route out of backups. A nil path saves the activity
+/// without a snapshot, as a failed write always has.
 ///
 /// Isolation, as this module is compiled: the `Tracking` package sets no default actor isolation and no
 /// upcoming feature (its compiler call has `-swift-version 5` and no `-default-isolation`), so this
 /// synchronous function is nonisolated and runs on its caller's thread; called from the main actor, its
 /// file write blocks the main actor. The caller hops off the main actor first (`TrackingMapView` calls it
 /// from `Task.detached`).
-func writeMapSnapshot(_ image: UIImage, to directory: URL) -> String? {
+func writeMapSnapshot(
+    _ image: UIImage,
+    to directory: URL,
+    excludeFromBackup: (URL) throws -> Void = excludeFromBackup
+) -> String? {
     guard let data = scaledForStorage(image).pngData() else { return nil }
 
     let fileName = "activity_\(Int(Date().timeIntervalSince1970 * 1000)).png"
@@ -70,10 +77,27 @@ func writeMapSnapshot(_ image: UIImage, to directory: URL) -> String? {
             withIntermediateDirectories: true
         )
         try data.write(to: fileURL)
-        return fileURL.path
     } catch {
         return nil
     }
+    do {
+        try excludeFromBackup(fileURL)
+    } catch {
+        snapshotLogger.error("Map snapshot not kept: excluding it from backup failed: \(logName(of: error))")
+        discardSnapshotFile(atPath: fileURL.path)
+        return nil
+    }
+    return fileURL.path
+}
+
+/// Excludes a written snapshot from backup (owner decision of 2026-12-08, as Android's #535): the map of a recorded
+/// route stays on this device. Set on each file as it is written, the one time it is saved (Apple: some file operations
+/// reset the flag, so it is set each time a file is saved).
+func excludeFromBackup(_ fileURL: URL) throws {
+    var url = fileURL
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try url.setResourceValues(values)
 }
 
 /// Removes a snapshot file whose result nobody will receive. Best effort: a file that cannot be

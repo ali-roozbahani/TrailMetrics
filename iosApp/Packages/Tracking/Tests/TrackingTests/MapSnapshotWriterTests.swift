@@ -36,6 +36,33 @@ final class MapSnapshotWriterTests: XCTestCase {
         XCTAssertNotNil(UIImage(contentsOfFile: writtenPath))
     }
 
+    func test_write_excludesTheFileFromBackup() throws {
+        let path = try XCTUnwrap(writeMapSnapshot(image(), to: directory))
+
+        let values = try URL(fileURLWithPath: path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true)
+    }
+
+    /// A snapshot that cannot be excluded from backup is not kept: no path, and no file left in the directory.
+    func test_write_exclusionFails_returnsNil_andRemovesTheFile() throws {
+        struct ExclusionFailed: Error {}
+
+        let path = writeMapSnapshot(image(), to: directory, excludeFromBackup: { _ in throw ExclusionFailed() })
+
+        XCTAssertNil(path)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(files, [], "The snapshot that could not be excluded from backup was left behind")
+    }
+
+    func test_aNewFile_isIncludedInBackup_untilExcluded() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fileURL = directory.appendingPathComponent("plain.png")
+        try Data([0]).write(to: fileURL)
+
+        let values = try URL(fileURLWithPath: fileURL.path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, false)
+    }
+
     /// An image `pixelWidth` x `pixelHeight` pixels, drawn at `scale`.
     private func image(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> UIImage {
         let format = UIGraphicsImageRendererFormat()

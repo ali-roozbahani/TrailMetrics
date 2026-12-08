@@ -17,7 +17,9 @@ does not publish that target yet).
   its journal and its directory have the Data Protection class
   `completeUntilFirstUserAuthentication`, set each time Room opens it
   (`DatabaseFileProtection.kt`): tracking saves the session with the device
-  locked.
+  locked. The same open excludes the database file and its `-wal`, `-shm` and
+  `-journal` files from backup (`DatabaseBackupExclusion.kt`), as Android's
+  `allowBackup="false"` keeps the data on the device.
 - **Networking** (`directions/`, `common/PlatformHttpClient`): Ktor client,
   with OkHttp (Android) / Darwin (iOS) engines via expect/actual.
 - **Koin modules** (`di/`): one `val xModule = module { ... }` per concern
