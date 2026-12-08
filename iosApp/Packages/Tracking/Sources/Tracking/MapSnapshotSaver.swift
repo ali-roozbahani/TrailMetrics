@@ -59,7 +59,7 @@ func scaledForStorage(_ image: UIImage) -> UIImage {
 /// Isolation, as this module is compiled: the `Tracking` package sets no default actor isolation and no
 /// upcoming feature (its compiler call has `-swift-version 5` and no `-default-isolation`), so this
 /// synchronous function is nonisolated and runs on its caller's thread; called from the main actor, its
-/// file write blocks the main actor. The caller hops off the main actor first (`TrackingMapView` calls it
+/// file write blocks the main actor. The caller hops off the main actor first (`MapSnapshotRequestHandler` calls it
 /// from `Task.detached`).
 func writeMapSnapshot(
     _ image: UIImage,
@@ -102,7 +102,7 @@ func excludeFromBackup(_ fileURL: URL) throws {
 
 /// Removes a snapshot file whose result nobody will receive. Best effort: a file that cannot be
 /// removed is an orphaned image the user cannot act on, so the failure is logged. This is file
-/// access: the caller must not run it on the main actor (`TrackingMapView` calls it from
+/// access: the caller must not run it on the main actor (`MapSnapshotRequestHandler` calls it from
 /// `Task.detached`).
 func discardSnapshotFile(atPath path: String?) {
     guard let path else { return }

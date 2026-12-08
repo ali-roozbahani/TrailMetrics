@@ -14,7 +14,7 @@ Moved word for word from `SKILL.md`: the sections "Wrapping a UIKit view (the ma
   dealloc crash that a binding to it caused (`RouteMapView` still has one: `@Binding var mapView`).
 - Work that the map needs from the screen (a snapshot) is requested with a value (`snapshotRequestID`)
   and answered by a closure, not by handing the `GMSMapView` out.
-- `dismantleUIView` is where the wrapper's own tasks end (`TrackingMapView` cancels `snapshotTask`).
+- `dismantleUIView` is where the wrapper's own tasks end (`TrackingMapView` cancels its snapshot request, `MapSnapshotRequestHandler.cancel()`).
 
 ## Swift concurrency settings per target
 
