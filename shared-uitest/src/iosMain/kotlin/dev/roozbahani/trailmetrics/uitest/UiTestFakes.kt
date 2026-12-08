@@ -212,9 +212,9 @@ internal class UiTestUserProfileRepository : UserProfileRepository {
 internal class UiTestDeleteFailedException : Exception("UI test scenario FailedDelete: delete failed")
 
 /**
- * Writes the seeded snapshot ([UiTestFixtures.SEEDED_SNAPSHOT_PNG_BASE64]) as [UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME]
- * in the current Application Support directory, replacing an earlier launch's file. A failure stops the launch: a
- * scenario that cannot seed its file would make the UI test's red mean nothing.
+ * Writes the seeded snapshot ([UiTestFixtures.SEEDED_SNAPSHOT_PNG_BASE64]) as
+ * [UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME] in the current Application Support directory, replacing an earlier launch's
+ * file. A failure stops the launch: a scenario that cannot seed its file would make the UI test's red mean nothing.
  */
 // createDirectoryAtPath takes the error out-parameter; NSData's base64 initializer is a beta interop API
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
