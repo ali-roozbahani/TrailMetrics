@@ -11,9 +11,11 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.test.runTest
+import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionType
+import platform.Foundation.NSLocalizedDescriptionKey
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import kotlin.test.AfterTest
@@ -106,7 +108,28 @@ class DatabaseFileProtectionIosTest {
             database.close()
         }
 
-        assertEquals(listOf("Setting the database file protection failed: $directory: refused"), logged)
+        assertEquals(listOf("Setting the database file protection failed: directory: refused"), logged)
+    }
+
+    @Test
+    fun `a failing database file is logged by its file name and not its path`() {
+        val failingSetter = FileProtectionSetter { file, _ -> if (file == "$path-wal") "refused" else null }
+
+        val failures = applyDatabaseFileProtection(path, failingSetter) { true }
+
+        assertEquals(listOf("$DATABASE_FILE_NAME-wal: refused"), failures)
+    }
+
+    @Test
+    fun `a file manager failure is named by its error domain and code and not its message`() {
+        val error = NSError.errorWithDomain(
+            domain = "NSCocoaErrorDomain",
+            code = 513,
+            userInfo = mapOf<Any?, Any?>(NSLocalizedDescriptionKey to "You don't have permission to save $path.")
+        )
+
+        assertEquals("NSCocoaErrorDomain 513", protectionFailureReason(error))
+        assertEquals("no error given", protectionFailureReason(null))
     }
 
     @Test
