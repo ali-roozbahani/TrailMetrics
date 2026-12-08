@@ -43,6 +43,17 @@ final class MapSnapshotWriterTests: XCTestCase {
         XCTAssertEqual(values.isExcludedFromBackup, true)
     }
 
+    /// A snapshot that cannot be excluded from backup is not kept: no path, and no file left in the directory.
+    func test_write_exclusionFails_returnsNil_andRemovesTheFile() throws {
+        struct ExclusionFailed: Error {}
+
+        let path = writeMapSnapshot(image(), to: directory, excludeFromBackup: { _ in throw ExclusionFailed() })
+
+        XCTAssertNil(path)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(files, [], "The snapshot that could not be excluded from backup was left behind")
+    }
+
     func test_aNewFile_isIncludedInBackup_untilExcluded() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fileURL = directory.appendingPathComponent("plain.png")
