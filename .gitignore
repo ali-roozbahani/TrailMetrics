@@ -18,3 +18,7 @@ androidApp/app/google-services.json
 # committed (docs/release/android-play-console.md, section 5).
 /androidApp/app/release/
 iosApp/TrailMetrics/GoogleService-Info.plist
+# Signing keystores (the upload key among them) are made outside the repository (docs/release/android-play-console.md,
+# section 5); this keeps a keystore made in a folder of the clone by mistake from ever being committed.
+*.jks
+*.keystore
