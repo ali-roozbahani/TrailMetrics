@@ -19,6 +19,7 @@ at the step. The build side is in `ios-release-build.md` in this folder; the And
 | Planning a route sends its start point and the waypoints the user placed, over HTTPS, to Google's Directions API, with the iOS key | `DirectionsRepositoryImpl` (`data`), BuildKonfig `DIRECTIONS_API_KEY_IOS` |
 | The map comes from the Google Maps SDK for iOS (its own privacy manifest) | `ios-maps-sdk` in the feature packages |
 | Recorded sessions, the history, the route draft (Room database in Documents) and the map snapshots (Application Support) stay on the device and are excluded from backup; Documents is not shared (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` unset) | `DatabaseBackupExclusion.kt`, `MapSnapshotSaver.swift` (#553), `AppInfoPlistUITests` |
+| User defaults of a Release build: two keys, both **in backups** (only the database and the map snapshots are excluded, #553): `user_profile`, the user profile as JSON, which holds the body weight (`weightKg`) the calories need; `locationDisclosureAccepted`, a Boolean, the answer to the disclosure. Neither holds location or route data | `UserProfileRepositoryImpl` through `KeyValueStorage` (`data`, iOS `NSUserDefaults`), `UserDefaultsLocationDisclosureConsent` (Route package) |
 | Crash reports: Firebase Crashlytics, Release only, with the owner's `GoogleService-Info.plist`; no Analytics; no location or route data in a report (rule E5) | `CrashReporting.swift`, `tm-robustness` E5 |
 | Privacy manifests: the app declares Precise Location, Crash Data and Other Diagnostic Data (App Functionality, not linked, not tracking) and the reasons CA92.1 (user defaults) and C617.1 (file timestamps); the widget declares nothing | `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`, `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` |
 | `ITSAppUsesNonExemptEncryption` = NO: HTTPS through the system only | `Info.plist` (#551) |
@@ -26,6 +27,15 @@ at the step. The build side is in `ios-release-build.md` in this folder; the And
 | No account, no sign-in, no ads, no in-app purchases, no tracking (no IDFA, no App Tracking Transparency prompt) | (none in the code) |
 | No privacy policy link inside the app yet | queue entry `ios-privacy-policy-link-in-app-ios`, waiting for the policy's URL |
 | Version `MARKETING_VERSION` (three integers), build `CURRENT_PROJECT_VERSION` (+1 per upload) | `ios-release-build.md` |
+
+## What a backup holds
+
+Only the database and the map snapshots are excluded from backup (#553). A backup of the device holds the app's two
+user-defaults keys, `user_profile` (the body weight in kilograms, as JSON) and `locationDisclosureAccepted` (whether
+the disclosure was accepted), and whatever the third-party SDKs (Google Maps, Firebase) keep in the app's container,
+which is not listed or checked here. The UI-test build's own keys (`uiTestScenario`, `uiTestScenarioPersists`,
+`uiTestNoScenario`, `uiTestPersistedScenario`) exist only in the Debug-UITest build (`#if UITEST_SEAM`), not in a
+Release build. The privacy policy (section 2) says that the weight can be in a device backup.
 
 ## 1. App Privacy (App Store Connect > App Privacy)
 
@@ -51,6 +61,8 @@ code:
 
 - On the device only: the recorded sessions (GPS path, distance, times, calories), the history, the planned route and
   the map snapshots; excluded from backup; deleted with the app (no account, so no server copy).
+- In the user's device backup: the body weight the user enters for the calories, and whether they accepted the
+  location disclosure ("What a backup holds").
 - Sent to Google (Directions API): a planned route's start point and the points the user adds, when they plan a route,
   after the in-app disclosure; Google's own terms apply to it.
 - The map: the Google Maps SDK loads the map tiles for the area shown.
