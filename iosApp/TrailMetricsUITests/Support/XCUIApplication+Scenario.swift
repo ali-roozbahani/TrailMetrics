@@ -17,14 +17,20 @@ extension XCUIApplication {
     ///
     /// The app runs in English and in `locale` (`localeArguments(_:)`), en_IE unless a test asks for another one.
     /// The location disclosure counts as accepted (`disclosureAcceptedArguments`) unless `disclosureAccepted` is false.
+    /// With `resetsLocationAuthorization`, the system's location answer for the app is reset before the launch
+    /// (`launchedRouteScenario(_:)`).
     @MainActor
     static func launched(
         scenario: String,
         persistsForLaterLaunches: Bool = false,
         locale: String = defaultLocale,
-        disclosureAccepted: Bool = true
+        disclosureAccepted: Bool = true,
+        resetsLocationAuthorization: Bool = false
     ) -> XCUIApplication {
         let app = XCUIApplication()
+        if resetsLocationAuthorization {
+            app.resetAuthorizationStatus(for: .location)
+        }
         app.launchArguments += localeArguments(locale)
         app.launchArguments += disclosureAccepted ? disclosureAcceptedArguments : disclosureNotAcceptedArguments
         app.launchArguments += ["-uiTestScenario", scenario]

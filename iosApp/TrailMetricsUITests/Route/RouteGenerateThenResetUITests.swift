@@ -18,7 +18,7 @@ final class RouteGenerateThenResetUITests: XCTestCase {
 
     @MainActor
     func test_resetWhileGenerating_leavesACleanScreen() throws {
-        let app = XCUIApplication.launched(scenario: "GenerateThenReset")
+        let app = launchedRouteScenario("GenerateThenReset")
         try app.addRouteWaypoints(count: 3)
 
         let generateButton = app.buttons["route.generateButton"]

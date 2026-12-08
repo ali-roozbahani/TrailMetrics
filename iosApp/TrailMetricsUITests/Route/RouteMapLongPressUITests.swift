@@ -17,7 +17,7 @@ final class RouteMapLongPressUITests: XCTestCase {
 
     @MainActor
     func test_longPress_addsAWaypoint() throws {
-        let app = XCUIApplication.launched(scenario: "GenerateTwice")
+        let app = launchedRouteScenario("GenerateTwice")
         try app.pressRouteMapWaypoints(count: 1)
 
         let counters = try UITestProbe(app: app).refreshedCounters()

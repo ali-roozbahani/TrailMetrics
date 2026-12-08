@@ -23,7 +23,7 @@ final class RoutePlanRelaunchUITests: XCTestCase {
         addTeardownBlock {
             await MainActor.run { XCUIApplication.clearPersistedScenarioAndRoomSessionStore() }
         }
-        let scenarioApp = XCUIApplication.launched(scenario: "PlannedRouteInRoomStore", persistsForLaterLaunches: true)
+        let scenarioApp = launchedRouteScenario("PlannedRouteInRoomStore", persistsForLaterLaunches: true)
         try scenarioApp.addRouteWaypoints(count: 3)
         scenarioApp.buttons["route.generateButton"].tap()
         let startTracking = scenarioApp.buttons["Start Tracking"]

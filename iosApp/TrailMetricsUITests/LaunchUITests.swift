@@ -11,7 +11,8 @@ import XCTest
 // key the Route tab shows a message instead of the map (RouteMapConfiguration.isMapAvailable),
 // and the tab bar is there either way. The test asks for no location, network or map content;
 // the tab bar is checked by existence only, so a system location alert on top of it does not make
-// the test fail.
+// the test fail. The real app asks for location, so each test resets the location answer before and after
+// (`resetsLocationAnswer(of:)`): neither the answer nor the alert reaches a later test.
 final class LaunchUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -20,6 +21,7 @@ final class LaunchUITests: XCTestCase {
 
     @MainActor
     func test_launch_showsRouteAndHistoryTabs() {
+        resetsLocationAnswer(of: XCUIApplication())
         let app = XCUIApplication.launchedWithoutScenario()
 
         let routeTab = app.tabBars.buttons["Route"]
@@ -35,6 +37,7 @@ final class LaunchUITests: XCTestCase {
     @MainActor
     func test_launchWithoutScenario_runsTheRealApp_evenWithAScenarioChoiceLeftBehind() {
         let app = XCUIApplication()
+        resetsLocationAnswer(of: app)
         app.launchArguments += XCUIApplication.localeArguments()
         app.launchArguments += ["-uiTestPersistedScenario", "FailedDelete"] + XCUIApplication.noScenarioArguments
         app.launchArguments += XCUIApplication.disclosureAcceptedArguments
@@ -45,5 +48,12 @@ final class LaunchUITests: XCTestCase {
             app.staticTexts["uitest.probe"].exists,
             "The launch ran the scenario left behind, not the real app"
         )
+    }
+
+    /// Resets the system's location answer for the app now and again in the tear-down.
+    @MainActor
+    private func resetsLocationAnswer(of app: XCUIApplication) {
+        app.resetAuthorizationStatus(for: .location)
+        addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
     }
 }
