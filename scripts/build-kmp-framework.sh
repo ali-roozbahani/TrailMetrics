@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds the debug TrailMetricsShared.xcframework that iosApp/Packages/SharedKit links, but only
+# Builds the TrailMetricsShared.xcframework that iosApp/Packages/SharedKit links, but only
 # when one of its inputs changed since the last successful build, or the other variant is in
 # place. The single entry point for building that framework, in Xcode, locally and in CI: the
 # TrailMetrics scheme's Build pre-action, the app target's "Build KMP Shared Framework" phase and
 # scripts/pre-push-check.sh call this script, and so do the CI job ios-build (production variant, then
 # --variant uitest for the package tests and the variant's API check) and the gate's iOS UI tests step.
 #
-# Usage: scripts/build-kmp-framework.sh [--build-phase] [--variant production|uitest]
+# Usage: scripts/build-kmp-framework.sh [--build-phase] [--variant production|uitest|release]
 #        scripts/build-kmp-framework.sh --self-test
 #   --build-phase  Called from inside the Xcode build. By then Xcode has already copied the
 #                  XCFramework and compiled the Swift packages against it, so a rebuild here is
@@ -15,14 +15,14 @@
 #                  already built it (a failing pre-action fails the build) and this mode only
 #                  checks the hash. It fires when the pre-action didn't run at all.
 #   --variant      Which framework to put at the debug path. Without it: uitest when Xcode's
-#                  CONFIGURATION is Debug-UITest (pre-action and --build-phase alike), production
-#                  otherwise. Callers outside Xcode pass --variant uitest when they need the
+#                  CONFIGURATION is Debug-UITest, release when it is Release (an Archive builds
+#                  Release), production otherwise (pre-action and --build-phase alike). Callers outside Xcode pass --variant uitest when they need the
 #                  variant (CI's ios-build job, the gate's iOS UI tests step); every other
 #                  step builds production.
 #   --self-test    Runs this script (or $BUILD_KMP_FRAMEWORK_SCRIPT, to show a broken copy failing) in a scratch tree
 #                  with a fake gradlew and a fake scripts/check-variant-api.sh, under every shell found among /bin/sh,
 #                  /bin/bash and the first bash on PATH: a first build runs Gradle, an unchanged run skips it, a changed
-#                  input, the other variant or CONFIGURATION=Debug-UITest rebuilds, --build-phase after a rebuild exits 1
+#                  input, the other variant, CONFIGURATION=Debug-UITest or CONFIGURATION=Release rebuilds, --build-phase after a rebuild exits 1
 #                  with its message (0 when up to date), an unknown option or variant exits 2 without Gradle. Exit 0 when
 #                  every case passed, 1 otherwise.
 #
@@ -32,6 +32,11 @@
 #               same API plus the UI-test seam (package dev.roozbahani.trailmetrics.uitest). It
 #               is copied over the production framework's debug path, so SharedKit/Package.swift
 #               stays as it is, and only after its API passed scripts/check-variant-api.sh.
+#   release     :shared's framework in Kotlin's release configuration
+#               (:shared:assembleTrailMetricsSharedReleaseXCFramework), what a Release build and an
+#               Archive link: optimized, and its link uses no prebuilt Kotlin/Native caches. Copied over
+#               the debug path as uitest is. The gate and CI build Debug only, so they never build it;
+#               switching between Debug and Release in Xcode rebuilds each time (the stamp's variant).
 # The stamp records the variant next to the input hash, so switching from one variant to the
 # other always rebuilds and copies, and a normal build never links a variant left behind.
 set -eu
@@ -65,12 +70,13 @@ st_tree() {
 echo "$*" >> .gradle-calls
 for task in "$@"; do
   case "$task" in
-    :shared:*) module=shared ;;
-    :shared-uitest:*) module=shared-uitest ;;
+    :shared:*Release*) module=shared; kind=release ;;
+    :shared:*) module=shared; kind=debug ;;
+    :shared-uitest:*) module=shared-uitest; kind=debug ;;
     *) continue ;;
   esac
-  mkdir -p "$module/build/XCFrameworks/debug/TrailMetricsShared.xcframework"
-  : > "$module/build/XCFrameworks/debug/TrailMetricsShared.xcframework/built-by-$module"
+  mkdir -p "$module/build/XCFrameworks/$kind/TrailMetricsShared.xcframework"
+  : > "$module/build/XCFrameworks/$kind/TrailMetricsShared.xcframework/built-by-$module-$kind"
 done
 FAKE
   printf '#!/bin/sh\necho "$*" >> .api-calls\n' > "$tree/scripts/check-variant-api.sh"
@@ -89,7 +95,7 @@ st_run() {
   st_calls="$(cat "$st_dir/.gradle-calls")"
 }
 
-# st_case <name> <want exit> <want: gradle|none|both> <text the output contains, or ''>: checks the last st_run.
+# st_case <name> <want exit> <want: gradle|none|both|release> <text the output contains, or ''>: checks the last st_run.
 st_case() {
   st_problem=""
   [ "$st_exit" = "$2" ] || st_problem="exit $st_exit, expected $2"
@@ -99,6 +105,8 @@ st_case() {
       || st_problem="${st_problem:+$st_problem; }Gradle calls '$st_calls', expected the production task once" ;;
     both) [ "$st_calls" = ":shared:assembleTrailMetricsSharedDebugXCFramework :shared-uitest:assembleTrailMetricsSharedDebugXCFramework" ] \
       || st_problem="${st_problem:+$st_problem; }Gradle calls '$st_calls', expected both frameworks once" ;;
+    release) [ "$st_calls" = ":shared:assembleTrailMetricsSharedReleaseXCFramework" ] \
+      || st_problem="${st_problem:+$st_problem; }Gradle calls '$st_calls', expected the release task once" ;;
   esac
   if [ -n "$4" ]; then
     case "$st_out" in
@@ -116,9 +124,10 @@ st_case() {
   fi
 }
 
-# st_framework_is <tree> <module>: the framework at the debug path is the one <module> built.
+# st_framework_is <tree> <module> [<kind>]: the framework at the debug path is the one <module> built in <kind>
+# (debug unless given).
 st_framework_is() {
-  [ -f "$1/shared/build/XCFrameworks/debug/TrailMetricsShared.xcframework/built-by-$2" ]
+  [ -f "$1/shared/build/XCFrameworks/debug/TrailMetricsShared.xcframework/built-by-$2-${3:-debug}" ]
 }
 
 self_test() {
@@ -175,7 +184,21 @@ self_test() {
     st_run "$sh_path" "$tree" --bogus
     st_case "an unknown option exits 2" 2 none "unknown argument '--bogus'"
     st_run "$sh_path" "$tree" --variant release
-    st_case "an unknown variant exits 2" 2 none "unknown variant 'release'"
+    st_case "the release variant runs the release task" 0 release "rebuilding shared framework (release)"
+    st_framework_is "$tree" shared release && st_exit=0 || st_exit=1
+    st_case "the release framework is copied to the debug path" 0 release ""
+    st_run "$sh_path" "$tree" --variant release
+    st_case "an unchanged release run skips Gradle" 0 none "(release) is up to date"
+    st_run "$sh_path" "$tree"
+    st_case "production after release rebuilds the debug framework" 0 gradle "(production)"
+    st_framework_is "$tree" shared && st_exit=0 || st_exit=1
+    st_case "production's framework is at the debug path after release" 0 gradle ""
+    ST_CONFIGURATION=Release
+    st_run "$sh_path" "$tree"
+    st_case "CONFIGURATION=Release without --variant builds release" 0 release "(release)"
+    ST_CONFIGURATION=""
+    st_run "$sh_path" "$tree" --variant bogus
+    st_case "an unknown variant exits 2" 2 none "unknown variant 'bogus'"
   done
   echo "build-kmp-framework self-test: $((st_total - st_failed))/$st_total cases passed"
   [ "$st_total" -gt 0 ] && [ "$st_failed" -eq 0 ]
@@ -200,7 +223,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || usage "--variant needs a value"
       [ -z "$VARIANT" ] || usage "--variant given twice"
       case "$2" in
-        production|uitest) VARIANT="$2" ;;
+        production|uitest|release) VARIANT="$2" ;;
         *) usage "unknown variant '$2'" ;;
       esac
       shift
@@ -212,11 +235,11 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -z "$VARIANT" ]; then
-  if [ "${CONFIGURATION:-}" = "Debug-UITest" ]; then
-    VARIANT=uitest
-  else
-    VARIANT=production
-  fi
+  case "${CONFIGURATION:-}" in
+    Debug-UITest) VARIANT=uitest ;;
+    Release) VARIANT=release ;;
+    *) VARIANT=production ;;
+  esac
 fi
 
 # The hash covers everything that changes the framework's content: Kotlin sources of the four
@@ -231,6 +254,7 @@ BUILD_FILES="settings.gradle.kts build.gradle.kts gradle.properties gradle/libs.
 OPTIONAL_FILES="local.properties"
 
 VARIANT_XCFRAMEWORK="shared-uitest/build/XCFrameworks/debug/TrailMetricsShared.xcframework"
+RELEASE_XCFRAMEWORK="shared/build/XCFrameworks/release/TrailMetricsShared.xcframework"
 
 INPUT_LIST="$(mktemp)"
 trap 'rm -f "$INPUT_LIST" "$INPUT_LIST.sums"' EXIT
@@ -273,6 +297,9 @@ if [ "$VARIANT" = uitest ]; then
   scripts/check-variant-api.sh "$XCFRAMEWORK" "$VARIANT_XCFRAMEWORK" || exit 1
   rm -rf "$XCFRAMEWORK"
   cp -R "$VARIANT_XCFRAMEWORK" "$XCFRAMEWORK"
+elif [ "$VARIANT" = release ]; then
+  ./gradlew :shared:assembleTrailMetricsSharedReleaseXCFramework
+  cp -R "$RELEASE_XCFRAMEWORK" "$XCFRAMEWORK"
 else
   ./gradlew :shared:assembleTrailMetricsSharedDebugXCFramework
 fi
