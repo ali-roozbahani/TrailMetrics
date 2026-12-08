@@ -16,7 +16,7 @@ final class RouteGenerateTwiceUITests: XCTestCase {
 
     @MainActor
     func test_generateTwice_requestsDirectionsOnce() throws {
-        let app = XCUIApplication.launched(scenario: "GenerateTwice")
+        let app = launchedRouteScenario("GenerateTwice")
         try app.addRouteWaypoints(count: 3)
 
         let generateButton = app.buttons["route.generateButton"]

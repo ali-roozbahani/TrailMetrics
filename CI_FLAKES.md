@@ -459,7 +459,7 @@ run, and the jobs it hit are counted below.
   runner or simulator was probably stuck, not four tests. The same eight tests passed in one local
   run on the same head. The signature differs from `ios-ui-route-map-press-lost` (a map press) and
   `ios-ui-details-launch-timeout` (a launch).
-  Cause class `ui-test-idle-stall` (see the Notes of `ios-ui-details-failed-delete-error-alert-not-shown` and the board record `ui-test-app-idle-stalls`): the 77.7 s stall of the second occurrence was in the simulator's SpringBoard, not our app.
+  Cause class `ui-test-idle-stall` (see the Notes of `ios-ui-details-failed-delete-error-alert-not-shown`): the 77.7 s stall of the second occurrence was in the simulator's SpringBoard, not our app.
 
 ## ios-ui-details-failed-delete-error-alert-not-shown
 
@@ -480,7 +480,17 @@ run, and the jobs it hit are counted below.
   #272. Not shown whether the alert never appeared or the run was slow: the signature differs from
   `ios-ui-details-failed-delete-row-not-found` (the seeded row assertion) and from the launch stalls of
   `ios-ui-details-launch-timeout`, which fail before a test body runs.
-  Cause class `ui-test-idle-stall`, trigger unknown (board: ui-test-app-idle-stalls): three failures on two signatures (this one twice, `ios-ui-restored-session-offer-not-offered` once) took 87.1, 84.0 and 84.1 s on different tests, and each holds one long stall inside XCTest's own "Wait for <app> to idle" step before the test's last 10 s wait: 49 s, 18 s plus 33 s, and exactly 60.0 s. Every wait in the UI tests is 10 s and the CI step sets no per-test allowance (the gate's 90 s is not set in ci.yml), so no wait or timeout of about 80 s explains it; the 60.0 s looks like XCTest's own app-idle wait giving up. What keeps the app busy is not shown. No retry and no longer wait was added.
+  Cause class `ui-test-idle-stall`, trigger unknown: three failures on two signatures (this one twice, `ios-ui-restored-session-offer-not-offered` once) took 87.1, 84.0 and 84.1 s on different tests, and each holds one long stall inside XCTest's own "Wait for <app> to idle" step before the test's last 10 s wait: 49 s, 18 s plus 33 s, and exactly 60.0 s. Every wait in the UI tests is 10 s and the CI step sets no per-test allowance (the gate's 90 s is not set in ci.yml), so no wait or timeout of about 80 s explains it; the 60.0 s looks like XCTest's own app-idle wait giving up. What keeps the app busy is not shown. No retry and no longer wait was added.
+  Measurement (2026-12-08, for the owner's decision on the UI-test variant): the local runs show no stall. In the 54 local
+  gate iOS UI runs kept from 2026-12-05 to 2026-12-08 (21,217 "Wait for ... to idle" steps of XCTest, each timed to the next
+  step; the method and its output are in the PR that added this note), no idle wait took 5 s or more: the longest were
+  2.34 s in `DetailsFailedDeleteUITests`, 2.00 s in `DetailsDeleteTwiceUITests`, 1.50 s in `RestoredSessionOfferUITests` and
+  3.13 s for SpringBoard (`SessionEndedNotificationUITests`). So no timer, animation or spinner was found that keeps these
+  screens from idling locally, and the UI-test variant was not changed. The 18 to 60 s stalls were seen only on CI's macOS
+  runner, in the job `iOS 3`, which was removed; that the runner (its load or its simulator) caused them is a hypothesis, since
+  no CI job runs the UI tests now. The owner closed the board record on that basis (2026-12-08). A local idle stall of 18 s
+  or more is logged in this file as an occurrence of the entry whose test stalled, and reopens the question (the cause shown
+  from the run's UI hierarchy or a sample of the app, then the variant changed as the owner decided). The entry stays open.
   A fourth failure, run 43471164004 (`ios-ui-probe-refresh-timeout`, second occurrence), had a stall of 77.7 s in XCTest's "Wait for com.apple.springboard to idle" at 9.2 s of its first failed test: the simulator's SpringBoard, not our app, was not idle. So the cause class covers the simulator or runner as well as the app.
 
 ## ios-ui-restored-session-offer-not-offered
@@ -499,8 +509,7 @@ run, and the jobs it hit are counted below.
   Cause class `ui-test-idle-stall`, trigger unknown: the stall here was exactly 60.0 s inside XCTest's "Wait for <app> to
   idle" step at the start of the test, before its last 10 s wait. The measurements of all three failures, why no wait or
   timeout of about 80 s explains them, and what is not shown are in the Notes of
-  `ios-ui-details-failed-delete-error-alert-not-shown` (that signature occurred twice, this one once) and the board record
-  `ui-test-app-idle-stalls`.
+  `ios-ui-details-failed-delete-error-alert-not-shown` (that signature occurred twice, this one once).
 
 ## ios-2a-artifact-upload-enotfound
 

@@ -1167,3 +1167,13 @@ nothing new to show. Since #479 (a 60 s heartbeat, and no update whose shown con
 which has no location fixes, sends one update at the Resume and none after it within the test, and none of the 78 full
 iOS UI runs since has failed. For a UI test that taps a Live Activity's button: keep the app from updating the
 Activity in the moments around the tap; a wait after the tap does not help, because the lost tap never runs anything.
+
+## An unanswered location alert outlives its app and the reset (2026-12-08)
+
+The "use your location?" alert seen in the first Route UI test on CI (about 9 to 10 s into the test) came from an
+earlier test, not from the Route screen: `LaunchUITests` launches the real app with the disclosure accepted, the real
+location repository asks at launch, and nothing answered the alert. Terminating the app and
+`resetAuthorizationStatus(for: .location)` did not take it down: the next test, on fakes that never ask, met it
+(`LaunchUITests` then `RouteGenerateTwiceUITests` failed; the Route class alone passed). So every test that runs the
+real app answers the alert (`Springboard.answerLocationAlertWithDontAllow()`), and the Route tests reset the location
+answer before launch and fail with the alert's label if one still comes up (`launchedRouteScenario(_:)`).
