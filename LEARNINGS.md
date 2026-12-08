@@ -1177,3 +1177,13 @@ location repository asks at launch, and nothing answered the alert. Terminating 
 (`LaunchUITests` then `RouteGenerateTwiceUITests` failed; the Route class alone passed). So every test that runs the
 real app answers the alert (`Springboard.answerLocationAlertWithDontAllow()`), and the Route tests reset the location
 answer before launch and fail with the alert's label if one still comes up (`launchedRouteScenario(_:)`).
+
+## A cache that only a passing job saves keeps a fetch failing (2026-12-08)
+
+Robolectric fetches each Android SDK level's framework jar the first time a test needs it, and the Android job cached them
+with `actions/cache`, which saves only after a successful job. When a new SDK level came in (#501), the first run fetched
+three levels and failed on one; nothing was saved, so every following run fetched all three again until a run passed
+(`CI_FLAKES.md`, `robolectric-artifact-download-failed`, count 5). Saving with `actions/cache/save` under `if: always()` is
+not enough: an exact key hit never saves again, so an incomplete set saved under the final key would stay incomplete. The job
+now restores by prefix only, saves under a key that ends with a hash of the jars present, and saves only when that set
+changed in the run, failed runs included.
