@@ -84,7 +84,8 @@ internal object UiTestFixtures {
 
     /** A 24 by 16 pixel PNG of one green, the seeded snapshot's content. */
     const val SEEDED_SNAPSHOT_PNG_BASE64 =
-        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAGklEQVR42mPQqzWiCmIYNWjUoFGDRg2iDAEAZtxLkNhn+AEAAAAASUVORK5CYII="
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAGklEQVR42mPQqzWiCmIYNWjUoFGDRg2iDAEA" +
+            "ZtxLkNhn+AEAAAAASUVORK5CYII="
 
     /** Speed and accuracy of each walked location update (accurate enough to be used). */
     const val WALK_SPEED_METERS_PER_SECOND = 1.5f
