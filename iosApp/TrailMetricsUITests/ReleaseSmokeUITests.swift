@@ -9,8 +9,8 @@ import XCTest
 // 2026-12-08). It runs only through `scripts/ios-ui-tests.sh --release-smoke`, which builds the app in Release: the
 // release Kotlin framework, whole-module optimization, and no UI-test seam (`UITEST_SEAM` is a Debug-UITest
 // condition). The full UI run of main and its release step run it (`scripts/main-ui-run.sh`); the gate and the full
-// suite leave it out. It launches the real app on the empty simulator the script erased, accepts nothing but the
-// location alert, and walks Route, History and back.
+// suite leave it out. It launches the app with a scenario argument that only a seam build acts on, allows the location
+// alert, checks that no seam ran, and walks Route, History (the empty state of the erased simulator) and back.
 final class ReleaseSmokeUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -21,13 +21,15 @@ final class ReleaseSmokeUITests: XCTestCase {
     func test_releaseBuild_launches_andShowsRouteAndHistory() {
         let app = XCUIApplication()
         app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.disclosureAcceptedArguments
+        // A seam build would run this scenario on fakes and show its probe; a Release build has no seam and ignores it.
+        app.launchArguments += ["-uiTestScenario", "GenerateTwice"]
         app.launch()
 
         let routeTab = app.tabBars.buttons["Route"]
         XCTAssertTrue(routeTab.waitForExistence(timeout: 20), "The Release build did not reach the Route screen")
         Springboard().allowLocationIfAsked()
-        // A Release build has no UI-test seam: the probe overlay of a Debug-UITest build is not there.
-        XCTAssertFalse(app.buttons["uitest.probe.refresh"].exists, "The Release build contains the UI-test seam")
+        // A Release build has no UI-test seam: the scenario's probe overlay is not there.
+        XCTAssertFalse(app.buttons["uitest.probe.refresh"].exists, "The Release build ran the UI-test seam")
 
         app.tabBars.buttons["History"].tap()
         XCTAssertTrue(
