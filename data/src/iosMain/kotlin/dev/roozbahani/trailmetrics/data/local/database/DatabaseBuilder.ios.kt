@@ -24,14 +24,16 @@ actual fun getDatabaseBuilder(): RoomDatabase.Builder<TrailMetricsDatabase> {
 }
 
 /**
- * The builder of the database file at [path]. The file protection class is set where Room opens the file
- * ([DatabaseFileProtectionCallback]), not here: this runs where Koin first resolves the database, which can
- * be the main thread.
+ * The builder of the database file at [path]. The file protection class and the exclusion from backup are set
+ * where Room opens the file ([DatabaseFileProtectionCallback], [DatabaseBackupExclusionCallback]), not here: this
+ * runs where Koin first resolves the database, which can be the main thread.
  */
 internal fun databaseBuilderAt(
     path: String,
     logger: Logger,
-    protectionSetter: FileProtectionSetter = fileManagerProtectionSetter
+    protectionSetter: FileProtectionSetter = fileManagerProtectionSetter,
+    backupExclusionSetter: BackupExclusionSetter = fileManagerBackupExclusionSetter
 ): RoomDatabase.Builder<TrailMetricsDatabase> =
     Room.databaseBuilder<TrailMetricsDatabase>(name = path)
         .addCallback(DatabaseFileProtectionCallback(path, logger, protectionSetter))
+        .addCallback(DatabaseBackupExclusionCallback(path, logger, backupExclusionSetter))
