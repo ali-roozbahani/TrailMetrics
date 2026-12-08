@@ -483,8 +483,9 @@ run, and the jobs it hit are counted below.
   `DetailsFailedDeleteUITests`, 2.00 s in `DetailsDeleteTwiceUITests`, 1.50 s in `RestoredSessionOfferUITests` and 3.13 s
   for SpringBoard (`SessionEndedNotificationUITests`). A ticking timer, a repeating animation or a spinner that kept the app from
   idling would stall every run of the same screens; the 18 to 60 s stalls were seen only on CI's macOS runner, in the job
-  `iOS 3`, which was removed, so the runner (its load or its simulator) is the cause class, and no change to the UI-test
-  variant was made because none had a target. The entry stays open and is reopened by a local occurrence.
+  `iOS 3`, which was removed. That the runner (its load or its simulator) caused them is a hypothesis: no CI job runs the UI
+  tests now, so it cannot be shown. No change to the UI-test variant was made, because no element was found for it; the
+  board record `ui-test-app-idle-stalls` waits for the owner. The entry stays open.
   A fourth failure, run 43471164004 (`ios-ui-probe-refresh-timeout`, second occurrence), had a stall of 77.7 s in XCTest's "Wait for com.apple.springboard to idle" at 9.2 s of its first failed test: the simulator's SpringBoard, not our app, was not idle. So the cause class covers the simulator or runner as well as the app.
 
 ## ios-ui-restored-session-offer-not-offered
