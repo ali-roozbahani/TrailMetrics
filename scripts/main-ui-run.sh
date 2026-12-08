@@ -112,17 +112,20 @@ run_suite() { # <label> <limit> <script> <logfile> [<script argument>...]: print
     return 0
 }
 
-add_red_entry() { # <sha> <android> <ios> <logs...>
-    local sha="$1" android="$2" ios="$3" slug task failing
+add_red_entry() { # <sha> <android> <ios suite> <ios release smoke test>
+    local sha="$1" android="$2" ios="$3" smoke="$4" slug task failing logs="" prefix
     slug="main-ui-red-$(short "$sha" | cut -c1-7)"
     task="$LOG_DIR/task-$slug.md"
+    prefix="$LOG_DIR/keep-main-ui-$(short "$sha")"
     failing=""
-    [ "$android" = pass ] || failing="$failing Android"
-    [ "$ios" = pass ] || failing="$failing iOS"
+    # Each failed suite is named with its own log (a red run keeps all three; the text points at the failed ones).
+    [ "$android" = pass ] || { failing="$failing, Android UI tests"; logs="$logs $prefix-android.log"; }
+    [ "$ios" = pass ] || { failing="$failing, iOS UI tests"; logs="$logs $prefix-ios.log"; }
+    [ "$smoke" = pass ] || { failing="$failing, iOS Release smoke test"; logs="$logs $prefix-ios-release-smoke.log"; }
     {
-        echo "The full UI run on main at $sha is red:$failing (Android: $android, iOS: $ios)."
+        echo "The full UI run on main at $sha is red: ${failing#, } (Android UI tests: $android, iOS UI tests: $ios, iOS Release smoke test: $smoke)."
         echo
-        echo "Logs (kept): $LOG_DIR/keep-main-ui-$(short "$sha")-android.log and $LOG_DIR/keep-main-ui-$(short "$sha")-ios.log."
+        echo "Logs of the failed suites (kept):$logs."
         echo "Find the cause with the logs and the commits since the previous full run, then fix it, or, when no change of"
         echo "ours explains it, log the failure in CI_FLAKES.md (tm-pr-workflow, \"Flake log\"). No retry of the run to make"
         echo "it green: the rule is tm-testing's, red is red. A fix is a bugfix/ PR through the gate like any other; its"
@@ -136,7 +139,7 @@ add_red_entry() { # <sha> <android> <ios> <logs...>
 }
 
 do_run() {
-    local sha started android ios ios_smoke result tmpstate android_limit ios_limit
+    local sha started android ios ios_suite ios_smoke result tmpstate android_limit ios_limit
     require_synced_main || die "$SYNC_PROBLEM: no run"
     android_limit="$(ui_test_limit ANDROID_UI_LIMIT)"
     ios_limit="$(ui_test_limit IOS_UI_LIMIT)"
@@ -150,6 +153,7 @@ do_run() {
     ios="$(run_suite "iOS UI tests" "$ios_limit" ios-ui-tests.sh "$LOG_DIR/keep-main-ui-$(short "$sha")-ios.log")"
     ios_smoke="$(run_suite "iOS Release smoke test" "$ios_limit" ios-ui-tests.sh \
         "$LOG_DIR/keep-main-ui-$(short "$sha")-ios-release-smoke.log" --release-smoke)"
+    ios_suite="$ios"
     [ "$ios_smoke" = pass ] || ios=fail
     result=green
     [ "$android" = pass ] && [ "$ios" = pass ] || result=red
@@ -162,7 +166,7 @@ do_run() {
             "$LOG_DIR/keep-main-ui-$(short "$sha")-ios-release-smoke.log"
         return 0
     fi
-    add_red_entry "$sha" "$android" "$ios"
+    add_red_entry "$sha" "$android" "$ios_suite" "$ios_smoke"
     return 1
 }
 
@@ -278,6 +282,15 @@ self_test() {
     export TM_TEST_FAIL=smoke
     t "a red iOS Release smoke test makes the iOS result and the run red" 1 "Android pass, iOS fail: red" "$run" --auto
     t "a red smoke test keeps its log" 0 "" sh -c "ls '$tmp/logs'/keep-main-ui-*-ios-release-smoke.log >/dev/null"
+    sha7="$(git -C "$clone" rev-parse HEAD | cut -c1-7)"
+    local smoke_task="$tmp/logs/task-main-ui-red-$sha7.md"
+    if grep -q "is red: iOS Release smoke test (Android UI tests: pass, iOS UI tests: pass, iOS Release smoke test: fail)" "$smoke_task" \
+        && grep -q -- "-ios-release-smoke.log\.$" "$smoke_task" \
+        && ! grep -q -- "-ios\.log\|-android\.log" "$smoke_task"; then
+        echo "ok   a red smoke test's queue entry names the smoke test and its own log, not the suites' logs"
+    else
+        echo "FAIL the red smoke test's task text: $(cat "$smoke_task" 2>&1)"; fails=$((fails + 1))
+    fi
     unset TM_TEST_FAIL
     t "main at a red run's SHA is not run again" 3 "(" "$run" --due
     t "--release refuses while the last run is red" 1 "no release" "$run" --release
