@@ -43,7 +43,7 @@ set -eu
 
 usage() {
   echo "error: $1" >&2
-  echo "usage: scripts/build-kmp-framework.sh [--build-phase] [--variant production|uitest]" >&2
+  echo "usage: scripts/build-kmp-framework.sh [--build-phase] [--variant production|uitest|release]" >&2
   exit 2
 }
 
