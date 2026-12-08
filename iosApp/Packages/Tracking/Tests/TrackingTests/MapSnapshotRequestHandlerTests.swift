@@ -78,7 +78,7 @@ final class MapSnapshotRequestHandlerTests: XCTestCase {
         XCTAssertEqual(log, ["reset", "deliver a.png"])
     }
 
-    func test_noRequest_doesNothing() async {
+    func test_noRequest_doesNothing() {
         let handler = makeHandler()
 
         handle(nil, on: handler)
@@ -126,7 +126,11 @@ final class MapSnapshotRequestHandlerTests: XCTestCase {
 
         writes.release(path: nil)
         await finish(handler.task)
-        XCTAssertEqual(log, ["reset", "deliver nil"], "A write that stored nothing is delivered as nil, after the reset")
+        XCTAssertEqual(
+            log,
+            ["reset", "deliver nil"],
+            "A write that stored nothing is delivered as nil, after the reset"
+        )
     }
 }
 

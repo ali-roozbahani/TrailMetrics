@@ -5,9 +5,9 @@
 
 import UIKit
 
-/// The Finish snapshot request of the tracking map (`TrackingMapView`), in a type of its own so a package test can drive
-/// it without a `GMSMapView` (owner decision of 2026-12-08): the render is given with each request, the write and the
-/// discard of a file are closures. What it does with a request:
+/// The Finish snapshot request of the tracking map (`TrackingMapView`), in a type of its own so a package test can
+/// drive it without a `GMSMapView` (owner decision of 2026-12-08): the render is given with each request, the write and
+/// the discard of a file are closures. What it does with a request:
 /// - a request id is handled once: SwiftUI calls `updateUIView` many times while the id is set;
 /// - `cancel()` (the map view went away) drops a result still being written, and its file is removed;
 /// - a result whose request is no longer the current one (a newer request came) is dropped, and its file removed;
