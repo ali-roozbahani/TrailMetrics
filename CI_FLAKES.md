@@ -552,7 +552,7 @@ run, and the jobs it hit are counted below.
 - Status: open (reopened 2026-12-06 by run 47652241564, the push run of #501's merge; before that `fixed (unverified)`, reopened
   2026-12-05 by run 47523582476, and `fixed` from #402: 12 consecutive green runs of the job on `main` from 9bde0792, runs
   45990606300 to 46092408220, 2026-11-27 to 11-28)
-- escalated: flake-robolectric-artifact-download-failed
+- Escalated to a `BOARD.md` record at count 3 (again at count 5); the record was removed by the PR of the fix below.
 - Fix: #402 (the Android job caches Robolectric's downloaded jars; no retry), then #501 (the cache key also names the SDK levels the
   tests' `@Config(sdk = [...])` use, with the version's older entries as restore keys, so a newly used level is fetched once and saved)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
