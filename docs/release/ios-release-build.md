@@ -2,7 +2,7 @@
 
 How the release build of the iOS app is numbered (owner-approved plan of 2026-12-08,
 `docs/epics/ios-release-readiness.md` once merged). The App Store Connect steps around it are in
-`ios-app-store.md` in this folder once that checklist exists. The Android counterpart is
+`ios-app-store.md` in this folder. The Android counterpart is
 `android-release-build.md`.
 
 ## Version numbers
@@ -12,11 +12,11 @@ Apple's pages (read 2026-12-08): `CFBundleShortVersionString` has "three period-
 
 - **One source.** Both `Info.plist` files (`iosApp/TrailMetrics/` and `iosApp/TrackingWidget/`) read the build settings:
   `CFBundleShortVersionString` is `$(MARKETING_VERSION)` and `CFBundleVersion` is `$(CURRENT_PROJECT_VERSION)`. The
-  values are set per target and configuration in `iosApp/TrailMetrics.xcodeproj/project.pbxproj` (Xcode, target >
-  General > Identity), and the app and the widget carry the same two values. That an extension's version has to match
+  values are set per target and configuration in `iosApp/TrailMetrics.xcodeproj/project.pbxproj` ("How a bump is
+  made", below), and the app and the widget carry the same two values. That an extension's version has to match
   its app's is not read from Apple (neither key's page says so); keeping them equal is the policy either way.
 - **`CURRENT_PROJECT_VERSION` (the build number) is a plain integer**, the analogue of Android's `versionCode`. Each
-  build uploaded to App Store Connect raises it by 1, in the PR that prepares the upload, for the app and the widget
+  build uploaded to App Store Connect raises it by 1, in the PR that prepares the upload, for every target
   together, and a number is never used twice. It counts on its own, independent of Android's `versionCode`.
 - **`MARKETING_VERSION` (the version people see) has three integers** (`1.0.0`). Today it is `1.0`; the PR that prepares
   the first upload sets `1.0.0`, and the owner decides each later value.
@@ -24,6 +24,18 @@ Apple's pages (read 2026-12-08): `CFBundleShortVersionString` has "three period-
 - `scripts/check-ios-version-settings.sh` (in the gate's repo checks and CI's tooling job) fails when the values of
   `MARKETING_VERSION`, or of `CURRENT_PROJECT_VERSION`, are not all equal across the project's targets and
   configurations, and names two values that differ.
+- **How a bump is made.** The two settings are set per target and configuration, not at the project level: each has
+  nine values in `iosApp/TrailMetrics.xcodeproj/project.pbxproj` (the app, the widget and the UI-test target, each in
+  Debug, Debug-UITest and Release), and `scripts/check-ios-version-settings.sh` compares all nine. So a bump changes
+  every `MARKETING_VERSION`, or every `CURRENT_PROJECT_VERSION`, together, in a PR that edits the project file (for
+  example `sed -i '' 's/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = 2;/' iosApp/TrailMetrics.xcodeproj/project.pbxproj`,
+  then the check). Changing one target in Xcode's General tab changes that target's values only, and the check fails.
+  The values, with their lines:
+
+  ```bash
+  grep -n 'MARKETING_VERSION = ' iosApp/TrailMetrics.xcodeproj/project.pbxproj
+  grep -n 'CURRENT_PROJECT_VERSION = ' iosApp/TrailMetrics.xcodeproj/project.pbxproj
+  ```
 
 ## The Kotlin framework of a Release build
 

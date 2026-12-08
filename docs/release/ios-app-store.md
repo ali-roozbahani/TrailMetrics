@@ -1,0 +1,154 @@
+# iOS: App Store Connect inputs and the owner's steps for the first TestFlight upload
+
+What the owner enters in App Store Connect for `dev.roozbahani.TrailMetrics`, and does with the Apple account, the
+Google Cloud console and a device, prepared from the code (plan: `docs/epics/ios-release-readiness.md`). Apple's and
+Google's pages were read on 2026-12-08 and are named where a step depends on them; their text is not copied here, so
+read the page when a step is unclear. A fact marked **not read from Apple** comes from elsewhere and is to be checked
+at the step. The build side is in `ios-release-build.md` in this folder; the Android counterpart is
+`android-play-console.md`.
+
+## Facts the answers rest on
+
+| Fact | Where it is decided |
+|---|---|
+| Bundle IDs: app `dev.roozbahani.TrailMetrics`, Live Activity widget `dev.roozbahani.TrailMetrics.TrackingWidget`; team `H4R92SZXP8`, automatic signing; iOS 26.5 or later | `iosApp/TrailMetrics.xcodeproj/project.pbxproj` |
+| App Group `group.dev.roozbahani.TrailMetrics` in both entitlements; no shared container is used | `TrailMetrics.entitlements`, `TrackingWidgetExtension.entitlements` |
+| Location: when in use only (no Always request), with the background mode `location` while a session records | `iosApp/TrailMetrics/Info.plist`, `IosLocationRepositoryImpl` (`data`) |
+| Purpose string: "TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, also with the screen off while a session is recording, and to start a planned route where you are." | `Info.plist` (#551) |
+| A disclosure with explicit permission comes before the first location request and the first route request; Not now leaves route planning off | Route package, `LocationDisclosureSheet` (#552) |
+| Planning a route sends its start point and the waypoints the user placed, over HTTPS, to Google's Directions API, with the iOS key | `DirectionsRepositoryImpl` (`data`), BuildKonfig `DIRECTIONS_API_KEY_IOS` |
+| The map comes from the Google Maps SDK for iOS (its own privacy manifest) | `ios-maps-sdk` in the feature packages |
+| Recorded sessions, the history, the route draft (Room database in Documents) and the map snapshots (Application Support) stay on the device and are excluded from backup; Documents is not shared (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` unset) | `DatabaseBackupExclusion.kt`, `MapSnapshotSaver.swift` (#553), `AppInfoPlistUITests` |
+| User defaults of a Release build: two keys, both **in backups** (only the database and the map snapshots are excluded, #553): `user_profile`, the user profile as JSON, which holds the body weight (`weightKg`) the calories need; `locationDisclosureAccepted`, a Boolean, the answer to the disclosure. Neither holds location or route data | `UserProfileRepositoryImpl` through `KeyValueStorage` (`data`, iOS `NSUserDefaults`), `UserDefaultsLocationDisclosureConsent` (Route package) |
+| Crash reports: Firebase Crashlytics, Release only, with the owner's `GoogleService-Info.plist`; no Analytics; no location or route data in a report (rule E5) | `CrashReporting.swift`, `tm-robustness` E5 |
+| Privacy manifests: the app declares Precise Location, Crash Data and Other Diagnostic Data (App Functionality, not linked, not tracking) and the reasons CA92.1 (user defaults) and C617.1 (file timestamps); the widget declares nothing | `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`, `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` |
+| `ITSAppUsesNonExemptEncryption` = NO: HTTPS through the system only | `Info.plist` (#551) |
+| Live Activity while a session records, with Stop; ended when the session ends | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
+| No account, no sign-in, no ads, no in-app purchases, no tracking (no IDFA, no App Tracking Transparency prompt) | (none in the code) |
+| No privacy policy link inside the app yet | queue entry `ios-privacy-policy-link-in-app-ios`, waiting for the policy's URL |
+| Version `MARKETING_VERSION` (three integers), build `CURRENT_PROJECT_VERSION` (+1 per upload) | `ios-release-build.md` |
+
+## What a backup holds
+
+Only the database and the map snapshots are excluded from backup (#553). A backup of the device holds the app's two
+user-defaults keys, `user_profile` (the body weight in kilograms, as JSON) and `locationDisclosureAccepted` (whether
+the disclosure was accepted), and whatever the third-party SDKs (Google Maps, Firebase) keep in the app's container,
+which is not listed or checked here. The UI-test build's own keys (`uiTestScenario`, `uiTestScenarioPersists`,
+`uiTestNoScenario`, `uiTestPersistedScenario`) exist only in the Debug-UITest build (`#if UITEST_SEAM`), not in a
+Release build. The privacy policy (section 2) says that the weight can be in a device backup.
+
+## 1. App Privacy (App Store Connect > App Privacy)
+
+Apple's App Privacy details page: "collect" means data sent off the device beyond what a request needs in real time,
+the practices of third-party code count, and a privacy policy URL is required.
+
+| Data type | Collected | Linked to the user | Tracking | Purpose | Why |
+|---|---|---|---|---|---|
+| Location > Precise Location | yes | no | no | App Functionality | the route's start point and waypoints go to Google's directions service (owner decision 5 of 2026-12-08) |
+| Diagnostics > Crash Data | yes | no | no | App Functionality | Crashlytics |
+| Diagnostics > Other Diagnostic Data | yes | no | no | App Functionality | Crashlytics (its own manifest declares it); Firebase Installations and GoogleDataTransport declare it for Analytics in theirs: check the generated privacy report (step 5) and answer what it shows |
+
+Nothing else: no contact info, health and fitness data is not sent anywhere (the sessions stay on the device), no
+identifiers, no usage data. Keep the answers and the app's privacy manifest the same; a change to one is a change to
+the other.
+
+## 2. The privacy policy
+
+App Review Guideline 5.1.1(i): a link to the policy in App Store Connect's metadata **and** inside the app, easily
+reached; the policy says what data the app collects, how and for what; that any third party with access to it gives
+the same protection; how long data is kept, and how a user withdraws consent or asks for deletion. Inputs from the
+code:
+
+- On the device only: the recorded sessions (GPS path, distance, times, calories), the history, the planned route and
+  the map snapshots; excluded from backup; deleted with the app (no account, so no server copy).
+- In the user's device backup: the body weight the user enters for the calories, and whether they accepted the
+  location disclosure ("What a backup holds").
+- Sent to Google (Directions API): a planned route's start point and the points the user adds, when they plan a route,
+  after the in-app disclosure; Google's own terms apply to it.
+- The map: the Google Maps SDK loads the map tiles for the area shown.
+- Sent to Firebase Crashlytics (Release builds): crash reports and diagnostics, with no location or route data.
+- Withdrawing consent: "Not now" on the disclosure, or turning location off in Settings; deleting the app deletes all
+  data.
+- Then the owner publishes the policy, enters its URL in App Store Connect, and the in-app link is built
+  (`ios-privacy-policy-link-in-app-ios`; Android's `android-privacy-policy-link-in-app` waits for the same URL).
+
+## 3. Export compliance
+
+`ITSAppUsesNonExemptEncryption` is NO in the app, so App Store Connect does not ask at each upload. Apple's page: NO
+when the app, third-party libraries included, uses no encryption or only exempt forms, and HTTPS through the system
+(`URLSession`) is typically exempt; the page also mentions a possible year-end self-classification report for exempt
+use. The owner confirms the answer in App Store Connect at the first upload.
+
+## 4. Age rating
+
+The age rating questionnaire is required in App Store Connect (since 2026-01-31, Apple's upcoming requirements page).
+The app has no user-generated content, messaging, web access, shared location with other people, gambling, mature
+themes or medical advice; it shows distance, speed and estimated calories of the user's own activities. The age
+rating values and their definitions are **not read from Apple** (the page gave its navigation only): read the
+questionnaire there and answer from these facts.
+
+## 5. Signing, archive and the first TestFlight upload
+
+1. Restricted keys first (section 6) and the release version (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new
+   `CURRENT_PROJECT_VERSION`).
+2. `scripts/main-ui-run.sh --release` exits 0 on the commit to release: the full UI run of `main`, the Release smoke
+   test included, is green.
+3. In Xcode: scheme `TrailMetrics`, any iOS device, Product > Archive (Release: the release Kotlin framework). With
+   `GoogleService-Info.plist` in `iosApp/TrailMetrics/`, the "Upload Crashlytics dSYM" phase uploads the archive's own
+   dSYM (an Archive's UUID differs from a Run build's). Its path to `Crashlytics/run` assumes Xcode's default package
+   checkout; check it at the first archive made with `-clonedSourcePackagesDirPath` (CI, Xcode Cloud).
+4. Keep the archive of every build that is distributed (Apple's page on debugging information: the dSYMs of a
+   distributed build are needed to symbolicate its crashes).
+5. Organizer > Distribute App > App Store Connect, automatic signing.
+6. The privacy manifest check of the first upload (`ios-privacy-manifest-first-upload-check`): App Store Connect's
+   email or the upload's warnings about missing required-reason entries, and Xcode's privacy report of the archive
+   (Organizer > the archive > Generate Privacy Report; the menu path is **not read from Apple**) against section 1. The manifests of #322 were written before
+   Apple's page could be read; on 2026-12-08 Apple's reasons page confirms CA92.1 ("information that is only
+   accessible to the app itself") and C617.1 (files "inside the app container, app group container, or the app's
+   CloudKit container").
+
+## 6. The restricted directions keys
+
+Each platform reads its own key (`DIRECTIONS_API_KEY_ANDROID`, `DIRECTIONS_API_KEY_IOS` in `local.properties`; the
+shared `DIRECTIONS_API_KEY` is the fallback of a debug build). Board record
+`ios-release-readiness-restricted-directions-keys`. What Google's pages say (read 2026-12-08):
+
+- The API is the **Directions API (Legacy)**: "As of October 2026, Directions API (Legacy) can no longer be enabled
+  for new Google Cloud projects. Existing projects remain fully supported." So the new keys are created in the
+  existing project; a new project would need the Routes API, a code change.
+- API restrictions are supported: restrict each key to the Directions API alone.
+- Application restrictions: the Directions key page lists **IP addresses** only for this API; the security best
+  practices page lists websites, IP addresses, Android apps and iOS apps as types, but notes that the app types may not
+  be fully supported for older (legacy) web services and recommends a proxy for them. So an iOS-app restriction on the
+  iOS key is not relied on. The Android client already sends `X-Android-Package` and `X-Android-Cert`
+  (`PlatformHttpClient.android.kt`); whether the Directions API (Legacy) enforces an Android-app restriction with them
+  is not stated on the pages read: test it with the new Android key before relying on it.
+- The API is paid (billing is required; "While there is no maximum number of requests per day", a quota reached stops
+  the service). A budget alert "notifies you about costs, but it doesn't cap usage"; lowering the daily quota is the
+  cap.
+
+Recommendation: each key restricted to the Directions API; a daily quota per key sized to expected use (the quota is
+the cap; what the app shows when a request is refused for the quota was not tried); a budget alert on the project. A
+proxy server, which Google recommends for unrestricted mobile keys, is not in this plan.
+
+## 7. Review notes (App Store Connect > App Review Information)
+
+- Background location: "TrailMetrics records a run, walk or ride the user starts. While a session records, the app
+  uses location in the background (with the screen off) to keep recording the route; it stops when the user stops or
+  finishes the session. It asks for location only while in use and shows its own disclosure first." (Guideline 2.5.4:
+  background location used for its intended purpose.)
+- Live Activity: "While a session records, a Live Activity shows its distance, time and speed on the Lock Screen,
+  with a Stop button; it ends with the session." (4.5.3: Live Activities are not used for messages.)
+- How to see it: plan a route on the Route screen (tap at least three points, Generate Route), Start Tracking, lock
+  the device. No account is needed.
+
+## 8. On a device, before the release
+
+- The accessibility pass (`ios-accessibility-manual-pass`): Reduce Motion, the zoom buttons at large text sizes, the
+  widget's grouping on the Lock Screen, VoiceOver on each screen, the disclosure sheet included.
+- Backup: with a recorded activity, back up to iCloud and restore (another device, or after an erase): History is
+  empty after the restore. What a device-to-device transfer does with files excluded from backup is **not read from
+  Apple**, so this check is the backup and restore only.
+- The final smoke test of the archived build, from TestFlight: first launch shows the disclosure before the system's
+  location alert; Route with the map and a generated route; Tracking started and finished with the screen off and the
+  Live Activity's Stop; History and Details with the map snapshot.
