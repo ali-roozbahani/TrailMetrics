@@ -1,0 +1,5 @@
+41 dddddddddddddddddddddddddddddddddddddddd #10 success ios-only
+40 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa #9 success android-only
+39 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb #8 cancelled unverified
+38 cccccccccccccccccccccccccccccccccccccccc #7 success full
+RECENT green=1 light=0 one-platform=2 red=0 running=0 unverified=1 unacknowledged-red=0

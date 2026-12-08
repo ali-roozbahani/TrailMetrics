@@ -1,1 +1,1 @@
-MAIN_UNKNOWN run 50 concluded success, but its build jobs are neither both run nor both skipped: light or full is not known
+MAIN_UNKNOWN run 50 concluded success, but its build jobs are not one of full, light, android-only or ios-only: the kind is not known

@@ -1,0 +1,2 @@
+args: --ci-platform --files README.md scripts/check-board.sh
+decision: ci-platform: none

@@ -1,0 +1,4 @@
+args: --ci-platform --files androidApp/app/src/main/kotlin/A.kt docs/a.md
+decision: ci-platform: android
+contains: androidApp/app/src/main/kotlin/A.kt  (android)
+contains: docs/a.md  (none)

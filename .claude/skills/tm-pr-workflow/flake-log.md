@@ -43,7 +43,9 @@ format). It is not protected, and a PR that touches only that file is not a boar
   branch name) and one line of what was learned, deletes the `BOARD.md` record, and adds an entry
   to `LEARNINGS.md` (why it flaked, what fixed it). The entry becomes `fixed` once 5 consecutive
   runs of its job on `main` after the fix's merge commit are green (`scripts/main-ci-status.sh
-  --recent 10`; a run that skipped the job does not count, so a `success light` run, whose build jobs were skipped,
-  is not a green run of a build job). The first later PR that touches
+  --recent 10`). A run counts for the job of a platform when that job ran and was green: a `success full` run, and the
+  one-platform run of that platform (`success android-only` for an Android job, `success ios-only` for the iOS job;
+  owner decision of 2026-12-08). A run that skipped the job (`success light`, or the other platform's one-platform
+  run) neither counts nor breaks the streak; a failure with the entry's signature in any run reopens it (below). The first later PR that touches
   `CI_FLAKES.md` makes that change. A failure with the signature of a `fixed (unverified)` or
   `fixed` entry reopens it: status `open`, the occurrence added, the count incremented.

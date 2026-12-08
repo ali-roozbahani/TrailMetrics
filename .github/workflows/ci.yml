@@ -10,7 +10,8 @@ name: CI
 # when `plan` was not skipped, so on any other pull request all of them are skipped with it.
 # A push to main is classified light or full from its own diff (owner decision of 2026-12-07; `plan`, below): a light
 # push (docs, skills, tooling only) skips both build jobs, and its green run verifies nothing beyond "nothing broke"
-# (scripts/main-ci-status.sh, "Light and full").
+# (scripts/main-ci-status.sh, "Light and full"). A full push whose files can affect one platform only (owner decision
+# of 2026-12-08) runs that platform's build job alone: decision `android` skips the iOS job, `ios` the Android job.
 on:
   pull_request:
     branches: [ main, 'feature/**' ]
@@ -33,12 +34,13 @@ jobs:
   # Pinned to ubuntu-26.04 after a trial on the PR that moved the pin; the pin is explicit so image
   # changes are chosen, not inherited from ubuntu-latest. This applies to every Ubuntu job below.
   # The Android build and tests. Skipped with the plan job (plan, below) on a pull request other than an epic PR, and
-  # when the plan decides "light", which it can for a push to main and never does for workflow_dispatch or an epic PR
-  # (scripts/classify-changes.sh: workflow_dispatch, an epic PR and an unsure push are full). Its result is the check "Android — all stages", the aggregator `android` at the end of this file.
+  # when the plan decides "light" or "ios", which it can for a push to main and never does for workflow_dispatch or an
+  # epic PR (scripts/classify-changes.sh: workflow_dispatch, an epic PR and an unsure push are full). An empty decision
+  # (a failed classifier) is neither, so the job runs. Its result is the check "Android — all stages", the aggregator `android` at the end of this file.
   android-build:
     name: Android build — lint, Detekt, tests, coverage, debug build, Room export
     needs: plan
-    if: needs.plan.outputs.decision != 'light'
+    if: needs.plan.outputs.decision != 'light' && needs.plan.outputs.decision != 'ios'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
 
@@ -284,14 +286,14 @@ jobs:
           [ "$rc" = 0 ] || exit 1
           scripts/check-room-schema.sh --base "$BASE"
 
-  # The plan: classifies the change (light or full) for the Android and the iOS jobs. The iOS work is one
+  # The plan: classifies the change (light, android, ios or full) for the Android and the iOS jobs. The iOS work is one
   # job, `ios-build` (SwiftLint, simulator tests, app build, package tests), behind the aggregator `ios`
   # ("iOS — all stages"). The UI tests of both platforms are not run here: they run in the local gate and in the
   # full run on main (tm-testing, "Which test goes where"). Not on a pull request other than an epic PR, so the build
   # jobs that need it and the aggregators `android` and `ios` are skipped there (the top of this file). The one place
   # of the epic-PR condition: the head branch starts with feature/epic/ and is a branch of this repository.
   plan:
-    name: CI plan — light or full
+    name: CI plan — light, one platform or full
     if: >-
       github.event_name != 'pull_request'
       || (startsWith(github.head_ref, 'feature/epic/')
@@ -306,7 +308,8 @@ jobs:
         uses: actions/checkout@v4
 
       # Decides whether the Android and macOS jobs run: "light" only when no changed file can affect the Android or
-      # iOS build or tests (the allowlist in scripts/classify-changes.sh, minus its heavy scripts). A push to main is
+      # iOS build or tests (the allowlist in scripts/classify-changes.sh, minus its heavy scripts); "android" or "ios"
+      # when a full diff can affect that platform's build only (its "CI platform" map), so the other job is skipped. A push to main is
       # classified from its own diff, github.event.before to the pushed commit (PUSH_BEFORE_SHA, fetched by
       # scripts/ci/pr-base.sh); a force push (PUSH_FORCED), a before that is missing or all zeros, workflow_dispatch,
       # an epic PR (PR_HEAD_REF, PR_HEAD_REPO and PR_BASE_REPO: the rule is in the script) and any error give "full".
@@ -329,7 +332,7 @@ jobs:
   ios-build:
     name: iOS build — lint, app build, package tests
     needs: plan
-    if: needs.plan.outputs.decision != 'light'
+    if: needs.plan.outputs.decision != 'light' && needs.plan.outputs.decision != 'android'
     runs-on: macos-latest
     timeout-minutes: 30
 
@@ -498,7 +501,8 @@ jobs:
   # main, workflow_dispatch and an epic PR). always() so that it reports when a job it needs failed, was cancelled or
   # timed out; `needs.plan.result != 'skipped'` so that it is skipped with `plan` on any other pull request (the
   # epic-PR condition is on `plan`). It is green only when every needed job succeeded, or, for the macOS job, was
-  # skipped while the decision is "light". An unset decision (a failed classifier or plan job) is never "light".
+  # skipped while the decision is "light" or "android" (a full diff that cannot affect iOS). An unset decision (a failed
+  # classifier or plan job) is neither.
   ios:
     name: iOS — all stages
     if: always() && needs.plan.result != 'skipped'
@@ -523,10 +527,12 @@ jobs:
             case "$res" in
               success) ;;
               skipped)
-                if [ "$DECISION" != light ]; then
-                  echo "::error::$id was skipped while the decision is '${DECISION:-<empty>}'"
-                  verdict=FAIL
-                fi ;;
+                case "$DECISION" in
+                  light | android) ;;
+                  *)
+                    echo "::error::$id was skipped while the decision is '${DECISION:-<empty>}'"
+                    verdict=FAIL ;;
+                esac ;;
               *)
                 echo "::error::$id result is $res"
                 verdict=FAIL ;;
@@ -536,8 +542,8 @@ jobs:
           [ "$verdict" = PASS ]
 
   # The check "Android — all stages" (runs where `plan` runs, as `ios`: skipped with `plan` on a pull request other
-  # than an epic PR). always() so that it reports when the build job is skipped (a light decision) or fails, as `ios`
-  # does for the iOS stages: the build job may be skipped only while the decision is "light".
+  # than an epic PR). always() so that it reports when the build job is skipped (a light or ios decision) or fails, as
+  # `ios` does for the iOS stages: the build job may be skipped only while the decision is "light" or "ios".
   android:
     name: Android — all stages
     if: always() && needs.plan.result != 'skipped'
@@ -562,10 +568,12 @@ jobs:
             case "$res" in
               success) ;;
               skipped)
-                if [ "$DECISION" != light ]; then
-                  echo "::error::$id was skipped while the decision is '${DECISION:-<empty>}'"
-                  verdict=FAIL
-                fi ;;
+                case "$DECISION" in
+                  light | ios) ;;
+                  *)
+                    echo "::error::$id was skipped while the decision is '${DECISION:-<empty>}'"
+                    verdict=FAIL ;;
+                esac ;;
               *)
                 echo "::error::$id result is $res"
                 verdict=FAIL ;;

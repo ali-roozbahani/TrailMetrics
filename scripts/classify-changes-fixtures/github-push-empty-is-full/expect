@@ -1,0 +1,8 @@
+args: --github
+env: EVENT_NAME=push
+env: PUSH_BEFORE_SHA={BASE}
+env: PUSH_FORCED=false
+decision: full
+contains: (no file list: the list of changed files is empty)
+absent: ci-platform:
+output: decision=full

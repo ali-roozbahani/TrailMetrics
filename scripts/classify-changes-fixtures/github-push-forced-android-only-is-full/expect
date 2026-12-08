@@ -1,0 +1,7 @@
+args: --github
+env: EVENT_NAME=push
+env: PUSH_BEFORE_SHA={BASE}
+env: PUSH_FORCED=true
+decision: full
+absent: ci-platform:
+output: decision=full

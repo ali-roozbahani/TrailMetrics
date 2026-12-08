@@ -15,7 +15,8 @@ run id, PR, whether a re-run fixed it), Notes; `escalated: flake-<slug>` once th
 exists; for a fixed entry the Fix (`#<PR number>`) and Learned (one line, the full entry is in
 `LEARNINGS.md`). A PR that fixes a flake sets `fixed (unverified)`, the status of a board record
 until its Done when is shown (5 consecutive green runs of the job on `main` after the fix's merge
-commit; a light push run, whose build jobs were skipped, is not a green run of them); `fixed` only once they are. A failure with the signature of a `fixed (unverified)` or
+commit: a full run or the one-platform run of the job's platform counts; a run that skipped the job, light or of the
+other platform, neither counts nor breaks the streak); `fixed` only once they are. A failure with the signature of a `fixed (unverified)` or
 `fixed` entry reopens it to `open` and adds the occurrence. A failure of the kind "job not acquired by a
 runner" (infra: no test or code involved) is counted and never escalated to a board record (`tm-pr-workflow`,
 "Flake log"). UI flakes of the local gate and of the full run on `main` are logged here too, with the job
@@ -245,8 +246,9 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" (24 s, no cause
   line in the log until occurrence 4, whose cause line is "java.lang.OutOfMemoryError: Java heap space")
 - Count: 4
-- Status: fixed (unverified): `fixed` once 5 consecutive full green runs of the job on `main` follow the fix's merge
-  commit (a light push run skips the job and does not count)
+- Status: fixed (unverified): `fixed` once 5 consecutive green runs of the job on `main` follow the fix's merge
+  commit (a `success full` or `success android-only` run counts; a light or ios-only run skips the job and neither counts
+  nor breaks the streak)
 - escalated: flake-android-package-debug-incremental-failure
 - Fix: #529 (the Android build job sets its own daemon heaps, `-Xmx4g` for the Gradle daemon and `-Xmx2g` for the
   Kotlin daemon, in `$GRADLE_USER_HOME/gradle.properties`; the repository's `gradle.properties` keeps `-Xmx2048m`)
