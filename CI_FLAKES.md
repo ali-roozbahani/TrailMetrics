@@ -246,10 +246,9 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" (24 s, no cause
   line in the log until occurrence 4, whose cause line is "java.lang.OutOfMemoryError: Java heap space")
 - Count: 4
-- Status: fixed: after the merge of #529 (c2e3a905), the job ran green in the push runs of `main` 47869445091 (#531),
-  47873263695 (#532), 47879776352 (#533), 47895825920 (#535) and 47898019011 (#536), 5 in a row, and in every run since that
-  ran it (the job of each push run since 47841029038, read with `gh run view`, 2026-12-08). The board record was closed by the owner (2026-12-08); a failure with
-  this signature reopens the entry.
+- Status: fixed (unverified): `fixed` once 5 consecutive green runs of the job on `main` follow the fix's merge
+  commit (a `success full` or `success android-only` run counts; a light or ios-only run skips the job and neither counts
+  nor breaks the streak)
 - escalated: flake-android-package-debug-incremental-failure
 - Fix: #529 (the Android build job sets its own daemon heaps, `-Xmx4g` for the Gradle daemon and `-Xmx2g` for the
   Kotlin daemon, in `$GRADLE_USER_HOME/gradle.properties`; the repository's `gradle.properties` keeps `-Xmx2048m`)
