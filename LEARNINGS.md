@@ -1155,6 +1155,19 @@ and `kotlin.daemon.jvmargs=-Xmx2g` to `$GRADLE_USER_HOME/gradle.properties`, whi
 file and which sets the daemon's own JVM (`GRADLE_OPTS` reaches only the client). Setting the Kotlin daemon's heap
 keeps it from copying the 4 GB. The local gate and the owner's machine keep `-Xmx2048m`: they never ran out.
 
+## A Live Activity button's tap lost during an update of the Activity (2026-12-08)
+
+`LiveActivityStopUITests`' background case (`CI_FLAKES.md`, `ios-ui-live-activity-background-stop-not-ended`) failed 13
+times in the local gate with "The Live Activity was not ended" and passed on the next run each time. The question was
+whether the Activity ended late or the Notification Center kept a stale entry of it; it was neither. The simulator log
+of the failure of 2026-12-04 (`~/agent-workspace/keep-la-flake-20261204-simulator.log`, captured since #478) shows the
+tap on Stop never became the intent (no `Handle action`, no `perform()`), and it landed 6 to 10 ms after an `Updating
+activity` of the app: the Activity was being redrawn. The app then sent an update every 2 s (the heartbeat) even with
+nothing new to show. Since #479 (a 60 s heartbeat, and no update whose shown content is unchanged) the test's scenario,
+which has no location fixes, sends one update at the Resume and none after it within the test, and none of the 78 full
+iOS UI runs since has failed. For a UI test that taps a Live Activity's button: keep the app from updating the
+Activity in the moments around the tap; a wait after the tap does not help, because the lost tap never runs anything.
+
 ## An unanswered location alert outlives its app and the reset (2026-12-08)
 
 The "use your location?" alert seen in the first Route UI test on CI (about 9 to 10 s into the test) came from an

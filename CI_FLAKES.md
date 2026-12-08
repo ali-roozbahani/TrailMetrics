@@ -246,9 +246,10 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" (24 s, no cause
   line in the log until occurrence 4, whose cause line is "java.lang.OutOfMemoryError: Java heap space")
 - Count: 4
-- Status: fixed (unverified): `fixed` once 5 consecutive green runs of the job on `main` follow the fix's merge
-  commit (a `success full` or `success android-only` run counts; a light or ios-only run skips the job and neither counts
-  nor breaks the streak)
+- Status: fixed: after the merge of #529 (c2e3a905), the job ran green in the push runs of `main` 47869445091 (#531),
+  47873263695 (#532), 47879776352 (#533), 47895825920 (#535) and 47898019011 (#536), 5 in a row, and in every run since that
+  ran it (the job of each push run since 47841029038, read with `gh run view`, 2026-12-08). A failure with this signature
+  reopens the entry.
 - escalated: flake-android-package-debug-incremental-failure
 - Fix: #529 (the Android build job sets its own daemon heaps, `-Xmx4g` for the Gradle daemon and `-Xmx2g` for the
   Kotlin daemon, in `$GRADLE_USER_HOME/gradle.properties`; the repository's `gradle.properties` keeps `-Xmx2048m`)
@@ -329,7 +330,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 20 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 17 (the current name of the first two jobs' merged job)
+- Count: 21 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 18 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -420,6 +421,10 @@ run, and the jobs it hit are counted below.
     re-run: no; it waited 16:54:25Z to 17:09:25Z. No later full push run was green, so the agent ran the full UI run of `main` on
     73d71494 (`scripts/main-ui-run.sh --run`: Android pass, iOS pass, green) and, with that, acknowledged both runs itself
     (`scripts/main-ci-status.sh --ack 48111681486`).
+  - 2026-12-08, run 48127314442 (push to `main`, merge of #558, 60e9baaa), the same job and the same lines, re-run: no; it waited
+    18:12:12Z to 18:27:13Z. Android and tooling passed. The full UI run of `main` on 15a6082c, which contains 60e9baaa
+    (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent acknowledged the
+    run itself (`scripts/main-ci-status.sh --ack 48127314442`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
@@ -639,7 +644,13 @@ run, and the jobs it hit are counted below.
   first error line "XCTAssertEqual failed: ("XCTWaiterResult(rawValue: 2)") is not equal to ("XCTWaiterResult(rawValue: 1)") -
   The Live Activity was not ended" (`LiveActivityStopUITests.swift`, `expectNoLiveActivity`, the test took 28.6 s)
 - Count: 13
-- Status: escalated: flake-ios-ui-live-activity-background-stop-not-ended
+- Status: fixed: no failure of this test in the 78 full iOS UI runs since #479's merge (2026-12-04T07:46Z), 60 gate runs and 18
+  full runs of `main`, the last on 15a6082c on 2026-12-08 (`~/agent-workspace/ui-flakes/history.tsv`); the owner's measurement
+  below asked for 30 gate runs in a row.
+- Fix: #479 (the Live Activity's heartbeat went from 2 s to 60 s, and an update whose shown content did not change is not sent)
+- Learned: the tap on the Live Activity's Stop was lost, not the end: in the failing capture the tap never became the intent, and it
+  landed 6 to 10 ms after one of the 2 s heartbeat updates. The test's scenario (`RestoredPausedSession`, no location fixes) now
+  sends one update at the Resume and then only the 60 s heartbeat, which the 28 s test never reaches (full entry: `LEARNINGS.md`).
 - Occurrences:
   - 2026-11-29, local gate on commit 1d0d8dbc (#424; failed 12:51:32Z, the next gate run on the same commit passed at 13:08:26Z),
     re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261129-130826-ios`)
@@ -678,7 +689,7 @@ run, and the jobs it hit are counted below.
     app code. The first failure with the capture on, kept as `~/agent-workspace/keep-la-flake-20261204-simulator.log`: the tap
     (07:01:34.308 local) never became the intent (no `Handle action`, no `perform()` until the app exited 14 s later), the
     Activity stayed active and was updated every 2 s, and the app's update landed 6 to 10 ms before the tap (07:01:34.298 to .302).
-- Escalated: flake-ios-ui-live-activity-background-stop-not-ended (`BOARD.md`), at count 3.
+- Escalated to a `BOARD.md` record at count 3; the record was deleted when the entry became fixed.
 - Cost in the epic of the session-ended notification (2026-12-01 to 12-02): it failed 7 of the epic's gate runs (24 by the owner's
   count; the run record lists 22 that ended or were stopped). Four of them failed on this flake alone and were run again on the
   same commit, about 1 h 20 min of reruns (19.5, 18.6, 18.0 and 19.7 min by the run record); the other three also failed on
