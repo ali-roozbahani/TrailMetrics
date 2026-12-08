@@ -894,7 +894,8 @@ S1 and S8, different waves. `tm-ios` in S2 and S3, `tm-testing` in S1 and S3, di
   search window (10) and checks 3 of 3.
 - **Kotlin test support in the production framework** (F4): pre-existing and separate from
   this epic; fixed since, it lives in `shared-uitest` now. A Release app still links the debug
-  XCFramework (board record `release-build-links-debug-xcframework`).
+  XCFramework (board record `release-build-links-debug-xcframework`; fixed on 2026-12-08: a Release build links
+  the release XCFramework, `docs/release/ios-release-build.md`).
 - **detekt did not lint KMP sources** (F21): fixed; the gate's detekt now lints `shared-uitest`
   and the existing KMP modules.
 - **Probe overlay hides a control:** placed top centre; S3 checks no existing test target

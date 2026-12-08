@@ -2,6 +2,22 @@
 
 **Simulator numbers.** They describe this code on a simulator on a Mac, not what an iPhone does.
 
+## Result (2026-12-08, the Release build links the release Kotlin framework)
+
+Measured on the branch that gave the Release build the release framework (on top of `main` at 38be2fd4), setup unchanged
+except that the Release build now links the **release** Kotlin framework (`scripts/build-kmp-framework.sh`, variant
+`release`), with the settled simulator of "How to measure again":
+
+| Metric | Median | Range | Runs |
+|---|---|---|---|
+| `cold_start_first_frame_ms` (`Duration (AppLaunch)`) | **979 ms** (series 1), 980 ms (series 2) | 970 to 1025 ms; 949 to 1047 ms | 2 series of 20 |
+| `FirstScreenAppear` interval | 430 ms, 432 ms | 416 to 445 ms | same |
+| `CrashReportingStart`, `KoinStart`, `MapsConfigure` | 2.84, 0.37, 0.03 ms (series 1) | | |
+
+The new baseline of `cold_start_first_frame_ms` is **979 ms**, 1.1% below the 990 ms of 2026-11-29: within the
+spread of two series of one setup (0.5% on 2026-11-29), so the release framework makes no measurable difference to the
+launch on the simulator. `KoinStart` is about 0.37 ms against 0.64 ms, the one interval that moved.
+
 ## Result (2026-11-29, re-measured baseline)
 
 Measured on commit d83fa1e9, setup unchanged (below), with the settled simulator of "How to measure again":
@@ -85,8 +101,8 @@ anything is not distinguishable from noise in one series.
 - Host: Mac with Apple M4, 16 GB, macOS 27.2.1; Xcode 27.2 (27B52).
 - Build: configuration **Release** of the app and the UI-test target, code coverage off, simulator arm64.
   Not what users run, in three ways:
-  - The Release build links the **debug** Kotlin framework (`release-build-links-debug-xcframework`): a
-    larger, unoptimised framework, which likely makes the launch slower than a release framework would.
+  - Up to 2026-12-08 the Release build linked the **debug** Kotlin framework: a larger, unoptimised framework.
+    Since then a Release build links the release framework ("Result (2026-12-08)").
   - No `GoogleService-Info.plist` was in the app, so crash reporting was not started
     (`CrashReporting.startIfConfigured` returned at once): a build with it pays Firebase's start in
     `CrashReportingStart`.

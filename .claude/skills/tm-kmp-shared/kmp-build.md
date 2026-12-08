@@ -63,7 +63,7 @@ Measured on 2026-11-17 (Apple M4, 16 GB, Kotlin 2.4.10, warm `~/.konan` and Grad
   twice after, on the same machine and state, under `scripts/heavy-run.sh`, and put both numbers in the PR
   (the first run fills caches). Enforced: reviewer only. Violation: `important`.
 - A faster local loop changes nothing that CI or a Release build produces. Enforced: reviewer only. Violation: `blocking`.
-- Open work is on the board: `release-build-links-debug-xcframework`, `ios-simulator-only-framework-slice`,
-  `swift-api-header-dump-in-gate`.
+- Open work is on the board: `ios-simulator-only-framework-slice`, `swift-api-header-dump-in-gate`. A Release or
+  Archive build links the release framework (`scripts/build-kmp-framework.sh`, variant `release`).
 - Revisit when: Room publishes an iosX64 artifact, or Intel simulators are wanted again; the no-iosX64 rule for new
   modules then changes.

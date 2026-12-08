@@ -24,3 +24,16 @@ Apple's pages (read 2026-12-08): `CFBundleShortVersionString` has "three period-
 - `scripts/check-ios-version-settings.sh` (in the gate's repo checks and CI's tooling job) fails when the values of
   `MARKETING_VERSION`, or of `CURRENT_PROJECT_VERSION`, are not all equal across the project's targets and
   configurations, and names two values that differ.
+
+## The Kotlin framework of a Release build
+
+- A Release build and an Archive link the **release** `TrailMetricsShared.xcframework` (Kotlin's release
+  configuration): `scripts/build-kmp-framework.sh` picks the `release` variant when Xcode's `CONFIGURATION` is
+  `Release` and copies it to the path `SharedKit` links. Debug, the gate and CI keep the debug framework.
+- Its debug info reaches the app's dSYM: `dwarfdump --name 'kfun:dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager#start' --regex TrailMetrics.app.dSYM`
+  names the function with its Kotlin file and line (checked 2026-12-08 on a Release simulator build), and the dSYM is
+  what the "Upload Crashlytics dSYM" phase sends.
+- Cost: a release link takes about 46 s per slice (an Archive links the device slice; the XCFramework task links both),
+  against about 7 s for a debug link; switching between Debug and Release in Xcode rebuilds each time.
+- A Release build for the simulator passes `ARCHS=arm64`: the framework has no x86_64 simulator slice, and a generic
+  simulator destination in Release builds both architectures.
