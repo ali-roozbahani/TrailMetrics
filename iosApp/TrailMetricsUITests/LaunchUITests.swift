@@ -11,8 +11,9 @@ import XCTest
 // key the Route tab shows a message instead of the map (RouteMapConfiguration.isMapAvailable),
 // and the tab bar is there either way. The test asks for no location, network or map content;
 // the tab bar is checked by existence only, so a system location alert on top of it does not make
-// the test fail. The real app asks for location, so each test resets the location answer before and after
-// (`resetsLocationAnswer(of:)`): neither the answer nor the alert reaches a later test.
+// the test fail. The real app asks for location at launch, so each test answers the alert and resets the location
+// answer before and after (`resetsLocationAnswer(of:)`): an unanswered alert stays up after the app is terminated
+// and reset, and the next test met it (the Route tests, `launchedRouteScenario(_:)`).
 final class LaunchUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -29,6 +30,7 @@ final class LaunchUITests: XCTestCase {
 
         XCTAssertTrue(routeTab.waitForExistence(timeout: 10), "Route tab button not found after launch")
         XCTAssertTrue(historyTab.waitForExistence(timeout: 10), "History tab button not found after launch")
+        Springboard().answerLocationAlertWithDontAllow()
     }
 
     /// A scenario choice a test left behind (its tear-down did not run) does not reach a launch without a scenario.
@@ -48,6 +50,7 @@ final class LaunchUITests: XCTestCase {
             app.staticTexts["uitest.probe"].exists,
             "The launch ran the scenario left behind, not the real app"
         )
+        Springboard().answerLocationAlertWithDontAllow()
     }
 
     /// Resets the system's location answer for the app now and again in the tear-down.

@@ -65,8 +65,6 @@ final class LocationDisclosureUITests: XCTestCase {
 
         XCTAssertTrue(systemAlert.waitForExistence(timeout: 10), "No location alert after Continue")
         // Answered here, so the alert is not left up for the next test.
-        let dontAllow = systemAlert.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
-        XCTAssertTrue(dontAllow.exists, "The location alert has no Don’t Allow")
-        dontAllow.tap()
+        Springboard().answerLocationAlertWithDontAllow()
     }
 }

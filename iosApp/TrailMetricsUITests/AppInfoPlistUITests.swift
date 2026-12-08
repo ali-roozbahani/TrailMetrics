@@ -58,6 +58,8 @@ final class AppInfoPlistUITests: XCTestCase {
         // A text query by identifier is limited to 128 characters; the purpose string is longer.
         let purposeText = alert.staticTexts.matching(NSPredicate(format: "label == %@", purpose)).firstMatch
         XCTAssertTrue(purposeText.exists, "The location alert does not show the plist's purpose string")
+        // Answered here, so the alert is not left up for the next test.
+        Springboard().answerLocationAlertWithDontAllow()
     }
 
     private static func appInfoPlist() throws -> [String: Any] {
