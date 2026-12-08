@@ -4,7 +4,7 @@
 
 ## Result (2026-12-08, the Release build links the release Kotlin framework)
 
-Measured on the branch of `release-build-links-debug-xcframework` (on top of `main` at 38be2fd4), setup unchanged
+Measured on the branch that gave the Release build the release framework (on top of `main` at 38be2fd4), setup unchanged
 except that the Release build now links the **release** Kotlin framework (`scripts/build-kmp-framework.sh`, variant
 `release`), with the settled simulator of "How to measure again":
 
