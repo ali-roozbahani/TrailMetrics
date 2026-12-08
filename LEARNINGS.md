@@ -1154,3 +1154,13 @@ needed more. The fix (#529) is CI-only: a step before the job's first `./gradlew
 and `kotlin.daemon.jvmargs=-Xmx2g` to `$GRADLE_USER_HOME/gradle.properties`, which Gradle reads over the project's
 file and which sets the daemon's own JVM (`GRADLE_OPTS` reaches only the client). Setting the Kotlin daemon's heap
 keeps it from copying the 4 GB. The local gate and the owner's machine keep `-Xmx2048m`: they never ran out.
+
+## An unanswered location alert outlives its app and the reset (2026-12-08)
+
+The "use your location?" alert seen in the first Route UI test on CI (about 9 to 10 s into the test) came from an
+earlier test, not from the Route screen: `LaunchUITests` launches the real app with the disclosure accepted, the real
+location repository asks at launch, and nothing answered the alert. Terminating the app and
+`resetAuthorizationStatus(for: .location)` did not take it down: the next test, on fakes that never ask, met it
+(`LaunchUITests` then `RouteGenerateTwiceUITests` failed; the Route class alone passed). So every test that runs the
+real app answers the alert (`Springboard.answerLocationAlertWithDontAllow()`), and the Route tests reset the location
+answer before launch and fail with the alert's label if one still comes up (`launchedRouteScenario(_:)`).
