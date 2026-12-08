@@ -59,16 +59,18 @@
 # Reads only through REST (`gh api` GET):
 #   repos/{owner}/{repo}/pulls/<N>
 #   repos/{owner}/{repo}/commits/<sha>/check-runs?filter=latest&per_page=100   (first page only)
-#   repos/{owner}/{repo}/actions/runs?head_sha=<sha>&per_page=100              (only for a check suite not yet seen)
+#   repos/{owner}/{repo}/actions/runs?head_sha=<sha>&per_page=100              (while a check suite is not among them)
 # It never cancels or re-runs anything.
 #
 # GitHub-managed runs are not waited for and never judged. A check run whose check suite belongs to a workflow
 # run with a path under `dynamic/` (a workflow GitHub generates, not a file of this repository: Automatic Dependency
 # Submission, `dynamic/dependency-graph/auto-submission`, whose job `submit-gradle` runs on every branch push) is
 # dropped before anything is judged and is not printed: green, red or still running, it changes nothing. It is
-# found by its workflow run's path, read once per new check suite from the workflow runs of the SHA, not by the
-# job's name, so a job of this repository's own workflows with the same name still counts. A check run with no
-# check suite (the older fixtures) is kept.
+# found by its workflow run's path, read from the workflow runs of the SHA, not by the job's name, so a job of this
+# repository's own workflows with the same name still counts. The workflow runs are read again at every step while a
+# check suite of the SHA is not among them (a workflow run not listed yet, or a GitHub App's check with no workflow
+# run): such a suite's check runs are kept and judged until then, so a late listing can only make the wait longer,
+# never green. A check run with no check suite (the older fixtures) is kept.
 #
 # When a name has more than one check run for the SHA (a PR closed and reopened), only the newest
 # counts: latest `started_at` (a run not started yet counts as newest), then highest run id. The
