@@ -14,6 +14,11 @@ machine's Maps key configuration for the real map; with an empty key the Route t
 instead of the map (`RouteMapConfiguration.isMapAvailable`), so the Route UI tests that need the
 map fail.
 
+`ReleaseSmokeUITests` is the Release-configuration smoke test (owner decision of 2026-12-08): the full suite skips
+it, and `scripts/ios-ui-tests.sh --release-smoke` runs it alone with `-configuration Release` (the release Kotlin
+framework, no seam), in the full UI run of `main` and its release step (`scripts/main-ui-run.sh`). It passes a
+scenario argument that only a seam build acts on, so on a seam build it is red.
+
 ## Variant and seam
 
 The scheme builds `Debug-UITest`, which links the test-only framework variant of `shared-uitest`

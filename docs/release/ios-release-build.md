@@ -37,3 +37,7 @@ Apple's pages (read 2026-12-08): `CFBundleShortVersionString` has "three period-
   against about 7 s for a debug link; switching between Debug and Release in Xcode rebuilds each time.
 - A Release build for the simulator passes `ARCHS=arm64`: the framework has no x86_64 simulator slice, and a generic
   simulator destination in Release builds both architectures.
+- The Release build is smoke-tested in the full UI run of `main` and in its release step
+  (`scripts/main-ui-run.sh --release`): `ReleaseSmokeUITests` through `scripts/ios-ui-tests.sh --release-smoke`
+  launches the Release app on a simulator without the UI-test seam and walks Route and History. The per-PR gate does
+  not run it.

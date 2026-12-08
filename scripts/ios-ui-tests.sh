@@ -5,10 +5,15 @@
 # 2026-11-26), so the gate and the full run on main never run it; --tests can still name it. --tests may be given
 # more than once: the named classes or tests run in one xcodebuild run (one boot, one `-only-testing:` each), as the
 # gate does for an epic subtask's iOS UI selection (scripts/classify-changes.sh --ui-select).
+# The full suite also leaves out ReleaseSmokeUITests, the Release-configuration smoke test (the analogue of Android's
+# MinifiedAppSmokeTest; owner decision of 2026-12-08): `--release-smoke` runs it alone, on the app built in Release,
+# which links the release Kotlin framework and has no UI-test seam. It runs in the full UI run of main and in its
+# release step (scripts/main-ui-run.sh, --auto, --run and --release), not in the per-PR gate.
 #
 #   scripts/ios-ui-tests.sh [--tests <TrailMetricsUITests/Class[/method]>]... [--sim-log <file>]
+#   scripts/ios-ui-tests.sh --release-smoke [--sim-log <file>]
 #   scripts/ios-ui-tests.sh --self-test     the capture's start, bound, verified stop and delete-on-pass rule, with fakes; the timestamps;
-#                                           the xcodebuild arguments for one, several or no --tests
+#                                           the xcodebuild arguments for one, several or no --tests, and for --release-smoke
 #
 # The pins, printed at the start of every run so a gate log says on what it ran: the device type and the
 # runtime below, and the Xcode that `xcodebuild -version` names. The simulator is called TrailMetrics_UITest
@@ -378,7 +383,8 @@ RUNTIME_NAME="iOS 26.5"
 
 # ui_test_args <simulator id> [<test>...]: sets the array `args`, the arguments of the one xcodebuild run: one
 # `-only-testing:` per named test (a class or a method), in the order given; with none, the full suite without
-# LaunchPerformanceTests.
+# LaunchPerformanceTests and ReleaseSmokeUITests. With `release_smoke=1`, the Release configuration and
+# ReleaseSmokeUITests alone.
 ui_test_args() {
     local sim="$1" t
     shift
@@ -391,10 +397,12 @@ ui_test_args() {
         -maximum-test-execution-time-allowance 90
         -skipMacroValidation
     )
-    if [ $# -gt 0 ]; then
+    if [ "${release_smoke:-0}" = 1 ]; then
+        args+=(-configuration Release -only-testing:TrailMetricsUITests/ReleaseSmokeUITests)
+    elif [ $# -gt 0 ]; then
         for t in "$@"; do args+=(-only-testing:"$t"); done
     else
-        args+=(-skip-testing:TrailMetricsUITests/LaunchPerformanceTests)
+        args+=(-skip-testing:TrailMetricsUITests/LaunchPerformanceTests -skip-testing:TrailMetricsUITests/ReleaseSmokeUITests)
     fi
     args+=(CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO)
 }
@@ -413,20 +421,27 @@ ui_test_args_self_test() {
         echo "ok   several classes: one xcodebuild run with one -only-testing: each, in order, no -skip-testing:"
     else echo "FAIL several classes: $got"; fails=$((fails + 1)); fi
     ui_test_args SIM; got="${args[*]}"
-    if [ "$got" = "$base -skip-testing:TrailMetricsUITests/LaunchPerformanceTests $tail" ]; then echo "ok   no --tests: the full suite without LaunchPerformanceTests"
+    if [ "$got" = "$base -skip-testing:TrailMetricsUITests/LaunchPerformanceTests -skip-testing:TrailMetricsUITests/ReleaseSmokeUITests $tail" ]; then
+        echo "ok   no --tests: the full suite without LaunchPerformanceTests and ReleaseSmokeUITests"
     else echo "FAIL no --tests: $got"; fails=$((fails + 1)); fi
+    release_smoke=1 ui_test_args SIM; got="${args[*]}"
+    if [ "$got" = "$base -configuration Release -only-testing:TrailMetricsUITests/ReleaseSmokeUITests $tail" ]; then
+        echo "ok   --release-smoke: the Release configuration and ReleaseSmokeUITests alone"
+    else echo "FAIL --release-smoke: $got"; fails=$((fails + 1)); fi
     return $fails
 }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 only=()
 sim_log=""
+release_smoke=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --tests) only+=("${2:?--tests needs TrailMetricsUITests/Class[/method]}"); shift 2 ;;
+        --release-smoke) release_smoke=1; shift ;;
         --sim-log) sim_log="${2:?--sim-log needs a file}"; shift 2 ;;
         --self-test) sim_log_self_test; exit $? ;;
-        -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,39p' "$0"; exit 0 ;;
         *) echo "ios-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -491,16 +506,26 @@ stamp "simulator log capture start"
 [ -z "$sim_log" ] || sim_log_start "$SIM_ID" "$sim_log"
 
 cd "$ROOT" || fail_env "cannot enter $ROOT"
-stamp "framework build start (scripts/build-kmp-framework.sh --variant uitest)"
-scripts/build-kmp-framework.sh --variant uitest || { status=$?; sim_log_stop "$status"; exit 1; }
+if [ "$release_smoke" = 1 ]; then
+    [ ${#only[@]} -eq 0 ] || fail_env "--release-smoke runs ReleaseSmokeUITests alone: no --tests with it"
+    # Built here, before xcodebuild, as the uitest variant is below; the scheme's pre-action and the app's build phase
+    # (CONFIGURATION=Release) then find it up to date. The release variant has no UI-test seam.
+    stamp "framework build start (scripts/build-kmp-framework.sh --variant release)"
+    scripts/build-kmp-framework.sh --variant release || { status=$?; sim_log_stop "$status"; exit 1; }
+else
+    stamp "framework build start (scripts/build-kmp-framework.sh --variant uitest)"
+    scripts/build-kmp-framework.sh --variant uitest || { status=$?; sim_log_stop "$status"; exit 1; }
+fi
 cd iosApp || fail_env "no iosApp directory"
 args=()
 ui_test_args "$SIM_ID" ${only[@]+"${only[@]}"}
 set -o pipefail
-if [ ${#only[@]} -gt 0 ]; then
+if [ "$release_smoke" = 1 ]; then
+    echo "ios-ui-tests: tests: ReleaseSmokeUITests on the Release build (no UI-test seam)"
+elif [ ${#only[@]} -gt 0 ]; then
     echo "ios-ui-tests: tests: ${#only[@]} named (${only[*]})"
 else
-    echo "ios-ui-tests: tests: the full suite (without LaunchPerformanceTests)"
+    echo "ios-ui-tests: tests: the full suite (without LaunchPerformanceTests and ReleaseSmokeUITests)"
 fi
 stamp "xcodebuild start"
 # The status is xcodebuild's, whatever the filters after it do (stamp_stream never closes the pipe early).
