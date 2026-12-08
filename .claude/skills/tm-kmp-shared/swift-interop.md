@@ -11,10 +11,14 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   `AsyncStream` has ONE consumer for its lifetime — never store a `Flow` as a `let`
   and hand out multiple `for await` loops on it. Use a fresh `makeStream()` +
   continuation per consumer, matching `TrackingViewModel.makeEventsStream()`.
-- Kotlin coroutine scopes may run on `Dispatchers.Default`; resumption in Swift after
-  `for await` is NOT guaranteed to land on the MainActor even inside an `@MainActor`
-  class. Hop explicitly with `await MainActor.run { ... }` around any state mutation,
+- Kotlin coroutine scopes may run on `Dispatchers.Default`, and SKIE makes no promise about
+  the executor a `for await` resumes on; resumption in Swift after `for await` is NOT
+  guaranteed to land on the MainActor even inside an `@MainActor` class. Hop explicitly
+  with `await MainActor.run { ... }` around any state mutation,
   as both `observeTrackingState()` and `observeLocationIssues()` do.
+  The hops are kept on purpose, although a probe found the measured ones already on the main
+  actor: that was on the simulator alone, and the location-issues hop was never reached
+  (`tm-ios`, "SKIE interop from Swift", has the measurement and the owner decision of 2026-12-08).
 - Prefer domain types that cross cleanly (Long, Double, sealed types). Verify the
   inferred Swift type for anything generic before relying on it.
 

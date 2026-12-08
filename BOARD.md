@@ -147,15 +147,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
 
-### ios-mainactor-run-hop-redundant
-- Type: task
-- Area: iosApp/Tracking, iosApp/History
-- Order: 81
-- Source: owner decision 2026-11-16 (iOS skills spike follow-up), item 7
-- Problem: A temporary `MainActor.preconditionIsolated` before each of the three `await MainActor.run` hops (`HistoryViewModel.observe`, `TrackingViewModel.observeTrackingState` and `observeLocationIssues`) never fired: 7 hops in the History package tests (22 tests) and 64 in the Tracking package tests (89 tests) were already on the main actor, and the 9 UI tests passed with the probe in place (Xcode 27.1, iOS 26.5 simulator, packages in language mode 5). The location-issues hop was not reached by any test. `tm-ios` ("SKIE interop") and `tm-kmp-shared` say the resumption after `for await` is not guaranteed to be on the main actor. Reason for a record: an owner decision on a rule of two skills and on changing the view models, with the result of the simulator only.
-- Done when: the owner decides whether the three hops are removed and the two skill sentences corrected (after a test of the location-issues hop and a device run), or kept as a defensive measure with the sentences reworded.
-- Refs: `iosApp/Packages/History/Sources/History/HistoryViewModel.swift`; `iosApp/Packages/Tracking/Sources/Tracking/TrackingViewModel.swift`; `.claude/skills/tm-ios/SKILL.md` ("SKIE interop"); `.claude/skills/tm-kmp-shared/SKILL.md` ("SKIE and Swift-facing API design").
-
 ### android-ui-test-launch-seam
 - Type: task
 - Area: androidApp

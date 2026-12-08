@@ -170,8 +170,16 @@ fails, so observe through a use case that turns the failure into a value on the 
   `init`), store the `Task`, capture `[weak self]`, and cancel it deterministically (`deinit`
   plus the stop path).
 - Resumption after `for await` is **not** guaranteed to be on the MainActor, even inside an
-  `@MainActor` class, because Kotlin scopes can run on `Dispatchers.Default`. Wrap state
-  mutations in `await MainActor.run { ... }` as `observeTrackingState()` does.
+  `@MainActor` class: SKIE's `AsyncSequence` makes no promise about the executor it resumes on,
+  and Kotlin scopes can run on `Dispatchers.Default`. Wrap state mutations in
+  `await MainActor.run { ... }` as `observeTrackingState()` does.
+  The hops are kept on purpose (owner decision of 2026-12-08): a hop that is already on the main
+  actor costs little, and what was measured holds for the simulator alone. Measured on 2026-11-16
+  with a temporary `MainActor.preconditionIsolated` before the three hops of that time
+  (`HistoryViewModel.observe`, `TrackingViewModel.observeTrackingState` and `observeLocationIssues`):
+  the 7 hops in the History package tests and the 64 in the Tracking package tests were already on
+  the main actor (Xcode 27.1, iOS 26.5 simulator, language mode 5); no test reached the
+  location-issues hop, and nothing was measured on a device.
 - Kotlin sealed types: `switch onEnum(of: value) { case .tracking(let data): ... }`. Keep
   the switch exhaustive so a new Kotlin case breaks the Swift build.
 - Kotlin exceptions reach Swift as `NSError` with the Kotlin value in
