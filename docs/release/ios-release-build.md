@@ -21,3 +21,6 @@ Apple's pages (read 2026-12-08): `CFBundleShortVersionString` has "three period-
 - **`MARKETING_VERSION` (the version people see) has three integers** (`1.0.0`). Today it is `1.0`; the PR that prepares
   the first upload sets `1.0.0`, and the owner decides each later value.
 - Both values live in the protected project file, so the PR that changes them is the owner's to merge.
+- `scripts/check-ios-version-settings.sh` (in the gate's repo checks and CI's tooling job) fails when the values of
+  `MARKETING_VERSION`, or of `CURRENT_PROJECT_VERSION`, are not all equal across the project's targets and
+  configurations, and names two values that differ.
