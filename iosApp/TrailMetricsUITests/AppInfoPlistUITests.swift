@@ -19,7 +19,11 @@ final class AppInfoPlistUITests: XCTestCase {
     func test_infoPlist_declaresExemptEncryption_andSharesNoDocuments() throws {
         let plist = try Self.appInfoPlist()
 
-        XCTAssertEqual(plist["ITSAppUsesNonExemptEncryption"] as? Bool, false, "ITSAppUsesNonExemptEncryption is not NO")
+        XCTAssertEqual(
+            plist["ITSAppUsesNonExemptEncryption"] as? Bool,
+            false,
+            "ITSAppUsesNonExemptEncryption is not NO"
+        )
         XCTAssertNotEqual(plist["UIFileSharingEnabled"] as? Bool, true, "UIFileSharingEnabled exposes Documents")
         XCTAssertNotEqual(
             plist["LSSupportsOpeningDocumentsInPlace"] as? Bool,
@@ -37,7 +41,10 @@ final class AppInfoPlistUITests: XCTestCase {
             Self.appInfoPlist()["NSLocationWhenInUseUsageDescription"] as? String,
             "No location purpose string"
         )
-        XCTAssertTrue(purpose.contains("screen off"), "The purpose string does not mention recording with the screen off")
+        XCTAssertTrue(
+            purpose.contains("screen off"),
+            "The purpose string does not mention recording with the screen off"
+        )
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
         addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
