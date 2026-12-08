@@ -302,15 +302,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: `cold_start_first_frame_ms` has a baseline on a named real device of each platform (same test, same build as the emulator or simulator baseline, its runs recorded), or the owner decided not to take one.
 - Refs: `docs/performance/README.md`; `docs/performance/ios-cold-start.md`; `performance-baseline-remaining-metrics`.
 
-### flake-android-package-debug-incremental-failure
-- Type: task
-- Area: CI (`.github/workflows/ci.yml`), androidApp/app
-- Order: 720
-- Source: CI run 43707938041 (main, push, head 31b71dd, the merge of #296), 2026-11-15; escalated at count 3 from the entry `android-package-debug-incremental-failure` in `CI_FLAKES.md`
-- Problem: Needs the owner: the record stays until its Done when is met or the owner closes it (owner decision of 2026-12-06). `Android build — lint, Detekt, tests, coverage, debug build, Room export` failed three times on `main` in `Build` at `:androidApp:app:packageDebug` with "A failure occurred while executing com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" and no cause line: run 39606497367 (2026-10-21, head 90a0f7d), run 42835745551 (2026-11-10, the merge of #246, head 79fb11b) and run 43707938041 (2026-11-15, the merge of #296, head 31b71dd; failed after 21 s). None was re-run. Whether all three share one cause is not shown by the identical first line, and class `infra` is a hypothesis, not a finding. The capture is in place: the job now records, before `Build`, the runner image, whether Setup Gradle restored the Gradle User Home (its step log names each key) and the state of `androidApp/app/build` (step `Record the build state before assembleDebug`); `Build` runs `assembleDebug --stacktrace --info` into a file and prints its last 300 lines on a failure; on a failure the artifact `android-build-diagnostics` holds the whole log, the state before the build and the build directory after it. What is left needs the next occurrence.
-- Done when: the next occurrence's capture (the job log and the artifact `android-build-diagnostics`) names the cause, and then the flake no longer fails, or the step is changed so it cannot, shown on 5 consecutive runs of the job on `main`. If it never recurs, the owner closes the record.
-- Refs: CI runs 39606497367, 42835745551 and 43707938041; `CI_FLAKES.md` (`android-package-debug-incremental-failure`); `.github/workflows/ci.yml` (the Android job's steps `Record the build state before assembleDebug`, `Build` and `Upload the build diagnostics`).
-
 ### release-step-calls-main-ui-run
 - Type: task
 - Area: scripts, release
