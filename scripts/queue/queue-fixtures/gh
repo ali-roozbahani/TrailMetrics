@@ -12,6 +12,7 @@
 #   compare/<base>...<head>                 compare-<first 7 of head>
 #   commits/<sha>/check-runs?...            checks-<first 7 of sha>
 #   commits/<sha>                           commit-<first 7 of sha>
+#   actions/runs?head_sha=<sha>&...         actions-runs-<first 7 of sha>
 #   -X PUT .../pulls/<n>/update-branch ...  put-<n>
 echo "$*" >> "$FAKE_GH_STATE/log"
 [ "${1:-}" = api ] || { echo "fake gh: only api calls: $*" >&2; exit 1; }
@@ -27,6 +28,7 @@ case "$method $p" in
     "GET git/ref/heads/"*) b="${p#git/ref/heads/}"; key="ref-$(printf '%s' "$b" | tr / _)" ;;
     "GET compare/"*) h="${p##*...}"; key="compare-${h:0:7}" ;;
     "GET commits/"*"/check-runs?"*) s="${p#commits/}"; key="checks-${s:0:7}" ;;
+    "GET actions/runs?head_sha="*) s="${p#actions/runs?head_sha=}"; key="actions-runs-${s:0:7}" ;;
     "GET commits/"*/*) key="" ;;
     "GET commits/"*) s="${p#commits/}"; key="commit-${s:0:7}" ;;
     "PUT pulls/"*/update-branch) n="${p#pulls/}"; key="put-${n%/update-branch}" ;;

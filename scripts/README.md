@@ -65,7 +65,7 @@ a line names a file that does not exist. Each script's header says how to run it
 ## CI: after a push
 
 - `scripts/ci/pr-base.sh`: the PR's base commit for CI's base-comparing steps (validated, fetched when missing).
-- `scripts/wait-for-checks.sh`: waits for a commit's check runs (`--review-first` for the reviewer's; `--expect-head <sha>` after a push).
+- `scripts/wait-for-checks.sh`: waits for a commit's check runs (`--review-first` for the reviewer's; `--expect-head <sha>` after a push). The one exception: a GitHub-managed run (a workflow under `dynamic/`, such as Automatic Dependency Submission's `submit-gradle`) is never waited for or judged, here and in `scripts/queue/watch-prs.sh`, which reads checks through it.
 - `scripts/read-ci-verdict.sh`: the CI reviewer's verdict from its check run's annotation.
 - `scripts/rerun-failed-once.sh`: re-runs a finished run's failed jobs, once.
 - `scripts/cancel-head-ci.sh`: cancels the unfinished runs of an open PR's current head when a reviewer finding is going to be fixed.
