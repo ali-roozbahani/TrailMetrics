@@ -106,6 +106,24 @@ questionnaire there and answer from these facts.
    Apple's page could be read; on 2026-12-08 Apple's reasons page confirms CA92.1 ("information that is only
    accessible to the app itself") and C617.1 (files "inside the app container, app group container, or the app's
    CloudKit container").
+7. The dSYM upload check, in the same TestFlight session as the final smoke test (section 8). Step 3 says the dSYM is
+   uploaded, and so far only a simulator `dwarfdump` shows that it holds the Kotlin debug info
+   (`ios-release-build.md`, "The Kotlin framework of a Release build"); the first Archive is the first time the upload
+   path runs. No build of the app crashes in Kotlin on purpose, so the check uses a throwaway build:
+   - On a local branch that is never pushed, make the first line of both `TrackingSessionManager.start` functions
+     (`domain/.../tracking/TrackingSessionManager.kt`) `error("dSYM check")`. `start` is called from Swift and has no
+     `@Throws`, so the exception reaches the Kotlin hook (`installFatalKotlinExceptionReporter`) and ends the process.
+   - Give it its own `CURRENT_PROJECT_VERSION`, archive it as in step 3 and upload it as in step 5, for internal
+     testers only; never submit it for review. Install it from TestFlight, start a tracking session (the app crashes),
+     and launch it again so Crashlytics sends the reports.
+   - Pass: in Crashlytics, the non-fatal event the Kotlin hook records (type `kotlin.IllegalStateException`, reason
+     `dSYM check`) shows Kotlin frames with their file and line, `TrackingSessionManager.kt` with the line of the
+     `error` call among them, and the crash issue beside it shows symbolicated frames. Crashlytics lists the build's dSYM
+     UUID as uploaded.
+   - Fail: frames shown as addresses or as Swift frames only, or a "missing dSYM" notice for the build. Then the
+     release build is not uploaded until the upload phase is fixed (its log is in the Archive's build log, phase
+     "Upload Crashlytics dSYM").
+   - Then delete the branch, and archive and upload the release build from the commit of step 2.
 
 ## 6. The restricted directions keys
 
