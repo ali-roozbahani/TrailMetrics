@@ -26,9 +26,10 @@ enum class UiTestScenario(
     DeleteTwice(seedsHistory = true, heldCall = UiTestHeldCall.Delete, failsDelete = false, walksRoute = false),
 
     /**
-     * One seeded activity whose stored snapshot path is an old container's ([UiTestFixtures.SEEDED_SNAPSHOT_STORED_PATH]),
-     * and the snapshot file under that name in the current Application Support directory, written at launch: the
-     * History row shows the image only when the stored path resolves to the file. Nothing is held.
+     * One seeded activity whose stored snapshot path is an old container's
+     * ([UiTestFixtures.SEEDED_SNAPSHOT_STORED_PATH]), and the snapshot file under that name in the current Application
+     * Support directory, written at launch: the History row shows the image only when the stored path resolves to the
+     * file. Nothing is held.
      */
     HistoryWithSnapshot(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
 
