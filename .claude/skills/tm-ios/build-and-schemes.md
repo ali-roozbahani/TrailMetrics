@@ -15,7 +15,9 @@ Moved word for word from `SKILL.md`: the sections "Build integration (XCFramewor
   changed or the XCFramework is missing. With `--variant uitest` it also builds the test-only
   variant of `shared-uitest`, checks its API against production's (`scripts/check-variant-api.sh`)
   and copies it over the same
-  debug path (ADR-002, "Amendment"). The stamp is deleted before Gradle and written only after
+  debug path (ADR-002, "Amendment"). With `--variant release` it builds `:shared`'s framework in Kotlin's
+  release configuration (`assembleTrailMetricsSharedReleaseXCFramework`) and copies it over the same debug
+  path. The stamp is deleted before Gradle and written only after
   it succeeds. `SharedKit/Package.swift` points at the **debug** XCFramework output.
   Deliberately not hashed: `gradlew`, `gradle/wrapper/gradle-wrapper.jar` and
   `gradle/gradle-daemon-jvm.properties`. `gradle-wrapper.properties` names the Gradle version;
@@ -41,8 +43,8 @@ Moved word for word from `SKILL.md`: the sections "Build integration (XCFramewor
     output: Xcode reports "Cycle inside TrailMetrics".
   - The target's last phase, "Upload Crashlytics dSYM", runs Firebase's `Crashlytics/run` in a Release build
     when `GoogleService-Info.plist` is in the app, and exits at once otherwise (Debug, Debug-UITest, the gate,
-    CI). The Release app's dSYM holds the Kotlin framework's debug info (the linked framework is the debug
-    one, `release-build-links-debug-xcframework`), which is what symbolicates Kotlin frames in a report.
+    CI). The Release app's dSYM holds the Kotlin framework's debug info (the release framework's, which names
+    each Kotlin function with its source file and line), which is what symbolicates Kotlin frames in a report.
   - `scripts/pre-push-check.sh` runs it before the iOS build, then
     `scripts/check-production-framework.sh` on the production framework, and runs it with
     `--variant uitest` right before the package tests (see below).
@@ -114,8 +116,11 @@ Moved word for word from `SKILL.md`: the sections "Build integration (XCFramewor
     "Amendment").
 - How the variant is picked: `scripts/build-kmp-framework.sh` builds the variant when Xcode's
   `CONFIGURATION` is `Debug-UITest` (the pre-action and the `--build-phase` safety net alike),
-  and with `--variant uitest` when it is called outside Xcode; otherwise it builds production.
-  Both go to the same debug path, which `SharedKit/Package.swift` links in every configuration.
+  and with `--variant uitest` when it is called outside Xcode; the release variant when `CONFIGURATION` is
+  `Release` (Run in Release, Profile, Archive); otherwise it builds production. All three go to the same debug
+  path, which `SharedKit/Package.swift` links in every configuration. The gate and CI build Debug, so a Release or
+  Archive build in Xcode is where the release variant is built; switching between Debug and Release rebuilds the framework each time (a
+  release link takes about 46 s per slice against about 7 s for a debug link, measured 2026-12-08).
 - Running the UI tests locally (a concrete simulator; the pre-action builds the variant):
 
   ```bash

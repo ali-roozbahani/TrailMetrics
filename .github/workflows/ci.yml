@@ -243,6 +243,10 @@ jobs:
       - name: SwiftLint disable comments have a reason
         run: scripts/check-swiftlint-disable-reason.sh
 
+      # The app and the widget carry one version and one build number (docs/release/ios-release-build.md).
+      - name: iOS version settings agree
+        run: scripts/check-ios-version-settings.sh
+
       # The self-tests of group `tooling` (scripts/checks/self-tests-tooling.list), which the gate reads
       # too. The list check fails when a script with a --self-test is on neither list.
       - name: Script self-tests
