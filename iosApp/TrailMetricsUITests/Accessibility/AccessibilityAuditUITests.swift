@@ -38,6 +38,14 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor
+    func test_locationDisclosure_passesTheAccessibilityAudit() throws {
+        let app = XCUIApplication.launched(scenario: "GenerateTwice", disclosureAccepted: false)
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10), "Location disclosure not shown")
+
+        try audit(app, screen: "Location disclosure")
+    }
+
+    @MainActor
     func test_routeScreen_passesTheAccessibilityAudit() throws {
         let app = XCUIApplication.launched(scenario: "GenerateTwice")
         XCTAssertTrue(app.buttons["route.resetButton"].waitForExistence(timeout: 10), "Route screen not shown")

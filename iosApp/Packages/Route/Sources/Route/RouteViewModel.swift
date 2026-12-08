@@ -16,6 +16,10 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var userProfile: UserProfile?
     @Published public private(set) var selectedActivityType: ActivityType = .running
     @Published public private(set) var isLoading = false
+    /// The location and directions disclosure is on screen (`LocationDisclosureSheet`).
+    @Published public private(set) var isDisclosurePresented = false
+    /// The user chose "Not now" on the disclosure: no location, no route planning until they accept.
+    @Published public private(set) var isRoutePlanningOff = false
 
     public var canGenerateRoute: Bool {
         startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
@@ -50,19 +54,23 @@ public class RouteViewModel: ObservableObject {
     private let generateClosedRouteUseCase: GenerateClosedRouteUseCase
     private let userProfileRepository: UserProfileRepository
     private let routeDraftKeeper: RouteDraftKeeper
+    private let locationDisclosure: LocationDisclosureConsent
 
     public init(
         getCurrentLocationUseCase: GetCurrentLocationUseCase = KoinHelper().getCurrentLocationUseCase(),
         generateClosedRouteUseCase: GenerateClosedRouteUseCase = KoinHelper().generateClosedRouteUseCase(),
         userProfileRepository: UserProfileRepository = KoinHelper().userProfileRepository(),
-        routeDraftKeeper: RouteDraftKeeper = KoinHelper().routeDraftKeeper()
+        routeDraftKeeper: RouteDraftKeeper = KoinHelper().routeDraftKeeper(),
+        locationDisclosure: LocationDisclosureConsent = UserDefaultsLocationDisclosureConsent()
     ) {
         self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.generateClosedRouteUseCase = generateClosedRouteUseCase
         self.userProfileRepository = userProfileRepository
         self.routeDraftKeeper = routeDraftKeeper
+        self.locationDisclosure = locationDisclosure
 
         restorePlan()
+        isDisclosurePresented = !locationDisclosure.isAccepted
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }
@@ -134,7 +142,9 @@ public class RouteViewModel: ObservableObject {
         }
     }
 
+    /// Asks for location only once the disclosure is accepted: the system request comes after it.
     private func loadCurrentLocation() {
+        guard locationDisclosure.isAccepted else { return }
         Task {
             do {
                 let location = try await getCurrentLocationUseCase.invoke()
@@ -150,6 +160,8 @@ public class RouteViewModel: ObservableObject {
     }
 
     public func onMapTapped(_ coordinates: Coordinates) {
+        // Planning is off until the disclosure is accepted; the screen says so (`isRoutePlanningOff`).
+        guard locationDisclosure.isAccepted else { return }
         routeDraftKeeper.onUserChange()
         cancelGeneration()
         let waypoint = RoutePoint(coordinates: coordinates, order: Int32(waypoints.count))
@@ -159,6 +171,11 @@ public class RouteViewModel: ObservableObject {
     }
 
     public func onGenerateRouteClicked() {
+        // The route points go to the directions service: never before the disclosure is accepted.
+        guard locationDisclosure.isAccepted else {
+            isDisclosurePresented = true
+            return
+        }
         routeDraftKeeper.onUserChange()
         // A tap while a generation runs would only repeat the (paid) directions call.
         guard generationTask == nil, let startPoint else { return }
@@ -229,6 +246,25 @@ public class RouteViewModel: ObservableObject {
         savePlan()
     }
 
+    /// "Continue" on the disclosure: kept on the device, then the system's location request and route planning.
+    public func onDisclosureAccepted() {
+        locationDisclosure.accept()
+        isDisclosurePresented = false
+        isRoutePlanningOff = false
+        loadCurrentLocation()
+    }
+
+    /// "Not now" on the disclosure: nothing is asked or sent, and the screen shows that planning is off.
+    public func onDisclosureDeclined() {
+        isDisclosurePresented = false
+        isRoutePlanningOff = true
+    }
+
+    /// The way back from "Not now": the disclosure again.
+    public func onTurnOnRoutePlanningClicked() {
+        isDisclosurePresented = true
+    }
+
     public func onActivityTypeSelected(_ activityType: ActivityType) {
         routeDraftKeeper.onUserChange()
         selectedActivityType = activityType
@@ -248,6 +284,11 @@ public class RouteViewModel: ObservableObject {
     }
 
     public func onStartTrackingClicked() {
+        // Tracking records location: a plan restored from before the disclosure existed does not skip it.
+        guard locationDisclosure.isAccepted else {
+            isDisclosurePresented = true
+            return
+        }
         routeDraftKeeper.onUserChange()
         // A tap while one runs would emit a second event: a second `.navigateToTracking` pushes
         // Tracking twice, or is kept while Tracking covers RouteView and opens it again on return.
