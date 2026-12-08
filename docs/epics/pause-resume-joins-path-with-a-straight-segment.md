@@ -272,8 +272,8 @@ platforms (Android AVD, iOS simulator; `scripts/classify-changes.sh --ui-scope`)
 `recordedPath` does). After PRs 3 and 5 it shows the gaps, with no change to the snapshot code. How it is checked: the automated
 tests pin what is drawn at Finish (Android: `FakeGoogleMap.polylinePoints` in the Finished state; iOS: `TrackingMapContent` in the
 Finished state). The pixels of the saved file are a human check: no test renders a real `GoogleMap` or `GMSMapView`, and the iOS UI
-tests have no scenario that reaches the snapshot (board record `ios-history-row-snapshot-image-ui-test`; the snapshot request
-handling has package tests, `MapSnapshotRequestHandlerTests`). `tm-pr-workflow` Tier 2, reason 1.
+tests reach only a seeded snapshot file in History (`HistoryRowSnapshotUITests`), not the snapshot saved at Finish (the snapshot
+request handling has package tests, `MapSnapshotRequestHandlerTests`). `tm-pr-workflow` Tier 2, reason 1.
 
 ### The owner's device checks at the end (after PR 6), on each platform (Android device, iPhone)
 
