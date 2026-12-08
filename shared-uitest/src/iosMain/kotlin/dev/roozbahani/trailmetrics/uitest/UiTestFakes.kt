@@ -17,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSData
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSURL
+import platform.Foundation.NSUserDomainMask
+import platform.Foundation.create
+import platform.Foundation.writeToFile
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -150,8 +158,16 @@ internal class UiTestActivityHistoryRepository(
     private val controls: UiTestControls
 ) : ActivityHistoryRepository {
     private val activities = MutableStateFlow(
-        if (scenario.seedsHistory) listOf(UiTestFixtures.seededActivity) else emptyList()
+        when {
+            scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
+            scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)
+            else -> emptyList()
+        }
     )
+
+    init {
+        if (scenario.seedsSnapshot) writeSeededSnapshotFile()
+    }
     private val lastId = MutableStateFlow(activities.value.maxOfOrNull { it.id } ?: 0L)
 
     @Throws(Exception::class, CancellationException::class)
@@ -193,3 +209,28 @@ internal class UiTestUserProfileRepository : UserProfileRepository {
 
 /** The failure of every delete in [UiTestScenario.FailedDelete]. */
 internal class UiTestDeleteFailedException : Exception("UI test scenario FailedDelete: delete failed")
+
+/**
+ * Writes the seeded snapshot ([UiTestFixtures.SEEDED_SNAPSHOT_PNG_BASE64]) as [UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME]
+ * in the current Application Support directory, replacing an earlier launch's file. A failure stops the launch: a
+ * scenario that cannot seed its file would make the UI test's red mean nothing.
+ */
+@OptIn(ExperimentalForeignApi::class) // createDirectoryAtPath takes the error out-parameter
+internal fun writeSeededSnapshotFile() {
+    val directory = (NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask)
+        .firstOrNull() as? NSURL)?.path
+    checkNotNull(directory) { "No Application Support directory for the seeded snapshot" }
+    val encoded = UiTestFixtures.SEEDED_SNAPSHOT_PNG_BASE64
+    val data = checkNotNull(NSData.create(base64EncodedString = encoded, options = 0u)) {
+        "The seeded snapshot is not valid base64"
+    }
+    NSFileManager.defaultManager.createDirectoryAtPath(
+        directory,
+        withIntermediateDirectories = true,
+        attributes = null,
+        error = null
+    )
+    check(data.writeToFile("$directory/${UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME}", atomically = true)) {
+        "The seeded snapshot could not be written"
+    }
+}

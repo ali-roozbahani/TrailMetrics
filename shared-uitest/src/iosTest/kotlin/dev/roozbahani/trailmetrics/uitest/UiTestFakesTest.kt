@@ -9,6 +9,7 @@ import dev.roozbahani.trailmetrics.domain.model.calculateRouteProgress
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
@@ -17,12 +18,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform
+import platform.Foundation.NSData
+import platform.Foundation.create
+import platform.Foundation.dataWithContentsOfFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -138,6 +143,25 @@ class UiTestFakesTest {
         assertEquals(UiTestFixtures.seededActivity, launch.history.getActivity(UiTestFixtures.SEEDED_ACTIVITY_ID))
         assertEquals(0, launch.controls.deleteCount)
     }
+
+    @Test
+    fun `HistoryWithSnapshot seeds an old container's stored path that resolves to the written snapshot file`() =
+        runTest {
+            val launch = launchUiTest(UiTestScenario.HistoryWithSnapshot)
+
+            val seeded = launch.history.getActivity(UiTestFixtures.SEEDED_ACTIVITY_ID)
+            assertEquals(UiTestFixtures.SEEDED_SNAPSHOT_STORED_PATH, seeded?.snapshotFilePath)
+            val resolved = KoinPlatform.getKoin().get<SnapshotFileDeleter>().resolve(seeded?.snapshotFilePath)
+            assertNotNull(resolved, "The stored path resolves to no file")
+            assertTrue(resolved.endsWith("/${UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME}"), resolved)
+            assertFalse(resolved.startsWith("/var/mobile/Containers"), "The old container's path was kept: $resolved")
+            val written = NSData.dataWithContentsOfFile(resolved)
+            assertNotNull(written, "No snapshot file at $resolved")
+            assertEquals(
+                NSData.create(base64EncodedString = UiTestFixtures.SEEDED_SNAPSHOT_PNG_BASE64, options = 0u),
+                written
+            )
+        }
 
     @Test
     fun `DeleteTwice counts both held deletes of the same id and empties the history`() = runTest {
