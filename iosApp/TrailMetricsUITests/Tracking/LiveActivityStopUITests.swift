@@ -61,7 +61,7 @@ final class LiveActivityStopUITests: XCTestCase {
         // A launch without a scenario argument (the locale only), as the intent's process was: it reads the Room
         // store that process left.
         let app = XCUIApplication()
-        app.launchArguments += XCUIApplication.localeArguments()
+        app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.disclosureAcceptedArguments
         app.launch()
         expectRouteScreenWithNoSession(in: app, after: "the relaunch")
 

@@ -17,5 +17,6 @@ final class LocalizationTests: XCTestCase {
             in: .module
         )
         LocalizationAssertions.assertResolves(key: "Generate Route", to: "Generate Route", in: .module)
+        LocalizationAssertions.assertResolves(key: "location_disclosure_title", to: "Location use", in: .module)
     }
 }

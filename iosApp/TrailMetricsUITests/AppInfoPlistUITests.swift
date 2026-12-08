@@ -50,6 +50,7 @@ final class AppInfoPlistUITests: XCTestCase {
         addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
 
         app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.noScenarioArguments
+        app.launchArguments += XCUIApplication.disclosureAcceptedArguments
         app.launch()
 
         let alert = Springboard().app.alerts.firstMatch

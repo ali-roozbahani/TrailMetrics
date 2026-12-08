@@ -220,6 +220,66 @@
           }
         }
       }
+    },
+    "location_disclosure_title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location use"
+          }
+        }
+      }
+    },
+    "location_disclosure_text" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, and to put the start of a planned route where you are. While a session is recording, it keeps using your location with the screen off or the app in the background, and shows the session in a Live Activity. Your recorded sessions stay on this device. To draw a planned route, its start point and the points you add on the map are sent to Google's directions service.\n\nIf you continue, iOS asks you to allow location access."
+          }
+        }
+      }
+    },
+    "location_disclosure_continue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "location_disclosure_not_now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "route_planning_off_message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route planning is off. It needs your location, and it sends the route's points to Google's directions service."
+          }
+        }
+      }
+    },
+    "route_planning_turn_on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on route planning"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
