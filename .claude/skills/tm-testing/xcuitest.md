@@ -36,6 +36,12 @@ uses them clears the store in its tear-down with `XCUIApplication.clearPersisted
 `PlannedRouteInRoomStore` (cleared at launch) and `RoomStoredRoutePlan` (as stored) use the production (Room)
 route-draft store the same way, and `ClearedRoomSessionStore` clears that table too.
 
+Every launch of the UI tests also passes `-locationDisclosureAccepted YES` (`disclosureAcceptedArguments`): the Route
+screen's location disclosure then counts as accepted for that launch, through the arguments' domain of the key that
+`UserDefaultsLocationDisclosureConsent` reads, without being stored. `launched(scenario:disclosureAccepted: false)` and
+`disclosureNotAcceptedArguments` pass `NO` instead, for the disclosure's own tests (`LocationDisclosureUITests`, the
+disclosure's case of `AccessibilityAuditUITests`), so the sheet shows whatever an earlier test stored.
+
 ## Probe
 
 In a scenario launch the app shows a top-centre overlay: text `uitest.probe` (`refreshes=<n>

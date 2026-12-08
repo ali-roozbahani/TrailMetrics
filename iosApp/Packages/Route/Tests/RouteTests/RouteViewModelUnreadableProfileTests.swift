@@ -109,7 +109,8 @@ final class RouteViewModelUnreadableProfileTests: XCTestCase {
                 directionsRepository: FakeDirectionsRepository(route: RouteFixtures.route)
             ),
             userProfileRepository: repository,
-            routeDraftKeeper: makeRouteDraftKeeper()
+            routeDraftKeeper: makeRouteDraftKeeper(),
+            locationDisclosure: FakeLocationDisclosureConsent(isAccepted: true)
         )
         await waitUntil { viewModel.startPoint != nil }
         tapWaypoints(3, on: viewModel)
