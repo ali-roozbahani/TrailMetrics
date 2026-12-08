@@ -5,16 +5,16 @@ The owner's decisions of 2026-12-07 on the eleven production gaps of the Android
 the spike's. Each item says what exists, what was decided and
 why; a declined item is reopened only by a new reason, not by a new list.
 
-## Before the first release
+## Done before the first release
 
-- **Release logging** (item 4). Debug logging becomes a no-op in release builds, shown by a test, and the check that
-  no log line carries coordinates (`tm-robustness` E5 for crash reports) is kept true and written down: queue entry
-  `android-release-logging`.
+- **Release logging** (item 4). Done in #542: `AndroidLogger` writes debug lines only when the app is debuggable
+  (`AndroidLoggerAndroidHostTest`), and no log line carries location data or an exception's message, on either
+  platform (`tm-robustness` E6; the last lines were fixed in the follow-up `log-exception-class-only-sweep`).
 
 ## Owner settings
 
-- **Dependency vulnerability alerts** (item 5). The owner switches on GitHub's Dependabot security alerts (a repository
-  setting; no pull requests, no workflow). Version-update pull requests (Dependabot or Renovate for Gradle, SwiftPM and
+- **Dependency vulnerability alerts** (item 5). Done: the owner switched on GitHub's Dependabot security alerts (a
+  repository setting; no pull requests, no workflow). Version-update pull requests (Dependabot or Renovate for Gradle, SwiftPM and
   GitHub Actions, with the Kotlin, KSP, SKIE, Compose compiler and Room group moving together) come after the first
   release.
 
