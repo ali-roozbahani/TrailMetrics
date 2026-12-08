@@ -35,6 +35,8 @@
 #   repos/{owner}/{repo}/git/ref/heads/<base>                every read, once per base branch
 #   repos/{owner}/{repo}/compare/<base sha>...<head sha>     only when either SHA changed
 #   check runs of the head SHA (through wait-for-checks.sh)  only until they are green or red
+#     (and the SHA's workflow runs, read by it to drop GitHub-managed runs such as submit-gradle: they never make a
+#     PR running or red; wait-for-checks.sh, header)
 #   repos/{owner}/{repo}/pulls/<n>                           only when a PR left the open list
 # With 5 PRs whose checks are done that is 2 calls a minute; a PR whose checks run adds 1 to 2.
 # A failed read is retried: up to 3 failed reads in a row (one step apart); the 4th exits 2.
@@ -199,6 +201,14 @@ self_test() {
     R="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"failure"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
     RUN="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' in_progress null),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
     MISS='{"check_runs":[]}'
+    # The same with check suites, next to GitHub's Automatic Dependency Submission run (a workflow under dynamic/,
+    # job submit-gradle), which is never judged: suite 1 is ci.yml, 2 pr-review.yml, 3 the dynamic workflow.
+    runs_() { printf '{"name":"%s","status":"%s","conclusion":%s,"head_sha":"x","id":1,"check_suite":{"id":%s}}' "$1" "$2" "$3" "$4"; }
+    WR='{"workflow_runs":[{"path":".github/workflows/ci.yml","check_suite_id":1},{"path":".github/workflows/pr-review.yml","check_suite_id":2},{"path":"dynamic/dependency-graph/auto-submission","check_suite_id":3}]}'
+    req_() { printf '%s,%s' "$(runs_ 'Repo tooling — policy checks and script self-tests' completed "$1" 1)" "$(runs_ 'Review — pr-reviewer' completed '"success"' 2)"; }
+    GDF="{\"check_runs\":[$(req_ '"success"'),$(runs_ submit-gradle completed '"failure"' 3)]}"
+    GDP="{\"check_runs\":[$(req_ '"success"'),$(runs_ submit-gradle in_progress null 3)]}"
+    RDF="{\"check_runs\":[$(req_ '"failure"'),$(runs_ submit-gradle completed '"failure"' 3)]}"
     pr_() { # pr_ <number> <head sha> [<author>] [<base>]
         printf '{"number":%s,"user":{"login":"%s"},"base":{"ref":"%s"},"head":{"ref":"chore/pr-%s","sha":"%s"},"draft":false}' \
             "$1" "${3:-peter-christofer-bot}" "${4:-main}" "$1" "$2"
@@ -232,6 +242,22 @@ OPEN 3"
     case_ once-red; base_; put pulls.json "[$(pr_ 4 "$A")]"; put compare-aaaaaaa.json '{"behind_by":0}'; put checks-aaaaaaa.json "$R"
     run --once; expect "--once red checks" 0 "#4	main	chore/pr-4 ${A:0:12}	open	behind=0	checks=red
 OPEN 1"
+
+    # The dependency submission run never decides: failed or still running next to green required checks is green,
+    # and a failed required check next to it is still red.
+    case_ once-dependency-submission; base_
+    put pulls.json "[$(pr_ 5 "$A"),$(pr_ 6 "$B"),$(pr_ 7 "$C2")]"
+    put compare-aaaaaaa.json '{"behind_by":0}'; put compare-bbbbbbb.json '{"behind_by":0}'; put compare-ccccccc.json '{"behind_by":0}'
+    put checks-aaaaaaa.json "$GDF"; put checks-bbbbbbb.json "$GDP"; put checks-ccccccc.json "$RDF"
+    put actions-runs-aaaaaaa.json "$WR"; put actions-runs-bbbbbbb.json "$WR"; put actions-runs-ccccccc.json "$WR"
+    run --once
+    expect "--once ignores the dependency submission run" 0 "#5	main	chore/pr-5 ${A:0:12}	open	behind=0	checks=green
+#6	main	chore/pr-6 ${B:0:12}	open	behind=0	checks=green
+#7	main	chore/pr-7 ${C2:0:12}	open	behind=0	checks=red
+OPEN 3"
+    case_ green-dependency-submission-failed; base_; put pulls.json "[$(pr_ 1 "$A")]"; put compare-aaaaaaa.json '{"behind_by":0}'
+    put checks-aaaaaaa-1.json "$RUN"; put checks-aaaaaaa-2.json "$GDF"; put actions-runs-aaaaaaa.json "$WR"
+    run --wait; expect "CHECKS_DONE green with the dependency submission run failed" 0 "CHECKS_DONE green #1 ${A:0:12}"
 
     # --wait events
     case_ merged; base_; put pulls-1.json "[$(pr_ 1 "$A"),$(pr_ 2 "$B")]"; put pulls-3.json "[$(pr_ 2 "$B")]"

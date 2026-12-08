@@ -59,7 +59,18 @@
 # Reads only through REST (`gh api` GET):
 #   repos/{owner}/{repo}/pulls/<N>
 #   repos/{owner}/{repo}/commits/<sha>/check-runs?filter=latest&per_page=100   (first page only)
+#   repos/{owner}/{repo}/actions/runs?head_sha=<sha>&per_page=100              (while a check suite is not among them)
 # It never cancels or re-runs anything.
+#
+# GitHub-managed runs are not waited for and never judged. A check run whose check suite belongs to a workflow
+# run with a path under `dynamic/` (a workflow GitHub generates, not a file of this repository: Automatic Dependency
+# Submission, `dynamic/dependency-graph/auto-submission`, whose job `submit-gradle` runs on every branch push) is
+# dropped before anything is judged and is not printed: green, red or still running, it changes nothing. It is
+# found by its workflow run's path, read from the workflow runs of the SHA, not by the job's name, so a job of this
+# repository's own workflows with the same name still counts. The workflow runs are read again at every step while a
+# check suite of the SHA is not among them (a workflow run not listed yet, or a GitHub App's check with no workflow
+# run): such a suite's check runs are kept and judged until then, so a late listing can only make the wait longer,
+# never green. A check run with no check suite (the older fixtures) is kept.
 #
 # When a name has more than one check run for the SHA (a PR closed and reopened), only the newest
 # counts: latest `started_at` (a run not started yet counts as newest), then highest run id. The
@@ -212,6 +223,29 @@ fetch() {
     fails=0
 }
 
+# drop_dynamic_runs <scratch dir>: removes from <dir>/runs.json every check run whose check suite belongs to a
+# GitHub-managed workflow run (path under `dynamic/`, see the header). The workflow runs of the SHA are read
+# only while a check suite of runs.json has not been seen among them; seen suites are kept in <dir>/suites.json.
+drop_dynamic_runs() {
+    local dir="$1" unseen
+    [ -f "$dir/suites.json" ] || echo '{"seen":[],"dynamic":[]}' > "$dir/suites.json"
+    unseen="$(jq -r --slurpfile s "$dir/suites.json" '[.check_runs[] | .check_suite.id // empty]
+        | unique | map(select(. as $id | $s[0].seen | any(. == $id) | not)) | length' "$dir/runs.json")" \
+        || die "check run data is not readable"
+    if [ "$unseen" -gt 0 ]; then
+        fetch "$dir/workflow-runs.json" "repos/{owner}/{repo}/actions/runs?head_sha=$SHA&per_page=100" "the workflow runs of $SHA"
+        jq --slurpfile r "$dir/workflow-runs.json" '($r[0].workflow_runs // error("no workflow_runs")) as $w
+            | {seen: ((.seen + [$w[] | .check_suite_id // empty]) | unique),
+               dynamic: ((.dynamic + [$w[] | select((.path // "") | startswith("dynamic/")) | .check_suite_id // empty]) | unique)}' \
+            "$dir/suites.json" > "$dir/suites.new" 2>/dev/null || die "workflow run data is not readable"
+        mv -- "$dir/suites.new" "$dir/suites.json"
+    fi
+    jq --slurpfile s "$dir/suites.json" '.check_runs |= map(select((.check_suite.id // null) as $id
+        | $id == null or ($s[0].dynamic | any(. == $id) | not)))' "$dir/runs.json" > "$dir/kept.json" \
+        || die "check run data is not readable"
+    mv -- "$dir/kept.json" "$dir/runs.json"
+}
+
 wait_for_checks() {
     local new_sha total pending names missing d rconc rdone
     d="$(mktemp -d)"
@@ -253,6 +287,7 @@ wait_for_checks() {
                 and ([(.started_at // "9999"), (.id // 0)] > [$s, ($r.id // 0)]))] | length == 0)))' \
             "$d/runs.json" > "$d/newest.json" || die "check run data is not readable"
         mv -- "$d/newest.json" "$d/runs.json"
+        drop_dynamic_runs "$d"
         total="$(jq -r '.check_runs | length' "$d/runs.json")"
         pending="$(jq -r '[.check_runs[] | select(.status != "completed")] | length' "$d/runs.json")"
         missing="$(jq -r --arg required "$REQUIRED_CHECKS" '[.check_runs[].name] as $have
