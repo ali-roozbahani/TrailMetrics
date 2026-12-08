@@ -20,6 +20,9 @@
 #   MAIN_GREEN <sha> light                 the run concluded success with its build jobs skipped
 #                                          (a light run, below): nothing broke, and it verifies
 #                                          no earlier commit                                   exit 0
+#   MAIN_GREEN <sha> android-only          the run concluded success with only the Android (or
+#   MAIN_GREEN <sha> ios-only              only the iOS) build job run and the other skipped (a
+#                                          one-platform run, below)                            exit 0
 #   MAIN_RED <sha> <failed jobs>           failure, timed_out or startup_failure               exit 1
 #   MAIN_RUNNING <sha>                     the commit's run is queued or in progress, or no
 #                                          run exists yet (a push run appears a few seconds
@@ -37,8 +40,8 @@
 # The commit is origin/main's head. A usage error exits 2.
 #
 # --recent <n> prints one line per run, newest first, then a summary line:
-#   <run id> <merge SHA> <#PR|-> <conclusion|running> [full|light] [failed: <job names>]
-#   RECENT green=<n> light=<n> red=<n> running=<n> unverified=<n> unacknowledged-red=<n>
+#   <run id> <merge SHA> <#PR|-> <conclusion|running> [full|light|android-only|ios-only] [failed: <job names>]
+#   RECENT green=<n> light=<n> one-platform=<n> red=<n> running=<n> unverified=<n> unacknowledged-red=<n>
 # The PR number is the `(#N)` that ends the commit subject (first line of the head commit message; the run title is cut short), `-` when there is none. A red run is
 # failure, timed_out or startup_failure (its failed jobs are read); a run that is not completed is
 # `running`; a cancelled run is `unverified` until a newer FULL run of main is green (the line says `cancelled
@@ -47,11 +50,15 @@
 # Light and full (owner decision of 2026-12-07): a push run is classified like a pull request
 # (scripts/classify-changes.sh --github), and a light one skips the Android and iOS build jobs. A green run is
 # `success full` when both build jobs ("Android build — ..." and "iOS build — ...") succeeded and `success light` when
-# both were skipped, read from its jobs; any other mix, or a jobs read that fails, is MAIN_UNKNOWN (exit 4), so a run is
-# never taken for full by mistake. `green=` counts the full green runs and `light=` the light ones. A light run is
-# green for "nothing broke" (exit 0 when it is the newest), but it verifies nothing: it does not verify an older
-# cancelled run, it is not the "later green push run" of the red-run acknowledgement (below), and it is not a green
-# run of a build job in a flake count (tm-pr-workflow, flake-log.md). The exit code is that of the newest run (0 green, 1 red, 3 running, 5 unverified, 4 for another conclusion,
+# both were skipped, read from its jobs. One platform (owner decision of 2026-12-08): a full push whose files can affect
+# one platform only runs that platform's build job alone (classify-changes.sh, "CI platform"); its green run is
+# `success android-only` (the Android job succeeded, the iOS job was skipped) or `success ios-only` (the reverse). Any
+# other mix, or a jobs read that fails, is MAIN_UNKNOWN (exit 4), so a run is never taken for full by mistake. `green=`
+# counts the full green runs, `light=` the light ones and `one-platform=` the android-only and ios-only ones. A light
+# or one-platform run is green for "nothing broke" (exit 0 when it is the newest), but it is not a full green run: it
+# does not verify an older cancelled run and it is not the "later green push run" of the red-run acknowledgement
+# (below). In a flake count a run counts for a platform's job when that job ran and was green: a full run, or the
+# one-platform run of that platform; a light run counts for neither (tm-pr-workflow, flake-log.md). The exit code is that of the newest run (0 green, 1 red, 3 running, 5 unverified, 4 for another conclusion,
 # no run, or any failed or unreadable `gh` read). A red run is unacknowledged when its id is above the stored
 # acknowledged id.
 #
@@ -63,7 +70,7 @@
 # annotation says "The job was not acquired by Runner of type hosted", that job ran no step, and a later
 # green run of main or a green full UI run is on a commit that contains the red run's commit. That case
 # allows --ack <run id> only when every unacknowledged red run at or below <run id> is of this kind. "A later green run
-# of main" means a full one (`success full`): a light run built nothing. The
+# of main" means a full one (`success full`): a light run built nothing, and a one-platform run built one platform. The
 # script does not check the three facts; the caller reads them.
 # Environment: MAIN_CI_STATUS_HEAD (a 40-hex SHA) replaces the local ref, for the self-test.
 #
@@ -85,19 +92,23 @@ unknown() {
     exit 4
 }
 
-# run_kind <run id>: sets KIND to `full` (both build jobs succeeded) or `light` (both skipped), from the run's jobs.
+# run_kind <run id>: sets KIND to `full` (both build jobs succeeded), `light` (both skipped), `android-only` (the Android
+# job succeeded, the iOS job skipped) or `ios-only` (the reverse), from the run's jobs.
 # Anything else ends the script with MAIN_UNKNOWN. Called in the script's own shell (never in $(...)), so that unknown
 # exits it.
 run_kind() {
     gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" > "$D/kind.json" 2>/dev/null \
         || unknown "gh api failed reading the jobs of run $1"
     jq -e '.jobs | type == "array"' "$D/kind.json" > /dev/null 2>&1 || unknown "the job list of run $1 is not readable"
-    KIND="$(jq -r '[.jobs[] | select((.name | startswith("Android build — ")) or (.name | startswith("iOS build — "))) | .conclusion]
-        | if length == 2 and all(. == "success") then "full" elif length == 2 and all(. == "skipped") then "light" else "-" end' \
+    KIND="$(jq -r '[.jobs[] | select(.name | startswith("Android build — ")) | .conclusion] as $a
+        | [.jobs[] | select(.name | startswith("iOS build — ")) | .conclusion] as $i
+        | if ($a | length) != 1 or ($i | length) != 1 then "-"
+          else {"success success": "full", "skipped skipped": "light", "success skipped": "android-only",
+                "skipped success": "ios-only"}[$a[0] + " " + $i[0]] // "-" end' \
         "$D/kind.json" 2>/dev/null)"
     case "$KIND" in
-        full | light) ;;
-        *) unknown "run $1 concluded success, but its build jobs are neither both run nor both skipped: light or full is not known" ;;
+        full | light | android-only | ios-only) ;;
+        *) unknown "run $1 concluded success, but its build jobs are not one of full, light, android-only or ios-only: the kind is not known" ;;
     esac
 }
 
@@ -205,7 +216,7 @@ if [ -n "$RECENT" ]; then
            (if .status != "completed" then "running" else (.conclusion // "-") end)] | @tsv' "$D/runs.json")" \
         || unknown "the run list is not readable"
     [ -n "$ROWS" ] || unknown "no push run of ci.yml on main"
-    GREEN=0 LIGHT=0 RED=0 RUNNING=0 UNVER=0 UNACK=0 FIRST="" NEWER_GREEN=""
+    GREEN=0 LIGHT=0 ONE=0 RED=0 RUNNING=0 UNVER=0 UNACK=0 FIRST="" NEWER_GREEN=""
     while IFS=$'\t' read -r RID RSHA RPR RCONC; do
         [[ "$RID" =~ ^[0-9]+$ && "$RSHA" =~ ^[0-9a-f]{40}$ ]] || unknown "a run of the list is not readable"
         [ -n "$FIRST" ] || FIRST="$RCONC"
@@ -213,16 +224,16 @@ if [ -n "$RECENT" ]; then
         case "$RCONC" in
             success)
                 run_kind "$RID"
-                if [ "$KIND" = full ]; then
-                    GREEN=$((GREEN + 1)); [ -n "$NEWER_GREEN" ] || NEWER_GREEN="$RID"
-                else
-                    LIGHT=$((LIGHT + 1))
-                fi
+                case "$KIND" in
+                    full) GREEN=$((GREEN + 1)); [ -n "$NEWER_GREEN" ] || NEWER_GREEN="$RID" ;;
+                    light) LIGHT=$((LIGHT + 1)) ;;
+                    *) ONE=$((ONE + 1)) ;;
+                esac
                 echo "$RID $RSHA $PRTXT success $KIND"
                 ;;
             cancelled)
                 # The rows are newest first: NEWER_GREEN is the newest full green run above this one, if any (a light
-                # run built nothing, so it verifies nothing).
+                # run built nothing and a one-platform run one platform, so neither verifies it).
                 if [ -n "$NEWER_GREEN" ]; then
                     echo "$RID $RSHA $PRTXT cancelled verified-by $NEWER_GREEN"
                 else
@@ -243,7 +254,7 @@ if [ -n "$RECENT" ]; then
             *) echo "$RID $RSHA $PRTXT $RCONC" ;;
         esac
     done <<< "$ROWS"
-    echo "RECENT green=$GREEN light=$LIGHT red=$RED running=$RUNNING unverified=$UNVER unacknowledged-red=$UNACK"
+    echo "RECENT green=$GREEN light=$LIGHT one-platform=$ONE red=$RED running=$RUNNING unverified=$UNVER unacknowledged-red=$UNACK"
     case "$FIRST" in
         success) exit 0 ;;
         running) exit 3 ;;
@@ -272,7 +283,7 @@ echo "of head"
 case "$CONCLUSION" in
     success)
         run_kind "$ID"
-        if [ "$KIND" = light ]; then echo "MAIN_GREEN $WANT light"; else echo "MAIN_GREEN $WANT"; fi
+        if [ "$KIND" = full ]; then echo "MAIN_GREEN $WANT"; else echo "MAIN_GREEN $WANT $KIND"; fi
         exit 0
         ;;
     failure | timed_out | startup_failure)
@@ -285,7 +296,7 @@ case "$CONCLUSION" in
         exit 1
         ;;
     cancelled)
-        echo "MAIN_UNVERIFIED $WANT cancelled: nothing verified this commit; a green local full UI run on it (scripts/main-ui-run.sh --status) or the next full green push run of main does (a light run does not)"
+        echo "MAIN_UNVERIFIED $WANT cancelled: nothing verified this commit; a green local full UI run on it (scripts/main-ui-run.sh --status) or the next full green push run of main does (a light or one-platform run does not)"
         exit 5
         ;;
     *)
