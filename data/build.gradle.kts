@@ -100,22 +100,30 @@ dependencies {
 buildkonfig {
     packageName = "dev.roozbahani.trailmetrics.data"
 
+    // Each platform calls the directions service with its own key (owner decision of 2026-12-08), so each key can carry
+    // its own restrictions and quota: DIRECTIONS_API_KEY_ANDROID and DIRECTIONS_API_KEY_IOS in local.properties. A
+    // platform whose key is not set falls back to the shared DIRECTIONS_API_KEY, the setup of a debug build.
+    val sharedDirectionsKey = localProperties.getProperty("DIRECTIONS_API_KEY", "")
+    fun directionsKey(platformProperty: String): String = localProperties.getProperty(platformProperty, sharedDirectionsKey)
+
     defaultConfigs {
-        buildConfigField(
-            STRING,
-            "DIRECTIONS_API_KEY",
-            localProperties.getProperty("DIRECTIONS_API_KEY", "")
-        )
+        buildConfigField(STRING, "DIRECTIONS_API_KEY", sharedDirectionsKey)
         buildConfigField(STRING, "ANDROID_CERT_SHA1", "")
     }
 
     targetConfigs {
         create("android") {
+            buildConfigField(STRING, "DIRECTIONS_API_KEY", directionsKey("DIRECTIONS_API_KEY_ANDROID"))
             buildConfigField(
                 STRING,
                 "ANDROID_CERT_SHA1",
                 localProperties.getProperty("ANDROID_CERT_SHA1", "")
             )
+        }
+        listOf("iosArm64", "iosSimulatorArm64").forEach { iosTarget ->
+            create(iosTarget) {
+                buildConfigField(STRING, "DIRECTIONS_API_KEY", directionsKey("DIRECTIONS_API_KEY_IOS"))
+            }
         }
     }
 }

@@ -89,8 +89,8 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: iosApp, androidApp, config
 - Order: 66
 - Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: Part of the epic `ios-release-readiness`. Before the first distributed build (TestFlight or any build outside the owner's devices), the owner creates two restricted keys, one per platform, and the app switches to them. Owner decision: the current key is unrestricted and shared by both platforms, which is accepted for debug builds; it is not checked or changed here. Reason for a record: an owner action in the key provider's console, and a decision on how the app receives the new keys.
-- Done when: Two restricted keys exist, one per platform, the app of each platform reads its own, and no key value is in the repository.
+- Problem: Part of the epic `ios-release-readiness`. Before the first distributed build (TestFlight or any build outside the owner's devices), the owner creates two restricted keys, one per platform, and puts them in `local.properties` as `DIRECTIONS_API_KEY_ANDROID` and `DIRECTIONS_API_KEY_IOS` (the build reads each platform's own key since the PR of queue entry `directions-keys-per-platform`; without them both fall back to the shared `DIRECTIONS_API_KEY`). Which restrictions Google supports for these keys, with the recommendation: `docs/release/ios-app-store.md`. Owner decision: the current key is unrestricted and shared by both platforms, which is accepted for debug builds; it is not checked or changed here. Reason for a record: an owner action in the key provider's console.
+- Done when: Two restricted keys exist, one per platform, each in `local.properties` under its platform's name, and no key value is in the repository.
 - Refs: `ios-release-readiness`; `config/`; `iosApp/` and `androidApp/` secrets configuration (git-ignored, never read or written by the agent).
 
 ### ios-privacy-manifest-first-upload-check
