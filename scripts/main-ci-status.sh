@@ -34,7 +34,8 @@
 #                                          green local full UI run on that commit (`scripts/
 #                                          main-ui-run.sh --status`), or the next push run of
 #                                          main that is full and green (a later full run tests
-#                                          a tree that holds it; a light run does not)          exit 5
+#                                          a tree that holds it; a light or one-platform run
+#                                          does not)                                           exit 5
 #   MAIN_UNKNOWN <reason>                  a failed `gh` call, unreadable data, a conclusion
 #                                          that is none of the above (skipped, neutral, ...)   exit 4
 # The commit is origin/main's head. A usage error exits 2.
