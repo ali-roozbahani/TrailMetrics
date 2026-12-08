@@ -165,11 +165,11 @@ internal class UiTestActivityHistoryRepository(
             else -> emptyList()
         }
     )
+    private val lastId = MutableStateFlow(activities.value.maxOfOrNull { it.id } ?: 0L)
 
     init {
         if (scenario.seedsSnapshot) writeSeededSnapshotFile()
     }
-    private val lastId = MutableStateFlow(activities.value.maxOfOrNull { it.id } ?: 0L)
 
     @Throws(Exception::class, CancellationException::class)
     override suspend fun saveActivity(activity: ActivityRecord): Long {
