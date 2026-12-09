@@ -73,6 +73,9 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/check-kover-floors.sh              @ali-roozbahani
 /scripts/check-kover-floors.py              @ali-roozbahani
 /scripts/check-kover-floors-fixtures/       @ali-roozbahani
+/scripts/check-ios-coverage.sh              @ali-roozbahani
+/scripts/check-ios-coverage.py              @ali-roozbahani
+/scripts/check-ios-coverage-fixtures/       @ali-roozbahani
 /scripts/swiftlint-pin.sh                  @ali-roozbahani
 /config/swiftlint.pin                       @ali-roozbahani
 /config/ui-test-limits.properties           @ali-roozbahani

@@ -32,6 +32,7 @@
 #   A stop in (a) or (b), and any --static run, is not a fix attempt of the retry budget (tm-pr-workflow, retry-budget.md).
 #       -- end of --static; then, before the long steps, the iOS secrets config and the stray UI emulator --
 #   (c) unit tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
+#       with coverage, and their logic coverage against config/ios-package-coverage-floors.properties
 #   (d) coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build
 #   (e) the Android UI tests, then the iOS UI tests
 # The light/test-only/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their
@@ -40,8 +41,8 @@
 # test-only (scripts/classify-changes.sh --test-scope: every changed file is a test source, owner decision D6 of
 # docs/epics/gate-speed-and-live-activity-flake.md): (a) as always; (b) SwiftLint, detekt and, when a Kotlin test
 # changed (a `gradle:` line), Android lint; (c) only the named Gradle test tasks, and for named iOS packages the
-# test-only XCFramework variant they link and only those packages' tests; (d) coverage verify and the Room schema
-# export check. Skipped, each with a `skip` line that says why (a skipped step is not a pass): the full unit tests,
+# test-only XCFramework variant they link and only those packages' tests and coverage floors; (d) coverage verify and
+# the Room schema export check. Skipped, each with a `skip` line that says why (a skipped step is not a pass): the full unit tests,
 # the coverage report, assembleDebug and its analytics check, the production XCFramework and its check, the iOS build
 # and its analytics check, the checks before the long steps and both UI suites.
 # An epic subtask (gate_epic_subtask_tip: the branch is `<type>/<slug>-<subtask>`, exactly one local
@@ -328,6 +329,22 @@ check_kover_floors() {
     "$script" --base "$BASE_REF"
 }
 
+# iOS coverage floors (config/ios-package-coverage-floors.properties) only go up, every entry has its package and every
+# package with Tests/ its entry: compared with the merge base, in every classification (no Xcode needed), like the
+# Kover floors. Same check as CI's tooling job. Fail closed like check_kover_floors.
+check_ios_coverage_floors() {
+    local script="$REPO_ROOT/scripts/check-ios-coverage.sh"
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        echo "scripts/check-ios-coverage.sh is missing or not executable"
+        return 1
+    fi
+    if [ "$BASE_REF" = HEAD~1 ]; then
+        echo "no merge-base with origin/main: nothing to compare the floors with"
+        return 1
+    fi
+    "$script" --base "$BASE_REF"
+}
+
 # Room schema (Decision 4 of docs/epics/protected-paths-review-2.md): exported schema files are
 # append-only, a version bump has its schema file, migration and test, no destructive fallback.
 # Compared with the merge base, in every classification, light included (no Gradle needed). Same
@@ -381,6 +398,7 @@ gate_repo_checks() {
     run_step "heavy scripts check" scripts/check-heavy-scripts.sh
 
     run_step "kover floors" check_kover_floors
+    run_step "ios coverage floors" check_ios_coverage_floors
     run_step "room schema" check_room_schema
 
     # Script self-tests: the lists scripts/checks/self-tests-tooling.list and scripts/checks/self-tests.list, which
@@ -496,6 +514,7 @@ gate_unit_tests() {
         if [ -z "$TEST_IOS_PACKAGES" ]; then
             gate_skip "KMP XCFramework (test-only variant)" "test-only: no iOS package test changed"
             gate_skip "iOS package tests" "test-only: no iOS package test changed"
+            gate_skip "iOS package coverage" "test-only: no iOS package test changed"
         fi
         ios_packages="$TEST_IOS_PACKAGES"
     fi
@@ -509,10 +528,16 @@ gate_unit_tests() {
         run_step "KMP XCFramework (test-only variant)" scripts/build-kmp-framework.sh --variant uitest
 
         # Every iosApp/Packages/<Name>/ with a Tests/ directory is tested; others are skipped. With arguments
-        # (test-only), only the packages they name; a named package that does not exist fails the step.
+        # (test-only), only the packages they name; a named package that does not exist fails the step. Each package's
+        # coverage (docs/quality/ios-coverage.md) goes to <coverage dir>/<Name>.xcresult and, as xccov's JSON report,
+        # <Name>.json, which the next step reads.
+        local coverage_dir="$GATE_LOG_DIR/ios-coverage"
         # shellcheck disable=SC2016,SC2086 # the script is single-quoted on purpose; one word per package name
         run_step "iOS package tests" bash -c '
             set -uo pipefail
+            coverage_dir="$1"
+            shift
+            mkdir -p "$coverage_dir" || exit 1
             filter="$PWD/scripts/filter-xcode-log.sh"
             if [ ! -f "$filter" ] || [ ! -x "$filter" ]; then
                 echo "scripts/filter-xcode-log.sh is missing or not executable: xcodebuild not run"
@@ -544,14 +569,22 @@ gate_unit_tests() {
                     continue
                 fi
                 echo "--- $name: xcodebuild test"
+                rm -rf "$coverage_dir/$name.xcresult" "$coverage_dir/$name.json"
                 (cd "$pkg" && xcodebuild test \
                     -scheme "$name" \
                     -destination "platform=iOS Simulator,id=$SIM_ID" \
                     -skipMacroValidation \
+                    -enableCodeCoverage YES \
+                    -resultBundlePath "$coverage_dir/$name.xcresult" \
                     CODE_SIGNING_ALLOWED=NO 2>&1 | "$filter") || status=1
+                xcrun xccov view --report --json "$coverage_dir/$name.xcresult" >"$coverage_dir/$name.json" \
+                    || { echo "--- $name: no coverage report from xccov"; status=1; }
             done
             exit $status
-        ' ios-package-tests $ios_packages
+        ' ios-package-tests "$coverage_dir" $ios_packages
+        # Each package's logic-file line coverage and its floor, printed on every run (config/ios-package-coverage-floors.properties).
+        # shellcheck disable=SC2086 # one word per package name
+        run_step "iOS package coverage" scripts/check-ios-coverage.sh --results "$coverage_dir" $ios_packages
     fi
 }
 
@@ -1111,9 +1144,9 @@ gate_self_test() {
     # checks of both platforms, the checks before the long steps, (c) unit tests, (d) coverage and builds, (e) UI
     # tests, Android then iOS. A change of the order changes this list in the same diff.
     local a b full
-    a='board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
+    a='board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
     b='swiftlint version|swiftlint|fake swiftlint self-test|android lint|detekt|'
-    full="$a$b"'iOS secrets config|ui emulator free|unit tests|KMP XCFramework (test-only variant)|iOS package tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|'
+    full="$a$b"'iOS secrets config|ui emulator free|unit tests|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|'
     st_run full full true true true - order
     if [ "$(st_steps order)" = "$full" ]; then st_ok "the full gate runs its steps in the decided order"
     else st_bad "the order changed: got $(st_steps order) wanted $full"; fi
@@ -1141,7 +1174,7 @@ gate_self_test() {
     if [ "$(st_steps stop-first)" = 'board check|' ] && [ "$(cat "$ST_ROOT/stop-first.rc")" = 1 ]; then st_ok "a failed first step runs nothing after it"
     else st_bad "after a failed board check the gate ran: $(st_steps stop-first)"; fi
     st_run full full true true true "fake tooling self-test 1" stop-quiet
-    if [ "$(st_steps stop-quiet)" = 'board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|room schema|self-test list check|fake tooling self-test 1|' ] \
+    if [ "$(st_steps stop-quiet)" = 'board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|' ] \
         && grep -qxF 'Gate stopped after "fake tooling self-test 1". Fix it and run the gate again. Do not push.' "$ST_ROOT/stop-quiet.out"; then
         st_ok "the first failing self-test (a quiet step) stops the gate"
     else st_bad "after a failed quiet self-test the gate ran: $(st_steps stop-quiet)"; fi
@@ -1272,8 +1305,8 @@ gate_self_test() {
     local bs ts_kotlin ts_ios ts_both st_missing
     bs='swiftlint version|swiftlint|fake swiftlint self-test|'
     ts_kotlin="$a$bs"'android lint|detekt|unit tests (test-only)|coverage verify|room schema export fresh|'
-    ts_ios="$a$bs"'detekt|KMP XCFramework (test-only variant)|iOS package tests|coverage verify|room schema export fresh|'
-    ts_both="$a$bs"'android lint|detekt|unit tests (test-only)|KMP XCFramework (test-only variant)|iOS package tests|coverage verify|room schema export fresh|'
+    ts_ios="$a$bs"'detekt|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage verify|room schema export fresh|'
+    ts_both="$a$bs"'android lint|detekt|unit tests (test-only)|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage verify|room schema export fresh|'
     # st_skip <name> <step>...: the steps that have no `skip` line in $ST_ROOT/<name>.out, or nothing.
     st_skip() {
         local run="$1" step missing=""
@@ -1289,7 +1322,7 @@ gate_self_test() {
     if grep -qxF 'unit tests (test-only): ./gradlew :androidApp:feature-route:test --console=plain' "$ST_ROOT/to-android.args"; then
         st_ok "Android test-only runs only that module's test task"
     else st_bad "Android test-only, the unit test command: $(grep '^unit tests' "$ST_ROOT/to-android.args")"; fi
-    st_missing="$(st_skip to-android "KMP XCFramework (test-only variant)" "iOS package tests" "coverage report" \
+    st_missing="$(st_skip to-android "KMP XCFramework (test-only variant)" "iOS package tests" "iOS package coverage" "coverage report" \
         "assembleDebug" "no analytics (android)" "KMP XCFramework" "production framework check" "swift api dump" "iOS build" "no analytics (ios)" \
         "iOS secrets config" "ui emulator free")"
     if [ -z "$st_missing" ]; then st_ok "Android test-only prints a skip line for every step it skips"
@@ -1309,9 +1342,10 @@ gate_self_test() {
     if [ "$(st_steps to-ios)" = "$ts_ios" ]; then st_ok "iOS test-only runs (a), SwiftLint, detekt, the test-only variant, the package tests, coverage verify, the schema check"
     else st_bad "iOS test-only ran: $(st_steps to-ios)"; fi
     if grep -qxF 'KMP XCFramework (test-only variant): scripts/build-kmp-framework.sh --variant uitest' "$ST_ROOT/to-ios.args" \
-        && grep -q 'ios-package-tests Route$' "$ST_ROOT/to-ios.args"; then
-        st_ok "iOS test-only builds the test-only variant (O10) and tests only the named package"
-    else st_bad "iOS test-only, the commands: $(grep -E '^KMP|ios-package-tests' "$ST_ROOT/to-ios.args" | tr '\n' '/')"; fi
+        && grep -q 'ios-package-tests .*/ios-coverage Route$' "$ST_ROOT/to-ios.args" \
+        && grep -qE '^iOS package coverage: scripts/check-ios-coverage.sh --results .*/ios-coverage Route$' "$ST_ROOT/to-ios.args"; then
+        st_ok "iOS test-only builds the test-only variant (O10), tests only the named package and checks only its coverage"
+    else st_bad "iOS test-only, the commands: $(grep -E '^KMP|ios-package-tests|^iOS package coverage' "$ST_ROOT/to-ios.args" | tr '\n' '/')"; fi
     st_missing="$(st_skip to-ios "android lint" "unit tests" "coverage report" "assembleDebug" "no analytics (android)" \
         "KMP XCFramework" "production framework check" "swift api dump" "iOS build" "no analytics (ios)" "iOS secrets config" "ui emulator free")"
     if [ -z "$st_missing" ]; then st_ok "iOS test-only prints a skip line for every step it skips"

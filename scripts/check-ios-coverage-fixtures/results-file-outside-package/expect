@@ -1,0 +1,3 @@
+exit: 1
+args: --results RESULTS
+stderr: is outside iosApp/Packages/Pkg/

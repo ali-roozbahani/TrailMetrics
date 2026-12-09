@@ -1,0 +1,5 @@
+exit: 1
+args: --results RESULTS
+stdout:   Pkg            29/40 = 72.5 %  floor 75  UNDER
+stdout: ios coverage: FAILED
+stderr: Pkg: logic coverage 72.5 % (29/40) is under its floor 75

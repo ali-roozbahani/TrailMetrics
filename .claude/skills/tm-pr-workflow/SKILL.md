@@ -171,6 +171,12 @@ How it is enforced (the full text, with the exact shapes of the push and PR comm
   Lowering a floor is not supported by the mechanism: it needs a human PR that
   changes the script. A new module's first floor is a new entry plus the same read in its
   `build.gradle.kts`.
+  The iOS packages have the same ratchet in `config/ios-package-coverage-floors.properties`: each
+  package's line coverage of its logic files (the view files are its `exclude.` lines),
+  printed and enforced by `scripts/check-ios-coverage.sh --results` after the package tests (gate
+  and CI's `ios-build`), its floors checked against the base by `--base`. A PR that adds Swift
+  tests raises that floor the same way (the measured value is the gate's "iOS package coverage"
+  line), and a PR that adds a view file adds it to its package's `exclude.` line.
 - A task is not done until Tier 1 has been run **and** its result reported in the PR.
 - **A result is read from the check, not from what started it.** The result of a gate run is the line the gate itself prints
   last, and the record it writes for exactly the commit it checked. The exit code of a wrapper, a background task or a pipe

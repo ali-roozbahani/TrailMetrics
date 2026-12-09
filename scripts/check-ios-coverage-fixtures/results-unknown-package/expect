@@ -1,0 +1,3 @@
+exit: 2
+args: --results RESULTS Nope
+stderr: package Nope is not a package with Tests/

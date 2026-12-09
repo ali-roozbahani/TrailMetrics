@@ -138,25 +138,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: a design note under `docs/` (or in this record's PR) says whether to do it and how, with the before and after numbers of the real command; the owner decides.
 - Refs: `scripts/build-kmp-framework.sh`; `iosApp/Packages/SharedKit/Package.swift`; `tm-kmp-shared` ("Kotlin/Native build cost"); `tm-ios` ("Build integration", `build-and-schemes.md`).
 
-### ios-coverage-floors
-- Type: task
-- Area: scripts, iosApp/Packages, ci
-- Order: 108
-- Source: owner decision 2026-12-09 (queue 6, item 2)
-- Problem: Swift code has no coverage measurement, while Kotlin's is gated by Kover. Reason for a record: the owner opened this design and decides the floors before the implementation starts (the plan: `docs/quality/ios-coverage.md`). Measured on 2026-12-09: logic-file line coverage DesignSystem 95.7 %, History 100 %, Route 91.1 %, Tracking 85.3 %; view files 0 % (only the UI tests reach them); no measurable time cost in the package test step.
-- Done when: the owner has approved the plan and the floors; the gate's iOS package test step and CI's `ios-build` collect coverage, `scripts/check-ios-coverage.sh` (with a self-test on the tooling list) fails a package under its floor in `config/ios-coverage-floors.properties` and a floor lower than on the base, and one floor set 1 point above the measured value was shown to fail the gate.
-- Refs: `docs/quality/ios-coverage.md`; `config/kover-floors.properties`; `scripts/check-kover-floors.sh`; `scripts/pre-push-check.sh` ("iOS package tests").
-
-### scripts-folder-moves
-- Type: task
-- Area: scripts, .github/workflows/ci.yml, .github/CODEOWNERS, skills
-- Order: 590
-- Source: task 61b stage 3 (PR chore/self-test-list-and-pr-base)
-- Problem: Stage 3 of task 61b groups the flat `scripts/` entries into folders by purpose. The first PR made the folders `scripts/checks/` and `scripts/ci/` (the self-test list and its runner, the scripts index, the PR-base script), `scripts/README.md` and its check; the existing scripts still sit flat in `scripts/`. Moving them changes about 360 references outside `scripts/` (skills, `CLAUDE.md`, `ci.yml`, `CODEOWNERS`, docs, the gate and the hooks), too many for one reviewable PR. Recorded, not fixed: over the sweep's bound; the owner reviews and pushes each folder's PR (`ci.yml` changes).
-- Done when: one PR per folder, each moving its scripts with their `*-fixtures/` folders and fixing every reference, with `scripts/README.md`, `scripts/checks/self-tests.list` and `CODEOWNERS` (a folder line in place of the per-script lines) updated and `check-protected-paths.sh --validate` passing: (1) `checks/`: `classify-changes` and every `check-*` (`.sh`, `.py`, fixtures); (2) `review/`: `review-task`, `local-review-gate`, `skill-changes-digest`, `set-pr-body`; (3) `ci/`: `wait-for-checks`, `read-ci-verdict`, `rerun-failed-once`, `main-ci-status`; (4) `dev/`: `filter-xcode-log`, `scrub-env`, `prune-merged-branches`, `simulate-route` with `routes/`. `pre-push-check.sh`, `build-kmp-framework.sh` and `claude-hooks/` stay where they are: `CLAUDE.md` and every skill name the gate; the Xcode project, its schemes and the Gradle and Kotlin sources name the framework build; `.claude/settings.json` names the hooks, and only the owner edits it.
-- Refs: `scripts/README.md`; `scripts/checks/self-tests.list`; `.github/CODEOWNERS`; `.github/workflows/ci.yml`; `.claude/settings.json`.
-
-
 ### android-first-minified-release-build
 - Type: task
 - Area: androidApp/app, release

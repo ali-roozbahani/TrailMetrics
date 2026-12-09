@@ -1,0 +1,2 @@
+exit: 1
+stderr: `exclude.Gone` in config/ios-package-coverage-floors.properties has no floor `Gone=`

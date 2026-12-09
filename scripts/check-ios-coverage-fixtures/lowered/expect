@@ -1,0 +1,3 @@
+exit: 1
+stderr: Pkg: floor lowered from 76 (base) to 75 (new)
+stdout: ios coverage floors: FAILED

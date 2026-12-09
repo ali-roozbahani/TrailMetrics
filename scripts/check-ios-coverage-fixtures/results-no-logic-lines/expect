@@ -1,0 +1,3 @@
+exit: 1
+args: --results RESULTS
+stderr: Pkg: no executable line in its logic files

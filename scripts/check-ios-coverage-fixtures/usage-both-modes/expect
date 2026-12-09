@@ -1,0 +1,3 @@
+exit: 2
+args: --base BASE --results RESULTS
+stderr: usage:

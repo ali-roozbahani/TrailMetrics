@@ -1,0 +1,3 @@
+exit: 2
+args: --base not-a-ref
+stderr: 'not-a-ref' is not a commit
