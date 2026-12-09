@@ -232,7 +232,7 @@ There is **no ruleset and no branch protection for epic branches** (the owner's 
 epic PR is opened, and `main`'s own protection guards the epic PR. As the owner read it from the settings on 2026-11-30: pull request
 required; approvals required: none; dismiss stale approvals: on; code-owner review: on; strict (up to date before merging): on; conversations,
 signed commits, linear history, deployments, lock branch: off; "Do not allow bypassing the above settings": off, so an administrator may
-bypass; force pushes and deletions: off; required checks `Repo tooling — policy checks and script self-tests` and `Review — pr-reviewer`.
+bypass; force pushes and deletions: off; required check `Repo tooling — policy checks and script self-tests`.
 The Android and iOS builds run on the epic PR but are not required checks of `main`'s protection; merge condition 3
 (`merging-the-epic.md`) requires them green. A ruleset on
 `feature/epic/*` that requires a pull request and passing checks would refuse a fix pushed to the open epic PR after a red CI, so none may be active

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Checks a PR description draft against the rules the CI reviewer reads it by, before the first push.
+# Checks a PR description draft against the rules the local reviewer reads it by, before the first push.
 #
 #   scripts/check-pr-description.sh <draft>            the structure (the same rules `tm-pr-review`, item 8 and `tm-pr-workflow`, "PR description" give)
 #   scripts/check-pr-description.sh --final [--head <sha>] <draft>
 #                                                      the structure and "ready to be the description of the pushed PR"
 #   scripts/check-pr-description.sh --self-test
 #
-# CI's reviewer reads the description when its run starts, so the description is final before the first push; in #364 the
-# first push went out with a description the reviewer found wanting (bullets of "Follow-ups" with no `(queue: ...)` ending)
-# and a later edit was read late. Problems, one per line on stdout, exit 1; none: `OK`, exit 0; usage error: exit 2.
+# The description is the local reviewer's TASK, so it is final before the review and the first push; in #364 the first
+# push went out with a description the (then) CI reviewer found wanting (bullets of "Follow-ups" with no `(queue: ...)`
+# ending). Problems, one per line on stdout, exit 1; none: `OK`, exit 0; usage error: exit 2.
 # Structure: the four headings (What changed, Skills/docs followed, Tier 1, Tier 2); a `Board:` line; each bullet under a
 # "Follow-ups" or "Drift found" heading ends with `(#<n>)`, `(queue: <slug>)` or `(board: <slug>)` (a bullet "None" is
 # exempt). Nothing else is checked: the content is the reviewers' business.
@@ -16,7 +16,7 @@
 # (`Generated with [Claude Code]`) among the last three non-blank lines of the description (a harness may follow it with a link).
 # It also requires the gate's own last line, `GATE_EXIT 0 HEAD <40-hex sha>`, copied into the Tier 1 section, and no
 # `GATE_EXIT <n>` line there with n other than 0: the Tier 1 text is what binds the PR to the gate run on its head
-# (scripts/queue/gate-evidence.sh reads the same line at merge time; tm-agent-loop, merge.md, condition 7). With
+# (scripts/queue/gate-evidence.sh reads the same line at merge time; tm-agent-loop, merge.md, condition 6). With
 # `--head <sha>` the line must name that SHA (the commit that will be pushed: `--head "$(git rev-parse HEAD)"`).
 # Bash 3.2 compatible; python3 (standard library) does the reading.
 set -u

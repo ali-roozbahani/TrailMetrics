@@ -32,9 +32,9 @@ Your tools are `Read`, `Grep` and `Glob`. You cannot run commands. The session t
 you has written the git data for the commit into the review input directory it names (see
 `tm-pr-review`, "Inputs"); you read those files and the repository files directly. Your working
 directory holds the head's files with the base's instruction files (`.claude/`, `CLAUDE.md` files,
-`.github/CODEOWNERS`), so the repository's files are found from it: a local session starts you in its
+`.github/CODEOWNERS`), so the repository's files are found from it: the session starts you in its
 review tree (`.git/review-tree`, which `scripts/local-review-prepare.sh` prepares, and the hook that
-records your report records it only for a review run there), and CI starts you in its copy of the head's files.
+records your report records it only for a review run there).
 
 Rules you never break:
 

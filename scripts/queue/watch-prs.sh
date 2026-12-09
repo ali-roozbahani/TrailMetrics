@@ -10,11 +10,9 @@
 # --once prints one tab-separated line per open PR of the author, then `OPEN <count>` (exit 0):
 #   #<number>  <base>  <head branch> <head sha, 12>  open|draft  behind=<commits>  checks=<state>
 # checks: running | green | red | missing, read by scripts/wait-for-checks.sh itself (one read, no
-# wait: WAIT_FOR_CHECKS_MAX_SECONDS=0) on the head SHA: ALL_GREEN is green, any FAILED line (the
-# reviewer's early failure included) is red, TIMEOUT with a check still running is running, TIMEOUT
+# wait: WAIT_FOR_CHECKS_MAX_SECONDS=0) on the head SHA: ALL_GREEN is green, any FAILED line is red, TIMEOUT with a check still running is running, TIMEOUT
 # with nothing running and a required check absent is missing (a PR whose base is neither main
-# nor `feature/**` gets no CI: ci.yml's pull_request filter). A pull request's checks are the tooling job and the CI
-# reviewer; ci.yml's Android and iOS jobs do not run on it (they show as skipped; only an epic PR, never a queue PR, gets them). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
+# nor `feature/**` gets no CI: ci.yml's pull_request filter). A pull request's check is the tooling job; ci.yml's Android and iOS jobs do not run on it (they show as skipped; only an epic PR, never a queue PR, gets them). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
 #
 # --wait takes the open PRs of its first read as the watched set and exits at the first read that
 # shows an event for one of them, printing every event of that read, one per line (exit 0):
@@ -196,16 +194,16 @@ self_test() {
     A="aaaaaaa$(printf '1%.0s' $(seq 33))"; B="bbbbbbb$(printf '2%.0s' $(seq 33))"; C2="ccccccc$(printf '3%.0s' $(seq 33))"
     M1="ddddddd$(printf '4%.0s' $(seq 33))"; M2="eeeeeee$(printf '5%.0s' $(seq 33))"
     run_() { printf '{"name":"%s","status":"%s","conclusion":%s,"head_sha":"x","id":1}' "$1" "$2" "$3"; }
-    # The check runs of a pull request: the tooling job and the CI reviewer, ci.yml's build jobs skipped (owner decision of 2026-11-30).
-    G="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"success"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
-    R="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"failure"'),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
-    RUN="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' in_progress null),$(run_ 'Review — pr-reviewer' completed '"success"')]}"
+    # The check runs of a pull request: the tooling job, ci.yml's build jobs skipped (owner decision of 2026-11-30).
+    G="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"success"')]}"
+    R="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' completed '"failure"')]}"
+    RUN="{\"check_runs\":[$(run_ 'Android — all stages' completed '"skipped"'),$(run_ 'iOS — all stages' completed '"skipped"'),$(run_ 'Repo tooling — policy checks and script self-tests' in_progress null)]}"
     MISS='{"check_runs":[]}'
     # The same with check suites, next to GitHub's Automatic Dependency Submission run (a workflow under dynamic/,
-    # job submit-gradle), which is never judged: suite 1 is ci.yml, 2 pr-review.yml, 3 the dynamic workflow.
+    # job submit-gradle), which is never judged: suite 1 is ci.yml, 3 the dynamic workflow.
     runs_() { printf '{"name":"%s","status":"%s","conclusion":%s,"head_sha":"x","id":1,"check_suite":{"id":%s}}' "$1" "$2" "$3" "$4"; }
-    WR='{"workflow_runs":[{"path":".github/workflows/ci.yml","check_suite_id":1},{"path":".github/workflows/pr-review.yml","check_suite_id":2},{"path":"dynamic/dependency-graph/auto-submission","check_suite_id":3}]}'
-    req_() { printf '%s,%s' "$(runs_ 'Repo tooling — policy checks and script self-tests' completed "$1" 1)" "$(runs_ 'Review — pr-reviewer' completed '"success"' 2)"; }
+    WR='{"workflow_runs":[{"path":".github/workflows/ci.yml","check_suite_id":1},{"path":"dynamic/dependency-graph/auto-submission","check_suite_id":3}]}'
+    req_() { runs_ 'Repo tooling — policy checks and script self-tests' completed "$1" 1; }
     GDF="{\"check_runs\":[$(req_ '"success"'),$(runs_ submit-gradle completed '"failure"' 3)]}"
     GDP="{\"check_runs\":[$(req_ '"success"'),$(runs_ submit-gradle in_progress null 3)]}"
     RDF="{\"check_runs\":[$(req_ '"failure"'),$(runs_ submit-gradle completed '"failure"' 3)]}"
