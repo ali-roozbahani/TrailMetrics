@@ -63,7 +63,11 @@ named here.
   `designsystem/component`, `map/`, `error/`), not duplicated per feature. A composable
   with a single consumer stays in its feature until a second feature needs it (see
   `core-ui/README.md`). Anything with no UI-framework dependency belongs in the KMP `core`
-  module instead, so iOS can share it.
+  module instead, so iOS can share it. Why `core-ui` is split from `core`: `docs/architecture/ADR-003-core-ui-split.md`.
+- Release: the release build (the upload key, version numbers, R8 and its keep rules) is in
+  `docs/release/android-release-build.md`; the Play Console inputs (foreground service, location disclosure, data safety,
+  privacy policy) in `docs/release/android-play-console.md`; the production gaps decided for the first release, done,
+  deferred or declined, in `docs/release/android-production-decisions.md`.
 
 ## Presentation layer — MVI (target shape)
 

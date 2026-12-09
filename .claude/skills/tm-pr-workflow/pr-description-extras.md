@@ -20,6 +20,8 @@ Add these when they apply. Recent PRs use them consistently:
   `(queue: <slug>)` while its queued PR does not exist yet (replaced by the number once it
   opens, also on a merged PR), or `(board: <slug>)` for its `BOARD.md` record. A bullet with
   none of them breaks rule 1.
+- **Doc links**: present when the PR adds a file under `docs/`: one line per new file, `<path>: linked from <skill file>`
+  or `<path>: no link, <reason>` (`SKILL.md`, Boundaries, "A new doc is reachable from a skill").
 - **Board**: always, as one line: `Board: +slug-a, +slug-b, -slug-c`, or `Board: no changes`.
 - **Corrections**: if an earlier PR stated something wrong, correct it explicitly (see
   #34's "Correction to #33").
