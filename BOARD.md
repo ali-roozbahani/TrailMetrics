@@ -157,15 +157,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner has approved the plan and the floors; the gate's iOS package test step and CI's `ios-build` collect coverage, `scripts/check-ios-coverage.sh` (with a self-test on the tooling list) fails a package under its floor in `config/ios-coverage-floors.properties` and a floor lower than on the base, and one floor set 1 point above the measured value was shown to fail the gate.
 - Refs: `docs/quality/ios-coverage.md`; `config/kover-floors.properties`; `scripts/check-kover-floors.sh`; `scripts/pre-push-check.sh` ("iOS package tests").
 
-### local-review-hook-shell-blind-spots
-- Type: task
-- Area: scripts/claude-hooks
-- Order: 250
-- Source: PR for local-review-gate (owner decision: audit 61)
-- Problem: `scripts/claude-hooks/require-local-review.sh` reads the command text, so it cannot see a push built by shell syntax it does not parse: `$'git'`, `\git`, a variable-built or `eval`ed command, a script the agent writes and runs, and a `cd` that may not run (`false && cd x; git push`, which the linear reading applies anyway). Other points the reviewers raised, left for audit 61 by the owner: `.claude/settings.json` itself is not guarded against edits by the hook (a guard would block the owner's own protected tasks, so it is left to the owner); any command containing the word `local-reviews` or a `cd`/`pushd`/`popd` token before a push (a branch named `cd`) blocks even when harmless. A separate mechanism than command-text matching (for example the credential helper or a `pre-push` check the human installs) is the only complete fix; this is a human design decision.
-- Done when: the owner has decided in audit 61 which of these to close and how (a stronger mechanism, or accepting the limits in the hook header), and the chosen ones are done or the record is deleted.
-- Refs: `scripts/claude-hooks/require-local-review.sh` (header "Limits"); CI reviewer findings on PR #233.
-
 ### scripts-folder-moves
 - Type: task
 - Area: scripts, .github/workflows/ci.yml, .github/CODEOWNERS, skills
