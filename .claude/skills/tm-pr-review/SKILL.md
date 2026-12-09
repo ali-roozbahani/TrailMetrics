@@ -22,8 +22,7 @@ equal the prompt's.
   for an epic's subtask (`scripts/local-review-prepare.sh --base <integration branch>`), the merge-base with that branch.
   `scripts/local-review-prepare.sh` passes its own base to `scripts/review-task.sh --base`, so the two are equal.
 - `INPUT_DIR`: the absolute review input directory the session filled.
-- `TASK`: the PR description, as `scripts/review-task.sh <draft>` prints it, the same text
-  CI's reviewer gets: a fixed header, the description between its markers, and each board
+- `TASK`: the PR description, as `scripts/review-task.sh <draft>` prints it: a fixed header, the description between its markers, and each board
   record the description's `Board:` line removes, as it is on `origin/main`. The draft is
   `~/agent-workspace/pr-body-<slug>.md`, written before the review without `Reviewer findings`.
   An epic subtask's draft description (its local review is not a PR) carries its `allowed_paths` and lists the subtasks already merged into its base (`epic-orchestration`, `subtask-merge.md`, "Review base"). Task text that is not in the
@@ -50,10 +49,9 @@ Before reviewing, check all of these. If one fails, the whole report is the sing
     in `<path>/commondir` (relative to `<path>`; for a worktree of the main clone it is the clone's
     `.git`): its SHA is in `<common>/refs/heads/<branch>`, or in `<common>/packed-refs` if that file
     is missing.
-  - Nothing (no `.git` at all): the check does not apply. CI's reviewer works in a copy of the head's
-    files made without `.git` (`.github/workflows/pr-review.yml`, which itself checks that `HEAD` is the
-    PR head before it writes the inputs), so there is no git directory to read; the other input checks
-    still apply.
+  - Nothing (no `.git` at all): the check does not apply; the other input checks still apply. No review
+    runs in such a checkout today: the reviewer always runs in the review tree (`.git/review-tree`, a linked
+    worktree, whose `.git` is a file).
   Where a `.git` exists, a `.git` file without a `gitdir:` first line, an unreadable `HEAD` or
   `commondir`, a `HEAD` that names no branch (a detached HEAD included) or a branch with no SHA in
   either place is a mismatch too: the check is not skipped because `.git` is a file.
@@ -185,7 +183,7 @@ from memory.
     ViewModel state, a navigation, a notification text), each such behavior needs a test, in
     the diff or on `main`, that asserts it, at the level `tm-testing` gives it (a ViewModel
     test, a Compose UI test under Robolectric, a Swift unit test in the package, `kotlin.test`
-    in `domain`). `TASK` is the PR description, locally as in CI; its
+    in `domain`). `TASK` is the PR description; its
     Tier 2 must name that test for each behavior, or give a human check with a reason from
     that section. A behavior that no test asserts although one could, a bare "nothing to
     check on a device" for such a diff, a named test that does not exist, or a test that does
@@ -293,7 +291,7 @@ from memory.
     is a finding even when it looks cheap; cite the rule id and quote the chain from the context to the call. Blocking
     (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: on one PR
     the local reviewer missed a file removal reached from a cancellation branch of such a `Task` body, in two runs,
-    while the CI reviewer found it on the same diff (owner decision of 2026-12-09, queue 6).
+    while the CI reviewer of then found it on the same diff (owner decision of 2026-12-09, queue 6).
 
 ## Verdict rules
 
@@ -383,10 +381,9 @@ as part of that HEAD, not one by one.
    to HEAD on every run, so `GIT_HEAD_MISMATCH` finds a branch at `SHA`; `scripts/prune-merged-branches.sh` moves
    it to `main` once the reviewed branch is merged and gone), with the base's
    instruction files in place of the PR's: every `.claude/` directory, `CLAUDE.md`, `CLAUDE.local.md`,
-   `.mcp.json` and `.github/CODEOWNERS` come from the tip of the base branch, as CI's "Build review
-   inputs" step takes them from the PR's base. The reviewer runs from that tree, so the local and the CI
-   reviewer judge a PR by the same instruction files (owner decision of 2026-12-07: a PR is not judged by
-   rules it changes itself, and a local `APPROVE` that CI would not give is a false signal); a change the
+   `.mcp.json` and `.github/CODEOWNERS` come from the tip of the base branch. The reviewer runs from that tree,
+   so it judges a PR by the base branch's instruction files (owner decision of 2026-12-07: a PR is not judged by
+   rules it changes itself); a change the
    PR makes to them is in `diff`. If `rule-changes` cannot be written it
    says so, and the reviewer answers `NO_VERDICT: INPUT_MISSING rule-changes`.
 
@@ -433,7 +430,7 @@ as part of that HEAD, not one by one.
    old verdict is stale. How many rounds are allowed is not defined here.
 5. Report the verdict and its findings in the PR description. `ESCALATE_TO_HUMAN` means the
    human decides; say why the reviewer escalated. Each `[important]` finding of the local report
-   and of the CI report gets one disposition, one line each, under the heading `Reviewer
+   gets one disposition, one line each, under the heading `Reviewer
    findings` (`tm-pr-workflow`, "PR description", `commits-push-pr.md`), before the PR is merged: `fixed in <sha>` |
    `board record <slug>` (the record has its reason line) | `queued <slug>` (a PR of its own, an
    entry of the local queue; the gate checks that the entry exists, not that it fixes the finding)

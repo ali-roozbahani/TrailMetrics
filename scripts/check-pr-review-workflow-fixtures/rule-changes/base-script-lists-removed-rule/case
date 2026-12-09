@@ -1,3 +1,0 @@
-base-script: real
-head-script: tampered
-head-edit: remove-rule
