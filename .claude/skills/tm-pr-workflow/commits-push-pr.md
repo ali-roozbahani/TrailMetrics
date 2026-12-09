@@ -18,7 +18,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   from `main`, so it needs no trailer (`git merge origin/main --no-edit`).
 - **A bugfix's red evidence goes in a commit message**: the commit that adds the reproducing test, or
   the fix commit when they are one, states the test's name and its failure message on the unfixed
-  code. The local and CI reviewers enforce exactly that (`tm-pr-review`, item 4; a missing test or
+  code. The local reviewer enforces exactly that (`tm-pr-review`, item 4; a missing test or
   missing evidence is blocking), and `tm-testing`, "Bugfixes: red test first", says the same. The PR
   description may repeat it, but the commit message is what the reviewer checks.
 
@@ -46,20 +46,18 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   description, and the human does it when testing the feature (the epic-level Tier 2),
   not before the merge.
 - The agent's part does not end at the open PR: the run continues with `tm-agent-loop`,
-  sections 6 to 8 (watch CI, read the verdict, merge conditions), and the "Merge check" comment is
+  sections 6 and 8 (watch CI, merge conditions), and the "Merge check" comment is
   posted on every PR.
 - **The PR title becomes the commit on `main`.** PRs are squash-merged as
   `<PR title> (#N)`, so the title must itself be a valid `type(scope): summary`.
 
 ### PR description
 
-Required. It is final before the push that starts CI: CI's reviewer reads the description when the run
-starts, so a later edit is not what that run reviewed. Write the gate result and the local review's
-dispositions into it before the push, and give the PR that body at creation; only what the CI reviewer
-itself reports can come after.
+Required. It is final before the push: it is the local reviewer's `TASK`, and the local review reads the draft.
+Write the gate result and the local review's dispositions into it before the push, and give the PR that body at
+creation.
 Draft it at `~/agent-workspace/pr-body-<slug>.md` before the local review, without
-`Reviewer findings`: it is the local reviewer's `TASK` (`scripts/review-task.sh <draft>`), as it
-is CI's. The PR is created from it with `--title "<PR title>"` and `--body-file`: an optional `Title:`
+`Reviewer findings`: it is the local reviewer's `TASK` (`scripts/review-task.sh <draft>`). The PR is created from it with `--title "<PR title>"` and `--body-file`: an optional `Title:`
 first line and the blank line below it are not part of the body, so when the draft has one, write the
 body file first with `scripts/set-pr-body.sh --print-body <draft> > <body file>` and give `gh` that
 file (a draft without a `Title:` line is the body file itself). A `Board: -slug` line brings that record's Problem and Done when to the
@@ -72,7 +70,7 @@ added after the reviews. Use these headings, and keep all four even when one is
 2. **Skills/docs followed**: e.g. `tm-kmp-shared`, `tm-robustness`, `tm-testing`, `tm-pr-workflow`.
 3. **Tier 1**: the gate result on the pushed HEAD, which steps ran, and why the iOS steps
    were skipped if they were. It quotes the gate's last line as printed, `GATE_EXIT 0 HEAD <full sha>`, for the commit
-   that is pushed: that line is what merge condition 7 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
+   that is pushed: that line is what merge condition 6 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
    `merge.md`). For test changes, include test counts before and after
    (Gradle: from `allTests` JUnit XML, not `./gradlew test`; iOS: from the gate's `xcodebuild` step logs),
    counted as `test-counts.md` says:
@@ -88,11 +86,8 @@ Add these when they apply (the full text of each, with the rule that each Follow
 
 End the description with the attribution line the session specifies.
 
-**Re-triggering the CI reviewer: one rule.** The reviewer reads the description from the event of its run, so the PR is created with the final
+**The final description.** The PR is created with the final
 text (`scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>` passes: the four headings, the `Board:` line, the gate's `GATE_EXIT 0 HEAD <sha>` line in Tier 1 for that head, an ending on every Follow-ups and Drift
-bullet, no placeholder, the attribution line). If the description must change after the push, edit it with `scripts/set-pr-body.sh`:
-`pr-review.yml` runs on `edited`, so that edit re-runs the reviewer on the current head by itself, with the new text (a review still
-running is replaced), and the agent reads the head's checks again. Closing and reopening a PR, and re-running the reviewer's run (a
-re-run replays the old event text), are never used for this, and need no owner's word because they are not done.
+bullet, no placeholder, the attribution line). If the description must change after the push, edit it with `scripts/set-pr-body.sh`.
 
 The description of an open PR (the `Reviewer findings` added after the reviews, any later change) is set from the draft with `scripts/set-pr-body.sh <PR number> <draft>`: `gh pr edit` needs the `read:org` scope, which the machine token lacks.

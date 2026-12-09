@@ -12,7 +12,7 @@ it himself; the orchestrator never creates, edits or deletes a ruleset or a bran
 
 (The earlier ruleset had also been created with an Android check name that no longer existed, `Android — Lint, Detekt, Tests, Build`, and without the tooling check: a required name that no
 job has blocks every PR for good. That risk is gone with the ruleset. It returns if a ruleset is ever made again: compare its required names with `REQUIRED_CHECKS` of
-`scripts/wait-for-checks.sh` and with the job names in `ci.yml` and `pr-review.yml`.)
+`scripts/wait-for-checks.sh` and with the job names in `ci.yml`.)
 
 ## Pre-flight check
 

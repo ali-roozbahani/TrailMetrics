@@ -6,19 +6,13 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   machine token cannot read them): pull request required; approvals required: none; dismiss stale approvals: on;
   code-owner review: on; strict (up to date before merging): on; conversations, signed commits, linear history,
   deployments, lock branch: off; "Do not allow bypassing the above settings": off, so an administrator may bypass;
-  force pushes and deletions: off. The required checks are `Repo tooling — policy checks and script self-tests` (the
-  `tooling` job) and `Review — pr-reviewer`. So a PR that touches an owned path in `.github/CODEOWNERS` can't merge
+  force pushes and deletions: off. The required check is `Repo tooling — policy checks and script self-tests` (the
+  `tooling` job); the review check of CI, also required then, went with its workflow on 2026-12-09 (owner decision).
+  So a PR that touches an owned path in `.github/CODEOWNERS` can't merge
   without the code owner's approval, a PR that touches no owned path needs no approval, and no PR merges with a red
   required check or while it's behind `main`, unless an administrator bypasses. #30–#37 were all merged with no review,
   before code owner review was required. The Android and iOS checks (`Android — all stages`, `iOS — all stages`) were
   required from before #38 until the owner removed them on 2026-11-30, when the build and test jobs moved to `main`.
-- **The review check is required, but green is not approval.** `Review — pr-reviewer`
-  (`.github/workflows/pr-review.yml`) is green for both `APPROVE` and `ESCALATE_TO_HUMAN`;
-  the verdict is read from its annotation (`tm-agent-loop`, section 7, `merge.md`).
-  The annotation holds the verdict and the count of `[important]` findings; the report is the workflow
-  artifact `pr-review-report` of that run (kept 7 days), which the agent downloads with
-  `gh run download` after `CHANGES`, blocking findings or a count above zero (`tm-agent-loop`,
-  section 7).
 - **The protected-paths check runs in the gate and in CI** (the "Protected paths check"
   step of CI's `tooling` job).
 - **"Automatically delete head branches" is enabled.** GitHub deletes a PR's remote branch
@@ -48,7 +42,7 @@ Read from `SKILL.md`, "Where enforcement and history differ from the rules". The
   Neither is a required check, so a skipped build job leaves branch protection nothing to wait for.
 - **CI only runs on push for `main`.** `ci.yml`'s push trigger doesn't include `bugfix/**`, `chore/**`
   or `feature/**` (epic integration branches included), so those branches get CI only once the PR is open, and
-  there only the tooling check and the CI reviewer, except an epic PR, which gets the full run (above). A full run of
+  there only the tooling check, except an epic PR, which gets the full run (above). A full run of
   any other such branch is `workflow_dispatch`, started by hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
 - **Commit types have been used inconsistently.** The retired docs listed only
   `feat`/`fix`/`refactor`/`build`/`docs`/`test`. `chore` is the most-used type since #30,
