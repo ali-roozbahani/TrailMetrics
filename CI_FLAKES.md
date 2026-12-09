@@ -250,7 +250,7 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   47873263695 (#532), 47879776352 (#533), 47895825920 (#535) and 47898019011 (#536), 5 in a row, and in every run since that
   ran it (the job of each push run since 47841029038, read with `gh run view`, 2026-12-08). A failure with this signature
   reopens the entry.
-- escalated: flake-android-package-debug-incremental-failure
+- Escalated to a `BOARD.md` record at count 3; the owner closed the record on 2026-12-08, the entry being `fixed`.
 - Fix: #529 (the Android build job sets its own daemon heaps, `-Xmx4g` for the Gradle daemon and `-Xmx2g` for the
   Kotlin daemon, in `$GRADLE_USER_HOME/gradle.properties`; the repository's `gradle.properties` keeps `-Xmx2048m`)
 - Learned: the APK packaging (zipflinger) needs more heap than the 2 GB daemon left on the CI runner after lint,
@@ -553,12 +553,16 @@ run, and the jobs it hit are counted below.
   test of the run, first error line "java.lang.AssertionError at MavenArtifactFetcher", caused by
   `java.io.IOException at HttpURLConnection` (Robolectric could not download its Android framework jar)
 - Count: 5
-- Status: open (reopened 2026-12-06 by run 47652241564, the push run of #501's merge; before that `fixed (unverified)`, reopened
+- Status: fixed (unverified) by #569: `fixed` once 5 consecutive green runs of the Android job on `main` follow its merge commit
+  (a `success full` or `success android-only` run counts). Before #569: open (reopened 2026-12-06 by run 47652241564, the push run
+  of #501's merge; before that `fixed (unverified)`, reopened
   2026-12-05 by run 47523582476, and `fixed` from #402: 12 consecutive green runs of the job on `main` from 9bde0792, runs
   45990606300 to 46092408220, 2026-11-27 to 11-28)
-- escalated: flake-robolectric-artifact-download-failed
+- Escalated to a `BOARD.md` record at count 3 (again at count 5); the record was removed by the PR of the fix below.
 - Fix: #402 (the Android job caches Robolectric's downloaded jars; no retry), then #501 (the cache key also names the SDK levels the
-  tests' `@Config(sdk = [...])` use, with the version's older entries as restore keys, so a newly used level is fetched once and saved)
+  tests' `@Config(sdk = [...])` use, with the version's older entries as restore keys, so a newly used level is fetched once and saved),
+  then #569 (the jars are restored by prefix only and saved, also when the job failed, under a key ending in a hash of the jars
+  present, only when that set changed: a level fetched once stays cached even if its run failed)
 - Learned: Robolectric fetched its 190 MB Android framework jar from the network in every CI run, so any network hiccup failed
   every Robolectric test; see `LEARNINGS.md`, "Robolectric downloaded its Android framework jar in every CI run". A cache whose
   key does not name everything it holds never takes in what a later run adds, because an exact hit does not save; see

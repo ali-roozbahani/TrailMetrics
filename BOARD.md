@@ -57,15 +57,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 
 ## Tasks
 
-### flake-robolectric-artifact-download-failed
-- Type: task
-- Area: CI (`.github/workflows/ci.yml`), the Android job's Robolectric cache
-- Order: 45
-- Source: CI run 47652241564 (main, push, head 83d7a154, the merge of #501), 2026-12-06; escalated again at count 5 from the reopened entry `robolectric-artifact-download-failed` in `CI_FLAKES.md`
-- Problem: A flake at count 3 or more (`tm-pr-workflow`, "Flake log"). Robolectric fetches its Android framework jars (`android-all-instrumented`, one per SDK level) from the network when the cache does not hold them, and a network failure fails every Robolectric test that needs the missing level. #402 cached the jars and #501 named the SDK levels in the cache key, so a new level is fetched once and saved. The first run after #501 (run 47652241564) had to fetch SDK 26, 27 and 28 and failed: 13 of 24 tests of `:androidApp:core-ui:testDebugUnitTest` with "java.lang.AssertionError at MavenArtifactFetcher" caused by `java.io.IOException at HttpURLConnection`. `actions/cache` saves only after a successful job, so until a run succeeds every run fetches those levels again. Earlier occurrences: runs 43919159264, 44214500058, 45980234652 and 47523582476 (`CI_FLAKES.md`).
-- Done when: the flake no longer fails, or the job is changed so it cannot, shown on 5 consecutive runs of the Android job on `main` (`scripts/main-ci-status.sh --recent 10`).
-- Refs: `CI_FLAKES.md` (`robolectric-artifact-download-failed`); `.github/workflows/ci.yml` (`Cache Robolectric's Android framework jars`); `LEARNINGS.md` ("Robolectric downloaded its Android framework jar in every CI run", "A cache key that did not name the SDK levels kept them out of the cache").
-
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
@@ -248,15 +239,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Every `cold_start_first_frame_ms` number in `docs/performance/` is of an emulator or a simulator (the owner's "local runs first"): iOS on the pinned simulator, Android on the gate's AVD. Neither says what a phone does. Reason for a record: it needs a real device of each platform, which the agent does not have, and the owner's choice of which devices.
 - Done when: `cold_start_first_frame_ms` has a baseline on a named real device of each platform (same test, same build as the emulator or simulator baseline, its runs recorded), or the owner decided not to take one.
 - Refs: `docs/performance/README.md`; `docs/performance/ios-cold-start.md`; `performance-baseline-remaining-metrics`.
-
-### flake-android-package-debug-incremental-failure
-- Type: task
-- Area: CI (`.github/workflows/ci.yml`), androidApp/app
-- Order: 720
-- Source: CI run 43707938041 (main, push, head 31b71dd, the merge of #296), 2026-11-15; escalated at count 3 from the entry `android-package-debug-incremental-failure` in `CI_FLAKES.md`
-- Problem: Needs the owner: the record stays until its Done when is met or the owner closes it (owner decision of 2026-12-06). `Android build — lint, Detekt, tests, coverage, debug build, Room export` failed three times on `main` in `Build` at `:androidApp:app:packageDebug` with "A failure occurred while executing com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable" and no cause line: run 39606497367 (2026-10-21, head 90a0f7d), run 42835745551 (2026-11-10, the merge of #246, head 79fb11b) and run 43707938041 (2026-11-15, the merge of #296, head 31b71dd; failed after 21 s). None was re-run. Whether all three share one cause is not shown by the identical first line, and class `infra` is a hypothesis, not a finding. The capture is in place: the job now records, before `Build`, the runner image, whether Setup Gradle restored the Gradle User Home (its step log names each key) and the state of `androidApp/app/build` (step `Record the build state before assembleDebug`); `Build` runs `assembleDebug --stacktrace --info` into a file and prints its last 300 lines on a failure; on a failure the artifact `android-build-diagnostics` holds the whole log, the state before the build and the build directory after it. What is left needs the next occurrence.
-- Done when: the next occurrence's capture (the job log and the artifact `android-build-diagnostics`) names the cause, and then the flake no longer fails, or the step is changed so it cannot, shown on 5 consecutive runs of the job on `main`. If it never recurs, the owner closes the record.
-- Refs: CI runs 39606497367, 42835745551 and 43707938041; `CI_FLAKES.md` (`android-package-debug-incremental-failure`); `.github/workflows/ci.yml` (the Android job's steps `Record the build state before assembleDebug`, `Build` and `Upload the build diagnostics`).
 
 ### release-step-calls-main-ui-run
 - Type: task
