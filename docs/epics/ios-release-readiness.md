@@ -1,7 +1,7 @@
 # Plan: the iOS app release-ready, up to the owner's own steps
 
 - **Slug:** ios-release-readiness (board record of the same name)
-- **Status:** approved by the owner on 2026-12-08 (queue 4): the PRs below, in the local queue, no epic integration
+- **Status:** approved by the owner on 2026-12-08: the PRs below, no epic integration
   branch. This file is the plan as approved, with the owner's decisions; it is not a status tracker (the PRs and the
   board record are).
 - **Goal:** the iOS app is as ready for its first App Store Connect upload as the Android app is for Play
@@ -14,13 +14,13 @@
 | # | Item (board record) | State | Where |
 |---|---|---|---|
 | 1 | Privacy manifests: app, widget, KMP framework | done (#322); the first-upload check is the owner's (`ios-privacy-manifest-first-upload-check`) | `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`, `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` |
-| 2 | The Release build linked the debug XCFramework (its board record is deleted by PR 2) | done in PR 2: Release and Archive link the release XCFramework | `scripts/build-kmp-framework.sh` (variant `release`), `docs/release/ios-release-build.md` |
+| 2 | The Release build linked the debug XCFramework | done in #556: Release and Archive link the release XCFramework | `scripts/build-kmp-framework.sh` (variant `release`), `docs/release/ios-release-build.md` |
 | 3 | The Always location request removed | done | `Info.plist` has the when-in-use string only; `IosLocationRepositoryImpl` calls `requestWhenInUseAuthorization` |
-| 4 | Signing, archive, TestFlight | owner; the project side is in place (team, automatic signing, Archive uses Release, the Release-only "Upload Crashlytics dSYM" phase) | `ios-app-store.md` (PR 9) |
+| 4 | Signing, archive, TestFlight | owner; the project side is in place (team, automatic signing, Archive uses Release, the Release-only "Upload Crashlytics dSYM" phase) | `ios-app-store.md` (#559) |
 | 5 | A version and build number policy | done in #550 | `docs/release/ios-release-build.md` |
-| 6 | Privacy policy and App Privacy inputs | open: PR 9; entering them in App Store Connect is the owner's | `ios-app-store.md` |
-| 7 | Review notes for background location and the Live Activity | open: PR 9 | `ios-app-store.md` |
-| 8 | Restricted directions keys (`ios-release-readiness-restricted-directions-keys`) | open: PR 7 (code); creating the keys is the owner's | `data/build.gradle.kts` (BuildKonfig) |
+| 6 | Privacy policy and App Privacy inputs | the inputs are in #559; the privacy policy URL and entering them in App Store Connect are the owner's | `ios-app-store.md` |
+| 7 | Review notes for background location and the Live Activity | done in #559 | `ios-app-store.md` |
+| 8 | Restricted directions keys (`ios-release-readiness-restricted-directions-keys`) | the code is #557; creating the keys is the owner's | `data/build.gradle.kts` (BuildKonfig) |
 | – | The accessibility pass on a device (`ios-accessibility-manual-pass`) | owner | `ios-app-store.md` |
 
 ## Parity with Android
@@ -33,7 +33,7 @@
 | Privacy policy link in the app (`android-privacy-policy-link-in-app`) | none | an in-app link, owner decision 4; waits for the owner's URL |
 | Background location justification | the purpose string named the map and route planning only | reworded to name recording with the screen off: #551 |
 | The tracking notification | the Live Activity | in place; the review note goes in the checklist |
-| `MinifiedAppSmokeTest` | none | a Release-configuration smoke test, owner decision 6: PR 8 |
+| `MinifiedAppSmokeTest` | none | a Release-configuration smoke test, owner decision 6: #558 |
 | Export compliance (no Android analogue) | `ITSAppUsesNonExemptEncryption` missing | `NO`, HTTPS through the system only: #551 |
 
 ## The owner's decisions of 2026-12-08
@@ -60,26 +60,22 @@
 
 ## The PRs, in order
 
-Queue order: the agent's entries first, then the owner's (a protected path), each pushed after the one before it is
-merged. Each PR's own description has its Done when in full.
+Each PR's own description has its Done when in full.
 
-| # | PR | Who merges | Done when |
+| # | PR | State | Done when |
 |---|---|---|---|
-| 1 | This plan, and the board record narrowed to it | owner (`docs/epics/`) | merged |
-| 2 | Release and Archive link the release XCFramework | owner (`Package.swift`, `build-kmp-framework.sh`) | the record's Done when: a symbol check of the Release binary, the Kotlin functions in the app's dSYM, the gate and CI on the debug framework, the cold-start baseline measured again |
+| 1 | This plan, and the board record narrowed to it | merged, #554 | merged |
+| 2 | Release and Archive link the release XCFramework | merged, #556 | the record's Done when: a symbol check of the Release binary, the Kotlin functions in the app's dSYM, the gate and CI on the debug framework, the cold-start baseline measured again |
 | 3 | Version and build number policy | merged, #550 | both plists read the build settings; the policy in `ios-release-build.md` |
 | 4 | Export key and purpose string | merged, #551 | `ITSAppUsesNonExemptEncryption` NO; the purpose string names recording with the screen off; UI-tested |
 | 5 | The disclosure sheet | merged, #552 | decision 2, with its UI tests |
 | 6 | Backup exclusion | merged, #553 | decision 1, the flag read back from the files in tests |
-| 7 | Restricted keys per platform | owner (`data/build.gradle.kts`) | decision 3: each platform reads its own key; no value in the repository |
-| 8 | Release smoke test | owner (UI test scripts) | decision 6: the Release build launched without the UI-test seam reaches Route and History |
-| 9 | `docs/release/ios-app-store.md` | agent, after 7 and 8 | the owner checklist below |
+| 7 | Restricted keys per platform | merged, #557 | decision 3: each platform reads its own key; no value in the repository |
+| 8 | Release smoke test | merged, #558 | decision 6: the Release build launched without the UI-test seam reaches Route and History |
+| 9 | `docs/release/ios-app-store.md` | merged, #559 | the owner checklist below |
 | – | Privacy policy link in the app | after the owner's URL | decision 4 |
 
-Found on the way and queued: `ios-pbxproj-dead-infoplist-keys` (the app target's unused `INFOPLIST_KEY_*` settings,
-among them the old purpose string; owner, protected).
-
-## The owner checklist (PR 9)
+## The owner checklist (#559)
 
 `docs/release/ios-app-store.md`, as `android-play-console.md` is for Play: a facts table from the code; the App
 Privacy answers (decision 5, Crash Data and Other Diagnostic Data from Crashlytics); the privacy policy's inputs
