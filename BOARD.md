@@ -157,15 +157,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner has decided in audit 61 which of these to close and how (a stronger mechanism, or accepting the limits in the hook header), and the chosen ones are done or the record is deleted.
 - Refs: `scripts/claude-hooks/require-local-review.sh` (header "Limits"); CI reviewer findings on PR #233.
 
-### reviewer-misses-main-actor-task-blocking
-- Type: task
-- Area: skills
-- Order: 260
-- Source: PR for tm-robustness-d7-main-actor-task
-- Problem: The local `pr-reviewer` missed the #219 case (`discardSnapshotFile`, a `FileManager.removeItem`, called in the cancel branch of a `Task { }` inside `TrackingMapView.updateUIView`, a main-actor context) in two scratch runs on the commit before the fix (`428444c`, base `c19d5e1`), with `tm-robustness` D7 in the tree both times. Run 1 (first D7 wording) cited D7/C1 but only as `[important]` for `snapshotDirectory()` ("cheap and not a real blocker") and said nothing about `discardSnapshotFile`; run 2 (D7 tightened once to say every statement of the `Task` body counts) had no finding on the `Task` body and did not cite D7. The CI reviewer found the case on the real PR, through C1 and D6. Two runs are a small sample, and the reviewer's output varies between runs. A text check cannot replace it: in #219 the `FileManager` call was inside `discardSnapshotFile`, called from a nested `if` of the `Task` body. `tm-pr-review` is a protected path, so a checklist change is not made here.
-- Done when: audit 61 has compared the local and the CI reviewer on this diff and decided whether a concurrency-specific checklist item or a fixed `TASK` input (the local run got the PR title and description as of the commit, the CI run gets the final description) closes the gap, and the chosen change is done or the record is deleted.
-- Refs: `.claude/skills/tm-robustness/SKILL.md` (D7); `.claude/skills/tm-pr-review/SKILL.md` (item 15); PR #219.
-
 ### widget-catalog-keys-go-stale-on-build
 - Type: task
 - Area: iosApp/TrackingWidget
