@@ -69,6 +69,9 @@ named here.
 - `iosApp/TrackingWidget/` is the Live Activity widget extension. It is a separate target,
   but SwiftLint and the iOS build still cover it. It links the `DesignSystem` package (for
   `MetricsFormat`, "Numbers, units and durations", `strings-and-accessibility.md`) and no `SharedKit`.
+- Release: the Release configuration, its Kotlin framework and the version policy are in
+  `docs/release/ios-release-build.md`; the owner's App Store Connect checklist (privacy answers, review notes, signing,
+  TestFlight) in `docs/release/ios-app-store.md`.
 
 ## ViewModel shape
 

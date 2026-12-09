@@ -223,6 +223,12 @@ The user-visible behavior of a change is validated by automated tests, not by a 
     it relates to is its own sentence next to it. Why:
     a line that mixes the two is listed by the rule-change signal (`scripts/check-skill-rule-changes.sh`)
     each time the statement is brought up to date, although no rule changed.
+- **A new doc is reachable from a skill.** A PR that adds a file under `docs/` checks whether a skill (or
+  `CLAUDE.md`) must link it, so that an agent working on the doc's topic finds it, and adds the link in the same PR
+  where one is needed: the skill of the area the doc is about, in the place where that topic is. The PR description
+  says the answer under "Doc links" (`pr-description-extras.md`): the link added, or why none is needed (an epic plan
+  reached through its board record, an image, a record of a past decision no task acts on). Why: the owner must not
+  have to notice a doc that no skill points to (owner decision of 2026-12-09; three release checklists had no link).
 - Never add a third-party dependency (Gradle, SPM or otherwise) unless the task's Scope
   names it. If the task can't be done without one, stop and say so. #34 hit this and
   reported it rather than adding `sqlite-bundled`'s JVM artifact.
