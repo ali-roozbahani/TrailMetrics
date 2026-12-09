@@ -129,15 +129,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
 
-### review-before-gate-enforced
-- Type: task
-- Area: scripts, skills
-- Order: 101
-- Source: owner decision 2026-12-09 (queue 6, item 1)
-- Problem: Reason for a record: the owner opened this decision and its design (queue 6). In queue 5 the agent ran the full gate before the local review, against the written order. The documents disagree: `tm-agent-loop` section 4 (review) comes before section 5 (gate) and `queue.md` PUSH says "local review, gate", but `tm-pr-review` says the review runs "after its last commit and before the gate's final run", which reads as allowing a gate run first; no document gives the reason; nothing stops the wrong order.
-- Done when: the order `scripts/pre-push-check.sh --static`, local review, full gate is written the same way in every document that names it, with the reason (a review finding voids every earlier full-gate run) once in `tm-agent-loop` section 5 with a real gate cost; the full gate refuses to run (non-zero, a clear message) unless a recorded local-review verdict of APPROVE or ESCALATE_TO_HUMAN exists for HEAD, with a self-test for a verdict of an older sha, CHANGES, none, and an allowed one; `--static` runs without a verdict.
-- Refs: `scripts/pre-push-check.sh`; `.claude/skills/tm-pr-review/SKILL.md` ("Orchestrator's part"); `.claude/skills/tm-agent-loop/SKILL.md` (sections 4, 5); `.claude/skills/tm-agent-loop/queue.md`.
-
 ### ios-simulator-only-framework-slice
 - Type: task
 - Area: shared, scripts, iosApp
