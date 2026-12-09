@@ -1,8 +1,7 @@
 #!/bin/bash
 # Cancels the workflow runs of an open pull request's current head that have not finished, at the moment
-# the agent decides to fix a reviewer finding (tm-agent-loop, section 6, watching-ci.md): the fix replaces that head, and
-# the old head's CI would otherwise keep a runner busy until the push cancels it (ci.yml and
-# pr-review.yml use `cancel-in-progress`). The one place where the loop cancels a run; it never cancels
+# the agent decides to push a fix (tm-agent-loop, section 6, watching-ci.md): the fix replaces that head, and
+# the old head's CI would otherwise keep a runner busy until the push cancels it (ci.yml uses `cancel-in-progress`). The one place where the loop cancels a run; it never cancels
 # anything else, and `scripts/rerun-failed-once.sh` and `scripts/wait-for-checks.sh` never do.
 #
 #   scripts/cancel-head-ci.sh <PR number>

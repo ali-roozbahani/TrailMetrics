@@ -42,8 +42,6 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/check-skill-rule-changes.py`: the implementation behind `check-skill-rule-changes.sh`.
 - `scripts/check-ios-scope.sh`: self-test of the gate's iOS scope block.
 - `scripts/check-ios-scope.py`: the implementation behind `check-ios-scope.sh`.
-- `scripts/check-pr-review-workflow.sh`: self-test of `pr-review.yml`'s scripts and of `review-task.sh` against them.
-- `scripts/check-pr-review-workflow.py`: the implementation behind `check-pr-review-workflow.sh`.
 - `scripts/check-variant-api.sh`: the test-only framework variant's API against production's.
 - `scripts/check-production-framework.sh`: no test-only Kotlin in the production framework.
 - `scripts/check-swift-api.sh`: the Swift-visible API of the production framework equals the dump in `config/swift-api/`.
@@ -55,13 +53,13 @@ a line names a file that does not exist. Each script's header says how to run it
 
 ## Review and PR description
 
-- `scripts/review-task.sh`: prints the local `pr-reviewer`'s message, as CI's reviewer gets it.
+- `scripts/review-task.sh`: prints the local `pr-reviewer`'s message.
 - `scripts/gate-result.sh`: the result of a gate run, read from the gate's own `GATE_EXIT <n> HEAD <sha>` line, never from the exit code of what started it.
 - `scripts/local-review-gate.sh`: records the local reviewer's report per commit and decides whether a push is allowed.
-- `scripts/local-review-prepare.sh`: fills the review input directory, writes the reviewer's whole message to a file in it, and checks out the review tree (`.git/review-tree`, on the branch `local-review-tree`: HEAD's files with the base's instruction files, as CI's reviewer gets them) that the reviewer runs from.
+- `scripts/local-review-prepare.sh`: fills the review input directory, writes the reviewer's whole message to a file in it, and checks out the review tree (`.git/review-tree`, on the branch `local-review-tree`: HEAD's files with the base's instruction files) that the reviewer runs from.
 - `scripts/local-review-record-verdict.sh`: writes `.review-verdict` from the reviewer's recorded report after checking its format.
 - `scripts/skill-changes-digest.sh`: what changed in the skills and `CLAUDE.md` files on `main` since a date.
-- `scripts/check-pr-description.sh`: checks a description draft against the rules CI's reviewer reads it by (headings, `Board:`, an ending on every follow-up bullet; `--final`: no placeholder, the gate's line `GATE_EXIT 0 HEAD <sha>` in Tier 1, with `--head` for that SHA, the attribution line); the local review preparation runs it.
+- `scripts/check-pr-description.sh`: checks a description draft against the rules the local reviewer reads it by (headings, `Board:`, an ending on every follow-up bullet; `--final`: no placeholder, the gate's line `GATE_EXIT 0 HEAD <sha>` in Tier 1, with `--head` for that SHA, the attribution line); the local review preparation runs it.
 - `scripts/post-pr-comment.sh`: posts a PR comment (the Merge check) with `gh pr comment`, verifies it exists through the REST API, falls back to REST, and fails when neither left it.
 - `scripts/set-pr-body.sh`: sets a PR's description from a file through the REST API.
 - `scripts/review-input-check.sh`: a mechanical copy of the reviewer's input checks; its self-test runs them on a clone, a worktree and the tree CI builds.
@@ -69,8 +67,7 @@ a line names a file that does not exist. Each script's header says how to run it
 ## CI: after a push
 
 - `scripts/ci/pr-base.sh`: the PR's base commit for CI's base-comparing steps (validated, fetched when missing).
-- `scripts/wait-for-checks.sh`: waits for a commit's check runs (`--review-first` for the reviewer's; `--expect-head <sha>` after a push). The one exception: a GitHub-managed run (a workflow under `dynamic/`, such as Automatic Dependency Submission's `submit-gradle`) is never waited for or judged, here and in `scripts/queue/watch-prs.sh`, which reads checks through it.
-- `scripts/read-ci-verdict.sh`: the CI reviewer's verdict from its check run's annotation.
+- `scripts/wait-for-checks.sh`: waits for a commit's check runs (`--expect-head <sha>` after a push). The one exception: a GitHub-managed run (a workflow under `dynamic/`, such as Automatic Dependency Submission's `submit-gradle`) is never waited for or judged, here and in `scripts/queue/watch-prs.sh`, which reads checks through it.
 - `scripts/rerun-failed-once.sh`: re-runs a finished run's failed jobs, once.
 - `scripts/cancel-head-ci.sh`: cancels the unfinished runs of an open PR's current head when a reviewer finding is going to be fixed.
 - `scripts/main-ci-status.sh`: the last push runs on `main`, a green one marked `full`, `light`, `android-only` or `ios-only` (only a full run verifies anything older); `--ack <run id>` acknowledges every red run up to that id.
@@ -88,7 +85,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/queue/update-branch.sh`: asks GitHub to update a PR branch that fell behind and checks the update is merge-only.
 - `scripts/queue/merge-only-check.sh`: proves a merge commit only moved its branch's base.
 - `scripts/queue/local-verdict-for-head.sh`: the local review that holds for a PR head over merge-only updates.
-- `scripts/queue/gate-evidence.sh`: whether the local gate passed on a PR's current head (merge condition 7): the head is in `.gate-passed-heads` and Tier 1 quotes `GATE_EXIT 0 HEAD <sha>`.
+- `scripts/queue/gate-evidence.sh`: whether the local gate passed on a PR's current head (merge condition 6): the head is in `.gate-passed-heads` and Tier 1 quotes `GATE_EXIT 0 HEAD <sha>`.
 
 ## Subagents (the orchestrator's tools, `tm-agent-loop`, "Subagents")
 

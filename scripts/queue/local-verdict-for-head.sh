@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The local review that still holds for a PR's head (tm-agent-loop, merge condition 5), when the head
+# The local review that still holds for a PR's head (tm-agent-loop, merge condition 4), when the head
 # is a merge-only update of a reviewed commit (GitHub's update of the branch,
 # scripts/queue/update-branch.sh). Read-only.
 #

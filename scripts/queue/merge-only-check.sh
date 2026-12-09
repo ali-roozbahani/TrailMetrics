@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves that a merge commit only moved its branch's base: the update GitHub makes when it updates
 # a PR branch (scripts/queue/update-branch.sh), so the local review of the commit below it still
-# describes the PR (tm-agent-loop, merge condition 5; scripts/queue/local-verdict-for-head.sh).
+# describes the PR (tm-agent-loop, merge condition 4; scripts/queue/local-verdict-for-head.sh).
 #
 #   scripts/queue/merge-only-check.sh [--base <ref>] <sha>    in the repository of the cwd
 #   scripts/queue/merge-only-check.sh --self-test

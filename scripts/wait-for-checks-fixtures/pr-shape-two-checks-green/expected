@@ -4,5 +4,4 @@ iOS build — lint, app build, package tests	completed	skipped
 Android — all stages	completed	skipped
 iOS — all stages	completed	skipped
 Repo tooling — policy checks and script self-tests	completed	success
-Review — pr-reviewer	completed	success
 ALL_GREEN

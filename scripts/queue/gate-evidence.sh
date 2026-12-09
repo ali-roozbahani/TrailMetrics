@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Whether the local gate passed on a PR's current head: merge condition 7 (tm-agent-loop, section 8, merge.md). Read-only.
+# Whether the local gate passed on a PR's current head: merge condition 6 (tm-agent-loop, section 8, merge.md). Read-only.
 #
 #   scripts/queue/gate-evidence.sh <PR number>     in the clone that ran the gate
 #   scripts/queue/gate-evidence.sh --self-test

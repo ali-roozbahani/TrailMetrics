@@ -14,7 +14,6 @@ tooling	local review hook self-test	scripts/claude-hooks/require-local-review.sh
 tooling	iOS UI simulator log self-test	scripts/ios-ui-tests.sh
 tooling	PR queue self-test	scripts/queue/queue.sh
 tooling	protected paths self-test	scripts/check-protected-paths.sh
-tooling	reviewer workflow self-test	scripts/check-pr-review-workflow.sh
 tooling	clean agent workspace self-test	scripts/dev/clean-agent-workspace.sh
 tooling	subagent guard self-test	scripts/subagent/guard.sh
 tooling	kover floors self-test	scripts/check-kover-floors.sh
@@ -27,7 +26,6 @@ tooling	run-limited self-test	scripts/run-limited.sh
 tooling	CI wait self-test	scripts/wait-for-checks.sh
 tooling	room schema self-test	scripts/check-room-schema.sh
 tooling	subagent worktree self-test	scripts/subagent/worktree.sh
-tooling	CI verdict reader self-test	scripts/read-ci-verdict.sh
 tooling	merge-only check self-test	scripts/queue/merge-only-check.sh
 tooling	KMP framework build self-test	scripts/build-kmp-framework.sh
 tooling	heavy run lock self-test	scripts/heavy-run.sh
