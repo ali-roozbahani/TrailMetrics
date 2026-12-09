@@ -81,7 +81,7 @@ Act on it: the scripts decide the order, not the plan you made earlier.
   `origin/main` (always for an entry with a parent, which is pushed only after the parent's merge),
   `git merge origin/main --no-edit` in its own tool call (a merge commit, which needs no attribution
   trailer because the squash merge drops it; never a rebase). Resolve a conflict
-  by keeping both changes' intent. Then the local review (section 4), the gate (section 5), the
+  by keeping both changes' intent. Then `--static`, the local review (section 4), the full gate (section 5; that order, and why), the
   push and `gh pr create --base main --title "<PR title>" --body-file <file>`, then `set <slug> status=pushed pr=<N>`. When the PR opens,
   put `(#<N>)` in place of `(queue: <slug>)` in the parent's description (`scripts/set-pr-body.sh
   <parent PR> <parent draft>`, also when the parent is merged). Then watch it (section 6).
@@ -121,7 +121,7 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
 
 - `CHECKS_DONE green|red`: sections 6 to 8 for that PR (verdict, failed jobs, merge conditions).
 - `BEHIND #<N>`: `main` moved outside the queue (the owner merged something). Check out the PR's branch,
-  `git fetch origin` and `git merge origin/main --no-edit` (its own tool call), then the local review and the gate
+  `git fetch origin` and `git merge origin/main --no-edit` (its own tool call), then `--static`, the local review and the gate
   of the new head, the Tier 1 line for it (`set-pr-body.sh`), and the push; watch it from `--review-first`
   (section 6). Never GitHub's branch update: the head it makes has no local gate, so merge condition 7 is "no" for
   it, and the Android and iOS builds do not run on a queue PR (owner decision of 2026-11-30; only an epic PR gets them).

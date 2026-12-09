@@ -147,24 +147,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner has approved the plan and the floors; the gate's iOS package test step and CI's `ios-build` collect coverage, `scripts/check-ios-coverage.sh` (with a self-test on the tooling list) fails a package under its floor in `config/ios-coverage-floors.properties` and a floor lower than on the base, and one floor set 1 point above the measured value was shown to fail the gate.
 - Refs: `docs/quality/ios-coverage.md`; `config/kover-floors.properties`; `scripts/check-kover-floors.sh`; `scripts/pre-push-check.sh` ("iOS package tests").
 
-### local-review-hook-shell-blind-spots
-- Type: task
-- Area: scripts/claude-hooks
-- Order: 250
-- Source: PR for local-review-gate (owner decision: audit 61)
-- Problem: `scripts/claude-hooks/require-local-review.sh` reads the command text, so it cannot see a push built by shell syntax it does not parse: `$'git'`, `\git`, a variable-built or `eval`ed command, a script the agent writes and runs, and a `cd` that may not run (`false && cd x; git push`, which the linear reading applies anyway). Other points the reviewers raised, left for audit 61 by the owner: `.claude/settings.json` itself is not guarded against edits by the hook (a guard would block the owner's own protected tasks, so it is left to the owner); any command containing the word `local-reviews` or a `cd`/`pushd`/`popd` token before a push (a branch named `cd`) blocks even when harmless. A separate mechanism than command-text matching (for example the credential helper or a `pre-push` check the human installs) is the only complete fix; this is a human design decision.
-- Done when: the owner has decided in audit 61 which of these to close and how (a stronger mechanism, or accepting the limits in the hook header), and the chosen ones are done or the record is deleted.
-- Refs: `scripts/claude-hooks/require-local-review.sh` (header "Limits"); CI reviewer findings on PR #233.
-
-### reviewer-misses-main-actor-task-blocking
-- Type: task
-- Area: skills
-- Order: 260
-- Source: PR for tm-robustness-d7-main-actor-task
-- Problem: The local `pr-reviewer` missed the #219 case (`discardSnapshotFile`, a `FileManager.removeItem`, called in the cancel branch of a `Task { }` inside `TrackingMapView.updateUIView`, a main-actor context) in two scratch runs on the commit before the fix (`428444c`, base `c19d5e1`), with `tm-robustness` D7 in the tree both times. Run 1 (first D7 wording) cited D7/C1 but only as `[important]` for `snapshotDirectory()` ("cheap and not a real blocker") and said nothing about `discardSnapshotFile`; run 2 (D7 tightened once to say every statement of the `Task` body counts) had no finding on the `Task` body and did not cite D7. The CI reviewer found the case on the real PR, through C1 and D6. Two runs are a small sample, and the reviewer's output varies between runs. A text check cannot replace it: in #219 the `FileManager` call was inside `discardSnapshotFile`, called from a nested `if` of the `Task` body. `tm-pr-review` is a protected path, so a checklist change is not made here.
-- Done when: audit 61 has compared the local and the CI reviewer on this diff and decided whether a concurrency-specific checklist item or a fixed `TASK` input (the local run got the PR title and description as of the commit, the CI run gets the final description) closes the gap, and the chosen change is done or the record is deleted.
-- Refs: `.claude/skills/tm-robustness/SKILL.md` (D7); `.claude/skills/tm-pr-review/SKILL.md` (item 15); PR #219.
-
 ### scripts-folder-moves
 - Type: task
 - Area: scripts, .github/workflows/ci.yml, .github/CODEOWNERS, skills
@@ -198,7 +180,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: androidApp/feature-route (release)
 - Order: 675
 - Source: owner decision 2026-12-08 (queue 3)
-- Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
+- Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. It blocks the release: no store release goes out before this record is done (owner, queue 6). Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
 - Done when: the owner has given the URL; the link is in the app (string resources, an `Intent.ACTION_VIEW`) with a Compose test that the entry exists and starts the view intent with the URL; `docs/release/android-play-console.md` no longer says it is missing; on iOS the same in a task of its own if the owner wants it there too.
 - Refs: `docs/release/android-play-console.md`; `android-play-release-checklist`.
 

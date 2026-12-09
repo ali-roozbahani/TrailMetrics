@@ -1,6 +1,6 @@
 ---
 name: tm-pr-review
-description: The TrailMetrics pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the sixteen checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. Not for writing code or running the gate (see tm-pr-workflow).
+description: The TrailMetrics pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the seventeen checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. Not for writing code or running the gate (see tm-pr-workflow).
 ---
 
 # TrailMetrics pre-push review
@@ -281,6 +281,18 @@ from memory.
     description answers none of the questions for a responsibility the diff visibly moves. When `TASK` has a "Responsibilities
     moved" section, check the diff against each of its lines. A moved duty that only shows on a device (ordering, outside
     resources, threads) whose proof is a unit test and not repeated runs of the real scenario with the counts is `[important]`.
+17. **Main-actor blocking (Swift)**, for lines the diff adds or changes and the calls they make (`tm-robustness`,
+    C1, D6, D7). Find every main-actor context the diff touches: the body of a `Task { }` started from
+    `updateUIView`, `makeUIView` or any other main-actor method (it inherits the main actor), a SwiftUI `body`, an
+    `@MainActor` method or type, a `MainActor.run` closure. In such a context every statement counts: the early-return,
+    cancellation (`if Task.isCancelled`), `catch` and cleanup branches too, and every function they call, followed into
+    its body however small its name makes it look. A synchronous file or disk call (any `FileManager` call, such as
+    `removeItem`, `fileExists`, `createDirectory` or `contentsOfDirectory`; `Data(contentsOf:)`; a `write(to:)`), a
+    blocking wait (a semaphore, `Thread.sleep`, a `DispatchQueue.sync`) or a synchronous network or database call there
+    is a finding even when it looks cheap; cite the rule id and quote the chain from the context to the call. Blocking
+    (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: on one PR
+    the local reviewer missed a file removal reached from a cancellation branch of such a `Task` body, in two runs,
+    while the CI reviewer found it on the same diff (owner decision of 2026-12-09, queue 6).
 
 ## Verdict rules
 
@@ -342,7 +354,8 @@ that needs to refer to a severity says the word without brackets (blocking, impo
 
 ## Orchestrator's part
 
-The implementing session runs this before every push, after its last commit and before the gate's final run.
+The implementing session runs this before every push, after its last commit and `scripts/pre-push-check.sh --static`,
+and before the full gate, which refuses to start without the recorded verdict (the order and its reason: `tm-agent-loop`, section 5).
 The implementing session is the orchestrator, the main agent: it starts the reviewer, never an `implementer`
 subagent, and it does so once, on the final HEAD in the main clone, after the commits of every implementer
 have been taken into the task branch (`tm-agent-loop`, "Subagents"). An implementer's commits are reviewed
@@ -412,8 +425,8 @@ as part of that HEAD, not one by one.
    argument for a headless run), checks its format (line 1 `VERDICT: ` with one of the three values,
    line 2 `REVIEWED_SHA: <full sha>` equal to HEAD; a `NO_VERDICT:` line refuses) and writes
    `<sha> <VERDICT>` to the git dir next to `.pre-push-check-passed`; it is never committed. Do not
-   copy the verdict by hand. `scripts/pre-push-check.sh` prints it (report only, it never fails the
-   gate).
+   copy the verdict by hand. `scripts/pre-push-check.sh` refuses to start
+   without it (`APPROVE` or `ESCALATE_TO_HUMAN` for HEAD) and prints it again at its end (report only).
 4. After `CHANGES`, or after fixing blocking findings under `ESCALATE_TO_HUMAN`, the fix is a
    new commit (never an amend), and the review runs again on the new HEAD from step 1. The
    old verdict is stale. How many rounds are allowed is not defined here.
