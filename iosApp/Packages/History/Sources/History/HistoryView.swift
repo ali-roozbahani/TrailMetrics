@@ -164,6 +164,8 @@ private struct ActivityRow: View {
                         // like street labels, and was intercepting taps meant for this
                         // row's Button).
                         .allowsHitTesting(false)
+                        // Only a loaded image has it: the UI test that shows the row's snapshot waits for it.
+                        .accessibilityIdentifier("history.activityRow.snapshot")
                 } else {
                     Color(.tertiarySystemBackground)
                 }

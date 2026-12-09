@@ -156,14 +156,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides; if yes, a script with a self-test (in the gate and CI) fails when the dump differs from the committed one, and a PR that changes the API updates the dump and lists the change under "Swift-visible API".
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
 
-### ios-snapshot-request-guard-test-seam
-- Type: task
-- Area: iosApp/Tracking
-- Order: 245
-- Source: PR for snapshot-save-off-main-thread
-- Problem: The iOS Finish snapshot request in `TrackingMapView.updateUIView` has no test: the once-per-request guard (`handledSnapshotRequestID`), the task cancelled in `dismantleUIView`, and the dropped result for an old request run inside a `UIViewRepresentable` over a `GMSMapView`, which no package test can render or drive, and the iOS UI tests have no scenario that reaches the map snapshot. A seam is needed, for example the request handling moved into a small type that takes the render and the writer as closures, so a package test can call it. That is a design choice for the owner, so it is not made in the PR that moved the save off the main thread (`tm-pr-workflow` Tier 2, reason 2).
-- Done when: the request handling (handle a request id once, cancel on teardown, drop a result whose request is no longer current, reset the request after delivery) is reachable from a Swift package test or a UI-test scenario, and tests cover each of the four.
-- Refs: `iosApp/Packages/Tracking/Sources/Tracking/TrackingMapView.swift`, `MapSnapshotSaver.swift`, `TrackingView.swift` (`finishTracking`); `tm-pr-workflow` Tier 2; `tm-testing`.
 
 ### local-review-hook-shell-blind-spots
 - Type: task
@@ -201,23 +193,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: one PR per folder, each moving its scripts with their `*-fixtures/` folders and fixing every reference, with `scripts/README.md`, `scripts/checks/self-tests.list` and `CODEOWNERS` (a folder line in place of the per-script lines) updated and `check-protected-paths.sh --validate` passing: (1) `checks/`: `classify-changes` and every `check-*` (`.sh`, `.py`, fixtures); (2) `review/`: `review-task`, `local-review-gate`, `skill-changes-digest`, `set-pr-body`; (3) `ci/`: `wait-for-checks`, `read-ci-verdict`, `rerun-failed-once`, `main-ci-status`; (4) `dev/`: `filter-xcode-log`, `scrub-env`, `prune-merged-branches`, `simulate-route` with `routes/`. `pre-push-check.sh`, `build-kmp-framework.sh` and `claude-hooks/` stay where they are: `CLAUDE.md` and every skill name the gate; the Xcode project, its schemes and the Gradle and Kotlin sources name the framework build; `.claude/settings.json` names the hooks, and only the owner edits it.
 - Refs: `scripts/README.md`; `scripts/checks/self-tests.list`; `.github/CODEOWNERS`; `.github/workflows/ci.yml`; `.claude/settings.json`.
 
-### ui-test-app-idle-stalls
-- Type: task
-- Area: iosApp/TrailMetricsUITests, shared-uitest, the screens under test
-- Order: 610
-- Source: chat 2026-11-13 (owner, after the flake-log analysis of the three failures)
-- Problem: Needs the owner's decision and a design (what the UI-test variant may change). Three failures of `iOS 3 — run UI tests` on two signatures (`ios-ui-details-failed-delete-error-alert-not-shown` twice, `ios-ui-restored-session-offer-not-offered` once; runs 43318989709, 43431312123, 43451417675) took 84 to 87 s on different tests, and each holds one long stall inside XCTest's own "Wait for the app to idle" step (49 s; 18 s plus 33 s; exactly 60.0 s) before the test's last 10 s wait. Every wait in the UI tests is 10 s and the CI step sets no per-test allowance, so no wait or timeout explains it; the same tests pass in about 10 to 28 s. What keeps the app busy in these screens is not shown: candidates are map rendering (the Maps view), timers (the tracking clock, the probe refresh), animations, and progress views or spinners (Generate, delete in progress), or only a loaded runner. A fourth failure (run 43471164004, the entry `ios-ui-probe-refresh-timeout`, second occurrence) stalled 77.7 s in XCTest's "Wait for com.apple.springboard to idle", the simulator's SpringBoard and not our app, so the investigation covers the app and the simulator or runner. The owner's constraint: no retries and no longer waits.
-- Done when: the cause is shown for the Details-after-delete and the restored-session Tracking screens (which element, timer or animation keeps the app busy, from a CI run's recorded UI hierarchy or a sample of the app), the owner has decided whether the UI-test variant (`shared-uitest`, the launch-time seam) can avoid it, for example by disabling animations or stopping a ticking timer in the test variant, and the change is made so that the iOS UI suite shows no idle stall of 18 s or more on 5 consecutive local runs (the gate's iOS UI tests step or the full run on `main`, `scripts/main-ui-run.sh`; the CI job `iOS 3` was removed). No retry and no longer wait is added. For the SpringBoard stall the cause is shown too (the simulator's state, the runner's load or the simulator settings), and the owner has decided what the local runner script (`scripts/ios-ui-tests.sh`) or the simulator settings may change.
-- Refs: `CI_FLAKES.md` (the entries `ios-ui-details-failed-delete-error-alert-not-shown`, `ios-ui-restored-session-offer-not-offered` and `ios-ui-probe-refresh-timeout`); `iosApp/TrailMetricsUITests/DetailsFailedDeleteUITests.swift`; `iosApp/TrailMetricsUITests/Tracking/RestoredSessionOfferUITests.swift`; `iosApp/TrailMetricsUITests/Support/UITestProbe.swift`; `shared-uitest`.
-
-### ios-history-row-snapshot-image-ui-test
-- Type: task
-- Area: iosApp/TrailMetricsUITests, shared-uitest, iosApp/Packages/History
-- Order: 620
-- Source: PR #290 (CI reviewer, Tier 2 reason 2), 2026-11-14
-- Problem: Needs the owner's decision and a design (what the UI-test variant may seed). No automated test observes the map snapshot image of a History row: `HistoryViewModelTests` cover `snapshotURL(for:)`, but `ActivityRow` draws it with `AsyncImage`, and the UI-test seam's `FakeActivityHistoryRepository` emits a fixed list whose records carry no snapshot file, so a UI test cannot show or miss an image. The behavior (a stored path of an old container still shows its image) is checked by hand after a reinstall until then.
-- Done when: the owner has decided whether the UI-test variant seeds a snapshot file for a History record, and a `TrailMetricsUITests` scenario shows the row's image (an element that exists only when the image loaded, for example an accessibility identifier on the loaded image) and fails when the stored path no longer resolves, shown on a deliberately broken version.
-- Refs: `iosApp/Packages/History/Sources/History/HistoryView.swift` (`ActivityRow`); `iosApp/Packages/History/Sources/History/HistoryViewModel.swift` (`snapshotURL(for:)`); `shared-uitest`; `docs/epics/ios-ui-tests.md`; `.claude/skills/tm-testing` ("XCUITest").
 
 ### android-first-minified-release-build
 - Type: task
