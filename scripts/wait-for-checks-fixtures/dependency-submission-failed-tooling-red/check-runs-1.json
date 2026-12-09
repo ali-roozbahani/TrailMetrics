@@ -1,1 +1,37 @@
-{"total_count":5,"check_runs":[{"name":"Android — all stages","status":"completed","conclusion":"skipped","check_suite":{"id":101}},{"name":"iOS — all stages","status":"completed","conclusion":"skipped","check_suite":{"id":101}},{"name":"Repo tooling — policy checks and script self-tests","status":"completed","conclusion":"failure","check_suite":{"id":101}},{"name":"Review — pr-reviewer","status":"completed","conclusion":"success","check_suite":{"id":102}},{"name":"submit-gradle","status":"completed","conclusion":"failure","check_suite":{"id":103}}]}
+{
+  "total_count": 4,
+  "check_runs": [
+    {
+      "name": "Android — all stages",
+      "status": "completed",
+      "conclusion": "skipped",
+      "check_suite": {
+        "id": 101
+      }
+    },
+    {
+      "name": "iOS — all stages",
+      "status": "completed",
+      "conclusion": "skipped",
+      "check_suite": {
+        "id": 101
+      }
+    },
+    {
+      "name": "Repo tooling — policy checks and script self-tests",
+      "status": "completed",
+      "conclusion": "failure",
+      "check_suite": {
+        "id": 101
+      }
+    },
+    {
+      "name": "submit-gradle",
+      "status": "completed",
+      "conclusion": "failure",
+      "check_suite": {
+        "id": 103
+      }
+    }
+  ]
+}

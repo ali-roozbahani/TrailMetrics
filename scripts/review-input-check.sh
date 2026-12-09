@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # A mechanical copy of the reviewer's input checks (tm-pr-review, "Inputs"), for the self-test below. The
 # reviewer itself is a model that reads the skill's prose; this script applies the same rules to a checkout
-# so that a rule which would reject a checkout CI really builds is found before it is merged (#276 added a
-# rule that rejected CI's tree, which has no .git, and every reviewer run answered NO_VERDICT).
+# so that a rule which would reject a checkout the reviewer really meets is found before it is merged (#276 added a
+# rule that rejected the CI reviewer's tree of then, which had no .git, and every reviewer run answered NO_VERDICT).
 #
 #   scripts/review-input-check.sh <checkout dir> <input dir> <SHA> <BASE>
 #   scripts/review-input-check.sh --self-test
@@ -18,11 +18,9 @@
 # Exit 0 for OK, 1 for a NO_VERDICT, 2 for a usage error.
 #
 # --self-test builds, from a scratch repository, the checkouts the reviewer meets (a clone on its branch, a
-# linked worktree on a branch, and the tree CI builds: `git checkout-index -a -f --prefix=` of the head's files,
-# no .git, exactly as .github/workflows/pr-review.yml does) and runs the checks on each, then the failing
-# cases; it also checks that the skill's closed list of codes is the one above, that the skill's
-# GIT_HEAD_MISMATCH rule names all three checkout kinds, and that the workflow still builds the reviewer's tree
-# without .git. It cannot tell whether the model reads a rule the way this script applies it; a change of a
+# linked worktree on a branch, and a copy of the head's files without .git, `git checkout-index -a -f --prefix=`)
+# and runs the checks on each, then the failing cases; it also checks that the skill's closed list of codes is the
+# one above and that the skill's GIT_HEAD_MISMATCH rule names all three checkout kinds. It cannot tell whether the model reads a rule the way this script applies it; a change of a
 # rule's meaning that keeps these phrases is for the reviewer of that change.
 # Bash 3.2 compatible.
 set -u
@@ -105,11 +103,11 @@ self_test() {
     expect "a linked worktree on its branch" OK "$wt"
     git -C "$wt" checkout -q --detach
     expect "a linked worktree on a detached HEAD" "NO_VERDICT: GIT_HEAD_MISMATCH" "$wt"
-    # CI's tree: the head's files without .git, built as pr-review.yml builds it.
+    # A copy of the head's files without .git.
     tree="$tmp/tree"; mkdir -p "$tree"
     git -C "$wt" checkout -q chore/x
     (cd "$wt" && git checkout-index -a -f --prefix="$tree/")
-    expect "CI's tree (the head's files, no .git)" OK "$tree"
+    expect "a copy of the head's files, no .git" OK "$tree"
     expect "the clone on the other branch" "NO_VERDICT: GIT_HEAD_MISMATCH" "$repo"
     echo bad > "$wt/.git"
     expect "a .git file without gitdir" "NO_VERDICT: GIT_HEAD_MISMATCH" "$wt"
@@ -131,7 +129,7 @@ self_test() {
     echo "protected" > "$in/protected"
     expect "a protected file" OK "$tree"
 
-    # The skill and the workflow still say what the checks above assume.
+    # The skill still says what the checks above assume.
     skill="$ROOT/.claude/skills/tm-pr-review/SKILL.md"
     listed="$(sed -n '/^Before reviewing, check all of these/,/^No other code and no free-text/p' "$skill" | sed -n 's/^- `\([A-Z_]*\)[ `:].*/\1/p' | tr '\n' ' ')"
     if [ "$listed" = "$CODES " ]; then echo "ok   the skill's closed list of codes is the script's"; else
@@ -141,8 +139,6 @@ self_test() {
         if printf '%s' "$rule" | grep -qF -- "$phrase"; then echo "ok   the skill's GIT_HEAD_MISMATCH rule names: $phrase"; else
             echo "FAIL the skill's GIT_HEAD_MISMATCH rule does not name: $phrase" >&2; fails=$((fails + 1)); fi
     done
-    if grep -qF 'git checkout-index -a -f --prefix=' "$ROOT/.github/workflows/pr-review.yml"; then echo "ok   the workflow builds the reviewer's tree without .git"; else
-        echo "FAIL pr-review.yml no longer builds the tree with git checkout-index --prefix: update this self-test's CI tree" >&2; fails=$((fails + 1)); fi
 
     out="$(bash "$SELF" 2>&1)" && rc=0 || rc=$?
     if [ "$rc" = 2 ]; then echo "ok   a usage error exits 2"; else echo "FAIL usage error: exit $rc" >&2; fails=$((fails + 1)); fi

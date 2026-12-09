@@ -85,7 +85,7 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   `fallbackToDestructiveMigration`. The build must leave `data/schemas/` unchanged (a modified,
   deleted or untracked file there fails the gate).
 - **Reviewer verdict.** Every push needs the local `pr-reviewer` verdict for HEAD recorded
-  first, `light` or full, docs-only or not, whatever CI's reviewer will run. The full gate refuses
+  first, `light` or full, docs-only or not. The full gate refuses
   to start without it (see the end of this bullet) and prints it again at its end, and the push hook refuses a push (exit 2) unless the record is
   `APPROVE` or `ESCALATE_TO_HUMAN` for HEAD; "no review verdict recorded" means you have not
   run it: go back. A second hook, `scripts/claude-hooks/require-local-review.sh`, also blocks

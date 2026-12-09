@@ -8,6 +8,4 @@ A	src/docs/x.kt
 A	app/.claude/x.kt
 A	.githubx/CODEOWNERS
 A	.github/CODEOWNERS.bak
-A	.github/workflows/pr-review.yml.orig
-A	.github/workflows/pr-review.yaml
 A	x.mdx

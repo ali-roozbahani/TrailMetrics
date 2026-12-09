@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Prints the message for the local pr-reviewer (tm-pr-review, "Orchestrator's part", step 2) the
-# way the "Build review inputs" step of .github/workflows/pr-review.yml prints it for the CI
-# reviewer: SHA, BASE, INPUT_DIR and TASK, where TASK is the PR description plus each BOARD.md
+# Prints the message for the local pr-reviewer (tm-pr-review, "Orchestrator's part", step 2):
+# SHA, BASE, INPUT_DIR and TASK, where TASK is the PR description plus each BOARD.md
 # record its `Board:` line removes ("-slug"), as the record is on origin/main.
 #
 #   scripts/review-task.sh [--base <sha>] <body file>
 #
-# BASE is `git merge-base HEAD origin/main`, as CI computes it; that is the only form CI's checks use
-# (scripts/check-pr-review-workflow.sh). `--base <sha>` prints that commit as BASE instead: the base
+# BASE is `git merge-base HEAD origin/main`. `--base <sha>` prints that commit as BASE instead: the base
 # scripts/local-review-prepare.sh chose and wrote to the review input (`base`, `diff`, `protected`), which
 # with its own `--base <ref>` is the merge-base with an epic's integration branch, not with origin/main. It
 # passes its base always, so the message's BASE line equals the input's `base` file (tm-pr-review, "Inputs",
@@ -18,9 +16,8 @@
 # as for `gh pr create`, by scripts/set-pr-body.sh --print-body (the body the PR is given). Run it
 # after the commit being reviewed, from the repository.
 #
-# The TASK lines below are the CI step's lines; scripts/check-pr-review-workflow.sh --self-test
-# runs both on the same fixtures and fails when their output differs by one byte. Their sentence that the
-# working tree holds the base's copies of .claude/, CLAUDE.md files and .github/CODEOWNERS holds locally too:
+# The TASK lines below were the CI reviewer's lines until it was removed (owner decision of 2026-12-09). Their
+# sentence that the working tree holds the base's copies of .claude/, CLAUDE.md files and .github/CODEOWNERS holds locally too:
 # the local reviewer runs from the review tree that scripts/local-review-prepare.sh fills with those copies.
 set -euo pipefail
 

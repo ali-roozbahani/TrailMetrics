@@ -7,6 +7,5 @@ A	data/README.md
 A	.claude/skills/x/SKILL.md
 M	.claude/settings.json
 M	.github/CODEOWNERS
-M	.github/workflows/pr-review.yml
 A	docs/my notes.md
 A	docs/ünïcode.md

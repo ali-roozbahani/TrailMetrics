@@ -1,3 +1,0 @@
-api-key: set
-call: exit=0 output=output-1.txt
-call: exit=0 is_error=false subtype=success report=report-2.txt
