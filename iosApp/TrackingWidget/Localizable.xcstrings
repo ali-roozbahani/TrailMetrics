@@ -2,6 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Cycling" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32,6 +33,7 @@
       }
     },
     "Running" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -112,6 +114,7 @@
       }
     },
     "Walking" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {

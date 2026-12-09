@@ -61,7 +61,7 @@ self_test() {
     mkrepo malformed gh;      marker; verdict "$sha MAYBE"; expect "malformed record blocks" 2 "git push"
     mkrepo approve gh;        marker; verdict "$sha APPROVE"; expect "APPROVE passes" 0 "git push -u origin x"
     mkrepo escalate gh;       marker; verdict "$sha ESCALATE_TO_HUMAN"; expect "ESCALATE_TO_HUMAN passes" 0 "git -C . push"
-    # The verdict is recorded before the gate's final run, so it is older than the marker.
+    # The verdict is recorded before the full gate (which refuses to start without it), so it is older than the marker.
     mkrepo order gh;          verdict "$sha APPROVE"; sleep 1; marker; expect "verdict older than marker passes" 0 "git push"
 
     # The shared corpus, in the state "nothing allowed yet" (no marker, no review): `push` lines must
@@ -193,7 +193,7 @@ fi
 # The local pr-reviewer verdict for HEAD must be recorded and be APPROVE or ESCALATE_TO_HUMAN
 # (tm-pr-review, "Orchestrator's part"). Same file and format the gate reads
 # (report_review_verdict in pre-push-check.sh): one line `<full sha> <VERDICT>` in the git dir.
-# The session records it before the gate's final run, so this reads only that record and
+# The session records it before the full gate, which refuses to start without it, so this reads only that record and
 # nothing the gate writes later.
 VERDICT_FILE="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .review-verdict 2>/dev/null)" || {
     echo "Blocked: could not locate the review verdict file for $REPO_ROOT." >&2

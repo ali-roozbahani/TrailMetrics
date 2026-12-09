@@ -148,6 +148,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
 
 
+### ios-coverage-floors
+- Type: task
+- Area: scripts, iosApp/Packages, ci
+- Order: 108
+- Source: owner decision 2026-12-09 (queue 6, item 2)
+- Problem: Swift code has no coverage measurement, while Kotlin's is gated by Kover. Reason for a record: the owner opened this design and decides the floors before the implementation starts (the plan: `docs/quality/ios-coverage.md`). Measured on 2026-12-09: logic-file line coverage DesignSystem 95.7 %, History 100 %, Route 91.1 %, Tracking 85.3 %; view files 0 % (only the UI tests reach them); no measurable time cost in the package test step.
+- Done when: the owner has approved the plan and the floors; the gate's iOS package test step and CI's `ios-build` collect coverage, `scripts/check-ios-coverage.sh` (with a self-test on the tooling list) fails a package under its floor in `config/ios-coverage-floors.properties` and a floor lower than on the base, and one floor set 1 point above the measured value was shown to fail the gate.
+- Refs: `docs/quality/ios-coverage.md`; `config/kover-floors.properties`; `scripts/check-kover-floors.sh`; `scripts/pre-push-check.sh` ("iOS package tests").
+
 ### local-review-hook-shell-blind-spots
 - Type: task
 - Area: scripts/claude-hooks
@@ -156,15 +165,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: `scripts/claude-hooks/require-local-review.sh` reads the command text, so it cannot see a push built by shell syntax it does not parse: `$'git'`, `\git`, a variable-built or `eval`ed command, a script the agent writes and runs, and a `cd` that may not run (`false && cd x; git push`, which the linear reading applies anyway). Other points the reviewers raised, left for audit 61 by the owner: `.claude/settings.json` itself is not guarded against edits by the hook (a guard would block the owner's own protected tasks, so it is left to the owner); any command containing the word `local-reviews` or a `cd`/`pushd`/`popd` token before a push (a branch named `cd`) blocks even when harmless. A separate mechanism than command-text matching (for example the credential helper or a `pre-push` check the human installs) is the only complete fix; this is a human design decision.
 - Done when: the owner has decided in audit 61 which of these to close and how (a stronger mechanism, or accepting the limits in the hook header), and the chosen ones are done or the record is deleted.
 - Refs: `scripts/claude-hooks/require-local-review.sh` (header "Limits"); CI reviewer findings on PR #233.
-
-### widget-catalog-keys-go-stale-on-build
-- Type: task
-- Area: iosApp/TrackingWidget
-- Order: 580
-- Source: task 61b stage 1 (owner's report request)
-- Problem: An Xcode build of the app rewrites `iosApp/TrackingWidget/Localizable.xcstrings`: it adds `"extractionState" : "stale"` and drops the final newline. Cause: with `SWIFT_EMIT_LOC_STRINGS = YES` (the widget target) the compiler extracts each target's string literals into `.stringsdata`, and Xcode's String Catalog sync marks every catalog key that no target extracted as `stale`, then writes the file with its own serializer (no final newline). Three widget keys, `Cycling`, `Running` and `Walking`, are never extracted: the widget shows them as `Text(LocalizedStringKey(context.attributes.activityType), bundle: .main)`, a runtime string. Measured on Xcode 27.1 with the gate's command line (`xcodebuild build -scheme TrailMetrics`, simulator): 7 of the 10 widget keys are extracted, every key of the app and of the three package catalogs is, and the command-line build changed no catalog. The rewrite therefore comes from a build in the Xcode app, whose catalog sync runs after the build; that build was not run here. Recorded, not fixed: report-only by the owner's task; the owner chooses the change.
-- Done when: the owner has chosen, and a build in Xcode leaves every catalog unchanged. Smallest change found: give the three keys `"extractionState" : "manual"` in the widget catalog (the state Xcode gives a key added by hand, which it never marks stale); no build setting or code changes. Alternatives: make the keys literals the compiler extracts (a `switch` over the activity type returning `Text("Running", bundle: .main)` and so on: a code change), or a gate check that fails on `"stale"` or a missing final newline in a catalog (it detects the rewrite, it does not stop it). Turning `SWIFT_EMIT_LOC_STRINGS` off for the widget target would leave every widget key unextracted, which is worse.
-- Refs: `iosApp/TrackingWidget/Localizable.xcstrings`; `iosApp/TrackingWidget/TrackingLiveActivity.swift` (`LocalizedStringKey(context.attributes.activityType)`); `iosApp/TrailMetrics.xcodeproj/project.pbxproj` (`SWIFT_EMIT_LOC_STRINGS`, `LOCALIZATION_PREFERS_STRING_CATALOGS`); `.claude/skills/tm-ios/strings-and-accessibility.md` ("Strings").
 
 ### scripts-folder-moves
 - Type: task
@@ -199,7 +199,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: androidApp/feature-route (release)
 - Order: 675
 - Source: owner decision 2026-12-08 (queue 3)
-- Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
+- Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. It blocks the release: no store release goes out before this record is done (owner, queue 6). Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
 - Done when: the owner has given the URL; the link is in the app (string resources, an `Intent.ACTION_VIEW`) with a Compose test that the entry exists and starts the view intent with the URL; `docs/release/android-play-console.md` no longer says it is missing; on iOS the same in a task of its own if the owner wants it there too.
 - Refs: `docs/release/android-play-console.md`; `android-play-release-checklist`.
 
