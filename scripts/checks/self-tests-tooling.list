@@ -18,6 +18,7 @@ tooling	reviewer workflow self-test	scripts/check-pr-review-workflow.sh
 tooling	clean agent workspace self-test	scripts/dev/clean-agent-workspace.sh
 tooling	subagent guard self-test	scripts/subagent/guard.sh
 tooling	kover floors self-test	scripts/check-kover-floors.sh
+tooling	swift api dump self-test	scripts/check-swift-api.sh
 tooling	iOS scope self-test	scripts/check-ios-scope.sh
 tooling	gate self-test	scripts/pre-push-check.sh
 tooling	skill rule-change self-test	scripts/check-skill-rule-changes.sh

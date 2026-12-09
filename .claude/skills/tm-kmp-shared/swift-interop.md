@@ -59,6 +59,11 @@ looks safe even when the Kotlin side declares nothing.
    getter with logic, and any other change to `KoinHelper`, to `KoinInit`'s module list beyond
    adding the binding of (b), or to how Koin starts.
 
+The committed dump `config/swift-api/` (the production framework's header and SKIE's Swift interface) shows every
+Swift-visible change as a diff: a PR that changes what Swift sees runs `scripts/check-swift-api.sh --update` after the
+framework build and commits the result, and its `Swift-visible API` list names the change. The gate step "swift api
+dump" and CI's ios-build job fail when the built framework differs from the dump.
+
 Today: `GenerateClosedRouteUseCase`, `GetCurrentLocationUseCase` follow rule 2 (their
 repositories return `RouteError` failures). `SaveActivityUseCase`, `UserProfileRepository` and
 `ActivityHistoryRepository`'s suspend members follow rule 3. `UserProfileRepository.getUserProfile`

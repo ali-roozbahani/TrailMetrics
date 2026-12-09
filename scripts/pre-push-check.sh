@@ -602,6 +602,7 @@ gate_builds() {
         run_step "room schema export fresh" scripts/check-room-schema.sh --check-export-fresh
         gate_skip "KMP XCFramework" "test-only: no production framework build"
         gate_skip "production framework check" "test-only: no production framework build"
+        gate_skip "swift api dump" "test-only: no production framework build"
         gate_skip "iOS build" "test-only: no iOS app build"
         gate_skip "no analytics (ios)" "test-only: no iOS app build to read"
     fi
@@ -613,6 +614,10 @@ gate_builds() {
         # No test-only Kotlin (the Swift test support of :shared-uitest) in the production framework
         # that was just built; the same check runs in CI's ios-build job.
         run_step "production framework check" scripts/check-production-framework.sh
+
+        # The Swift-visible API of the framework just built equals the committed dump (config/swift-api/);
+        # the same check runs in CI's ios-build job.
+        run_step "swift api dump" scripts/check-swift-api.sh
 
         # Both xcodebuild steps print their output (stderr too) through scripts/filter-xcode-log.sh,
         # which drops Xcode's dumps of the build settings it passes to script phases (`export NAME\=value`
@@ -1038,7 +1043,7 @@ gate_self_test() {
     local a b full
     a='board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
     b='swiftlint version|swiftlint|fake swiftlint self-test|android lint|detekt|'
-    full="$a$b"'iOS secrets config|ui emulator free|unit tests|KMP XCFramework (test-only variant)|iOS package tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|'
+    full="$a$b"'iOS secrets config|ui emulator free|unit tests|KMP XCFramework (test-only variant)|iOS package tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|'
     st_run full full true true true - order
     if [ "$(st_steps order)" = "$full" ]; then st_ok "the full gate runs its steps in the decided order"
     else st_bad "the order changed: got $(st_steps order) wanted $full"; fi
@@ -1215,7 +1220,7 @@ gate_self_test() {
         st_ok "Android test-only runs only that module's test task"
     else st_bad "Android test-only, the unit test command: $(grep '^unit tests' "$ST_ROOT/to-android.args")"; fi
     st_missing="$(st_skip to-android "KMP XCFramework (test-only variant)" "iOS package tests" "coverage report" \
-        "assembleDebug" "no analytics (android)" "KMP XCFramework" "production framework check" "iOS build" "no analytics (ios)" \
+        "assembleDebug" "no analytics (android)" "KMP XCFramework" "production framework check" "swift api dump" "iOS build" "no analytics (ios)" \
         "iOS secrets config" "ui emulator free")"
     if [ -z "$st_missing" ]; then st_ok "Android test-only prints a skip line for every step it skips"
     else st_bad "Android test-only has no skip line for:$st_missing"; fi
@@ -1238,7 +1243,7 @@ gate_self_test() {
         st_ok "iOS test-only builds the test-only variant (O10) and tests only the named package"
     else st_bad "iOS test-only, the commands: $(grep -E '^KMP|ios-package-tests' "$ST_ROOT/to-ios.args" | tr '\n' '/')"; fi
     st_missing="$(st_skip to-ios "android lint" "unit tests" "coverage report" "assembleDebug" "no analytics (android)" \
-        "KMP XCFramework" "production framework check" "iOS build" "no analytics (ios)" "iOS secrets config" "ui emulator free")"
+        "KMP XCFramework" "production framework check" "swift api dump" "iOS build" "no analytics (ios)" "iOS secrets config" "ui emulator free")"
     if [ -z "$st_missing" ]; then st_ok "iOS test-only prints a skip line for every step it skips"
     else st_bad "iOS test-only has no skip line for:$st_missing"; fi
     if [ "$(cat "$ST_ROOT/to-ios.rc")" = 0 ] && [ "$(st_last to-ios)" = "GATE_EXIT 0 HEAD $st_sha" ] \

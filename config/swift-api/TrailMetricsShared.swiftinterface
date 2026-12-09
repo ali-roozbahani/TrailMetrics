@@ -1,0 +1,1155 @@
+import Foundation
+import Swift
+@_exported import TrailMetricsShared
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+public enum Skie {
+  public enum KotlinxCoroutinesCore {
+    public enum Flow {
+      public typealias __Kotlin = TrailMetricsShared::Kotlinx_coroutines_coreFlow
+    }
+    public enum StateFlow {
+      public typealias __Kotlin = TrailMetricsShared::Kotlinx_coroutines_coreStateFlow
+    }
+    public enum SharedFlow {
+      public typealias __Kotlin = TrailMetricsShared::Kotlinx_coroutines_coreSharedFlow
+    }
+    public enum MutableSharedFlow {
+      public typealias __Kotlin = TrailMetricsShared::Kotlinx_coroutines_coreMutableSharedFlow
+    }
+    public enum MutableStateFlow {
+      public typealias __Kotlin = TrailMetricsShared::Kotlinx_coroutines_coreMutableStateFlow
+    }
+    public enum Runnable {
+      public typealias __Kotlin = TrailMetricsShared::Kotlinx_coroutines_coreRunnable
+    }
+  }
+  public typealias org_jetbrains_kotlinx__kotlinx_coroutines_core = TrailMetricsShared::Skie.TrailMetricsShared::KotlinxCoroutinesCore
+  public enum RuntimeKotlin {
+    public enum SkieColdFlowIterator {
+      public typealias __Kotlin = TrailMetricsShared::SkieColdFlowIterator
+    }
+    public enum SkieKotlinFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinFlow
+    }
+    public enum SkieKotlinMutableSharedFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinMutableSharedFlow
+    }
+    public enum SkieKotlinMutableStateFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinMutableStateFlow
+    }
+    public enum SkieKotlinOptionalFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinOptionalFlow
+    }
+    public enum SkieKotlinOptionalMutableSharedFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow
+    }
+    public enum SkieKotlinOptionalMutableStateFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinOptionalMutableStateFlow
+    }
+    public enum SkieKotlinOptionalSharedFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinOptionalSharedFlow
+    }
+    public enum SkieKotlinOptionalStateFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinOptionalStateFlow
+    }
+    public enum SkieKotlinSharedFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinSharedFlow
+    }
+    public enum SkieKotlinStateFlow {
+      public typealias __Kotlin = TrailMetricsShared::SkieKotlinStateFlow
+    }
+    public enum Skie_CancellationHandler {
+      public typealias __Kotlin = TrailMetricsShared::Skie_CancellationHandler
+    }
+    public enum Skie_DispatcherDelegate {
+      public typealias __Kotlin = TrailMetricsShared::Skie_DispatcherDelegate
+    }
+    public enum Skie_SuspendHandler {
+      public typealias __Kotlin = TrailMetricsShared::Skie_SuspendHandler
+    }
+    public enum Skie_SuspendResult {
+      public typealias __Kotlin = TrailMetricsShared::Skie_SuspendResult
+      public enum Success {
+        public typealias __Kotlin = TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::Success
+      }
+      public enum Error {
+        public typealias __Kotlin = TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::Error
+      }
+      public enum Canceled {
+        public typealias __Kotlin = TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::Canceled
+      }
+    }
+  }
+  public typealias co_touchlab_skie__runtime_kotlin = TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin
+  public enum Domain {
+    public enum RouteError {
+    }
+    public enum ActivitiesUpdate {
+    }
+    public enum TrackingState {
+    }
+    public enum LocationUpdate {
+    }
+    public enum TrackingEvent {
+    }
+  }
+  public typealias TrailMetrics__domain = TrailMetricsShared::Skie.TrailMetricsShared::Domain
+  public enum Core {
+    public enum RouteUiError {
+    }
+    public enum AppRoute {
+    }
+  }
+  public typealias TrailMetrics__core = TrailMetricsShared::Skie.TrailMetricsShared::Core
+  public enum KotlinxSerializationCore {
+    public enum SerialKind {
+    }
+    public enum SerializersModule {
+    }
+    public enum PolymorphicKind {
+    }
+    public enum PrimitiveKind {
+    }
+    public enum StructureKind {
+    }
+  }
+  public typealias org_jetbrains_kotlinx__kotlinx_serialization_core = TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore
+}
+@_hasMissingDesignatedInitializers public class SkieSwiftFlowIterator<T> : _Concurrency::AsyncIteratorProtocol {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func next() async -> T?
+  @objc deinit
+  public typealias Element = T
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncIteratorProtocol, Failure) public typealias __AsyncIteratorProtocol_Failure = Swift::Never
+}
+public protocol SkieSwiftFlowProtocol<Element> : _Concurrency::AsyncSequence {
+  associatedtype Element
+  associatedtype Delegate : TrailMetricsShared::Kotlinx_coroutines_coreFlow
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias Element = T
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftOptionalFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinOptionalFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias Element = T?
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinOptionalFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftSharedFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var replayCache: [T] {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftSharedFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftSharedFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinSharedFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinSharedFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias Element = T
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinSharedFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreSharedFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftOptionalSharedFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var replayCache: [T?] {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalSharedFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias Element = T?
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinOptionalSharedFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreSharedFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftMutableSharedFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var subscriptionCount: TrailMetricsShared::SkieSwiftStateFlow<TrailMetricsShared::KotlinInt> {
+    get
+  }
+  final public var replayCache: [T] {
+    get
+  }
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  final public func emit(value: T) async throws
+  final public func tryEmit(value: T) -> Swift::Bool
+  final public func resetReplayCache()
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinMutableSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftMutableSharedFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinMutableSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftMutableSharedFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinMutableSharedFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinMutableSharedFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias Element = T
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinMutableSharedFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreMutableSharedFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftOptionalMutableSharedFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var subscriptionCount: TrailMetricsShared::SkieSwiftStateFlow<TrailMetricsShared::KotlinInt> {
+    get
+  }
+  final public var replayCache: [T?] {
+    get
+  }
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  final public func emit(value: T?) async throws
+  final public func tryEmit(value: T?) -> Swift::Bool
+  final public func resetReplayCache()
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias Element = T?
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreMutableSharedFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftStateFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var value: T {
+    get
+  }
+  final public var replayCache: [T] {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftStateFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftStateFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinStateFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinStateFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias Element = T
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinStateFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreStateFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftOptionalStateFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var value: T? {
+    get
+  }
+  final public var replayCache: [T?] {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalStateFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalStateFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalStateFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinOptionalStateFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias Element = T?
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinOptionalStateFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreStateFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftMutableStateFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var value: T {
+    get
+    set(value)
+  }
+  final public var replayCache: [T] {
+    get
+  }
+  final public var subscriptionCount: TrailMetricsShared::SkieSwiftStateFlow<TrailMetricsShared::KotlinInt> {
+    get
+  }
+  final public func compareAndSet(expect: T, update: T) -> Swift::Bool
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  final public func emit(value: T) async throws
+  final public func tryEmit(value: T) -> Swift::Bool
+  final public func resetReplayCache()
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinMutableStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftMutableStateFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinMutableStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftMutableStateFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinMutableStateFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinMutableStateFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T>
+  public typealias Element = T
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinMutableStateFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreMutableStateFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+@_hasMissingDesignatedInitializers final public class SkieSwiftOptionalMutableStateFlow<T> : TrailMetricsShared::SkieSwiftFlowProtocol, Swift::_ObjectiveCBridgeable {
+  final public var value: T? {
+    get
+    set(value)
+  }
+  final public var replayCache: [T?] {
+    get
+  }
+  final public var subscriptionCount: TrailMetricsShared::SkieSwiftStateFlow<TrailMetricsShared::KotlinInt> {
+    get
+  }
+  final public func compareAndSet(expect: T?, update: T?) -> Swift::Bool
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  final public func emit(value: T?) async throws
+  final public func tryEmit(value: T?) -> Swift::Bool
+  final public func resetReplayCache()
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<Swift::AnyObject>, result: inout TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<Swift::AnyObject>?) -> Self
+  final public func _bridgeToObjectiveC() -> TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<Swift::AnyObject>
+  final public func makeAsyncIterator() -> TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias AsyncIterator = TrailMetricsShared::SkieSwiftFlowIterator<T?>
+  public typealias Element = T?
+  public typealias _ObjectiveCType = TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<Swift::AnyObject>
+  public typealias Delegate = any TrailMetricsShared::Kotlinx_coroutines_coreMutableStateFlow
+  @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+  @_implements(_Concurrency::AsyncSequence, Failure) public typealias __AsyncSequence_Failure = Swift::Never
+  @objc deinit
+}
+extension TrailMetricsShared::ActivityHistoryRepository {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func deleteActivity(id: Swift::Int64) async throws
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func getActivity(id: Swift::Int64) async throws -> TrailMetricsShared::ActivityRecord?
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func saveActivity(activity: TrailMetricsShared::ActivityRecord) async throws -> TrailMetricsShared::KotlinLong
+}
+extension TrailMetricsShared::Kotlinx_coroutines_coreFlow {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func collect(collector: any TrailMetricsShared::Kotlinx_coroutines_coreFlowCollector) async throws
+}
+extension TrailMetricsShared::Kotlinx_coroutines_coreFlowCollector {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func emit(value: Any?) async throws
+}
+extension TrailMetricsShared::DirectionsRepository {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func getClosedRoute(startPoint: TrailMetricsShared::Coordinates, waypoints: [TrailMetricsShared::Coordinates]) async throws -> Any?
+}
+extension TrailMetricsShared::LocationRepository {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func getCurrentLocation() async throws -> Any?
+}
+extension TrailMetricsShared::UserProfileRepository {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func getUserProfile() async throws -> TrailMetricsShared::UserProfile?
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func saveUserProfile(userProfile: TrailMetricsShared::UserProfile) async throws
+}
+extension TrailMetricsShared::RouteDraftKeeper {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func loadStoredPlan() async throws -> TrailMetricsShared::StoredRouteDraft?
+}
+extension TrailMetricsShared::RouteDraftSaver {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func restore() async throws -> TrailMetricsShared::StoredRouteDraft?
+}
+extension TrailMetricsShared::RouteDraftStore {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func clear() async throws
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func load() async throws -> TrailMetricsShared::StoredRouteDraft?
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func save(draft: TrailMetricsShared::StoredRouteDraft) async throws
+}
+extension TrailMetricsShared::TrackingSessionManager {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func clearSession() async throws
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func discard() async throws
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func discardLiveOrStored() async throws
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func restore() async throws -> any TrailMetricsShared::TrackingState
+}
+extension TrailMetricsShared::TrackingSessionStore {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func clear() async throws
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func load() async throws -> TrailMetricsShared::StoredTrackingSession?
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func save(session: TrailMetricsShared::StoredTrackingSession) async throws
+}
+extension TrailMetricsShared::GenerateClosedRouteUseCase {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func invoke(draft: TrailMetricsShared::RouteDraft) async throws -> TrailMetricsShared::Route
+}
+extension TrailMetricsShared::GetCurrentLocationUseCase {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func invoke() async throws -> TrailMetricsShared::Coordinates
+}
+extension TrailMetricsShared::SaveActivityUseCase {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func invoke(activityType: TrailMetricsShared::ActivityType, plannedRoutePoints: [TrailMetricsShared::Coordinates], metrics: TrailMetricsShared::TrackingMetrics, weightKg: Swift::Double, startedAtEpochMillis: Swift::Int64, snapshotFilePath: Swift::String?) async throws -> TrailMetricsShared::KotlinLong
+}
+extension TrailMetricsShared::SnapshotFileDeleter {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func delete(storedPath: Swift::String?) async throws
+}
+extension TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::SkieColdFlowIterator {
+  public struct __Suspend<E> where E : AnyObject {
+    public let __kotlinObject: TrailMetricsShared::SkieColdFlowIterator<E>
+    public init(_ __kotlinObject: TrailMetricsShared::SkieColdFlowIterator<E>)
+  }
+}
+public func skie<E>(_ kotlinObject: TrailMetricsShared::SkieColdFlowIterator<E>) -> TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::SkieColdFlowIterator.TrailMetricsShared::__Suspend<E> where E : AnyObject
+extension TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::SkieColdFlowIterator.TrailMetricsShared::__Suspend {
+  @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+  public func hasNext() async throws -> TrailMetricsShared::KotlinBoolean
+}
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T> where T : AnyObject
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T> where T : AnyObject
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T> where T : AnyObject
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T> where T : AnyObject
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T> where T : AnyObject
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T> where T : AnyObject
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftOptionalFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftOptionalFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T> where T : AnyObject
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T> where T : AnyObject
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T> where T : AnyObject
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T> where T : AnyObject
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftSharedFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftSharedFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftOptionalSharedFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftOptionalSharedFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+public func SkieKotlinMutableSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinMutableSharedFlow<T> where T : AnyObject
+public func SkieKotlinMutableSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftMutableSharedFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftMutableSharedFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+}
+public func SkieKotlinOptionalMutableSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalMutableSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T> where T : AnyObject
+public func SkieKotlinOptionalMutableSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalMutableSharedFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableSharedFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableSharedFlow<T>)
+}
+public func SkieKotlinStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinStateFlow<T> where T : AnyObject
+public func SkieKotlinStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinStateFlow<T> where T : AnyObject
+public func SkieKotlinStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftStateFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftStateFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T> where T : AnyObject
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T> where T : AnyObject
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T> where T : AnyObject
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T> where T : AnyObject
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftOptionalStateFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftOptionalStateFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+public func SkieKotlinMutableStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinMutableStateFlow<T> where T : AnyObject
+public func SkieKotlinMutableStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftMutableStateFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftMutableStateFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+}
+public func SkieKotlinOptionalMutableStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T> where T : AnyObject
+public func SkieKotlinOptionalMutableStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T> where T : AnyObject
+public func SkieKotlinOptionalMutableStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+public func SkieKotlinOptionalMutableStateFlow<T>(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>) -> TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T._ObjectiveCType> where T : Swift::_ObjectiveCBridgeable
+extension TrailMetricsShared::SkieSwiftOptionalMutableStateFlow where T : AnyObject {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+extension TrailMetricsShared::SkieSwiftOptionalMutableStateFlow where T : Swift::_ObjectiveCBridgeable {
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieKotlinOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T._ObjectiveCType>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftMutableStateFlow<T>)
+  convenience public init(_ flow: TrailMetricsShared::SkieSwiftOptionalMutableStateFlow<T>)
+}
+@frozen public enum KotlinLazyThreadSafetyMode : Swift::Hashable, Swift::CaseIterable, Swift::_ObjectiveCBridgeable {
+  case synchronized
+  case publication
+  case none
+  public var name: Swift::String {
+    get
+  }
+  public var ordinal: Swift::Int32 {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::__KotlinLazyThreadSafetyMode, result: inout TrailMetricsShared::KotlinLazyThreadSafetyMode?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__KotlinLazyThreadSafetyMode, result: inout TrailMetricsShared::KotlinLazyThreadSafetyMode?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__KotlinLazyThreadSafetyMode?) -> TrailMetricsShared::KotlinLazyThreadSafetyMode
+  public func _bridgeToObjectiveC() -> TrailMetricsShared::__KotlinLazyThreadSafetyMode
+  public typealias _ObjectiveCType = TrailMetricsShared::__KotlinLazyThreadSafetyMode
+  public static func == (a: TrailMetricsShared::KotlinLazyThreadSafetyMode, b: TrailMetricsShared::KotlinLazyThreadSafetyMode) -> Swift::Bool
+  public typealias AllCases = [TrailMetricsShared::KotlinLazyThreadSafetyMode]
+  nonisolated public static var allCases: [TrailMetricsShared::KotlinLazyThreadSafetyMode] {
+    get
+  }
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension TrailMetricsShared::KotlinLazyThreadSafetyMode {
+  public func toKotlinEnum() -> TrailMetricsShared::__KotlinLazyThreadSafetyMode
+}
+extension TrailMetricsShared::__KotlinLazyThreadSafetyMode {
+  public func toSwiftEnum() -> TrailMetricsShared::KotlinLazyThreadSafetyMode
+}
+@frozen public enum ActivityType : Swift::Hashable, Swift::CaseIterable, Swift::_ObjectiveCBridgeable {
+  case running
+  case cycling
+  case walking
+  public var name: Swift::String {
+    get
+  }
+  public var ordinal: Swift::Int32 {
+    get
+  }
+  public static var companion: TrailMetricsShared::__ActivityType.TrailMetricsShared::Companion {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::__ActivityType, result: inout TrailMetricsShared::ActivityType?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__ActivityType, result: inout TrailMetricsShared::ActivityType?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__ActivityType?) -> TrailMetricsShared::ActivityType
+  public func _bridgeToObjectiveC() -> TrailMetricsShared::__ActivityType
+  public typealias _ObjectiveCType = TrailMetricsShared::__ActivityType
+  public typealias Companion = TrailMetricsShared::__ActivityType.TrailMetricsShared::Companion
+  public static func == (a: TrailMetricsShared::ActivityType, b: TrailMetricsShared::ActivityType) -> Swift::Bool
+  public typealias AllCases = [TrailMetricsShared::ActivityType]
+  nonisolated public static var allCases: [TrailMetricsShared::ActivityType] {
+    get
+  }
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension TrailMetricsShared::ActivityType {
+  public func toKotlinEnum() -> TrailMetricsShared::__ActivityType
+}
+extension TrailMetricsShared::__ActivityType {
+  public func toSwiftEnum() -> TrailMetricsShared::ActivityType
+}
+@frozen public enum SpeedKind : Swift::Hashable, Swift::CaseIterable, Swift::_ObjectiveCBridgeable {
+  case current
+  case average
+  public var name: Swift::String {
+    get
+  }
+  public var ordinal: Swift::Int32 {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::__SpeedKind, result: inout TrailMetricsShared::SpeedKind?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__SpeedKind, result: inout TrailMetricsShared::SpeedKind?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__SpeedKind?) -> TrailMetricsShared::SpeedKind
+  public func _bridgeToObjectiveC() -> TrailMetricsShared::__SpeedKind
+  public typealias _ObjectiveCType = TrailMetricsShared::__SpeedKind
+  public static func == (a: TrailMetricsShared::SpeedKind, b: TrailMetricsShared::SpeedKind) -> Swift::Bool
+  public typealias AllCases = [TrailMetricsShared::SpeedKind]
+  nonisolated public static var allCases: [TrailMetricsShared::SpeedKind] {
+    get
+  }
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension TrailMetricsShared::SpeedKind {
+  public func toKotlinEnum() -> TrailMetricsShared::__SpeedKind
+}
+extension TrailMetricsShared::__SpeedKind {
+  public func toSwiftEnum() -> TrailMetricsShared::SpeedKind
+}
+@frozen public enum Koin_coreLevel : Swift::Hashable, Swift::CaseIterable, Swift::_ObjectiveCBridgeable {
+  case debug
+  case info
+  case warning
+  case error
+  case none
+  public var name: Swift::String {
+    get
+  }
+  public var ordinal: Swift::Int32 {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreLevel, result: inout TrailMetricsShared::Koin_coreLevel?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreLevel, result: inout TrailMetricsShared::Koin_coreLevel?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreLevel?) -> TrailMetricsShared::Koin_coreLevel
+  public func _bridgeToObjectiveC() -> TrailMetricsShared::__Koin_coreLevel
+  public typealias _ObjectiveCType = TrailMetricsShared::__Koin_coreLevel
+  public static func == (a: TrailMetricsShared::Koin_coreLevel, b: TrailMetricsShared::Koin_coreLevel) -> Swift::Bool
+  public typealias AllCases = [TrailMetricsShared::Koin_coreLevel]
+  nonisolated public static var allCases: [TrailMetricsShared::Koin_coreLevel] {
+    get
+  }
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension TrailMetricsShared::Koin_coreLevel {
+  public func toKotlinEnum() -> TrailMetricsShared::__Koin_coreLevel
+}
+extension TrailMetricsShared::__Koin_coreLevel {
+  public func toSwiftEnum() -> TrailMetricsShared::Koin_coreLevel
+}
+@frozen public enum Koin_coreKoinOption : Swift::Hashable, Swift::CaseIterable, Swift::_ObjectiveCBridgeable {
+  case viewmodelScopeFactory
+  public var name: Swift::String {
+    get
+  }
+  public var ordinal: Swift::Int32 {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreKoinOption, result: inout TrailMetricsShared::Koin_coreKoinOption?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreKoinOption, result: inout TrailMetricsShared::Koin_coreKoinOption?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreKoinOption?) -> TrailMetricsShared::Koin_coreKoinOption
+  public func _bridgeToObjectiveC() -> TrailMetricsShared::__Koin_coreKoinOption
+  public typealias _ObjectiveCType = TrailMetricsShared::__Koin_coreKoinOption
+  public static func == (a: TrailMetricsShared::Koin_coreKoinOption, b: TrailMetricsShared::Koin_coreKoinOption) -> Swift::Bool
+  public typealias AllCases = [TrailMetricsShared::Koin_coreKoinOption]
+  nonisolated public static var allCases: [TrailMetricsShared::Koin_coreKoinOption] {
+    get
+  }
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension TrailMetricsShared::Koin_coreKoinOption {
+  public func toKotlinEnum() -> TrailMetricsShared::__Koin_coreKoinOption
+}
+extension TrailMetricsShared::__Koin_coreKoinOption {
+  public func toSwiftEnum() -> TrailMetricsShared::Koin_coreKoinOption
+}
+@frozen public enum Koin_coreKind : Swift::Hashable, Swift::CaseIterable, Swift::_ObjectiveCBridgeable {
+  case singleton
+  case factory
+  case scoped
+  public var name: Swift::String {
+    get
+  }
+  public var ordinal: Swift::Int32 {
+    get
+  }
+  public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreKind, result: inout TrailMetricsShared::Koin_coreKind?)
+  public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreKind, result: inout TrailMetricsShared::Koin_coreKind?) -> Swift::Bool
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared::__Koin_coreKind?) -> TrailMetricsShared::Koin_coreKind
+  public func _bridgeToObjectiveC() -> TrailMetricsShared::__Koin_coreKind
+  public typealias _ObjectiveCType = TrailMetricsShared::__Koin_coreKind
+  public static func == (a: TrailMetricsShared::Koin_coreKind, b: TrailMetricsShared::Koin_coreKind) -> Swift::Bool
+  public typealias AllCases = [TrailMetricsShared::Koin_coreKind]
+  nonisolated public static var allCases: [TrailMetricsShared::Koin_coreKind] {
+    get
+  }
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension TrailMetricsShared::Koin_coreKind {
+  public func toKotlinEnum() -> TrailMetricsShared::__Koin_coreKind
+}
+extension TrailMetricsShared::__Koin_coreKind {
+  public func toSwiftEnum() -> TrailMetricsShared::Koin_coreKind
+}
+extension TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::RouteError {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case directionsApiError(TrailMetricsShared::RouteError.TrailMetricsShared::DirectionsApiError)
+    case insufficientWaypoints(TrailMetricsShared::RouteError.TrailMetricsShared::InsufficientWaypoints)
+    case locationUnavailable(TrailMetricsShared::RouteError.TrailMetricsShared::LocationUnavailable)
+    case missingLocationPermission(TrailMetricsShared::RouteError.TrailMetricsShared::MissingLocationPermission)
+    case noConnection(TrailMetricsShared::RouteError.TrailMetricsShared::NoConnection)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::RouteError.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::RouteError.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::RouteError.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::RouteError
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::RouteError.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::RouteError
+extension TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::ActivitiesUpdate {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case failed(TrailMetricsShared::ActivitiesUpdateFailed)
+    case loaded(TrailMetricsShared::ActivitiesUpdateLoaded)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::ActivitiesUpdate.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::ActivitiesUpdate.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::ActivitiesUpdate.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::ActivitiesUpdate
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::ActivitiesUpdate.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::ActivitiesUpdate
+extension TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingState {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case finished(TrailMetricsShared::TrackingStateFinished)
+    case idle(TrailMetricsShared::TrackingStateIdle)
+    case paused(TrailMetricsShared::TrackingStatePaused)
+    case tracking(TrailMetricsShared::TrackingStateTracking)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingState.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingState.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingState.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::TrackingState
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingState.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::TrackingState
+extension TrailMetricsShared::TrackingState {
+  public func displayedElapsedMillis(nowElapsedRealtimeMillis: Swift::Int64) -> Swift::Int64
+  public func availableControls(isRestoring: Swift::Bool) -> TrailMetricsShared::TrackingControls
+  public func shownSpeed() -> TrailMetricsShared::ShownSpeed?
+  public func sessionMetrics() -> TrailMetricsShared::TrackingMetrics?
+}
+extension TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::LocationUpdate {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case success(TrailMetricsShared::LocationUpdateSuccess)
+    case unavailable(TrailMetricsShared::LocationUpdateUnavailable)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::LocationUpdate.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::LocationUpdate.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::LocationUpdate.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::LocationUpdate
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::LocationUpdate.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::LocationUpdate
+extension TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingEvent {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case locationReceived(TrailMetricsShared::TrackingEventLocationReceived)
+    case pause(TrailMetricsShared::TrackingEventPause)
+    case resume(TrailMetricsShared::TrackingEventResume)
+    case start(TrailMetricsShared::TrackingEventStart)
+    case stop(TrailMetricsShared::TrackingEventStop)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingEvent.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingEvent.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingEvent.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::TrackingEvent
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Domain.TrailMetricsShared::TrackingEvent.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::TrackingEvent
+extension TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::RouteUiError {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case general(TrailMetricsShared::RouteUiErrorGeneral)
+    case locationUnavailable(TrailMetricsShared::RouteUiErrorLocationUnavailable)
+    case missingLocationPermission(TrailMetricsShared::RouteUiErrorMissingLocationPermission)
+    case noConnection(TrailMetricsShared::RouteUiErrorNoConnection)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::RouteUiError.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::RouteUiError.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::RouteUiError.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::RouteUiError
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::RouteUiError.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::RouteUiError
+extension TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::AppRoute {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case activityDetails(TrailMetricsShared::AppRouteActivityDetails)
+    case history(TrailMetricsShared::AppRouteHistory)
+    case routePlanning(TrailMetricsShared::AppRouteRoutePlanning)
+    case tracking(TrailMetricsShared::AppRouteTracking)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::AppRoute.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::AppRoute.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::AppRoute.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::AppRoute
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::Core.TrailMetricsShared::AppRoute.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::AppRoute
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerialKind {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case polymorphicKind(TrailMetricsShared::Kotlinx_serialization_corePolymorphicKind)
+    case primitiveKind(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind)
+    case cONTEXTUAL(TrailMetricsShared::Kotlinx_serialization_coreSerialKind.TrailMetricsShared::CONTEXTUAL)
+    case eNUM(TrailMetricsShared::Kotlinx_serialization_coreSerialKind.TrailMetricsShared::ENUM)
+    case structureKind(TrailMetricsShared::Kotlinx_serialization_coreStructureKind)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerialKind.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerialKind.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerialKind.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::Kotlinx_serialization_coreSerialKind
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerialKind.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::Kotlinx_serialization_coreSerialKind
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case `else`
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::Kotlinx_serialization_coreSerializersModule
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::Kotlinx_serialization_coreSerializersModule
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PolymorphicKind {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case oPEN(TrailMetricsShared::Kotlinx_serialization_corePolymorphicKind.TrailMetricsShared::OPEN)
+    case sEALED(TrailMetricsShared::Kotlinx_serialization_corePolymorphicKind.TrailMetricsShared::SEALED)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PolymorphicKind.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PolymorphicKind.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PolymorphicKind.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::Kotlinx_serialization_corePolymorphicKind
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PolymorphicKind.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::Kotlinx_serialization_corePolymorphicKind
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PrimitiveKind {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case bOOLEAN(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::BOOLEAN)
+    case bYTE(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::BYTE)
+    case cHAR(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::CHAR)
+    case dOUBLE(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::DOUBLE)
+    case fLOAT(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::FLOAT)
+    case iNT(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::INT)
+    case lONG(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::LONG)
+    case sHORT(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::SHORT)
+    case sTRING(TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind.TrailMetricsShared::STRING)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PrimitiveKind.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PrimitiveKind.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PrimitiveKind.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::PrimitiveKind.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::Kotlinx_serialization_corePrimitiveKind
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::StructureKind {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case cLASS(TrailMetricsShared::Kotlinx_serialization_coreStructureKind.TrailMetricsShared::CLASS)
+    case lIST(TrailMetricsShared::Kotlinx_serialization_coreStructureKind.TrailMetricsShared::LIST)
+    case mAP(TrailMetricsShared::Kotlinx_serialization_coreStructureKind.TrailMetricsShared::MAP)
+    case oBJECT(TrailMetricsShared::Kotlinx_serialization_coreStructureKind.TrailMetricsShared::OBJECT)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::StructureKind.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::StructureKind.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::StructureKind.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::Kotlinx_serialization_coreStructureKind
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::StructureKind.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::Kotlinx_serialization_coreStructureKind
+extension TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::Skie_SuspendResult {
+  @frozen public enum __Sealed : Swift::Hashable {
+    case canceled(TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::Canceled)
+    case error(TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::Error)
+    case success(TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::Success)
+    public static func == (a: TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::__Sealed, b: TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::__Sealed) -> Swift::Bool
+    public func hash(into hasher: inout Swift::Hasher)
+    public var hashValue: Swift::Int {
+      get
+    }
+  }
+}
+public func onEnum<__Sealed>(of sealed: __Sealed) -> TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::__Sealed where __Sealed : TrailMetricsShared::Skie_SuspendResult
+@_disfavoredOverload public func onEnum<__Sealed>(of sealed: __Sealed?) -> TrailMetricsShared::Skie.TrailMetricsShared::RuntimeKotlin.TrailMetricsShared::Skie_SuspendResult.TrailMetricsShared::__Sealed? where __Sealed : TrailMetricsShared::Skie_SuspendResult
+public func calculateRouteProgress(plannedRoute: [TrailMetricsShared::Coordinates], currentLocation: TrailMetricsShared::Coordinates, previousIndex: Swift::Int32, searchWindow: Swift::Int32) -> TrailMetricsShared::RouteProgress
+public var EARTH_RADIUS_METERS: Swift::Double {
+  get
+}
+public func installFatalKotlinExceptionReporter(reporter: any TrailMetricsShared::FatalKotlinExceptionReporter)
+public func doInitKoin(appDeclaration: @escaping (TrailMetricsShared::Koin_coreKoinApplication) -> Swift::Void) -> TrailMetricsShared::Koin_coreKoinApplication
+public func doInitKoinIos()
+public var platformModules: [TrailMetricsShared::Koin_coreModule] {
+  get
+}
+extension TrailMetricsShared::KotlinLazyThreadSafetyMode : Swift::Sendable {}
+extension TrailMetricsShared::KotlinLazyThreadSafetyMode : Swift::BitwiseCopyable {}
+extension TrailMetricsShared::ActivityType : Swift::Sendable {}
+extension TrailMetricsShared::ActivityType : Swift::BitwiseCopyable {}
+extension TrailMetricsShared::SpeedKind : Swift::Sendable {}
+extension TrailMetricsShared::SpeedKind : Swift::BitwiseCopyable {}
+extension TrailMetricsShared::Koin_coreLevel : Swift::Sendable {}
+extension TrailMetricsShared::Koin_coreLevel : Swift::BitwiseCopyable {}
+extension TrailMetricsShared::Koin_coreKoinOption : Swift::Sendable {}
+extension TrailMetricsShared::Koin_coreKoinOption : Swift::BitwiseCopyable {}
+extension TrailMetricsShared::Koin_coreKind : Swift::Sendable {}
+extension TrailMetricsShared::Koin_coreKind : Swift::BitwiseCopyable {}
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule.TrailMetricsShared::__Sealed : Swift::Sendable {}
+extension TrailMetricsShared::Skie.TrailMetricsShared::KotlinxSerializationCore.TrailMetricsShared::SerializersModule.TrailMetricsShared::__Sealed : Swift::BitwiseCopyable {}

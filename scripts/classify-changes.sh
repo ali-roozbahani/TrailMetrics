@@ -170,6 +170,7 @@ ALLOWLIST=(
 #   check-variant-api.sh     run by build-kmp-framework.sh --variant uitest (its fixtures are read only by its
 #                            --self-test, a `tooling` self-test: light)
 #   check-production-framework.sh   a step of CI's iOS job; its self-test runs only there (group macos)
+#   check-swift-api.sh              a step of CI's iOS job (the Swift-visible API dump); its self-test runs in tooling
 #   check-no-analytics-linked.sh    a step of CI's Android and iOS jobs and of the gate's full and iOS steps
 #                            (self-test: tooling)
 #   check-room-schema.*      `--check-export-fresh` is a step after the Android build, in CI and the gate
@@ -192,6 +193,7 @@ HEAVY_SCRIPTS=(
     'scripts/build-kmp-framework.sh'
     'scripts/check-variant-api.sh'
     'scripts/check-production-framework.sh'
+    'scripts/check-swift-api.sh'
     'scripts/check-no-analytics-linked.sh'
     'scripts/check-room-schema.sh'
     'scripts/check-room-schema.py'
