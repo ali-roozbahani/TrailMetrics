@@ -129,15 +129,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
 
-### ios-simulator-only-framework-slice
-- Type: task
-- Area: shared, scripts, iosApp
-- Order: 106
-- Source: spike kotlin-agent-skills 2026-11-17
-- Problem: Needs the owner's design: it changes `scripts/build-kmp-framework.sh` and `SharedKit/Package.swift`, both protected, and the stamp semantics. Every Kotlin change builds both debug slices (device and simulator, about 21 s each on the Apple M4, measured 2026-11-17), although CI's `xcodebuild` and package tests and the gate use the simulator slice (`generic/platform=iOS Simulator`, `ARCHS=arm64`). A simulator-only XCFramework for simulator destinations would save one slice per rebuild (about a third of a cold framework build there, more on the CI runner). Questions for the design note: the stamp must record the slice set; a device build must still get the device slice; whether `SharedKit` keeps one `binaryTarget` path; what the Release path links (the `release` variant of `scripts/build-kmp-framework.sh`, `docs/release/ios-release-build.md`).
-- Done when: a design note under `docs/` (or in this record's PR) says whether to do it and how, with the before and after numbers of the real command; the owner decides.
-- Refs: `scripts/build-kmp-framework.sh`; `iosApp/Packages/SharedKit/Package.swift`; `tm-kmp-shared` ("Kotlin/Native build cost"); `tm-ios` ("Build integration", `build-and-schemes.md`).
-
 ### android-first-minified-release-build
 - Type: task
 - Area: androidApp/app, release
