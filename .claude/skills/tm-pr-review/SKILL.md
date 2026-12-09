@@ -1,6 +1,6 @@
 ---
 name: tm-pr-review
-description: The TrailMetrics pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the sixteen checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. Not for writing code or running the gate (see tm-pr-workflow).
+description: The TrailMetrics pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the seventeen checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. Not for writing code or running the gate (see tm-pr-workflow).
 ---
 
 # TrailMetrics pre-push review
@@ -281,6 +281,18 @@ from memory.
     description answers none of the questions for a responsibility the diff visibly moves. When `TASK` has a "Responsibilities
     moved" section, check the diff against each of its lines. A moved duty that only shows on a device (ordering, outside
     resources, threads) whose proof is a unit test and not repeated runs of the real scenario with the counts is `[important]`.
+17. **Main-actor blocking (Swift)**, for lines the diff adds or changes and the calls they make (`tm-robustness`,
+    C1, D6, D7). Find every main-actor context the diff touches: the body of a `Task { }` started from
+    `updateUIView`, `makeUIView` or any other main-actor method (it inherits the main actor), a SwiftUI `body`, an
+    `@MainActor` method or type, a `MainActor.run` closure. In such a context every statement counts: the early-return,
+    cancellation (`if Task.isCancelled`), `catch` and cleanup branches too, and every function they call, followed into
+    its body however small its name makes it look. A synchronous file or disk call (any `FileManager` call, such as
+    `removeItem`, `fileExists`, `createDirectory` or `contentsOfDirectory`; `Data(contentsOf:)`; a `write(to:)`), a
+    blocking wait (a semaphore, `Thread.sleep`, a `DispatchQueue.sync`) or a synchronous network or database call there
+    is a finding even when it looks cheap; cite the rule id and quote the chain from the context to the call. Blocking
+    (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: the
+    local reviewer missed `discardSnapshotFile` (a `FileManager.removeItem` in the cancel branch of a `Task` body in
+    `TrackingMapView.updateUIView`, PR #219) twice while the CI reviewer, on the same diff, found it.
 
 ## Verdict rules
 
