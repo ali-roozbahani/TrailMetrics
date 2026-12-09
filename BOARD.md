@@ -44,7 +44,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Source: owner decisions 2026-11-26 (performance budget)
 - Problem: `docs/performance/README.md` defines seven metrics with the same names on both platforms; the owner's three tasks of 2026-11-26 measure only `cold_start_first_frame_ms` (queue entries `android-cold-start-macrobenchmark` and `ios-cold-start-launch-metric`). Not measured on either platform: `first_map_frame_ms`, `history_scroll_jank_pct`, `tracking_2h_memory_mb`, `tracking_2h_cpu_pct`, `alloc_per_location_update_bytes`; `cold_start_fully_drawn_ms` is not defined because neither app has a fully-drawn point. Each needs its own harness: a trace section or signpost at the map's first render, a seeded History list of a fixed size, a fake 1 Hz location feed that runs a session for 2 hours, an allocation count over a counted run of updates. Reason for a record: an epic (ten measurements on two platforms, each with its own harness), with owner decisions in it: what the fully-drawn point is (a product choice), whether the measured build carries the owner's Maps key (`first_map_frame_ms` measures nothing without it, and the agent never reads the key), the History seed size, and two 2-hour runs that each hold the Mac's heavy-run lock for their whole length.
 - Done when: A human-approved plan exists under `docs/epics/`; every metric of `docs/performance/README.md` has a baseline on both platforms or a recorded owner decision not to measure it; each baseline cell names its setup and links its measurement file.
-- Refs: `docs/performance/README.md`; `android-baseline-profiles-and-macrobenchmark`; `android-first-minified-release-build`; `docs/release/ios-release-build.md`; `epic-orchestration` skill.
+- Refs: `docs/performance/README.md`; `docs/performance/android-baseline-profile.md`; `android-first-minified-release-build`; `docs/release/ios-release-build.md`; `epic-orchestration` skill.
 
 ### figma-design-system
 - Type: epic
@@ -173,16 +173,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Needs a real Android device, which the agent does not have and the owner has not now; no test can show it. Doze and vendor background killers (the usual field complaint of trackers: "my run stopped") are not handled: nothing asks the user to exempt the app and nothing detects an unexpected stop. Settled on 2026-11-27 (owner, emulator, `kill -9` of the process during tracking): the system restarts `TrackingService` after about 1 s with no foreground-service exception, the restored session comes back Paused with the notice "Paused - 625 m, tap to continue", tapping it opens the app, Resume from the foreground continues recording, and the notification texts and its Stop action are right. Owner decision 2026-11-27: accepted behavior; a restored session is always Paused and recording continues only after the user's Resume in the foreground, so reading location from a background restart does not arise. Reason for a record: a device check the owner does at the Android release.
 - Done when: at the Android release, the owner has tracked on one battery-optimised real device with Doze and the vendor's background killer active, the result is written down, and the owner decided what the app does about it (a code fix, a notice, or the accepted limit).
 - Refs: `data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingService.kt`, `RestartAction.kt` (`handleRestart`); `tm-robustness` R2.
-
-### android-baseline-profiles-and-macrobenchmark
-- Type: task
-- Area: androidApp/app, build
-- Order: 690
-- After: android-first-minified-release-build
-- Source: spike android/skills 2026-11-15
-- Problem: Needs the owner's decision (new dependencies: `androidx.profileinstaller` and a baseline-profile plugin; `androidx.benchmark` was approved on 2026-11-26 as a test-only dependency) and a device or emulator to generate and measure. The app has no Baseline Profile (no `baselineprofile` or `profileinstaller` anywhere). The Macrobenchmark of cold start exists (`androidApp/benchmark`, `docs/performance/android-cold-start.md`): 852 ms median on the emulator, measured with `CompilationMode.None()` on the non-minified `benchmark` build type. Startup of a Compose, Koin, Room and Maps app is the cost a profile removes; showing it needs a profile and a measurement of the minified release build, which does not exist yet.
-- Done when: the owner approved the dependencies, a baseline profile is generated and shipped in the release build, and `ColdStartBenchmark` is measured with and without it on the same setup, both results recorded in `docs/performance/`.
-- Refs: `androidApp/app/build.gradle.kts`; `gradle/libs.versions.toml`; `android-first-minified-release-build`.
 
 ### cold-start-real-device-baseline
 - Type: task

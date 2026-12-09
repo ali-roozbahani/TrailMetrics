@@ -1,9 +1,9 @@
 name: CI
 
 # Where the Android and iOS build and test jobs run (owner decision of 2026-11-30): on a push to main, after the merge,
-# and on workflow_dispatch, not on a pull request. A pull request gets the `tooling` job (below) and the CI reviewer
-# (pr-review.yml); the local gate (scripts/pre-push-check.sh) has built and tested the PR's exact head before it was
-# pushed, and merge condition 7 checks that it did (tm-agent-loop, merge.md).
+# and on workflow_dispatch, not on a pull request. A pull request gets the `tooling` job (below); the local gate
+# (scripts/pre-push-check.sh) has built and tested the PR's exact head before it was pushed, and merge condition 6
+# checks that it did (tm-agent-loop, merge.md).
 # The exception (owner decision of 2026-12-03): an epic PR, whose head branch is `feature/epic/**` of this repository
 # (never a fork), gets the same jobs as a push to main, all of them, full: its exact head is confirmed by CI too.
 # The condition is written once, on `plan`; the build jobs need `plan` and the aggregators `android` and `ios` run only

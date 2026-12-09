@@ -248,7 +248,7 @@ The user-visible behavior of a change is validated by automated tests, not by a 
 
 ## After the PR is open
 
-The agent continues with `tm-agent-loop`, sections 6 to 8 (`watching-ci.md`, `merge.md`), and posts the "Merge check" comment on
+The agent continues with `tm-agent-loop`, sections 6 and 8 (`watching-ci.md`, `merge.md`), and posts the "Merge check" comment on
 every PR. The human's part that follows, for context, is in `after-pr-open.md`.
 
 Review comments turn into new commits on the same branch, each through the gate again.
@@ -258,7 +258,7 @@ silently force-pushing.
 ## Where enforcement and history differ from the rules
 
 What the repo, CI and history actually do where they differ from the rules above (branch
-protection, the review check, CI's triggers and iOS jobs, commit and branch history) is in
+protection, CI's triggers and iOS jobs, commit and branch history) is in
 `enforcement-and-history.md`. One decision stays here because it is a rule for a future change:
 
 - **CI's `xcodebuild` steps don't scrub the environment or filter the log; the gate does.**

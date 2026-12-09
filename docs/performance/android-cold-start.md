@@ -2,6 +2,11 @@
 
 **Emulator numbers.** They describe this code on an emulator on a Mac, not what a phone does.
 
+**The current baseline is the minified build's: 637 ms** (2026-12-09, three series of 20 runs, medians 584 to 786 ms),
+in [android-baseline-profile.md](android-baseline-profile.md), which also has the result of the baseline profile (tried,
+not shipped: no gain beyond the spread on this emulator). The 852 ms below is of the non-minified build and stays as
+the record of that build.
+
 ## Result (2026-11-26, baseline)
 
 | Series | Settle after boot | Median `timeToInitialDisplayMs` | Range | Values |
@@ -43,7 +48,7 @@ series taken with the method below.
     (`crashReportingEnabled = false`, so a benchmark run never reports); its start is then still not the
     release build's. The owner's datum (Crashlytics blocked the main thread 108 ms on the first start, 20 ms
     later, `README.md`) is the cost a build with it adds in `Application.onCreate`.
-  - No baseline profile (`android-baseline-profiles-and-macrobenchmark`), and measured with
+  - No baseline profile (tried on 2026-12-09 and not shipped: [android-baseline-profile.md](android-baseline-profile.md)), and measured with
     `CompilationMode.None()`: no ahead-of-time compilation, as a fresh install before the system compiles it.
   - Whether the build had a Maps key was not checked (the agent does not read `local.properties`); the
     first frame does not wait for map tiles.

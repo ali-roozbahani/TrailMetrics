@@ -1,6 +1,6 @@
 ---
 name: tm-agent-loop
-description: Use for every TrailMetrics run that ends in a PR, a named task or a board pick ("take the next task", "work the board"). Covers one run from picking the record with scripts/check-board.sh --next (only a run without a named task) to its merged PR and the PRs of its follow-ups, worked through the local PR queue (scripts/queue/), with the PRs that need the human handed over and reported — implement, protected-path check, local review and its fix budget, gate, push, PR, watching CI (a failed job, its one re-run), reading the CI reviewer's verdict from its annotation, the merge conditions, auto-merge, after-merge cleanup, the queue cycle (queue.sh next, watch-prs.sh, the read of main's recent runs before each merge, the owner wait), and when to stop and report. Not for the per-PR rules themselves (see tm-pr-workflow) or for epics (see epic-orchestration).
+description: Use for every TrailMetrics run that ends in a PR, a named task or a board pick ("take the next task", "work the board"). Covers one run from picking the record with scripts/check-board.sh --next (only a run without a named task) to its merged PR and the PRs of its follow-ups, worked through the local PR queue (scripts/queue/), with the PRs that need the human handed over and reported — implement, protected-path check, local review and its fix budget, gate, push, PR, watching CI (a failed job, its one re-run), the merge conditions, auto-merge, after-merge cleanup, the queue cycle (queue.sh next, watch-prs.sh, the read of main's recent runs before each merge, the owner wait), and when to stop and report. Not for the per-PR rules themselves (see tm-pr-workflow) or for epics (see epic-orchestration).
 ---
 
 # TrailMetrics agent loop
@@ -8,7 +8,7 @@ description: Use for every TrailMetrics run that ends in a PR, a named task or a
 One run takes one task, named or a board record, to a PR, and every follow-up it finds that the
 agent can do to a PR of its own, through the local PR queue (section 9, `queue.md`). The rules for
 each step live in other skills; this skill gives the order, the decisions between steps and the
-merge conditions. The merge conditions and the reading of the CI verdict are the plan's Decisions 5 to 8
+merge conditions. The merge conditions are the plan's Decisions 5 and 7
 (`docs/epics/agentic-dev-loop.md`); among the skills they are written down only here.
 
 ## Topic files
@@ -18,9 +18,8 @@ reference to `tm-agent-loop`, section N, is found in this file or in the file na
 
 | File | Read it when |
 |---|---|
-| `watching-ci.md` (section 6) | right after the first push of a PR branch, and after every later push: waiting for the checks, the reviewer first, a failed job, its one re-run, the timeouts |
-| `merge.md` (sections 7 and 8, "Auto-merge", "After-merge cleanup") | when the CI reviewer's verdict is posted, and before every merge: reading the verdict, the seven merge conditions, the Merge check comment, the cleanup |
-| `ci-report.md` | when a CI report has to be downloaded, or the merge conditions are read with their commands |
+| `watching-ci.md` (section 6) | right after the first push of a PR branch, and after every later push: waiting for the checks, a failed job, its one re-run, the timeouts |
+| `merge.md` (section 8, "Auto-merge", "After-merge cleanup") | before every merge: the six merge conditions and their commands, the Merge check comment, the cleanup |
 | `queue.md` (section 9 in detail, "The full UI run on main") | whenever a queue entry is added, built, pushed or reported, and at the queue's `DONE` |
 | `subagents.md` | before any subagent is started |
 | `denied-commands.md` | when the permission classifier denies a command |
@@ -110,7 +109,7 @@ reviewer's own report when it finishes and refuses `git push` and `gh pr create`
 of the commit that would be pushed has no `[blocking]` finding and a disposition for every
 `[important]` one: write them with `scripts/local-review-gate.sh disposition <sha> '<disposition>' ...`
 (one per finding, `fixed in <sha>` | `board record <slug>` | `queued <slug>` | `rejected: <reason>`,
-section 7's reason rule) before the push. A new commit needs a new review. A blocked push is reported with the hook's reason.
+section 8's reason rule) before the push. A new commit needs a new review. A blocked push is reported with the hook's reason.
 
 - `APPROVE`: continue.
 - `CHANGES`, or blocking findings under `ESCALATE_TO_HUMAN`: fix them as a new commit and
@@ -140,8 +139,8 @@ halves are each reviewed on their own (`epic-orchestration`, `subtask-merge.md`,
 review of each half allows it.
 
 Run `scripts/pre-push-check.sh` until green within the retry budget (its result is its own last line, `GATE_EXIT <n> HEAD <sha>`), write the
-gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: CI's reviewer reads the description when its
-run starts, so the PR is created with its final text. Then push and open the
+gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: the PR is created with its final text, the
+description the local review read. Then push and open the
 PR with `gh pr create --base main --title "<PR title>" --body-file <file>` (`tm-pr-workflow`,
 "Tier 1", "Push and PR", "PR description"). A new commit needs a fresh review and a fresh gate run.
 
@@ -149,8 +148,9 @@ A diff that touches `.github/workflows/` is pushed like any other, as a PR (owne
 2026-11-15; it replaces Decision 1 of the agentic-dev-loop plan; the removal of CI's UI jobs is one such
 change). The owner still merges it (a protected path), and still changes the branch protection and
 `.claude/settings.json` alone. Two cases the owner pushes, not the agent: a diff that touches
-`.github/workflows/pr-review.yml` (the file that holds the reviewer's API key step, which a `pull_request`
-run takes as it is on the PR head), and a diff that adds a reference to `secrets` in any workflow file.
+`.github/workflows/pr-review.yml` (the file that held the reviewer's API key step, which a `pull_request`
+run takes as it is on the PR head; the file was removed on 2026-12-09, and the guard's case for it stays until the
+owner removes it), and a diff that adds a reference to `secrets` in any workflow file.
 `scripts/check-workflow-guard.sh` is a gate step that fails on exactly these two, so the push hook, which
 allows a push only after a passing gate, keeps them from being pushed. When it fails, do not push and do
 not split the change to get around it: write the change as a patch file (`git format-patch` of the commit,
@@ -189,7 +189,7 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   `scripts/queue/queue.sh may-push <branch>` allows it (`queue.md`, "The push hook").
 - Wait in the background (section 6 for the pushed PR's checks, `scripts/queue/watch-prs.sh --wait`
   otherwise); never end the turn while a wait runs.
-- Merge when the seven conditions hold and the read of `main` right before it shows
+- Merge when the six conditions hold and the read of `main` right before it shows
   `unacknowledged-red=0` (one instant `scripts/main-ci-status.sh --recent 5`; a run still in
   progress is not a reason to wait, nor is a cancelled one (`unverified`, exit 5: reported, not a stop); an unacknowledged red run stops everything, as at the start of
   a task), else hand over with a fresh Merge check comment. A PR behind
@@ -206,14 +206,11 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
 - The record is an epic with no approved plan or no owner command, or is unclear.
 - A protected-path change the task did not call for.
 - CI still red on the same SHA after its one re-run, the script refuses, a third failing push after
-  2 CI-fix rounds, or the reviewer check is `UNKNOWN` (section 6).
-- The reviewer's report cannot be downloaded after `CHANGES` (section 7).
+  2 CI-fix rounds (section 6).
 - Anything that would need a force-push, an amend, a cancelled run (other than the old head's runs, through
   `scripts/cancel-head-ci.sh`, once a fix is decided) or reading a credential.
   A run cancelled because a newer push superseded its SHA is not that case: the checks of the
-  CURRENT head SHA count, and an older SHA's cancelled run is expected. Closing and reopening a
-  PR is never a way to re-trigger the reviewer (`tm-pr-workflow`, `commits-push-pr.md`, "PR description": the rule is stated
-  there once); after any description edit read the current head SHA's checks again.
+  CURRENT head SHA count, and an older SHA's cancelled run is expected.
 - The read of `main` right before a merge shows an unacknowledged red run (section 9), or fails.
 - A merge condition that is "no" is not a stop: the PR is handed over, and the queue builds
   but pushes nothing until the owner has merged it (section 9).
@@ -246,7 +243,7 @@ The final report to the human has three parts: Done, Not done, Not verified.
 ## Never
 
 - Push to `main`, force-push or amend, or cancel a CI run (the one exception: `scripts/cancel-head-ci.sh`, for
-  the head that a decided reviewer-finding fix is about to replace).
+  the head that a decided fix of a failed job is about to replace).
 - Enable GitHub's auto-merge setting (it stays off) or use `gh pr merge --auto`; change
   repository settings; edit a protected path outside the task.
 - Read other credentials. The deny rules in `.claude/settings.json` are best effort, not a

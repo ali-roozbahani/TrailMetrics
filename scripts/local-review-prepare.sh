@@ -23,11 +23,10 @@
 # is not recorded by the SubagentStop hook (scripts/claude-hooks/require-local-review.sh).
 # It also checks out the review tree, `<git common dir>/review-tree` (a linked worktree on the local branch
 # `local-review-tree`, reset to HEAD on every run), and replaces
-# its instruction files with the base's copies the way the "Build review inputs" step of .github/workflows/pr-review.yml
-# does for the CI reviewer: every .claude/ directory, CLAUDE.md, CLAUDE.local.md and .mcp.json and .github/CODEOWNERS
-# are removed and the base's are extracted, from the tip of the base branch (origin/main, or <ref> with --base), as CI
-# takes them from the pull request's base SHA. The reviewer runs from that tree (owner decision of 2026-12-07: a PR is
-# not judged by rules it changes itself, and a local APPROVE that CI would not give is a false signal); the SubagentStop
+# its instruction files with the base's copies: every .claude/ directory, CLAUDE.md, CLAUDE.local.md and .mcp.json and
+# .github/CODEOWNERS are removed and the base's are extracted, from the tip of the base branch (origin/main, or <ref>
+# with --base). The reviewer runs from that tree (owner decision of 2026-12-07: a PR is not judged by rules it changes
+# itself); the SubagentStop
 # hook records only a review run there, at HEAD. The tree is reused: each run checks it out again and removes what an
 # earlier run left (`git clean -fdx` inside it). A branch, not a detached HEAD: tm-pr-review's input check
 # GIT_HEAD_MISMATCH wants the checkout's HEAD to name a branch whose SHA is the reviewed one, and a detached tree failed it
@@ -37,8 +36,7 @@
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
-# output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK, as CI's reviewer gets
-# them; BASE is the one written to `base`, also with --base <ref>). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
+# output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK; BASE is the one written to `base`, also with --base <ref>). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
 # pr-reviewer): `SHA:` (the SubagentStop hook reads the commit from that line) and `MESSAGE_FILE:`
 # (the reviewer reads the file; tm-pr-review, "Inputs"). Exit 0 prepared, 1 refused (reason on
 # stderr), 2 usage error.
@@ -67,9 +65,9 @@ prepare() {
     fi
     here="$(pwd -P)"
     [ "$here" = "$root" ] || refuse "run it from the repository root (cd $root), not from $PWD: the pr-reviewer runs from the session's working directory and reads the repository's files from there"
-    # CI's reviewer reads the description when its run starts, so it is final before the first push: its structure is
-    # checked here, before the local review and long before the push (scripts/check-pr-description.sh).
-    problems="$("$SCRIPT_DIR/check-pr-description.sh" "$body" 2>&1)" || refuse "the PR description draft is not in the form CI's reviewer reads it by:
+    # The description is the reviewer's TASK and final before the first push: its structure is checked here, before the
+    # local review and long before the push (scripts/check-pr-description.sh).
+    problems="$("$SCRIPT_DIR/check-pr-description.sh" "$body" 2>&1)" || refuse "the PR description draft is not in the form the reviewer reads it by:
 $problems"
     git rev-parse --git-dir >/dev/null 2>&1 || refuse "not inside a git work tree"
     status="$(git status --porcelain)"
@@ -110,7 +108,7 @@ $problems"
     echo "prepared the review of $sha (base $base)"
     echo "input directory: $in"
     echo "message file: $in/message ($(wc -c < "$in/message" | tr -d ' ') bytes)"
-    echo "review tree: $tree (HEAD's files, with the instruction files of $against as CI's reviewer gets them)"
+    echo "review tree: $tree (HEAD's files, with the instruction files of $against)"
     echo "Start the reviewer from the review tree, in three turns: run 'cd $tree' as a tool call of its own (and pwd); then,"
     echo "in a later message and alone, start the reviewer (Agent tool, subagent_type pr-reviewer) with exactly this prompt and"
     echo "nothing else; then run 'cd $root' as a tool call of its own. A cd sent in the same message as the Agent call does not"
@@ -123,7 +121,7 @@ $problems"
 
 # review_tree <sha> <rules sha>: the linked worktree <git common dir>/review-tree, on the branch local-review-tree reset
 # to <sha>, with the instruction
-# files of <rules sha> in place of its own (the "Build review inputs" step of pr-review.yml). Sets `tree`.
+# files of <rules sha> in place of its own. Sets `tree`.
 review_tree() {
     local sha="$1" rules="$2" common p
     local -a trusted
@@ -205,7 +203,7 @@ self_test() {
     check "message file starts with SHA" "SHA: $sha" 0 cat "$in/message"
     check "message file carries the description" "Board: -gone-task" 0 cat "$in/message"
     check "message file carries the board record" "### gone-task" 0 cat "$in/message"
-    # The review tree: HEAD's files, the base's instruction files (pr-review.yml, "Build review inputs").
+    # The review tree: HEAD's files, the base's instruction files.
     local rt
     rt="$(cd "$repo/.git" && pwd -P)/review-tree"
     check "the review tree is named" "review tree: $rt" 0 run "$tmp/body.md"
@@ -224,7 +222,7 @@ self_test() {
     check "the prompt names the review tree to start from" "run 'cd $rt' as a tool call of its own" 0 run "$tmp/body.md"
     check "the prompt says the cd and the Agent call are separate turns" "in a later message and alone" 0 run "$tmp/body.md"
     printf 'What changed only\n\nBoard: no changes\n' > "$tmp/bad.md"
-    check "a description that CI's reviewer would fault is refused" "missing heading: skills/docs followed" 1 run "$tmp/bad.md"
+    check "a description the reviewer would fault is refused" "missing heading: skills/docs followed" 1 run "$tmp/bad.md"
     check "a missing draft is refused" "refused: the PR description draft" 1 run "$tmp/none.md"
     echo dirty > "$repo/b.txt"
     check "a dirty tree is refused" "working tree is not clean" 1 run "$tmp/body.md"
