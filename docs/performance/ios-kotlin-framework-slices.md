@@ -1,7 +1,9 @@
 # A simulator-only Kotlin framework for simulator builds: design note
 
-Status: design note for the owner's decision (board record `ios-simulator-only-framework-slice`). Nothing is implemented.
-**Recommendation: do not do it now** (the reasons are at the end).
+Status: **decided: not now** (owner decision of 2026-12-09, for the reasons at the end: a small saving, four protected
+scripts, and the device slice's first failure moving to the owner's device run). Nothing is implemented, and its board
+record is closed. Revisit it if a dispatch run shows the CI saving to be larger than 60 s, or once the release is past
+and the device path is exercised by the owner's builds anyway.
 
 ## The question
 
@@ -81,6 +83,6 @@ An estimated 60 to 90 changed lines (not written) in four protected scripts and 
 **Do not do it now.** It saves about 3.5 s per Kotlin change locally and about 7 s in a full gate (under 1 % of it), and an
 estimated 15 to 25 s of a CI iOS job that is not measured on the runner, while it changes four protected scripts and the
 stamp's meaning, weakens two framework checks or makes them more complex, and moves the first failure of a device-only
-problem to the owner's device build, right before a release. The record's premise (21 s per slice) was twice today's
-cost of both slices together. Revisit it if a dispatch run shows the CI saving to be larger than 60 s, or if the release
-is past and the device path is exercised by the owner's builds anyway.
+problem to the owner's device build, right before a release. The record's premise (21 s per slice, 42 s for both) is
+about 1.7 times today's cold build of both slices (24 to 28 s) and about 4 times the incremental one (10 s). The revisit
+condition is in the Status line at the top.
