@@ -457,6 +457,11 @@ jobs:
       - name: Production framework check
         run: scripts/check-production-framework.sh
 
+      # The Swift-visible API of that framework equals the committed dump (config/swift-api/). The dump is what Kotlin/Native
+      # and SKIE emit (the header and SKIE's generated Swift), not what swiftc prints, so another Xcode on the runner is no difference.
+      - name: Swift-visible API dump
+        run: scripts/check-swift-api.sh
+
       # iOS simulator tests can't run on the ubuntu android-build job. data's
       # ActivityHistoryRepositoryImplTest runs in both jobs; only this run uses
       # the app's BundledSQLiteDriver (the host run uses AndroidSQLiteDriver).
