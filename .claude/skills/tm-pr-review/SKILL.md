@@ -291,17 +291,13 @@ from memory.
     is a finding even when it looks cheap; cite the rule id and quote the chain from the context to the call. Blocking
     (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: on one PR
     the local reviewer missed a file removal reached from a cancellation branch of such a `Task` body, in two runs,
-<<<<<<< HEAD
-    while the CI reviewer found it on the same diff (owner decision of 2026-12-09, queue 6).
+    while the CI reviewer of then found it on the same diff (owner decision of 2026-12-09, queue 6).
 18. **A new doc without a link**, for every file the diff adds under `docs/` (`tm-pr-workflow`, Boundaries, "A new doc is
     reachable from a skill"). Check the description's "Doc links" line for the file: a link it names must be in the
     diff or the files, in the skill of the doc's area; a "no link" needs a reason that fits the file. `[important]` when
     the line is missing, names a link that is not there, or gives no reason, or a doc a task acts on (a checklist, a
     method, a measurement) has "no link". Why: the owner must not have to notice a doc that no skill points to (owner
     decision of 2026-12-09).
-=======
-    while the CI reviewer of then found it on the same diff (owner decision of 2026-12-09, queue 6).
->>>>>>> origin/main
 
 ## Verdict rules
 
