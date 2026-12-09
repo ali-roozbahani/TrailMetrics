@@ -2,14 +2,18 @@
 # Local quality gate — must pass before an agent (or a human) pushes a branch.
 # Mirrors ci.yml's jobs so CI is a confirmation, not a discovery step.
 #
-#   scripts/pre-push-check.sh               the gate: every step its scope needs, last line `GATE_EXIT <n> HEAD <sha>`
+#   scripts/pre-push-check.sh               the gate: every step its scope needs, last line `GATE_EXIT <n> HEAD <sha>`.
+#                                           It starts only after the local review: it refuses (exit 1, before any step)
+#                                           unless the verdict recorded for HEAD is APPROVE or ESCALATE_TO_HUMAN
+#                                           (gate_review_precondition; the order and why: tm-agent-loop, section 5)
 #   scripts/pre-push-check.sh --static      only the repo checks, the self-tests and the static checks (groups a and b
 #                                           below), same commands, same lock; last line `STATIC_EXIT <n> HEAD <sha>`.
 #                                           NOT a gate pass: it records nothing, so no push hook, gate-result.sh or
 #                                           merge-subtask.sh accepts it. The implementer may run it in its worktree.
 #   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only),
-#                                           the stop at the first failure, --static, the epic-subtask detection, the
-#                                           iOS UI selection and the narrowed pass (no real step runs; exit 0 = all ok)
+#                                           the stop at the first failure, --static, the review precondition, the
+#                                           epic-subtask detection, the iOS UI selection and the narrowed pass (no real
+#                                           step runs; exit 0 = all ok)
 #
 # Exit codes: 0 = all required checks passed. Non-zero = do not push (2: usage).
 #
@@ -710,6 +714,70 @@ report_review_verdict() {
         echo "no review verdict recorded for HEAD $short (last verdict was for ${sha:0:${#short}})"
     fi
     return 0
+}
+
+# The full gate runs only after the local review (owner decision of 2026-12-09, queue 6): the order is
+# `scripts/pre-push-check.sh --static`, the local review, then the full gate; the reason is in tm-agent-loop, section 5.
+# gate_review_allowed <sha>: does the local review of exactly <sha> allow a push (scripts/local-review-gate.sh check)?
+# Its own function so the self-test can give fixed answers.
+gate_review_allowed() {
+    scripts/local-review-gate.sh check "$1" >/dev/null 2>&1
+}
+
+# gate_combination_reviewed: the one gate run with no review of its own commit by design, the combination of an epic's
+# integration unit (`gate_with`: "the gate runs once on the combination, each is reviewed on its own", epic-orchestration,
+# plan-format.md and subtask-merge.md, step 7). Yes (0) when HEAD is an epic subtask (gate_epic_subtask_tip), HEAD is a
+# merge commit, at least two of its parents are not in the integration tip, and the local review of each of those
+# parents allows it (gate_review_allowed). A subtask brought up to the tip (one parent outside it) is not a combination.
+gate_combination_reviewed() {
+    local out tip parent outside=0
+    out="$(gate_epic_subtask_tip)" || return 1
+    tip="${out%% *}"
+    for parent in $(git -C "$REPO_ROOT" rev-list --parents -n 1 HEAD 2>/dev/null | cut -d' ' -f2-); do
+        git -C "$REPO_ROOT" merge-base --is-ancestor "$parent" "$tip" 2>/dev/null && continue
+        gate_review_allowed "$parent" || return 1
+        outside=$((outside + 1))
+    done
+    [ "$outside" -ge 2 ]
+}
+
+# gate_review_precondition <mode>: 0 when the run may start. A --static run always may. A full run needs the recorded
+# local-review verdict of HEAD (`.review-verdict` in the git dir, `<full sha> <VERDICT>`, written by
+# scripts/local-review-record-verdict.sh) to be APPROVE or ESCALATE_TO_HUMAN; CHANGES, a verdict of another commit, a
+# malformed file or none refuse, with the reason, unless HEAD is the combination of an epic integration unit
+# (gate_combination_reviewed). report_review_verdict below still reports the verdict as before.
+gate_review_precondition() {
+    local head file content why
+    [ "$1" = static ] && return 0
+    head="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" || head=""
+    file="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .review-verdict 2>/dev/null)" || file=""
+    if [ -z "$head" ]; then
+        why="HEAD cannot be read"
+    elif [ -z "$file" ] || [ ! -e "$file" ]; then
+        why="no local-review verdict is recorded"
+    elif [ ! -f "$file" ] || [ "$(wc -c <"$file" 2>/dev/null | tr -d ' ')" -gt 100 ]; then
+        why="the review verdict file is malformed"
+    else
+        content="$(LC_ALL=C tr -d '\000' <"$file" 2>/dev/null)" || content=""
+        if [[ ! "$content" =~ ^([0-9a-f]{40}|[0-9a-f]{64})\ (APPROVE|CHANGES|ESCALATE_TO_HUMAN)$ ]]; then
+            why="the review verdict file is malformed"
+        elif [ "${BASH_REMATCH[1]}" != "$head" ]; then
+            why="the recorded verdict is for ${BASH_REMATCH[1]:0:12}, not for HEAD ${head:0:12} (a new commit needs a new review)"
+        elif [ "${BASH_REMATCH[2]}" = CHANGES ]; then
+            why="the verdict for HEAD ${head:0:12} is CHANGES: fix the findings as a new commit and review it"
+        else
+            return 0
+        fi
+    fi
+    if gate_combination_reviewed; then
+        echo "Review: HEAD is the combination of an epic integration unit; each half's own review allows it."
+        return 0
+    fi
+    echo "!!  The full gate runs after the local review, and $why."
+    echo "    Order: scripts/pre-push-check.sh --static, then the local review (tm-agent-loop, section 4; its verdict is"
+    echo "    recorded by scripts/local-review-record-verdict.sh), then this gate. Why: tm-agent-loop, section 5."
+    echo "Gate stopped before any step. Do not push."
+    return 1
 }
 
 # Report only: the local UI flakes that were detected (a UI step that failed and then passed with no related change)
@@ -1427,6 +1495,58 @@ gate_self_test() {
         st_ok "a full iOS run is recorded without --selected"
     else st_bad "a full iOS run: $(printf '%s' "$rec_out" | grep '^full-ios')"; fi
 
+    # 2c. The review precondition (gate_review_precondition): a full run needs the recorded verdict of HEAD, APPROVE or
+    # ESCALATE_TO_HUMAN; a verdict of an older commit, CHANGES, none or a malformed file refuse; --static never asks.
+    local rv_repo rv_old rv_head rv_out rv_rc
+    rv_repo="$ST_ROOT/review"
+    git init -q "$rv_repo" \
+        && git -C "$rv_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m old \
+        && rv_old="$(git -C "$rv_repo" rev-parse HEAD)" \
+        && git -C "$rv_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m head \
+        && rv_head="$(git -C "$rv_repo" rev-parse HEAD)" \
+        || { st_bad "no scratch repository for the review precondition"; rv_head=""; }
+    # st_review <name> <mode> <verdict file content or -none-> <expected rc> [<reviewed shas for gate_review_allowed>]
+    st_review() {
+        rm -f "$rv_repo/.git/.review-verdict"
+        [ "$3" = -none- ] || printf '%s\n' "$3" > "$rv_repo/.git/.review-verdict"
+        rv_out="$(
+            REPO_ROOT="$rv_repo"; ST_REVIEWED="${5:-}"
+            gate_review_allowed() { case " $ST_REVIEWED " in *" $1 "*) return 0 ;; esac; return 1; }
+            gate_review_precondition "$2"
+        )"; rv_rc=$?
+        if [ "$rv_rc" = "$4" ]; then st_ok "review precondition: $1"
+        else st_bad "review precondition: $1 returned $rv_rc, not $4: $rv_out"; fi
+    }
+    if [ -n "$rv_head" ]; then
+        st_review "APPROVE for HEAD runs" full "$rv_head APPROVE" 0
+        st_review "ESCALATE_TO_HUMAN for HEAD runs" full "$rv_head ESCALATE_TO_HUMAN" 0
+        st_review "a verdict for an older commit refuses" full "$rv_old APPROVE" 1
+        case "$rv_out" in *"not for HEAD ${rv_head:0:12}"*) st_ok "the refusal names the older commit and HEAD" ;;
+            *) st_bad "the older-commit refusal says: $rv_out" ;; esac
+        st_review "CHANGES for HEAD refuses" full "$rv_head CHANGES" 1
+        case "$rv_out" in *"is CHANGES"*) st_ok "the refusal says CHANGES" ;; *) st_bad "the CHANGES refusal says: $rv_out" ;; esac
+        st_review "no verdict refuses" full -none- 1
+        case "$rv_out" in *"no local-review verdict is recorded"*"Gate stopped before any step. Do not push.") st_ok "the refusal says why and stops" ;;
+            *) st_bad "the no-verdict refusal says: $rv_out" ;; esac
+        st_review "a malformed verdict file refuses" full "$rv_head LGTM" 1
+        st_review "--static runs with no verdict" static -none- 0
+        st_review "--static runs with CHANGES" static "$rv_head CHANGES" 0
+        # The combination of an epic integration unit (gate_with): a merge of two subtask heads, each reviewed on its own.
+        local rv_p1 rv_p2
+        g() { git -C "$rv_repo" -c user.name=t -c user.email=t@example.com "$@"; }
+        g branch feature/epic/demo \
+            && g switch -q -c chore/demo-p2 && g commit -q --allow-empty -m p2 && rv_p2="$(g rev-parse HEAD)" \
+            && g switch -q feature/epic/demo && g switch -q -c chore/demo-p1 && g commit -q --allow-empty -m p1 \
+            && rv_p1="$(g rev-parse HEAD)" && g merge -q --no-ff --no-edit chore/demo-p2 >/dev/null \
+            || st_bad "no scratch combination"
+        st_review "a combination whose halves are both reviewed runs" full -none- 0 "$rv_p1 $rv_p2"
+        st_review "a combination with one half unreviewed refuses" full -none- 1 "$rv_p1"
+        g switch -q feature/epic/demo && g commit -q --allow-empty -m s1 \
+            && g switch -q chore/demo-p2 && g merge -q --no-ff --no-edit feature/epic/demo >/dev/null \
+            || st_bad "no scratch bring-up merge"
+        st_review "a subtask brought up to the tip is no combination, even when reviewed before" full -none- 1 "$rv_p2"
+    fi
+
     # 3. The arguments: --static takes no other argument, and nothing else is accepted.
     local args rc
     for args in "--static --self-test" "--static extra" "--fast" "--self-test --static"; do
@@ -1460,6 +1580,10 @@ if [ "$GATE_MODE" = usage ]; then
     echo "$GATE_USAGE" >&2
     exit 2
 fi
+
+# The local review comes before the full gate (gate_review_precondition); --static needs no verdict. Before the
+# heavy-run lock, so a refused run does not wait for another one.
+gate_review_precondition "$GATE_MODE" || exit 1
 
 # One heavy run (Gradle, xcodebuild, this gate) at a time on this machine: start again under
 # scripts/heavy-run.sh, which waits while another heavy run is going. Inside it TM_HEAVY_RUN_HELD

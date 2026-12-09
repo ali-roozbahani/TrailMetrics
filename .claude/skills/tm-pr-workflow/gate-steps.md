@@ -82,13 +82,14 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   `fallbackToDestructiveMigration`. The build must leave `data/schemas/` unchanged (a modified,
   deleted or untracked file there fails the gate).
 - **Reviewer verdict.** Every push needs the local `pr-reviewer` verdict for HEAD recorded
-  first, `light` or full, docs-only or not, whatever CI's reviewer will run. The gate prints it
-  and never fails on it, but the push hook refuses a push (exit 2) unless the record is
+  first, `light` or full, docs-only or not, whatever CI's reviewer will run. The full gate refuses
+  to start without it (see the end of this bullet) and prints it again at its end, and the push hook refuses a push (exit 2) unless the record is
   `APPROVE` or `ESCALATE_TO_HUMAN` for HEAD; "no review verdict recorded" means you have not
   run it: go back. A second hook, `scripts/claude-hooks/require-local-review.sh`, also blocks
   `git push` and `gh pr create` unless the reviewer's own report for the commit that would be
   pushed (the pushed ref resolved to a SHA: `git push origin other:branch` needs the review of
   `other`) allows it; "Push and PR" (`commits-push-pr.md`) says how to satisfy it. The same hook blocks
   a push or PR of a queue entry's branch that `scripts/queue/queue.sh may-push` refuses (`tm-agent-loop`,
-  `queue.md`, "The push hook"). A terminal push by the human is not seen by the hook, unchanged. When to run it and record it (after the last commit, before the gate's final run, again after
-  every new commit) is in `tm-pr-review`, "Orchestrator's part".
+  `queue.md`, "The push hook"). A terminal push by the human is not seen by the hook, unchanged. When to run it and record it (after the last commit and `--static`, before the full gate, again after
+  every new commit) is in `tm-pr-review`, "Orchestrator's part". The full gate itself refuses to start without an
+  `APPROVE` or `ESCALATE_TO_HUMAN` verdict for HEAD; the order and its reason are in `tm-agent-loop`, section 5.
