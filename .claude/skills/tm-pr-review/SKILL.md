@@ -292,7 +292,7 @@ from memory.
     is a finding even when it looks cheap; cite the rule id and quote the chain from the context to the call. Blocking
     (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: on one PR
     the local reviewer missed a file removal reached from a cancellation branch of such a `Task` body, in two runs,
-    while the CI reviewer found it on the same diff (board record `reviewer-misses-main-actor-task-blocking`).
+    while the CI reviewer found it on the same diff (owner decision of 2026-12-09, queue 6).
 
 ## Verdict rules
 
