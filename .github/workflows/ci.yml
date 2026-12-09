@@ -87,6 +87,11 @@ jobs:
       # which jars it fetches. An exact hit never saves again, so a key without the levels kept an entry saved before a
       # new level was used and fetched that level in every run (#490). A new level changes the key: the run restores the
       # newest entry of the same version (restore-keys), fetches only the new level and saves the whole set under the new key.
+      # The save is a step of its own that runs also when the job failed (actions/cache saves only after a successful job, so
+      # a run whose tests failed on a fetch of one level used to throw away the levels it did fetch, and every run fetched
+      # them again until one passed; CI_FLAKES.md, robolectric-artifact-download-failed, count 5). So the restore takes only
+      # prefixes, the saved key ends with a hash of the jars present, and the save runs only when that set changed in the
+      # run: a level fetched once stays cached even if the run failed, and a complete set is saved once and then restored.
       - name: Read the Robolectric version and the SDK levels the tests use
         id: robolectric
         run: |
@@ -103,16 +108,25 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sdks=$sdks" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Robolectric's Android framework jars
-        uses: actions/cache@v4
+      - name: Restore Robolectric's Android framework jars
+        uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: robolectric-${{ runner.os }}-${{ steps.robolectric.outputs.version }}-sdk-${{ steps.robolectric.outputs.sdks }}
-          # Prefixes, newest match first: an entry of the same version with other SDK levels, then the entry of the key
-          # without levels that #402 saved.
+          # Never an exact hit (no entry ends in -jars-none): the prefixes, newest match first, are an entry of these SDK
+          # levels, one of the same version with other levels, then the keys #501 and #402 saved.
+          key: robolectric-${{ runner.os }}-${{ steps.robolectric.outputs.version }}-sdk-${{ steps.robolectric.outputs.sdks }}-jars-none
           restore-keys: |
+            robolectric-${{ runner.os }}-${{ steps.robolectric.outputs.version }}-sdk-${{ steps.robolectric.outputs.sdks }}-jars-
             robolectric-${{ runner.os }}-${{ steps.robolectric.outputs.version }}-sdk-
             robolectric-${{ runner.os }}-${{ steps.robolectric.outputs.version }}
+
+      - name: List the restored Robolectric jars
+        id: robolectric-restored
+        run: |
+          dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          jars="$(find "$dir" -name '*.jar' 2>/dev/null | sed "s|^$dir/||" | sort | shasum -a 256 | cut -c1-16)"
+          echo "jars=$jars" >> "$GITHUB_OUTPUT"
+          find "$dir" -name '*.jar' 2>/dev/null | sed "s|^$dir/||" | sort
 
       - name: Run lint
         run: ./gradlew lint
@@ -122,6 +136,25 @@ jobs:
 
       - name: Run unit tests
         run: ./gradlew allTests test
+
+      # Runs also when the tests failed (see "Read the Robolectric version" above): keeps every level this run fetched.
+      - name: List the Robolectric jars after the tests
+        id: robolectric-after
+        if: ${{ always() && steps.robolectric-restored.outcome == 'success' }}
+        run: |
+          dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          count="$(find "$dir" -name '*.jar' 2>/dev/null | wc -l | tr -d ' ')"
+          jars="$(find "$dir" -name '*.jar' 2>/dev/null | sed "s|^$dir/||" | sort | shasum -a 256 | cut -c1-16)"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "jars=$jars" >> "$GITHUB_OUTPUT"
+          echo "jars before: ${{ steps.robolectric-restored.outputs.jars }}, after: $jars ($count files)"
+
+      - name: Save Robolectric's Android framework jars
+        if: ${{ always() && steps.robolectric-after.outputs.count != '' && steps.robolectric-after.outputs.count != '0' && steps.robolectric-after.outputs.jars != steps.robolectric-restored.outputs.jars }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-${{ runner.os }}-${{ steps.robolectric.outputs.version }}-sdk-${{ steps.robolectric.outputs.sdks }}-jars-${{ steps.robolectric-after.outputs.jars }}
 
       # Coverage report (Kover, merged in the root project): best-effort, can't fail the job.
       - name: Generate coverage report
@@ -144,8 +177,8 @@ jobs:
           path: build/reports/kover/
           if-no-files-found: warn
 
-      # Diagnostics for the flake android-package-debug-incremental-failure (CI_FLAKES.md; BOARD.md record
-      # flake-android-package-debug-incremental-failure): packageDebug failed three times on main with
+      # Diagnostics for the flake android-package-debug-incremental-failure (CI_FLAKES.md; fixed by #529, the record
+      # closed by the owner on 2026-12-08): packageDebug failed three times on main with
       # "IncrementalSplitterRunnable" and no cause line. Recorded before the build: the runner image, whether Setup Gradle
       # restored the Gradle User Home (its own log names each key), the runner's memory and CPUs, the running Gradle and
       # Kotlin daemons with their JVM flags (the heap in effect, set by "Set the Gradle and Kotlin daemon heaps for this
