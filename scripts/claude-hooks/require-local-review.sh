@@ -11,8 +11,9 @@
 # `bash -c "git push"`, `xargs git push`) is blocked: the pushed ref cannot be resolved there. A
 # `cd <dir>` or `pushd <dir>` earlier in the same command moves the directory the refs are resolved
 # in; one whose target cannot be read (variable, ~, -, none, a missing directory, or any cd in a
-# group or `||` list, or a cd that is not the command word of its segment) blocks a later push or
-# PR creation.
+# group or `||` list, or a cd that is not the command word of its segment but stands where a command
+# can start: after `{`, `then`, `builtin`, `command` and the like) blocks a later push or PR creation.
+# A `cd` in argument position is a word (a branch named cd).
 #
 # The same push or PR creation is also checked against the local PR queue (owner decision of
 # 2026-11-26): for each branch it writes (no refspec or `HEAD` = the checked-out branch, `src` = src,
@@ -49,12 +50,21 @@
 # gate script) blocks. Without jq it blocks any input that mentions a push, a PR creation or the
 # review records.
 #
-# Limits: a guardrail, not a wall. It reads command text, so a push built by a variable or a
-# script is not seen (the push hook block-git-push.sh still needs the gate marker and a verdict
-# for HEAD). The agent can still run `local-review-gate.sh disposition` (it supplies text there;
-# the gate checks form and count, not truth). The records are guarded against the shell tool and
-# the Write/Edit/MultiEdit/NotebookEdit tools; a process the agent starts that writes there
-# (a script it wrote and runs) is out of reach of a hook.
+# Limits (accepted by the owner on 2026-12-09, queue 6): a guardrail against an accidental push, not a
+# security boundary. It reads command text, so it does not see a push built by shell syntax it does not
+# parse: an ANSI-C quoted or escaped command word (`$'git'`, `\git`), a command built from a variable or
+# run through `eval`, a script the agent writes and runs; and it reads a command linearly, so a `cd` that
+# may not run (`false && cd x; git push`) is applied anyway. A path into the records is matched when it
+# names the folder with a slash (`local-reviews/`, `/local-reviews`) or the folder's full path; a command
+# run from inside the agent workspace that names the bare folder (`rm -r local-reviews`) is not seen.
+# `.claude/settings.json`, which wires this hook, is not guarded against edits (the owner's earlier
+# decision: a guard would block the owner's own protected tasks). Why that is accepted: a push that
+# dodges this hook still cannot carry a full gate pass without the local review, because
+# scripts/pre-push-check.sh refuses to start unless the verdict recorded for HEAD is APPROVE or
+# ESCALATE_TO_HUMAN, and block-git-push.sh needs that pass's marker. The agent can still run
+# `local-review-gate.sh disposition` (it supplies text there; the gate checks form and count, not truth).
+# The records are guarded against the shell tool and the Write/Edit/MultiEdit/NotebookEdit tools; a
+# process the agent starts that writes there (a script it wrote and runs) is out of reach of a hook.
 #
 # BREAK-GLASS (human only): remove this hook's entries from .claude/settings.json. There is
 # deliberately no environment-variable or flag bypass.
@@ -130,9 +140,18 @@ targets() {
         [ "$i" -lt "${#tokens[@]}" ] || continue
         # A cd that is not the command word of its segment ({ cd x, then cd x, builtin cd x,
         # command cd x) cannot be followed: a later push or PR creation blocks.
+        # A cd/pushd/popd word only where a command can start (after a keyword or a prefix such as builtin);
+        # in argument position it is a plain word, such as a branch named cd (`git push origin cd`).
         for ((k = 0; k < ${#tokens[@]}; k++)); do
             [ "$k" -ne "$i" ] || continue
-            case "${tokens[$k]}" in cd | pushd | popd) cdunknown=1 ;; esac
+            case "${tokens[$k]}" in cd | pushd | popd) ;; *) continue ;; esac
+            if [ "$k" -gt 0 ]; then
+                case "${tokens[$((k - 1))]}" in
+                    '{' | '(' | then | do | else | elif | if | while | until | '!' | builtin | command | exec | time | nohup | sudo) ;;
+                    *) continue ;;
+                esac
+            fi
+            cdunknown=1
         done
         dir2="$cur"
         case "${tokens[$i]##*/}" in
@@ -295,7 +314,7 @@ pr_targets() {
 # Shell commands that would put a report in the records or call record themselves.
 touches_records() {
     local dir="${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}"
-    printf '%s\n' "$1" | grep -qE 'local-review-gate(\.sh)?[[:space:]]+record|local-reviews|LOCAL_REVIEWS_DIR' && return 0
+    printf '%s\n' "$1" | grep -qE 'local-review-gate(\.sh)?[[:space:]]+record|local-reviews/|/local-reviews|LOCAL_REVIEWS_DIR' && return 0
     case "$1" in *"$dir"*) return 0 ;; esac
     return 1
 }
@@ -586,6 +605,8 @@ self_test() {
     expect "cd after then, then push blocks while HEAD is reviewed" 2 "if true; then cd ../repo2; git push; fi"
     expect "builtin cd then push blocks while HEAD is reviewed" 2 "builtin cd ../repo2 && git push"
     expect "command cd then push blocks while HEAD is reviewed" 2 "command cd ../repo2 && git push"
+    git -C "$repo" branch -f cd HEAD >/dev/null 2>&1
+    expect "a branch named cd is a word, not a cd: its reviewed head passes" 0 "git push origin cd"
     expect "cd without a push passes" 0 "cd $repo2 && git status"
     expect "cd back to the reviewed checkout allows" 0 "cd $repo2 && cd $repo && git push"
     review_in "$repo2" "$sha2"
@@ -637,6 +658,9 @@ self_test() {
     unset QUEUE_FILE
     expect "calling record from the shell blocks" 2 "scripts/local-review-gate.sh record $sha"
     expect "touching the records directory blocks" 2 "echo x > $tmp/reviews/$sha/report"
+    expect "a path into the records named by its folder blocks" 2 "cat ~/agent-workspace/local-reviews/$sha/report"
+    expect "a relative path into the records blocks" 2 "rm local-reviews/$sha/report"
+    expect "the bare word local-reviews in a text passes" 0 "echo the word local-reviews is only a word"
     for tool in Write Edit MultiEdit NotebookEdit; do
         rc=0
         jq -n --arg t "$tool" --arg f "$tmp/reviews/$sha/report" --arg d "$repo" '{hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$f,notebook_path:$f},cwd:$d}' \
