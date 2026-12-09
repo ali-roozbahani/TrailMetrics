@@ -158,6 +158,9 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(libs.kotlin.test)
+    // The UI-test seam (FakeEdgesRule) closes the stopped Koin graph's Room database; data keeps Room as an
+    // implementation dependency, so this test source set names it (owner decision of 2026-12-09).
+    androidTestImplementation(libs.androidx.room.runtime)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)

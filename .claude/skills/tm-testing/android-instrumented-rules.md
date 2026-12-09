@@ -21,6 +21,13 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   (`manager.discard()` in `after`), so no test leaves a live or stored session: the real graph is shared by
   every test of the process. A test never depends on another or on device state; a scenario that needs a
   process boundary is not an ordinary test (it belongs to a host-driven design of its own).
+- **Launch seam (owner decision of 2026-12-08).** A flow test across screens on fake inputs applies `FakeEdgesRule`
+  (`androidTest/.../seam/`): it restarts the app's real Koin graph (`trailMetricsAppModules`, the list
+  `TrailMetricsApplication` uses) with fakes only at the edges (`FakeEdges`: location, directions, and the in-memory
+  history, session and route-draft stores), and starts the real graph again after the test and checks that the edges
+  resolve to their production classes; it closes the stopped graph's Room database before each stop. The test closes its
+  Activity inside the test (`ActivityScenario` in `use`), so nothing built on the fakes outlives it.
+  `HistoryToDetailsFlowTest` is the first. A test that needs the real graph does not apply the rule.
 - **Host-driven exception (owner decision of 2026-11-29).** The one scenario that needs a process boundary is
   `ProcessDeathPlanPhase1Test` and `ProcessDeathPlanPhase2Test` (the Route plan survives Start Tracking and a dead
   process). Both carry `@HostDrivenPhase`, which the normal run excludes (`notAnnotation`). Only the host-driven

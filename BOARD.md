@@ -129,15 +129,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: The owner has done a manual pass with VoiceOver, Reduce Motion and the largest text size: on Route the top bar and zoom buttons read "User Profile", "Reset", "Zoom in", "Zoom out"; in History and Details the metric cells read as label and value pairs and the type icon is skipped; with Reduce Motion on, Zoom in jumps and the maps follow a position without panning animation; at the largest text size the zoom buttons grow and stay tappable; the Live Activity on the lock screen reads each metric as one element; findings are fixed or declined, and this record is deleted.
 - Refs: `iosApp/TrailMetricsUITests/Accessibility/AccessibilityAuditUITests.swift`; `iosApp/Packages/Route/Sources/Route/GMSMapView+ReduceMotion.swift`; `ios-release-readiness`; `ios-dynamic-type-beyond-the-pass`; `tm-ios` ("Accessibility", `strings-and-accessibility.md`).
 
-### android-ui-test-launch-seam
-- Type: task
-- Area: androidApp
-- Order: 90
-- Source: PR #210 and chat 2026-10-23
-- Problem: Android has no launch-time seam (fakes for location, directions and storage injectable when the app starts, as iOS has with `UITEST_SEAM`) and, since the instrumented tier (`androidApp/app/src/androidTest`, the notification and Stop tests), an app-level UI-test target that runs the real graph but has no seam; its other UI tests are Robolectric tests per screen, so a flow across screens with the app's real navigation and Koin graph and fake inputs is not covered by any test. Recorded because the deleted `agentic-dev-loop` epic's Done when (1) was read as Robolectric tests only; it is a different subject from the PR that found it.
-- Done when: such a seam exists for the `androidTest` target, and at least one flow across two screens runs in the local gate's Android UI run and fails when a binding or a navigation is broken (shown on a deliberately broken version). The design (instrumented test or Robolectric with the real graph) is stated in the PR and fits the `shared` Koin graph tests of #207.
-- Refs: `docs/epics/agentic-dev-loop.md` (Done when item 1, deleted record); `docs/epics/ios-ui-tests.md`; `.claude/skills/tm-testing`; `shared-uitest`.
-
 ### ios-simulator-only-framework-slice
 - Type: task
 - Area: shared, scripts, iosApp
@@ -156,14 +147,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: the owner decides; if yes, a script with a self-test (in the gate and CI) fails when the dump differs from the committed one, and a PR that changes the API updates the dump and lists the change under "Swift-visible API".
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
 
-### ios-snapshot-request-guard-test-seam
-- Type: task
-- Area: iosApp/Tracking
-- Order: 245
-- Source: PR for snapshot-save-off-main-thread
-- Problem: The iOS Finish snapshot request in `TrackingMapView.updateUIView` has no test: the once-per-request guard (`handledSnapshotRequestID`), the task cancelled in `dismantleUIView`, and the dropped result for an old request run inside a `UIViewRepresentable` over a `GMSMapView`, which no package test can render or drive, and the iOS UI tests have no scenario that reaches the map snapshot. A seam is needed, for example the request handling moved into a small type that takes the render and the writer as closures, so a package test can call it. That is a design choice for the owner, so it is not made in the PR that moved the save off the main thread (`tm-pr-workflow` Tier 2, reason 2).
-- Done when: the request handling (handle a request id once, cancel on teardown, drop a result whose request is no longer current, reset the request after delivery) is reachable from a Swift package test or a UI-test scenario, and tests cover each of the four.
-- Refs: `iosApp/Packages/Tracking/Sources/Tracking/TrackingMapView.swift`, `MapSnapshotSaver.swift`, `TrackingView.swift` (`finishTracking`); `tm-pr-workflow` Tier 2; `tm-testing`.
 
 ### local-review-hook-shell-blind-spots
 - Type: task
@@ -201,14 +184,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: one PR per folder, each moving its scripts with their `*-fixtures/` folders and fixing every reference, with `scripts/README.md`, `scripts/checks/self-tests.list` and `CODEOWNERS` (a folder line in place of the per-script lines) updated and `check-protected-paths.sh --validate` passing: (1) `checks/`: `classify-changes` and every `check-*` (`.sh`, `.py`, fixtures); (2) `review/`: `review-task`, `local-review-gate`, `skill-changes-digest`, `set-pr-body`; (3) `ci/`: `wait-for-checks`, `read-ci-verdict`, `rerun-failed-once`, `main-ci-status`; (4) `dev/`: `filter-xcode-log`, `scrub-env`, `prune-merged-branches`, `simulate-route` with `routes/`. `pre-push-check.sh`, `build-kmp-framework.sh` and `claude-hooks/` stay where they are: `CLAUDE.md` and every skill name the gate; the Xcode project, its schemes and the Gradle and Kotlin sources name the framework build; `.claude/settings.json` names the hooks, and only the owner edits it.
 - Refs: `scripts/README.md`; `scripts/checks/self-tests.list`; `.github/CODEOWNERS`; `.github/workflows/ci.yml`; `.claude/settings.json`.
 
-### ios-history-row-snapshot-image-ui-test
-- Type: task
-- Area: iosApp/TrailMetricsUITests, shared-uitest, iosApp/Packages/History
-- Order: 620
-- Source: PR #290 (CI reviewer, Tier 2 reason 2), 2026-11-14
-- Problem: Needs the owner's decision and a design (what the UI-test variant may seed). No automated test observes the map snapshot image of a History row: `HistoryViewModelTests` cover `snapshotURL(for:)`, but `ActivityRow` draws it with `AsyncImage`, and the UI-test seam's `FakeActivityHistoryRepository` emits a fixed list whose records carry no snapshot file, so a UI test cannot show or miss an image. The behavior (a stored path of an old container still shows its image) is checked by hand after a reinstall until then.
-- Done when: the owner has decided whether the UI-test variant seeds a snapshot file for a History record, and a `TrailMetricsUITests` scenario shows the row's image (an element that exists only when the image loaded, for example an accessibility identifier on the loaded image) and fails when the stored path no longer resolves, shown on a deliberately broken version.
-- Refs: `iosApp/Packages/History/Sources/History/HistoryView.swift` (`ActivityRow`); `iosApp/Packages/History/Sources/History/HistoryViewModel.swift` (`snapshotURL(for:)`); `shared-uitest`; `docs/epics/ios-ui-tests.md`; `.claude/skills/tm-testing` ("XCUITest").
 
 ### android-first-minified-release-build
 - Type: task
