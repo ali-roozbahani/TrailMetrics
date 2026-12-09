@@ -290,9 +290,9 @@ from memory.
     `removeItem`, `fileExists`, `createDirectory` or `contentsOfDirectory`; `Data(contentsOf:)`; a `write(to:)`), a
     blocking wait (a semaphore, `Thread.sleep`, a `DispatchQueue.sync`) or a synchronous network or database call there
     is a finding even when it looks cheap; cite the rule id and quote the chain from the context to the call. Blocking
-    (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: the
-    local reviewer missed `discardSnapshotFile` (a `FileManager.removeItem` in the cancel branch of a `Task` body in
-    `TrackingMapView.updateUIView`, PR #219) twice while the CI reviewer, on the same diff, found it.
+    (`[blocking]`) when the chain is quoted from the files, `[important]` when one link of it is a suspicion. Why: on one PR
+    the local reviewer missed a file removal reached from a cancellation branch of such a `Task` body, in two runs,
+    while the CI reviewer found it on the same diff (board record `reviewer-misses-main-actor-task-blocking`).
 
 ## Verdict rules
 
