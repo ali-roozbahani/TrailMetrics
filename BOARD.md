@@ -138,16 +138,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: a design note under `docs/` (or in this record's PR) says whether to do it and how, with the before and after numbers of the real command; the owner decides.
 - Refs: `scripts/build-kmp-framework.sh`; `iosApp/Packages/SharedKit/Package.swift`; `tm-kmp-shared` ("Kotlin/Native build cost"); `tm-ios` ("Build integration", `build-and-schemes.md`).
 
-### swift-api-header-dump-in-gate
-- Type: task
-- Area: scripts, shared
-- Order: 107
-- Source: spike kotlin-agent-skills 2026-11-17
-- Problem: Needs the owner's decision: an idea, and a new gate script (protected paths). The Swift-visible API of `TrailMetricsShared` is checked only by review (`tm-kmp-shared`, "`@Throws` policy", rule 6, and the PR's "Swift-visible API" list); `scripts/check-variant-api.sh` compares the test-only variant with production, not production with its past. A committed dump of the production header (or of SKIE's Swift interface), diffed in the gate, would show every Swift-visible API change mechanically, and the narrowing of the framework's exports would show up in review.
-- Done when: the owner decides; if yes, a script with a self-test (in the gate and CI) fails when the dump differs from the committed one, and a PR that changes the API updates the dump and lists the change under "Swift-visible API".
-- Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
-
-
 ### ios-coverage-floors
 - Type: task
 - Area: scripts, iosApp/Packages, ci
