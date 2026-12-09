@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.feature.route.di.routeModule
 import dev.roozbahani.trailmetrics.feature.tracking.di.trackingUiModule
 import dev.roozbahani.trailmetrics.shared.di.initKoin
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
 
 class TrailMetricsApplication : Application() {
     override fun onCreate() {
@@ -15,8 +16,14 @@ class TrailMetricsApplication : Application() {
         installCrashReportingCheck(this)
         val koin = initKoin {
             androidContext(this@TrailMetricsApplication)
-            modules(appModule, routeModule, trackingUiModule, historyUiModule)
+            modules(trailMetricsAppModules)
         }.koin
         warmUpFirstScreens(koin)
     }
 }
+
+/**
+ * The app's own Koin modules, given to `initKoin`. One list, so the Android UI-test seam (`androidTest`,
+ * `FakeEdgesRule`) starts the same graph as the application.
+ */
+internal val trailMetricsAppModules: List<Module> = listOf(appModule, routeModule, trackingUiModule, historyUiModule)
