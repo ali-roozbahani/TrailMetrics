@@ -174,6 +174,8 @@ ALLOWLIST=(
 #   check-no-analytics-linked.sh    a step of CI's Android and iOS jobs and of the gate's full and iOS steps
 #                            (self-test: tooling)
 #   check-room-schema.*      `--check-export-fresh` is a step after the Android build, in CI and the gate
+#   check-ios-coverage.sh, .py   `--results` is a step of CI's iOS job and of the gate's iOS steps, after the package
+#                            tests (its fixtures are read only by its --self-test, a `tooling` self-test: light)
 #   check-localized-strings.*, check-optional-try.*   SwiftLint rules; their self-tests run only in
 #                            CI's iOS job (group ios-swiftlint)
 #   swiftlint-pin.sh         CI's iOS job installs and checks SwiftLint with it, the gate's iOS steps check the
@@ -197,6 +199,8 @@ HEAVY_SCRIPTS=(
     'scripts/check-no-analytics-linked.sh'
     'scripts/check-room-schema.sh'
     'scripts/check-room-schema.py'
+    'scripts/check-ios-coverage.sh'
+    'scripts/check-ios-coverage.py'
     'scripts/check-localized-strings.sh'
     'scripts/check-localized-strings-fixtures/**'
     'scripts/check-optional-try.sh'
