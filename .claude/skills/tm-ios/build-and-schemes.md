@@ -67,7 +67,10 @@ Moved word for word from `SKILL.md`: the sections "Build integration (XCFramewor
 - `xcodebuild test` inside a package directory (`iosApp/Packages/<Name>`) uses the package's
   own scheme. It runs neither the pre-action nor the phase, so run
   `scripts/build-kmp-framework.sh --variant uitest` first (the gate does): the package tests
-  need the test-only variant. A normal build afterwards rebuilds production.
+  need the test-only variant. A normal build afterwards rebuilds production. The gate and CI run
+  them with `-enableCodeCoverage YES` and check each package's logic coverage against
+  `config/ios-coverage-floors.properties` (`scripts/check-ios-coverage.sh`); a new SwiftUI view
+  file goes on its package's `exclude.` line there.
 - Building the app from the command line (the command is CI's `ios-build` "Build iOS app"
   step; the gate runs the same one):
 

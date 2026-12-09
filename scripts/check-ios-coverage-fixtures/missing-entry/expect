@@ -1,0 +1,2 @@
+exit: 1
+stderr: package Other has Tests/ but no floor `Other=`

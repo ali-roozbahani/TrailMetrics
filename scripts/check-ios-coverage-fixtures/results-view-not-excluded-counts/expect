@@ -1,0 +1,3 @@
+exit: 1
+args: --results RESULTS
+stdout: 30/140 = 21.4 %

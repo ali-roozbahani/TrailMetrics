@@ -1,0 +1,4 @@
+exit: 0
+args: --results RESULTS Pkg
+stdout:   Pkg            40/40 = 100.0 %
+absent: Other            no result

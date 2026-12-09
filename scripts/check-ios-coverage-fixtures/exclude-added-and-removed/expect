@@ -1,0 +1,3 @@
+exit: 0
+stdout:   exclude.Pkg: + Sources/Pkg/View.swift.txt (left out of the count from now on)
+stdout:   exclude.Pkg: - Sources/Pkg/Logic.swift.txt (counted from now on, or gone)

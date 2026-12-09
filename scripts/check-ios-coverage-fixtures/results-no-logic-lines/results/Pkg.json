@@ -1,0 +1,27 @@
+{
+ "coveredLines": 0,
+ "executableLines": 0,
+ "lineCoverage": 0,
+ "targets": [
+  {
+   "name": "PkgTests",
+   "coveredLines": 1,
+   "executableLines": 1,
+   "files": []
+  },
+  {
+   "name": "Pkg",
+   "coveredLines": 0,
+   "executableLines": 0,
+   "files": [
+    {
+     "name": "View.swift.txt",
+     "path": "@PKG@/Pkg/Sources/Pkg/View.swift.txt",
+     "coveredLines": 0,
+     "executableLines": 100,
+     "lineCoverage": 0
+    }
+   ]
+  }
+ ]
+}

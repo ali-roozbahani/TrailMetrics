@@ -1,0 +1,4 @@
+exit: 1
+args: --results RESULTS
+stdout:   Pkg            no result  floor 75  FAILED
+stderr: Pkg: no coverage report

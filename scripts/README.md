@@ -30,6 +30,8 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/check-protected-paths.py`: the implementation behind `check-protected-paths.sh`.
 - `scripts/check-kover-floors.sh`: the Kover floors in `config/kover-floors.properties` only go up.
 - `scripts/check-kover-floors.py`: the implementation behind `check-kover-floors.sh`.
+- `scripts/check-ios-coverage.sh`: the iOS packages' logic-file line coverage against `config/ios-coverage-floors.properties` (`--results`, after the package tests), and that file's floors only go up (`--base`).
+- `scripts/check-ios-coverage.py`: the implementation behind `check-ios-coverage.sh`.
 - `scripts/swiftlint-pin.sh`: the pinned SwiftLint version (`config/swiftlint.pin`): `--check` for the gate, `--install <dir>` for CI (sha256 verified); `--self-test`.
 - `scripts/check-no-println.sh`: fails on a `println(` or `print(` in production Kotlin, which detekt cannot see; `--self-test`.
 - `scripts/check-ios-version-settings.sh`: fails when the iOS project's `MARKETING_VERSION` values, or its `CURRENT_PROJECT_VERSION` values, are not all equal, naming two that differ; `--self-test`.

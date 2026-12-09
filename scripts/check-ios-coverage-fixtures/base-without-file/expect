@@ -1,0 +1,5 @@
+exit: 0
+stdout: every floor is new
+stdout:   Pkg: new, 75
+stdout:   exclude.Pkg: + Sources/Pkg/View.swift.txt
+stdout: ios coverage floors: ok (1 packages, 1 excluded files)

@@ -306,6 +306,23 @@ jobs:
           [ "$rc" = 0 ] || exit 1
           scripts/check-kover-floors.sh --base "$BASE"
 
+      # iOS coverage floors (config/ios-coverage-floors.properties) only go up, against the PR's base commit, as
+      # "Kover floors check" does; no Xcode needed. The coverage itself is checked in ios-build, after the package tests.
+      - name: iOS coverage floors check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # scripts/ci/pr-base.sh: exit 3 = no base (not a pull request), any other non-zero fails.
+          rc=0
+          BASE="$(scripts/ci/pr-base.sh)" || rc=$?
+          if [ "$rc" = 3 ]; then
+            echo "Skipped: a '$EVENT_NAME' event has no base commit to compare the floors with."
+            exit 0
+          fi
+          [ "$rc" = 0 ] || exit 1
+          scripts/check-ios-coverage.sh --base "$BASE"
+
       # Room schema (Decision 4 of docs/epics/protected-paths-review-2.md): compared with the PR's
       # base commit, for every pull request, light ones too, as "Kover floors check" does.
       - name: Room schema check
@@ -504,6 +521,8 @@ jobs:
 
       # Every iosApp/Packages/<Name>/ with a Tests/ directory; others are skipped.
       # `xcodebuild test` needs a concrete simulator, not generic/platform=iOS Simulator.
+      # With coverage: each package's result bundle and its xccov JSON report go to $RUNNER_TEMP/ios-coverage/, which
+      # "iOS package coverage" reads (docs/quality/ios-coverage.md).
       # One package at a time, each under scripts/run-limited.sh (600 s, about twice the slowest package): a package whose
       # `xcodebuild test` goes silent (the History package did, for 4 min 56 s after its build, in run 44888237639) is killed
       # and named, and the next package runs; the step limit is the net under the loop.
@@ -516,6 +535,8 @@ jobs:
             echo "No available iPhone simulator"
             exit 1
           fi
+          coverage_dir="$RUNNER_TEMP/ios-coverage"
+          mkdir -p "$coverage_dir"
           status=0
           for pkg in iosApp/Packages/*/; do
             name="$(basename "$pkg")"
@@ -531,13 +552,25 @@ jobs:
               -scheme "$name" \
               -destination "platform=iOS Simulator,id=$SIM_ID" \
               -skipMacroValidation \
+              -enableCodeCoverage YES \
+              -resultBundlePath "$coverage_dir/$name.xcresult" \
               CODE_SIGNING_ALLOWED=NO) || rc=$?
             if [ "$rc" = 124 ]; then
               echo "::error title=iOS package tests::package $name stalled: xcodebuild test was killed after 600 s (a package takes 2 to 5 minutes)"
             fi
             [ "$rc" = 0 ] || status=1
+            xcrun xccov view --report --json "$coverage_dir/$name.xcresult" >"$coverage_dir/$name.json" || {
+              echo "::error title=iOS package coverage::package $name: no coverage report from xccov"
+              status=1
+            }
           done
           exit $status
+
+      # Each package's logic-file line coverage against its floor in config/ios-coverage-floors.properties. It prints
+      # every package's numbers and floor on every run, so a dispatch run of a branch shows them. It reads xccov's JSON
+      # fields only, never text that a compiler or Xcode prints.
+      - name: iOS package coverage
+        run: scripts/check-ios-coverage.sh --results "$RUNNER_TEMP/ios-coverage"
 
   # The check "iOS — all stages" (not a required check of a pull request: it runs only where `plan` runs, a push of
   # main, workflow_dispatch and an epic PR). always() so that it reports when a job it needs failed, was cancelled or

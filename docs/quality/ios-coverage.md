@@ -1,8 +1,9 @@
 # iOS (Swift) coverage: research and plan
 
-Status: plan for the owner's review (queue 6, item 2, owner decision of 2026-12-09). Nothing here is implemented: the gate,
-CI and every script are unchanged. The implementation is the board record `ios-coverage-floors`; the owner decides the
-floors before it starts.
+Status: implemented (queue 7, item 1). The owner approved this plan and the first floors on 2026-12-09 (DesignSystem 94,
+History 98, Route 89, Tracking 83). The gate's "iOS package tests" and CI's `ios-build` run with coverage,
+`scripts/check-ios-coverage.sh` checks it against `config/ios-coverage-floors.properties`, and a re-measure on `main` at
+`7b5c152c` gave the same numbers as the table below (no package moved). The plan below is kept as written.
 
 ## Why
 

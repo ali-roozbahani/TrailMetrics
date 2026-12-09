@@ -1,0 +1,2 @@
+exit: 1
+stderr: `Pkg` is '075', not an integer from 0 to 100

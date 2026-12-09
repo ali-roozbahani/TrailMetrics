@@ -1,0 +1,2 @@
+exit: 1
+stderr: floor `Gone` in config/ios-coverage-floors.properties has no package

@@ -1,0 +1,2 @@
+exit: 1
+stderr: `exclude.Pkg` names Sources/Pkg/Missing.swift, which is not a file of iosApp/Packages/Pkg/

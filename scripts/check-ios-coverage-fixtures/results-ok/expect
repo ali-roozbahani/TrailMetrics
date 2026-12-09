@@ -1,0 +1,4 @@
+exit: 0
+args: --results RESULTS
+stdout:   Pkg            30/40 = 75.0 %  floor 75  ok  (1 excluded files: 0/100 lines)
+stdout: ios coverage: ok
