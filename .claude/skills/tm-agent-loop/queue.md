@@ -56,8 +56,14 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   (`epic-orchestration`, `running-an-epic.md`, "The queue and the epic"). A
   change under `.github/workflows/` is an entry like any other (the owner merges its PR), except the two
   cases the owner pushes (`SKILL.md`, section 5): a change to `pr-review.yml` and one that adds a reference to `secrets`.
-- `kind` is decided when the entry is added; the one change after that is `kind=agent` for an answered question
-  (above). A pushed agent entry whose Merge check has a "no"
+- `kind` is decided when the entry is added, from the change it is expected to make, and **decided again from the diff
+  that is finally pushed**, once the PR's checks are done and before its Merge check: when that diff touches no protected
+  path (`scripts/check-protected-paths.sh --base "$(git merge-base HEAD origin/main)"` prints `unprotected`) and neither
+  the local nor the CI reviewer's verdict for the head is `ESCALATE_TO_HUMAN`, an owner entry whose owner question (if it
+  had one) is answered becomes an agent entry (`queue.sh set <slug> kind=agent`), and the agent merges it when the seven
+  conditions of section 8 hold. Why: #578 was queued as an owner entry for an expected Gradle change, ended as Markdown
+  only, and waited for the owner for no reason (owner decision of 2026-12-09). The other change after `add` is
+  `kind=agent` for an answered question (above). A pushed agent entry whose Merge check has a "no"
   (an `ESCALATE_TO_HUMAN`, a protected path found late) is handed to the owner like an owner entry;
   nothing else is pushed until the owner merges or closes it.
 
@@ -131,8 +137,8 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
 
 ## Merge, hand-over and the read of main
 
-- **Merge.** After the PR's checks are done (section 6), check the seven conditions of section 8 for
-  its head SHA; `scripts/queue/watch-prs.sh --once` must show `behind=0` for it (otherwise
+- **Merge.** After the PR's checks are done (section 6), decide the entry's kind again from the pushed diff ("What goes
+  in", `kind`), then check the seven conditions of section 8 for its head SHA; `scripts/queue/watch-prs.sh --once` must show `behind=0` for it (otherwise
   `BEHIND` above). All "yes" and the read of `main` below clean: merge with the command of
   section 8, post the Merge check comment, `set <slug> status=merged`. An entry that is still `kind owner`
   is handed over instead (Merge check `Merged: no (owner entry)`).
