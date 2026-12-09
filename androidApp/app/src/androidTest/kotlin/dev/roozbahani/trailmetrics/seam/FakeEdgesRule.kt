@@ -34,6 +34,10 @@ import org.koin.core.context.stopKoin
  *
  * The test closes its Activity before [after] runs (an `ActivityScenario` in `use`), so no ViewModel built on the
  * fakes outlives the test.
+ *
+ * Known limit: `stopKoin` closes nothing the stopped graph opened. Its coroutine scopes keep running, and its Room
+ * database stays open, so after [after] the process holds two `RoomDatabase` instances on the same file. One seam test
+ * per run is harmless; before adding many, close the stopped graph's database or start the seam in its own process.
  */
 class FakeEdgesRule(seededActivities: List<ActivityRecord> = emptyList()) : ExternalResource() {
 
