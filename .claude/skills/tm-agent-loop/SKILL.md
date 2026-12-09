@@ -136,7 +136,7 @@ step) unless the verdict recorded for HEAD (`scripts/local-review-record-verdict
 `ESCALATE_TO_HUMAN`; a verdict of an older commit, `CHANGES` or none refuses, and `--static` needs none
 (`gate_review_precondition` in the gate). A fix of a red gate is a new commit, so it is reviewed again before the next
 full run. The one gate run with no review of its own commit is the combination of an epic's integration unit, whose
-halves are each reviewed on their own (`epic-orchestration`, `subtask-merge.md`, step 7): the gate accepts it when the
+halves are each reviewed on their own (`epic-orchestration`, `subtask-merge.md`, step 7): the gate accepts it, unless its own verdict is `CHANGES`, when the
 review of each half allows it.
 
 Run `scripts/pre-push-check.sh` until green within the retry budget (its result is its own last line, `GATE_EXIT <n> HEAD <sha>`), write the

@@ -745,9 +745,9 @@ gate_combination_reviewed() {
 # local-review verdict of HEAD (`.review-verdict` in the git dir, `<full sha> <VERDICT>`, written by
 # scripts/local-review-record-verdict.sh) to be APPROVE or ESCALATE_TO_HUMAN; CHANGES, a verdict of another commit, a
 # malformed file or none refuse, with the reason, unless HEAD is the combination of an epic integration unit
-# (gate_combination_reviewed). report_review_verdict below still reports the verdict as before.
+# (gate_combination_reviewed) and its own verdict is not CHANGES. report_review_verdict below still reports the verdict as before.
 gate_review_precondition() {
-    local head file content why
+    local head file content why changes=false
     [ "$1" = static ] && return 0
     head="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" || head=""
     file="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .review-verdict 2>/dev/null)" || file=""
@@ -765,11 +765,13 @@ gate_review_precondition() {
             why="the recorded verdict is for ${BASH_REMATCH[1]:0:12}, not for HEAD ${head:0:12} (a new commit needs a new review)"
         elif [ "${BASH_REMATCH[2]}" = CHANGES ]; then
             why="the verdict for HEAD ${head:0:12} is CHANGES: fix the findings as a new commit and review it"
+            changes=true
         else
             return 0
         fi
     fi
-    if gate_combination_reviewed; then
+    # A CHANGES verdict of HEAD itself refuses, also for a combination: the halves' reviews count only when HEAD has none.
+    if [ "$changes" = false ] && gate_combination_reviewed; then
         echo "Review: HEAD is the combination of an epic integration unit; each half's own review allows it."
         return 0
     fi
@@ -1541,6 +1543,7 @@ gate_self_test() {
             || st_bad "no scratch combination"
         st_review "a combination whose halves are both reviewed runs" full -none- 0 "$rv_p1 $rv_p2"
         st_review "a combination with one half unreviewed refuses" full -none- 1 "$rv_p1"
+        st_review "a combination whose own verdict is CHANGES refuses, its halves reviewed or not" full "$(g rev-parse HEAD) CHANGES" 1 "$rv_p1 $rv_p2"
         g switch -q feature/epic/demo && g commit -q --allow-empty -m s1 \
             && g switch -q chore/demo-p2 && g merge -q --no-ff --no-edit feature/epic/demo >/dev/null \
             || st_bad "no scratch bring-up merge"
