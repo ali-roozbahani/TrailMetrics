@@ -7,8 +7,8 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 A performance claim names its measurement file under `docs/performance/`; the budget and the metric names are in `docs/performance/README.md`.
 The measurement files: `android-cold-start.md` (the method of the Android cold start), `android-baseline-profile.md` (the
 minified build's cold-start baseline and the baseline profile, tried and not shipped), `ios-cold-start.md`,
-`ios-ci-job-duration.md` (CI's iOS job and its steps), `ios-simulator-only-framework-slice.md` (the cost of the Kotlin
-framework's two slices); the plan for the metrics not measured yet is `docs/epics/performance-baseline-remaining-metrics.md`.
+`ios-ci-job-duration.md` (CI's iOS job and its steps), `ios-kotlin-framework-slices.md` (the cost of the Kotlin
+framework's two slices, and the decision against a simulator-only one); the plan for the metrics not measured yet is `docs/epics/performance-baseline-remaining-metrics.md`.
 
 - **P1** Compose: a stable `key` in every lazy list (`LazyColumn`, `LazyVerticalGrid`). Why: without
   it items lose state and recompose on reorder. Example: `HistoryScreen` (`key = { it.id }`).
