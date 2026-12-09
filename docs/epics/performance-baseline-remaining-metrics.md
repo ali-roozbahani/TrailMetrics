@@ -1,13 +1,13 @@
 # Plan: the remaining performance baselines
 
 - **Slug:** performance-baseline-remaining-metrics (board record of the same name)
-- **Status:** plan for the owner's approval (written 2026-12-09). Nothing here is measured or implemented; no harness
-  exists yet. After approval, each step below is a PR of the local queue (no epic integration branch: the steps are
-  independent, and each touches one platform).
+- **Status:** approved by the owner on 2026-12-09, with the decisions below: the steps are PRs of the local queue, no
+  epic integration branch (the steps are independent, and each touches one platform). This file is the plan as approved;
+  it is not a status tracker (the PRs and the board record are).
 - **Goal:** every metric of `docs/performance/README.md` has a baseline on both platforms, or a recorded owner decision
   not to measure it, and each baseline cell names its setup and links its measurement file (the record's Done when).
 
-## Where it starts (read on `main` at `b2265974`)
+## Where it starts (read on `main` at `fbfeb0f1`)
 
 - Measured: `cold_start_first_frame_ms` only. Android: Macrobenchmark `ColdStartBenchmark` (`androidApp/benchmark`,
   Macrobenchmark 1.5.0, AVD `TrailMetrics_UITest`, `docs/performance/android-cold-start.md`). iOS: XCTest
@@ -50,18 +50,23 @@ Each row says the harness, where it runs, the tool (all are in the repository or
 
 ### `history_scroll_jank_pct`
 
+**Owner decision 2: not measured before the release, and no seed seam is added now.** Emulator and simulator timing is
+too noisy for jank (the cold start already spreads by a factor of 2 between series; frame timing is likely noisier, not
+measured). The owner measures it on a real device after the release; the baseline cell of both platforms records the
+decision. What follows is the harness that measurement would use, kept for then:
+
 - **Android.** Macrobenchmark `FrameTimingMetric` over a scripted fling (UiAutomator) of the History list, 10 iterations,
   on the minified `benchmark` build. It needs a seeded list in a build the benchmark can reach out of process: a seed
   entry point only in the `benchmark` build type's own source set (`src/benchmark/`, never in `release`), for example an
   exported-false activity or a receiver the benchmark starts with `am`, that inserts N sessions through the real
-  repository. **New seam (owner decision 2):** that entry point, and the seed size N (proposal: 200 sessions with routes
-  of 600 points, about a year of daily use).
+  repository. The seam is not added (decision 2); a seed size proposed for then: 200 sessions with routes of 600 points,
+  about a year of daily use.
 - **iOS.** XCTest's scrolling `XCTOSSignpostMetric` (`.scrollDecelerationMetric`, hitches over frames) in a UI test that
   launches a seeded History. The seed today is one activity in the `Debug-UITest` configuration; the plan extends the
   scenario to N activities. The number then describes the Debug-UITest build, not Release: the file says so, and a
   Release number needs a seed path in Release, which the plan does not propose: Release links the production
   framework, which holds no UI-test seam (ADR-002).
-- **Cost:** emulator and simulator, minutes per series. Medium: the seam is the work.
+- **Cost:** on a device, minutes per series once the seed exists; the seed is the work.
 
 ### `tracking_2h_memory_mb` and `tracking_2h_cpu_pct`
 
@@ -77,8 +82,9 @@ Both come from the same two-hour session, so they share a run per platform.
   quantities (physical footprint, CPU time). The README's tool cell changes with the first measurement.
 - **Duration:** 2 h of session plus about 10 min of boot, build and settle per platform; 4 h 20 min for both.
   **Unattended:** yes, both: a host script starts, feeds, samples, stops and writes the file. **The lock:** each run holds
-  the heavy-run lock for its whole length (the AVD and the simulator share the Mac), so no gate runs meanwhile; proposal:
-  run them at night or when the queue waits for the owner.
+  the heavy-run lock for its whole length (the AVD and the simulator share the Mac), so no gate runs meanwhile. Owner
+  decision 3: one run per platform, on the emulator and the simulator only, started when the queue waits for the owner
+  or at night; a device run is the owner's, later.
 - **What simulator numbers mean:** the simulator runs the app on the Mac's CPU and memory manager: a footprint and a CPU
   share of an M4 core, labeled as such. They show regressions between two builds on that setup; they do not say what a
   phone uses. That needs a device (owner decision 3).
@@ -104,28 +110,33 @@ The owner's lean: what runs locally and cheaply first; a metric that needs a rea
 | Order | Metric, platform | Where | Before the release? | Why |
 |---|---|---|---|---|
 | 1 | `alloc_per_location_update_bytes`, shared (JVM) | host test | yes | seconds, no device, the hot path of every session on both platforms |
-| 2 | `first_map_frame_ms`, Android and iOS | emulator, simulator | yes, if the build on this Mac has a working Maps key (decision 1) | the first thing a user waits for after the start; same harness as the cold start |
-| 3 | `tracking_2h_memory_mb`, `tracking_2h_cpu_pct`, Android and iOS | emulator, simulator | yes, one run each, unattended | a leak in a long session is the one regression a short test does not show |
-| 4 | `history_scroll_jank_pct`, Android | emulator | after, unless the owner approves the seam (decision 2) now | needs a new seed seam in the benchmark build |
-| 5 | `history_scroll_jank_pct`, iOS | simulator, Debug-UITest | after | measures a debug configuration only |
-| 6 | `alloc_per_location_update_bytes`, ART and Kotlin/Native | emulator, simulator | after | a trace to read by hand per run |
-| 7 | every metric on a real device | the owner's phones | the owner's (`cold-start-real-device-baseline` is the first) | the agent has no device |
+| 2 | `first_map_frame_ms`, Android and iOS | emulator, simulator | yes, with whatever Maps key the builds on this Mac carry (decision 1) | the first thing a user waits for after the start; same harness as the cold start |
+| 3 | `tracking_2h_memory_mb`, `tracking_2h_cpu_pct`, Android and iOS | emulator, simulator | yes, one run per platform, unattended, when the queue waits for the owner or at night (decision 3) | a leak in a long session is the one regression a short test does not show |
+| 4 | `alloc_per_location_update_bytes`, ART and Kotlin/Native | emulator, simulator | after | a trace to read by hand per run |
+| 5 | `history_scroll_jank_pct`, Android and iOS, and the device runs of the other metrics | the owner's phones | the owner's, after the release (decisions 2 and 3; `cold-start-real-device-baseline` is the first) | the agent has no device; jank is too noisy on the emulator and simulator |
 
-`cold_start_fully_drawn_ms` stays undefined until the owner names a fully-drawn point (a product choice, decision 4);
-this plan does not propose one.
+`cold_start_fully_drawn_ms` has no fully-drawn point for now (decision 4): its cell stays "not defined" as a recorded
+owner decision.
 
 ## The owner's decisions
 
-1. `first_map_frame_ms`: measure it with whatever Maps key the builds on this Mac carry (the agent does not read or
-   check it; a run without tiles fails visibly)? Recommended: yes.
-2. Android History seed: a seed entry point in the `benchmark` build type only, with 200 sessions? Recommended: after
-   the release.
-3. The two-hour runs: on the emulator and the simulator only before the release, a device run later by the owner?
-   Recommended: yes.
-4. A fully-drawn point for `cold_start_fully_drawn_ms`: not now.
+Owner decisions of 2026-12-09:
+
+1. `first_map_frame_ms`: measured with whatever Maps key the builds on this Mac carry (the agent does not read or check
+   it; a run without tiles fails visibly). Yes.
+2. `history_scroll_jank_pct` (Android and iOS): not before the release, and no seed seam is added to the code now. Reason:
+   emulator and simulator timing is too noisy for jank (the cold start already spreads by a factor of 2 between series;
+   frame timing is likely noisier, not measured). The owner measures it on a real device after the release; the baseline
+   cell of both platforms records this as an owner decision.
+3. The two-hour runs: yes, on the emulator and the simulator only, one run per platform, unattended, started when the
+   queue waits for the owner or at night; a device run is the owner's, later.
+4. `cold_start_fully_drawn_ms`: no fully-drawn point for now; the cell stays "not defined" as a recorded owner decision.
 
 ## Done when
 
-The owner has approved this plan (with the decisions above); then every metric of `docs/performance/README.md` has a
-baseline on both platforms or a recorded owner decision not to measure it, each baseline cell names its setup and links
-its measurement file.
+Every metric of `docs/performance/README.md` has a baseline on both platforms or a recorded owner decision not to
+measure it now, and each baseline cell names its setup and links its measurement file. The recorded decisions:
+`history_scroll_jank_pct` on both platforms (decision 2: the owner's device, after the release) and
+`cold_start_fully_drawn_ms` on both platforms (decision 4: not defined), in their `README.md` cells since 2026-12-09.
+The baselines to take: `alloc_per_location_update_bytes` (shared, JVM), `first_map_frame_ms`, `tracking_2h_memory_mb` and
+`tracking_2h_cpu_pct` on the emulator and the simulator; the ART and Kotlin/Native allocation counts after the release.
