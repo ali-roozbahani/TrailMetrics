@@ -43,8 +43,9 @@
 #   that an open entry comes after (it would hold that entry; `set <slug> --force status=dropped` overrides);
 #   kind other than `agent`, kind for an entry that is already `agent`, is merged or dropped, or whose parent is an
 #   open owner entry (an agent entry never comes after one). `kind=agent` turns an owner entry into an ordinary
-#   entry once the owner has answered the question that was its only reason to be `owner`
-#   (`tm-agent-loop`, `queue.md`); it keeps the entry's order, status, PR and branch.
+#   entry once the owner has answered the question that was its only reason to be `owner`, or once its pushed diff
+#   touches no protected path and no reviewer escalated it (`tm-agent-loop`, `queue.md`); it keeps the entry's order,
+#   status, PR and branch.
 #
 # next prints exactly one line, from the file alone (no network, no git):
 #   PUSH <slug>                   nothing is pushed, the first open entry is `ready`, its parent (if
