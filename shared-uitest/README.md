@@ -20,7 +20,8 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   `initKoin { modules(...) }`, whose modules the production modules would
   replace again.
 - **`UiTestScenario.kt`**: the scripted situations (`FailedDelete`,
-  `DeleteTwice`, `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
+  `DeleteTwice`, `HistoryWithSnapshot` (which writes its snapshot file into Application Support at launch),
+  `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
   `NoConnectionThenRoute`, `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
   session store `PausedSessionInRoomStore`, `RoomStoredSession`, `ClearedRoomSessionStore` (which clears the
   route-draft table too), and on the production (Room) route-draft store `PlannedRouteInRoomStore` and

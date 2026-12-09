@@ -25,6 +25,14 @@ enum class UiTestScenario(
     /** One seeded activity; every `deleteActivity` is held until release. */
     DeleteTwice(seedsHistory = true, heldCall = UiTestHeldCall.Delete, failsDelete = false, walksRoute = false),
 
+    /**
+     * One seeded activity whose stored snapshot path is an old container's
+     * ([UiTestFixtures.SEEDED_SNAPSHOT_STORED_PATH]), and the snapshot file under that name in the current Application
+     * Support directory, written at launch: the History row shows the image only when the stored path resolves to the
+     * file. Nothing is held.
+     */
+    HistoryWithSnapshot(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
+
     /** Empty history; every `getClosedRoute` is held until release. */
     GenerateTwice(seedsHistory = false, heldCall = UiTestHeldCall.Directions, failsDelete = false, walksRoute = false),
 
@@ -204,8 +212,8 @@ enum class UiTestScenario(
         get() = when (this) {
             PausedSessionInRoomStore -> RoomStoredSession
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
-            FailedDelete, DeleteTwice, GenerateTwice, GenerateThenReset, FinishTwice, RouteEndReached,
-            RestoredPausedSession,
+            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
+            RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan -> this
         }
@@ -215,6 +223,12 @@ enum class UiTestScenario(
      * (see [UiTestLocationRepository]); only [LocationIssueThenFailedSessionSave], whose store fails after that issue.
      */
     internal val reportsLocationIssueFirst: Boolean get() = this == LocationIssueThenFailedSessionSave
+
+    /**
+     * Whether the seeded activity carries a stored snapshot path and the snapshot file is written at launch
+     * ([UiTestFixtures.seededActivityWithSnapshot]); only [HistoryWithSnapshot].
+     */
+    internal val seedsSnapshot: Boolean get() = this == HistoryWithSnapshot
 
     /** Whether the location fake's walk waits for the release of the held call; only [RouteEndReached]. */
     internal val holdsWalkUntilRelease: Boolean get() = this == RouteEndReached

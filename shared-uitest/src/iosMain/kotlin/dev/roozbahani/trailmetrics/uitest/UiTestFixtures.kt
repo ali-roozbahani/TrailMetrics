@@ -67,6 +67,26 @@ internal object UiTestFixtures {
         snapshotFilePath = null
     )
 
+    /** The seeded snapshot's file name in the Application Support directory ([UiTestScenario.HistoryWithSnapshot]). */
+    const val SEEDED_SNAPSHOT_FILE_NAME = "uitest_history_snapshot.png"
+
+    /**
+     * The seeded activity's stored snapshot path: an absolute path in another app container, as a record saved
+     * before a reinstall keeps it. Only its file name is resolved against the current Application Support directory
+     * (`IosSnapshotFileDeleter.resolve`), so it shows the file [SEEDED_SNAPSHOT_FILE_NAME].
+     */
+    const val SEEDED_SNAPSHOT_STORED_PATH =
+        "/var/mobile/Containers/Data/Application/00000000-0000-0000-0000-0000000000AA/Library/Application Support/" +
+            SEEDED_SNAPSHOT_FILE_NAME
+
+    /** The seeded activity of [UiTestScenario.HistoryWithSnapshot]: [seededActivity] with a stored snapshot path. */
+    val seededActivityWithSnapshot = seededActivity.copy(snapshotFilePath = SEEDED_SNAPSHOT_STORED_PATH)
+
+    /** A 24 by 16 pixel PNG of one green, the seeded snapshot's content. */
+    const val SEEDED_SNAPSHOT_PNG_BASE64 =
+        "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAGklEQVR42mPQqzWiCmIYNWjUoFGDRg2iDAEA" +
+            "ZtxLkNhn+AEAAAAASUVORK5CYII="
+
     /** Speed and accuracy of each walked location update (accurate enough to be used). */
     const val WALK_SPEED_METERS_PER_SECOND = 1.5f
     const val WALK_ACCURACY_METERS = 5f
