@@ -24,7 +24,8 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - **Launch seam (owner decision of 2026-12-08).** A flow test across screens on fake inputs applies `FakeEdgesRule`
   (`androidTest/.../seam/`): it restarts the app's real Koin graph (`trailMetricsAppModules`, the list
   `TrailMetricsApplication` uses) with fakes only at the edges (`FakeEdges`: location, directions, and the in-memory
-  history, session and route-draft stores), and starts the real graph again after the test. The test closes its
+  history, session and route-draft stores), and starts the real graph again after the test and checks that the edges
+  resolve to their production classes; it closes the stopped graph's Room database before each stop. The test closes its
   Activity inside the test (`ActivityScenario` in `use`), so nothing built on the fakes outlives it.
   `HistoryToDetailsFlowTest` is the first. A test that needs the real graph does not apply the rule.
 - **Host-driven exception (owner decision of 2026-11-29).** The one scenario that needs a process boundary is
