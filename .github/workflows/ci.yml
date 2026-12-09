@@ -306,7 +306,7 @@ jobs:
           [ "$rc" = 0 ] || exit 1
           scripts/check-kover-floors.sh --base "$BASE"
 
-      # iOS coverage floors (config/ios-coverage-floors.properties) only go up, against the PR's base commit, as
+      # iOS coverage floors (config/ios-package-coverage-floors.properties) only go up, against the PR's base commit, as
       # "Kover floors check" does; no Xcode needed. The coverage itself is checked in ios-build, after the package tests.
       - name: iOS coverage floors check
         env:
@@ -566,7 +566,7 @@ jobs:
           done
           exit $status
 
-      # Each package's logic-file line coverage against its floor in config/ios-coverage-floors.properties. It prints
+      # Each package's logic-file line coverage against its floor in config/ios-package-coverage-floors.properties. It prints
       # every package's numbers and floor on every run, so a dispatch run of a branch shows them. It reads xccov's JSON
       # fields only, never text that a compiler or Xcode prints.
       - name: iOS package coverage

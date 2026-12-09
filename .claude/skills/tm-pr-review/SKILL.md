@@ -117,7 +117,7 @@ from memory.
    assertions, `@Ignore`, a skip, an excluded test or test task, a lowered Kover floor (a
    lower value or a removed entry in `config/kover-floors.properties`, or a module
    `build.gradle.kts` that stops passing its entry of that file to `minBound`), a lowered iOS floor
-   or a path added to an `exclude.` line of `config/ios-coverage-floors.properties` that is not a view file.
+   or a path added to an `exclude.` line of `config/ios-package-coverage-floors.properties` that is not a view file.
    `ESCALATE_TO_HUMAN` unless `TASK` explicitly asks for it.
    Test support counts as tests here: code that tests use as a fake, a test double, a wait
    helper, a fixture or a flow double, wherever it lives. That includes test support in a main

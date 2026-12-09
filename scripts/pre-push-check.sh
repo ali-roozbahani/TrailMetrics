@@ -32,7 +32,7 @@
 #   A stop in (a) or (b), and any --static run, is not a fix attempt of the retry budget (tm-pr-workflow, retry-budget.md).
 #       -- end of --static; then, before the long steps, the iOS secrets config and the stray UI emulator --
 #   (c) unit tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
-#       with coverage, and their logic coverage against config/ios-coverage-floors.properties
+#       with coverage, and their logic coverage against config/ios-package-coverage-floors.properties
 #   (d) coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build
 #   (e) the Android UI tests, then the iOS UI tests
 # The light/test-only/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their
@@ -329,7 +329,7 @@ check_kover_floors() {
     "$script" --base "$BASE_REF"
 }
 
-# iOS coverage floors (config/ios-coverage-floors.properties) only go up, every entry has its package and every
+# iOS coverage floors (config/ios-package-coverage-floors.properties) only go up, every entry has its package and every
 # package with Tests/ its entry: compared with the merge base, in every classification (no Xcode needed), like the
 # Kover floors. Same check as CI's tooling job. Fail closed like check_kover_floors.
 check_ios_coverage_floors() {
@@ -582,7 +582,7 @@ gate_unit_tests() {
             done
             exit $status
         ' ios-package-tests "$coverage_dir" $ios_packages
-        # Each package's logic-file line coverage and its floor, printed on every run (config/ios-coverage-floors.properties).
+        # Each package's logic-file line coverage and its floor, printed on every run (config/ios-package-coverage-floors.properties).
         # shellcheck disable=SC2086 # one word per package name
         run_step "iOS package coverage" scripts/check-ios-coverage.sh --results "$coverage_dir" $ios_packages
     fi

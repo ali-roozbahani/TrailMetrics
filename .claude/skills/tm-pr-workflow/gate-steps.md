@@ -77,7 +77,7 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   `config/kover-floors.properties`; see "Coverage ratchet". A module with no floor gets one when
   its first test of its own runs on the Android host. The iOS package tests run with coverage, and
   "iOS package coverage" (`scripts/check-ios-coverage.sh --results`) fails the gate when a package's
-  logic coverage is below its floor in `config/ios-coverage-floors.properties`; "ios coverage floors"
+  logic coverage is below its floor in `config/ios-package-coverage-floors.properties`; "ios coverage floors"
   (`--base`) runs in every classification, like the Kover floors check.
 - **Room schema.** `scripts/check-room-schema.sh --base <merge-base>` runs in every
   classification: schema files under `data/schemas/` are append-only, a version bump needs its

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # iOS (Swift) package coverage: each package's logic-file line coverage against its floor in
-# config/ios-coverage-floors.properties, and the ratchet of that file (floors only go up, like
+# config/ios-package-coverage-floors.properties, and the ratchet of that file (floors only go up, like
 # config/kover-floors.properties). The plan and the reasons: docs/quality/ios-coverage.md.
 #
 #   scripts/check-ios-coverage.sh [--repo <dir>] --base <ref>                    the floors file against <ref>

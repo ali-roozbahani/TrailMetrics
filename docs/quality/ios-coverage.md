@@ -2,8 +2,9 @@
 
 Status: implemented (queue 7, item 1). The owner approved this plan and the first floors on 2026-12-09 (DesignSystem 94,
 History 98, Route 89, Tracking 83). The gate's "iOS package tests" and CI's `ios-build` run with coverage,
-`scripts/check-ios-coverage.sh` checks it against `config/ios-coverage-floors.properties`, and a re-measure on `main` at
-`7b5c152c` gave the same numbers as the table below (no package moved). The plan below is kept as written.
+`scripts/check-ios-coverage.sh` checks it against `config/ios-package-coverage-floors.properties`, and a re-measure on `main` at
+`7b5c152c` gave the same numbers as the table below (no package moved). The plan below is kept as written, except the
+floors file's name (`ios-package-coverage-floors`: the planned name repeated the slug of the board record it closed).
 
 ## Why
 
@@ -90,7 +91,7 @@ run; a cold run (a fresh DerivedData) was not measured separately, and the first
    `exclude.<Package>=<file>,<file>` line), not by a pattern in the script: a new view file is then a visible change of
    the file, reviewed like a floor. Rejected alternative: whole-package floors (13 to 52 % today), which fall when a view
    grows and rise when one is deleted, whatever the tests do.
-3. **A floors file in the Kover style**, `config/ios-coverage-floors.properties`: one `<Package>=<integer>` per package
+3. **A floors file in the Kover style**, `config/ios-package-coverage-floors.properties`: one `<Package>=<integer>` per package
    with a `Tests/` directory. Floors only go up, and a floor is set as `tm-pr-workflow`, "Coverage ratchet" sets a Kover
    floor: the measured value minus 1 to 2 points, rounded down, so never above what is measured. Proposed first floors
    from the numbers above, for the owner to decide: DesignSystem 94, History 98, Route 89, Tracking 83.

@@ -171,7 +171,7 @@ How it is enforced (the full text, with the exact shapes of the push and PR comm
   Lowering a floor is not supported by the mechanism: it needs a human PR that
   changes the script. A new module's first floor is a new entry plus the same read in its
   `build.gradle.kts`.
-  The iOS packages have the same ratchet in `config/ios-coverage-floors.properties`: each
+  The iOS packages have the same ratchet in `config/ios-package-coverage-floors.properties`: each
   package's line coverage of its logic files (the view files are its `exclude.` lines),
   printed and enforced by `scripts/check-ios-coverage.sh --results` after the package tests (gate
   and CI's `ios-build`), its floors checked against the base by `--base`. A PR that adds Swift

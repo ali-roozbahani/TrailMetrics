@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """iOS (Swift) package coverage: the logic-file line coverage of each package against its floor in
-config/ios-coverage-floors.properties, and the ratchet of that file (floors only go up).
+config/ios-package-coverage-floors.properties, and the ratchet of that file (floors only go up).
 
 Run through scripts/check-ios-coverage.sh (the entry point). Standard library only, so it runs on
 the stock python3 of macOS and ubuntu-latest without installing anything.
@@ -49,7 +49,7 @@ from pathlib import Path
 USAGE = ("usage: check-ios-coverage.sh [--repo <dir>] --base <ref> | "
          "[--repo <dir>] --results <dir> [<Package>...] | --self-test")
 
-FLOORS_FILE = "config/ios-coverage-floors.properties"
+FLOORS_FILE = "config/ios-package-coverage-floors.properties"
 PACKAGES_DIR = "iosApp/Packages"
 
 ENTRY_RE = re.compile(r"((?:exclude\.)?[A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]*(.*?)[ \t]*")

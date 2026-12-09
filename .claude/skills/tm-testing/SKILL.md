@@ -233,7 +233,7 @@ of its own, and `androidApp/core-ui`'s own tests cover `MetricTexts` and `Locati
 composables are covered by the feature modules' tests).
 `domain`, `data`, `shared`, `androidApp/app` and the feature modules have a `koverVerify` minimum, so adding untested code there can fail the gate.
 The iOS packages with `Tests/` (DesignSystem, History, Route, Tracking) have a floor of their logic files' line coverage in
-`config/ios-coverage-floors.properties` (`tm-pr-workflow`, "Coverage ratchet"), so untested Swift logic there can fail it too.
+`config/ios-package-coverage-floors.properties` (`tm-pr-workflow`, "Coverage ratchet"), so untested Swift logic there can fail it too.
 When asked to raise coverage without a more specific target, prioritize in this order:
 1. `domain`: pure logic first — `CalorieCalculator`, speed/Haversine calculations,
    `TrackingSessionManager`'s state transitions (`UpdateTrackingStateUseCase`), use

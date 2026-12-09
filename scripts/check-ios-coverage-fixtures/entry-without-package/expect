@@ -1,2 +1,2 @@
 exit: 1
-stderr: floor `Gone` in config/ios-coverage-floors.properties has no package
+stderr: floor `Gone` in config/ios-package-coverage-floors.properties has no package
