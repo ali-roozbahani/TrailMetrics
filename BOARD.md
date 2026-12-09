@@ -148,6 +148,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Refs: `scripts/check-variant-api.sh`; `shared/build.gradle.kts`; `tm-kmp-shared` ("`@Throws` policy"); `tm-pr-review`.
 
 
+### ios-coverage-floors
+- Type: task
+- Area: scripts, iosApp/Packages, ci
+- Order: 108
+- Source: owner decision 2026-12-09 (queue 6, item 2)
+- Problem: Swift code has no coverage measurement, while Kotlin's is gated by Kover. Reason for a record: the owner opened this design and decides the floors before the implementation starts (the plan: `docs/quality/ios-coverage.md`). Measured on 2026-12-09: logic-file line coverage DesignSystem 95.7 %, History 100 %, Route 91.1 %, Tracking 85.3 %; view files 0 % (only the UI tests reach them); no measurable time cost in the package test step.
+- Done when: the owner has approved the plan and the floors; the gate's iOS package test step and CI's `ios-build` collect coverage, `scripts/check-ios-coverage.sh` (with a self-test on the tooling list) fails a package under its floor in `config/ios-coverage-floors.properties` and a floor lower than on the base, and one floor set 1 point above the measured value was shown to fail the gate.
+- Refs: `docs/quality/ios-coverage.md`; `config/kover-floors.properties`; `scripts/check-kover-floors.sh`; `scripts/pre-push-check.sh` ("iOS package tests").
+
 ### local-review-hook-shell-blind-spots
 - Type: task
 - Area: scripts/claude-hooks
