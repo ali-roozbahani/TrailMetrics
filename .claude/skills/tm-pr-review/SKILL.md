@@ -342,7 +342,8 @@ that needs to refer to a severity says the word without brackets (blocking, impo
 
 ## Orchestrator's part
 
-The implementing session runs this before every push, after its last commit and before the gate's final run.
+The implementing session runs this before every push, after its last commit and `scripts/pre-push-check.sh --static`,
+and before the full gate, which refuses to start without the recorded verdict (the order and its reason: `tm-agent-loop`, section 5).
 The implementing session is the orchestrator, the main agent: it starts the reviewer, never an `implementer`
 subagent, and it does so once, on the final HEAD in the main clone, after the commits of every implementer
 have been taken into the task branch (`tm-agent-loop`, "Subagents"). An implementer's commits are reviewed
@@ -412,8 +413,8 @@ as part of that HEAD, not one by one.
    argument for a headless run), checks its format (line 1 `VERDICT: ` with one of the three values,
    line 2 `REVIEWED_SHA: <full sha>` equal to HEAD; a `NO_VERDICT:` line refuses) and writes
    `<sha> <VERDICT>` to the git dir next to `.pre-push-check-passed`; it is never committed. Do not
-   copy the verdict by hand. `scripts/pre-push-check.sh` prints it (report only, it never fails the
-   gate).
+   copy the verdict by hand. `scripts/pre-push-check.sh` refuses to start
+   without it (`APPROVE` or `ESCALATE_TO_HUMAN` for HEAD) and prints it again at its end (report only).
 4. After `CHANGES`, or after fixing blocking findings under `ESCALATE_TO_HUMAN`, the fix is a
    new commit (never an amend), and the review runs again on the new HEAD from step 1. The
    old verdict is stale. How many rounds are allowed is not defined here.

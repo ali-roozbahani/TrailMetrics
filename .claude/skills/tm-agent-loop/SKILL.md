@@ -100,6 +100,7 @@ unrelated side effect.
 
 ## 4. Local review
 
+Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
 Draft the PR description first (`tm-pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
 yet), then run the `pr-reviewer` on the final HEAD as `tm-pr-review`, "Orchestrator's part"
 describes: `scripts/local-review-prepare.sh <draft>` fills the inputs and writes its message to a
@@ -123,6 +124,20 @@ section 7's reason rule) before the push. A new commit needs a new review. A blo
   attempts.
 
 ## 5. Gate, push, PR
+
+**The order is `scripts/pre-push-check.sh --static`, then the local review (section 4), then the full gate**
+(owner decision of 2026-12-09). `--static` is the cheap check (the repo checks, the self-tests and the lint-type
+steps, 13 to 60 s in the gates of 2026-12-09); it is not a gate pass. Why the review comes before the full gate: a
+review finding costs a fix commit, and a fix commit makes every earlier full-gate run void, because a pass counts for
+its one commit only; a full gate run before the review is then paid twice. The expensive part is the UI suites: in the
+gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
+the Android UI tests took 255 s of 313 s. The full gate enforces the order: it refuses to start (exit 1, before any
+step) unless the verdict recorded for HEAD (`scripts/local-review-record-verdict.sh`) is `APPROVE` or
+`ESCALATE_TO_HUMAN`; a verdict of an older commit, `CHANGES` or none refuses, and `--static` needs none
+(`gate_review_precondition` in the gate). A fix of a red gate is a new commit, so it is reviewed again before the next
+full run. The one gate run with no review of its own commit is the combination of an epic's integration unit, whose
+halves are each reviewed on their own (`epic-orchestration`, `subtask-merge.md`, step 7): the gate accepts it, unless its own verdict is `CHANGES`, when the
+review of each half allows it.
 
 Run `scripts/pre-push-check.sh` until green within the retry budget (its result is its own last line, `GATE_EXIT <n> HEAD <sha>`), write the
 gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: CI's reviewer reads the description when its
