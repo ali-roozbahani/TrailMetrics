@@ -16,13 +16,31 @@ interrupted first attempt below.
   shown) and the app's process was the same from the first sample to the last.
 - Memory fell from 81.8 MB at the first sample to between 69 and 74 MB, and did not grow over the two hours: no sign
   of a leak at this rate of updates.
-- CPU per minute: 76 to 83% in the first ten minutes, then 68 to 78% for the rest, with no trend. What uses it (the
-  map's rendering on the software GPU, the location path, the screen's recomposition) is not broken down here.
+- CPU per minute: 76 to 83% in the first ten minutes, then 68 to 78% for the rest, with no trend. Almost all of it
+  is drawing the map; the next section has the split by thread.
 - An earlier attempt (commit d3c36391) stopped after 28 minutes, when the app's process was replaced. Its 28 samples:
   PSS peak 78.3 MB, 64.4 MB at the end; CPU 78.0% of one core. The device log was not kept then; the cause assumed
   is a self-update of Play services, which ended the app's process in a gate run the same morning (`CI_FLAKES.md`,
   `android-ui-process-death-phase2-crashed`). The harness now keeps the device log and disables the Play Store app for
   the run; the run above had no such restart.
+
+## CPU by thread (2026-12-10)
+
+A 10-minute run of the same harness (`--minutes 10`, commit fdab78be; 73.9% of one core again) with the app's
+threads read twice, 301 s apart, from `/proc/<pid>/task/*/stat` (utime + stime) and `comm`:
+
+| Thread | Share of one core |
+|---|---|
+| `GLThread_127` (the Maps SDK's map renderer) | 54.3% |
+| `RenderThread` (Android's UI renderer, `hwui`) | 16.5% |
+| main thread (`ni.trailmetrics`) | 0.6% |
+| all others (coroutine dispatchers, binder, JIT, GC) | 0.4% |
+| **total** | **71.8%** |
+
+So 70.8 of the 71.8 points draw the screen, the map above all, on the emulator's software GPU (SwiftShader); the app's
+own work per fix (the main thread, the coroutine dispatchers that run the location path) is under 1% of a core. The
+emulator number says little about a phone, whose GPU draws the map; it shows a regression in the app's own threads
+only when they grow well past that 1%.
 
 ## What is measured
 
