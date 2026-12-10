@@ -34,7 +34,9 @@ extension XCUIApplication {
     @MainActor
     func addRouteWaypoints(count: Int = 3) throws {
         XCTAssertLessThanOrEqual(count, Self.waypointPoints.count, "Not enough distinct map points")
-        let map = descendants(matching: .any)["route.map"].firstMatch
+        // `route.map`, or `route.map.loaded` once its tiles are rendered.
+        let map = descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
         let addButton = buttons["uitest.probe.addWaypoint"]
         XCTAssertTrue(addButton.waitForExistence(timeout: 10), "Probe add-waypoint button not found")
@@ -85,7 +87,9 @@ extension XCUIApplication {
     @MainActor
     func pressRouteMapWaypoints(count: Int = 3) throws {
         XCTAssertLessThanOrEqual(count, Self.waypointPoints.count, "Not enough distinct map points")
-        let map = descendants(matching: .any)["route.map"].firstMatch
+        // `route.map`, or `route.map.loaded` once its tiles are rendered.
+        let map = descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
 
         let probe = UITestProbe(app: self)
