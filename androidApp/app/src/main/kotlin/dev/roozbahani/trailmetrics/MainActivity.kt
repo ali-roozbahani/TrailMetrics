@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -80,9 +81,11 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             TrailMetricsTheme {
-                // Test tags are resource ids for UI Automator, which the benchmark module waits on (the Route map's
-                // loaded tag, docs/performance/android-first-map-frame.md); nothing else reads them.
-                Box(modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                // In the benchmark build type only (R.bool.test_tags_as_resource_ids), test tags are resource ids for
+                // UI Automator, which the benchmark module waits on (the Route map's loaded tag,
+                // docs/performance/android-first-map-frame.md); the release build does not expose them.
+                val exposesTestTags = booleanResource(R.bool.test_tags_as_resource_ids)
+                Box(modifier = Modifier.semantics { testTagsAsResourceId = exposesTestTags }) {
                     TrailMetricsRoot(
                         stopTrackingRequested = stopTrackingRequested,
                         discardSessionRequested = discardSessionRequested,
