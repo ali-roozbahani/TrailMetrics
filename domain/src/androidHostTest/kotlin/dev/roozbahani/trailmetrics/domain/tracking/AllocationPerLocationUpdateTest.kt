@@ -94,7 +94,8 @@ class AllocationPerLocationUpdateTest {
                     trackingSessionStore = DiscardingStore,
                     scope = scope
                 )
-                runBlocking(dispatcher) { manager.start(Coordinates(START_LATITUDE, START_LONGITUDE), ActivityType.Running) }
+                val startPoint = Coordinates(START_LATITUDE, START_LONGITUDE)
+                runBlocking(dispatcher) { manager.start(startPoint, ActivityType.Running) }
                 val bytes = counted.awaitBytes()
                 val state = manager.currentState.value
                 assertIs<TrackingState.Tracking>(state)
