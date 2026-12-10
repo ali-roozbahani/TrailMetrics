@@ -29,7 +29,6 @@ import platform.Foundation.NSFileProtectionType
  */
 internal val databaseFileProtection: NSFileProtectionType = NSFileProtectionCompleteUntilFirstUserAuthentication
 
-/** The files SQLite keeps next to the database file, by suffix. */
 internal val sqliteCompanionSuffixes = listOf("-wal", "-shm", "-journal")
 
 /**
@@ -41,7 +40,6 @@ internal fun interface FileProtectionSetter {
     fun setProtection(path: String, protection: NSFileProtectionType): String?
 }
 
-/** [FileProtectionSetter] through `NSFileManager.setAttributes`. */
 // Both opt-ins for the NSError out-parameter of setAttributes (alloc, ptr, reading its value): no other API
 // reports why the class could not be set.
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)

@@ -24,7 +24,6 @@ internal fun interface BackupExclusionSetter {
     fun exclude(path: String): String?
 }
 
-/** [BackupExclusionSetter] through `NSURL.setResourceValue(_:forKey: NSURLIsExcludedFromBackupKey)`. */
 // Both opt-ins for the NSError out-parameter of setResourceValue (alloc, ptr, reading its value).
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal val fileManagerBackupExclusionSetter = BackupExclusionSetter { path ->

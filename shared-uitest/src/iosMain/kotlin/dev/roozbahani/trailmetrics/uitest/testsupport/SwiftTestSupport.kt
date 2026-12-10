@@ -53,7 +53,6 @@ class SwiftFailingTestFlow<T>(values: List<T>) : Flow<T> by flow({
 class SwiftTestScope : CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob() + Dispatchers.Default
 
-    /** Cancels every coroutine launched in this scope. */
     fun cancel() {
         coroutineContext.cancel()
     }
@@ -68,7 +67,6 @@ class SwiftTestScope : CoroutineScope {
  * which is the representation the calling Kotlin code casts back to.
  */
 object SwiftTestResult {
-    /** A successful `Result` holding [value]. */
     fun success(value: Any?): Any? = Result.success(value)
 
     /** A failed `Result`; `getOrThrow()` on it rethrows [exception]. */

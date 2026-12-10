@@ -10,7 +10,6 @@ interface WriteTransaction {
     suspend fun run(block: suspend () -> Unit)
 }
 
-/** [WriteTransaction] on a Room database's writer connection. */
 class RoomWriteTransaction(private val database: TrailMetricsDatabase) : WriteTransaction {
     override suspend fun run(block: suspend () -> Unit) {
         database.withWriteTransaction { block() }

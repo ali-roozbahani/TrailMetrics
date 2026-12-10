@@ -119,7 +119,7 @@ class AndroidLocationRepositoryImpl(
         } catch (_: SecurityException) {
             trySend(LocationUpdate.Unavailable(RouteError.MissingLocationPermission()))
         } catch (ex: CancellationException) {
-            throw ex // propagate to parent scope
+            throw ex
         } catch (ex: Exception) {
             trySend(LocationUpdate.Unavailable(RouteError.LocationUnavailable(ex)))
         } finally {
