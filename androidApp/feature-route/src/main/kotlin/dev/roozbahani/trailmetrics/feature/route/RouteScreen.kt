@@ -221,11 +221,12 @@ fun RouteScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // The map's tag tells a benchmark that it has loaded; first_map_frame_ms ends at the first load.
+            // first_map_frame_ms ends at the map's first load, and a node with the loaded tag tells a benchmark that
+            // it has loaded: a node of its own, because UI Automator does not see a tag on the map (an Android view).
             var isMapLoaded by remember { mutableStateOf(false) }
+            if (isMapLoaded) Box(modifier = Modifier.size(1.dp).testTag(FirstMapFrameTrace.MAP_LOADED_TAG))
             TrailGoogleMap(
                 cameraPositionState = cameraPositionState,
-                modifier = Modifier.testTag(if (isMapLoaded) FirstMapFrameTrace.MAP_LOADED_TAG else MAP_TAG),
                 onMapLoaded = {
                     FirstMapFrameTrace.end()
                     isMapLoaded = true
@@ -549,5 +550,4 @@ private fun RouteScreenPreview() {
 
 private const val DEFAULT_ZOOM = 15f
 private const val FIT_PADDING_PX = 120
-private const val MAP_TAG = "route_map"
 private typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
