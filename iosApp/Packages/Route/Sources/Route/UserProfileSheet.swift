@@ -20,6 +20,12 @@ struct UserProfileSheet: View {
             Form {
                 TextField(text: $weightInput) { Text("Weight (kg)", bundle: .module) }
                     .keyboardType(.decimalPad)
+                // Opens the published policy in the browser (owner decision of 2026-12-10; App Store 5.1.1(i)).
+                if let privacyPolicyURL = PrivacyPolicy.url {
+                    Section {
+                        Link(destination: privacyPolicyURL) { Text("Privacy Policy", bundle: .module) }
+                    }
+                }
             }
             .navigationTitle(Text("User Profile", bundle: .module))
             .toolbar {

@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,6 +77,7 @@ import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
+import dev.roozbahani.trailmetrics.core.ui.perf.FirstMapFrameTrace
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -219,8 +221,15 @@ fun RouteScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            // first_map_frame_ms ends at the map's first load, and a node with the loaded tag, after the map, tells a
+            // benchmark that it has loaded: UI Automator sees no tag on the map (an Android view) or behind it.
+            var isMapLoaded by remember { mutableStateOf(false) }
             TrailGoogleMap(
                 cameraPositionState = cameraPositionState,
+                onMapLoaded = {
+                    FirstMapFrameTrace.end()
+                    isMapLoaded = true
+                },
                 onMapLongClicked = { latLng ->
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                     onAction(
@@ -277,6 +286,7 @@ fun RouteScreen(
                     googleMapRef = map
                 }
             }
+            if (isMapLoaded) Box(modifier = Modifier.size(1.dp).testTag(FirstMapFrameTrace.MAP_LOADED_TAG))
 
             if (state.startPoint == null) {
                 CircularProgressIndicator(

@@ -12,11 +12,13 @@ fun TrailGoogleMap(
     cameraPositionState: CameraPositionState,
     modifier: Modifier = Modifier,
     onMapLongClicked: ((LatLng) -> Unit)? = null,
+    onMapLoaded: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     GoogleMap(
         modifier = modifier.fillMaxSize(),
         cameraPositionState = cameraPositionState,
+        onMapLoaded = onMapLoaded,
         onMapLongClick = { latLng -> onMapLongClicked?.invoke(latLng) }
     ) {
         content()

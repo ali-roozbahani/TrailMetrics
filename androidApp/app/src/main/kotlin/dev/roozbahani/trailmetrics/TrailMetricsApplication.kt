@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics
 
 import android.app.Application
+import dev.roozbahani.trailmetrics.core.ui.perf.FirstMapFrameTrace
 import dev.roozbahani.trailmetrics.di.appModule
 import dev.roozbahani.trailmetrics.feature.history.di.historyUiModule
 import dev.roozbahani.trailmetrics.feature.route.di.routeModule
@@ -11,6 +12,8 @@ import org.koin.core.module.Module
 
 class TrailMetricsApplication : Application() {
     override fun onCreate() {
+        // first_map_frame_ms begins here (docs/performance/android-first-map-frame.md).
+        FirstMapFrameTrace.begin()
         super.onCreate()
         installDebugStrictMode(applicationInfo)
         installCrashReportingCheck(this)

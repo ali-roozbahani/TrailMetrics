@@ -65,8 +65,12 @@ through `scripts/heavy-run.sh` with `ANDROID_SERIAL=emulator-5560`:
 
 ```bash
 ./gradlew :androidApp:benchmark:connectedBenchmarkAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+  -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
+  -Pandroid.testInstrumentationRunnerArguments.class=dev.roozbahani.trailmetrics.benchmark.ColdStartBenchmark
 ```
+
+(The class argument runs this benchmark alone: the module also holds `FirstMapFrameBenchmark` and
+`MinifiedAppSmokeTest`.)
 
 The result is in
 `androidApp/benchmark/build/outputs/connected_android_test_additional_output/benchmark/connected/<device>/`

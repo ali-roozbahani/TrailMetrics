@@ -25,7 +25,7 @@ at the step. The build side is in `ios-release-build.md` in this folder; the And
 | `ITSAppUsesNonExemptEncryption` = NO: HTTPS through the system only | `Info.plist` (#551) |
 | Live Activity while a session records, with Stop; ended when the session ends | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
 | No account, no sign-in, no ads, no in-app purchases, no tracking (no IDFA, no App Tracking Transparency prompt) | (none in the code) |
-| No privacy policy link inside the app yet | queue entry `ios-privacy-policy-link-in-app-ios`, with the policy's URL (section 2) |
+| The privacy policy is linked inside the app: "Privacy Policy" in the Route screen's profile sheet opens it in the browser (owner decision of 2026-12-10) | `UserProfileSheet`, `PrivacyPolicy` (Route package) |
 | Version `MARKETING_VERSION` (three integers), build `CURRENT_PROJECT_VERSION` (+1 per upload) | `ios-release-build.md` |
 
 ## What a backup holds
@@ -74,8 +74,8 @@ code:
 - Sent to Firebase Crashlytics (Release builds): crash reports and diagnostics, with no location or route data.
 - Withdrawing consent: "Not now" on the disclosure, or turning location off in Settings; deleting the app deletes all
   data.
-- Then the owner turns Pages on, enters the URL above in App Store Connect, and the in-app link is built
-  (`ios-privacy-policy-link-in-app-ios`; Android's `android-privacy-policy-link-in-app` takes the same URL).
+- The owner enters the URL above in App Store Connect. The in-app link is "Privacy Policy" in the Route screen's profile
+  sheet (Android's `android-privacy-policy-link-in-app` takes the same URL).
 
 ## 3. Export compliance
 
