@@ -263,7 +263,6 @@ class TrackingViewModel(
             try {
                 val userProfile = loadedProfile ?: readProfileAgain()
                 if (userProfile == null) {
-                    // Nothing is saved or discarded; the user can tap Finish again.
                     keepForRetry(path)
                     _events.send(TrackingEvent.ShowError(RouteUiError.General))
                     return@launch
@@ -282,7 +281,6 @@ class TrackingViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Let the user retry.
                 keepForRetry(path)
                 _events.send(TrackingEvent.ShowError(RouteUiError.General))
                 return@launch
