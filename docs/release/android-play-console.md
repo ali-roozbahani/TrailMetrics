@@ -13,7 +13,7 @@ decides it is named, so the answer can be checked again when the code changes.
 | A foreground service of type `location` runs only while a session the user started records | `TrackingService` (`data/src/androidMain/.../tracking/TrackingService.kt`), `TrackingSessionManager` |
 | Recorded sessions (GPS path, distance, times, calories), map snapshots and the planned route stay in local storage | Room database (`data`), `filesDir` (`MapSnapshotSaver`) |
 | Nothing is backed up or transferred to another device | `allowBackup="false"`, `res/xml/data_extraction_rules.xml`, `backup_rules.xml` (#535) |
-| No privacy policy link inside the app yet | board record `android-privacy-policy-link-in-app` (it needs the policy's URL) |
+| No privacy policy link inside the app yet | board record `android-privacy-policy-link-in-app` (the policy's URL: section 4) |
 | Planning a route sends its start point and the waypoints the user placed, over HTTPS, to the Google Directions API, with the API key | `DirectionsRepositoryImpl` (`data`) |
 | The map tiles come from the Google Maps SDK for Android | `maps-compose`, `play-services-maps` |
 | Crash reports: Firebase Crashlytics, release build only, no Analytics; no location or route data in a report (rule E5) | `androidApp/app/build.gradle.kts`, `tm-robustness` E5 |
@@ -84,7 +84,14 @@ or production release (https://support.google.com/googleplay/android-developer/a
 - Not collected: personal info, financial info, health and fitness data in Play's sense (the recorded session never
   leaves the device), messages, photos, audio, files, calendar, contacts, app activity, web browsing, advertising ID.
 
-## 4. Privacy policy (inputs; the owner writes and hosts it)
+## 4. Privacy policy (`docs/privacy-policy.html`)
+
+The policy is `docs/privacy-policy.html` (the owner's text of 2026-12-10, a first version to be revised before the
+first public store release: board record `privacy-policy-revision-before-public-release`). GitHub Pages publishes it
+from `main`, folder `/docs`, once the owner turns Pages on (a repository setting, the owner's step), at
+https://ali-roozbahani.github.io/TrailMetrics/privacy-policy.html, the URL for App content and for the link inside the app.
+
+What Play asks of it, and the inputs from the code it was written from:
 
 Required for every app; a public, active, non-PDF URL entered in App content and linked in the app
 (https://support.google.com/googleplay/android-developer/answer/10144311,
@@ -101,8 +108,7 @@ Inputs from the code:
 - Crash reports: Firebase Crashlytics (what it collects as in section 3, kept 90 days, no location or route data,
   no advertising ID).
 - No account, no ads, no sale of data, no analytics beyond crash reports.
-- The link inside the app is not built yet: board record `android-privacy-policy-link-in-app`, built once the owner gives
-  the URL.
+- The link inside the app is not built yet: board record `android-privacy-policy-link-in-app`, with the URL above.
 
 ## 5. Steps that stay the owner's in Play Console
 

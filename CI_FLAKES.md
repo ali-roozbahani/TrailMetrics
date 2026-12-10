@@ -810,18 +810,26 @@ run, and the jobs it hit are counted below.
 - Signature: job `local main run: Android UI tests`, step `Run Android UI tests` (the host-driven block of
   `scripts/android-ui-tests.sh`), test `ProcessDeathPlanPhase2Test`, first error line
   "INSTRUMENTATION_RESULT: shortMsg=Process crashed." (`INSTRUMENTATION_CODE: 0`; phase 1 passed, `OK (1 test)`)
-- Count: 1
+- Count: 2
 - Status: open
 - Occurrences:
   - 2026-12-04, local main run on commit 52c778a1 (#479; failed 08:00:17Z, `scripts/main-ui-run.sh`, which added the queue entry
     `main-ui-red-52c778a`), re-run: no (red is red; no pass on that commit yet, so no `scripts/ui-flake.sh` id). The iOS UI
     tests of the same run passed. Log kept: `~/agent-workspace/keep-main-ui-52c778a1-android.log`.
+  - 2026-12-10, local gate on commit 1af9d20a (#584; failed 11:11:15Z), re-run: no (the next gate run on the same commit
+    passed the Android UI tests at 11:17:36Z; `scripts/ui-flake.sh` id `20261210-111736-android`). Logcat kept:
+    `~/agent-workspace/keep-gate-1af9d20a-android-logcat.log`.
 - Notes: no Android change explains it. Since the last green full run (45b8cc15, 07:04Z the same day) `main` got #478 (the gate's
   iOS scripts) and #479 (the iOS Live Activity) only: no file under `androidApp/`, `domain`, `data`, `core` or `shared`. The same
   Android tree passed the whole Android UI suite, both phases included, in #478's gates on 10d5af5d and 16eb8342 that morning.
   Not shown: why the process crashed. The app's logcat went with the emulator (`scripts/android-ui-tests.sh` kept no logcat of
   a failing run; the queue entry `android-ui-keep-logcat-on-failure` makes it keep one), and the emulator's own log has no
   crash of its process.
+  The kept logcat of 2026-12-10 shows a cause outside the app: Play services updated itself on the emulator during
+  phase 2 (`ActivityManager: Force stopping com.google.android.gms ... installPackageLI`); after the test had finished
+  (`TestRunner: finished`), the app's Maps module loader killed its own process (`DynamiteLoaderV2Impl: Module config
+  changed, forcing restart`, then `Sending signal. PID: 7801 SIG: 9`), which the instrumentation reports as "Process
+  crashed.". Whether the occurrence of 2026-12-04 had the same cause is not known (no logcat).
 
 ## ios-package-route-completion-discard-progress-race
 
