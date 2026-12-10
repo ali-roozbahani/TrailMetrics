@@ -14,7 +14,6 @@ data class RouteDraftEntity(
     @PrimaryKey val id: Int = ROUTE_DRAFT_ID,
     val startLatitude: Double?,
     val startLongitude: Double?,
-    /** The waypoints in order. */
     val waypoints: List<Coordinates>,
     /** The generated route's points in order; null when no route was generated. */
     val generatedRoutePoints: List<Coordinates>?,
