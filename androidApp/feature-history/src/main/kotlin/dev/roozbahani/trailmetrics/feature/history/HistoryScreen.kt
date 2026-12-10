@@ -209,7 +209,6 @@ private fun ActivityRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Box {
-            // Route image snapshot
             if (!activity.snapshotFilePath.isNullOrBlank()) {
                 AsyncImage(
                     model = activity.snapshotFilePath,
@@ -228,7 +227,7 @@ private fun ActivityRow(
                 )
             }
 
-            Row( // Activity type icon & label
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp)
@@ -252,7 +251,7 @@ private fun ActivityRow(
                 )
             }
 
-            Text( // Started At Datetime
+            Text(
                 text = startedAt,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -265,7 +264,7 @@ private fun ActivityRow(
                 style = MaterialTheme.typography.labelSmall
             )
 
-            FilledIconButton( // Delete Button
+            FilledIconButton(
                 onClick = onDeleteClicked,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface

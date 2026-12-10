@@ -63,7 +63,7 @@ class DetailsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Keep the snapshot file and let the user retry.
+                // Keep the snapshot file: the record that references it was not deleted.
                 isDeleteStarted = false
                 _events.send(DetailsEvent.ShowError(RouteUiError.General))
                 return@launch

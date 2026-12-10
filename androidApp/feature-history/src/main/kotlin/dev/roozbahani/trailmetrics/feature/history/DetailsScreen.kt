@@ -207,7 +207,7 @@ private fun ActivityDetailsContent(
                 }
             }
 
-            FilledIconButton( // Back Button
+            FilledIconButton(
                 onClick = onBackClicked,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -223,7 +223,7 @@ private fun ActivityDetailsContent(
                 )
             }
 
-            FilledIconButton( // Delete Button
+            FilledIconButton(
                 onClick = onDeleteClicked,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface
