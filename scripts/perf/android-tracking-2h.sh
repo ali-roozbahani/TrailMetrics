@@ -97,7 +97,8 @@ if "$ADB" devices | awk 'NR>1 {print $1}' | grep -qx "$SERIAL"; then echo "$SERI
 "$EMULATOR" -avd TrailMetrics_UITest -port 5560 -no-window -no-audio -no-snapshot -wipe-data -no-boot-anim \
     > "$OUT/emulator.log" 2>&1 &
 emulator_pid=$!
-trap '"$ADB" -s $SERIAL emu kill >/dev/null 2>&1 || true; wait $emulator_pid 2>/dev/null || true' EXIT
+# The device log is kept for every run, so a process that ended or changed can be explained.
+trap '"$ADB" -s $SERIAL logcat -d > "$OUT/logcat.txt" 2>/dev/null || true; "$ADB" -s $SERIAL emu kill >/dev/null 2>&1 || true; wait $emulator_pid 2>/dev/null || true' EXIT
 deadline=$(( $(date +%s) + 300 ))
 until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
     [ "$(date +%s)" -lt "$deadline" ] || { echo "the emulator did not boot" >&2; exit 2; }
@@ -115,6 +116,10 @@ for permission in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS
     "$ADB" shell pm grant "$PKG" "android.permission.$permission"
 done
 "$ADB" shell svc power stayon true
+# The Play Store updates Play services by itself on this image, and the app's Maps loader then kills its own process
+# (CI_FLAKES.md, android-ui-process-death-phase2-crashed; the first two-hour run ended that way after 28 minutes): it is
+# disabled for the run. The image is wiped at the next boot.
+"$ADB" shell pm disable-user --user 0 com.android.vending > /dev/null
 first=$(grep -vE '^\s*(#|$)' "$ROOT/scripts/routes/sample-loop.csv" | grep -viE '^lat' | head -1)
 lat=$(echo "$first" | cut -d, -f1); lon=$(echo "$first" | cut -d, -f2)
 start_lat=$(python3 -c "print($lat + $START_OFFSET_DEG)")
