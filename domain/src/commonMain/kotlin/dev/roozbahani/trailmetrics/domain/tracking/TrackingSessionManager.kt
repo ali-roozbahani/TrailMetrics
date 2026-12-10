@@ -358,12 +358,10 @@ class TrackingSessionManager(
     }
 }
 
-/** Moves the state on by [newEvent], through [useCase]. */
 private fun MutableStateFlow<TrackingState>.dispatch(useCase: UpdateTrackingStateUseCase, newEvent: TrackingEvent) {
     update { useCase(it, newEvent) }
 }
 
-/** What the store keeps of a session: its [state] with the session's type, start time and planned route. */
 private fun storedSession(state: TrackingState, details: SessionDetails?) = StoredTrackingSession(
     state,
     details?.activityType,

@@ -17,7 +17,8 @@ class UnsavedSessionWarning internal constructor() {
     /** True from the first failed save of the current session until a screen has shown it or the session ended. */
     val isRaised: StateFlow<Boolean> = _isRaised.asStateFlow()
 
-    // Whether this session may no longer raise the warning (it already did, or it ended); reset by [startSession].
+    // Also true once the session ended, not only once it warned, so a late failed save raises nothing; reset by
+    // [startSession].
     private val hasWarnedThisSession = MutableStateFlow(false)
 
     /** A screen has shown the warning: it is not raised again for this session. */
