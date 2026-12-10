@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -16,6 +17,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -77,11 +80,15 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             TrailMetricsTheme {
-                TrailMetricsRoot(
-                    stopTrackingRequested = stopTrackingRequested,
-                    discardSessionRequested = discardSessionRequested,
-                    openTrackingRequested = openTrackingRequested
-                )
+                // Test tags are resource ids for UI Automator, which the benchmark module waits on (the Route map's
+                // loaded tag, docs/performance/android-first-map-frame.md); nothing else reads them.
+                Box(modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                    TrailMetricsRoot(
+                        stopTrackingRequested = stopTrackingRequested,
+                        discardSessionRequested = discardSessionRequested,
+                        openTrackingRequested = openTrackingRequested
+                    )
+                }
             }
         }
     }

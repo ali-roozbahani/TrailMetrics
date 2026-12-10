@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,6 +77,7 @@ import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
+import dev.roozbahani.trailmetrics.core.ui.perf.FirstMapFrameTrace
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -219,8 +221,15 @@ fun RouteScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            // The map's tag tells a benchmark that it has loaded; first_map_frame_ms ends at the first load.
+            var isMapLoaded by remember { mutableStateOf(false) }
             TrailGoogleMap(
                 cameraPositionState = cameraPositionState,
+                modifier = Modifier.testTag(if (isMapLoaded) FirstMapFrameTrace.MAP_LOADED_TAG else MAP_TAG),
+                onMapLoaded = {
+                    FirstMapFrameTrace.end()
+                    isMapLoaded = true
+                },
                 onMapLongClicked = { latLng ->
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                     onAction(
@@ -540,4 +549,5 @@ private fun RouteScreenPreview() {
 
 private const val DEFAULT_ZOOM = 15f
 private const val FIT_PADDING_PX = 120
+private const val MAP_TAG = "route_map"
 private typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
