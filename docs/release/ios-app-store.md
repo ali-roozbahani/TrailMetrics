@@ -25,7 +25,7 @@ at the step. The build side is in `ios-release-build.md` in this folder; the And
 | `ITSAppUsesNonExemptEncryption` = NO: HTTPS through the system only | `Info.plist` (#551) |
 | Live Activity while a session records, with Stop; ended when the session ends | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
 | No account, no sign-in, no ads, no in-app purchases, no tracking (no IDFA, no App Tracking Transparency prompt) | (none in the code) |
-| No privacy policy link inside the app yet | queue entry `ios-privacy-policy-link-in-app-ios`, waiting for the policy's URL |
+| No privacy policy link inside the app yet | queue entry `ios-privacy-policy-link-in-app-ios`, with the policy's URL (section 2) |
 | Version `MARKETING_VERSION` (three integers), build `CURRENT_PROJECT_VERSION` (+1 per upload) | `ios-release-build.md` |
 
 ## What a backup holds
@@ -54,6 +54,11 @@ the other.
 
 ## 2. The privacy policy
 
+The policy is `docs/privacy-policy.html` (the owner's text of 2026-12-10, a first version to be revised before the
+first public store release: board record `privacy-policy-revision-before-public-release`). GitHub Pages publishes it
+from `main`, folder `/docs`, once the owner turns Pages on (a repository setting, the owner's step), at
+https://ali-roozbahani.github.io/TrailMetrics/privacy-policy.html, the URL for App Store Connect and for the link inside the app.
+
 App Review Guideline 5.1.1(i): a link to the policy in App Store Connect's metadata **and** inside the app, easily
 reached; the policy says what data the app collects, how and for what; that any third party with access to it gives
 the same protection; how long data is kept, and how a user withdraws consent or asks for deletion. Inputs from the
@@ -69,8 +74,8 @@ code:
 - Sent to Firebase Crashlytics (Release builds): crash reports and diagnostics, with no location or route data.
 - Withdrawing consent: "Not now" on the disclosure, or turning location off in Settings; deleting the app deletes all
   data.
-- Then the owner publishes the policy, enters its URL in App Store Connect, and the in-app link is built
-  (`ios-privacy-policy-link-in-app-ios`; Android's `android-privacy-policy-link-in-app` waits for the same URL).
+- Then the owner turns Pages on, enters the URL above in App Store Connect, and the in-app link is built
+  (`ios-privacy-policy-link-in-app-ios`; Android's `android-privacy-policy-link-in-app` takes the same URL).
 
 ## 3. Export compliance
 
