@@ -143,7 +143,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: release (Play Console, not code)
 - Order: 670
 - Source: spike android/skills 2026-11-15
-- Problem: Needs the owner: the steps are his, in Play Console and Google Cloud Console. What he pastes or answers is prepared in `docs/release/android-play-console.md` (the foreground-service declaration text, the data safety answers with the Crashlytics rows and the no-backup decision, the privacy policy inputs), each requirement with the Google page it rests on. Left, all the owner's: record the foreground-service video and enter the declaration; write and host the privacy policy and enter its URL; content rating, target audience and the other App content declarations; restrict the Maps API key by package name and the SHA-1 of every signing certificate (Play App Signing's included); create the internal testing track and its testers; check the target SDK requirement; the data safety form before any track beyond internal; the fine-location declaration that becomes mandatory on 2027-01-27.
+- Problem: Needs the owner: the steps are his, in Play Console and Google Cloud Console. What he pastes or answers is prepared in `docs/release/android-play-console.md` (the foreground-service declaration text, the data safety answers with the Crashlytics rows and the no-backup decision, the privacy policy inputs), each requirement with the Google page it rests on. Left, all the owner's: record the foreground-service video and enter the declaration; turn on GitHub Pages (`main`, `/docs`) so `docs/privacy-policy.html` is published, and enter its URL; content rating, target audience and the other App content declarations; restrict the Maps API key by package name and the SHA-1 of every signing certificate (Play App Signing's included); create the internal testing track and its testers; check the target SDK requirement; the data safety form before any track beyond internal; the fine-location declaration that becomes mandatory on 2027-01-27.
 - Done when: each owner step of `docs/release/android-play-console.md`, section 5, is done and the first internal-testing release is accepted.
 - Refs: `docs/release/android-play-console.md`; `docs/release/android-release-build.md`; `android-first-minified-release-build`.
 
@@ -155,6 +155,15 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. It blocks the release: no store release goes out before this record is done (owner, queue 6). Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
 - Done when: the owner has given the URL; the link is in the app (string resources, an `Intent.ACTION_VIEW`) with a Compose test that the entry exists and starts the view intent with the URL; `docs/release/android-play-console.md` no longer says it is missing; on iOS the same in a task of its own if the owner wants it there too.
 - Refs: `docs/release/android-play-console.md`; `android-play-release-checklist`.
+
+### privacy-policy-revision-before-public-release
+- Type: task
+- Area: release (docs/privacy-policy.html)
+- Order: 677
+- Source: owner decision 2026-12-10
+- Problem: `docs/privacy-policy.html` is the owner's first version of the privacy policy, accepted without a detailed read (owner decision of 2026-12-10) and published with GitHub Pages for the store listings and the in-app links. It must be revised before the first public store release: the monetization plan, an app-specific contact address instead of the owner's personal one, and whether an Impressum is needed. Reason for a record: an owner decision; the text and the answers are the owner's.
+- Done when: the revised policy, covering those three points, is in `docs/privacy-policy.html` on `main` before the first public store release (any track beyond internal testing on Play, any App Store release).
+- Refs: `docs/privacy-policy.html`; `docs/release/android-play-console.md` (section 4); `docs/release/ios-app-store.md` (section 2); `android-privacy-policy-link-in-app`.
 
 ### android-tracking-service-restart-and-battery-killing
 - Type: task
