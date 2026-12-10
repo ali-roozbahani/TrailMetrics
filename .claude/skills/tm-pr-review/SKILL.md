@@ -1,6 +1,6 @@
 ---
 name: tm-pr-review
-description: The TrailMetrics pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the eighteen checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. Not for writing code or running the gate (see tm-pr-workflow).
+description: The TrailMetrics pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the nineteen checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. Not for writing code or running the gate (see tm-pr-workflow).
 ---
 
 # TrailMetrics pre-push review
@@ -298,6 +298,11 @@ from memory.
     the line is missing, names a link that is not there, or gives no reason, or a doc a task acts on (a checklist, a
     method, a measurement) has "no link". Why: the owner must not have to notice a doc that no skill points to (owner
     decision of 2026-12-09).
+19. **Comments**, only in comment lines the diff adds or changes, Kotlin and Swift (`tm-android`, "Comments (Kotlin)",
+    `kotlin-conventions.md`; `tm-ios`, "Comments (Swift)"). `[important]` for a comment that repeats what the code under
+    it does, or a doc comment that repeats its declaration's name: quote the comment and the code it repeats. Not a
+    finding: a comment that gives a reason, a constraint, a workaround or a trap; a doc comment that states a contract
+    the signature cannot say; a comment the diff does not add or change. Why: owner decision of 2026-12-10.
 
 ## Verdict rules
 
