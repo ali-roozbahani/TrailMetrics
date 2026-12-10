@@ -6,7 +6,8 @@
 import XCTest
 
 // Measures the app's cold start for docs/performance/ (metric `cold_start_first_frame_ms`): XCTest's launch
-// metric, from the launch to the app's first frame, and the app's own startup intervals (`StartupSignposts`).
+// metric, from the launch to the app's first frame, and the app's own startup intervals (`StartupSignposts`); and,
+// in a test of its own, the first map frame (`first_map_frame_ms`, docs/performance/ios-first-map-frame.md).
 // Like `LaunchUITests` it launches the real app with no scenario, with the no-scenario flag (which only the
 // Debug-UITest build reads: there it removes a scenario choice a test left behind). It asserts no timing and has
 // no Xcode baseline, so a slow run never fails it: the numbers are read from the result bundle and recorded by hand

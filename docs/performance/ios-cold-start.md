@@ -133,7 +133,7 @@ Then run the series from `iosApp/` (through `scripts/heavy-run.sh`, with no othe
 TEST_RUNNER_TM_LAUNCH_ITERATIONS=20 xcodebuild test -project TrailMetrics.xcodeproj \
   -scheme TrailMetricsUITests -configuration Release \
   -destination "platform=iOS Simulator,id=<TrailMetrics_UITest id>" -skipMacroValidation \
-  -only-testing:TrailMetricsUITests/LaunchPerformanceTests \
+  -only-testing:TrailMetricsUITests/LaunchPerformanceTests/test_coldLaunch_measuresFirstFrameAndStartupIntervals \
   CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
   -enableCodeCoverage NO 2>&1 | ../scripts/filter-xcode-log.sh
 ```
