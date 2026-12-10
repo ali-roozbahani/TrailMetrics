@@ -25,7 +25,7 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   `NoConnectionThenRoute`, `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
   session store `PausedSessionInRoomStore`, `RoomStoredSession`, `ClearedRoomSessionStore` (which clears the
   route-draft table too), and on the production (Room) route-draft store `PlannedRouteInRoomStore` and
-  `RoomStoredRoutePlan`), and each
+  `RoomStoredRoutePlan`, and `NoProfile`, the one with no saved user profile), and each
   one's `scenarioForLaterLaunches`, which a later launch without arguments runs.
 - **`UiTestControls.kt`**: the counters a UI test reads (directions
   requests and completions, saves, deletes), whether the unsaved-session
