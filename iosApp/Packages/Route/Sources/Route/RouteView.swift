@@ -14,6 +14,7 @@ public struct RouteView: View {
     @State private var errorMessage: String?
     @State private var showNoConnection = false
     @State private var mapView: GMSMapView?
+    @State private var isMapLoaded = false
     /// The zoom buttons' icon box grows with the user's text size.
     @ScaledMetric private var zoomIconSize: CGFloat = 20
 
@@ -39,10 +40,13 @@ public struct RouteView: View {
                 generatedRoute: viewModel.generatedRoute,
                 onMapTapped: viewModel.onMapTapped,
                 onWaypointTapped: viewModel.onWaypointRemoved,
-                mapView: $mapView
+                mapView: $mapView,
+                isMapLoaded: $isMapLoaded
             )
             .ignoresSafeArea()
-            .accessibilityIdentifier("route.map")
+            // A performance test waits for the loaded identifier (docs/performance/ios-first-map-frame.md); the UI
+            // tests find the map by the prefix.
+            .accessibilityIdentifier(isMapLoaded ? "route.map.loaded" : "route.map")
 
             if viewModel.startPoint == nil, !viewModel.isRoutePlanningOff, !viewModel.isDisclosurePresented {
                 ProgressView()

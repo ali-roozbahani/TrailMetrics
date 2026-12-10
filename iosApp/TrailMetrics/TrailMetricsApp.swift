@@ -27,6 +27,8 @@ struct TrailMetricsApp: App {
     private let sessionEndedNotifier: SessionEndedNotifier
 
     init() {
+        // first_map_frame_ms begins here (docs/performance/ios-first-map-frame.md).
+        FirstMapFrameSignpost.begin()
         let signposter = StartupSignposts.signposter
         // First, so an uncaught Kotlin exception during the Koin start is reported too (off without the config file).
         signposter.withIntervalSignpost("CrashReportingStart") {

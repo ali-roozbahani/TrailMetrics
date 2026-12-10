@@ -20,6 +20,8 @@ struct RouteMapView: UIViewRepresentable {
     let onMapTapped: (Coordinates) -> Void
     let onWaypointTapped: (RoutePoint) -> Void
     @Binding var mapView: GMSMapView?
+    /// Set once the map has rendered its tiles for the first time.
+    @Binding var isMapLoaded: Bool
 
     func makeUIView(context: Context) -> GMSMapView {
         let options = GMSMapViewOptions()
@@ -131,6 +133,14 @@ struct RouteMapView: UIViewRepresentable {
 
         init(parent: RouteMapView) {
             self.parent = parent
+        }
+
+        /// The first tile rendering ends `first_map_frame_ms` and marks the map loaded (the SDK calls it on the main
+        /// thread).
+        func mapViewDidFinishTileRendering(_ mapView: GMSMapView) {
+            guard !parent.isMapLoaded else { return }
+            FirstMapFrameSignpost.end()
+            parent.isMapLoaded = true
         }
 
         func mapView(_ mapView: GMSMapView, didTap marker: GMSMarker) -> Bool {
