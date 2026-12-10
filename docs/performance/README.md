@@ -41,7 +41,7 @@ build and the number of runs.
 | `history_scroll_jank_pct` | not measured: owner decision of 2026-12-09, too noisy on the emulator; the owner measures it on a real device after the release ([plan](../epics/performance-baseline-remaining-metrics.md)) | not measured: owner decision of 2026-12-09, too noisy on the simulator; the owner measures it on a real device after the release ([plan](../epics/performance-baseline-remaining-metrics.md)) |
 | `tracking_2h_memory_mb` | not measured yet | not measured yet |
 | `tracking_2h_cpu_pct` | not measured yet | not measured yet |
-| `alloc_per_location_update_bytes` | not measured yet | not measured yet |
+| `alloc_per_location_update_bytes` | 809 bytes per update for the shared Kotlin path on the JVM (2026-12-10), Mac M4 host, OpenJDK 21, `domain` host test, median of five series of 1,000 updates ([alloc-per-location-update.md](alloc-per-location-update.md)); the ART count is measured after the release ([plan](../epics/performance-baseline-remaining-metrics.md)) | 809 bytes per update for the shared Kotlin path on the JVM (2026-12-10), Mac M4 host, OpenJDK 21, `domain` host test, median of five series of 1,000 updates ([alloc-per-location-update.md](alloc-per-location-update.md)); the Kotlin/Native count is measured after the release ([plan](../epics/performance-baseline-remaining-metrics.md)) |
 
 A cell gets the median, the setup and a link to its measurement file when the first measurement lands. The
 metrics still "not measured" are the board epic `performance-baseline-remaining-metrics`.
