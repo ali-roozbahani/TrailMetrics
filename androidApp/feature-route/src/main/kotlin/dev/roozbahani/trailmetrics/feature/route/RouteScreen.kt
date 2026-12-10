@@ -221,10 +221,9 @@ fun RouteScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // first_map_frame_ms ends at the map's first load, and a node with the loaded tag tells a benchmark that
-            // it has loaded: a node of its own, because UI Automator does not see a tag on the map (an Android view).
+            // first_map_frame_ms ends at the map's first load, and a node with the loaded tag, after the map, tells a
+            // benchmark that it has loaded: UI Automator sees no tag on the map (an Android view) or behind it.
             var isMapLoaded by remember { mutableStateOf(false) }
-            if (isMapLoaded) Box(modifier = Modifier.size(1.dp).testTag(FirstMapFrameTrace.MAP_LOADED_TAG))
             TrailGoogleMap(
                 cameraPositionState = cameraPositionState,
                 onMapLoaded = {
@@ -287,6 +286,7 @@ fun RouteScreen(
                     googleMapRef = map
                 }
             }
+            if (isMapLoaded) Box(modifier = Modifier.size(1.dp).testTag(FirstMapFrameTrace.MAP_LOADED_TAG))
 
             if (state.startPoint == null) {
                 CircularProgressIndicator(

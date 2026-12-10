@@ -17,7 +17,9 @@ import org.junit.runner.RunWith
  * starts it, and [TraceSectionMetric] reports the app's `first_map_frame` trace section (`FirstMapFrameTrace` in
  * core-ui), from `Application.onCreate` to the Route map's first `onMapLoaded`. Each iteration waits until the map
  * carries its loaded tag and fails when it never does: a build whose map never loads (no Maps key, no network) gives
- * no number rather than a wrong one. [CompilationMode.None], as [ColdStartBenchmark].
+ * no number rather than a wrong one. Location (and notifications) are granted before each iteration, as for a user who
+ * granted them: otherwise the location disclosure opens over Route at every start, and UI Automator searches that
+ * dialog's window only. [CompilationMode.None], as [ColdStartBenchmark].
  */
 @OptIn(ExperimentalMetricApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -33,7 +35,10 @@ class FirstMapFrameBenchmark {
         iterations = ITERATIONS,
         startupMode = StartupMode.COLD,
         compilationMode = CompilationMode.None(),
-        setupBlock = { pressHome() },
+        setupBlock = {
+            PERMISSIONS.forEach { device.executeShellCommand("pm grant $TARGET_PACKAGE $it") }
+            pressHome()
+        },
     ) {
         startActivityAndWait()
         check(device.wait(Until.hasObject(By.res(MAP_LOADED_TAG)), MAP_WAIT_MS)) {
@@ -50,5 +55,10 @@ class FirstMapFrameBenchmark {
         const val SECTION_NAME = "first_map_frame"
         const val MAP_LOADED_TAG = "route_map_loaded"
         const val MAP_WAIT_MS = 30_000L
+        val PERMISSIONS = listOf(
+            "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.ACCESS_COARSE_LOCATION",
+            "android.permission.POST_NOTIFICATIONS",
+        )
     }
 }
