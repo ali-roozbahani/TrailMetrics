@@ -75,7 +75,7 @@ code:
 - Withdrawing consent: "Not now" on the disclosure, or turning location off in Settings; deleting the app deletes all
   data.
 - The owner enters the URL above in App Store Connect. The in-app link is "Privacy Policy" in the Route screen's profile
-  sheet (Android's `android-privacy-policy-link-in-app` takes the same URL).
+  sheet (Android has the same link, with the same URL).
 
 ## 3. Export compliance
 

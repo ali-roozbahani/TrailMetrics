@@ -40,6 +40,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -387,6 +388,8 @@ fun UserProfileBottomSheet(
     }
     val weightKg: Double? = weightInput.toDoubleOrNull()
     val isValid: Boolean = weightKg != null && weightKg > 0
+    val context = LocalContext.current
+    var isBrowserMissing by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -414,6 +417,21 @@ fun UserProfileBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.btn_save))
+            }
+            Spacer(Modifier.height(8.dp))
+            // Google Play's User Data policy wants the policy linked inside the app (owner decision of 2026-12-10).
+            TextButton(
+                onClick = { isBrowserMissing = !PrivacyPolicy.open(context) },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text(stringResource(R.string.btn_privacy_policy))
+            }
+            if (isBrowserMissing) {
+                Text(
+                    text = stringResource(R.string.msg_privacy_policy_no_browser, PrivacyPolicy.URL),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
             }
         }
     }
