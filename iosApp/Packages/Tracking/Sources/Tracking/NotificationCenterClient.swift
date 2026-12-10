@@ -28,7 +28,6 @@ public enum NotificationAuthorizationStatus: Equatable, Sendable {
 
 @MainActor
 public protocol NotificationCenterClient {
-    /// What the user decided so far.
     func authorizationStatus() async -> NotificationAuthorizationStatus
     /// Asks for alert and sound; true when the user allows. A failed request is false, never thrown.
     func requestAuthorization() async -> Bool
