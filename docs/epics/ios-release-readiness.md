@@ -30,7 +30,7 @@
 | Prominent disclosure before the system location request (#537) | none before; the system alert came first | a disclosure plus explicit permission, owner decision 2 below: #552 |
 | No backup, no device transfer (#535) | the database (Documents) and the map snapshots (Application Support) were backed up | excluded from backup, owner decision 1: #553 |
 | Release logging (#542) | debug lines stay in release (owner decision of 2026-12-08); lines that carried a path or message name the error by class or code (#545) | done |
-| Privacy policy link in the app (`android-privacy-policy-link-in-app`) | none | an in-app link, owner decision 4; waits for the owner's URL |
+| Privacy policy link in the app (`PrivacyPolicy`, `androidApp/feature-route`) | none | an in-app link, owner decision 4: #586 |
 | Background location justification | the purpose string named the map and route planning only | reworded to name recording with the screen off: #551 |
 | The tracking notification | the Live Activity | in place; the review note goes in the checklist |
 | `MinifiedAppSmokeTest` | none | a Release-configuration smoke test, owner decision 6: #558 |
