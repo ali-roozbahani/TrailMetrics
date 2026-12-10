@@ -43,7 +43,9 @@ internal fun uiTestOverrideModule(
     single<RouteDraftStore> { routeDraftStoreOf(scenario, controls, productionRouteDraftStore) }
     single<DirectionsRepository> { UiTestDirectionsRepository(scenario, controls) }
     single<ActivityHistoryRepository> { UiTestActivityHistoryRepository(scenario, controls) }
-    single<UserProfileRepository> { UiTestUserProfileRepository() }
+    single<UserProfileRepository> {
+        UiTestUserProfileRepository(initialProfile = if (scenario.seedsProfile) UiTestFixtures.profile else null)
+    }
 }
 
 private fun routeDraftStoreOf(

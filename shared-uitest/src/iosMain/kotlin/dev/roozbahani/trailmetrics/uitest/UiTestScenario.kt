@@ -6,7 +6,7 @@ import dev.roozbahani.trailmetrics.domain.model.RouteError
  * The scripted situations the iOS UI tests launch the app in. Swift matches the launch
  * argument's value against an entry's `name`.
  *
- * Every scenario has a saved user profile ([UiTestFixtures.profile]), returns
+ * Every scenario but [NoProfile] has a saved user profile ([UiTestFixtures.profile]), returns
  * [UiTestFixtures.start] as the current location and the fixed closed [UiTestFixtures.route]
  * for any directions request (except the first one of [NoConnectionThenRoute]). A held call waits
  * until [UiTestControls.releaseHeldCalls].
@@ -17,7 +17,8 @@ enum class UiTestScenario(
     internal val failsDelete: Boolean,
     internal val walksRoute: Boolean,
     internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty,
-    internal val productionRouteDraftStore: UiTestProductionRouteDraftStore? = null
+    internal val productionRouteDraftStore: UiTestProductionRouteDraftStore? = null,
+    internal val seedsProfile: Boolean = true
 ) {
     /** One seeded activity; every `deleteActivity` throws. Nothing is held. */
     FailedDelete(seedsHistory = true, heldCall = null, failsDelete = true, walksRoute = false),
@@ -182,7 +183,13 @@ enum class UiTestScenario(
         failsDelete = false,
         walksRoute = false,
         productionRouteDraftStore = UiTestProductionRouteDraftStore.AsStored
-    );
+    ),
+
+    /**
+     * Empty history, nothing held, and no saved user profile: Start Tracking opens the profile sheet, where the
+     * privacy policy's link is (`PrivacyPolicyLinkUITests`).
+     */
+    NoProfile(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false, seedsProfile = false);
 
     /**
      * How many production stores this scenario clears or seeds at launch (see
@@ -215,7 +222,7 @@ enum class UiTestScenario(
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
             RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
-            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan -> this
+            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile -> this
         }
 
     /**

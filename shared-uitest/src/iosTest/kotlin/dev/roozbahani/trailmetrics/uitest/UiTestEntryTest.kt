@@ -42,7 +42,8 @@ class UiTestEntryTest {
 
             assertIs<UiTestActivityHistoryRepository>(helper.getActivityHistoryRepository(), "$scenario: history")
             assertIs<UiTestUserProfileRepository>(helper.userProfileRepository(), "$scenario: profile")
-            assertEquals(UiTestFixtures.profile, helper.userProfileRepository().getUserProfile(), "$scenario")
+            val expectedProfile = if (scenario == UiTestScenario.NoProfile) null else UiTestFixtures.profile
+            assertEquals(expectedProfile, helper.userProfileRepository().getUserProfile(), "$scenario")
             assertEquals(UiTestFixtures.start, helper.getCurrentLocationUseCase().invoke(), "$scenario: location")
             val offlineCalls = useUpOfflineDirectionsCall(scenario)
             assertEquals(

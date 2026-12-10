@@ -195,9 +195,9 @@ internal class UiTestActivityHistoryRepository(
     }
 }
 
-/** Holds a saved profile from the start, so Start Tracking never asks for one. */
-internal class UiTestUserProfileRepository : UserProfileRepository {
-    private val profile = MutableStateFlow<UserProfile?>(UiTestFixtures.profile)
+/** Holds [initialProfile] from the start: a saved profile, so Start Tracking never asks for one, or none. */
+internal class UiTestUserProfileRepository(initialProfile: UserProfile?) : UserProfileRepository {
+    private val profile = MutableStateFlow(initialProfile)
 
     @Throws(Exception::class, CancellationException::class)
     override suspend fun getUserProfile(): UserProfile? = profile.value
