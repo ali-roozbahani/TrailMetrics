@@ -52,26 +52,28 @@ precondition, a side effect, a lifetime) counts as needed.
 
 Says why (the kinds the rule keeps):
 
-- A reason for a choice: `androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryScreen.kt:110`,
+- A reason for a choice: `androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryScreen.kt`,
   "One formatter per screen, not one per row and recomposition (tm-robustness P2)."
-- A constraint: `data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/RestoredNotification.kt:44`,
+- A constraint: `data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/RestoredNotification.kt`,
   "The tracking notification's Stop PendingIntent uses request code 0."
-- A workaround: `androidApp/core-testing/src/main/kotlin/dev/roozbahani/trailmetrics/core/testing/FakeGoogleMap.kt:97`,
+- A workaround: `androidApp/core-testing/src/main/kotlin/dev/roozbahani/trailmetrics/core/testing/FakeGoogleMap.kt`,
   "The setters reject null, so clear the private static field `zza` each factory keeps its delegate in."
-- A trap: `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift:28`, "Not a stored `let events` created once in
+- A trap: `iosApp/Packages/Route/Sources/Route/RouteViewModel.swift`, "Not a stored `let events` created once in
   init(): AsyncStream supports only one ..."
-- A contract in a doc comment: `iosApp/Packages/Tracking/Sources/Tracking/NotificationCenterClient.swift:33`, "Asks for
+- A contract in a doc comment: `iosApp/Packages/Tracking/Sources/Tracking/NotificationCenterClient.swift`, "Asks for
   alert and sound; true when the user allows. A failed request is false, never thrown."
 
 Repeats what (the kinds the rule stops):
 
-- A section label: `androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryScreen.kt:212`,
+- A section label: `androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryScreen.kt`,
   "Route image snapshot".
-- The next line in words: `androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/TrackingViewModel.kt:285`,
-  "Let the user retry."; the same file, line 266, "Nothing is saved or discarded; the user can tap Finish again."
-- A field described by what it holds: `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/tracking/UnsavedSessionWarning.kt:20`.
-- A doc comment that repeats its name: `shared-uitest/src/iosMain/kotlin/dev/roozbahani/trailmetrics/uitest/testsupport/SwiftTestSupport.kt:56`,
-  "Cancels every coroutine launched in this scope." on `fun cancel()`; `data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/database/WriteTransaction.kt:13`.
+- The next line in words: `androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/TrackingViewModel.kt`,
+  "Let the user retry."; the same file, "Nothing is saved or discarded; the user can tap Finish again."
+- A field described by what it holds: `domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/tracking/UnsavedSessionWarning.kt`, "Whether this session
+  may no longer raise the warning ...".
+- A doc comment that repeats its name: `shared-uitest/src/iosMain/kotlin/dev/roozbahani/trailmetrics/uitest/testsupport/SwiftTestSupport.kt`,
+  "Cancels every coroutine launched in this scope." on `fun cancel()`; `data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/database/WriteTransaction.kt`, "[WriteTransaction] on a
+  Room database's writer connection." on `RoomWriteTransaction`.
 
 ## What the survey says about a cleanup
 
