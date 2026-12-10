@@ -295,7 +295,7 @@ fun RouteScreen(
                 )
             }
 
-            FilledIconButton( // Reset Button
+            FilledIconButton(
                 onClick = { onAction(RouteAction.ResetClicked) },
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -348,7 +348,7 @@ fun RouteScreen(
                 }
 
                 if (state.generatedRoute == null) {
-                    Button( // Generate Button
+                    Button(
                         onClick = { onAction(RouteAction.GenerateRouteClicked) },
                         enabled = state.canGenerateRoute
                     ) {

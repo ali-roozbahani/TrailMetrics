@@ -371,7 +371,7 @@ fun TrackingScreen(
                 }
             }
 
-            FilledIconButton( // Back Button
+            FilledIconButton(
                 onClick = onBackRequested,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -447,7 +447,7 @@ fun TrackingScreen(
                                             Text(stringResource(R.string.btn_tracking_discard))
                                         }
                                     }
-                                    Button( // Finish
+                                    Button(
                                         onClick = {
                                             val map = googleMapRef
                                             val retainedPath = state.retainedSnapshotPath
@@ -486,7 +486,7 @@ fun TrackingScreen(
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (state.canStart) {
-                                Button( // Start
+                                Button(
                                     onClick = { platformActions.requestLocationAndStart() }
                                 ) {
                                     Icon(
@@ -498,7 +498,7 @@ fun TrackingScreen(
                                 }
                             }
                             if (state.canPause) {
-                                Button( // Pause
+                                Button(
                                     onClick = { onAction(TrackingAction.Pause) },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.tertiary,
@@ -514,7 +514,7 @@ fun TrackingScreen(
                                 }
                             }
                             if (state.canResume) {
-                                Button( // Resume
+                                Button(
                                     onClick = { onAction(TrackingAction.Resume) }
                                 ) {
                                     Icon(

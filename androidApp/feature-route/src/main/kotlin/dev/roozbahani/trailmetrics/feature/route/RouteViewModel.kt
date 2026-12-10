@@ -252,7 +252,7 @@ data class RouteState(
     val waypoints: List<RoutePoint> = emptyList(),
     val generatedRoute: Route? = null,
     val userProfile: UserProfile? = null,
-    val selectedActivityType: ActivityType = ActivityType.Running, // by default
+    val selectedActivityType: ActivityType = ActivityType.Running,
     val isLoading: Boolean = false
 ) {
     val canGenerateRoute: Boolean
