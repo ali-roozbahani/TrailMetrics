@@ -147,15 +147,6 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Done when: each owner step of `docs/release/android-play-console.md`, section 5, is done and the first internal-testing release is accepted.
 - Refs: `docs/release/android-play-console.md`; `docs/release/android-release-build.md`; `android-first-minified-release-build`.
 
-### android-privacy-policy-link-in-app
-- Type: task
-- Area: androidApp/feature-route (release)
-- Order: 675
-- Source: owner decision 2026-12-08 (queue 3)
-- Problem: Google Play's User Data policy wants the privacy policy linked inside the app as well as in Play Console (https://support.google.com/googleplay/android-developer/answer/10144311); the app has no such link. It blocks the release: no store release goes out before this record is done (owner, queue 6). Reason for a record: an owner decision of 2026-12-08 keeps it on the board until the owner gives the policy's public URL (and where the link goes; recommended: a "Privacy policy" entry in the profile sheet of the Route screen, opening the URL in the browser).
-- Done when: the owner has given the URL; the link is in the app (string resources, an `Intent.ACTION_VIEW`) with a Compose test that the entry exists and starts the view intent with the URL; `docs/release/android-play-console.md` no longer says it is missing; on iOS the same in a task of its own if the owner wants it there too.
-- Refs: `docs/release/android-play-console.md`; `android-play-release-checklist`.
-
 ### privacy-policy-revision-before-public-release
 - Type: task
 - Area: release (docs/privacy-policy.html)
@@ -163,7 +154,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Source: owner decision 2026-12-10
 - Problem: `docs/privacy-policy.html` is the owner's first version of the privacy policy, accepted without a detailed read (owner decision of 2026-12-10) and published with GitHub Pages for the store listings and the in-app links. It must be revised before the first public store release: the monetization plan, an app-specific contact address instead of the owner's personal one, and whether an Impressum is needed. Reason for a record: an owner decision; the text and the answers are the owner's.
 - Done when: the revised policy, covering those three points, is in `docs/privacy-policy.html` on `main` before the first public store release (any track beyond internal testing on Play, any App Store release).
-- Refs: `docs/privacy-policy.html`; `docs/release/android-play-console.md` (section 4); `docs/release/ios-app-store.md` (section 2); `android-privacy-policy-link-in-app`.
+- Refs: `docs/privacy-policy.html`; `docs/release/android-play-console.md` (section 4); `docs/release/ios-app-store.md` (section 2); the in-app links (`PrivacyPolicy` in `androidApp/feature-route` and in the iOS Route package).
 
 ### android-tracking-service-restart-and-battery-killing
 - Type: task

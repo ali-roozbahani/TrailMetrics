@@ -7,6 +7,8 @@
     <string name="label_weight_kg">Weight (kg)</string>
     <string name="btn_save">Save</string>
     <string name="btn_retry">Retry</string>
+    <string name="btn_privacy_policy">Privacy Policy</string>
+    <string name="msg_privacy_policy_no_browser">No app can open the link. The privacy policy is at %1$s</string>
     <string name="cd_user_profile">User Profile</string>
     <string name="cd_waypoint_marker">Waypoint, tap to remove</string>
 </resources>
