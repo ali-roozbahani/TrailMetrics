@@ -149,9 +149,9 @@ the integration branch of the epic; Android UI and iOS UI then proceed independe
 
 ## Kotlin conventions (domain / data / core / shared)
 
-Naming, no deprecated APIs (these modules compile with `allWarningsAsErrors = true` too) and no
-dead code: the Kotlin rules in `tm-android` (`kotlin-conventions.md`: "Naming (Kotlin)", "No deprecated APIs (Kotlin)",
-"No dead code") apply here unchanged.
+Naming, no deprecated APIs (these modules compile with `allWarningsAsErrors = true` too), no
+dead code and comments: the Kotlin rules in `tm-android` (`kotlin-conventions.md`: "Naming (Kotlin)", "No deprecated APIs
+(Kotlin)", "No dead code", "Comments (Kotlin)") apply here unchanged.
 
 ## Detekt
 

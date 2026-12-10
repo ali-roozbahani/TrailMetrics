@@ -49,8 +49,25 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   refactor. Detekt's `UnusedPrivateMember`/`UnusedPrivateProperty`/`UnusedPrivateClass`/
   `UnusedParameter` catch the private ones. Unused `internal`/`public` code and unused
   imports (`UnusedImports` is off) are not caught, so check them yourself.
-- Explanatory comments on *why* are welcome (see `MainActivity`'s `stopTrackingRequested`
-  and `trackingUiModule`'s `TrackingMetricsUseCase` note). Commented-out code is not.
+- Commented-out code is not a comment. When to write a comment, and what it says: "Comments (Kotlin)".
+
+## Comments (Kotlin)
+
+Owner decision of 2026-12-10; it applies to comments written from then on.
+
+- A comment answers why, not what. Write one only when the code cannot say it itself: the reason for a choice, a
+  constraint (of an API, the platform or a policy), a workaround, a trap. Do not write a comment that repeats what the
+  code does (`// Let the user retry.` above the line that does it, a section label such as `// Route image
+  snapshot`); a clearer name or a smaller function says it instead.
+- A KDoc states the contract the signature cannot say: what a result means at its edges (`null`, empty, `false`), a
+  precondition, a side effect, the thread or lifetime it assumes. Do not write a KDoc that repeats the declaration's
+  name (`/** Cancels every coroutine launched in this scope. */` on `fun cancel()`).
+- Comments in code a change does not otherwise touch are not rewritten for this rule; whether to clean up the existing
+  ones is the owner's decision (`docs/quality/comment-style-survey.md`, the survey of 2026-12-10).
+- Why: a comment that repeats the code goes stale when the code changes and hides the comments that carry a reason.
+  Example: `MainActivity`'s `stopTrackingRequested` (who reads the flag, and why it pops back to Route) and
+  `trackingUiModule`'s `TrackingMetricsUseCase` note (why it is not registered there). Enforced: reviewer only
+  (`tm-pr-review`, item 19). Severity: important.
 
 
 ## Detekt (CI-enforced, `maxIssues: 0`)
