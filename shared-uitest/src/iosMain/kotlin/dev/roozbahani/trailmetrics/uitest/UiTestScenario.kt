@@ -17,8 +17,7 @@ enum class UiTestScenario(
     internal val failsDelete: Boolean,
     internal val walksRoute: Boolean,
     internal val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty,
-    internal val productionRouteDraftStore: UiTestProductionRouteDraftStore? = null,
-    internal val seedsProfile: Boolean = true
+    internal val productionRouteDraftStore: UiTestProductionRouteDraftStore? = null
 ) {
     /** One seeded activity; every `deleteActivity` throws. Nothing is held. */
     FailedDelete(seedsHistory = true, heldCall = null, failsDelete = true, walksRoute = false),
@@ -189,7 +188,7 @@ enum class UiTestScenario(
      * Empty history, nothing held, and no saved user profile: Start Tracking opens the profile sheet, where the
      * privacy policy's link is (`PrivacyPolicyLinkUITests`).
      */
-    NoProfile(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false, seedsProfile = false);
+    NoProfile(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false);
 
     /**
      * How many production stores this scenario clears or seeds at launch (see
@@ -239,6 +238,9 @@ enum class UiTestScenario(
 
     /** Whether the location fake's walk waits for the release of the held call; only [RouteEndReached]. */
     internal val holdsWalkUntilRelease: Boolean get() = this == RouteEndReached
+
+    /** Whether the profile fake holds [UiTestFixtures.profile] from the start; every scenario but [NoProfile]. */
+    internal val seedsProfile: Boolean get() = this != NoProfile
 }
 
 /** What a scenario's session store holds at launch, and when its saves throw. */
