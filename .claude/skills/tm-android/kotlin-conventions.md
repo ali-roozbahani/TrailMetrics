@@ -49,8 +49,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   refactor. Detekt's `UnusedPrivateMember`/`UnusedPrivateProperty`/`UnusedPrivateClass`/
   `UnusedParameter` catch the private ones. Unused `internal`/`public` code and unused
   imports (`UnusedImports` is off) are not caught, so check them yourself.
-- Explanatory comments on *why* are welcome (see `MainActivity`'s `stopTrackingRequested`
-  and `trackingUiModule`'s `TrackingMetricsUseCase` note). Commented-out code is not.
+- Commented-out code is not a comment. When to write a comment, and what it says: "Comments (Kotlin)".
 
 ## Comments (Kotlin)
 
@@ -66,7 +65,9 @@ Owner decision of 2026-12-10; it applies to comments written from then on.
 - Comments in code a change does not otherwise touch are not rewritten for this rule; whether to clean up the existing
   ones is the owner's decision (`docs/quality/comment-style-survey.md`, the survey of 2026-12-10).
 - Why: a comment that repeats the code goes stale when the code changes and hides the comments that carry a reason.
-  Enforced: reviewer only (`tm-pr-review`, item 19). Severity: important.
+  Example: `MainActivity`'s `stopTrackingRequested` (who reads the flag, and why it pops back to Route) and
+  `trackingUiModule`'s `TrackingMetricsUseCase` note (why it is not registered there). Enforced: reviewer only
+  (`tm-pr-review`, item 19). Severity: important.
 
 
 ## Detekt (CI-enforced, `maxIssues: 0`)
