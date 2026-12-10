@@ -46,7 +46,7 @@ testing stack is fixed). Hand-written fakes and `kotlin.test` cover every layer:
 - The one `androidTest` source set is in `androidApp/app` ("Which test goes where"); it adds
   `androidx.test.uiautomator` (catalog entry `androidx-test-uiautomator`) and the existing `kotlin-test`
   to that source set. `androidApp/benchmark`, a `com.android.test` module against the app's minified `benchmark`
-  build type, measures the app's cold start (`docs/performance/`) and holds one correctness test, the black-box
+  build type, measures the app's cold start and first map frame (`docs/performance/`) and holds one correctness test, the black-box
   `MinifiedAppSmokeTest` that the gate's Android UI step runs (`docs/release/android-release-build.md`); it uses
   `androidx-test-uiautomator`, with `androidx-junit`, `androidx-benchmark-macro-junit4` and `kotlin-test`.
 - Ktor `MockEngine` is a `data` commonTest dependency (Android host and iOS simulator).
