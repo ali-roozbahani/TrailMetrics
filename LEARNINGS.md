@@ -156,7 +156,8 @@ Gradle task.
 Chose BuildKonfig (`com.codingfeline.buildkonfig`) since it natively supports the
 exact split needed here: `defaultConfigs` for values shared across platforms
 (`DIRECTIONS_API_KEY`), and `targetConfigs { create("android") { ... } }` for
-values that only make sense on one platform (`ANDROID_CERT_SHA1`). Under the
+values that only make sense on one platform (`ANDROID_CERT_SHA1`, which later moved to the app's build types, because
+each build type is signed by its own certificate). Under the
 hood it generates a real `expect`/`actual` `BuildKonfig` class per source set —
 exactly the pattern we'd have hand-written with `expect`/`actual`, just automated.
 

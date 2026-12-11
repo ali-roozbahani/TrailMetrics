@@ -31,9 +31,9 @@ steps are in `android-play-console.md`, section 5, "App signing and upload".
 From a clean checkout of the commit to release:
 
 1. `scripts/main-ui-run.sh --release` exits 0: the full UI run of this commit is green.
-2. `ANDROID_CERT_SHA1` in `local.properties` is the SHA-1 of the Play App Signing key, not the debug one
-   (`android-play-console.md`, section 5, "Release SHA-1 on both keys"): the build sends one value for every build
-   type, and the restricted directions key refuses any other.
+2. `ANDROID_CERT_SHA1_RELEASE` in `local.properties` is the SHA-1 of the Play App Signing key
+   (`android-play-console.md`, section 5, "Release SHA-1 on both keys"): the release build sends it on the directions
+   request, and the restricted key refuses any other. Without it the release build sends an empty SHA-1.
 3. Build and sign the bundle in Android Studio with the upload key (above). For a check without signing,
    `./gradlew :androidApp:app:bundleRelease` writes the unsigned `androidApp/app/build/outputs/bundle/release/app-release.aab`.
 4. Keep `androidApp/app/build/outputs/mapping/release/mapping.txt` with the release. Play Console takes it to show
