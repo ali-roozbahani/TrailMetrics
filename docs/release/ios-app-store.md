@@ -94,8 +94,8 @@ questionnaire there and answer from these facts.
 
 ## 5. Signing, archive and the first TestFlight upload
 
-1. Restricted keys (section 6: in place since 2026-12-11; the app-restriction checks are open) and the release
-   version (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new `CURRENT_PROJECT_VERSION`).
+1. Restricted keys (section 6: in place since 2026-12-11, app restrictions included) and the release version
+   (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new `CURRENT_PROJECT_VERSION`).
 2. `scripts/main-ui-run.sh --release` exits 0 on the commit to release: the full UI run of `main`, the Release smoke
    test included, is green.
 3. In Xcode: scheme `TrailMetrics`, any iOS device, Product > Archive (Release: the release Kotlin framework). With
@@ -142,16 +142,24 @@ State, as the owner reported it on 2026-12-11:
 - Each key is restricted to the Directions API (Legacy) alone, with a daily quota of 500 requests.
 - A monthly budget alert of 5 EUR is set.
 - Both keys were verified working by the owner, one on each platform.
-- **Open, the one item left:** no application restriction (Android apps on the Android key, iOS apps on the iOS key) is
-  set. Until one is, a key taken from a distributed build works from anywhere, up to its daily quota.
-  - iOS, found on 2026-12-11: with an "iOS apps" restriction on the iOS key, the app got an error for every route,
-    because the iOS client sent no bundle id. The restriction is back to None. Google's best-practices page names the
-    header, `X-Ios-Bundle-Identifier`, and the iOS client now sends it with the app's own bundle id read at runtime
-    (`dev.roozbahani.TrailMetrics`; `PlatformHttpClient.ios.kt`). Next, by the owner on a device: set the restriction
-    again with that bundle id and check that a route is generated. Whether a request with a wrong bundle id is refused
-    is the other half of the check (the best-practices page asks for both).
-  - Android: untested. The client sends `X-Android-Package` and `X-Android-Cert`; set the restriction on the Android
-    key and run the same two checks.
+- Each key has an application restriction, set and verified by the owner on 2026-12-11:
+  - Android key: Android apps, package `dev.roozbahani.trailmetrics` with the debug SHA-1. The debug app gets routes; a
+    request without the headers is refused (`REQUEST_DENIED`). The client sends `X-Android-Package` and
+    `X-Android-Cert` (`PlatformHttpClient.android.kt`).
+  - iOS key: iOS apps, bundle id `dev.roozbahani.TrailMetrics`. The app gets routes since #605, which added the header
+    `X-Ios-Bundle-Identifier` (`PlatformHttpClient.ios.kt`; before it, the restricted key refused every request); a
+    request without the header is refused.
+  - So the Directions API (Legacy) does check both app restrictions, which Google's pages left open (below).
+- An application restriction only checks headers the caller sends. Anyone who extracts a key from a build can send the
+  same package, SHA-1 or bundle id, so the daily quota and the budget alert remain the real defence.
+- **Before the first Android release** (`android-play-console.md`, section 5): the Android key's restriction holds the
+  debug SHA-1 only, so a release build would be refused. Add the SHA-1 of the certificate that signs the installed
+  release (the Play App Signing key's; the upload key's too if upload-signed builds are installed directly) on the
+  Android directions key and on the Maps SDK key, and the release build must send that value as `ANDROID_CERT_SHA1`.
+  The build cannot take a different `ANDROID_CERT_SHA1` per build type: it is a BuildKonfig field of `data`, whose
+  Android library plugin has no build types, so every build of the app sends the one value read from
+  `local.properties`. Until that changes (queued: `android-cert-sha1-per-build-type`), the release bundle is built
+  with the release SHA-1 in `ANDROID_CERT_SHA1`, and a debug build made with that value is refused.
 
 What Google's pages say (read 2026-12-08):
 
@@ -161,17 +169,16 @@ What Google's pages say (read 2026-12-08):
 - API restrictions are supported: restrict each key to the Directions API alone.
 - Application restrictions: the Directions key page lists **IP addresses** only for this API; the security best
   practices page lists websites, IP addresses, Android apps and iOS apps as types, but notes that the app types may not
-  be fully supported for older (legacy) web services and recommends a proxy for them. So an iOS-app restriction on the
-  iOS key is relied on only after the device check above. The Android client already sends `X-Android-Package` and
-  `X-Android-Cert` (`PlatformHttpClient.android.kt`); whether the Directions API (Legacy) enforces an Android-app restriction with them
-  is not stated on the pages read: test it with the new Android key before relying on it.
+  be fully supported for older (legacy) web services and recommends a proxy for them. Whether the Directions API
+  (Legacy) enforces an Android-app or iOS-app restriction is not stated on the pages read; the owner's checks of
+  2026-12-11 (above) show that it does.
 - The API is paid (billing is required; "While there is no maximum number of requests per day", a quota reached stops
   the service). A budget alert "notifies you about costs, but it doesn't cap usage"; lowering the daily quota is the
   cap.
 
 The recommendation was each key restricted to the Directions API, a daily quota per key sized to expected use and a
-budget alert; that is the state above. What the app shows when a request is refused for the quota was not tried. A
-proxy server, which Google recommends for unrestricted mobile keys, is not in this plan.
+budget alert; that is the state above, with the app restrictions on top. What the app shows when a request is refused
+for the quota was not tried. A proxy server, which Google recommends for unrestricted mobile keys, is not in this plan.
 
 ## 7. Review notes (App Store Connect > App Review Information)
 

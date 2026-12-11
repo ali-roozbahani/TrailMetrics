@@ -137,6 +137,14 @@ Inputs from the code:
   has its own, `DIRECTIONS_API_KEY_ANDROID`, restricted to the Directions API (`ios-app-store.md`, section 6). New apps
   may be enrolled in a signing scheme with more than one fingerprint: register every fingerprint the App signing page
   lists (https://support.google.com/googleplay/android-developer/answer/9842756).
+- [ ] **Release SHA-1 on both keys, before the first release**: the Android directions key (`DIRECTIONS_API_KEY_ANDROID`)
+  is restricted to Android apps with the debug SHA-1 only (owner, 2026-12-11), so a release build is refused by it; the
+  Maps SDK key needs the same release SHA-1 (the item above). Add the SHA-1 of the Play App Signing key (the App signing page, as above), and of the upload key if
+  upload-signed builds are installed directly, to both keys. The release build must also send that value as
+  `ANDROID_CERT_SHA1` (the `X-Android-Cert` header of the directions request). The build cannot take a different
+  `ANDROID_CERT_SHA1` per build type (`ios-app-store.md`, section 6; queued: `android-cert-sha1-per-build-type`): until
+  it can, set `ANDROID_CERT_SHA1` in `local.properties` to the release SHA-1 before building the bundle (step 3 of
+  "App signing and upload"), and back to the debug SHA-1 afterwards.
 - [ ] **Content rating**: the IARC questionnaire (https://support.google.com/googleplay/android-developer/answer/9898843).
   Expected answers: no violence, no user-generated content shared with others, location is not shared with other
   users, no purchases.
@@ -155,4 +163,4 @@ Inputs from the code:
 - [ ] **Release check**: before uploading, `scripts/main-ui-run.sh --release` exits 0 on the commit the AAB is built
   from (`tm-agent-loop`, "The full UI run on main").
 - [ ] **Final smoke test**: the signed bundle from the internal track through every screen
-  (`android-release-build.md`, "Building the bundle", step 4).
+  (`android-release-build.md`, "Building the bundle", step 5).

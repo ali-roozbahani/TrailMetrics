@@ -31,12 +31,15 @@ steps are in `android-play-console.md`, section 5, "App signing and upload".
 From a clean checkout of the commit to release:
 
 1. `scripts/main-ui-run.sh --release` exits 0: the full UI run of this commit is green.
-2. Build and sign the bundle in Android Studio with the upload key (above). For a check without signing,
+2. `ANDROID_CERT_SHA1` in `local.properties` is the SHA-1 of the Play App Signing key, not the debug one
+   (`android-play-console.md`, section 5, "Release SHA-1 on both keys"): the build sends one value for every build
+   type, and the restricted directions key refuses any other.
+3. Build and sign the bundle in Android Studio with the upload key (above). For a check without signing,
    `./gradlew :androidApp:app:bundleRelease` writes the unsigned `androidApp/app/build/outputs/bundle/release/app-release.aab`.
-3. Keep `androidApp/app/build/outputs/mapping/release/mapping.txt` with the release. Play Console takes it to show
+4. Keep `androidApp/app/build/outputs/mapping/release/mapping.txt` with the release. Play Console takes it to show
    readable crash stacks. With `google-services.json` in `androidApp/app/`, the Crashlytics Gradle plugin uploads it
    for Crashlytics; without the file the upload is off, so CI and the gate build.
-4. The final smoke test on a device, with the bundle from Play's internal track: Route with the map and a generated
+5. The final smoke test on a device, with the bundle from Play's internal track: Route with the map and a generated
    route, Tracking with a session started and finished (the notification, Stop), History, Details. This is what the
    automated smoke test cannot reach (below).
 
@@ -62,7 +65,7 @@ renamed `ActivityType`.
 
 **What it cannot reach.** Tracking opens only from a generated route, which needs the directions API (network,
 paid). So a recorded session, its save, Details, the map tiles and a crash report reaching Firebase are left to the
-owner's final smoke test (step 4).
+owner's final smoke test (step 5).
 
 The `benchmark` build type also drives the cold-start Macrobenchmark. Since it is minified now, earlier baselines
 were measured on a different build (`docs/performance/android-cold-start.md`).
