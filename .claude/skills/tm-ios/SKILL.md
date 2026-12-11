@@ -228,6 +228,8 @@ fails, so observe through a use case that turns the failure into a value on the 
 - Consume events in `.task { for await event in viewModel.makeEventsStream() { handle(event) } }`
   with an exhaustive `switch` in `handle(_:)`.
 - Colors come from `DesignSystem` (`Color.trailGreen`); no ad-hoc RGB literals in features.
+- The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
+  type scale `design/tokens.json`. The code does not follow them yet.
 - No `accessibilityIdentifier` for UI tests where text finds the element; only where it cannot
   (image-only buttons, rows, changing labels), named `<screen>.<element>` (`tm-testing`, "XCUITest", `xcuitest-rules.md`).
 - Add a `#Preview` for new screens and reusable components. Today `ContentView` and

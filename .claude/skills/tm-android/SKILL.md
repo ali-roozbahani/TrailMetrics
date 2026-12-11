@@ -180,6 +180,8 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   adapter builds one per call.
 - Colors and typography come from `core-ui`'s `designsystem/theme`; no ad-hoc color
   literals in features.
+- The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
+  type scale `design/tokens.json`. The code does not follow them yet.
 
 ## Module boundaries
 
