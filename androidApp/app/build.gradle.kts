@@ -59,12 +59,21 @@ android {
         manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY", "")
     }
 
+    // The SHA-1 of the certificate that signs each build type, which the directions request sends as X-Android-Cert
+    // (data's AndroidSigningCertSha1, bound in appModule): a key with an Android-apps restriction refuses any other.
+    // The values come from local.properties only, never from the repository.
+    val debugCertSha1 = localProperties.getProperty("ANDROID_CERT_SHA1", "")
+    val releaseCertSha1 = localProperties.getProperty("ANDROID_CERT_SHA1_RELEASE", "")
+
     buildTypes {
         debug {
             manifestPlaceholders["crashReportingEnabled"] = crashReportingInDebug.toString()
+            buildConfigField("String", "ANDROID_CERT_SHA1", "\"$debugCertSha1\"")
         }
         release {
             manifestPlaceholders["crashReportingEnabled"] = "true"
+            // Play App Signing re-signs the bundle, so this is the app signing key's SHA-1 (Play Console, App signing).
+            buildConfigField("String", "ANDROID_CERT_SHA1", "\"$releaseCertSha1\"")
             // R8 (shrinking, optimization, obfuscation) and resource shrinking. AGP 9.2's `optimization { enable }`
             // needs the experimental `android.r8.gradual.support` flag, so this uses the stable minify DSL.
             isMinifyEnabled = true
@@ -78,6 +87,8 @@ android {
         create("benchmark") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
+            // Signed with the debug key, so it sends the debug SHA-1, not the release one it would inherit.
+            buildConfigField("String", "ANDROID_CERT_SHA1", "\"$debugCertSha1\"")
             matchingFallbacks += listOf("release")
             isProfileable = true
             // A benchmark run on a developer's device never reports to the Firebase project.
@@ -91,6 +102,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // The unit tests run on the JVM under Robolectric and read this module's manifest and resources.

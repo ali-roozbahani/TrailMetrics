@@ -108,17 +108,11 @@ buildkonfig {
 
     defaultConfigs {
         buildConfigField(STRING, "DIRECTIONS_API_KEY", sharedDirectionsKey)
-        buildConfigField(STRING, "ANDROID_CERT_SHA1", "")
     }
 
     targetConfigs {
         create("android") {
             buildConfigField(STRING, "DIRECTIONS_API_KEY", directionsKey("DIRECTIONS_API_KEY_ANDROID"))
-            buildConfigField(
-                STRING,
-                "ANDROID_CERT_SHA1",
-                localProperties.getProperty("ANDROID_CERT_SHA1", "")
-            )
         }
         listOf("iosArm64", "iosSimulatorArm64").forEach { iosTarget ->
             create(iosTarget) {

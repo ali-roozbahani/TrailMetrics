@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.data.di
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import dev.roozbahani.trailmetrics.data.common.AndroidSigningCertSha1
 import dev.roozbahani.trailmetrics.data.common.platformDefaultHeaders
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpSend
@@ -34,7 +35,13 @@ class NetworkModuleAndroidHostTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private val koin = startKoin {
-        modules(networkModule, module { single<Context> { context } })
+        modules(
+            networkModule,
+            module {
+                single<Context> { context }
+                single { AndroidSigningCertSha1("AB:CD:EF") }
+            }
+        )
     }.koin
 
     @After
@@ -64,6 +71,7 @@ class NetworkModuleAndroidHostTest {
         val headers = assertNotNull(sentHeaders)
         val expected = platformDefaultHeaders()
         assertEquals(context.packageName, expected["X-Android-Package"])
+        assertEquals("ABCDEF", expected["X-Android-Cert"], "the bound SHA-1, without its colons")
         expected.forEach { (name, value) -> assertEquals(value, headers[name], name) }
     }
 }

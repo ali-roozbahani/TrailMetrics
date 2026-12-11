@@ -1,6 +1,8 @@
 package dev.roozbahani.trailmetrics.di
 
+import dev.roozbahani.trailmetrics.BuildConfig
 import dev.roozbahani.trailmetrics.SavedSessionOfferViewModel
+import dev.roozbahani.trailmetrics.data.common.AndroidSigningCertSha1
 import dev.roozbahani.trailmetrics.data.tracking.NotificationMetricTexts
 import dev.roozbahani.trailmetrics.format.MetricTextsNotificationAdapter
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,8 @@ val appModule = module {
     single<CoroutineScope>(APPLICATION_SCOPE) { CoroutineScope(SupervisorJob()) }
     // The port of data's notifications (TrackingService, SessionEndedNotifier): data cannot see core-ui.
     single<NotificationMetricTexts> { MetricTextsNotificationAdapter(androidContext()) }
+    // Per build type (build.gradle.kts): data has no build types of its own.
+    single { AndroidSigningCertSha1(BuildConfig.ANDROID_CERT_SHA1) }
     // The lambda form for the qualifier of the application scope.
     viewModel {
         SavedSessionOfferViewModel(
