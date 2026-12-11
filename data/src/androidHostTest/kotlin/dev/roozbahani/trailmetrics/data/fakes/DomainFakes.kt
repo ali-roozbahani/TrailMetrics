@@ -34,7 +34,6 @@ class FakeLocationRepository(
     fun emit(update: LocationUpdate) = check(updates.tryEmit(update)) { "buffer is full" }
 }
 
-/** Counts the starts and stops it is asked for. */
 class FakeTrackingServiceLauncher : TrackingServiceLauncher {
     var starts = 0
         private set
@@ -75,7 +74,6 @@ class FakeClock(private val now: Long = 0L, private val elapsed: Long = 0L) : Cl
     override fun elapsedRealtimeMillis(): Long = elapsed
 }
 
-/** Records the messages, debug and error apart. */
 class FakeLogger : Logger {
     val debugMessages = mutableListOf<String>()
     val errorMessages = mutableListOf<String>()

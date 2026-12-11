@@ -46,7 +46,7 @@ class SpeedCalculatorTest {
             coordinates = point2,
             elapsedRealtimeMillis = timestampPoint2,
             reportedSpeedMetersPerSecond = 10f,
-            accuracyMeters = null // Assuming the accuracy at point 2 is null
+            accuracyMeters = null
         )
 
         val deltaTimeSeconds = (timestampPoint2 - timestampPoint1) / 1000.00
@@ -71,7 +71,7 @@ class SpeedCalculatorTest {
             coordinates = point2,
             elapsedRealtimeMillis = timestampPoint2,
             reportedSpeedMetersPerSecond = 10f,
-            accuracyMeters = 50f // Assuming the accuracy at point exceeds the threshold (20f)
+            accuracyMeters = 50f // over SpeedCalculator's 20 m accuracy limit
         )
 
         val deltaTimeSeconds = (timestampPoint2 - timestampPoint1) / 1000.00
@@ -140,7 +140,7 @@ class SpeedCalculatorTest {
         )
         assertNotNull(speedBeforeReset)
 
-        speedCalculator.reset() // Act Reset
+        speedCalculator.reset()
 
         val speedAfterReset = speedCalculator.calculate(
             coordinates = point3,

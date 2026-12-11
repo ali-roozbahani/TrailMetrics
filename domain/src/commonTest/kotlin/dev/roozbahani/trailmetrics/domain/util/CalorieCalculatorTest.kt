@@ -137,7 +137,7 @@ class CalorieCalculatorTest {
             activityType = ActivityType.Cycling,
             averageSpeedMetersPerSecond = speedKmh.toMetersPerSecond(),
             weightKg = 85.0,
-            durationMillis = 0L // <-- Assuming zero duration
+            durationMillis = 0L
         )
         assertEquals(expected = 0.0, actual = resultCalories)
     }
@@ -159,21 +159,20 @@ class CalorieCalculatorTest {
         val expectedCalories = expectedMet * weightKg1 * durationMins.toHours()
         assertEquals(expected = expectedCalories, actual = result1, absoluteTolerance = 0.01)
 
-        val weightKg2 = weightKg1 * 2 // Scaling weight1 2 times
+        val weightKg2 = weightKg1 * 2
         val result2 = calorieCalculator.calculate(
             activityType = ActivityType.Walking,
             averageSpeedMetersPerSecond = speedKmh.toMetersPerSecond(),
             weightKg = weightKg2,
             durationMillis = durationMins.toMillis()
         )
-        // We expected the result2 becomes 2 times of result1
         assertEquals(expected = result1 * 2, actual = result2, absoluteTolerance = 0.01)
     }
 
     @Test
     fun `calculate scales linearly with duration`() {
         val weightKg = 85.0
-        val durationMins1 = 30 // 30 minutes
+        val durationMins1 = 30
         val speedKmh = 4f
 
         val result1 = calorieCalculator.calculate(
@@ -187,14 +186,13 @@ class CalorieCalculatorTest {
         val expectedCalories = expectedMet * weightKg * durationMins1.toHours()
         assertEquals(expected = expectedCalories, actual = result1, absoluteTolerance = 0.01)
 
-        val durationMins2 = durationMins1 * 2 // Scaling durationMins1 2 times (60 mins)
+        val durationMins2 = durationMins1 * 2
         val result2 = calorieCalculator.calculate(
             activityType = ActivityType.Walking,
             averageSpeedMetersPerSecond = speedKmh.toMetersPerSecond(),
             weightKg = weightKg,
             durationMillis = durationMins2.toMillis()
         )
-        // We expected the result2 becomes 2 times of result1
         assertEquals(expected = result1 * 2, actual = result2, absoluteTolerance = 0.01)
     }
 
