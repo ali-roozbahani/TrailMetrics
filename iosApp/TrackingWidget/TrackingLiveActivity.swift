@@ -182,8 +182,8 @@ private struct TrackingStoppedText: View {
 
 // Matches Route's StartTrackingPanel.swift (ActivityTypeControl.symbolName) —
 // same activity types, same icons. Keyed by the display-name String from
-// TrackingActivityAttributes.activityType (set from TrackingViewModel's own
-// liveActivityTypeKey) rather than the Kotlin ActivityType enum itself,
+// TrackingActivityAttributes.activityType (set from the Tracking package's
+// ActivityType.liveActivityKey) rather than the Kotlin ActivityType enum itself,
 // since this target can't import SharedKit. Keep in sync with that mapping.
 private func activitySymbolName(for activityType: String) -> String {
     switch activityType {
