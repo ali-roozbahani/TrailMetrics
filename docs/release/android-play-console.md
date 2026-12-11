@@ -138,8 +138,8 @@ Inputs from the code:
   may be enrolled in a signing scheme with more than one fingerprint: register every fingerprint the App signing page
   lists (https://support.google.com/googleplay/android-developer/answer/9842756).
 - [ ] **Release SHA-1 on both keys, before the first release**: the Android directions key (`DIRECTIONS_API_KEY_ANDROID`)
-  and the Maps SDK key are restricted to Android apps with the debug SHA-1 only (owner, 2026-12-11), so a release build
-  is refused. Add the SHA-1 of the Play App Signing key (the App signing page, as above), and of the upload key if
+  is restricted to Android apps with the debug SHA-1 only (owner, 2026-12-11), so a release build is refused by it; the
+  Maps SDK key needs the same release SHA-1 (the item above). Add the SHA-1 of the Play App Signing key (the App signing page, as above), and of the upload key if
   upload-signed builds are installed directly, to both keys. The release build must also send that value as
   `ANDROID_CERT_SHA1` (the `X-Android-Cert` header of the directions request). The build cannot take a different
   `ANDROID_CERT_SHA1` per build type (`ios-app-store.md`, section 6; queued: `android-cert-sha1-per-build-type`): until
