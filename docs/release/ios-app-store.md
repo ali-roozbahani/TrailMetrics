@@ -94,8 +94,8 @@ questionnaire there and answer from these facts.
 
 ## 5. Signing, archive and the first TestFlight upload
 
-1. Restricted keys first (section 6) and the release version (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new
-   `CURRENT_PROJECT_VERSION`).
+1. Restricted keys (section 6: in place since 2026-12-11; the app-restriction test is open) and the release version
+   (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new `CURRENT_PROJECT_VERSION`).
 2. `scripts/main-ui-run.sh --release` exits 0 on the commit to release: the full UI run of `main`, the Release smoke
    test included, is green.
 3. In Xcode: scheme `TrailMetrics`, any iOS device, Product > Archive (Release: the release Kotlin framework). With
@@ -133,8 +133,22 @@ questionnaire there and answer from these facts.
 ## 6. The restricted directions keys
 
 Each platform reads its own key (`DIRECTIONS_API_KEY_ANDROID`, `DIRECTIONS_API_KEY_IOS` in `local.properties`; the
-shared `DIRECTIONS_API_KEY` is the fallback of a debug build). Board record
-`ios-release-readiness-restricted-directions-keys`. What Google's pages say (read 2026-12-08):
+shared `DIRECTIONS_API_KEY` is the fallback of a debug build).
+
+State, as the owner reported it on 2026-12-11:
+
+- Two keys exist, one per platform, each in the owner's own `local.properties` under its platform's name. No key value
+  is in the repository.
+- Each key is restricted to the Directions API (Legacy) alone, with a daily quota of 500 requests.
+- A monthly budget alert of 5 EUR is set.
+- Both keys were verified working by the owner, one on each platform.
+- **Open, the one item left:** no application restriction (Android apps on the Android key, iOS apps on the iOS key) is
+  set, and whether the Directions API (Legacy) enforces one is untested (see the bullet on application restrictions
+  below). Test it on one key: set the restriction, check that the app on that platform still gets a route, and that a
+  request with that key from elsewhere is refused. Until then, a key taken from a distributed build works from
+  anywhere, up to its daily quota.
+
+What Google's pages say (read 2026-12-08):
 
 - The API is the **Directions API (Legacy)**: "As of October 2026, Directions API (Legacy) can no longer be enabled
   for new Google Cloud projects. Existing projects remain fully supported." So the new keys are created in the
@@ -150,8 +164,8 @@ shared `DIRECTIONS_API_KEY` is the fallback of a debug build). Board record
   the service). A budget alert "notifies you about costs, but it doesn't cap usage"; lowering the daily quota is the
   cap.
 
-Recommendation: each key restricted to the Directions API; a daily quota per key sized to expected use (the quota is
-the cap; what the app shows when a request is refused for the quota was not tried); a budget alert on the project. A
+The recommendation was each key restricted to the Directions API, a daily quota per key sized to expected use and a
+budget alert; that is the state above. What the app shows when a request is refused for the quota was not tried. A
 proxy server, which Google recommends for unrestricted mobile keys, is not in this plan.
 
 ## 7. Review notes (App Store Connect > App Review Information)
