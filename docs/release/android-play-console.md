@@ -132,10 +132,11 @@ Inputs from the code:
 - [ ] **Maps API key restriction**: in Google Cloud Console, restrict the key to Android apps with package name
   `dev.roozbahani.trailmetrics` and the SHA-1 of each certificate that signs a build using it: the app signing key
   (Play Console, the App signing page of App integrity), the upload key if uploaded builds are installed directly,
-  and the debug key for development; restrict its APIs to Maps SDK for Android and the Directions API
-  (https://developers.google.com/maps/api-security-best-practices). New apps may be enrolled in a signing scheme with
-  more than one fingerprint: register every fingerprint the App signing page lists
-  (https://support.google.com/googleplay/android-developer/answer/9842756).
+  and the debug key for development; restrict its APIs to Maps SDK for Android
+  (https://developers.google.com/maps/api-security-best-practices). The directions request does not use this key: it
+  has its own, `DIRECTIONS_API_KEY_ANDROID`, restricted to the Directions API (`ios-app-store.md`, section 6). New apps
+  may be enrolled in a signing scheme with more than one fingerprint: register every fingerprint the App signing page
+  lists (https://support.google.com/googleplay/android-developer/answer/9842756).
 - [ ] **Content rating**: the IARC questionnaire (https://support.google.com/googleplay/android-developer/answer/9898843).
   Expected answers: no violence, no user-generated content shared with others, location is not shared with other
   users, no purchases.
