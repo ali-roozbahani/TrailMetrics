@@ -8,7 +8,8 @@ import SharedKit
 import TestSupport
 
 extension HistoryViewModel {
-    /// A ViewModel whose every dependency is backed by `repository`.
+    /// A ViewModel whose repository and use case are backed by `repository`; its snapshot file deleter is a fake
+    /// unless `snapshotFileDeleter` is given.
     static func subject(
         repository: FakeActivityHistoryRepository,
         snapshotFileDeleter: SnapshotFileDeleter = FakeSnapshotFileDeleter()

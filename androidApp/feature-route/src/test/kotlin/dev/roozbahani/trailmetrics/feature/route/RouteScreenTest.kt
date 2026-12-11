@@ -93,7 +93,7 @@ class RouteScreenTest {
         onStartTrackingClicked = { start, points, type -> startTrackingCalls += StartTrackingCall(start, points, type) }
     )
 
-    /** Shows the screen with [waypoints] placed and, with a [gate], Generate tapped and its call held. */
+    /** Shows the screen with [waypoints] placed and Generate tapped; a [gate], when given, holds the call. */
     private fun showRouteGenerating(vararg waypoints: Coordinates, gate: CompletableDeferred<Unit>?) =
         showRoute().longPressMap(*waypoints).also { directionsRepository.gate = gate }.clickGenerate()
 

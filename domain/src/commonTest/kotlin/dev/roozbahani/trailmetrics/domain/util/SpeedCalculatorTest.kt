@@ -164,7 +164,7 @@ class SpeedCalculatorTest {
             reportedSpeedMetersPerSecond = null,
             accuracyMeters = null // Forcing window calculation
         )
-        // Window now has 2 samples
+        // After this call the window has 2 samples
         speedCalculator.calculate(
             coordinates = point2,
             elapsedRealtimeMillis = timestampPoint2,
