@@ -94,8 +94,8 @@ questionnaire there and answer from these facts.
 
 ## 5. Signing, archive and the first TestFlight upload
 
-1. Restricted keys (section 6: in place since 2026-12-11; the app-restriction test is open) and the release version
-   (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new `CURRENT_PROJECT_VERSION`).
+1. Restricted keys (section 6: in place since 2026-12-11; the app-restriction checks are open) and the release
+   version (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new `CURRENT_PROJECT_VERSION`).
 2. `scripts/main-ui-run.sh --release` exits 0 on the commit to release: the full UI run of `main`, the Release smoke
    test included, is green.
 3. In Xcode: scheme `TrailMetrics`, any iOS device, Product > Archive (Release: the release Kotlin framework). With
@@ -143,10 +143,15 @@ State, as the owner reported it on 2026-12-11:
 - A monthly budget alert of 5 EUR is set.
 - Both keys were verified working by the owner, one on each platform.
 - **Open, the one item left:** no application restriction (Android apps on the Android key, iOS apps on the iOS key) is
-  set, and whether the Directions API (Legacy) enforces one is untested (see the bullet on application restrictions
-  below). Test it on one key: set the restriction, check that the app on that platform still gets a route, and that a
-  request with that key from elsewhere is refused. Until then, a key taken from a distributed build works from
-  anywhere, up to its daily quota.
+  set. Until one is, a key taken from a distributed build works from anywhere, up to its daily quota.
+  - iOS, found on 2026-12-11: with an "iOS apps" restriction on the iOS key, the app got an error for every route,
+    because the iOS client sent no bundle id. The restriction is back to None. Google's best-practices page names the
+    header, `X-Ios-Bundle-Identifier`, and the iOS client now sends it with the app's own bundle id read at runtime
+    (`dev.roozbahani.TrailMetrics`; `PlatformHttpClient.ios.kt`). Next, by the owner on a device: set the restriction
+    again with that bundle id and check that a route is generated. Whether a request with a wrong bundle id is refused
+    is the other half of the check (the best-practices page asks for both).
+  - Android: untested. The client sends `X-Android-Package` and `X-Android-Cert`; set the restriction on the Android
+    key and run the same two checks.
 
 What Google's pages say (read 2026-12-08):
 
@@ -157,8 +162,8 @@ What Google's pages say (read 2026-12-08):
 - Application restrictions: the Directions key page lists **IP addresses** only for this API; the security best
   practices page lists websites, IP addresses, Android apps and iOS apps as types, but notes that the app types may not
   be fully supported for older (legacy) web services and recommends a proxy for them. So an iOS-app restriction on the
-  iOS key is not relied on. The Android client already sends `X-Android-Package` and `X-Android-Cert`
-  (`PlatformHttpClient.android.kt`); whether the Directions API (Legacy) enforces an Android-app restriction with them
+  iOS key is relied on only after the device check above. The Android client already sends `X-Android-Package` and
+  `X-Android-Cert` (`PlatformHttpClient.android.kt`); whether the Directions API (Legacy) enforces an Android-app restriction with them
   is not stated on the pages read: test it with the new Android key before relying on it.
 - The API is paid (billing is required; "While there is no maximum number of requests per day", a quota reached stops
   the service). A budget alert "notifies you about costs, but it doesn't cap usage"; lowering the daily quota is the
