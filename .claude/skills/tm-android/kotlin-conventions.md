@@ -53,7 +53,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 
 ## Comments (Kotlin)
 
-Owner decision of 2026-12-10; it applies to comments written from then on.
+Owner decision of 2026-12-10, for new comments and, by a second owner decision of the same day, for the existing ones.
 
 - A comment answers why, not what. Write one only when the code cannot say it itself: the reason for a choice, a
   constraint (of an API, the platform or a policy), a workaround, a trap. Do not write a comment that repeats what the
@@ -62,8 +62,9 @@ Owner decision of 2026-12-10; it applies to comments written from then on.
 - A KDoc states the contract the signature cannot say: what a result means at its edges (`null`, empty, `false`), a
   precondition, a side effect, the thread or lifetime it assumes. Do not write a KDoc that repeats the declaration's
   name (`/** Cancels every coroutine launched in this scope. */` on `fun cancel()`).
-- Comments in code a change does not otherwise touch are not rewritten for this rule; whether to clean up the existing
-  ones is the owner's decision (`docs/quality/comment-style-survey.md`, the survey of 2026-12-10).
+- The existing comments were cleaned up to this rule by that second decision, area by area: #595 (Android), #596
+  (shared), #597 (iOS), #598 (tests) and their follow-ups. The counts before the cleanup are in
+  `docs/quality/comment-style-survey.md`.
 - Why: a comment that repeats the code goes stale when the code changes and hides the comments that carry a reason.
   Example: `MainActivity`'s `stopTrackingRequested` (who reads the flag, and why it pops back to Route) and
   `trackingUiModule`'s `TrackingMetricsUseCase` note (why it is not registered there). Enforced: reviewer only
