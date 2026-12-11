@@ -102,7 +102,6 @@ private extension Springboard {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 
-    /// Opens the Notification Center and taps the session-ended notification.
     func tapSessionEndedNotification() {
         openNotificationCenter()
         let notification = app.staticTexts["Route completed"].firstMatch
