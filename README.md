@@ -136,11 +136,11 @@ The goal is that anyone reading this repository — human or automated — can t
    ```properties
    MAPS_API_KEY=YOUR_GOOGLE_MAPS_API_KEY
    DIRECTIONS_API_KEY=YOUR_GOOGLE_DIRECTIONS_API_KEY
-   ANDROID_CERT_SHA1=YOUR_DEBUG_SHA1_FINGERPRINT_NO_COLONS
+   ANDROID_CERT_SHA1=YOUR_DEBUG_SHA1_FINGERPRINT
    ```
-   > Note: `ANDROID_CERT_SHA1` must be provided **without colons** — the Directions API otherwise returns `REQUEST_DENIED`.
+   > Note: `ANDROID_CERT_SHA1` is the SHA-1 of the certificate that signs the build, with or without colons (the app removes them before sending it). A key with an Android-apps restriction refuses a request whose SHA-1 is not on the key (`REQUEST_DENIED`); the build sends one value for every build type, so a release bundle is built with the release SHA-1 (`docs/release/android-release-build.md`).
    >
-   > `DIRECTIONS_API_KEY` is the key both platforms use when they have no key of their own — the Directions API call lives in the KMP `data` module, so the key is compiled into the Android app and baked into the `shared` XCFramework when it's built. It only needs to be set here, not in iOS's own config. For a distributed build each platform gets its own restricted key: add `DIRECTIONS_API_KEY_ANDROID` and `DIRECTIONS_API_KEY_IOS` to the same file; a platform whose key is missing uses `DIRECTIONS_API_KEY`. Which restrictions Google supports for these keys: `docs/release/ios-app-store.md`.
+   > `DIRECTIONS_API_KEY` is the key both platforms use when they have no key of their own — the Directions API call lives in the KMP `data` module, so the key is compiled into the Android app and baked into the `shared` XCFramework when it's built. It only needs to be set here, not in iOS's own config. For a distributed build each platform gets its own restricted key: add `DIRECTIONS_API_KEY_ANDROID` and `DIRECTIONS_API_KEY_IOS` to the same file; a platform whose key is missing uses `DIRECTIONS_API_KEY`. The keys' restrictions: `docs/release/ios-app-store.md`, section 6.
 3. Optional, crash reporting: put the Firebase project's `google-services.json` in `androidApp/app/` (git-ignored). Without it the build only warns and Crashlytics stays off. With it only the release build reports; a debug build reports only with `-Ptrailmetrics.crashReportingInDebug=true` (for a manual check, never committed).
 4. Open the project in Android Studio and let Gradle sync.
 5. Run the `androidApp:app` configuration on a device or emulator with Google Play services (min SDK 26).
