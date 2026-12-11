@@ -2,9 +2,6 @@
 //  TrackingViewModel+SessionState.swift
 //  Tracking
 //
-//  What the screen reads of the session's state: whether it is paused, whether it can resume or stop, and its
-//  recorded path.
-//
 
 import SharedKit
 
