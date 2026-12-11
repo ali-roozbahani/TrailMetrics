@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-platform="android">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailMetrics Route screen design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root,[data-theme=light]{--primary:#1b6d24;--on-primary:#ffffff;--primary-container:#a3f69c;--on-primary-container:#002204;--secondary:#52634f;--on-secondary:#ffffff;--secondary-container:#d6e8ce;--on-secondary-container:#111f0f;--tertiary:#38656a;--on-tertiary:#ffffff;--tertiary-container:#bcebf0;--on-tertiary-container:#002023;--error:#ba1a1a;--on-error:#ffffff;--error-container:#ffdad6;--on-error-container:#410002;--background:#fcfdf6;--on-background:#1a1c19;--surface:#fcfdf6;--on-surface:#1a1c19;--surface-variant:#dee5d8;--on-surface-variant:#424940;--outline:#72796f;--outline-variant:#c2c9bd;--inverse-surface:#2f312d;--inverse-on-surface:#f0f1eb;--inverse-primary:#88d982;--surface-container-lowest:#ffffff;--surface-container-low:#f3f4ee;--surface-container:#eeeee8;--surface-container-high:#e8e9e2;--surface-container-highest:#e2e3dd;--warning:#775a00;--on-warning:#ffffff;--warning-container:#ffdf99;--on-warning-container:#251a00;--waypoint:#c62828;--scrim:#000000;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--touch-android:48px;--touch-ios:44px;--radius-xs:4px;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:28px;--radius-full:9999px;--elevation-1:0 1px 3px 1px rgba(0,0,0,0.15), 0 1px 2px 0 rgba(0,0,0,0.30);--elevation-2:0 2px 6px 2px rgba(0,0,0,0.15), 0 1px 2px 0 rgba(0,0,0,0.30);--elevation-3:0 4px 8px 3px rgba(0,0,0,0.15), 0 1px 3px 0 rgba(0,0,0,0.30);}
+[data-theme=dark]{--primary:#88d982;--on-primary:#003909;--primary-container:#005312;--on-primary-container:#a3f69c;--secondary:#baccb3;--on-secondary:#253423;--secondary-container:#3b4b38;--on-secondary-container:#d6e8ce;--tertiary:#a0cfd4;--on-tertiary:#00363b;--tertiary-container:#1f4d52;--on-tertiary-container:#bcebf0;--error:#ffb4ab;--on-error:#690005;--error-container:#93000a;--on-error-container:#ffb4ab;--background:#1a1c19;--on-background:#e2e3dd;--surface:#1a1c19;--on-surface:#e2e3dd;--surface-variant:#424940;--on-surface-variant:#c2c9bd;--outline:#8c9388;--outline-variant:#424940;--inverse-surface:#e2e3dd;--inverse-on-surface:#2f312d;--inverse-primary:#1b6d24;--surface-container-lowest:#0c0f0c;--surface-container-low:#1a1c19;--surface-container:#1e201d;--surface-container-high:#282b27;--surface-container-highest:#333531;--warning:#f4bf2a;--on-warning:#3f2e00;--warning-container:#5a4300;--on-warning-container:#ffdf99;--waypoint:#c62828;--scrim:#000000;}
+:root{--map-bg:#E9EBE3;--map-road:#fff;--map-park:#CFE8CF;--map-water:#BFD9EC}
+[data-theme=dark]{--map-bg:#2B2E2A;--map-road:#454A43;--map-park:#26402A;--map-water:#1F3A4D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-container-low);color:var(--on-surface);font-family:Roboto,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--outline-variant);padding:12px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+header h1{font-size:18px;line-height:24px;margin:0 16px 0 0;font-weight:500}
+.tg{display:flex;border:1px solid var(--outline);border-radius:var(--radius-full);overflow:hidden}
+.tg button{border:0;background:transparent;color:var(--on-surface);font:500 14px/20px Roboto,system-ui,sans-serif;padding:8px 16px;cursor:pointer}
+.tg button+button{border-left:1px solid var(--outline)}
+.tg button[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+.lbl{font-size:12px;color:var(--on-surface-variant);margin-right:-8px}
+main{padding:24px;display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+figure{margin:0}
+figcaption{margin-top:12px;font-size:13px;line-height:18px;color:var(--on-surface-variant)}
+figcaption b{display:block;font-size:14px;color:var(--on-surface);font-weight:500}
+figcaption code{font-size:12px;background:var(--surface-container-high);padding:1px 6px;border-radius:var(--radius-xs)}
+.phone{position:relative;overflow:hidden;background:var(--map-bg);box-shadow:var(--elevation-3);border-radius:36px;color:var(--on-surface)}
+.ios{font-family:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif}
+.abs{position:absolute}
+.sb{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:0 28px;align-items:center;font-size:14px;font-weight:500;color:#1B1C18}
+[data-theme=dark] .sb{color:#fff}
+.fab{position:absolute;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-full);background:var(--surface);color:var(--primary);box-shadow:var(--elevation-1)}
+.stack{position:absolute;left:12px;right:12px;display:flex;flex-direction:column;gap:12px}
+.mrow{display:flex;justify-content:space-between;align-items:flex-end}
+.logo{font:500 15px/16px Roboto,system-ui,sans-serif;color:var(--on-surface-variant);padding:0 4px;text-shadow:0 0 3px var(--map-bg),0 0 3px var(--map-bg)}
+.zoom{display:flex;flex-direction:column;border-radius:var(--radius-lg);overflow:hidden;background:var(--surface);box-shadow:var(--elevation-1)}
+.zoom button{border:0;background:transparent;color:var(--on-surface);display:flex;align-items:center;justify-content:center}
+.zoom button+button{border-top:1px solid var(--outline-variant)}
+.panel{background:var(--surface-container);border-radius:var(--radius-xl);padding:16px;box-shadow:var(--elevation-2);display:flex;flex-direction:column;gap:12px}
+.cap{font-size:12px;line-height:16px;color:var(--on-surface-variant);margin-bottom:8px}
+.seg{display:flex}
+.android .seg{border:1px solid var(--outline);border-radius:var(--radius-full);overflow:hidden}
+.android .seg button{flex:1;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;color:var(--on-surface);font:500 14px/20px Roboto,system-ui,sans-serif}
+.android .seg button+button{border-left:1px solid var(--outline)}
+.ios .seg{background:var(--surface-variant);border-radius:var(--radius-full);padding:4px;gap:4px}
+.ios .seg button{flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:var(--radius-full);background:transparent;color:var(--on-surface);font:500 12px/16px -apple-system,"SF Pro Text",system-ui,sans-serif}
+.seg button[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+.android .seg.tonal{border:0;border-radius:var(--radius-full);overflow:visible;background:var(--surface-variant);padding:4px;gap:4px}
+.android .seg.tonal button{height:52px;flex-direction:column;gap:2px;border-radius:var(--radius-full);font-size:12px;line-height:16px}
+.android .seg.tonal button+button{border-left:0}
+.dim{opacity:.5}
+.hint{font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+.btn{border:0;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center;gap:8px;font:500 16px/24px Roboto,system-ui,sans-serif;width:100%}
+.android .btn{height:48px}.ios .btn{height:50px;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif}
+.pri{background:var(--primary);color:var(--on-primary)}
+.ton{background:var(--secondary-container);color:var(--on-secondary-container)}
+.out{background:transparent;color:var(--on-surface);border:1px solid var(--outline)}
+.dis{background:color-mix(in srgb,var(--on-surface) 12%,transparent);color:color-mix(in srgb,var(--on-surface) 38%,transparent)}
+.row{display:flex;gap:8px}.row .grow{flex:2}.row .one{flex:1}
+.cnt{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;line-height:24px;font-weight:500}
+.cnt span+span{font-size:13px;line-height:18px;font-weight:400;color:var(--on-surface-variant)}
+.bars{display:flex;gap:6px}.bars i{flex:1;height:4px;border-radius:var(--radius-xs);background:var(--outline-variant)}.bars i.on{background:var(--primary)}
+.stat{display:flex;gap:32px}.stat b{display:block;font-size:28px;line-height:34px;font-weight:500}.stat span{font-size:12px;line-height:16px;color:var(--on-surface-variant)}
+.err{background:var(--error-container);color:var(--on-error-container);border-radius:var(--radius-lg);padding:12px 16px;font-size:14px;line-height:20px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.spin{display:flex;align-items:center;gap:12px;height:52px;font-size:16px;line-height:24px}
+.streak{position:absolute;display:flex;align-items:center;gap:8px;padding:0 16px;border-radius:var(--radius-full);background:var(--surface);box-shadow:var(--elevation-1)}
+.streak small{display:block;font-size:12px;line-height:14px;font-weight:500;color:var(--warning)}
+.streak span.n{display:block;font-size:15px;line-height:20px;font-weight:500}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--surface-container);display:flex}
+.nav button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--on-surface-variant);font:500 12px/16px Roboto,system-ui,sans-serif}
+.nav .pill{width:64px;height:32px;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center}
+.nav button[aria-current=page]{color:var(--on-surface)}
+.nav button[aria-current=page] .pill{background:var(--secondary-container);color:var(--on-secondary-container)}
+.tab{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;width:300px;height:64px;border-radius:var(--radius-full);background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(16px);box-shadow:var(--elevation-3);display:flex;padding:4px;gap:4px}
+.tab button{flex:1;border:0;border-radius:var(--radius-full);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--on-surface-variant);font:500 11px/14px -apple-system,"SF Pro Text",system-ui,sans-serif}
+.tab button[aria-current=page]{background:var(--primary-container);color:var(--on-primary-container)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface-container-low);display:flex;flex-direction:column}
+.android .sheet{border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:12px 24px 28px;gap:16px;box-shadow:var(--elevation-3)}
+.ios .sheet{border-radius:38px 38px 0 0;padding:8px 16px 34px;gap:16px;background:var(--surface)}
+.grab{width:32px;height:4px;border-radius:2px;background:var(--outline-variant);margin:0 auto}
+.ios .grab{width:36px;background:var(--outline)}
+.stitle{font-size:24px;line-height:32px;font-weight:400}
+.field{position:relative;border:1px solid var(--outline);border-radius:var(--radius-sm);height:56px;padding:8px 16px;display:flex;flex-direction:column;justify-content:center}
+.field small{position:absolute;top:-9px;left:12px;background:var(--surface-container-low);padding:0 4px;font-size:12px;line-height:16px;color:var(--primary)}
+.field span{font-size:16px;line-height:24px}
+.helper{font-size:12px;line-height:16px;color:var(--on-surface-variant);margin:-8px 16px 0}
+.lrow{display:flex;justify-content:space-between;align-items:center;height:48px;font-size:16px}
+.sbar{display:flex;justify-content:space-between;align-items:center;font-size:17px;height:44px}
+.sbar b{font-weight:600}.sbar span{color:var(--primary)}
+.grp{background:var(--surface-container-high);border-radius:var(--radius-lg);padding:0 16px}
+.grp .lrow{height:52px}.grp .lrow+.lrow,.grp .lrow+div{border-top:1px solid var(--outline-variant)}
+.sec{font-size:13px;line-height:18px;color:var(--on-surface-variant);padding:0 16px;margin-bottom:-8px;text-transform:uppercase;letter-spacing:.3px}
+.android .seg.sm button{height:40px}
+.ios .seg.sm button{height:36px;flex-direction:row;gap:0}
+.txt{background:transparent;border:0;color:var(--primary);font:500 14px/20px Roboto,system-ui,sans-serif;padding:10px 12px}
+.pill-btn{border:0;border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);font:500 14px/20px Roboto,system-ui,sans-serif;padding:10px 24px}
+.note{max-width:720px;font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+</style>
+</head>
+<body>
+<header>
+<h1>Route screen</h1>
+<span class="lbl">Platform</span>
+<div class="tg" id="tp"><button data-v="android" aria-pressed="true">Android</button><button data-v="ios" aria-pressed="false">iOS</button></div>
+<span class="lbl">Theme</span>
+<div class="tg" id="tt"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div>
+</header>
+<main id="m"></main>
+<script>
+const I={
+person:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',
+run:'<circle cx="14" cy="4" r="2"/><path d="M4 22l4-8 4 3v5M8 14l3-5 4 2 3 3h3M11 9l-4 1"/>',
+bike:'<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17L9 8h6l3.5 9M9 8H7M12 17l3-9"/>',
+walk:'<circle cx="13" cy="4" r="2"/><path d="M10 22l2-7-3-3 1-5 3-1 2 4h3M12 15l3 3v4M10 7L7 12"/>',
+map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+hist:'<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/>',
+reset:'<path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/>',
+chev:'<path d="M9 5l7 7-7 7"/>',ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'};
+const ic=(n,s=24)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${I[n]}</svg>`;
+const pin=(x,y,fill,txt)=>`<div role="img" aria-label="${txt?'Point '+txt:'Start'}" class="abs" style="left:${x-18}px;top:${y-42}px;width:36px;height:44px"><svg aria-hidden="true" width="36" height="44" viewBox="0 0 36 44" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))"><path d="M18 42C18 42 4 27 4 17a14 14 0 0 1 28 0c0 10-14 25-14 25z" fill="${fill}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>${txt?`<text x="18" y="22" text-anchor="middle" font-family="Roboto,system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">${txt}</text>`:`<circle cx="18" cy="17" r="5" fill="#fff"/>`}</svg></div>`;
+function smooth(p){const n=p.length;let d=`M${p[0][0]} ${p[0][1]}`;for(let i=0;i<n;i++){const a=p[(i-1+n)%n],b=p[i],c=p[(i+1)%n],e=p[(i+2)%n];d+=` C${b[0]+(c[0]-a[0])/6} ${b[1]+(c[1]-a[1])/6} ${c[0]-(e[0]-b[0])/6} ${c[1]-(e[1]-b[1])/6} ${c[0]} ${c[1]}`}return d+'Z'}
+const TY={running:['run','Running'],cycling:['bike','Cycling'],walking:['walk','Walking']};
+const SPEED={running:10,cycling:18,walking:5};
+function seg(plat,type,dim){return `<div class="${dim?'dim':''}"><div class="cap">Activity type</div><div class="seg tonal" role="group" aria-label="Activity type">${Object.entries(TY).map(([k,[i,l]])=>`<button aria-pressed="${type===k}">${ic(i,22)}${l}</button>`).join('')}</div></div>`}
+function map(W,H,line){return `<svg class="abs" style="left:0;top:0" width="${W}" height="${H}" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="390" height="844" fill="var(--map-bg)"/><path d="M0 90Q70 60 150 100L190 170 40 210 0 190Z" fill="var(--map-park)"/><path d="M250 700Q330 660 390 710V844H230Z" fill="var(--map-water)"/><g stroke="var(--map-road)" fill="none"><path d="M-10 250L400 200" stroke-width="16"/><path d="M-10 430L400 385" stroke-width="12"/><path d="M90-10L120 850" stroke-width="12"/><path d="M300-10L275 850" stroke-width="16"/><path d="M-10 560L400 520" stroke-width="10"/><path d="M185 120L210 600" stroke-width="8"/></g></svg>`}
+function frame(st,plat){
+ const ios=plat==='ios',W=ios?402:390,H=ios?874:844,sx=W/2,sy=H*0.4;
+ const S=[sx,sy],p1=[sx-70,sy-60],p2=[sx+70,sy-95],p3=[sx+60,sy+70];
+ const ph=st.phase,t=st.type,none=t==='none';
+ const pts=ph==='empty'?0:ph==='placing'?2:3;
+ let line='';
+ if(pts>0){const L=pts===2?[S,p1,p2]:[S,p1,p2,p3,S];
+  if(ph==='routed')line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
+  else line=`<path d="M${L.map(q=>q.join(' ')).join(' L')}" stroke="var(--on-surface-variant)" stroke-width="3" stroke-dasharray="7 7" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`}
+ const top=ios?62:52,bh=ios?44:48;
+ const streak=st.streak?`<div class="streak" style="left:${12+bh+8}px;top:${top}px;height:${bh}px"><span aria-hidden="true" style="font-size:22px;line-height:22px">🔥</span><div><span class="n">5 active days</span>${st.streak==='risk'?'<small>Ends tomorrow</small>':''}</div></div>`:'';
+ let body='';
+ const btn=(c,l,extra='')=>`<button class="btn ${c}" ${extra}>${l}</button>`;
+ const rst=btn('ton',ic('reset',20)+'Reset');
+ if(ph==='empty')body=`<div class="hint">${none?'Choose an activity type to start.':'Tap the map to plan a route, or start right away.'}</div>`+btn(none?'dis':'pri',ic('play',22)+'Start',none?'disabled':'');
+ if(ph==='placing')body=`<div class="cnt"><span>2 of 3 points</span><span>Tap a point to remove it</span></div><div class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></div>`+rst;
+ if(ph==='ready')body=`<div class="cnt"><span>3 points placed</span></div>${none?'<div class="hint">Choose an activity type first.</div>':''}<div class="row"><div class="one">${rst}</div><div class="grow">${btn(none?'dis':'pri','Generate route',none?'disabled':'')}</div></div>`;
+ if(ph==='generating')body=`<div class="spin" role="status"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke-width="4"><circle cx="14" cy="14" r="11" stroke="var(--primary-container)"/><path d="M14 3a11 11 0 0 1 11 11" stroke="var(--primary)" stroke-linecap="round"/></svg>Generating your ${t} route…</div>`;
+ if(ph==='routed')body=`<div class="stat"><div><b>4.2 km</b><span>Distance</span></div><div><b>≈ ${Math.round(4.2/SPEED[t]*60)} min</b><span>Estimated time · ${t}</span></div></div><div class="row"><div class="one">${rst}</div><div class="grow">${btn('pri',ic('play',22)+'Start')}</div></div>`;
+ if(ph==='error')body=`<div class="err" role="alert">${st.msg}</div><div class="row"><div class="one">${rst}</div><div class="grow">${btn('pri','Try again')}</div></div>`;
+ const pb=ios?100:92;
+ const nav=ios?`<div class="tab"><button aria-current="page">${ic('map',24)}Route</button><button>${ic('hist',24)}History</button></div>`:`<nav class="nav"><button aria-current="page"><span class="pill">${ic('map')}</span>Route</button><button><span class="pill">${ic('hist')}</span>History</button></nav>`;
+ const zb=ios?44:48;
+ const sheet=st.sheet?(ios?`<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Profile and settings"><div class="grab"></div><div class="sbar"><span>Cancel</span><b>Profile and settings</b><span style="font-weight:600">Save</span></div><div class="sec">Profile</div><div class="grp"><div class="lrow"><span>Weight</span><span style="color:var(--on-surface-variant)">72 kg</span></div></div><div class="helper" style="margin:-8px 16px 0">Used to estimate calories.</div><div class="sec">Appearance</div><div class="seg sm" style="margin:0 8px">${['System','Light','Dark'].map((x,i)=>`<button aria-pressed="${i===(st.theme||0)}">${x}</button>`).join('')}</div><div class="grp"><div class="lrow"><span>Privacy Policy</span><span style="color:var(--on-surface-variant)">${ic('chev',18)}</span></div></div></div>`
+ :`<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Profile and settings"><div class="grab"></div><div class="stitle">Profile and settings</div><div class="field"><small>Weight (kg)</small><span>72</span></div><div class="helper">Used to estimate calories.</div><div><div class="cap">Appearance</div><div class="seg sm">${['System','Light','Dark'].map((x,i)=>`<button aria-pressed="${i===(st.theme||0)}">${x}</button>`).join('')}</div></div><div class="lrow"><span>Privacy Policy</span>${ic('ext',20)}</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="txt">Cancel</button><button class="pill-btn">Save</button></div></div>`):'';
+ return `<div class="phone ${plat}" style="width:${W}px;height:${H}px">${map(W,H)}<svg class="abs" style="left:0;top:0" width="${W}" height="${H}" aria-hidden="true">${line}</svg>${pts>0?'':''}${pts>0?pin(S[0],S[1],'var(--primary)',''):pin(S[0],S[1],'var(--primary)','')}${pts>=1?pin(p1[0],p1[1],'var(--waypoint)','1')+pin(p2[0],p2[1],'var(--waypoint)','2'):''}${pts>=3?pin(p3[0],p3[1],'var(--waypoint)','3'):''}
+<div class="sb"><span style="height:${ios?54:44}px;display:flex;align-items:center">9:41</span><span>● ● ▮</span></div>
+<button class="fab" aria-label="Profile and settings" style="left:12px;top:${top}px;width:${bh}px;height:${bh}px">${ic('person')}</button>${streak}
+<div class="stack" style="bottom:${pb}px"><div class="mrow"><span class="logo">Google</span><div class="zoom"><button aria-label="Zoom in" style="width:${zb}px;height:${zb}px">${ic('plus')}</button><button aria-label="Zoom out" style="width:${zb}px;height:${zb}px">${ic('minus')}</button></div></div>
+<div class="panel">${seg(plat,t,ph==='generating')}${body}</div></div>${nav}${sheet}</div>`}
+const STATES=[
+{id:'route.empty-no-type',title:'1 · No type chosen',phase:'empty',type:'none',cap:'No points yet. The type is never preselected: Start stays disabled and the hint says why. No streak badge until the first saved activity. Start without a route begins from the current location and opens Tracking.'},
+{id:'route.empty-type',title:'2 · Type chosen',phase:'empty',type:'running',streak:'active',cap:'Start is enabled. The streak shows 🔥 and the count of active days in the current chain.'},
+{id:'route.placing',title:'3 · Placing points',phase:'placing',type:'running',streak:'active',cap:'1 or 2 points: Start is hidden. A counter and bar show what is missing. A dashed line joins the start pin and the points. Tap a point to remove it; Reset clears all. Marker hit area at least 44 dp / pt.'},
+{id:'route.ready',title:'4 · Ready to generate',phase:'ready',type:'running',streak:'risk',cap:'3 points: the dashed line closes back to the start pin and Generate route is enabled. Streak at risk (last 2 days of the 7): "Ends tomorrow". Distance and time are not shown yet; they come from the real route.'},
+{id:'route.ready-no-type',title:'5 · Ready, no type',phase:'ready',type:'none',cap:'Generate route is disabled with the hint "Choose an activity type first".'},
+{id:'route.generating',title:'6 · Generating',phase:'generating',type:'walking',streak:'active',cap:'Request in flight. The dashed line stays until the route arrives. Selector dimmed, Reset hidden. The route follows the type: running and walking on foot paths, cycling on bike routes.'},
+{id:'route.routed',title:'7 · Route ready',phase:'routed',type:'running',streak:'active',cap:'The dashed line is replaced by the solid route. Time = distance / speed (defaults 5, 10, 18 km/h; later the user\'s own median). Changing the type regenerates the route; adding or removing a point clears it and brings the dashed line back.'},
+{id:'route.error-offline',title:'8 · Error: offline',phase:'error',type:'running',streak:'active',msg:'No connection. Your points are kept.',cap:'Errors keep the points and the dashed line. Error text is short: two lines at most. Same banner for "No cycling route found here" and "Location permission is off" (with a Settings button).'},
+{id:'route.profile-settings',title:'9 · Profile and settings',phase:'empty',type:'none',sheet:true,cap:'One sheet for profile and settings: weight (kg) and Appearance (System, Light, Dark). System is the default. Privacy Policy opens in the browser.'}
+];
+let P='android',T='light';
+function draw(){document.documentElement.dataset.theme=T;document.documentElement.dataset.platform=P;
+ document.getElementById('m').innerHTML=STATES.map(s=>`<figure>${frame(s,P)}<figcaption style="max-width:${P==='ios'?402:390}px"><b>${s.title}</b><code>${s.id}</code><br>${s.cap}</figcaption></figure>`).join('');
+ for(const [id,v] of [['tp',P],['tt',T]])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))}
+document.getElementById('tp').onclick=e=>{if(e.target.dataset.v){P=e.target.dataset.v;draw()}};
+document.getElementById('tt').onclick=e=>{if(e.target.dataset.v){T=e.target.dataset.v;draw()}};
+draw();
+</script>
+</body></html>
