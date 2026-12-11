@@ -44,7 +44,6 @@ final class FakeTrackingSessionStore: NSObject, TrackingSessionStore {
         waiting.forEach { $0.resume() }
     }
 
-    /// The number of loads that have started and are held.
     var heldLoadCount: Int { lock.withLock { heldLoads.count } }
 
     func setClearFailing(_ failing: Bool) { lock.withLock { isClearFailing = failing } }

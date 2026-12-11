@@ -266,7 +266,6 @@ data class RouteState(
      */
     val generatedRoutePath: List<Coordinates> = generatedRoute?.points.orEmpty().map { it.coordinates }
 
-    /** Every point of the plan: the start point, the waypoints and the generated route. */
     val planPoints: List<Coordinates>
         get() = listOfNotNull(startPoint) + waypoints.map { it.coordinates } + generatedRoutePath
 

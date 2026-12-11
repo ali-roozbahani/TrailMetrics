@@ -48,7 +48,6 @@ private final class StubNotification: UNNotification {
     override var request: UNNotificationRequest { stubRequest }
 }
 
-/// A `UNNotificationResponse` over a stub notification.
 private final class StubResponse: UNNotificationResponse {
     private let stubNotification: UNNotification
 

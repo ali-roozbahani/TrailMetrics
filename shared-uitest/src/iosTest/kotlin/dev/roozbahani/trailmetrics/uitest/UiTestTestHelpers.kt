@@ -10,7 +10,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import org.koin.mp.KoinPlatform
 
-/** The history a scenario starts with. */
 internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> = when {
     scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
     scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)

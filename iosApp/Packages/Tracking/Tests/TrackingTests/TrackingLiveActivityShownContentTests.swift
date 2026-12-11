@@ -24,7 +24,7 @@ final class TrackingLiveActivityShownContentTests: XCTestCase {
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
             uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
-            locale: Locale(identifier: "en_IE")   // the metric texts in the comments below, whatever the simulator's
+            locale: Locale(identifier: "en_IE")   // the metric texts in the comments below, on any simulator locale
         )
         controller.start(activityType: "Running")
         return controller
