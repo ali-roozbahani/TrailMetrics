@@ -68,7 +68,6 @@ struct UIApplicationBackgroundTaskClient: BackgroundTaskClient {
     }
 }
 
-/// How the last post of the session-ended notification ended.
 public enum SessionEndedPostOutcome: Equatable, Sendable {
     case posted
     case notAuthorized

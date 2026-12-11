@@ -7,7 +7,6 @@
 
 import SharedKit
 
-/// The lines, the start marker and the camera bounds of a saved activity's map.
 struct DetailsMapPlan: Equatable {
     /// The route the activity was started on, drawn gray under the recorded lines; empty without a plan.
     let plannedLine: [Coordinates]

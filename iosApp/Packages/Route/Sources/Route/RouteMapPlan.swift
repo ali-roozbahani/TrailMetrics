@@ -18,7 +18,6 @@ func isPlanFitNeeded(waypoints: [RoutePoint], planAlreadySeen: Bool) -> Bool {
     !planAlreadySeen && waypoints.count >= minimumWaypointsToFit
 }
 
-/// Every point of the plan: the start point, the waypoints and the generated route.
 func planPoints(startPoint: Coordinates?, waypoints: [RoutePoint], generatedRoute: Route?) -> [Coordinates] {
     (startPoint.map { [$0] } ?? []) + waypoints.map(\.coordinates) + (generatedRoute?.points.map(\.coordinates) ?? [])
 }

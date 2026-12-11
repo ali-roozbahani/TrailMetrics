@@ -348,7 +348,6 @@ public class TrackingViewModel: ObservableObject {
                     userProfile = try await readUserProfileAgain()
                 }
                 guard let userProfile else {
-                    // Nothing is saved or discarded; the user can tap Finish again.
                     isSessionSaved = false
                     emit(.showError(RouteUiErrorGeneral.shared))
                     return
