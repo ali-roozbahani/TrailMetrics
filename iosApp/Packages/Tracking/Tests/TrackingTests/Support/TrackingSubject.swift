@@ -35,7 +35,6 @@ struct TrackingSubject {
     ///   - sessionStore: the store behind the TrackingSessionManager.
     ///   - userProfileRepository: replaces the one built from `profile` and `isProfileStorageFailing`.
     ///   - isRestoring: whether the stored session is still being read (the model starts restoring).
-    ///   - notificationCenter: the ViewModel's notification center.
     ///   - isProfileStorageFailing: whether the user profile repository throws (see FakeUserProfileRepository).
     init(
         scope: SwiftTestScope,

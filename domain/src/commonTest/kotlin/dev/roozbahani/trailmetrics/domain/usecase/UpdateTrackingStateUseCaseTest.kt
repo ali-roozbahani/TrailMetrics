@@ -94,7 +94,6 @@ class UpdateTrackingStateUseCaseTest {
         val newState = useCase(pausedState, resumeEvent)
         assertIs<TrackingState.Tracking>(newState)
 
-        // must be 20 as defined above
         assertEquals(resumeEvent.elapsedRealtimeMillis, newState.metrics.lastUpdateElapsedRealtimeMillis)
         assertEquals(pausedStateMetrics.path, newState.metrics.path)
         assertEquals(pausedStateMetrics.elapsedMillis, newState.metrics.elapsedMillis)

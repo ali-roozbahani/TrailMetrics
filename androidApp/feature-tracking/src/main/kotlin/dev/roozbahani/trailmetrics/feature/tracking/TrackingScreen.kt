@@ -434,7 +434,7 @@ fun TrackingScreen(
                                 Spacer(Modifier.height(12.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (discardable) {
-                                        OutlinedButton( // Discard: asks first, the recording is deleted
+                                        OutlinedButton( // Asks first, the recording is deleted
                                             onClick = { showDiscardConfirmation = true },
                                             // Not while a Finish waits for its snapshot or saves the session.
                                             enabled = !isSnapshotPending && !saveStarted,
