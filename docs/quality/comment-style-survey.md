@@ -4,7 +4,7 @@ The owner's decision of 2026-12-10: a comment answers why, not what. It is writt
 itself (the reason for a choice, a constraint, a workaround, a trap); a comment that repeats what the code does is not
 wanted, in Kotlin and in Swift. The rule is in `tm-android` ("Comments (Kotlin)", `kotlin-conventions.md`) and `tm-ios`
 ("Comments (Swift)"), and the review checks it (`tm-pr-review`, item 19). This file records how the code's comments read
-when the rule was made, so the owner can decide whether a cleanup of the existing ones is worth it.
+when the rule was made; the owner decided the same day to clean up the existing ones (last section).
 
 ## Counts (main at 246f4a2d)
 
@@ -79,6 +79,7 @@ Repeats what (the kinds the rule stops):
 
 About 7% of the sampled `//` comments and 10% of the sampled doc comments repeat what the code says: at those rates,
 about 18 of the 262 production `//` blocks and 63 of the 634 production doc comments (a sample of 90, so a rough
-figure), each harmless. A cleanup pass would touch many files for little
-gain, so the survey does not recommend one; a comment of that kind is better removed when a change touches its code
-anyway. The owner decides.
+figure), each harmless. The survey did not recommend a cleanup pass (many
+files for little gain). The owner decided on 2026-12-10 to clean up the existing comments anyway, area by area: #595
+(Android production code), #596 (shared), #597 (iOS), #598 (tests on every platform) and their follow-ups. The counts
+and examples above describe the code before that cleanup; some of the quoted examples were removed by it.

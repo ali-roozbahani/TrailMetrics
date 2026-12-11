@@ -15,7 +15,6 @@ data class ActivitySummary(
     val snapshotFilePath: String?
 )
 
-/** The list row of this activity. */
 fun ActivityRecord.toSummary(): ActivitySummary = ActivitySummary(
     id = id,
     activityType = activityType,

@@ -2728,8 +2728,6 @@ __attribute__((swift_name("KoinHelper")))
 @end
 
 @interface TMSActivityRecord (Extensions)
-
-/** The list row of this activity. */
 - (TMSActivitySummary *)toSummary __attribute__((swift_name("toSummary()")));
 @end
 

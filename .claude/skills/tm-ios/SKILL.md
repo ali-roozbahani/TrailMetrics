@@ -276,11 +276,12 @@ fails, so observe through a use case that turns the failure into a value on the 
 
 ## Comments (Swift)
 
-As `tm-android` ("Comments (Kotlin)", `kotlin-conventions.md`), owner decision of 2026-12-10, for comments written from
-then on: a `//` comment answers why (a reason for a choice, a constraint, a workaround, a trap), never what the code
+As `tm-android` ("Comments (Kotlin)", `kotlin-conventions.md`), owner decision of 2026-12-10, for new comments and the
+existing ones: a `//` comment answers why (a reason for a choice, a constraint, a workaround, a trap), never what the code
 does; a `///` doc comment states the contract the signature cannot say (a result at its edges, a precondition, a side
-effect, the actor or lifetime it assumes), never the declaration's name again. Comments in code a change does not
-otherwise touch are not rewritten for this rule (`docs/quality/comment-style-survey.md`). Enforced: reviewer only
+effect, the actor or lifetime it assumes), never the declaration's name again. The existing comments were cleaned up
+to it by the owner's decision of 2026-12-10 (#597, #598; the counts before the cleanup are in
+`docs/quality/comment-style-survey.md`). Enforced: reviewer only
 (`tm-pr-review`, item 19). Severity: important.
 
 ## Known deviations in the current code
