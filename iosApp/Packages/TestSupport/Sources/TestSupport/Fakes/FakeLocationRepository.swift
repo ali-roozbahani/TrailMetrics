@@ -50,7 +50,6 @@ public final class FakeLocationRepository: NSObject, LocationRepository {
         lock.withLock { recordedObserveCallCount }
     }
 
-    /// Changes what later `getCurrentLocation()` calls return.
     public func setLocation(_ location: Coordinates) {
         lock.withLock { storedResult = SwiftTestResult.shared.success(value: location) }
     }

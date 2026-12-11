@@ -106,7 +106,6 @@ final class LiveActivityStopUITests: XCTestCase {
 private extension Springboard {
     private var liveActivityStop: XCUIElement { app.buttons["Stop"] }
 
-    /// Opens the Notification Center and taps the Live Activity's Stop.
     func tapLiveActivityStop() {
         openNotificationCenter()
         XCTAssertTrue(liveActivityStop.waitForExistence(timeout: 10), "No Live Activity with a Stop button")

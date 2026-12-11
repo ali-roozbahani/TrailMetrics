@@ -40,7 +40,6 @@ public final class FakeUserProfileRepository: NSObject, UserProfileRepository {
         lock.withLock { isFailingStorage = isFailing }
     }
 
-    /// Replaces the stored profile that later `getUserProfile` calls return.
     public func setProfile(_ profile: UserProfile?) {
         lock.withLock { storedProfile = profile }
     }

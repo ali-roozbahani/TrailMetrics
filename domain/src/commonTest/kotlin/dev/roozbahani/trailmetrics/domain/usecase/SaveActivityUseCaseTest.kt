@@ -34,7 +34,6 @@ class SaveActivityUseCaseTest {
 
     @Test
     fun `invoke calculates calories and saves activity when average speed is available`() = runTest {
-        // Arrange
         val metrics = TrackingMetrics(
             elapsedMillis = 600_000L,
             lastUpdateElapsedRealtimeMillis = 1_600L,
@@ -62,7 +61,6 @@ class SaveActivityUseCaseTest {
             durationMillis = metrics.elapsedMillis
         )
 
-        // Act
         val resultId = useCase(
             activityType = ActivityType.Running,
             plannedRoutePoints = plannedRoutePoints,
@@ -72,7 +70,6 @@ class SaveActivityUseCaseTest {
             snapshotFilePath = "path/to/snapshot.png"
         )
 
-        // Assert
         assertEquals(42L, resultId)
 
         val savedRecord = activityHistoryRepository.savedActivities.single()
@@ -115,7 +112,7 @@ class SaveActivityUseCaseTest {
 
     @Test
     fun `invoke saves null calories when average speed is unavailable`() = runTest {
-        // Arrange: zero elapsed time makes averageSpeedMetersPerSecond null
+        // Zero elapsed time makes averageSpeedMetersPerSecond null.
         val metrics = TrackingMetrics(
             elapsedMillis = 0L,
             lastUpdateElapsedRealtimeMillis = 1_000L,
@@ -126,7 +123,6 @@ class SaveActivityUseCaseTest {
         clock.setWallClockValues(1_000L)
         activityHistoryRepository.nextSavedId = 1L
 
-        // Act
         useCase(
             activityType = ActivityType.Walking,
             plannedRoutePoints = emptyList(),
@@ -136,7 +132,6 @@ class SaveActivityUseCaseTest {
             snapshotFilePath = null
         )
 
-        // Assert
         val savedRecord = activityHistoryRepository.savedActivities.single()
         assertNull(savedRecord.calories)
     }

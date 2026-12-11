@@ -5,7 +5,6 @@
 
 import Route
 
-/// The disclosure answer in memory; `acceptCallCount` counts the stores.
 final class FakeLocationDisclosureConsent: LocationDisclosureConsent {
     var isAccepted: Bool
     private(set) var acceptCallCount = 0
