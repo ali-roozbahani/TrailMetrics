@@ -39,7 +39,6 @@ public class TrackingViewModel: ObservableObject {
     public let plannedRoutePoints: [Coordinates]
     public let startPoint: Coordinates
 
-    /// The one-shot events and the ones kept while no consumer is active.
     private let events = TrackingEventChannel()
 
     /// The one source of "the app is still reading the stored session" (`isRestoring`): `canStart` and

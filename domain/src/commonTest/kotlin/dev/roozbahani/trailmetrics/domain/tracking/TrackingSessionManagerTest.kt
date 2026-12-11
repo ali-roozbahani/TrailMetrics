@@ -59,12 +59,10 @@ class TrackingSessionManagerTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `start transitions to Tracking and begins observing location`() = runTest(testScheduler) {
-        // Arrange
         val updates = MutableSharedFlow<LocationUpdate>()
         locationRepository.setUpdatesFlow(updates)
         clock.setElapsedRealtimeValues(0L, 100L)
 
-        // Act
         manager.start(point1, ActivityType.Running)
         testScheduler.runCurrent()
 
@@ -80,11 +78,9 @@ class TrackingSessionManagerTest {
 
     @Test
     fun `calling start twice does not create duplicate location observation`() = runTest(testScheduler) {
-        // Arrange
         locationRepository.setUpdatesFlow(flowOf())
         clock.setElapsedRealtimeValues(0L)
 
-        // Act
         manager.start(point1, ActivityType.Running)
         manager.start(point1, ActivityType.Running)
         testScheduler.runCurrent()
@@ -98,12 +94,10 @@ class TrackingSessionManagerTest {
 
     @Test
     fun `pause stops location observation`() = runTest(testScheduler) {
-        // Arrange
         val updates = MutableSharedFlow<LocationUpdate>()
         locationRepository.setUpdatesFlow(updates)
         clock.setElapsedRealtimeValues(0L, 100L, 200L)
 
-        // Act Start
         manager.start(point1, ActivityType.Running)
         testScheduler.runCurrent()
 
@@ -111,17 +105,14 @@ class TrackingSessionManagerTest {
         val trackingState = manager.currentState.value as TrackingState.Tracking
         assertEquals(listOf(point1), trackingState.metrics.path)
 
-        // Act Pause
         manager.pause()
         testScheduler.runCurrent()
 
         assertIs<TrackingState.Paused>(manager.currentState.value)
 
-        // Send new location update while paused
         updates.emit(LocationUpdate.Success(coordinates = point2, speedMetersPerSecond = null, accuracyMeters = null))
         testScheduler.advanceUntilIdle()
 
-        // Still paused, path unchanged
         assertIs<TrackingState.Paused>(manager.currentState.value)
         val pausedState = manager.currentState.value as TrackingState.Paused
         assertEquals(listOf(point1), pausedState.metrics.path)
@@ -129,26 +120,22 @@ class TrackingSessionManagerTest {
 
     @Test
     fun `resume continues location observation after a pause`() = runTest(testScheduler) {
-        // Arrange
         val updates = MutableSharedFlow<LocationUpdate>()
         locationRepository.setUpdatesFlow(updates)
         clock.setElapsedRealtimeValues(0L, 100L, 200L)
 
-        // Act Start
         manager.start(point1, ActivityType.Running)
         testScheduler.runCurrent()
 
         assertIs<TrackingState.Tracking>(manager.currentState.value)
         assertEquals(listOf(point1), (manager.currentState.value as TrackingState.Tracking).metrics.path)
 
-        // Act Pause
         manager.pause()
         testScheduler.runCurrent()
 
         assertIs<TrackingState.Paused>(manager.currentState.value)
         assertEquals(listOf(point1), (manager.currentState.value as TrackingState.Paused).metrics.path)
 
-        // Act Resume
         manager.resume()
         testScheduler.runCurrent()
 

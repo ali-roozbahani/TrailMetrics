@@ -15,7 +15,6 @@ public struct RouteView: View {
     @State private var showNoConnection = false
     @State private var mapView: GMSMapView?
     @State private var isMapLoaded = false
-    /// The zoom buttons' icon box grows with the user's text size.
     @ScaledMetric private var zoomIconSize: CGFloat = 20
 
     private let onNavigateToTracking: (Coordinates, [Coordinates], ActivityType) -> Void

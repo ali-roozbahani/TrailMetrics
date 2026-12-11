@@ -63,7 +63,6 @@ final class MapSnapshotWriterTests: XCTestCase {
         XCTAssertEqual(values.isExcludedFromBackup, false)
     }
 
-    /// An image `pixelWidth` x `pixelHeight` pixels, drawn at `scale`.
     private func image(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale

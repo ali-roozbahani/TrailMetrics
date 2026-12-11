@@ -117,11 +117,11 @@ abstract class ActivityHistoryRepositoryImplTest {
         val newRecord = defaultActivity
         val generatedId = repository.saveActivity(newRecord)
 
-        assertNotNull(repository.getActivity(generatedId)) // assert new activity exists
+        assertNotNull(repository.getActivity(generatedId))
 
-        repository.deleteActivity(generatedId) // remove it from database
+        repository.deleteActivity(generatedId)
 
-        assertNull(repository.getActivity(generatedId)) // assert new activity does not exist anymore
+        assertNull(repository.getActivity(generatedId))
     }
 
     @Test
@@ -142,6 +142,6 @@ abstract class ActivityHistoryRepositoryImplTest {
         assertEquals(
             listOf(activity3, activity2, activity1).map { it.toSummary() },
             observedActivities
-        ) // ORDERED DESC
+        )
     }
 }

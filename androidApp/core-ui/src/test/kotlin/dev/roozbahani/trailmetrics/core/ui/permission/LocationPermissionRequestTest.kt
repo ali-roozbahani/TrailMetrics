@@ -94,7 +94,6 @@ class LocationPermissionRequestTest {
         }
     }
 
-    /** Request, Continue, and the system's answer. */
     private fun requestAndAnswer(fine: Boolean, coarse: Boolean) {
         clickRequest()
         clickText(R.string.permission_location_continue)
