@@ -74,14 +74,14 @@ class SessionEndedNotificationOpensFinishCardTest {
             GlobalContext.get().getOrNull<SessionEndedNotifier>(),
             "SessionEndedNotifier is not resolvable from the running app's Koin graph"
         )
-        // The session LiveSessionRule started has no plan: a planned start replaces it. Not a discard first: stopping
-        // the service before it called startForeground() is a crash of the app.
         // The shell user (uid 2000) may not mock locations until its app op is allowed.
         shellOutputs += shell("cmd appops set --uid 2000 MOCK_LOCATION allow")
         PROVIDERS.forEach {
             shellOutputs += shell("cmd location providers add-test-provider $it")
             shellOutputs += shell("cmd location providers set-test-provider-enabled $it true")
         }
+        // The session LiveSessionRule started has no plan: a planned start replaces it. Not a discard first: stopping
+        // the service before it called startForeground() is a crash of the app.
         session.manager.start(ROUTE.first(), ActivityType.Running, ROUTE)
 
         ROUTE.forEachIndexed { index, point ->
