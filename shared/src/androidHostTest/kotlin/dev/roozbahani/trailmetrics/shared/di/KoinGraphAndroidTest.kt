@@ -13,7 +13,9 @@ class KoinGraphAndroidTest {
     // The session-ended notifier needs the application Context, so it is resolved by the device test
     // (SessionEndedNotificationOpensFinishCardTest). Nothing in the graph consumes it: TrackingService
     // reads it with getOrNull. It also needs NotificationMetricTexts, which the app module binds (not part
-    // of this graph); NotificationMetricTextsAdapterTest in androidApp/app asserts that binding.
+    // of this graph); NotificationMetricTextsAdapterTest in androidApp/app asserts that binding. The HttpClient's
+    // headers need AndroidSigningCertSha1, also bound by the app module, only when a request is sent;
+    // AndroidSigningCertSha1BindingTest in androidApp/app asserts that binding.
     @Test
     fun `every definition of the Android graph resolves`() {
         checkKoinGraph(

@@ -155,11 +155,9 @@ State, as the owner reported it on 2026-12-11:
 - **Before the first Android release** (`android-play-console.md`, section 5): the Android key's restriction holds the
   debug SHA-1 only, so a release build would be refused. Add the SHA-1 of the certificate that signs the installed
   release (the Play App Signing key's; the upload key's too if upload-signed builds are installed directly) on the
-  Android directions key and on the Maps SDK key, and the release build must send that value as `ANDROID_CERT_SHA1`.
-  The build cannot take a different `ANDROID_CERT_SHA1` per build type: it is a BuildKonfig field of `data`, whose
-  Android library plugin has no build types, so every build of the app sends the one value read from
-  `local.properties`. Until that changes (queued: `android-cert-sha1-per-build-type`), the release bundle is built
-  with the release SHA-1 in `ANDROID_CERT_SHA1`, and a debug build made with that value is refused.
+  Android directions key and on the Maps SDK key, and put it in `local.properties` as `ANDROID_CERT_SHA1_RELEASE`.
+  Each build type sends its own SHA-1 (`androidApp/app/build.gradle.kts`, bound to `data` through Koin): the release
+  build `ANDROID_CERT_SHA1_RELEASE`, the debug and benchmark builds (signed with the debug key) `ANDROID_CERT_SHA1`.
 
 What Google's pages say (read 2026-12-08):
 
