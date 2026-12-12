@@ -1,0 +1,1 @@
+replace	<TrailColor.swift>	    public static let waypoint =	    public static let shadow = Color.black\n    public static let waypoint =

@@ -1,0 +1,1 @@
+replace	<Color.kt>	MapOutlineWhite = Color(0xFFFFFFFF)	MapOutlineWhite = Color(0xFFFFFFFE)

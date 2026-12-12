@@ -1,0 +1,1 @@
+replace	<TrailColor.swift>	onPrimary = TrailColorRole.onPrimary.color	onPrimary = TrailColorRole.primary.color

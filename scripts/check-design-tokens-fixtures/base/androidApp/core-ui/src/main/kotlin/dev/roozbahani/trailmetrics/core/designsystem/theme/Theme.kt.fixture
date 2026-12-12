@@ -1,0 +1,33 @@
+package theme
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+
+// surfaceTint and primaryFixed have no token and stay unset.
+
+private val LightColorScheme = lightColorScheme(
+    primary = PrimaryLight,
+    onPrimary = OnPrimaryLight,
+    surfaceContainer = SurfaceContainerLight,
+)
+
+private val DarkColorScheme = darkColorScheme(
+    primary = PrimaryDark,
+    onPrimary = OnPrimaryDark,
+    surfaceContainer = SurfaceContainerDark,
+)
+
+internal val LightTrailColors = TrailColors(
+    warning = WarningLight,
+    waypoint = WaypointLight,
+)
+
+internal val DarkTrailColors = TrailColors(
+    warning = WarningDark,
+    waypoint = WaypointDark,
+)
+
+@Composable
+fun TrailMetricsTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme, content = content)
+}

@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <catalog>/brand.colorset: role `brand`, both themes: found a color set, expected none (no token has this name)

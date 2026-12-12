@@ -1,0 +1,4 @@
+exit: 1
+lines: 2
+stderr: <catalog>: role `primary`, light: found no primary.colorset, expected #1b6d24
+stderr: <catalog>: role `primary`, dark: found no primary.colorset, expected #88d982

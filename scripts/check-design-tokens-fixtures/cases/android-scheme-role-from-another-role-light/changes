@@ -1,0 +1,1 @@
+replace	<Theme.kt>	onPrimary = OnPrimaryLight	onPrimary = PrimaryLight

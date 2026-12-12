@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Theme.kt>: role `on-primary`, dark: found no `onPrimary` in DarkColorScheme, expected `OnPrimaryDark`

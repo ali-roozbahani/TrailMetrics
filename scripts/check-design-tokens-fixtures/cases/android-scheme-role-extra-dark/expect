@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Theme.kt>:17: role `outline`, dark: found `outline = WaypointDark` in DarkColorScheme, expected no such role there (it has no token, or belongs in the other kind of block)

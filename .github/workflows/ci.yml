@@ -280,6 +280,10 @@ jobs:
       - name: iOS version settings agree
         run: scripts/check-ios-version-settings.sh
 
+      # The colors in the code of both apps equal the color tokens of design/tokens.json, light and dark.
+      - name: Design tokens match the code
+        run: scripts/check-design-tokens.sh
+
       # The self-tests of group `tooling` (scripts/checks/self-tests-tooling.list), which the gate reads
       # too. The list check fails when a script with a --self-test is on neither list.
       - name: Script self-tests

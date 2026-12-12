@@ -1,0 +1,2 @@
+replace	<TrailColor.swift>	case primary\n	case primary = "on-primary"\n
+replace	<TrailColor.swift>	case onPrimary = "on-primary"	case onPrimary = "primary"

@@ -1,0 +1,23 @@
+package theme
+
+import androidx.compose.ui.graphics.Color
+
+// One line per token and theme.
+
+internal val PrimaryLight = Color(0xFF1B6D24)
+internal val PrimaryDark = Color(0xFF88D982)
+
+internal val OnPrimaryLight = Color(0xFFFFFFFF)
+internal val OnPrimaryDark = Color(0xFF003909)
+
+internal val SurfaceContainerLight = Color(0xFFEEEEE8)
+internal val SurfaceContainerDark = Color(0xFF1E201D)
+
+internal val WarningLight = Color(0xFF775A00)
+internal val WarningDark = Color(0xFFF4BF2A)
+
+internal val WaypointLight = Color(0xFFC62828)
+internal val WaypointDark = Color(0xFFC62828)
+
+/** White in both themes; `Color(0xFF000000)` in a comment is not a literal. */
+val MapOutlineWhite = Color(0xFFFFFFFF)

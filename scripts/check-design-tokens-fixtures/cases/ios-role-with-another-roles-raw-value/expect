@@ -1,0 +1,4 @@
+exit: 1
+lines: 2
+stderr: <TrailColor.swift>:6: role `primary`, both themes: found `case primary = "on-primary"`, expected the raw value "primary"
+stderr: <TrailColor.swift>:7: role `on-primary`, both themes: found `case onPrimary = "primary"`, expected the raw value "on-primary"

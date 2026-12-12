@@ -1,0 +1,6 @@
+delete	<catalog>/primary.colorset/Contents.json
+delete	<catalog>/on-primary.colorset/Contents.json
+delete	<catalog>/surface-container.colorset/Contents.json
+delete	<catalog>/warning.colorset/Contents.json
+delete	<catalog>/waypoint.colorset/Contents.json
+delete	<catalog>/Contents.json

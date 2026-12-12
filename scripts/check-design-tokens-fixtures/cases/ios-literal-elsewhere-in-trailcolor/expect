@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <TrailColor.swift>:13: found the color literal `Color(red`, expected none but `mapOutlineWhite`

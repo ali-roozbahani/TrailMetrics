@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Theme.kt>:11: role `surface-container`, light: found `surfaceContainer = SurfaceContainerDark` in LightColorScheme, expected `SurfaceContainerLight`
