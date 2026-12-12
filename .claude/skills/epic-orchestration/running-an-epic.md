@@ -1,5 +1,7 @@
 # Running an approved epic from one command
 
+How the gates of an epic were made faster, and why, is in `docs/epics/workflow-speed-and-rules.md`; read it before changing a gate, the push hook or the steps below.
+
 Read from `SKILL.md`, "The command". This file is the whole procedure of an epic run: the orchestrator follows it from the owner's sentence to the epic PR that is open, green and waiting for the owner, with no other instruction. The order of the work comes from the plan's `depends_on`, never from the owner at run time. The other files of this skill hold the rules the steps use: `spawning-subtasks.md` (waves, workers), `subtask-prompt.md` (what a worker is given), `subtask-merge.md` (integrating one subtask), `merging-the-epic.md` (the end), `epic-branch-protection.md` (the ruleset check).
 
 **The decision this flow rests on (the owner, 2026-11-19), and a hypothesis:** a subtask is not a PR. Each is built by its worker, taken in, reviewed and gated locally, and merged locally into the integration branch. The branch is pushed once, and one PR into `main` gets CI. The first run tests the decision: see "Evidence".
@@ -36,6 +38,7 @@ Stop at the first failed check and report it (what failed, the exact output, wha
    - the `yaml` block parses by reading: ids are unique, every `depends_on` id exists, there is no cycle, and every subtask has `branch`, `skills`, `allowed_paths`, `acceptance` and `tier2`;
    - every branch is `<feature|bugfix|chore>/<slug>-<subtask-slug>`, the names are distinct, and none exists locally or on `origin` yet;
    - every `allowed_paths` entry is a file path or a directory written `dir/**` (it becomes `--allow dir/` of `scripts/subagent/worktree.sh`), with no `..` and nothing under `.git`; a glob in any other form is a plan defect: stop;
+   - every subtask has a `ui_risk` line (`plan-format.md`, "UI-risky subtasks"). A missing one is not a stop: that subtask's gate runs the UI tests, and the report says so;
    - every skill named exists under `.claude/skills/`;
    - **the paths of each wave are disjoint**, checked on the tracked files and on the new paths the plan names:
 

@@ -52,7 +52,10 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
   UI-test emulator (`emulator-5560`) already attached (`scripts/check-ui-emulator-free.sh`; it never ends an
   emulator, the developer's own one does not trip it).
-- **iOS UI selection on an epic subtask.** On an epic subtask's gate (found as for `test-only`),
+- **No UI suite on an epic subtask.** An epic subtask's gate (found as for `test-only`) runs no UI suite when its plan says
+  `ui_risk: none` (`epic-orchestration`, `plan-format.md`, "UI-risky subtasks"). A marked subtask, a missing line or an unreadable plan
+  runs the suites the UI scope names. It is a narrowed pass: no push marker. The integration branch and every ordinary branch are not affected.
+- **iOS UI selection on an epic subtask.** When the iOS UI suite runs on an epic subtask's gate,
   `scripts/classify-changes.sh --ui-select` maps the changed paths to iOS UI-test classes: `iosApp/Packages/Route/**`
   the classes in `Route/`, `iosApp/Packages/Tracking/**` those in `Tracking/`, `iosApp/Packages/History/**` the two
   `Details*` classes, and `AccessibilityAuditUITests` and `LaunchUITests` in every selection. Any other path, and a

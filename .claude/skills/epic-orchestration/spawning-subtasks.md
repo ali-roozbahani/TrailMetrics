@@ -53,7 +53,7 @@ Parallel workers need separate working trees: two agents on one checkout would s
 integration (take, review, gate, local merge) happens in the main clone, so **the gate never runs in a worktree** for an epic, which removes
 the question of the pass marker per worktree (it is verified, see `worktree-isolation.md`, and not relied on here).
 
-- **Resource contention.** Every subtask runs the full gate. Its heavy steps (Gradle
+- **Resource contention.** Every subtask runs the gate without the two UI suites, unless its plan marks it with a `ui_risk` (`plan-format.md`, "UI-risky subtasks"). The gate's heavy steps (Gradle
   `detekt`, `lint`, `allTests test`, the Kover coverage report and `koverVerify`,
   `assembleDebug`, plus SwiftLint, the XCFramework build and `xcodebuild` once the diff
   touches `iosApp/` or the shared layer) run unless `scripts/classify-changes.sh` decides

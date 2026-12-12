@@ -25,6 +25,7 @@ Read from `SKILL.md`, "The plan". The rules are there; this file holds the plan 
   allowed_paths:
     - <glob>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`tm-design`)>
+  ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
     - <checkable statement>
   tier2: <the automated tests that cover the subtask's user-visible behavior, or the human
@@ -72,6 +73,19 @@ A subtask whose result only works together with another's (one half of a contrac
 from the start, as one integration unit (the gate runs once on the combination, each is reviewed on its own and merged on the combination's gate result, the
 earlier one first: `subtask-merge.md`, step 7). The first epic's example is in `LEARNINGS.md`. A plan that leaves the pair separate and finds out at the first
 gate has paid a stop for it.
+
+## UI-risky subtasks
+
+A subtask's gate runs everything except the two UI suites; the epic's final gate runs both (owner decision of 2026-12-12,
+`docs/epics/workflow-speed-and-rules.md`, W1). A break that only a UI test finds then appears at the end, after later subtasks were built
+on it. `ui_risk: <reason>` marks a subtask where that would cost most, and its gate runs the UI tests its diff touches:
+
+- it changes the app's start, the root view or the navigation;
+- it changes a permission, a notification or the Live Activity;
+- a later subtask builds on the screen it changes.
+
+Otherwise write `ui_risk: none`. The gate reads the line from the plan on the subtask's branch. Without the line, or when it cannot read the
+plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
 
 ## Acceptance coverage (optional)
 

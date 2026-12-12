@@ -12,7 +12,7 @@
 #                                           merge-subtask.sh accepts it. The implementer may run it in its worktree.
 #   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only),
 #                                           the stop at the first failure, --static, the review precondition, the
-#                                           epic-subtask detection, the iOS UI selection and the narrowed pass (no real
+#                                           epic-subtask detection, the UI risk, the iOS UI selection and the narrowed pass (no real
 #                                           step runs; exit 0 = all ok)
 #
 # Exit codes: 0 = all required checks passed. Non-zero = do not push (2: usage).
@@ -50,7 +50,11 @@
 # not from the merge-base with origin/main; every other base-compared check keeps the merge-base. Such a narrowed
 # pass is recorded in `.gate-passed-heads` (scripts/epic/merge-subtask.sh) but writes no push marker, and removes a
 # marker an earlier run left: no push can rest on it.
-# iOS UI selection (owner decision D7 of the same plan): on an epic subtask found the same way, when the iOS UI suite
+# UI risk (owner decision of 2026-12-12, W1 of docs/epics/workflow-speed-and-rules.md): an epic subtask found the same
+# way runs no UI suite when its plan says `ui_risk: none` for it and for every subtask of its `gate_with`; the epic's
+# final gate runs both. Any other answer (a reason, no line, no plan, no matching block, something unreadable) runs the
+# suites its UI scope names (gate_ui_risk). A pass without them is a narrowed pass as above: recorded, no push marker.
+# iOS UI selection (owner decision D7 of docs/epics/gate-speed-and-live-activity-flake.md): on an epic subtask found the same way, when the iOS UI suite
 # runs anyway, scripts/classify-changes.sh --ui-select maps the changed paths since that tip to iOS UI-test classes, and
 # the iOS UI step runs only those (scripts/ios-ui-tests.sh --tests <class>, once per class, one run). The gate prints
 # the selection and the paths behind it. Any other path, a mixed diff, an error, no integration branch or an answer
@@ -702,7 +706,11 @@ gate_ui_tests() {
         run_step "Android UI tests" ui_tests_step "Android UI tests" android "$ANDROID_UI_LIMIT" scripts/android-ui-tests.sh
     else
         echo "==> Android UI tests"
-        echo "    skipped: the UI scope of this branch is $UI_SCOPE (decision $DECISION)"
+        if [ "${UI_RISK_SKIP:-false}" = true ]; then
+            echo "    skipped: $UI_RISK_NOTE"
+        else
+            echo "    skipped: the UI scope of this branch is $UI_SCOPE (decision $DECISION)"
+        fi
     fi
     # The iOS UI tests: the full suite of scheme TrailMetricsUITests on the pinned simulator
     # (scripts/ios-ui-tests.sh builds the test-only variant, prints the simulator, runtime and Xcode it ran
@@ -723,7 +731,11 @@ gate_ui_tests() {
         fi
     else
         echo "==> iOS UI tests"
-        echo "    skipped: the UI scope of this branch is $UI_SCOPE (decision $DECISION)"
+        if [ "${UI_RISK_SKIP:-false}" = true ]; then
+            echo "    skipped: $UI_RISK_NOTE"
+        else
+            echo "    skipped: the UI scope of this branch is $UI_SCOPE (decision $DECISION)"
+        fi
     fi
 }
 
@@ -961,6 +973,62 @@ gate_test_scope_base() {
         GATE_SUBTASK_NOTE="epic subtask $GATE_SUBTASK_LABEL: the test-only class is taken from that tip"
     else
         GATE_SUBTASK_NOTE="not an epic subtask ($out): the test-only class is taken from the merge-base with origin/main"
+    fi
+}
+
+# gate_read_ui_risk <plan file> <subtask branch>: reads `ui_risk:` of the plan's subtask whose `branch:` is <subtask
+# branch>, and of every subtask its `gate_with:` names (the gate runs once on such a pair). Returns 0 only when each of
+# them says exactly `ui_risk: none`; otherwise returns 1 and prints why, and the caller runs the UI suites (fail safe).
+# A block starts at `- id: <id>` and ends at the next one or at the end of the fenced yaml; a comment after ` #` is ignored.
+gate_read_ui_risk() {
+    local plan="$1" branch="$2"
+    [ -f "$plan" ] && [ -r "$plan" ] || { echo "no readable plan at ${plan#"$REPO_ROOT"/}"; return 1; }
+    awk -v branch="$branch" '
+        function value(line) {
+            sub(/^[^:]*:/, "", line); sub(/[ \t]+#.*$/, "", line); gsub(/^[ \t]+|[ \t]+$/, "", line); return line
+        }
+        /^```/ { id = ""; next }
+        /^- id:/ { id = value($0); if (id in seen) twice = id; seen[id] = 1; next }
+        id == "" { next }
+        /^  branch:/ { if (value($0) == branch) { own = id; owners++ } next }
+        /^  ui_risk:/ { risk[id] = value($0); has[id]++; next }
+        /^  gate_with:/ { with[id] = value($0); next }
+        END {
+            if (twice != "") { print "the plan has two subtasks with the id " twice; exit 1 }
+            if (owners != 1) { print "the plan has " (owners + 0) " subtasks with the branch " branch; exit 1 }
+            list = with[own]; gsub(/[][,]/, " ", list)
+            n = split(own " " list, ids, " ")
+            for (i = 1; i <= n; i++) {
+                if (!(ids[i] in seen)) { print "gate_with names " ids[i] ", which the plan does not have"; exit 1 }
+                if (has[ids[i]] != 1) { print ids[i] " has no single ui_risk line"; exit 1 }
+                if (risk[ids[i]] != "none") { print ids[i] " is marked: " (risk[ids[i]] == "" ? "(empty)" : risk[ids[i]]); exit 1 }
+            }
+        }' "$plan"
+}
+
+# gate_ui_risk: whether the UI suites of an epic subtask run (header, "UI risk"). Only when a suite would run and the
+# branch is an epic subtask (GATE_SUBTASK_LABEL, set by gate_test_scope_base). When the plan says `none`, both suites
+# are off and the pass is narrowed; UI_RISK_NOTE says what was decided and why, for the report.
+gate_ui_risk() {
+    local out branch why
+    UI_RISK_NOTE=""
+    UI_RISK_SKIP=false
+    [ "$RUN_ANDROID_UI" = true ] || [ "$RUN_IOS_UI" = true ] || return 0
+    [ -n "${GATE_SUBTASK_LABEL:-}" ] || return 0
+    if ! out="$(gate_epic_subtask_tip)"; then
+        UI_RISK_NOTE="the UI tests run: the epic of this subtask cannot be read ($out)"
+        return 0
+    fi
+    branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)"
+    if why="$(gate_read_ui_risk "$REPO_ROOT/docs/epics/${out#* feature/epic/}.md" "$branch" 2>&1)"; then
+        RUN_ANDROID_UI=false
+        RUN_IOS_UI=false
+        UI_RISK_SKIP=true
+        GATE_NARROWED=true
+        GATE_NARROWED_KIND="gate without the UI suites"
+        UI_RISK_NOTE="no UI suite runs: the plan says ui_risk: none. The epic's final gate runs both; this is not a UI pass"
+    else
+        UI_RISK_NOTE="the UI tests run: $why"
     fi
 }
 
@@ -1517,6 +1585,78 @@ gate_self_test() {
         st_ok "a failed selected iOS UI step stops the gate and records no pass"
     else st_bad "a failed selected iOS UI step: rc $(cat "$ST_ROOT/ui-select-fail.rc")"; fi
 
+    # 2d-2. The UI risk of an epic subtask (W1 of docs/epics/workflow-speed-and-rules.md), with the real detection in a
+    # scratch repository that holds a plan: only `ui_risk: none`, for the subtask and for its gate_with, turns both UI
+    # suites off and narrows the pass. Everything unclear, the integration branch and an ordinary branch keep them.
+    local rk="$ST_ROOT/risk" rk_got
+    rk_git() { git -C "$rk" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+    # rk_decide <branch>: `<run Android UI>|<run iOS UI>|<narrowed>|<note>`
+    rk_decide() {
+        rk_git switch -q "$1" || return 1
+        (
+            REPO_ROOT="$rk"; BASE_REF="$(rk_git rev-parse main)"
+            RUN_ANDROID_UI=true; RUN_IOS_UI=true; GATE_NARROWED=false; GATE_NARROWED_KIND="test-only class"
+            gate_test_scope_base
+            gate_ui_risk
+            echo "$RUN_ANDROID_UI|$RUN_IOS_UI|$GATE_NARROWED|$UI_RISK_NOTE"
+        )
+    }
+    if git init -q "$rk" && rk_git commit -q --allow-empty -m base && rk_git branch -M main \
+        && rk_git switch -q -c feature/epic/demo && mkdir -p "$rk/docs/epics" \
+        && printf '%s\n' '# Epic: demo' '```yaml' \
+            '- id: S1' '  branch: chore/demo-s1' '  gate_with: []   # alone' '  ui_risk: none   # no screen changes' \
+            '- id: S2' '  branch: chore/demo-s2' '  ui_risk: the app start changes' \
+            '- id: S3' '  branch: chore/demo-s3' \
+            '- id: S4' '  branch: chore/demo-s4' '  gate_with: [S2]' '  ui_risk: none' \
+            '- id: S5' '  branch: chore/demo-s5' '  gate_with: [S1]' '  ui_risk: none' \
+            '- id: S6' '  branch: chore/demo-s6' '  ui_risk:' \
+            '- id: S7' '  branch: chore/demo-s7' '  gate_with: [S9]' '  ui_risk: none' '```' \
+            '  branch: chore/demo-prose' '  ui_risk: none' > "$rk/docs/epics/demo.md" \
+        && rk_git add -A && rk_git commit -q -m plan; then
+        local rk_branch rk_want
+        for rk_branch in s1 s2 s3 s4 s5 s6 s7 s8 prose; do rk_git branch "chore/demo-$rk_branch" feature/epic/demo; done
+        rk_git branch chore/plain main
+        for rk_branch in s1 s5; do
+            rk_got="$(rk_decide "chore/demo-$rk_branch")"
+            case "$rk_got" in
+                'false|false|true|no UI suite runs: '*) st_ok "ui_risk: none ($rk_branch): no UI suite, a narrowed pass" ;;
+                *) st_bad "ui_risk: none ($rk_branch): $rk_got" ;;
+            esac
+        done
+        while IFS='=' read -r rk_branch rk_want; do
+            rk_got="$(rk_decide "chore/demo-$rk_branch")"
+            if [ "$rk_got" = "true|true|false|the UI tests run: $rk_want" ]; then st_ok "the UI tests run ($rk_branch): $rk_want"
+            else st_bad "the UI tests should run ($rk_branch, $rk_want): $rk_got"; fi
+        done <<'CASES'
+s2=S2 is marked: the app start changes
+s3=S3 has no single ui_risk line
+s4=S2 is marked: the app start changes
+s6=S6 is marked: (empty)
+s7=gate_with names S9, which the plan does not have
+s8=the plan has 0 subtasks with the branch chore/demo-s8
+prose=the plan has 0 subtasks with the branch chore/demo-prose
+CASES
+        for rk_branch in feature/epic/demo chore/plain; do
+            rk_got="$(rk_decide "$rk_branch")"
+            if [ "$rk_got" = "true|true|false|" ]; then st_ok "$rk_branch is no subtask: its UI suites run"
+            else st_bad "$rk_branch is no subtask: $rk_got"; fi
+        done
+        rk_git switch -q chore/demo-s1 && rk_git rm -q docs/epics/demo.md && rk_git commit -q -m "no plan"
+        rk_got="$(rk_decide chore/demo-s1)"
+        if [ "$rk_got" = "true|true|false|the UI tests run: no readable plan at docs/epics/demo.md" ]; then st_ok "without a plan file the UI tests run"
+        else st_bad "without a plan file: $rk_got"; fi
+    else
+        st_bad "no scratch repository for the UI risk"
+    fi
+    # The sequence of such a pass: every step but the two UI ones, recorded, no push marker.
+    st_run full full true false false - ui-risk "" "" true "" "gate without the UI suites"
+    if [ "$(st_steps ui-risk)" = "$(printf '%s' "$full" | sed 's/ui emulator free|//; s/Android UI tests|iOS UI tests|//')" ] \
+        && [ "$(st_last ui-risk)" = "GATE_EXIT 0 HEAD $st_sha" ] && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] \
+        && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null \
+        && grep -qF 'All required checks of the gate without the UI suites passed for epic subtask' "$ST_ROOT/ui-risk.out"; then
+        st_ok "a subtask pass without the UI suites runs every other step, is recorded and writes no push marker"
+    else st_bad "a subtask pass without the UI suites: $(st_steps ui-risk), $(st_last ui-risk)"; fi
+
     # 2e. The record of a UI-test run: an iOS run with a selection is recorded with --selected, a full run without it,
     # and an Android run never with it (scripts/ui-flake.sh: a selected pass is never the pass of a flake).
     local rec_out
@@ -1784,6 +1924,13 @@ if [ "$DECISION" = full ]; then
     esac
 fi
 
+# An epic subtask whose plan says `ui_risk: none` runs no UI suite (gate_ui_risk). Before the iOS steps are decided: an
+# iOS or shared change still runs them, without the UI suite.
+GATE_NARROWED_KIND="test-only class"
+UI_RISK_NOTE=""
+UI_RISK_SKIP=false
+gate_ui_risk
+
 # One flag for both the secrets config check and the iOS steps below, so the iOS steps never run
 # without that check having run first. The iOS UI tests need the same builds, so they set it too.
 RUN_IOS_STEPS=false
@@ -1795,7 +1942,6 @@ fi
 IOS_UI_CLASSES=""
 UI_SELECT_OUT=""
 UI_SELECT_NOTE=""
-GATE_NARROWED_KIND="test-only class"
 gate_ui_select
 
 
@@ -1828,6 +1974,10 @@ if [ "$DECISION" = test-only ]; then
         # No script path in this block: scripts/check-heavy-scripts.sh reads the gate's DECISION blocks.
         echo "    narrowed subtask pass: recorded for the epic merge step, no push marker"
     fi
+fi
+if [ -n "$UI_RISK_NOTE" ]; then
+    echo "==> UI suites of this epic subtask (docs/epics plan, ui_risk)"
+    echo "    $UI_RISK_NOTE"
 fi
 # Report only: the iOS UI selection and the paths behind it (gate_ui_select), whenever the iOS UI suite runs.
 if [ -n "$UI_SELECT_NOTE" ]; then
