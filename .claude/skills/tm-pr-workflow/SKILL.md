@@ -51,11 +51,7 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   the rest; the `OPEN #n` and `NO_PR` lines it prints go in the report. A hook refuses to create a
   new branch until `scripts/prune-merged-branches.sh --check` exits 0 (exit 4 is unknown: report
   it, don't bypass). GitHub deletes the remote branch itself ("Automatically delete head
-  branches" is on). It keeps the review tree's branch `local-review-tree` and moves it
-  to `main` (line `local-review-tree RESET`) once no other branch or remote-tracking ref holds
-  its tip, so no ref keeps a merged PR's commits beside `main`, and leaves it alone otherwise
-  (`KEPT held by <ref>`). It acts on `.git/review-tree` alone; the branch checked out in any
-  other worktree is left as it is (`KEPT checked out in <path>`).
+  branches" is on).
 - `scripts/main-ui-run.sh --status` prints the last full UI run of both platforms on `main` (its SHA, result and
   time) and `DUE <reason>` or `NOT_DUE <reason>`. `DUE` is reported first; with an empty queue run
   `scripts/main-ui-run.sh --auto` before the task (`tm-agent-loop`, section 9), so a run that was due when the
