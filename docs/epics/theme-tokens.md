@@ -10,7 +10,7 @@
   Material You dynamic color.
 - **Approved by:** the owner, 2026-12-12, by merging the PR that adds this plan (`/docs/epics/` is a protected path). O1 to O15 are the owner's
   decisions of that day; D1 to D7 are approved with the plan.
-- **Status:** the owner approves this plan by merging the PR that adds it (#614). No question is open.
+- **Status:** done (all six subtasks merged into the integration branch, 2026-12-12).
 - **Source:** the owner's task of 2026-12-12.
 
 ## Why an epic
