@@ -51,7 +51,7 @@ struct MetricsDisplay: View {
             }
         }
         .padding(8)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var speedLabel: Text {
@@ -74,11 +74,12 @@ private struct TrackingMetricCell: View {
                     .accessibilityHidden(true)
                 label
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
             }
             Text(value)
                 .font(.headline)
         }
+        .foregroundStyle(TrailColor.onSurface)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)

@@ -27,6 +27,7 @@ func makeViewModel(
     locationRepository: FakeLocationRepository = FakeLocationRepository(location: RouteFixtures.startPoint),
     directionsRepository: FakeDirectionsRepository = FakeDirectionsRepository(route: RouteFixtures.route),
     userProfileRepository: FakeUserProfileRepository = FakeUserProfileRepository(),
+    themeModeRepository: FakeThemeModeRepository = FakeThemeModeRepository(),
     routeDraftKeeper: RouteDraftKeeper = makeRouteDraftKeeper(),
     locationDisclosure: LocationDisclosureConsent = FakeLocationDisclosureConsent(isAccepted: true)
 ) -> RouteViewModel {
@@ -34,6 +35,7 @@ func makeViewModel(
         getCurrentLocationUseCase: GetCurrentLocationUseCase(locationRepository: locationRepository),
         generateClosedRouteUseCase: GenerateClosedRouteUseCase(directionsRepository: directionsRepository),
         userProfileRepository: userProfileRepository,
+        themeModeRepository: themeModeRepository,
         routeDraftKeeper: routeDraftKeeper,
         locationDisclosure: locationDisclosure
     )

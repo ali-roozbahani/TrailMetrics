@@ -25,14 +25,17 @@ struct StartTrackingPanel: View {
                     Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.clockwise") }
                 }
                 .buttonStyle(.bordered)
-                .tint(.trailGreen)
-                Button(action: onStartTrackingClicked) { Text("Start Tracking", bundle: .module) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.trailGreen)
+                .tint(TrailColor.primary)
+                Button(action: onStartTrackingClicked) {
+                    Text("Start Tracking", bundle: .module)
+                        .foregroundStyle(TrailColor.onPrimary)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(TrailColor.primary)
             }
         }
         .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -50,7 +53,7 @@ private struct ActivityTypeControl: View {
             }
         }
         .padding(4)
-        .background(Color(.systemFill), in: RoundedRectangle(cornerRadius: 10))
+        .background(TrailColor.surfaceVariant, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func segment(for activityType: ActivityType) -> some View {
@@ -66,9 +69,9 @@ private struct ActivityTypeControl: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
+            .foregroundStyle(isSelected ? TrailColor.onPrimary : TrailColor.onSurface)
             .background(
-                isSelected ? Color.trailGreen : Color.clear,
+                isSelected ? TrailColor.primary : Color.clear,
                 in: RoundedRectangle(cornerRadius: 8)
             )
         }

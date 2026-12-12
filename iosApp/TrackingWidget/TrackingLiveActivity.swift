@@ -4,6 +4,7 @@
 //
 
 import AppIntents
+import DesignSystem
 import SwiftUI
 import WidgetKit
 
@@ -11,8 +12,10 @@ struct TrackingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TrackingActivityAttributes.self) { context in
             TrackingLockScreenView(context: context)
-                .activityBackgroundTint(Color.black.opacity(0.55))
-                .activitySystemActionForegroundColor(.white)
+                // Not `activityBackgroundTint`: with the device in light, iOS 26.5 drew the tint in its light color
+                // under content in the dark ones. Drawn here, text and background always have the same theme.
+                .background(TrailColor.surfaceContainer)
+                .activitySystemActionForegroundColor(TrailColor.onSurface)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -45,7 +48,7 @@ struct TrackingLiveActivity: Widget {
                         Button(intent: StopTrackingIntent()) {
                             Label { Text("Stop", bundle: .main) } icon: { Image(systemName: "stop.fill") }
                         }
-                        .tint(.red)
+                        .tint(TrailColor.error)
                     }
                     .padding(.top, 4)
                 }
@@ -70,7 +73,7 @@ struct TrackingLiveActivity: Widget {
         VStack(spacing: 2) {
             Image(systemName: systemImage)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(TrailColor.onSurfaceVariant)
                 .accessibilityHidden(true)
             value()
                 .font(.headline)
@@ -92,11 +95,12 @@ private struct TrackingLockScreenView: View {
                     Image(systemName: activitySymbolName(for: context.attributes.activityType))
                 }
                 .font(.headline)
+                .foregroundStyle(TrailColor.onSurface)
                 Spacer()
                 Button(intent: StopTrackingIntent()) {
                     Label { Text("Stop", bundle: .main) } icon: { Image(systemName: "stop.fill") }
                 }
-                .tint(.red)
+                .tint(TrailColor.error)
             }
 
             if context.isStale {
@@ -136,12 +140,13 @@ private struct TrackingLockScreenView: View {
                     .accessibilityHidden(true)
                 label
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
             }
             value()
                 .font(.headline)
                 .monospacedDigit()
         }
+        .foregroundStyle(TrailColor.onSurface)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -170,9 +175,10 @@ private struct TrackingStoppedText: View {
         VStack(spacing: 2) {
             Text("Tracking stopped", bundle: .main)
                 .font(.headline)
+                .foregroundStyle(TrailColor.onSurface)
             Text("Tap to open TrailMetrics and continue.", bundle: .main)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(TrailColor.onSurfaceVariant)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

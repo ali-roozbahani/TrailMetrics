@@ -3,6 +3,7 @@
 //  History
 //
 
+import DesignSystem
 import SwiftUI
 
 /// Mirrors `Tracking`'s private `TrackingMetricCell` layout (icon + label + value), shared
@@ -19,11 +20,12 @@ struct HistoryMetricCell: View {
                     .accessibilityHidden(true)
                 label
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
             }
             Text(value)
                 .font(.headline)
         }
+        .foregroundStyle(TrailColor.onSurface)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
