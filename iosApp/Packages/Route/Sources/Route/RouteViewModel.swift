@@ -53,6 +53,7 @@ public class RouteViewModel: ObservableObject {
     private let getCurrentLocationUseCase: GetCurrentLocationUseCase
     private let generateClosedRouteUseCase: GenerateClosedRouteUseCase
     private let userProfileRepository: UserProfileRepository
+    private let themeModeRepository: ThemeModeRepository
     private let routeDraftKeeper: RouteDraftKeeper
     private let locationDisclosure: LocationDisclosureConsent
 
@@ -60,12 +61,14 @@ public class RouteViewModel: ObservableObject {
         getCurrentLocationUseCase: GetCurrentLocationUseCase = KoinHelper().getCurrentLocationUseCase(),
         generateClosedRouteUseCase: GenerateClosedRouteUseCase = KoinHelper().generateClosedRouteUseCase(),
         userProfileRepository: UserProfileRepository = KoinHelper().userProfileRepository(),
+        themeModeRepository: ThemeModeRepository = KoinHelper().themeModeRepository,
         routeDraftKeeper: RouteDraftKeeper = KoinHelper().routeDraftKeeper(),
         locationDisclosure: LocationDisclosureConsent = UserDefaultsLocationDisclosureConsent()
     ) {
         self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.generateClosedRouteUseCase = generateClosedRouteUseCase
         self.userProfileRepository = userProfileRepository
+        self.themeModeRepository = themeModeRepository
         self.routeDraftKeeper = routeDraftKeeper
         self.locationDisclosure = locationDisclosure
 
@@ -271,12 +274,24 @@ public class RouteViewModel: ObservableObject {
         savePlan()
     }
 
-    public func saveUserProfile(weightKg: Double) {
+    /// The saved theme choice, for the profile sheet as it opens.
+    public var savedThemeMode: ThemeMode {
+        themeModeRepository.themeMode.value ?? .system
+    }
+
+    /// Saves what the profile sheet changed; nil leaves the stored value as it is. The weight goes first: when its
+    /// write fails, the theme stays too.
+    public func saveUserProfile(weightKg: Double?, themeMode: ThemeMode? = nil) {
         Task {
-            let profile = UserProfile(weightKg: weightKg)
             do {
-                try await userProfileRepository.saveUserProfile(userProfile: profile)
-                userProfile = profile
+                if let weightKg {
+                    let profile = UserProfile(weightKg: weightKg)
+                    try await userProfileRepository.saveUserProfile(userProfile: profile)
+                    userProfile = profile
+                }
+                if let themeMode {
+                    try await themeModeRepository.setThemeMode(mode: themeMode)
+                }
             } catch {
                 emitError(error)
             }

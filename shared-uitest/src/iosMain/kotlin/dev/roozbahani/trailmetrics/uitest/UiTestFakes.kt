@@ -6,11 +6,13 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
+import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
 import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
@@ -22,6 +24,8 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -205,6 +209,17 @@ internal class UiTestUserProfileRepository(initialProfile: UserProfile?) : UserP
     @Throws(Exception::class, CancellationException::class)
     override suspend fun saveUserProfile(userProfile: UserProfile) {
         profile.value = userProfile
+    }
+}
+
+/** Starts at [ThemeMode.System], already read, and keeps a chosen theme for this launch only. */
+internal class UiTestThemeModeRepository : ThemeModeRepository {
+    private val _themeMode = MutableStateFlow<ThemeMode?>(ThemeMode.System)
+    override val themeMode: StateFlow<ThemeMode?> = _themeMode.asStateFlow()
+
+    @Throws(Exception::class, CancellationException::class)
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        _themeMode.value = mode
     }
 }
 

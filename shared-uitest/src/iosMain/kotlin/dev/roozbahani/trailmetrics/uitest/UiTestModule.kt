@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.uitest
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
@@ -12,7 +13,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The bindings that replace the production ones in UI-test mode. With these seven overridden,
+ * The bindings that replace the production ones in UI-test mode. With these eight overridden,
  * nothing resolves the Room database, the iOS location repository, the HTTP client or the
  * user-defaults storage, so Koin (whose singles are lazy) never creates them.
  *
@@ -20,13 +21,16 @@ import org.koin.dsl.module
  * session store is [productionSessionStore], the production (Room) binding that [doInitKoinIosForUiTest]
  * resolved before this module replaced it, used as it is or wrapped in [UiTestPreparedSessionStore]; such a
  * scenario creates the Room database, nothing else of the list above. The same holds for a scenario on the
- * production route-draft store ([UiTestScenario.productionRouteDraftStore]): [productionRouteDraftStore].
+ * production route-draft store ([UiTestScenario.productionRouteDraftStore]): [productionRouteDraftStore]. A scenario
+ * on the production theme repository ([UiTestScenario.productionThemeMode]) gets [productionThemeModeRepository] and
+ * creates the user-defaults storage, no database.
  */
 internal fun uiTestOverrideModule(
     scenario: UiTestScenario,
     controls: UiTestControls,
     productionSessionStore: TrackingSessionStore? = null,
-    productionRouteDraftStore: RouteDraftStore? = null
+    productionRouteDraftStore: RouteDraftStore? = null,
+    productionThemeModeRepository: ThemeModeRepository? = null
 ): Module = module {
     single<LocationRepository> {
         UiTestLocationRepository(
@@ -46,7 +50,18 @@ internal fun uiTestOverrideModule(
     single<UserProfileRepository> {
         UiTestUserProfileRepository(initialProfile = if (scenario.seedsProfile) UiTestFixtures.profile else null)
     }
+    single<ThemeModeRepository> { themeModeRepositoryOf(scenario, productionThemeModeRepository) }
 }
+
+private fun themeModeRepositoryOf(
+    scenario: UiTestScenario,
+    productionThemeModeRepository: ThemeModeRepository?
+): ThemeModeRepository =
+    if (scenario.productionThemeMode == null) {
+        UiTestThemeModeRepository()
+    } else {
+        checkNotNull(productionThemeModeRepository) { "UI test: $scenario needs the production theme repository" }
+    }
 
 private fun routeDraftStoreOf(
     scenario: UiTestScenario,

@@ -17,28 +17,7 @@ import UIKit
 /// handling at all.
 struct TrackingMapView: UIViewRepresentable {
     private static let defaultZoom: Float = 15
-    private static let travelColor = UIColor(Color.trailGreen)
     private static let fitPadding: CGFloat = 64
-
-    /// A plain circular dot, matching Android's `CurrentLocationMarker` (20dp circle,
-    /// trailGreen fill, 3dp white border, centered on the coordinate) — rather than
-    /// GMSMarker's default pin-shaped image, which reads as a place marker, not a
-    /// live position indicator.
-    private static let currentLocationMarkerImage: UIImage = {
-        let diameter: CGFloat = 20
-        let borderWidth: CGFloat = 3
-        let size = CGSize(width: diameter, height: diameter)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { context in
-            let outerRect = CGRect(origin: .zero, size: size)
-            UIColor.white.setFill()
-            context.cgContext.fillEllipse(in: outerRect)
-
-            let innerRect = outerRect.insetBy(dx: borderWidth, dy: borderWidth)
-            UIColor(Color.trailGreen).setFill()
-            context.cgContext.fillEllipse(in: innerRect)
-        }
-    }()
 
     let startPoint: Coordinates
     let plannedRoutePoints: [Coordinates]
@@ -62,6 +41,8 @@ struct TrackingMapView: UIViewRepresentable {
     // is the fix.
     @Binding var snapshotRequestID: UUID?
     let onSnapshotReady: (String?) -> Void
+    /// The app's effective theme, which can differ from the system's.
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeUIView(context: Context) -> GMSMapView {
         let options = GMSMapViewOptions()
@@ -80,9 +61,13 @@ struct TrackingMapView: UIViewRepresentable {
             plannedRoutePoints: plannedRoutePoints,
             traveledSegment: traveledSegment,
             recordedLines: recordedLines,
-            marker: markerCoordinates
+            marker: markerCoordinates,
+            colorScheme: colorScheme
         )
         let coordinator = context.coordinator
+        if coordinator.shown?.colorScheme != colorScheme {
+            mapView.overrideUserInterfaceStyle = UIUserInterfaceStyle(colorScheme)
+        }
         apply(trackingMapChanges(from: coordinator.shown, to: content), of: content, on: mapView, coordinator)
         coordinator.shown = content
 
@@ -106,12 +91,16 @@ struct TrackingMapView: UIViewRepresentable {
         on mapView: GMSMapView,
         _ coordinator: Coordinator
     ) {
+        let colors = TrackingMapColors(colorScheme: content.colorScheme)
+        if changes.recolors {
+            coordinator.recolor(with: colors)
+        }
         if changes.redrawsPlannedRoute {
-            update(&coordinator.plannedLine, to: content.plannedRoute, color: .systemGray,
+            update(&coordinator.plannedLine, to: content.plannedRoute, color: colors.plannedLine,
                    layer: TrackingMapLayer.plannedRoute, on: mapView)
         }
         if changes.redrawsTraveledSegment {
-            update(&coordinator.traveledLine, to: content.traveledSegment, color: Self.travelColor,
+            update(&coordinator.traveledLine, to: content.traveledSegment, color: colors.travelLine,
                    layer: TrackingMapLayer.traveledSegment, on: mapView)
         }
         if let removedFrom = changes.removesRecordedLinesFrom {
@@ -120,7 +109,7 @@ struct TrackingMapView: UIViewRepresentable {
         }
         for index in changes.redrawsRecordedLines {
             var line: GMSPolyline? = index < coordinator.recordedLines.count ? coordinator.recordedLines[index] : nil
-            update(&line, to: content.recordedLines[index].points, color: Self.travelColor,
+            update(&line, to: content.recordedLines[index].points, color: colors.travelLine,
                    layer: TrackingMapLayer.recordedLine, on: mapView)
             if let line {
                 if index < coordinator.recordedLines.count {
@@ -135,7 +124,7 @@ struct TrackingMapView: UIViewRepresentable {
                 marker.position = content.marker.locationCoordinate
             } else {
                 let marker = GMSMarker(position: content.marker.locationCoordinate)
-                marker.icon = Self.currentLocationMarkerImage
+                marker.icon = locationDotImage(colors: colors)
                 marker.groundAnchor = CGPoint(x: 0.5, y: 0.5)
                 marker.zIndex = TrackingMapLayer.positionMarker
                 marker.map = mapView
@@ -218,6 +207,15 @@ struct TrackingMapView: UIViewRepresentable {
         var recordedLines: [GMSPolyline] = []
         var marker: GMSMarker?
         let snapshotRequests = MapSnapshotRequestHandler()
+
+        func recolor(with colors: TrackingMapColors) {
+            plannedLine?.strokeColor = colors.plannedLine
+            traveledLine?.strokeColor = colors.travelLine
+            for line in recordedLines {
+                line.strokeColor = colors.travelLine
+            }
+            marker?.icon = locationDotImage(colors: colors)
+        }
     }
 }
 

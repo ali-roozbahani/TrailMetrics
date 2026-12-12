@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.route
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeRouteDraftStore
+import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -60,6 +61,7 @@ class RouteViewModelDraftTest {
         getCurrentLocationUseCase = GetCurrentLocationUseCase(locationRepository),
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = userProfileRepository,
+        themeModeRepository = FakeThemeModeRepository(),
         routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler, store, logger)
     )
 

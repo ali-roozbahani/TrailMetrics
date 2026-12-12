@@ -49,6 +49,7 @@ public struct RouteView: View {
 
             if viewModel.startPoint == nil, !viewModel.isRoutePlanningOff, !viewModel.isDisclosurePresented {
                 ProgressView()
+                    .tint(TrailColor.onSurfaceVariant)
             }
 
             VStack {
@@ -71,8 +72,9 @@ public struct RouteView: View {
         .sheet(isPresented: $showProfileSheet) {
             UserProfileSheet(
                 initialWeightKg: viewModel.userProfile?.weightKg,
-                onSave: { weightKg in
-                    viewModel.saveUserProfile(weightKg: weightKg)
+                savedThemeMode: viewModel.savedThemeMode,
+                onSave: { weightKg, themeMode in
+                    viewModel.saveUserProfile(weightKg: weightKg, themeMode: themeMode)
                     showProfileSheet = false
                 },
                 onDismiss: { showProfileSheet = false }
@@ -121,9 +123,9 @@ public struct RouteView: View {
                 showProfileSheet = true
             } label: {
                 Image(systemName: "person.fill")
-                    .foregroundStyle(Color.trailGreen)
+                    .foregroundStyle(TrailColor.primary)
                     .padding(12)
-                    .background(.thinMaterial, in: Circle())
+                    .background(TrailColor.surface, in: Circle())
             }
             .accessibilityLabel(Text("User Profile", bundle: .module))
 
@@ -133,9 +135,9 @@ public struct RouteView: View {
                 viewModel.onResetClicked()
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .foregroundStyle(Color.trailGreen)
+                    .foregroundStyle(TrailColor.primary)
                     .padding(12)
-                    .background(.thinMaterial, in: Circle())
+                    .background(TrailColor.surface, in: Circle())
             }
             .accessibilityLabel(Text("Reset", bundle: .module))
             .accessibilityIdentifier("route.resetButton")
@@ -148,10 +150,10 @@ public struct RouteView: View {
                 zoom(by: 1)
             } label: {
                 Image(systemName: "plus")
-                    .foregroundStyle(Color.trailGreen)
+                    .foregroundStyle(TrailColor.primary)
                     .frame(width: zoomIconSize, height: zoomIconSize)
                     .padding(12)
-                    .background(.thinMaterial, in: Circle())
+                    .background(TrailColor.surface, in: Circle())
             }
             .accessibilityLabel(Text("Zoom in", bundle: .module))
 
@@ -159,10 +161,10 @@ public struct RouteView: View {
                 zoom(by: -1)
             } label: {
                 Image(systemName: "minus")
-                    .foregroundStyle(Color.trailGreen)
+                    .foregroundStyle(TrailColor.primary)
                     .frame(width: zoomIconSize, height: zoomIconSize)
                     .padding(12)
-                    .background(.thinMaterial, in: Circle())
+                    .background(TrailColor.surface, in: Circle())
             }
             .accessibilityLabel(Text("Zoom out", bundle: .module))
         }
@@ -193,12 +195,16 @@ public struct RouteView: View {
                 } label: {
                     if viewModel.isLoading {
                         ProgressView()
+                            .tint(TrailColor.onSurfaceVariant)
                     } else {
                         Text("Generate Route", bundle: .module)
+                            .foregroundStyle(
+                                viewModel.canGenerateRoute ? TrailColor.onPrimary : TrailColor.onSurfaceVariant
+                            )
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.trailGreen)
+                .tint(TrailColor.primary)
                 .disabled(!viewModel.canGenerateRoute)
                 .accessibilityIdentifier("route.generateButton")
             }
@@ -210,16 +216,18 @@ public struct RouteView: View {
         VStack(spacing: 8) {
             Text("route_planning_off_message", bundle: .module)
                 .font(.callout)
+                .foregroundStyle(TrailColor.onSurface)
                 .multilineTextAlignment(.center)
             Button {
                 viewModel.onTurnOnRoutePlanningClicked()
             } label: {
                 Text("route_planning_turn_on", bundle: .module)
+                    .foregroundStyle(TrailColor.onPrimary)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.trailGreen)
+            .tint(TrailColor.primary)
         }
         .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 12))
     }
 }

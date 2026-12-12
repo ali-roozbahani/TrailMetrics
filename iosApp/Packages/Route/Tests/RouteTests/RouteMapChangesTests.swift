@@ -7,6 +7,7 @@
 
 @testable import Route
 import SharedKit
+import SwiftUI
 import XCTest
 
 final class RouteMapChangesTests: XCTestCase {
@@ -18,9 +19,10 @@ final class RouteMapChangesTests: XCTestCase {
     private func content(
         start: Coordinates? = RouteFixtures.startPoint,
         waypoints: [RoutePoint] = [],
-        route: Route? = nil
+        route: Route? = nil,
+        colorScheme: ColorScheme = .light
     ) -> RouteMapContent {
-        RouteMapContent(startPoint: start, waypoints: waypoints, generatedRoute: route)
+        RouteMapContent(startPoint: start, waypoints: waypoints, generatedRoute: route, colorScheme: colorScheme)
     }
 
     func test_firstContent_addsEverythingAndRemovesNothing() {
@@ -103,5 +105,19 @@ final class RouteMapChangesTests: XCTestCase {
         XCTAssertEqual(changes.removedWaypoints, [])
         XCTAssertEqual(changes.addedWaypoints, [])
         XCTAssertFalse(changes.replacesRouteLine)
+    }
+
+    func test_themeChanged_recolorsWhatStaysAndReplacesNothing() {
+        let before = content(waypoints: [point(0)], route: RouteFixtures.route)
+        let after = content(waypoints: [point(0)], route: RouteFixtures.route, colorScheme: .dark)
+
+        XCTAssertEqual(routeMapChanges(from: before, to: after), RouteMapChanges(
+            replacesStartMarker: false,
+            removedWaypoints: [],
+            addedWaypoints: [],
+            replacesRouteLine: false,
+            recolors: true
+        ))
+        XCTAssertTrue(routeMapChanges(from: after, to: before).recolors, "Also back to light")
     }
 }

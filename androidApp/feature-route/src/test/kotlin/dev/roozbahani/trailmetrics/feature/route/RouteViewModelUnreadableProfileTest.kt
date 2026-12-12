@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.route
 
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
@@ -57,6 +58,7 @@ class RouteViewModelUnreadableProfileTest {
         getCurrentLocationUseCase = GetCurrentLocationUseCase(locationRepository),
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = userProfileRepository,
+        themeModeRepository = FakeThemeModeRepository(),
         routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler)
     )
 
