@@ -11,7 +11,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,17 +24,11 @@ import kotlin.test.assertTrue
 @Config(sdk = [35])
 class ThemeModeRepositoryImplTest {
 
-    private lateinit var prefs: SharedPreferences
-    private lateinit var storage: HookedSharedPreferences
+    private val prefs: SharedPreferences = ApplicationProvider.getApplicationContext<Context>()
+        .getSharedPreferences("test_prefs", Context.MODE_PRIVATE)
+    private val storage = HookedSharedPreferences(prefs)
     private val io = ManualDispatcher()
     private val logger = FakeLogger()
-
-    @Before
-    fun setup() {
-        val context: Context = ApplicationProvider.getApplicationContext()
-        prefs = context.getSharedPreferences("test_prefs", Context.MODE_PRIVATE)
-        storage = HookedSharedPreferences(prefs)
-    }
 
     @Test
     fun `themeMode is null until the first read ran on the IO dispatcher and then System when nothing is stored`() =
