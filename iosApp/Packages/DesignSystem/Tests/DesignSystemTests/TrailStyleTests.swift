@@ -2,7 +2,7 @@
 //  TrailStyleTests.swift
 //  DesignSystemTests
 //
-//  The text styles of the epic theme-tokens' table O7, and the spacing and radius values of design/tokens.json.
+//  The system text style of each type token (owner decision of 2026-12-12), and the spacing and radius values of design/tokens.json.
 //
 
 import DesignSystem

@@ -2,7 +2,7 @@
 //  TrailColorTests.swift
 //  DesignSystemTests
 //
-//  Whether every value equals design/tokens.json is for the drift check (epic theme-tokens, S6), not for these tests.
+//  Whether every value equals design/tokens.json is for scripts/check-design-tokens.sh, not for these tests.
 //
 
 @testable import DesignSystem

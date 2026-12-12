@@ -58,7 +58,7 @@
 #
 # Design. `design/**` is on the allowlist: a feature's spec.md and index.html are read by people, not by a build. The
 # exception is design/tokens.json, on HEAVY_FILES below: the colors of both apps come from it, so a change of it is full
-# for the gate and for CI, with both platforms' UI tests and both build jobs (epic theme-tokens, O3). A heavy file wins
+# for the gate and for CI, with both platforms' UI tests and both build jobs (owner decision of 2026-12-12). A heavy file wins
 # over the allowlist, as a heavy script does. That the code has the file's colors is checked in every run, light ones
 # too, by scripts/check-design-tokens.sh.
 #

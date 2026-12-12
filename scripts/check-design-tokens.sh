@@ -2,7 +2,7 @@
 # Design token drift: the colors in the code equal the color tokens of design/tokens.json, light and dark, on Android
 # (core-ui's Color.kt and Theme.kt) and on iOS (DesignSystem's Colors.xcassets and TrailColor.swift), and no production
 # Kotlin under androidApp/ reads a Material color role that has no token. Reads text and builds nothing. The gate and
-# CI's tooling job run it for every diff, light ones too (docs/epics/theme-tokens.md, O3, O8, O14 and D6).
+# CI's tooling job run it for every diff, light ones too (owner decision of 2026-12-12).
 #
 #   scripts/check-design-tokens.sh [--repo <dir>]   check this script's checkout, or <dir>
 #   scripts/check-design-tokens.sh --self-test      run the cases in scripts/check-design-tokens-fixtures/

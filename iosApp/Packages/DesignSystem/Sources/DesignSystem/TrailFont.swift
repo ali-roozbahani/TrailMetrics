@@ -2,7 +2,7 @@
 //  TrailFont.swift
 //  DesignSystem
 //
-//  The type scale of design/tokens.json as system text styles (epic theme-tokens, O7).
+//  The type scale of design/tokens.json as system text styles (owner decision of 2026-12-12).
 //
 
 import SwiftUI

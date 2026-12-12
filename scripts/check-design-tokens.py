@@ -51,7 +51,7 @@ THEMES = ("light", "dark")
 KOTLIN_WHITE = "MapOutlineWhite"
 SWIFT_WHITE = "mapOutlineWhite"
 
-# The color roles of Material 3's ColorScheme that have a token (O1 of the epic) ...
+# The color roles of Material 3's ColorScheme that have a token ...
 MATERIAL_WITH_TOKEN = """
     primary onPrimary primaryContainer onPrimaryContainer secondary onSecondary secondaryContainer onSecondaryContainer
     tertiary onTertiary tertiaryContainer onTertiaryContainer error onError errorContainer onErrorContainer background
