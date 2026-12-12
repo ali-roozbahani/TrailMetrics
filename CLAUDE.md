@@ -27,6 +27,7 @@ edit.
 - `tm-kmp-shared`       anything in domain / data / core / shared, or a change that crosses platforms
 - `tm-android`          anything under androidApp/
 - `tm-ios`              anything under iosApp/
+- `tm-design`           any UI work or any change to design/, with the platform skill
 - `tm-testing`          writing or changing tests on any platform
 - `tm-robustness`       any Kotlin or Swift change, with the area skill (crashes, ANR, exceptions,
                         threads, leaks)

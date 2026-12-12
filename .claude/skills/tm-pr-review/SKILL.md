@@ -78,7 +78,7 @@ from memory.
 2. **Repo skills** for the touched areas: `tm-kmp-shared` (module boundaries), `tm-android`
    (MVI shape, Compose, Koin, deprecated APIs), `tm-ios` (ViewModel/View shape, SKIE use,
    deprecated APIs), `tm-robustness` (crashes, ANR, exceptions, dispatchers, process death,
-   leaks, performance; rule ids and severities), `tm-testing` (testing stack, no
+   leaks, performance; rule ids and severities), `tm-design` (UI changes and `design/`: its "Review rule"), `tm-testing` (testing stack, no
    MockK/Turbine/JUnit5/AssertK/Truth), `tm-pr-workflow` (branch prefix in `branch`,
    `type(scope): summary` commit format, Boundaries). Read them under
    `.claude/skills/<name>/SKILL.md`. Also `CLAUDE.md`'s hard rules. For the commit format and the headings of

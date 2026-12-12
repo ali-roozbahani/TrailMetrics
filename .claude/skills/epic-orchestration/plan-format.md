@@ -24,6 +24,7 @@ Read from `SKILL.md`, "The plan". The rules are there; this file holds the plan 
     - <duty>
   allowed_paths:
     - <glob>
+  design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`tm-design`)>
   acceptance:
     - <checkable statement>
   tier2: <the automated tests that cover the subtask's user-visible behavior, or the human
