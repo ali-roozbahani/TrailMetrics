@@ -86,6 +86,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
@@ -501,8 +502,8 @@ fun TrackingScreen(
                                 Button(
                                     onClick = { onAction(TrackingAction.Pause) },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.tertiary,
-                                        contentColor = MaterialTheme.colorScheme.onTertiary
+                                        containerColor = MaterialTheme.trailColors.warning,
+                                        contentColor = MaterialTheme.trailColors.onWarning
                                     )
                                 ) {
                                     Icon(
