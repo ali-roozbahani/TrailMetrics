@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -214,9 +218,10 @@ fun RouteScreen(
     if (showProfileSheet) {
         UserProfileBottomSheet(
             initialWeightKg = state.userProfile?.weightKg,
-            savedThemeMode = state.themeMode,
+            themeMode = state.themeMode,
+            themeModeError = state.themeModeError,
             onDismiss = { onShowProfileSheetChange(false) },
-            onSave = onAction
+            onAction = onAction
         )
     }
 
@@ -386,21 +391,22 @@ fun RouteScreen(
 fun UserProfileBottomSheet(
     initialWeightKg: Double?,
     onDismiss: () -> Unit,
-    onSave: (RouteAction.UserProfileSaved) -> Unit,
-    savedThemeMode: ThemeMode? = null
+    onAction: (RouteAction) -> Unit,
+    themeMode: ThemeMode? = null,
+    themeModeError: RouteUiError? = null
 ) {
+    val currentOnAction by rememberUpdatedState(onAction)
+    // Not only in onDismiss: a recreated Activity (a rotation) closes the sheet without calling it.
+    DisposableEffect(Unit) {
+        onDispose { currentOnAction(RouteAction.ProfileSheetClosed) }
+    }
     var weightInput: String by remember { mutableStateOf(initialWeightKg?.toString().orEmpty()) }
     LaunchedEffect(initialWeightKg) {
         if (weightInput.isEmpty() && initialWeightKg != null) {
             weightInput = initialWeightKg.toString()
         }
     }
-    val weightKg: Double? = weightInput.toDoubleOrNull()
-    val isValid: Boolean = weightKg != null && weightKg > 0
-    var chosenThemeMode: ThemeMode? by remember { mutableStateOf(null) }
-    val changedThemeMode: ThemeMode? = chosenThemeMode.takeIf { it != savedThemeMode }
-    // A user without a saved weight can still change the theme; an invalid weight is never passed over.
-    val canSave: Boolean = isValid || (weightInput.isEmpty() && changedThemeMode != null)
+    val validWeightKg: Double? = weightInput.toDoubleOrNull()?.takeIf { it > 0 }
     val context = LocalContext.current
     var isBrowserMissing by remember { mutableStateOf(false) }
 
@@ -426,16 +432,26 @@ fun UserProfileBottomSheet(
             )
             Spacer(Modifier.height(TrailSpacing.space4))
             ThemeModeSelector(
-                selected = chosenThemeMode ?: savedThemeMode,
-                onSelected = { chosenThemeMode = it }
+                selected = themeMode,
+                onSelected = { onAction(RouteAction.ThemeModeSelected(it)) }
             )
+            if (themeModeError != null) {
+                Text(
+                    text = stringResource(themeModeError.stringRes),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .padding(top = TrailSpacing.space1)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = {
-                    onSave(RouteAction.UserProfileSaved(weightKg = weightKg, themeMode = changedThemeMode))
+                    validWeightKg?.let { onAction(RouteAction.UserProfileSaved(it)) }
                     onDismiss()
                 },
-                enabled = canSave,
+                enabled = validWeightKg != null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.btn_save))

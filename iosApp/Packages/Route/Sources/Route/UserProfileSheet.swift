@@ -9,23 +9,13 @@ import SwiftUI
 
 struct UserProfileSheet: View {
     let initialWeightKg: Double?
-    /// The weight, nil when it was left empty, and the theme, nil when it was not changed; never both nil.
-    let onSave: (Double?, ThemeMode?) -> Void
+    let themeMode: ThemeMode
+    let themeErrorMessage: String?
+    let onThemeModeSelected: (ThemeMode) -> Void
+    let onSave: (Double) -> Void
     let onDismiss: () -> Void
 
-    @State private var input: UserProfileInput
-
-    init(
-        initialWeightKg: Double?,
-        savedThemeMode: ThemeMode,
-        onSave: @escaping (Double?, ThemeMode?) -> Void,
-        onDismiss: @escaping () -> Void
-    ) {
-        self.initialWeightKg = initialWeightKg
-        self.onSave = onSave
-        self.onDismiss = onDismiss
-        _input = State(initialValue: UserProfileInput(savedThemeMode: savedThemeMode))
-    }
+    @State private var input = UserProfileInput()
 
     var body: some View {
         NavigationStack {
@@ -41,7 +31,7 @@ struct UserProfileSheet: View {
                 .listRowBackground(TrailColor.surfaceContainerHigh)
 
                 Section {
-                    AppearanceSelector(selection: $input.themeMode)
+                    AppearanceSelector(selected: themeMode, onSelected: onThemeModeSelected)
                         .listRowInsets(EdgeInsets(
                             top: 0, leading: TrailSpacing.space2, bottom: 0, trailing: TrailSpacing.space2
                         ))
@@ -49,6 +39,12 @@ struct UserProfileSheet: View {
                 } header: {
                     Text("Appearance", bundle: .module)
                         .foregroundStyle(TrailColor.onSurfaceVariant)
+                } footer: {
+                    if let themeErrorMessage {
+                        Text(themeErrorMessage)
+                            .font(TrailFont.bodySmall)
+                            .foregroundStyle(TrailColor.error)
+                    }
                 }
 
                 // Opens the published policy in the browser (owner decision of 2026-12-10; App Store 5.1.1(i)).
@@ -65,7 +61,7 @@ struct UserProfileSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        onSave(input.weightKg, input.changedThemeMode)
+                        if let weightKg = input.weightKg { onSave(weightKg) }
                     } label: {
                         Text("Save", bundle: .module)
                     }
@@ -82,5 +78,15 @@ struct UserProfileSheet: View {
                 input.weightText = String(newValue)
             }
         }
+        .onChange(of: themeErrorMessage) { _, newMessage in
+            if let newMessage { announce(newMessage) }
+        }
+    }
+
+    private func announce(_ message: String) {
+        var announcement = AttributedString(message)
+        // VoiceOver still speaks the tapped segment at this moment, which can cut off one of the default priority.
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
     }
 }

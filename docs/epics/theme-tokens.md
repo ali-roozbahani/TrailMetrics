@@ -94,8 +94,10 @@ recommended, not open:
 - **O9. Roboto on Android** is `FontFamily.Default`, with no font file in the app. It is Roboto on most devices; some makers replace it.
 - **O10. The Pause button** uses `warning` and `on-warning`, which the tokens derive from the old amber. It is amber today through `tertiary`, which the tokens make teal and reserve for
   charts.
-- **O11. When Save is enabled in the sheet.** The spec applies the theme on Save, and Save needs a valid weight today, so a user without a saved weight could not change the theme. Save is
-  therefore also enabled when the weight field is empty and the theme was changed; it then saves the theme alone. An invalid weight still disables Save.
+- **O11. When a chosen theme applies, and when Save is enabled in the sheet.** Replaced by the owner on 2026-12-12, after the epic. What holds now: choosing a theme stores it and applies it at once,
+  with the sheet open. Save and Cancel concern the weight only: Save is enabled exactly when the weight is valid, and closing the sheet without Save discards an unsaved weight and keeps the chosen
+  theme. When the theme cannot be stored, the previous one stays and the sheet shows an error line.
+  The replaced decision, which the epic was built to: the theme applied on Save, and Save was also enabled when the weight field was empty and the theme was changed; it then saved the theme alone.
 - **O12. The height of the Appearance selector.** It is drawn as designed (`index.html`: 40 dp tall on Android, 44 pt in all on iOS with 36 pt segments), and each segment gets a touch area of 48 dp and
   44 pt, as `tokens.json` and the `tm-design` skill ask.
 - **O13. iOS materials and system colors** are replaced by the tokens too, the translucent `.thinMaterial` panels included: panels `surface-container`, cards and placeholders the
@@ -219,7 +221,7 @@ The agent's, which follow from them. The owner approves them with the plan or wr
     - config/kover-floors.properties
   design: "design/route/spec.md#route.profile-settings (the selector), #route.placing and #route.routed (map colors); Tracking, History, Details: no design"
   acceptance:
-    - The profile sheet has the Appearance selector (System, Light, Dark) with the saved choice selected; the choice applies on Save and not before (O11, O12).
+    - The profile sheet has the Appearance selector (System, Light, Dark) with the saved choice selected; the choice applies and is stored at once, without Save (O11 as replaced on 2026-12-12, O12).
     - The choice applies to every screen at once, survives a restart, and System follows a change of the system theme.
     - The map uses the dark style in the dark theme, and lines, pins and the location dot change with the theme while the map is shown (D5).
     - The launch follows D3, and the system bars follow D4.
@@ -251,7 +253,7 @@ The agent's, which follow from them. The owner approves them with the plan or wr
     - config/ios-package-coverage-floors.properties
   design: "design/route/spec.md#route.profile-settings (the selector), #route.placing and #route.routed (map colors); Tracking, History, Details, Live Activity: no design"
   acceptance:
-    - The profile sheet has the Appearance selector with the saved choice selected; the choice applies on Save and not before (O11, O12).
+    - The profile sheet has the Appearance selector with the saved choice selected; the choice applies and is stored at once, without Save (O11 as replaced on 2026-12-12, O12).
     - The choice applies to every tab, sheet and alert at once, also back to System from Light or Dark, and survives a restart.
     - The map uses the dark style in the dark theme, and lines, pins and the location dot change with the theme while the map is shown (D5).
     - trailGreen, trailRed and trailAmber are deleted; no color literal, system color or material is left outside DesignSystem (O13, O14); the app's AccentColor is primary.
@@ -296,13 +298,14 @@ Between the waves the integration branch holds screens on the new Android scheme
 ## Responsibilities moved
 
 - **Responsibility:** the decision between light and dark (old owner: the system, read by each platform's theme; new owner: the app's root, from `ThemeModeRepository`; S4, S5)
-- **1. Lifetime.** The repository lives as long as the process and holds one value. Nothing clears it: Save writes it, a restart reads it -> S1's repository tests.
+- **1. Lifetime.** The repository lives as long as the process and holds one value. Nothing clears it: choosing a theme writes it, a restart reads it -> S1's repository tests.
 - **2. Ordering and timing.** The system's theme is known before the first frame, the stored one only after a read -> the root waits for the first value (D3) -> S4: a Robolectric
   test with a gated repository; S5: a test of the root's model; cold start measured before and after by `docs/performance/android-cold-start.md` and `docs/performance/ios-cold-start.md`.
 - **3. External resources.** None is opened. System bars and the window background (Android) follow the effective theme on every change -> S4 -> a Robolectric test of the bar
   appearance; the window before the first frame is a human check.
 - **4. Threads and contexts.** The read and the write run on the I/O dispatcher, the theme is applied on the main thread -> S1's tests with a test dispatcher.
-- **5. Exit paths.** Cancel and a dismissed sheet leave the theme as it was; a failed write shows the sheet's existing error and leaves the theme as it was -> S4 and S5: sheet tests.
+- **5. Exit paths.** Cancel and a dismissed sheet keep the theme the user chose (O11 as replaced on 2026-12-12; before, they left the theme as it was); a failed write shows an error line in the sheet and
+  leaves the theme as it was -> S4 and S5: sheet tests.
 
 ## Existing tests and what the epic does to them
 
@@ -313,7 +316,7 @@ profile sheet.
   (`TrackingScreenSnapshotTest`, `MapSnapshotSaverTest`, `MapSnapshotWriterTests`, `HistoryRowSnapshotUITests`), and those tests check that a file is written, its size
   and that a row shows it: kept.
 - **The profile sheet, Android** (`RouteScreenTest`): `the profile sheet's Save is disabled for an empty, non-numeric, zero or negative weight` and
-  `the profile sheet saves a valid weight once and closes`: kept, because the theme is not changed in them (O11).
+  `the profile sheet saves a valid weight once and closes`: kept, because the theme is not changed in them.
 - **The profile sheet, iOS** (`PrivacyPolicyLinkUITests`): finds the sheet by its title "User Profile" and taps "Privacy Policy": kept. The selector makes the sheet longer, so the link must
   stay reachable without scrolling or the test scrolls to it.
 - **`AccessibilityAuditUITests`** checks touch areas and descriptions on the main screens: kept. S5 adds the open profile sheet to it. It does not check contrast.

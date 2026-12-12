@@ -24,6 +24,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.NEXT
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.START
 import org.junit.After
@@ -39,7 +40,10 @@ import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** The colors of a live session in both themes: the map's style, the traveled line, the location dot and Pause. */
+/**
+ * The colors of a live session in both themes: the map's style, the planned and the traveled line, the
+ * location dot and Pause.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // The marker bitmaps and the drawn button have pixels only with it.
 @Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp", shadows = [ShadowMapView::class])
@@ -76,7 +80,7 @@ class TrackingScreenThemeTest {
         )
         robot.setContent(
             startPoint = START,
-            plannedRoutePoints = emptyList(),
+            plannedRoutePoints = listOf(START, PLANNED_END),
             onNavigateBack = {},
             inspectionMode = false,
             isDarkTheme = isDarkTheme
@@ -103,7 +107,8 @@ class TrackingScreenThemeTest {
 
     private fun assertMapColors(colors: Colors, mapColorScheme: Int) {
         assertEquals(mapColorScheme, fakeMap.mapColorScheme)
-        assertEquals(colors.scheme.primary.toArgb(), fakeMap.polylines.last().color)
+        assertEquals(colors.scheme.outline.toArgb(), fakeMap.polylines.first().color, "the planned route")
+        assertEquals(colors.scheme.primary.toArgb(), fakeMap.polylines.last().color, "the recorded path")
         val dot = assertNotNull(fakeMap.markers.single().icon, "the location dot is a bitmap")
         assertEquals(colors.scheme.primary.toArgb(), dot.getPixel(dot.width / 2, dot.height / 2))
         assertEquals(MapOutlineWhite.toArgb(), dot.getPixel(dot.width / 2, 1))
@@ -157,5 +162,9 @@ class TrackingScreenThemeTest {
         composeRule.waitForIdle()
 
         assertPauseColors(colorsOf(isDark = true))
+    }
+
+    private companion object {
+        val PLANNED_END = Coordinates(latitude = 52.53, longitude = 13.42)
     }
 }

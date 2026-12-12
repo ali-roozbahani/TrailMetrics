@@ -16,6 +16,8 @@ public final class FakeThemeModeRepository: NSObject, ThemeModeRepository {
     private var mode: ThemeMode?
     private var recordedModes: [ThemeMode] = []
     private var isFailingStorage = false
+    private var isHoldingWrites = false
+    private var heldWrites: [CheckedContinuation<Void, Never>] = []
 
     /// - Parameter mode: the stored mode; nil stands for a first read that is not done.
     public init(mode: ThemeMode? = .system) {
@@ -32,13 +34,40 @@ public final class FakeThemeModeRepository: NSObject, ThemeModeRepository {
         lock.withLock { isFailingStorage = isFailing }
     }
 
+    /// Makes every later write wait, before it stores or fails, until `releaseWrites()`.
+    public func holdWrites() {
+        lock.withLock { isHoldingWrites = true }
+    }
+
+    public var heldWriteCount: Int {
+        lock.withLock { heldWrites.count }
+    }
+
+    /// Stops holding and lets every held write go on.
+    public func releaseWrites() {
+        let continuations = lock.withLock {
+            isHoldingWrites = false
+            defer { heldWrites = [] }
+            return heldWrites
+        }
+        continuations.forEach { $0.resume() }
+    }
+
     public var themeMode: SkieSwiftOptionalStateFlow<ThemeMode> {
         let flow = ReadOnlyThemeModeFlow { [self] in lock.withLock { mode } }
         return SkieSwiftOptionalStateFlow(SkieKotlinOptionalStateFlow(flow))
     }
 
-    // swiftlint:disable:next identifier_name async_without_await - SKIE: `suspend fun setThemeMode`
+    // swiftlint:disable:next identifier_name - SKIE-mandated name for Kotlin `suspend fun setThemeMode`
     public func __setThemeMode(mode newMode: ThemeMode) async throws {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let mustWait = lock.withLock {
+                guard isHoldingWrites else { return false }
+                heldWrites.append(continuation)
+                return true
+            }
+            if !mustWait { continuation.resume() }
+        }
         try lock.withLock {
             if isFailingStorage { throw StorageError() }
             recordedModes.append(newMode)
