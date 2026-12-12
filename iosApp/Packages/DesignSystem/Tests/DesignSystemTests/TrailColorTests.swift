@@ -37,7 +37,8 @@ final class TrailColorTests: XCTestCase {
             .onPrimaryContainer: ["#002204", "#A3F69C"],
             .error: ["#BA1A1A", "#FFB4AB"],
             .surfaceContainer: ["#EEEEE8", "#1E201D"],
-            .warning: ["#775A00", "#F4BF2A"]
+            .warning: ["#F4BF2A", "#F4BF2A"],
+            .onWarning: ["#3F2E00", "#3F2E00"]
         ]
         for (role, lightAndDark) in expected {
             let color = role.uiColor

@@ -17,7 +17,7 @@ Route is the main screen. The user picks an activity type, optionally plans a lo
 - Weight is used if saved, otherwise asked after Start.
 - Errors keep the points. Error text is at most two lines. The Try again button stays primary (green): it is the main action of a recoverable error, and a yellow button would read as a warning.
 - Tone: calm, short sentences, no exclamation marks.
-- Streak: shown as 🔥 and the number of active days. Hidden at 0. It breaks after 7 days without activity. In the last 2 days it shows "Ends tomorrow" in the `warning` color.
+- Streak: shown as 🔥 and the number of active days. Hidden at 0. It breaks after 7 days without activity. In the last 2 days it shows "Ends tomorrow" in `on-warning-container`, on a `warning-container` background.
 - Profile and settings are one sheet: weight (kg), Appearance (System, Light, Dark; System is the default), Privacy Policy.
 - Light and dark themes, switchable by the user.
 
@@ -58,12 +58,13 @@ The solid route is shown. "4.2 km" with the label Distance, "≈ 25 min" with th
 Banner in `error-container`, two lines at most: "No connection. Your points are kept." Reset and Try again. Other errors use the same banner: "No cycling route found here." and "Location permission is off." (the latter with a Settings button). Points and the dashed line are kept.
 
 ### route.profile-settings
-One sheet. Android: modal bottom sheet, title "Profile and settings", outlined Weight (kg) field with helper "Used to estimate calories.", Appearance selector (System, Light, Dark), Privacy Policy row, Cancel and Save. iOS: native sheet with the title in the navigation bar, Cancel and Save at its sides, a grouped Weight row, the Appearance selector, a grouped Privacy Policy row. The selection applies on Save.
+One sheet. Android: modal bottom sheet, title "Profile and settings", outlined Weight (kg) field with helper "Used to estimate calories.", Appearance selector (System, Light, Dark), Privacy Policy row, Cancel and Save. iOS: native sheet with the title in the navigation bar, Cancel and Save at its sides, a grouped Weight row, the Appearance selector, a grouped Privacy Policy row. Choosing a theme applies it at once, behind the sheet too, and saves it at once. Save and Cancel concern the weight only: Save is enabled for a valid weight, Cancel discards an unsaved weight and does not undo a theme the user chose.
 
 ## Edge cases
 
 - The type changes while a route exists: clear the route, show the dashed line, regenerate when the user presses Generate route (route.ready) or immediately if it was already generated (route.generating).
 - Dark theme: the waypoint pin keeps its color. The route line uses `primary` of the active theme.
+- The theme choice cannot be saved: the previous theme comes back and the sheet shows its error line.
 - Location permission off: no start pin; Start without a route is disabled with an explanation, and the banner offers Settings.
 - Large text: panel text wraps, buttons grow in height, the panel scrolls if it exceeds half of the screen.
 

@@ -28,7 +28,7 @@ class PrivacyPolicyLinkTest {
     private fun string(id: Int, vararg args: Any): String = composeRule.activity.getString(id, *args)
 
     private fun showSheet() {
-        composeRule.setContent { UserProfileBottomSheet(initialWeightKg = null, onDismiss = {}, onSave = {}) }
+        composeRule.setContent { UserProfileBottomSheet(initialWeightKg = null, onDismiss = {}, onAction = {}) }
     }
 
     // Through the click action: under Robolectric an injected touch does not reach a ModalBottomSheet's window

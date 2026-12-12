@@ -346,7 +346,7 @@ fun TrackingScreen(
                 if (state.plannedRoutePoints.isNotEmpty()) {
                     RoutePolyline(
                         points = state.plannedRoutePoints,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = MaterialTheme.colorScheme.outline
                     )
                 }
 

@@ -4,7 +4,7 @@ The section "Subtask PRs" of `SKILL.md` moved here and was rewritten on 2026-11-
 
 ## Integrating a subtask
 
-Everything runs in the main clone, one subtask at a time (`running-an-epic.md`, step 3.3):
+Everything runs in the main clone, one subtask at a time (`running-an-epic.md`, step 3.3); the orchestrator never enters a worker's worktree (`spawning-subtasks.md`, "Isolation"):
 
 1. **The branch is the plan's `branch`**, made with `git switch -c <branch> feature/epic/<slug>` (`spawning-subtasks.md`, "Workers"). It is local and is never pushed. The worker's commits come in with `scripts/subagent/worktree.sh take`.
 2. **Bring it up to the integration tip.** When the integration branch advanced since the subtask's branch was made (a sibling merged first): `git merge feature/epic/<slug> --no-edit` into the subtask branch, in its own tool call. The merge result is then what will be merged, so the gate runs on the tree that lands. A conflict means two subtasks' `allowed_paths` overlapped: a plan defect, stop and report. This is a new commit, not a retry-budget attempt.

@@ -2,7 +2,7 @@
 //  RouteViewModelThemeTests.swift
 //  RouteTests
 //
-//  The theme choice of the profile sheet: what Save stores and what a failed write leaves.
+//  The theme choice of the profile sheet: what a tap stores and shows, and what a failed write leaves.
 //
 
 import Route
@@ -22,69 +22,107 @@ final class RouteViewModelThemeTests: XCTestCase {
         return viewModel
     }
 
-    func test_savedThemeMode_isTheStoredOne_andSystemBeforeItIsRead() {
-        XCTAssertEqual(makeViewModel(themeModeRepository: themes).savedThemeMode, .light)
-        XCTAssertEqual(
-            makeViewModel(themeModeRepository: FakeThemeModeRepository(mode: nil)).savedThemeMode, .system
-        )
+    func test_themeMode_isTheStoredOne_andSystemBeforeItIsRead() {
+        XCTAssertEqual(makeViewModel(themeModeRepository: themes).themeMode, .light)
+        XCTAssertEqual(makeViewModel(themeModeRepository: FakeThemeModeRepository(mode: nil)).themeMode, .system)
     }
 
-    func test_save_themeAlone_storesItAndLeavesTheWeight() async {
+    func test_selectTheme_storesItAtOnce_showsIt_andLeavesTheWeight() async {
         let viewModel = await makeLoadedViewModel()
 
-        viewModel.saveUserProfile(weightKg: nil, themeMode: .dark)
+        viewModel.onThemeModeSelected(.dark)
 
-        await waitUntil { viewModel.savedThemeMode == .dark }
+        await waitUntil { viewModel.themeMode == .dark }
         XCTAssertEqual(themes.savedModes, [.dark])
         XCTAssertTrue(profiles.savedProfiles.isEmpty)
         XCTAssertEqual(viewModel.userProfile, UserProfile(weightKg: 70))
     }
 
-    func test_save_weightAndTheme_storesBoth() async {
+    func test_selectTheme_isNotShownBeforeItIsStored() async {
         let viewModel = await makeLoadedViewModel()
+        themes.holdWrites()
 
-        viewModel.saveUserProfile(weightKg: 82.5, themeMode: .dark)
+        viewModel.onThemeModeSelected(.dark)
+        await waitUntil { themes.heldWriteCount == 1 }
+        XCTAssertEqual(viewModel.themeMode, .light)
 
-        await waitUntil { viewModel.savedThemeMode == .dark }
-        XCTAssertEqual(profiles.savedProfiles, [UserProfile(weightKg: 82.5)])
-        XCTAssertEqual(themes.savedModes, [.dark])
+        themes.releaseWrites()
+        await waitUntil { viewModel.themeMode == .dark }
     }
 
-    func test_save_weightAlone_doesNotWriteTheTheme() async {
+    func test_selectTwoThemesQuickly_endsWithTheLaterOneStoredAndShown() async {
+        let viewModel = await makeLoadedViewModel()
+        themes.holdWrites()
+
+        viewModel.onThemeModeSelected(.system)
+        viewModel.onThemeModeSelected(.dark)
+        await waitUntil { themes.heldWriteCount == 1 }
+        themes.releaseWrites()
+
+        await waitUntil { themes.savedModes.count == 2 && viewModel.themeMode == .dark }
+        XCTAssertEqual(themes.savedModes, [.system, .dark])
+    }
+
+    func test_saveWeight_doesNotWriteTheTheme() async {
         let viewModel = await makeLoadedViewModel()
 
-        viewModel.saveUserProfile(weightKg: 82.5, themeMode: nil)
+        viewModel.saveUserProfile(weightKg: 82.5)
 
         await waitUntil { viewModel.userProfile == UserProfile(weightKg: 82.5) }
         XCTAssertTrue(themes.savedModes.isEmpty)
     }
 
-    func test_save_themeWriteFails_showsTheErrorAndLeavesTheTheme() async {
+    func test_themeWriteFails_publishesTheErrorForTheSheet_andLeavesTheTheme() async {
         let viewModel = await makeLoadedViewModel()
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
         themes.setFailing(true)
 
-        viewModel.saveUserProfile(weightKg: nil, themeMode: .dark)
+        viewModel.onThemeModeSelected(.dark)
 
-        await waitUntil { !recorder.events.isEmpty }
-        XCTAssertEqual(recorder.events.count, 1)
-        XCTAssertTrue(recorder.events.first?.shownError is RouteUiErrorGeneral)
-        XCTAssertEqual(viewModel.savedThemeMode, .light)
+        await waitUntil { viewModel.themeModeError != nil }
+        XCTAssertTrue(viewModel.themeModeError is RouteUiErrorGeneral)
+        XCTAssertEqual(viewModel.themeMode, .light)
+        XCTAssertTrue(recorder.events.isEmpty, "The alert would be behind the open sheet")
     }
 
-    func test_save_weightWriteFails_showsTheErrorAndLeavesTheTheme() async {
+    func test_themeError_isClearedByTheNextChoice() async {
+        let viewModel = await makeLoadedViewModel()
+        themes.setFailing(true)
+        viewModel.onThemeModeSelected(.dark)
+        await waitUntil { viewModel.themeModeError != nil }
+        themes.setFailing(false)
+
+        viewModel.onThemeModeSelected(.dark)
+
+        XCTAssertNil(viewModel.themeModeError, "The error stays while the next choice is being stored")
+        await waitUntil { viewModel.themeMode == .dark }
+        XCTAssertNil(viewModel.themeModeError)
+    }
+
+    func test_themeError_isClearedWhenTheSheetIsClosed() async {
+        let viewModel = await makeLoadedViewModel()
+        themes.setFailing(true)
+        viewModel.onThemeModeSelected(.dark)
+        await waitUntil { viewModel.themeModeError != nil }
+
+        viewModel.onProfileSheetClosed()
+
+        XCTAssertNil(viewModel.themeModeError)
+    }
+
+    func test_saveWeight_writeFails_showsTheErrorAndLeavesTheProfile() async {
         let viewModel = await makeLoadedViewModel()
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
         profiles.setFailing(true)
 
-        viewModel.saveUserProfile(weightKg: 82.5, themeMode: .dark)
+        viewModel.saveUserProfile(weightKg: 82.5)
 
         await waitUntil { !recorder.events.isEmpty }
         XCTAssertEqual(recorder.events.count, 1)
-        XCTAssertTrue(themes.savedModes.isEmpty, "The theme is not written after a failed weight")
-        XCTAssertEqual(viewModel.savedThemeMode, .light)
+        XCTAssertTrue(recorder.events.first?.shownError is RouteUiErrorGeneral)
+        XCTAssertNil(viewModel.themeModeError)
         XCTAssertEqual(viewModel.userProfile, UserProfile(weightKg: 70))
     }
 }

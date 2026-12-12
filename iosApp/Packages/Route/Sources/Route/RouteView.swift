@@ -69,12 +69,14 @@ public struct RouteView: View {
                 )
             }
         }
-        .sheet(isPresented: $showProfileSheet) {
+        .sheet(isPresented: $showProfileSheet, onDismiss: viewModel.onProfileSheetClosed) {
             UserProfileSheet(
                 initialWeightKg: viewModel.userProfile?.weightKg,
-                savedThemeMode: viewModel.savedThemeMode,
-                onSave: { weightKg, themeMode in
-                    viewModel.saveUserProfile(weightKg: weightKg, themeMode: themeMode)
+                themeMode: viewModel.themeMode,
+                themeErrorMessage: viewModel.themeModeError?.message,
+                onThemeModeSelected: viewModel.onThemeModeSelected,
+                onSave: { weightKg in
+                    viewModel.saveUserProfile(weightKg: weightKg)
                     showProfileSheet = false
                 },
                 onDismiss: { showProfileSheet = false }
