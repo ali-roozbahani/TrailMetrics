@@ -15,7 +15,7 @@ waits for nobody (`running-an-epic.md`, step 3). The next wave starts as soon as
 whole wave is.
 
 Before each wave, check disjointness mechanically, not by eye. For every pair in the
-wave, list which tracked files match both glob sets (the snippet of `running-an-epic.md`, step 1.4). If any file matches both, the
+wave, list which tracked files match the entries of both (the snippet of `running-an-epic.md`, step 1.4). If any file matches both, the
 subtasks can't run in parallel. Tracked files alone can't catch two *new* files at the
 same path, so also compare the new file paths the plan names.
 
@@ -53,6 +53,13 @@ Parallel workers need separate working trees: two agents on one checkout would s
 integration (take, review, gate, local merge) happens in the main clone, so **the gate never runs in a worktree** for an epic, which removes
 the question of the pass marker per worktree (it is verified, see `worktree-isolation.md`, and not relied on here).
 
+- **The orchestrator's session stays in the main clone** (owner decision of 2026-12-12). It never changes its directory into a worker's worktree, with no
+  exception: it reads a worker's files by absolute path or with `git -C <worktree>`. The one exception to staying in the main clone is entering the
+  review tree to start the reviewer, with the return to the main clone as the next tool call of its own after the reviewer's start (`tm-pr-review`,
+  "Orchestrator's part", step 2). Why: Claude Code tells a session that has entered a linked worktree not to `cd` back to the repository root, while the
+  review record, the gate, the local merge and the push all have to run there, so the run stops and asks the owner. It stopped #609 and the epic
+  `theme-tokens`. The review tree is a repository of its own and gives no such instruction. If the session has entered a worktree anyway, it returns to the
+  main clone, as a tool call of its own, before the next of those steps.
 - **Resource contention.** Every subtask runs the full gate. Its heavy steps (Gradle
   `detekt`, `lint`, `allTests test`, the Kover coverage report and `koverVerify`,
   `assembleDebug`, plus SwiftLint, the XCFramework build and `xcodebuild` once the diff

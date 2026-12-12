@@ -17,46 +17,78 @@ final class ThemeChoiceUITests: XCTestCase {
     }
 
     @MainActor
-    func test_chooseDarkAndSave_thenRelaunch_findsDarkSelected() {
+    func test_chooseDarkWithoutSave_thenRelaunch_findsDarkSelected() {
         clearsTheStoredThemeInTheTearDown()
         let scenarioApp = launchedRouteScenario("ThemeInUserDefaults", persistsForLaterLaunches: true)
         openProfileSheet(in: scenarioApp)
         XCTAssertTrue(scenarioApp.buttons["System"].isSelected, "System is not the selected theme at first")
-        scenarioApp.buttons["Dark"].tap()
-        XCTAssertTrue(scenarioApp.buttons["Dark"].isSelected, "Dark is not selected after the tap")
-        scenarioApp.buttons["Save"].tap()
-        XCTAssertTrue(profileSheet(in: scenarioApp).waitForNonExistence(timeout: 10), "Save did not close the sheet")
-        // The sheet reads the stored theme as it opens, so Dark here shows that the write is done.
-        openProfileSheet(in: scenarioApp)
-        XCTAssertTrue(scenarioApp.buttons["Dark"].isSelected, "The sheet does not show the saved theme")
+        // The selector shows the stored theme, so Dark selected means that the write is done.
+        choose("Dark", in: scenarioApp)
+        XCTAssertTrue(profileSheet(in: scenarioApp).exists, "Choosing a theme closed the sheet")
         scenarioApp.terminate()
 
         let app = XCUIApplication()
         app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.disclosureAcceptedArguments
         app.launch()
         openProfileSheet(in: app)
-        XCTAssertTrue(app.buttons["Dark"].isSelected, "The saved theme is not selected after the relaunch")
+        XCTAssertTrue(app.buttons["Dark"].isSelected, "The chosen theme is not selected after the relaunch")
         XCTAssertFalse(app.buttons["System"].isSelected, "Two themes are selected after the relaunch")
         app.terminate()
     }
 
     @MainActor
-    func test_chooseDarkThenCancelOrSwipeDown_keepsTheSavedTheme() {
+    func test_chooseAThemeThenCancelOrSwipeDown_keepsTheChosenTheme() {
         clearsTheStoredThemeInTheTearDown()
         let app = launchedRouteScenario("ThemeInUserDefaults")
         openProfileSheet(in: app)
-        app.buttons["Dark"].tap()
+        choose("Dark", in: app)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(profileSheet(in: app).waitForNonExistence(timeout: 10), "Cancel did not close the sheet")
 
         openProfileSheet(in: app)
-        XCTAssertTrue(app.buttons["System"].isSelected, "Cancel changed the saved theme")
-        app.buttons["Dark"].tap()
+        XCTAssertTrue(app.buttons["Dark"].isSelected, "Cancel undid the chosen theme")
+        choose("Light", in: app)
         profileSheet(in: app).swipeDown(velocity: .fast)
         XCTAssertTrue(profileSheet(in: app).waitForNonExistence(timeout: 10), "The swipe did not close the sheet")
 
         openProfileSheet(in: app)
-        XCTAssertTrue(app.buttons["System"].isSelected, "The swipe down changed the saved theme")
+        XCTAssertTrue(app.buttons["Light"].isSelected, "The swipe down undid the chosen theme")
+    }
+
+    @MainActor
+    func test_typedWeight_staysWhenAThemeIsChosen_andCancelDiscardsIt() {
+        clearsTheStoredThemeInTheTearDown()
+        let app = launchedRouteScenario("ThemeInUserDefaults")
+        openProfileSheet(in: app)
+        let weightField = app.textFields.firstMatch
+        let savedWeight = weightField.value as? String
+        weightField.tap()
+        weightField.typeText("5")
+        let typedWeight = weightField.value as? String
+        XCTAssertNotEqual(typedWeight, savedWeight, "Nothing was typed")
+
+        choose("Dark", in: app)
+        XCTAssertEqual(weightField.value as? String, typedWeight, "Choosing a theme changed the typed weight")
+        XCTAssertTrue(app.buttons["Save"].isEnabled, "Save is disabled for a valid weight")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(profileSheet(in: app).waitForNonExistence(timeout: 10), "Cancel did not close the sheet")
+
+        openProfileSheet(in: app)
+        XCTAssertEqual(weightField.value as? String, savedWeight, "Cancel kept the typed weight")
+        XCTAssertTrue(app.buttons["Dark"].isSelected, "Cancel undid the chosen theme")
+    }
+
+    @MainActor
+    private func choose(_ theme: String, in app: XCUIApplication) {
+        let segment = app.buttons[theme]
+        segment.tap()
+        let isSelected = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isSelected == true"),
+            object: segment
+        )
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [isSelected], timeout: 10), .completed, "\(theme) is not selected after the tap"
+        )
     }
 
     @MainActor

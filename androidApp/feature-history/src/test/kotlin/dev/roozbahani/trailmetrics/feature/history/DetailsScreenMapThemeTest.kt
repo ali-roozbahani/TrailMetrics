@@ -16,6 +16,7 @@ import com.google.android.gms.maps.model.MapColorScheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.feature.history.fakes.activityRecord
 import org.junit.After
 import org.junit.Before
@@ -28,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** The Details map's style, recorded line and start pin in both themes and after a change while it is shown. */
+/** The Details map's style, its two lines and its start pin in both themes and after a change while it is shown. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // The marker bitmaps have pixels only with the native graphics.
 @Config(sdk = [35], qualifiers = "en-rIE-w411dp-h891dp", shadows = [ShadowMapView::class])
@@ -56,14 +57,18 @@ class DetailsScreenMapThemeTest {
     private fun assertMapColors(mapColorScheme: Int) {
         val colors = assertNotNull(colorScheme)
         assertEquals(mapColorScheme, fakeMap.mapColorScheme)
-        assertEquals(listOf(colors.primary.toArgb()), fakeMap.polylines.map { it.color })
+        assertEquals(
+            listOf(colors.outline.toArgb(), colors.primary.toArgb()),
+            fakeMap.polylines.map { it.color },
+            "the planned route, then the recorded path"
+        )
         val pin = assertNotNull(fakeMap.markers.single().icon, "the start pin is a bitmap")
         assertEquals(colors.primary.toArgb(), pin.getPixel(pin.width / 2, pin.height / 10))
         assertEquals(colors.onPrimary.toArgb(), pin.getPixel(pin.width / 2, pin.width / 2))
     }
 
     @Test
-    fun `a theme change while the map is shown recolors the map, its line and its pin`() {
+    fun `a theme change while the map is shown recolors the map, its lines and its pin`() {
         composeRule.setContent {
             TrailMetricsTheme(darkTheme = isDarkTheme) {
                 colorScheme = MaterialTheme.colorScheme
@@ -87,6 +92,11 @@ class DetailsScreenMapThemeTest {
     }
 
     private companion object {
-        val ACTIVITY = activityRecord(id = 1).copy(plannedRoutePoints = emptyList())
+        val ACTIVITY = activityRecord(id = 1).copy(
+            plannedRoutePoints = listOf(
+                Coordinates(latitude = 52.52, longitude = 13.405),
+                Coordinates(latitude = 52.53, longitude = 13.42)
+            )
+        )
     }
 }

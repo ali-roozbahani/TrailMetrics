@@ -353,7 +353,9 @@ Then numbered findings, blocking first, then important, then notes, or the singl
   (performance, a SOLID smell). It does not change the verdict, but it carries an obligation:
   before the PR is merged it gets one disposition in the PR description (see "Orchestrator's
   part", step 5).
-- `[note]`: taste, and facts with no obligation (a protected path, an escalation reason).
+- `[note]`: taste, and facts with no obligation (a protected path, an escalation reason). It never
+  changes the verdict and blocks nothing; the orchestrator judges each one that is not a plain fact
+  and says what it did with it (see "Orchestrator's part", step 6).
 
 Under `ESCALATE_TO_HUMAN`, the escalation reasons are findings that start with a name from
 "Verdict rules". Locate a finding by its file and a symbol or a short quote, never by line
@@ -448,3 +450,11 @@ as part of that HEAD, not one by one.
    | `rejected: <reason a human can check>`. Before the push, write the local ones with `scripts/local-review-gate.sh disposition
    <sha> '<disposition>' ...` (one argument per finding, in report order); the push hook needs
    them.
+6. Judge every `[note]` (owner decision of 2026-12-12). A plain fact needs nothing: an escalation
+   reason, a protected path, a rule-weakened line that weakens nothing, a human check the PR already
+   lists. Every other note gets one line under `Reviewer findings`:
+   `note: fixed in <sha>` or `note: skipped, <reason a human can check>`.
+   - Fix a note only when it points at a real defect or inconsistency **and** the fix is cheap,
+     because a fix is a new commit that needs a new review and a new gate.
+   - Skip a matter of taste and a point outside the PR's scope, with that reason.
+   - No hook or script checks these lines.

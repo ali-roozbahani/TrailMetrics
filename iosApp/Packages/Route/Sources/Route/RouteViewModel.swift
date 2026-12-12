@@ -14,6 +14,10 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var waypoints: [RoutePoint] = []
     @Published public private(set) var generatedRoute: Route?
     @Published public private(set) var userProfile: UserProfile?
+    /// The stored theme choice; `.system` when it was not read before this ViewModel was created.
+    @Published public private(set) var themeMode: ThemeMode
+    /// Why the last theme choice could not be stored; nil once another is made or the profile sheet is closed.
+    @Published public private(set) var themeModeError: (any RouteUiError)?
     @Published public private(set) var selectedActivityType: ActivityType = .running
     @Published public private(set) var isLoading = false
     /// The location and directions disclosure is on screen (`LocationDisclosureSheet`).
@@ -49,6 +53,8 @@ public class RouteViewModel: ObservableObject {
     private var generationTask: Task<Void, Never>?
     /// The running Start Tracking tap (profile read, then one event); a tap while it runs is ignored.
     private var startTrackingTask: Task<Void, Never>?
+    /// The last theme choice's write, which the next one waits for.
+    private var themeModeTask: Task<Void, Never>?
 
     private let getCurrentLocationUseCase: GetCurrentLocationUseCase
     private let generateClosedRouteUseCase: GenerateClosedRouteUseCase
@@ -69,6 +75,7 @@ public class RouteViewModel: ObservableObject {
         self.generateClosedRouteUseCase = generateClosedRouteUseCase
         self.userProfileRepository = userProfileRepository
         self.themeModeRepository = themeModeRepository
+        themeMode = themeModeRepository.themeMode.value ?? .system
         self.routeDraftKeeper = routeDraftKeeper
         self.locationDisclosure = locationDisclosure
 
@@ -274,28 +281,37 @@ public class RouteViewModel: ObservableObject {
         savePlan()
     }
 
-    /// The saved theme choice, for the profile sheet as it opens.
-    public var savedThemeMode: ThemeMode {
-        themeModeRepository.themeMode.value ?? .system
-    }
-
-    /// Saves what the profile sheet changed; nil leaves the stored value as it is. The weight goes first: when its
-    /// write fails, the theme stays too.
-    public func saveUserProfile(weightKg: Double?, themeMode: ThemeMode? = nil) {
+    public func saveUserProfile(weightKg: Double) {
         Task {
             do {
-                if let weightKg {
-                    let profile = UserProfile(weightKg: weightKg)
-                    try await userProfileRepository.saveUserProfile(userProfile: profile)
-                    userProfile = profile
-                }
-                if let themeMode {
-                    try await themeModeRepository.setThemeMode(mode: themeMode)
-                }
+                let profile = UserProfile(weightKg: weightKg)
+                try await userProfileRepository.saveUserProfile(userProfile: profile)
+                userProfile = profile
             } catch {
                 emitError(error)
             }
         }
+    }
+
+    /// Stores the choice, then shows it in `themeMode`; a failure goes to `themeModeError` and leaves the theme.
+    public func onThemeModeSelected(_ mode: ThemeMode) {
+        themeModeError = nil
+        let previousWrite = themeModeTask
+        themeModeTask = Task {
+            // The repository orders the calls as they reach it, and two Tasks can reach it in either order.
+            await previousWrite?.value
+            do {
+                try await themeModeRepository.setThemeMode(mode: mode)
+                themeModeError = nil
+            } catch {
+                themeModeError = error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared
+            }
+            themeMode = themeModeRepository.themeMode.value ?? themeMode
+        }
+    }
+
+    public func onProfileSheetClosed() {
+        themeModeError = nil
     }
 
     public func onStartTrackingClicked() {
