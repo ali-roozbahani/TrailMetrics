@@ -33,7 +33,7 @@ named here.
 - Every feature package depends on `SharedKit`, never on `TrailMetricsShared.xcframework`
   directly. `SharedKit` is just `@_exported import TrailMetricsShared`, so Swift files
   `import SharedKit` — never `import TrailMetricsShared`.
-- `DesignSystem` already exists (`Color.trailGreen`, `.trailRed`, ...). SwiftUI components used by 2+ features go there; don't
+- `DesignSystem` already exists (`TrailColor`, `TrailFont`, `TrailSpacing`, ...). SwiftUI components used by 2+ features go there; don't
   create a second shared UI package.
 - Feature packages do not depend on each other. Cross-feature navigation is wired in the
   app target (`iosApp/TrailMetrics/ContentView.swift`), not inside a feature.
@@ -227,9 +227,10 @@ fails, so observe through a use case that turns the failure into a value on the 
   `NavigationPath`), not application state.
 - Consume events in `.task { for await event in viewModel.makeEventsStream() { handle(event) } }`
   with an exhaustive `switch` in `handle(_:)`.
-- Colors come from `DesignSystem` (`Color.trailGreen`); no ad-hoc RGB literals in features.
+- Colors come from `DesignSystem` (`TrailColor.primary`); no ad-hoc RGB literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
-  type scale `design/tokens.json`. The code does not follow them yet.
+  type scale `design/tokens.json`. The colors follow the tokens (`scripts/check-design-tokens.sh` compares them); the
+  Route layout does not follow its spec yet.
 - No `accessibilityIdentifier` for UI tests where text finds the element; only where it cannot
   (image-only buttons, rows, changing labels), named `<screen>.<element>` (`tm-testing`, "XCUITest", `xcuitest-rules.md`).
 - Add a `#Preview` for new screens and reusable components. Today `ContentView` and

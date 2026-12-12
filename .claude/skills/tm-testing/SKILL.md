@@ -229,7 +229,7 @@ behavior when the defect is fixed, not deleted.
 ## What to test, and coverage priorities (current state: measured, uneven)
 
 The merged Kover report (see `tm-pr-workflow`, Tier 1) is the current measure; `core` has no tests
-of its own, and `androidApp/core-ui`'s own tests cover `MetricTexts` and `LocationPermissionRequest` (its map
+of its own, and `androidApp/core-ui`'s own tests cover the theme, `MetricTexts` and `LocationPermissionRequest` (its map
 composables are covered by the feature modules' tests).
 `domain`, `data`, `shared`, `androidApp/app` and the feature modules have a `koverVerify` minimum, so adding untested code there can fail the gate.
 The iOS packages with `Tests/` (DesignSystem, History, Route, Tracking) have a floor of their logic files' line coverage in

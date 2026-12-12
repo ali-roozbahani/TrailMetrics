@@ -188,11 +188,27 @@ enum class UiTestScenario(
      * Empty history, nothing held, and no saved user profile: Start Tracking opens the profile sheet, where the
      * privacy policy's link is (`PrivacyPolicyLinkUITests`).
      */
-    NoProfile(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false);
+    NoProfile(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false),
 
     /**
-     * How many production stores this scenario clears or seeds at launch (see
-     * [UiTestControls.isSessionStorePrepared]).
+     * Empty history, nothing held. The theme repository is the production one (user defaults), what is stored
+     * cleared at launch, so it starts as System and a theme chosen here outlives the process. A launch with the
+     * persist flag hands [StoredTheme] to the launches without arguments that follow (see
+     * [scenarioForLaterLaunches]), so they read the theme this one leaves instead of clearing it again.
+     */
+    ThemeInUserDefaults(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /**
+     * Empty history, nothing held. The theme repository is the production one (user defaults), read as an earlier
+     * process left it: what a launch without arguments runs after [ThemeInUserDefaults] was launched with the
+     * persist flag (the relaunch).
+     */
+    StoredTheme(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false);
+
+    /**
+     * How many production (Room) stores this scenario clears or seeds at launch (see
+     * [UiTestControls.isSessionStorePrepared]). The theme of [ThemeInUserDefaults] is not one of them: it is cleared
+     * before [doInitKoinIosForUiTest] returns, so there is nothing to wait for.
      */
     internal val preparedStoreCount: Int
         get() = when (sessionStore.production) {
@@ -208,20 +224,33 @@ enum class UiTestScenario(
     internal val productionSessionStore: UiTestProductionSessionStore?
         get() = sessionStore.production
 
+    /** How this scenario uses the production theme repository; null when it uses the in-memory fake. */
+    internal val productionThemeMode: UiTestProductionThemeMode?
+        get() = when (this) {
+            ThemeInUserDefaults -> UiTestProductionThemeMode.Cleared
+            StoredTheme -> UiTestProductionThemeMode.AsStored
+            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
+            RouteEndReached, RestoredPausedSession,
+            HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
+            PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
+            RoomStoredRoutePlan, NoProfile -> null
+        }
+
     /**
      * The scenario that the launches without launch arguments run after this one was launched with the persist
-     * flag (`-uiTestScenarioPersists YES`): [RoomStoredSession] after [PausedSessionInRoomStore] and
-     * [RoomStoredRoutePlan] after [PlannedRouteInRoomStore], which must not seed or clear again, this scenario
-     * itself otherwise.
+     * flag (`-uiTestScenarioPersists YES`): [RoomStoredSession] after [PausedSessionInRoomStore],
+     * [RoomStoredRoutePlan] after [PlannedRouteInRoomStore] and [StoredTheme] after [ThemeInUserDefaults], which
+     * must not seed or clear again, this scenario itself otherwise.
      */
     val scenarioForLaterLaunches: UiTestScenario
         get() = when (this) {
             PausedSessionInRoomStore -> RoomStoredSession
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
+            ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
             RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
-            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile -> this
+            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme -> this
         }
 
     /**
@@ -279,8 +308,8 @@ internal enum class UiTestSessionStore {
 /**
  * How a scenario uses the production (Room) session store instead of the in-memory fake, so that a session
  * outlives the process. Only the session store is production here; location, directions, history, profile and the
- * tracking service launcher stay the scenario's fakes, and so does the route draft unless the scenario names
- * [UiTestProductionRouteDraftStore].
+ * tracking service launcher stay the scenario's fakes, and so do the route draft and the theme unless the scenario
+ * names [UiTestProductionRouteDraftStore] or [UiTestProductionThemeMode].
  */
 internal enum class UiTestProductionSessionStore {
     /** Read and written as it is. */
@@ -299,6 +328,15 @@ internal enum class UiTestProductionRouteDraftStore {
     AsStored,
 
     /** Before its first use in a launch, what is stored is cleared. */
+    Cleared
+}
+
+/** How a scenario uses the production theme repository (user defaults) instead of the in-memory fake. */
+internal enum class UiTestProductionThemeMode {
+    /** Read and written as it is. */
+    AsStored,
+
+    /** What is stored is cleared at launch, before the repository is created and reads it. */
     Cleared
 }
 

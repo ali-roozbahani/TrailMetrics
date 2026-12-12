@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: androidApp/feature-demo/src/main/kotlin/DemoScreen.kt:1: a block comment does not end

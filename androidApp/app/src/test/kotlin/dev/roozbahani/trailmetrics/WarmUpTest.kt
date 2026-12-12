@@ -7,12 +7,14 @@ import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
+import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.data.di.ioDispatcherQualifier
 import dev.roozbahani.trailmetrics.di.APPLICATION_SCOPE
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
@@ -94,6 +96,7 @@ class WarmUpFirstScreensTest {
                         )
                     }
                     single<DirectionsRepository> { built += "directions"; Directions() }
+                    single<ThemeModeRepository> { FakeThemeModeRepository() }
                     single<UserProfileRepository> { built += "profile"; FakeUserProfileRepository() }
                 }
             )
@@ -105,5 +108,33 @@ class WarmUpFirstScreensTest {
         testScheduler.runCurrent()
         job.join()
         assertEquals(listOf("manager", "directions", "profile"), built)
+    }
+
+    @Test
+    fun `the theme repository is built first, on the injected dispatcher`() = runTest {
+        val built = mutableListOf<String>()
+        val koin = koinApplication {
+            modules(
+                module {
+                    single<CoroutineScope>(APPLICATION_SCOPE) {
+                        CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+                    }
+                    single<CoroutineDispatcher>(ioDispatcherQualifier) { StandardTestDispatcher(testScheduler) }
+                    single<Logger> { FakeLogger() }
+                    single<ThemeModeRepository> { built += "theme"; FakeThemeModeRepository() }
+                    // Whatever is built next fails, so only what comes before it is in the list.
+                    single<TrackingSessionManager> { error("no database") }
+                    single<DirectionsRepository> { built += "directions"; Directions() }
+                    single<UserProfileRepository> { built += "profile"; FakeUserProfileRepository() }
+                }
+            )
+        }.koin
+
+        val job = warmUpFirstScreens(koin)
+
+        assertEquals(emptyList(), built, "something was built on the caller's thread")
+        testScheduler.runCurrent()
+        job.join()
+        assertEquals(listOf("theme"), built)
     }
 }

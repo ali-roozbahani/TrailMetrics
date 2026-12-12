@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Theme.kt>:9: role `primary`, light: found `primary = Color(0xFF1B6D24)` in LightColorScheme, expected `PrimaryLight`

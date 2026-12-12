@@ -2,6 +2,8 @@ package dev.roozbahani.trailmetrics.core.testing
 
 import android.graphics.Bitmap
 import android.os.Bundle
+import com.google.android.gms.dynamic.IObjectWrapper
+import com.google.android.gms.dynamic.ObjectWrapper
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
@@ -11,6 +13,7 @@ import com.google.android.gms.maps.internal.IGoogleMapDelegate
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -26,6 +29,9 @@ import java.lang.reflect.Proxy
  * default (`0`, `false`, `null`, a [CameraPosition], or another such proxy for an interface), except
  * `snapshot`, whose callback is kept (and counted in [snapshotRequests]) until the test delivers it
  * with [deliverSnapshot]. That is the asynchronous part of `GoogleMap.snapshot { }` on a device.
+ *
+ * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
+ * [markers]. An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
  */
 class FakeGoogleMap {
 
@@ -43,25 +49,61 @@ class FakeGoogleMap {
     /** The points of each `addPolyline` call, in call order (a recomposition that rebuilds a line adds again). */
     val polylinePoints: MutableList<List<LatLng>> = mutableListOf()
 
+    /** The lines added to the map, in order, with the color each has now. */
+    val polylines = mutableListOf<FakePolyline>()
+
+    /** The markers added to the map, in order, with the icon each has now. */
+    val markers = mutableListOf<FakeMarker>()
+
+    /** The map's `MapColorScheme`; null until something sets it. */
+    var mapColorScheme: Int? = null
+        private set
+
+    /** How often the camera was moved or animated. */
+    var cameraMoves: Int = 0
+        private set
+
     val map: GoogleMap = GoogleMap(
         fakeDelegate(IGoogleMapDelegate::class.java) { method, args ->
-            if (method.name == "addPolyline") {
-                polylinePoints += (args?.firstOrNull() as PolylineOptions).points
-                null
-            } else if (method.name == "snapshot") {
-                snapshotRequests++
-                val callback = checkNotNull(args?.firstOrNull()) { "snapshot without a callback" }
-                // The callback interface is obfuscated; its only Bitmap method delivers the snapshot.
-                val onSnapshotReady = method.parameterTypes[0].methods.single {
-                    it.parameterTypes.contentEquals(arrayOf(Bitmap::class.java))
-                }
-                pendingSnapshots += callback to onSnapshotReady
-                Unit
-            } else {
-                null
+            when (method.name) {
+                "addPolyline" -> addPolyline(method, args?.firstOrNull() as PolylineOptions)
+                "addMarker" -> addMarker(method, args?.firstOrNull() as MarkerOptions)
+                "setMapColorScheme" -> mapColorScheme = args?.firstOrNull() as Int
+                "moveCamera", "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
+                    cameraMoves++
+                "snapshot" -> keepSnapshotRequest(method, args?.firstOrNull())
+                else -> null
             }
         }
     )
+
+    private fun addPolyline(method: Method, options: PolylineOptions): Any {
+        polylinePoints += options.points
+        val polyline = FakePolyline(options.color)
+        polylines += polyline
+        return fakeDelegate(method.returnType) { setter, args ->
+            if (setter.name == SET_POLYLINE_COLOR) polyline.color = args?.firstOrNull() as Int
+            null
+        }
+    }
+
+    private fun addMarker(method: Method, options: MarkerOptions): Any {
+        val marker = FakeMarker(options.title, options.icon?.let { bitmapOf(it.zza()) })
+        markers += marker
+        return fakeDelegate(method.returnType) { setter, args ->
+            if (setter.name == SET_MARKER_ICON) marker.icon = bitmapOf(args?.firstOrNull())
+            null
+        }
+    }
+
+    private fun keepSnapshotRequest(method: Method, callback: Any?) {
+        snapshotRequests++
+        // The callback interface is obfuscated; its only Bitmap method delivers the snapshot.
+        val onSnapshotReady = method.parameterTypes[0].methods.single {
+            it.parameterTypes.contentEquals(arrayOf(Bitmap::class.java))
+        }
+        pendingSnapshots += checkNotNull(callback) { "snapshot without a callback" } to onSnapshotReady
+    }
 
     /** Calls back the oldest pending snapshot request with [bitmap], as the SDK does once it has drawn the map. */
     fun deliverSnapshot(bitmap: Bitmap?) {
@@ -74,6 +116,36 @@ class FakeGoogleMap {
         /** The map the next [ShadowMapView.getMapAsync] hands out; set by a test before it composes the screen. */
         var current: FakeGoogleMap? = null
 
+        /** The bitmap that [installFactories]' descriptor factory wrapped, or null for any other descriptor. */
+        private fun bitmapOf(wrapper: Any?): Bitmap? =
+            (wrapper as? IObjectWrapper)?.let { ObjectWrapper.unwrap<Any?>(it) } as? Bitmap
+
+        // The delegates' setters have obfuscated names, which differ between SDK versions: each is found by calling the
+        // public setter it stands behind.
+        private val SET_POLYLINE_COLOR: String by lazy {
+            delegateMethodCalledBy("addPolyline") { it.addPolyline(PolylineOptions()).color = 0 }
+        }
+        private val SET_MARKER_ICON: String by lazy {
+            delegateMethodCalledBy("addMarker") {
+                checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.setIcon(null)
+            }
+        }
+
+        private fun delegateMethodCalledBy(adder: String, callSetter: (GoogleMap) -> Unit): String {
+            var called: String? = null
+            val probe = GoogleMap(
+                fakeDelegate(IGoogleMapDelegate::class.java) { method, _ ->
+                    if (method.name != adder) return@fakeDelegate null
+                    fakeDelegate(method.returnType) { setter, _ ->
+                        called = setter.name
+                        null
+                    }
+                }
+            )
+            callSetter(probe)
+            return checkNotNull(called) { "the setter called no delegate method" }
+        }
+
         /**
          * Installs fake factories behind [CameraUpdateFactory] and [BitmapDescriptorFactory], which
          * `MapsInitializer` would otherwise fill from Google Play services. Needed by a test that
@@ -85,7 +157,12 @@ class FakeGoogleMap {
             val setter = BitmapDescriptorFactory::class.java.methods.single {
                 it.name == "zza" && it.parameterTypes.size == 1 && it.parameterTypes[0].isInterface
             }
-            setter.invoke(null, fakeDelegate(setter.parameterTypes[0]) { _, _ -> null })
+            setter.invoke(
+                null,
+                fakeDelegate(setter.parameterTypes[0]) { _, args ->
+                    (args?.firstOrNull() as? Bitmap)?.let { ObjectWrapper.wrap(it) }
+                }
+            )
         }
 
         /**
@@ -102,6 +179,18 @@ class FakeGoogleMap {
             }
         }
     }
+}
+
+/** A line on a [FakeGoogleMap]; [color] is an ARGB value. */
+class FakePolyline(color: Int) {
+    var color: Int = color
+        internal set
+}
+
+/** A marker on a [FakeGoogleMap]; [icon] is null when it is no bitmap (the SDK's default marker). */
+class FakeMarker(val title: String?, icon: Bitmap?) {
+    var icon: Bitmap? = icon
+        internal set
 }
 
 /**

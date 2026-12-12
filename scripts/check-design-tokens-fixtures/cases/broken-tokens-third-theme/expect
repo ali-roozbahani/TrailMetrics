@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: <tokens>: `color.themes` has the ids ['sepia', 'light', 'dark']

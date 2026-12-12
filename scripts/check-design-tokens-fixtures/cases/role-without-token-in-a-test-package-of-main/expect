@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: androidApp/core-demo/src/main/kotlin/test/A.kt:1: role `surfaceTint`, both themes: found a use in production code, expected none (this Material role has no token)

@@ -7,6 +7,7 @@
 
 @testable import Tracking
 import SharedKit
+import SwiftUI
 import XCTest
 
 final class TrackingMapChangesTests: XCTestCase {
@@ -19,13 +20,15 @@ final class TrackingMapChangesTests: XCTestCase {
         planned: [Coordinates]? = nil,
         traveled: [Coordinates] = [],
         recorded: [PathLine] = [],
-        marker: Coordinates? = nil
+        marker: Coordinates? = nil,
+        colorScheme: ColorScheme = .light
     ) -> TrackingMapContent {
         TrackingMapContent(
             plannedRoutePoints: planned ?? self.planned,
             traveledSegment: traveled,
             recordedLines: recorded,
-            marker: marker ?? start
+            marker: marker ?? start,
+            colorScheme: colorScheme
         )
     }
 
@@ -171,6 +174,22 @@ final class TrackingMapChangesTests: XCTestCase {
             removesRecordedLinesFrom: nil,
             movesMarker: false
         ))
+    }
+
+    func test_themeChanged_recolorsWhatStaysAndRedrawsNoLine() {
+        let shownLines = lines(walked)
+        let before = content(recorded: shownLines)
+        let after = content(recorded: shownLines, colorScheme: .dark)
+
+        XCTAssertEqual(trackingMapChanges(from: before, to: after), TrackingMapChanges(
+            redrawsPlannedRoute: false,
+            redrawsTraveledSegment: false,
+            redrawsRecordedLines: [],
+            removesRecordedLinesFrom: nil,
+            movesMarker: false,
+            recolors: true
+        ))
+        XCTAssertTrue(trackingMapChanges(from: after, to: before).recolors, "Also back to light")
     }
 }
 

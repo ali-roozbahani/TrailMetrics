@@ -1,0 +1,1 @@
+replace	<Color.kt>	internal val PrimaryLight = Color(0xFF1B6D24)\n	internal val PrimaryLight = Color(0xFF1B6D24)\ninternal val TrailRedLight = Color(0xFFC62828)\n

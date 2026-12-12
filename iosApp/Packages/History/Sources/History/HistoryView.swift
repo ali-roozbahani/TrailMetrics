@@ -26,6 +26,8 @@ public struct HistoryView: View {
         ZStack {
             content
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(TrailColor.background)
         .alert(
             Text("error_alert_title", bundle: .module),
             isPresented: Binding(
@@ -44,10 +46,11 @@ public struct HistoryView: View {
         Group {
             if viewModel.isLoading {
                 ProgressView()
+                    .tint(TrailColor.onSurfaceVariant)
             } else if viewModel.isEmpty {
                 Text("No Activities yet", bundle: .module)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
@@ -147,7 +150,7 @@ private struct ActivityRow: View {
             }
             .padding(8)
         }
-        .background(Color(.secondarySystemBackground))
+        .background(TrailColor.surfaceContainer)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
@@ -167,42 +170,44 @@ private struct ActivityRow: View {
                         // Only a loaded image has it: the UI test that shows the row's snapshot waits for it.
                         .accessibilityIdentifier("history.activityRow.snapshot")
                 } else {
-                    Color(.tertiarySystemBackground)
+                    TrailColor.surfaceContainerHigh
                 }
             }
         } else {
-            Color(.tertiarySystemBackground)
+            TrailColor.surfaceContainerHigh
         }
     }
 
     private var activityTypeBadge: some View {
         HStack(spacing: 4) {
             Image(systemName: activity.activityType.iconName)
-                .foregroundStyle(Color.trailGreen)
+                .foregroundStyle(TrailColor.primary)
                 .accessibilityHidden(true)
             Text(activity.activityType.displayName)
                 .font(.caption.weight(.medium))
+                .foregroundStyle(TrailColor.onSurface)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(TrailColor.surface, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var dateBadge: some View {
         Text(Self.dateFormatter.string(from: activity.startedAtDate))
             .font(.caption2)
+            .foregroundStyle(TrailColor.onSurface)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            .background(TrailColor.surface, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var deleteButton: some View {
         Button(action: onDeleteClicked) {
             Image(systemName: "trash")
                 .font(.caption2)
-                .foregroundStyle(Color.trailRed)
+                .foregroundStyle(TrailColor.error)
                 .padding(6)
-                .background(.regularMaterial, in: Circle())
+                .background(TrailColor.surface, in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("delete_button", bundle: .module))

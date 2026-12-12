@@ -389,6 +389,10 @@ gate_repo_checks() {
     # CURRENT_PROJECT_VERSION of the Xcode project is equal (docs/release/ios-release-build.md). Same as CI's tooling job.
     run_step "ios version settings" scripts/check-ios-version-settings.sh
 
+    # The colors in the code of both apps equal the color tokens of design/tokens.json, light and dark, and no production
+    # Kotlin under androidApp/ reads a Material color role without a token. Same command as CI's tooling job.
+    run_step "design tokens" scripts/check-design-tokens.sh
+
     # scripts/README.md indexes every script under scripts/ (one line each). Same as CI's tooling job.
     run_step "scripts index check" scripts/checks/scripts-index.sh --check
 
@@ -1144,7 +1148,7 @@ gate_self_test() {
     # checks of both platforms, the checks before the long steps, (c) unit tests, (d) coverage and builds, (e) UI
     # tests, Android then iOS. A change of the order changes this list in the same diff.
     local a b full
-    a='board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
+    a='board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
     b='swiftlint version|swiftlint|fake swiftlint self-test|android lint|detekt|'
     full="$a$b"'iOS secrets config|ui emulator free|unit tests|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|'
     st_run full full true true true - order
@@ -1174,7 +1178,7 @@ gate_self_test() {
     if [ "$(st_steps stop-first)" = 'board check|' ] && [ "$(cat "$ST_ROOT/stop-first.rc")" = 1 ]; then st_ok "a failed first step runs nothing after it"
     else st_bad "after a failed board check the gate ran: $(st_steps stop-first)"; fi
     st_run full full true true true "fake tooling self-test 1" stop-quiet
-    if [ "$(st_steps stop-quiet)" = 'board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|' ] \
+    if [ "$(st_steps stop-quiet)" = 'board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|' ] \
         && grep -qxF 'Gate stopped after "fake tooling self-test 1". Fix it and run the gate again. Do not push.' "$ST_ROOT/stop-quiet.out"; then
         st_ok "the first failing self-test (a quiet step) stops the gate"
     else st_bad "after a failed quiet self-test the gate ran: $(st_steps stop-quiet)"; fi

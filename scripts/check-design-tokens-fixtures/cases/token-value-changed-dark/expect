@@ -1,0 +1,4 @@
+exit: 1
+lines: 2
+stderr: <Color.kt>:8: role `primary`, dark: found `Color(0xFF88D982)`, expected `Color(0xFF88D983)`
+stderr: <catalog>/primary.colorset/Contents.json: role `primary`, dark: found #88d982, expected #88d983

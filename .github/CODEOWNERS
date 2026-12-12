@@ -79,6 +79,9 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/check-no-println.sh                @ali-roozbahani
 /scripts/check-swiftlint-disable-reason.sh  @ali-roozbahani
 /scripts/check-ios-version-settings.sh     @ali-roozbahani
+/scripts/check-design-tokens.sh             @ali-roozbahani
+/scripts/check-design-tokens.py             @ali-roozbahani
+/scripts/check-design-tokens-fixtures/      @ali-roozbahani
 /scripts/check-room-schema.sh               @ali-roozbahani
 /scripts/check-room-schema.py               @ali-roozbahani
 /scripts/check-room-schema-fixtures/        @ali-roozbahani

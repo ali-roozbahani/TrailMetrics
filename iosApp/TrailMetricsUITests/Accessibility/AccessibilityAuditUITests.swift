@@ -54,6 +54,16 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor
+    func test_profileSheet_passesTheAccessibilityAudit() throws {
+        let app = XCUIApplication.launched(scenario: "GenerateTwice")
+        XCTAssertTrue(app.buttons["User Profile"].waitForExistence(timeout: 10), "Route screen not shown")
+        app.buttons["User Profile"].tap()
+        XCTAssertTrue(app.buttons["Dark"].waitForExistence(timeout: 10), "Profile sheet not shown")
+
+        try audit(app, screen: "Profile sheet")
+    }
+
+    @MainActor
     func test_historyAndDetailsScreens_passTheAccessibilityAudit() throws {
         let app = XCUIApplication.launched(scenario: "FailedDelete")
         let historyTab = app.tabBars.buttons["History"]

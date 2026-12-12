@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: androidApp/feature-demo/src/main/kotlin/DemoScreen.kt:6: role `surfaceBright`, both themes: found a use in production code, expected none (this Material role has no token)

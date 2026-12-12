@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
@@ -41,6 +43,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +75,8 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
-import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRed
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
+import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
@@ -83,6 +87,7 @@ import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermission
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -209,8 +214,9 @@ fun RouteScreen(
     if (showProfileSheet) {
         UserProfileBottomSheet(
             initialWeightKg = state.userProfile?.weightKg,
+            savedThemeMode = state.themeMode,
             onDismiss = { onShowProfileSheetChange(false) },
-            onSave = { onAction(RouteAction.UserProfileSaved(it)) }
+            onSave = onAction
         )
     }
 
@@ -248,12 +254,14 @@ fun RouteScreen(
                 }
 
                 val waypointDescription = stringResource(R.string.cd_waypoint_marker)
+                val waypointColor = MaterialTheme.trailColors.waypoint
                 state.waypoints.forEach { point ->
                     // maps-compose draws the content below to a bitmap, so its semantics never reach TalkBack. The
                     // Maps SDK (play-services-maps 20.0.0) builds the marker's accessibility node from its title and
                     // snippet, not from contentDescription, so both carry the text. No info window opens: onClick
-                    // returns true.
+                    // returns true. The color is a key, because the bitmap is drawn again only when a key changes.
                     MarkerComposable(
+                        waypointColor,
                         state = rememberUpdatedMarkerState(
                             position = LatLng(
                                 point.coordinates.latitude,
@@ -270,7 +278,7 @@ fun RouteScreen(
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = waypointDescription,
-                            tint = TrailRed,
+                            tint = waypointColor,
                             modifier = Modifier.size(48.dp)
                         )
                     }
@@ -378,7 +386,8 @@ fun RouteScreen(
 fun UserProfileBottomSheet(
     initialWeightKg: Double?,
     onDismiss: () -> Unit,
-    onSave: (weightKg: Double) -> Unit
+    onSave: (RouteAction.UserProfileSaved) -> Unit,
+    savedThemeMode: ThemeMode? = null
 ) {
     var weightInput: String by remember { mutableStateOf(initialWeightKg?.toString().orEmpty()) }
     LaunchedEffect(initialWeightKg) {
@@ -388,11 +397,19 @@ fun UserProfileBottomSheet(
     }
     val weightKg: Double? = weightInput.toDoubleOrNull()
     val isValid: Boolean = weightKg != null && weightKg > 0
+    var chosenThemeMode: ThemeMode? by remember { mutableStateOf(null) }
+    val changedThemeMode: ThemeMode? = chosenThemeMode.takeIf { it != savedThemeMode }
+    // A user without a saved weight can still change the theme; an invalid weight is never passed over.
+    val canSave: Boolean = isValid || (weightInput.isEmpty() && changedThemeMode != null)
     val context = LocalContext.current
     var isBrowserMissing by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    // The sheet is taller than half of a small phone, where it would otherwise open half way with Save out of sight.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // Scrollable, so that Save stays reachable where the sheet is taller than the window (landscape, large text).
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
                 text = stringResource(R.string.title_user_profile),
@@ -407,13 +424,18 @@ fun UserProfileBottomSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true
             )
+            Spacer(Modifier.height(TrailSpacing.space4))
+            ThemeModeSelector(
+                selected = chosenThemeMode ?: savedThemeMode,
+                onSelected = { chosenThemeMode = it }
+            )
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = {
-                    weightKg?.let { onSave(it) }
+                    onSave(RouteAction.UserProfileSaved(weightKg = weightKg, themeMode = changedThemeMode))
                     onDismiss()
                 },
-                enabled = isValid,
+                enabled = canSave,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.btn_save))

@@ -7,7 +7,9 @@
 //  follows the same rule as Android's `cameraPlanFor` (TrackingViewModel.kt).
 //
 
+import DesignSystem
 import SharedKit
+import SwiftUI
 
 /// A restored path of this many points or more is fitted into view once.
 private let minimumPointsForLine = 2
@@ -37,12 +39,14 @@ func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool) -> CameraPlan {
 }
 
 /// What the tracking map shows: the planned route, its traveled segment, the recorded lines of the path (one or more
-/// per segment; nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker.
+/// per segment; nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker, in the
+/// colors of `colorScheme`.
 struct TrackingMapContent: Equatable {
     var plannedRoute: [Coordinates]
     var traveledSegment: [Coordinates]
     var recordedLines: [PathLine]
     var marker: Coordinates
+    var colorScheme: ColorScheme
 
     /// `recordedLines` are `domain`'s `pathLines`: a segment of fewer than two points is already left out, and two
     /// lines are equal only when they are the same instance (a `PathLine` compares by identity).
@@ -50,12 +54,44 @@ struct TrackingMapContent: Equatable {
         plannedRoutePoints: [Coordinates],
         traveledSegment: [Coordinates],
         recordedLines: [PathLine],
-        marker: Coordinates
+        marker: Coordinates,
+        colorScheme: ColorScheme
     ) {
         self.plannedRoute = plannedRoutePoints
         self.traveledSegment = traveledSegmentToDraw(traveledSegment, recordedLines: recordedLines)
         self.recordedLines = recordedLines
         self.marker = marker
+        self.colorScheme = colorScheme
+    }
+}
+
+/// The colors of the map's objects, resolved for one theme: the Maps SDK draws a marker image and a line once, in the
+/// color it is given, and does not resolve a dynamic color again.
+struct TrackingMapColors: Equatable {
+    let plannedLine: UIColor
+    let travelLine: UIColor
+    let locationDot: UIColor
+    let locationDotOutline = UIColor(TrailColor.mapOutlineWhite)
+
+    init(colorScheme: ColorScheme) {
+        let traits = UITraitCollection(userInterfaceStyle: UIUserInterfaceStyle(colorScheme))
+        plannedLine = TrailColorRole.outline.uiColor.resolvedColor(with: traits)
+        travelLine = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
+        locationDot = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
+    }
+}
+
+/// A plain circular dot, as Android's `CurrentLocationMarker` (20 wide with a border of 3), rather than the SDK's pin,
+/// which reads as a place and not as a live position.
+func locationDotImage(colors: TrackingMapColors) -> UIImage {
+    let size = CGSize(width: 20, height: 20)
+    let borderWidth: CGFloat = 3
+    return UIGraphicsImageRenderer(size: size).image { context in
+        let outerRect = CGRect(origin: .zero, size: size)
+        colors.locationDotOutline.setFill()
+        context.cgContext.fillEllipse(in: outerRect)
+        colors.locationDot.setFill()
+        context.cgContext.fillEllipse(in: outerRect.insetBy(dx: borderWidth, dy: borderWidth))
     }
 }
 
@@ -71,12 +107,14 @@ struct TrackingMapChanges: Equatable {
     /// The recorded lines from this index on are removed (a new session with fewer segments); nil removes none.
     var removesRecordedLinesFrom: Int?
     var movesMarker: Bool
+    /// The theme changed: every line and the marker that stay get their new color.
+    var recolors = false
 
     // Read only by TrackingMapChangesTests (SwiftLint's analyzer saw no production reader on 2026-11-19); kept as the
     // test's one question "is anything redrawn".
     var isEmpty: Bool {
         !redrawsPlannedRoute && !redrawsTraveledSegment && redrawsRecordedLines.isEmpty
-            && removesRecordedLinesFrom == nil && !movesMarker
+            && removesRecordedLinesFrom == nil && !movesMarker && !recolors
     }
 }
 
@@ -89,7 +127,8 @@ func trackingMapChanges(from old: TrackingMapContent?, to new: TrackingMapConten
         redrawsTraveledSegment: (old?.traveledSegment ?? []) != new.traveledSegment,
         redrawsRecordedLines: newLines.indices.filter { $0 >= oldLines.count || oldLines[$0] !== newLines[$0] },
         removesRecordedLinesFrom: oldLines.count > newLines.count ? newLines.count : nil,
-        movesMarker: old?.marker != new.marker
+        movesMarker: old?.marker != new.marker,
+        recolors: old.map { $0.colorScheme != new.colorScheme } ?? false
     )
 }
 

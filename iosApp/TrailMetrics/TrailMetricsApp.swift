@@ -5,6 +5,7 @@
 //  Created by Ali Roozbahani on 07.09.26.
 //
 
+import DesignSystem
 import os
 import Route
 import SharedKit
@@ -21,6 +22,8 @@ struct TrailMetricsApp: App {
     private let uiTestControls: UiTestControls?
     #endif
 
+    /// The app's theme; it lives as long as the process, as its repository.
+    private let theme: AppThemeModel
     /// The notification client, chosen once at launch: the notifier and every Tracking screen use this one.
     private let notificationCenter: any NotificationCenterClient
     /// The app-scope collector of the "session ended by itself" event; held for the process' lifetime.
@@ -54,6 +57,9 @@ struct TrailMetricsApp: App {
         }
         #endif
 
+        // As early as possible: creating it starts the read of the stored theme, which the first screen waits for.
+        theme = AppThemeModel()
+
         // The Live Activity's Stop (`StopTrackingIntent`) runs in this process, the running one or one the system
         // launches for it; either way this `init` runs first, so the intent gets this composition root's manager.
         StopTrackingIntent.trackingSessionManager = KoinHelper().trackingSessionManager()
@@ -78,20 +84,25 @@ struct TrailMetricsApp: App {
             RouteMapConfiguration.configureIfKeyPresent()
         }
 
+        // SwiftUI has no modifier for the color of a navigation title; without this it is the system's label color.
+        let titleAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: TrailColorRole.onSurface.uiColor]
+        UINavigationBar.appearance().titleTextAttributes = titleAttributes
+        UINavigationBar.appearance().largeTitleTextAttributes = titleAttributes
+
         StartupSignposts.beginFirstScreen()
     }
 
     var body: some Scene {
         WindowGroup {
             #if UITEST_SEAM
-            ContentView(notificationCenter: notificationCenter)
+            ContentView(theme: theme, notificationCenter: notificationCenter)
                 .overlay(alignment: .top) {
                     if let uiTestControls {
                         UITestProbeView(controls: uiTestControls)
                     }
                 }
             #else
-            ContentView(notificationCenter: notificationCenter)
+            ContentView(theme: theme, notificationCenter: notificationCenter)
             #endif
         }
     }

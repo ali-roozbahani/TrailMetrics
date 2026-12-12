@@ -22,6 +22,8 @@ struct RouteMapView: UIViewRepresentable {
     @Binding var mapView: GMSMapView?
     /// Set once the map has rendered its tiles for the first time.
     @Binding var isMapLoaded: Bool
+    /// The app's effective theme, which can differ from the system's.
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeUIView(context: Context) -> GMSMapView {
         let options = GMSMapViewOptions()
@@ -44,7 +46,15 @@ struct RouteMapView: UIViewRepresentable {
 
         updateCamera(mapView, coordinator: coordinator)
 
-        let content = RouteMapContent(startPoint: startPoint, waypoints: waypoints, generatedRoute: generatedRoute)
+        let content = RouteMapContent(
+            startPoint: startPoint,
+            waypoints: waypoints,
+            generatedRoute: generatedRoute,
+            colorScheme: colorScheme
+        )
+        if coordinator.shown?.colorScheme != colorScheme {
+            mapView.overrideUserInterfaceStyle = UIUserInterfaceStyle(colorScheme)
+        }
         apply(routeMapChanges(from: coordinator.shown, to: content), of: content, on: mapView, coordinator: coordinator)
         coordinator.shown = content
     }
@@ -56,12 +66,17 @@ struct RouteMapView: UIViewRepresentable {
         on mapView: GMSMapView,
         coordinator: Coordinator
     ) {
+        let colors = RouteMapColors(colorScheme: content.colorScheme)
+        if changes.recolors {
+            coordinator.recolor(with: colors)
+        }
+
         if changes.replacesStartMarker {
             coordinator.startMarker?.map = nil
             coordinator.startMarker = content.startPoint.map { point in
                 let marker = GMSMarker(position: point.locationCoordinate)
                 marker.title = String(localized: "Start / Finish", bundle: .module)
-                marker.icon = GMSMarker.markerImage(with: .systemGreen)
+                marker.icon = GMSMarker.markerImage(with: colors.startPin)
                 marker.map = mapView
                 return marker
             }
@@ -72,7 +87,7 @@ struct RouteMapView: UIViewRepresentable {
         }
         for point in changes.addedWaypoints {
             let marker = GMSMarker(position: point.coordinates.locationCoordinate)
-            marker.icon = GMSMarker.markerImage(with: .systemRed)
+            marker.icon = GMSMarker.markerImage(with: colors.waypointPin)
             marker.userData = point
             marker.map = mapView
             coordinator.waypointMarkers[point] = marker
@@ -88,7 +103,7 @@ struct RouteMapView: UIViewRepresentable {
                 }
                 let polyline = GMSPolyline(path: path)
                 polyline.strokeWidth = 4
-                polyline.strokeColor = UIColor(Color.trailGreen)
+                polyline.strokeColor = colors.routeLine
                 polyline.map = mapView
                 coordinator.routeLine = polyline
             }
@@ -133,6 +148,18 @@ struct RouteMapView: UIViewRepresentable {
 
         init(parent: RouteMapView) {
             self.parent = parent
+        }
+
+        /// `pinImage` is a parameter for the package tests: the SDK's needs the app's Maps resource bundle.
+        func recolor(
+            with colors: RouteMapColors,
+            pinImage: (UIColor) -> UIImage? = { GMSMarker.markerImage(with: $0) }
+        ) {
+            startMarker?.icon = pinImage(colors.startPin)
+            for marker in waypointMarkers.values {
+                marker.icon = pinImage(colors.waypointPin)
+            }
+            routeLine?.strokeColor = colors.routeLine
         }
 
         /// The first tile rendering ends `first_map_frame_ms` and marks the map loaded (the SDK calls it on the main

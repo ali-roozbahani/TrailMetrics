@@ -1,0 +1,7 @@
+package demo
+
+@Composable
+fun DemoScreen() {
+    val scheme = MaterialTheme.colorScheme
+    Surface(color = scheme.surfaceContainer) { Text("Demo", color = scheme.primary) }
+}

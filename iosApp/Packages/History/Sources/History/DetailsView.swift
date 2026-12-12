@@ -23,6 +23,8 @@ public struct DetailsView: View {
         ZStack {
             content
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(TrailColor.background)
         .alert(
             Text("error_alert_title", bundle: .module),
             isPresented: Binding(
@@ -41,6 +43,7 @@ public struct DetailsView: View {
         Group {
             if viewModel.isLoading {
                 ProgressView()
+                    .tint(TrailColor.onSurfaceVariant)
             } else if let activity = viewModel.activity {
                 DetailsContent(
                     activity: activity,
@@ -50,7 +53,7 @@ public struct DetailsView: View {
             } else {
                 Text("Activity Not Found", bundle: .module)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
             }
         }
         // No system nav bar here: Back and Delete are both custom circular buttons
@@ -119,7 +122,7 @@ private struct DetailsContent: View {
                 }
             }
             .padding(12)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 16))
             .padding(12)
 
             Spacer()
@@ -127,15 +130,15 @@ private struct DetailsContent: View {
     }
 
     // Mirrors Route's `topBar` (RouteView.swift): an HStack of circular
-    // .thinMaterial buttons with a Spacer between, so Back and Delete share one
+    // buttons with a Spacer between, so Back and Delete share one
     // padding value and land in the same row by construction.
     private var topBar: some View {
         HStack {
             Button(action: onBackClicked) {
                 Image(systemName: "chevron.left")
-                    .foregroundStyle(Color.black)
+                    .foregroundStyle(TrailColor.onSurface)
                     .padding(12)
-                    .background(.thinMaterial, in: Circle())
+                    .background(TrailColor.surface, in: Circle())
             }
             .accessibilityLabel(Text("Back", bundle: .module))
 
@@ -143,9 +146,9 @@ private struct DetailsContent: View {
 
             Button(action: onDeleteClicked) {
                 Image(systemName: "trash")
-                    .foregroundStyle(Color.trailRed)
+                    .foregroundStyle(TrailColor.error)
                     .padding(12)
-                    .background(.thinMaterial, in: Circle())
+                    .background(TrailColor.surface, in: Circle())
             }
             .accessibilityLabel(Text("delete_button", bundle: .module))
             .accessibilityIdentifier("details.deleteButton")

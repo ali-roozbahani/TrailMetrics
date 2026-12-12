@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Color.kt>:9: role `TrailRedDark`, dark: found `Color(0xFFC62828)`, expected no such constant (no token has this name)

@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: <catalog>/primary.colorset/Contents.json: light: cannot read the components

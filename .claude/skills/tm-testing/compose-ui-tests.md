@@ -67,7 +67,8 @@ second tap hits nothing: the test passes with or without the guard. The check in
   - Every delegate call returns a default except `snapshot` (its callback is delivered with
     `deliverSnapshot(...)`) and `addPolyline` (its points are recorded in `polylinePoints`).
   - A polyline is asserted through `FakeGoogleMap.polylinePoints` (the points of each `addPolyline`
-    call); markers and the camera are not asserted. The camera and bitmap-descriptor factories are fakes
+    call), and the colors of lines and markers, the map style and the camera moves through its other records
+    (`RouteMapThemeTest`). The camera and bitmap-descriptor factories are fakes
     installed by `FakeGoogleMap.installFactories()`; they are static, so a test that renders no map
     and must see an uninitialized Maps SDK (`TrackingScreenTest`) calls
     `FakeGoogleMap.uninstallFactories()` first. `TrackingScreen` builds its camera update only

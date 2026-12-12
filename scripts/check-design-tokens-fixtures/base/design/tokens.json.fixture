@@ -1,0 +1,60 @@
+{
+ "name": "TrailMetrics",
+ "color": {
+  "themes": [
+   {
+    "id": "light",
+    "name": "Light"
+   },
+   {
+    "id": "dark",
+    "name": "Dark"
+   }
+  ],
+  "tokens": [
+   {
+    "name": "primary",
+    "value": {
+     "light": "#1b6d24",
+     "dark": "#88d982"
+    },
+    "usage": "A token."
+   },
+   {
+    "name": "on-primary",
+    "value": {
+     "light": "#ffffff",
+     "dark": "#003909"
+    },
+    "usage": "A token."
+   },
+   {
+    "name": "surface-container",
+    "value": {
+     "light": "#eeeee8",
+     "dark": "#1e201d"
+    },
+    "usage": "A token."
+   },
+   {
+    "name": "warning",
+    "value": {
+     "light": "#775a00",
+     "dark": "#f4bf2a"
+    },
+    "usage": "A token."
+   },
+   {
+    "name": "waypoint",
+    "value": {
+     "light": "#c62828",
+     "dark": "#c62828"
+    },
+    "usage": "A token."
+   }
+  ]
+ },
+ "type": {
+  "groups": []
+ }
+}

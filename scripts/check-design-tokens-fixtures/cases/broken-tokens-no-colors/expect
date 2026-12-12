@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: <tokens>: `color.tokens` is not a list with entries

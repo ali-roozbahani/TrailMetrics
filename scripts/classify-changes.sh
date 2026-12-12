@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Change classification: does a diff need the full CI and gate run, or only the checks that
-# always run (board, protected paths, scripts index, script self-tests, Kover floors, Room schema)?
+# always run (board, protected paths, scripts index, script self-tests, Kover floors, Room schema,
+# design tokens)?
 # A diff is `light` when none of its files can affect the Android or iOS build or their tests: docs,
-# the design files under design/, skills and agent files, CODEOWNERS and the reviewer's workflow, and the
-# tooling scripts under scripts/ that no app job runs. This script is the one place that decides it. CI's plan
-# job calls it with --github, scripts/pre-push-check.sh with --base.
+# the design files under design/ except design/tokens.json, skills and agent files, CODEOWNERS and the
+# reviewer's workflow, and the tooling scripts under scripts/ that no app job runs. This script is the
+# one place that decides it. CI's plan job calls it with --github, scripts/pre-push-check.sh with --base.
 #
 #   scripts/classify-changes.sh --base <ref>       files of `git diff --no-renames <ref> HEAD`
 #   scripts/classify-changes.sh --files <path>...  classify the given paths instead
@@ -38,14 +39,14 @@
 #
 # Output (read by the callers, keep it stable): the first line is `light` or `full`. For
 # `light`, one line per file as `<file>  (<allowlist entry>)`. For `full`, one line per file
-# that made it full as `<file>  (not on the allowlist)` or `<file>  (heavy script: <entry>)`, or
-# one line `(no file list: <reason>)`.
+# that made it full as `<file>  (not on the allowlist)`, `<file>  (heavy script: <entry>)` or
+# `<file>  (heavy file: <entry>)`, or one line `(no file list: <reason>)`.
 # Exit 0 for both; exit 2 for a usage error, for a --github run that could not write its output, and
 # for a --github run in which scripts/check-heavy-scripts.sh failed (stdout still starts with `full`,
 # the decision written is `full`, and the CI step fails).
 #
 # Fail safe: `light` only when the file list was computed without an error, is not empty, every
-# file in it matches an allowlist entry and none matches a heavy-script entry. Anything else is
+# file in it matches an allowlist entry and none matches a heavy-script or heavy-file entry. Anything else is
 # `full`. Callers treat anything but exit 0 with a first line of exactly `light` as `full` too.
 #
 # Scripts. `scripts/**` is on the allowlist, so a change to a tooling script is light, except the
@@ -55,6 +56,12 @@
 # allowlist. `scripts/check-heavy-scripts.sh` fails when something that those steps start is not on the
 # list, so a script added later is not missed silently; `--github` runs it first (below).
 #
+# Design. `design/**` is on the allowlist: a feature's spec.md and index.html are read by people, not by a build. The
+# exception is design/tokens.json, on HEAVY_FILES below: the colors of both apps come from it, so a change of it is full
+# for the gate and for CI, with both platforms' UI tests and both build jobs (owner decision of 2026-12-12). A heavy file wins
+# over the allowlist, as a heavy script does. That the code has the file's colors is checked in every run, light ones
+# too, by scripts/check-design-tokens.sh.
+#
 # Gate or CI. A script can be one that only the local gate runs. GATE_ONLY_HEAVY_SCRIPTS names those:
 # full for the gate (`--base`, `--files`: the default, the stricter reading) and light for CI (`--github`, or `--ci` with `--base`/`--files`), where no Android or iOS job
 # runs them and their self-tests run in the always-run `tooling` job. The reading is chosen by the caller,
@@ -62,14 +69,15 @@
 #
 # UI scope (`--ui-scope`, read by the gate). The first line is `ui-scope: <android|ios|both|none>`, then one line per
 # file as `<file>  (<scope>)`. The map, per file (a diff's scope is the union):
-#   a file that is light (on the allowlist, not a heavy script): none (docs, design/, skills, tooling scripts), except
+#   a file that is light (on the allowlist, not a heavy script or file): none (docs, design/, skills, tooling scripts), except
 #     scripts/android-ui-tests.sh and scripts/ios-ui-tests.sh, the UI tests' runners: android and ios
 #   androidApp/**: android;   iosApp/** and shared-uitest/**: ios
 #   .github/workflows/*.yml and *.yaml: none. A workflow cannot change what the local UI tests do; the light or
 #     full decision of such a file is the same as before (ci.yml is `full`), and a secrets reference is the
 #     workflow guard's business (scripts/check-workflow-guard.sh), not the UI scope's
 #   everything else: both. That is domain/, data/, core/, shared/, the root Gradle files and the version catalog,
-#   and, failing safe, any heavy script, the gate's own scripts and any path not mentioned here.
+#   design/tokens.json (a heavy file), and, failing safe, any heavy script, the gate's own scripts and any path not
+#   mentioned here.
 # A diff whose file list cannot be read exactly (the cases that make the classification `(no file list: ...)`)
 # is `both`. Callers treat anything but a first line of exactly one of the four values as `both`.
 #
@@ -78,7 +86,7 @@
 # which of CI's two build jobs a full push of main needs: `--github` writes `decision=android` (only the Android job
 # runs), `decision=ios` (only the iOS job) or `decision=full` (both) for `android`, `ios` and `both`. The map, per
 # file, the first that matches (a diff's scope is the union), read as CI reads the classification (`--ci`):
-#   a heavy script: both (a build step runs it)
+#   a heavy script: both (a build step runs it); design/tokens.json, a heavy file: both (both apps' colors come from it)
 #   a file that is light (on the allowlist): none
 #   androidApp/**/*.gradle.kts, androidApp/**/*.gradle, androidApp/**/gradle.properties: both (Gradle build files:
 #     the iOS job's Gradle configures every module, so they can break it)
@@ -240,13 +248,19 @@ GATE_ONLY_HEAVY_SCRIPTS=(
     'scripts/check-ui-emulator-free.sh'
 )
 
+# The files that stay full although the allowlist has their folder (same three forms), for the gate and for CI.
+#   design/tokens.json       the source of both apps' colors (see "Design" in the header)
+HEAVY_FILES=(
+    'design/tokens.json'
+)
+
 # Who is classifying: `gate` (the default: the local gate, --files, --base) or `ci` (--github, or --ci).
 CLASSIFY_FOR=gate
 
 # `--ui-scope`: classify_list prints the UI scope instead of the light/full decision (see "UI scope").
 UI_SCOPE_MODE=0
 
-# The UI scope of one path: $1 the path, $2 the heavy-script entry it matched (or ""), $3 the allowlist entry
+# The UI scope of one path: $1 the path, $2 the heavy-script or heavy-file entry it matched (or ""), $3 the allowlist entry
 # it matched (or ""). Prints android, ios, both or none.
 ui_scope_of_path() {
     case "$1" in
@@ -276,7 +290,7 @@ ui_scope_of_path() {
 # `--ci-platform`: classify_list prints the CI platform instead of the light/full decision (see "CI platform").
 CI_PLATFORM_MODE=0
 
-# The CI platform of one path: $1 the path, $2 the heavy-script entry it matched (or ""), $3 the allowlist entry
+# The CI platform of one path: $1 the path, $2 the heavy-script or heavy-file entry it matched (or ""), $3 the allowlist entry
 # it matched (or ""). Prints android, ios, both or none.
 ci_platform_of_path() {
     if [ -n "$2" ]; then
@@ -414,11 +428,14 @@ UI_SELECT_ALWAYS=(
     'LaunchUITests'
 )
 UI_SELECT_ROUTE=(
+    'Route/LocationDisclosureUITests'
+    'Route/PrivacyPolicyLinkUITests'
     'Route/RouteGenerateThenResetUITests'
     'Route/RouteGenerateTwiceUITests'
     'Route/RouteMapLongPressUITests'
     'Route/RouteNoConnectionRetryUITests'
     'Route/RoutePlanRelaunchUITests'
+    'Route/ThemeChoiceUITests'
 )
 UI_SELECT_TRACKING=(
     'Tracking/AverageSpeedUITests'
@@ -560,7 +577,7 @@ entry_matches() {
 
 # Classifies the NUL-separated paths in file $1 and prints the result (format in the header).
 classify_list() {
-    local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy
+    local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy heavy_kind
     local ui_lines="" ui_android=0 ui_ios=0 ui_one ui_result
     local cp_lines="" cp_android=0 cp_ios=0 cp_one cp_result
     local ts_lines="" ts_gradle="" ts_ios="" ts_not_test=0 word
@@ -569,6 +586,13 @@ classify_list() {
         entry_matches "$entry" "x"
         if [ $? -eq 2 ]; then
             printf 'full\n(no file list: heavy-script entry %s has no supported form)\n' "$entry"
+            return 0
+        fi
+    done
+    for entry in "${HEAVY_FILES[@]}"; do
+        entry_matches "$entry" "x"
+        if [ $? -eq 2 ]; then
+            printf 'full\n(no file list: heavy-file entry %s has no supported form)\n' "$entry"
             return 0
         fi
     done
@@ -583,6 +607,7 @@ classify_list() {
         count=$((count + 1))
         matched=""
         heavy=""
+        heavy_kind="heavy script"
         for entry in "${HEAVY_SCRIPTS[@]}"; do
             entry_matches "$entry" "$path"
             if [ $? -eq 0 ]; then
@@ -595,6 +620,16 @@ classify_list() {
                 entry_matches "$entry" "$path"
                 if [ $? -eq 0 ]; then
                     heavy="$entry"
+                    break
+                fi
+            done
+        fi
+        if [ -z "$heavy" ]; then
+            for entry in "${HEAVY_FILES[@]}"; do
+                entry_matches "$entry" "$path"
+                if [ $? -eq 0 ]; then
+                    heavy="$entry"
+                    heavy_kind="heavy file"
                     break
                 fi
             done
@@ -647,7 +682,7 @@ classify_list() {
             fi
         fi
         if [ -n "$heavy" ]; then
-            full_lines="$full_lines$path  (heavy script: $heavy)"$'\n'
+            full_lines="$full_lines$path  ($heavy_kind: $heavy)"$'\n'
         elif [ -n "$matched" ]; then
             light_lines="$light_lines$path  ($matched)"$'\n'
         else

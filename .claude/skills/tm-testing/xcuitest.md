@@ -39,7 +39,9 @@ tear-down that did not run cannot reach them. `PausedSessionInRoomStore`, `RoomS
 `ClearedRoomSessionStore` use the production (Room) session store, so a session outlives the process; a test that
 uses them clears the store in its tear-down with `XCUIApplication.clearPersistedScenarioAndRoomSessionStore()`.
 `PlannedRouteInRoomStore` (cleared at launch) and `RoomStoredRoutePlan` (as stored) use the production (Room)
-route-draft store the same way, and `ClearedRoomSessionStore` clears that table too.
+route-draft store the same way, and `ClearedRoomSessionStore` clears that table too. `ThemeInUserDefaults` (cleared at
+launch) and `StoredTheme` (as stored) use the production theme repository (user defaults); `ThemeChoiceUITests` clears it in its
+tear-down by launching `ThemeInUserDefaults` without the persist flag.
 
 Every launch of the UI tests also passes `-locationDisclosureAccepted YES` (`disclosureAcceptedArguments`): the Route
 screen's location disclosure then counts as accepted for that launch, through the arguments' domain of the key that
@@ -85,7 +87,7 @@ shard step would be a change of `scripts/ios-ui-tests.sh`.
 The iOS UI tests' fakes are Kotlin and live in `shared-uitest` (package
 `dev.roozbahani.trailmetrics.uitest`, `src/iosMain`), not in `TestSupport`: the app reaches them only
 through the test-only variant of the framework, which UI-test builds alone link (ADR-002,
-"Amendment"). The one production part is the session store of the three scenarios on the Room store
+"Amendment"). The production parts are the Room stores and the theme repository of the scenarios that name them
 (`UiTestPreparedSessionStore` seeds or clears it before its first use in a launch). Their tests are `kotlin.test` in `shared-uitest/src/iosTest`, run by
 `./gradlew :shared-uitest:iosSimulatorArm64Test` and by the gate's `allTests`; the module has no
 Kover floor (iOS targets only, which Kover can't measure).

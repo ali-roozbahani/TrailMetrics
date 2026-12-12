@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: <Theme.kt>:20: expected one `val LightTrailColors = TrailColors(...)`

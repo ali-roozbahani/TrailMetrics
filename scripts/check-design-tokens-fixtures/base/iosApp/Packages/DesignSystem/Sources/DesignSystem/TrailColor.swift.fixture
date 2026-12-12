@@ -1,0 +1,27 @@
+import SwiftUI
+import UIKit
+
+/// Not a literal: `Color.white` in a comment.
+public enum TrailColorRole: String, CaseIterable {
+    case primary
+    case onPrimary = "on-primary"
+    case surfaceContainer = "surface-container"
+    case warning
+    case waypoint
+
+    public var color: Color {
+        Color(ColorResource(name: rawValue, bundle: .module))
+    }
+}
+
+// A `Color.primary` of ours would collide with SwiftUI's.
+public enum TrailColor {
+    public static let primary = TrailColorRole.primary.color
+    public static let onPrimary = TrailColorRole.onPrimary.color
+    public static let surfaceContainer = TrailColorRole.surfaceContainer.color
+    public static let warning = TrailColorRole.warning.color
+    public static let waypoint = TrailColorRole.waypoint.color
+
+    /// No token has this value in both themes.
+    public static let mapOutlineWhite = Color.white
+}

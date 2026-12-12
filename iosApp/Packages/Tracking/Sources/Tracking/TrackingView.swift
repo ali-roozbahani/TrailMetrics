@@ -3,6 +3,7 @@
 //  Tracking
 //
 
+import DesignSystem
 import SharedKit
 import SwiftUI
 
@@ -90,6 +91,7 @@ public struct TrackingView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.left")
+                        .foregroundStyle(TrailColor.onSurface)
                 }
                 .accessibilityLabel(Text("Back", bundle: .module))
             }
@@ -166,27 +168,30 @@ public struct TrackingView: View {
                     viewModel.onStartClicked()
                 } label: {
                     Label { Text("Start", bundle: .module) } icon: { Image(systemName: "play.fill") }
+                        .foregroundStyle(TrailColor.onPrimary)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.trailGreen)
+                .tint(TrailColor.primary)
             }
             if viewModel.canPause {
                 Button {
                     viewModel.onPauseClicked()
                 } label: {
                     Label { Text("Pause", bundle: .module) } icon: { Image(systemName: "pause.fill") }
+                        .foregroundStyle(TrailColor.onWarning)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.trailAmber)
+                .tint(TrailColor.warning)
             }
             if viewModel.canResume {
                 Button {
                     viewModel.onResumeClicked()
                 } label: {
                     Label { Text("Resume", bundle: .module) } icon: { Image(systemName: "play.fill") }
+                        .foregroundStyle(TrailColor.onPrimary)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.trailGreen)
+                .tint(TrailColor.primary)
             }
             if viewModel.canStop {
                 // Asks first, with the same alert as Back: one way out of a session, one confirmation.
@@ -194,9 +199,10 @@ public struct TrackingView: View {
                     showExitConfirmation = true
                 } label: {
                     Label { Text("Stop", bundle: .module) } icon: { Image(systemName: "stop.fill") }
+                        .foregroundStyle(TrailColor.onError)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.trailRed)
+                .tint(TrailColor.error)
             }
         }
     }
@@ -205,6 +211,7 @@ public struct TrackingView: View {
         VStack(spacing: 12) {
             Text("Route completed!", bundle: .module)
                 .font(.title3.weight(.semibold))
+                .foregroundStyle(TrailColor.onSurface)
             HStack(spacing: 12) {
                 if viewModel.canDiscardFinished {
                     // Asks first: the recording is deleted. Not while a Finish waits for its snapshot.
@@ -214,20 +221,21 @@ public struct TrackingView: View {
                         Label { Text("Discard", bundle: .module) } icon: { Image(systemName: "trash") }
                     }
                     .buttonStyle(.bordered)
-                    .tint(.trailRed)
+                    .tint(TrailColor.error)
                     .disabled(snapshotRequestID != nil)
                 }
                 Button {
                     finishTracking()
                 } label: {
                     Label { Text("Finish", bundle: .module) } icon: { Image(systemName: "checkmark") }
+                        .foregroundStyle(TrailColor.onPrimary)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.trailGreen)
+                .tint(TrailColor.primary)
             }
         }
         .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func finishTracking() {

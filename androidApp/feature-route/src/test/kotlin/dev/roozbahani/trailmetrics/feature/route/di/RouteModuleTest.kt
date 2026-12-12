@@ -1,11 +1,13 @@
 package dev.roozbahani.trailmetrics.feature.route.di
 
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
@@ -40,6 +42,7 @@ class RouteModuleTest {
         single { GetCurrentLocationUseCase(locationRepository) }
         single { GenerateClosedRouteUseCase(directionsRepository) }
         single<UserProfileRepository> { userProfileRepository }
+        single<ThemeModeRepository> { FakeThemeModeRepository() }
         single { inMemoryRouteDraftKeeper(testScheduler) }
     }
 

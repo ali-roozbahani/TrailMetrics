@@ -1,0 +1,10 @@
+exit: 1
+lines: 8
+stderr: <Color.kt>: role `outline`, light: found no `OutlineLight`, expected `Color(0xFF72796F)`
+stderr: <Color.kt>: role `outline`, dark: found no `OutlineDark`, expected `Color(0xFF8C9388)`
+stderr: <Theme.kt>: role `outline`, light: found no `outline` in LightColorScheme, expected `OutlineLight`
+stderr: <Theme.kt>: role `outline`, dark: found no `outline` in DarkColorScheme, expected `OutlineDark`
+stderr: <catalog>: role `outline`, light: found no outline.colorset, expected #72796f
+stderr: <catalog>: role `outline`, dark: found no outline.colorset, expected #8c9388
+stderr: <TrailColor.swift>: role `outline`, both themes: found no case in TrailColorRole
+stderr: <TrailColor.swift>: role `outline`, both themes: found no `outline` in TrailColor, expected `TrailColorRole.outline.color`

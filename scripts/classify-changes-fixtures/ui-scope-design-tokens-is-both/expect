@@ -1,0 +1,4 @@
+args: --ui-scope --base {BASE}
+decision: ui-scope: both
+contains: design/tokens.json  (both)
+contains: design/route/index.html  (none)

@@ -4,6 +4,7 @@
 //  TrailMetrics
 //
 
+import DesignSystem
 import SharedKit
 import SwiftUI
 
@@ -30,6 +31,7 @@ struct UITestProbeView: View {
         VStack(spacing: 2) {
             Text(counters)
                 .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(TrailColor.onSurface)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 160)
                 .allowsHitTesting(false)
@@ -54,7 +56,7 @@ struct UITestProbeView: View {
         .padding(4)
         .background {
             RoundedRectangle(cornerRadius: 6)
-                .fill(.regularMaterial)
+                .fill(TrailColor.surfaceContainer)
                 .allowsHitTesting(false)
         }
     }

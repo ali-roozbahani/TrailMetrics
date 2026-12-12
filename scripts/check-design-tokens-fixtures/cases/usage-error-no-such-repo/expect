@@ -1,0 +1,4 @@
+exit: 2
+args: --repo /nonexistent-design-tokens
+lines: 1
+stderr: <tokens>: cannot read it

@@ -1,3 +1,3 @@
 decision: light
-contains: design/tokens.json  (design/**)
 contains: design/route/index.html  (design/**)
+contains: design/route/icon.svg  (design/**)

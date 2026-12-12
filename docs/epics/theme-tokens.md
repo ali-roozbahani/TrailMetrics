@@ -10,7 +10,7 @@
   Material You dynamic color.
 - **Approved by:** the owner, 2026-12-12, by merging the PR that adds this plan (`/docs/epics/` is a protected path). O1 to O15 are the owner's
   decisions of that day; D1 to D7 are approved with the plan.
-- **Status:** the owner approves this plan by merging the PR that adds it (#614). No question is open.
+- **Status:** done (all six subtasks merged into the integration branch, 2026-12-12).
 - **Source:** the owner's task of 2026-12-12.
 
 ## Why an epic
@@ -135,18 +135,18 @@ The agent's, which follow from them. The owner approves them with the plan or wr
   gate_with: []
   duties: []
   allowed_paths:
-    - domain/src/commonMain/**/domain/model/ThemeMode.kt
-    - domain/src/commonMain/**/domain/repository/ThemeModeRepository.kt
-    - data/src/commonMain/**/data/settings/**
-    - data/src/commonMain/**/data/di/*.kt
-    - data/src/commonTest/**/data/settings/**
-    - data/src/androidHostTest/**/data/settings/**
-    - data/src/iosTest/**/data/settings/**
-    - shared/src/commonMain/**/di/KoinInit.kt
-    - shared/src/iosMain/**/di/KoinHelper.kt
-    - shared/src/commonTest/**/di/KoinGraphCheck.kt
-    - shared/src/androidHostTest/**/di/KoinGraphAndroidTest.kt
-    - shared/src/iosTest/**/di/KoinGraphIosTest.kt
+    - domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/model/ThemeMode.kt
+    - domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/repository/ThemeModeRepository.kt
+    - data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/settings/**
+    - data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/di/**
+    - data/src/commonTest/kotlin/dev/roozbahani/trailmetrics/data/settings/**
+    - data/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/data/settings/**
+    - data/src/iosTest/kotlin/dev/roozbahani/trailmetrics/data/settings/**
+    - shared/src/commonMain/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinInit.kt
+    - shared/src/iosMain/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinHelper.kt
+    - shared/src/commonTest/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinGraphCheck.kt
+    - shared/src/androidHostTest/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinGraphAndroidTest.kt
+    - shared/src/iosTest/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinGraphIosTest.kt
     - shared-uitest/src/**
     - config/swift-api/**
   design: "no design"
@@ -166,10 +166,10 @@ The agent's, which follow from them. The owner approves them with the plan or wr
   gate_with: []
   duties: []
   allowed_paths:
-    - androidApp/core-ui/src/main/**/designsystem/theme/**
-    - androidApp/core-ui/src/test/**/designsystem/theme/**
+    - androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/designsystem/theme/**
+    - androidApp/core-ui/src/test/kotlin/dev/roozbahani/trailmetrics/core/designsystem/theme/**
     - androidApp/core-ui/README.md
-    - androidApp/feature-route/src/main/**/RouteScreen.kt
+    - androidApp/feature-route/src/main/kotlin/dev/roozbahani/trailmetrics/feature/route/RouteScreen.kt
     - config/kover-floors.properties
   design: "design/tokens.json; no state"
   acceptance:
@@ -207,13 +207,16 @@ The agent's, which follow from them. The owner approves them with the plan or wr
     - the system bar icons and the window background follow the app's theme, not only the system's
   allowed_paths:
     - androidApp/app/src/**
-    - androidApp/core-ui/src/main/**/map/**
-    - androidApp/core-ui/src/main/**/designsystem/component/**
-    - androidApp/core-ui/src/test/**/map/**
+    - androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/map/**
+    - androidApp/core-ui/src/main/kotlin/dev/roozbahani/trailmetrics/core/designsystem/component/**
+    - androidApp/core-ui/src/test/kotlin/dev/roozbahani/trailmetrics/core/map/**
     - androidApp/core-testing/src/main/**
     - androidApp/feature-route/src/**
     - androidApp/feature-tracking/src/**
     - androidApp/feature-history/src/**
+    # S1's tests do not raise the floors of S1's modules in S1, because S2 owns this file in wave 1.
+    # S4 raises them: for S1's modules (domain, data, shared) as well as for its own.
+    - config/kover-floors.properties
   design: "design/route/spec.md#route.profile-settings (the selector), #route.placing and #route.routed (map colors); Tracking, History, Details: no design"
   acceptance:
     - The profile sheet has the Appearance selector (System, Light, Dark) with the saved choice selected; the choice applies on Save and not before (O11, O12).
@@ -221,6 +224,7 @@ The agent's, which follow from them. The owner approves them with the plan or wr
     - The map uses the dark style in the dark theme, and lines, pins and the location dot change with the theme while the map is shown (D5).
     - The launch follows D3, and the system bars follow D4.
     - No color literal outside core-ui; the Pause button uses the roles of O10.
+    - The Kover floors of S1's modules and of S4's own are raised where the coverage measured after both subtasks allows it (the ratchet of tm-pr-workflow).
     - No layout change apart from the selector.
   tier2: Robolectric tests of the sheet, the theme at the root and the map's color scheme; human check, the launch and the dark map on a device (no test observes the window before the first frame or Google's map tiles)
 
@@ -244,6 +248,7 @@ The agent's, which follow from them. The owner approves them with the plan or wr
     - iosApp/TrailMetrics/**
     - iosApp/TrackingWidget/**
     - iosApp/TrailMetricsUITests/**
+    - config/ios-package-coverage-floors.properties
   design: "design/route/spec.md#route.profile-settings (the selector), #route.placing and #route.routed (map colors); Tracking, History, Details, Live Activity: no design"
   acceptance:
     - The profile sheet has the Appearance selector with the saved choice selected; the choice applies on Save and not before (O11, O12).
@@ -283,7 +288,7 @@ The agent's, which follow from them. The owner approves them with the plan or wr
 ## Waves
 
 - Wave 1: S1 ∥ S2 ∥ S3 (disjoint: the shared layer; `core-ui`'s theme and one line of `RouteScreen.kt`; the DesignSystem package).
-- Wave 2: S4 ∥ S5 ∥ S6 (disjoint: `androidApp/`; `iosApp/`; `scripts/` and `.github/`). `.github/`, `scripts/` and `config/swift-api/` hold protected paths, which this plan names
+- Wave 2: S4 ∥ S5 ∥ S6 (disjoint: `androidApp/` and the Kover floors; `iosApp/` and the iOS coverage floors; `scripts/` and `.github/`). `.github/`, `scripts/` and `config/swift-api/` hold protected paths, which this plan names
   for S1 and S6.
 
 Between the waves the integration branch holds screens on the new Android scheme with a teal Pause button. It is not pushed, and no test asserts it.

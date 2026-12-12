@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: <Color.kt>:3: expected `val <Token><Theme> = Color(0xFF......)`, found `object Colors
