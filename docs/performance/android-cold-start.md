@@ -28,6 +28,25 @@ series taken with the method below.
 - `cold_start_fully_drawn_ms` is not measured: the app calls no `reportFullyDrawn`, so there is no
   `timeToFullDisplayMs`.
 
+## A before/after comparison (2026-12-12)
+
+Comparing two builds needs a **fresh, wiped emulator for each series**, and series of the two builds in turns, for example
+before, after, after, before, after, before, before, after. Series after the first on one emulator start are slower, whichever
+build runs, so a comparison with several series per start measures the order too.
+
+Four runs compared `main` at a07222d4 with the `theme-tokens` epic at 82a1a2aa (#615), pooled medians:
+
+| Run | Series per emulator start | Before | After | Reading |
+|---|---|---|---|---|
+| 1 | several | 586 and 777 ms (two series) | 692 and 755 ms (two series) | not usable |
+| 2 | several | 659 ms | 754 ms | not usable |
+| 3 | several | 633 ms | 729 ms | not usable |
+| **4** | **one** | **536 ms** | **569 ms** | +6.3%, slower in 2 of 4 neighbouring pairs |
+
+In run 3 the first series after a start had medians of 504 to 609 ms, and the second and third of 621 to 894 ms, over all three
+builds it measured. By the rule set before run 4, "slower" meant a pooled median more than 5% higher and slower in at least 3 of 4
+pairs, so run 4 did not show the epic to be slower. It does not rule out a small slowdown.
+
 ## Setup
 
 - Emulator: the gate's dedicated AVD `TrailMetrics_UITest` (`scripts/android-ui-tests.sh`): image

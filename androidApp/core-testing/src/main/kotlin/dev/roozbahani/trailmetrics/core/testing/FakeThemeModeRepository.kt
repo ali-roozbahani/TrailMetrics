@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.core.testing
 
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,9 @@ class FakeThemeModeRepository(initialMode: ThemeMode? = null) : ThemeModeReposit
     /** When set, [setThemeMode] throws it and [themeMode] stays as it was. */
     var setThemeModeFailure: Throwable? = null
 
+    /** When set, [setThemeMode] waits for it before it stores or throws; waiting calls go on in their order. */
+    var setThemeModeGate: CompletableDeferred<Unit>? = null
+
     val savedModes = mutableListOf<ThemeMode>()
 
     fun finishFirstRead(storedMode: ThemeMode) {
@@ -22,7 +26,9 @@ class FakeThemeModeRepository(initialMode: ThemeMode? = null) : ThemeModeReposit
     }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
-        setThemeModeFailure?.let { throw it }
+        val failure = setThemeModeFailure
+        setThemeModeGate?.await()
+        failure?.let { throw it }
         savedModes += mode
         _themeMode.value = mode
     }

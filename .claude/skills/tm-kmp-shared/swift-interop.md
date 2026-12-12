@@ -51,8 +51,8 @@ looks safe even when the Kotlin side declares nothing.
    Swift-visible name under the heading `Swift-visible API`. Removing or changing a `@Throws` and a
    new failing Flow Swift iterates stay an escalation. A new getter on `KoinHelper` (step 2 of
    "Adding a dependency iOS needs") does not escalate when all of these hold: (a) it is concrete
-   and non-generic, and its body only resolves the binding the way the neighbouring getters do
-   (`get()` or their `by inject()` property), no other logic; (b) the binding it returns is added
+   and non-generic, a read-only property that only resolves the binding (`by inject()`), no
+   other logic; (b) the binding it returns is added
    in the same PR in a `shared`/`data` Koin module (step 1); (c) `KoinGraphCheck` and the Swift
    fakes and callers are updated in the same PR; (d) the PR description lists the getter under
    `Swift-visible API`. Still an escalation: removing, renaming or changing an existing getter, a

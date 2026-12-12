@@ -105,12 +105,14 @@ the system time changes, so never subtract two `nowMillis()` reads.
 ## Adding a dependency iOS needs
 
 1. Bind it in a Koin module inside `shared`/`data` (cross-platform modules only).
-2. Add a concrete, non-generic getter to `KoinHelper` in `shared/iosMain`, e.g.
-   `fun trackingSessionManager(): TrackingSessionManager`. `get<T>()` is inline reified
-   and cannot be exported to Swift.
+2. Add a concrete, non-generic getter to `KoinHelper` in `shared/iosMain`, as a read-only
+   property: `val themeModeRepository: ThemeModeRepository by inject()`. `get<T>()` is inline
+   reified and cannot be exported to Swift. A new getter is never a function, because one more
+   function would break detekt's `TooManyFunctions` limit, and the limit has no exemption for
+   `KoinHelper`. The existing getter functions stay as they are (owner decision of 2026-12-12).
 3. Swift resolves it via a default-parameter constructor:
-   `init(trackingSessionManager: TrackingSessionManager = KoinHelper().trackingSessionManager())`
-   — see `TrackingViewModel.swift` for the pattern used across all shared dependencies.
+   `init(themeModeRepository: ThemeModeRepository = KoinHelper().themeModeRepository)`
+   — see `RouteViewModel.swift`, which resolves both a property and the older functions.
 
 Android-only (Compose UI) Koin modules are NOT registered in `shared`; they're passed to
 `initKoin { modules(...) }` in `androidApp/app/TrailMetricsApplication.kt`.

@@ -188,7 +188,7 @@ private fun ActivityDetailsContent(
                 if (activity.plannedRoutePoints.isNotEmpty()) {
                     RoutePolyline(
                         points = activity.plannedRoutePoints,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = MaterialTheme.colorScheme.outline
                     )
                 }
                 // One line per segment of the recorded path: nothing is drawn across a Pause.
