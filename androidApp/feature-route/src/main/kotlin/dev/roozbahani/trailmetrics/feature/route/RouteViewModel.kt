@@ -10,8 +10,10 @@ import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteDraft
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.StoredUserProfileUnreadableException
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
@@ -32,6 +34,7 @@ class RouteViewModel(
     private val getCurrentLocationUseCase: GetCurrentLocationUseCase,
     private val generateClosedRouteUseCase: GenerateClosedRouteUseCase,
     private val userProfileRepository: UserProfileRepository,
+    private val themeModeRepository: ThemeModeRepository,
     private val routeDraftKeeper: RouteDraftKeeper
 ) : ViewModel() {
 
@@ -61,6 +64,9 @@ class RouteViewModel(
                 )
             }
         }
+        viewModelScope.launch {
+            themeModeRepository.themeMode.collect { themeMode -> _state.update { it.copy(themeMode = themeMode) } }
+        }
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }
@@ -74,7 +80,7 @@ class RouteViewModel(
                 _state.update { it.copy(selectedActivityType = action.activityType) }
                 routeDraftKeeper.save(_state.value.toStoredDraft())
             }
-            is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
+            is RouteAction.UserProfileSaved -> saveProfileSheet(action.weightKg, action.themeMode)
             RouteAction.GenerateRouteClicked -> generateRoute()
             RouteAction.ResetClicked -> reset()
             RouteAction.StartTrackingClicked -> startTracking()
@@ -158,7 +164,8 @@ class RouteViewModel(
 
     private fun reset() {
         cancelGeneration()
-        _state.update { RouteState() }
+        // The theme is a setting, not part of the plan, and its flow does not send the same mode again.
+        _state.update { RouteState(themeMode = it.themeMode) }
         routeDraftKeeper.save(_state.value.toStoredDraft())
         loadCurrentLocation()
         getAndUpdateUserProfile()
@@ -176,19 +183,22 @@ class RouteViewModel(
         routeDraftKeeper.save(_state.value.toStoredDraft())
     }
 
-    private fun saveUserProfile(weightKg: Double) {
+    private fun saveProfileSheet(weightKg: Double?, themeMode: ThemeMode?) {
         viewModelScope.launch {
-            val userProfile = UserProfile(weightKg)
             try {
-                userProfileRepository.saveUserProfile(userProfile)
+                // The weight first: when it cannot be saved, the theme stays as it was too.
+                if (weightKg != null) {
+                    val userProfile = UserProfile(weightKg)
+                    userProfileRepository.saveUserProfile(userProfile)
+                    _state.update { state -> state.copy(userProfile = userProfile) }
+                }
+                if (themeMode != null) themeModeRepository.setThemeMode(themeMode)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // The profile in state stays the last one that was saved.
+                // The profile and the theme in state stay the last ones that were saved.
                 _events.send(RouteEvent.ShowError(RouteUiError.General))
-                return@launch
             }
-            _state.update { state -> state.copy(userProfile = userProfile) }
         }
     }
 
@@ -252,6 +262,8 @@ data class RouteState(
     val waypoints: List<RoutePoint> = emptyList(),
     val generatedRoute: Route? = null,
     val userProfile: UserProfile? = null,
+    /** The saved theme choice; null until it has been read. */
+    val themeMode: ThemeMode? = null,
     val selectedActivityType: ActivityType = ActivityType.Running,
     val isLoading: Boolean = false
 ) {
@@ -282,7 +294,9 @@ sealed interface RouteAction {
     data class MapTapped(val coordinates: Coordinates) : RouteAction
     data class WaypointRemoved(val waypoint: RoutePoint) : RouteAction
     data class ActivityTypeSelected(val activityType: ActivityType) : RouteAction
-    data class UserProfileSaved(val weightKg: Double) : RouteAction
+
+    /** Save in the profile sheet; a null value is one the user did not change or left empty, and it is not saved. */
+    data class UserProfileSaved(val weightKg: Double?, val themeMode: ThemeMode? = null) : RouteAction
     data object GenerateRouteClicked : RouteAction
     data object ResetClicked : RouteAction
     data object StartTrackingClicked : RouteAction

@@ -5,6 +5,10 @@
     <string name="btn_start_tracking">Start Tracking</string>
     <string name="title_user_profile">User Profile</string>
     <string name="label_weight_kg">Weight (kg)</string>
+    <string name="label_appearance">Appearance</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
     <string name="btn_save">Save</string>
     <string name="btn_retry">Retry</string>
     <string name="btn_privacy_policy">Privacy Policy</string>

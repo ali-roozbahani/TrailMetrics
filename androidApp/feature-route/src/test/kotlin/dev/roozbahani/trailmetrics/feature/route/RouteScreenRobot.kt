@@ -10,8 +10,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -29,6 +31,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -98,6 +101,31 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
 
     fun doubleTapStartTracking() = apply {
         doubleTap(R.string.btn_start_tracking)
+    }
+
+    /** The top-left icon button, which opens the profile sheet. */
+    fun clickProfileIcon() = apply {
+        rule.onNodeWithContentDescription(string(R.string.cd_user_profile)).performClick()
+    }
+
+    /** Through the segment's click action, for the same reason as [clickSave]. */
+    fun chooseTheme(themeMode: ThemeMode) = apply {
+        rule.onNodeWithText(string(labelOf(themeMode))).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    /** What a swipe down or a tap outside does; the sheet offers it to accessibility services as this action. */
+    fun dismissProfileSheet() = apply {
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .performSemanticsAction(SemanticsActions.Dismiss)
+        rule.waitForIdle()
+    }
+
+    /** [themeMode] is the one selected segment; null: none is. */
+    fun assertThemeSelected(themeMode: ThemeMode?) = apply {
+        ThemeMode.entries.forEach {
+            val segment = rule.onNodeWithText(string(labelOf(it)))
+            if (it == themeMode) segment.assertIsSelected() else segment.assertIsNotSelected()
+        }
     }
 
     fun enterWeight(text: String) = apply {
@@ -239,6 +267,13 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         ActivityType.Running -> CoreStrings.activity_type_running
         ActivityType.Cycling -> CoreStrings.activity_type_cycling
         ActivityType.Walking -> CoreStrings.activity_type_walking
+    }
+
+    @StringRes
+    private fun labelOf(themeMode: ThemeMode): Int = when (themeMode) {
+        ThemeMode.System -> R.string.theme_mode_system
+        ThemeMode.Light -> R.string.theme_mode_light
+        ThemeMode.Dark -> R.string.theme_mode_dark
     }
 
     private fun string(@StringRes id: Int): String = rule.activity.getString(id)

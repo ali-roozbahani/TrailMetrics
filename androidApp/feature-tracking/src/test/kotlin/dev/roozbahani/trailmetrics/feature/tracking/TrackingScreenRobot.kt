@@ -41,10 +41,11 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         plannedRoutePoints: List<Coordinates>,
         onNavigateBack: () -> Unit,
         inspectionMode: Boolean = true,
-        isRootShown: State<Boolean> = mutableStateOf(true)
+        isRootShown: State<Boolean> = mutableStateOf(true),
+        isDarkTheme: State<Boolean> = mutableStateOf(false)
     ) = apply {
         rule.setContent {
-            TrailMetricsTheme {
+            TrailMetricsTheme(darkTheme = isDarkTheme.value) {
                 CompositionLocalProvider(LocalInspectionMode provides inspectionMode) {
                     // When not shown, the Root is out of composition: its effects are cancelled, the Activity's
                     // ViewModel stays (as across a recreated Activity).
