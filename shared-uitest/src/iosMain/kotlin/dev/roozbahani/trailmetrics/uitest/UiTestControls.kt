@@ -42,7 +42,8 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
      * Whether every production store of a scenario that seeds or clears them at launch (the session store of
      * [UiTestScenario.PausedSessionInRoomStore], the session store and the route-draft store of
      * [UiTestScenario.ClearedRoomSessionStore], the route-draft store of [UiTestScenario.PlannedRouteInRoomStore])
-     * has done so in this launch; always false in the other scenarios.
+     * has done so in this launch; always false in the other scenarios, [UiTestScenario.ThemeInUserDefaults] included,
+     * whose theme is cleared before the launch's first screen.
      */
     val isSessionStorePrepared: Boolean
         get() = scenario.preparedStoreCount > 0 && preparedStores.value >= scenario.preparedStoreCount
