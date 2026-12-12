@@ -93,6 +93,20 @@ render), neither marked. This series' launch median is 1.0% above the baseline (
 (1002 and 996 ms) but inside the range of their runs (953 to 1668 ms). Whether the added signpost costs
 anything is not distinguishable from noise in one series.
 
+## Read `FirstScreenAppear` next to `AppLaunch` (2026-12-12)
+
+`AppLaunch` ends at the app's first frame, **also when that frame is empty**. A change that draws an empty frame first therefore
+makes `AppLaunch` faster while the user waits longer for the screen. `FirstScreenAppear` shows that, so a comparison reads both.
+
+The `theme-tokens` epic (#615) did exactly this: its first frame was empty until the stored theme was read. Its fix draws the first
+screen at once when the theme is already known. Medians of 2 series of 20 launches per build, in turns:
+
+| Build | `AppLaunch` | `FirstScreenAppear` |
+|---|---|---|
+| before the epic (a07222d4) | 1009 ms | 433 ms |
+| the epic without the fix (82a1a2aa) | 857 ms | 498 ms |
+| with the fix | 1000 ms | 435 ms |
+
 ## Setup
 
 - Simulator: `TrailMetrics_UITest` (iPhone 17, iOS 26.5, build 23F77), the pinned simulator of
