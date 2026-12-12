@@ -4,10 +4,11 @@ Moved word for word from `SKILL.md`, then `commits-push-pr.md`, "PR description"
 
 Add these when they apply. Recent PRs use them consistently:
 
-- **Reviewer findings**: present when a reviewer report (local or CI) has an `[important]` finding
-  or a `[blocking]` one that was fixed. One line per `[important]` finding, with its disposition:
+- **Reviewer findings**: present when a reviewer report (local or CI) has an `[important]` finding,
+  a `[blocking]` one that was fixed, or a `[note]` that is not a plain fact. One line per `[important]` finding, with its disposition:
   `fixed in <sha>` | `board record <slug>` | `queued <slug>` | `rejected: <reason a human can
-  check>` (`tm-pr-review`, "Orchestrator's part", step 5); a fixed `[blocking]` finding is listed with its fix commit.
+  check>` (`tm-pr-review`, "Orchestrator's part", step 5); a fixed `[blocking]` finding is listed with its fix commit. One line per judged note, `note: fixed in <sha>` or
+  `note: skipped, <reason>` (step 6 there).
 - **Responsibilities moved**: present when the change moves state, a decision, a side effect, a timer or an outside resource from one component or layer to another: the five questions and their one-line answers (`duty -> new owner -> proof`) of `epic-orchestration`, `plan-format.md`, "Responsibilities moved"; `tm-pr-review`, item 16, checks the diff against them.
 - **Assumptions**: every place the docs were ambiguous and the call you made (see
   Boundaries).
