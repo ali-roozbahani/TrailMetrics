@@ -74,8 +74,12 @@ class RouteViewModel(
     fun onAction(action: RouteAction) {
         if (action.changesPlan) routeDraftKeeper.onUserChange()
         when (action) {
-            is RouteAction.MapTapped -> addWaypoint(action.coordinates)
-            is RouteAction.WaypointRemoved -> removeWaypoint(action.waypoint)
+            is RouteAction.MapTapped -> changeWaypoints { waypoints ->
+                waypoints + RoutePoint(coordinates = action.coordinates, order = waypoints.size)
+            }
+            is RouteAction.WaypointRemoved -> changeWaypoints { waypoints ->
+                waypoints.filterNot { it == action.waypoint }.mapIndexed { index, point -> point.copy(order = index) }
+            }
             is RouteAction.ActivityTypeSelected -> {
                 _state.update { it.copy(selectedActivityType = action.activityType) }
                 routeDraftKeeper.save(_state.value.toStoredDraft())
@@ -115,12 +119,9 @@ class RouteViewModel(
         }
     }
 
-    private fun addWaypoint(coordinates: Coordinates) {
+    private fun changeWaypoints(change: (List<RoutePoint>) -> List<RoutePoint>) {
         cancelGeneration()
-        _state.update { state ->
-            val newWaypoint = RoutePoint(coordinates = coordinates, order = state.waypoints.size)
-            state.copy(waypoints = state.waypoints + newWaypoint, generatedRoute = null, isLoading = false)
-        }
+        _state.update { it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false) }
         routeDraftKeeper.save(_state.value.toStoredDraft())
     }
 
@@ -171,18 +172,6 @@ class RouteViewModel(
         routeDraftKeeper.save(_state.value.toStoredDraft())
         loadCurrentLocation()
         getAndUpdateUserProfile()
-    }
-
-    private fun removeWaypoint(removeCandidate: RoutePoint) {
-        cancelGeneration()
-        _state.update { state ->
-            val updatedWaypoints = state.waypoints
-                .filterNot { it == removeCandidate }
-                .mapIndexed { index, point -> point.copy(order = index) }
-
-            state.copy(waypoints = updatedWaypoints, generatedRoute = null, isLoading = false)
-        }
-        routeDraftKeeper.save(_state.value.toStoredDraft())
     }
 
     private fun saveUserProfile(weightKg: Double) {
