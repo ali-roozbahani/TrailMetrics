@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <TrailColor.swift>: role `waypoint`, both themes: found no `waypoint` in TrailColor, expected `TrailColorRole.waypoint.color`

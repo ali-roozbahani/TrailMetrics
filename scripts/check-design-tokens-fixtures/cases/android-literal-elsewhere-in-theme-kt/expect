@@ -1,0 +1,4 @@
+exit: 1
+lines: 2
+stderr: <Theme.kt>:30: found the color literal `Color(`, expected none in this file
+stderr: <Theme.kt>:30: found the color literal `0xFF000000`, expected none in this file

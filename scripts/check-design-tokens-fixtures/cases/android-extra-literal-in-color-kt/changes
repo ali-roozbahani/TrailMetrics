@@ -1,0 +1,1 @@
+replace	<Color.kt>	val MapOutlineWhite	val Shadow = Color.Black\nval MapOutlineWhite

@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <catalog>/primary.colorset/Contents.json: role `primary`, dark: found no color for this variant, expected #88d982

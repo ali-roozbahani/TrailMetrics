@@ -1,0 +1,2 @@
+write	<catalog>/primary.colorset/Contents.json	{
+replace	<Color.kt>	0xFF1B6D24	0xFF1B6D25

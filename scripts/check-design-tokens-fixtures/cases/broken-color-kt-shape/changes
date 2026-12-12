@@ -1,0 +1,1 @@
+write	<Color.kt>	package theme\n\nobject Colors {\n    val PrimaryLight = Color(0xFF1B6D24)\n}\n

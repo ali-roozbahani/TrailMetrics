@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Color.kt>: role `primary`, light: found no `PrimaryLight`, expected `Color(0xFF1B6D24)`

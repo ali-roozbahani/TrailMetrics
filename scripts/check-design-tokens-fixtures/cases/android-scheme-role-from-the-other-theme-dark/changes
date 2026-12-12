@@ -1,0 +1,1 @@
+replace	<Theme.kt>	surfaceContainer = SurfaceContainerDark	surfaceContainer = SurfaceContainerLight

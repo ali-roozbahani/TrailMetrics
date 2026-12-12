@@ -1,0 +1,3 @@
+exit: 2
+lines: 1
+stderr: <TrailColor.swift>:23: expected `static let role = TrailColorRole.role.color`

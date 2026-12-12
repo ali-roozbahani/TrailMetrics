@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Theme.kt>:28: role `primary`, dark: found `primary = PrimaryDark` in DarkTrailColors, expected no such role there (it has no token, or belongs in the other kind of block)

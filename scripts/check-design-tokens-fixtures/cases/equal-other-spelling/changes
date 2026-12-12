@@ -1,0 +1,4 @@
+replace	<Color.kt>	internal val PrimaryLight = Color(0xFF1B6D24)	internal val PrimaryLight: Color =\n    Color(0xff_1b_6d_24) // the brand green
+replace	<catalog>/primary.colorset/Contents.json	"0x24"	"36"
+replace	<catalog>/primary.colorset/Contents.json	"0x6D"	"0.427"
+replace	<TrailColor.swift>	case primary\n	case primary = "primary"\n

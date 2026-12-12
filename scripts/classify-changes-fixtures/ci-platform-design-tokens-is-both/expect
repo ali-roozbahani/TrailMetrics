@@ -1,0 +1,4 @@
+args: --ci-platform --base {BASE}
+decision: ci-platform: both
+contains: design/tokens.json  (both)
+contains: androidApp/app/src/main/kotlin/A.kt  (android)

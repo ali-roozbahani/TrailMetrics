@@ -1,0 +1,1 @@
+replace	<Theme.kt>	    onPrimary = OnPrimaryLight,\n	    onPrimary = OnPrimaryLight,\n    outline = WaypointLight,\n

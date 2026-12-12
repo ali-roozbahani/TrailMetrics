@@ -1,0 +1,1 @@
+replace	<Color.kt>	val MapOutlineWhite = Color(0xFFFFFFFF)\n	

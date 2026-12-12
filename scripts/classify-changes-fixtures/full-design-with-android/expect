@@ -1,3 +1,4 @@
 decision: full
 contains: androidApp/app/src/main/kotlin/A.kt  (not on the allowlist)
-absent: design/tokens.json  (
+contains: design/tokens.json  (heavy file: design/tokens.json)
+absent: design/route/index.html  (

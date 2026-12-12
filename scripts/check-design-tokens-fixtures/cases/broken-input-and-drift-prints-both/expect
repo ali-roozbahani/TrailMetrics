@@ -1,0 +1,4 @@
+exit: 2
+lines: 2
+stderr: <Color.kt>:7: role `primary`, light:
+stderr: <catalog>/primary.colorset/Contents.json: not valid JSON

@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <TrailColor.swift>:20: role `on-primary`, both themes: found `onPrimary = TrailColorRole.primary.color`, expected `TrailColorRole.onPrimary.color`

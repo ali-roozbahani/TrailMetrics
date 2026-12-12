@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <Theme.kt>:22: role `waypoint`, light: found `waypoint = WarningLight` in LightTrailColors, expected `WaypointLight`

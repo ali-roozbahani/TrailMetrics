@@ -1,0 +1,3 @@
+exit: 1
+lines: 1
+stderr: <catalog>/primary.colorset/Contents.json: role `primary`, dark: found the color space or reference 'display-p3', expected #88d982 in 'srgb'

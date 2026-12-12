@@ -1,0 +1,3 @@
+write	androidApp/feature-demo/src/test/kotlin/A.kt	val a = scheme.surfaceTint\n
+write	androidApp/app/src/androidTest/kotlin/B.kt	val b = scheme.surfaceTint\n
+write	androidApp/app/build/generated/src/main/kotlin/C.kt	val c = scheme.surfaceTint\n

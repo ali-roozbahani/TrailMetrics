@@ -1,0 +1,1 @@
+replace	<TrailColor.swift>	        Color(ColorResource	        self == .scrim ? Color(red: 0, green: 0, blue: 0) : Color(ColorResource

@@ -1,0 +1,4 @@
+exit: 1
+lines: 2
+stderr: <Theme.kt>:16: role `surfaceTint`, dark: found `surfaceTint = PrimaryDark` in DarkColorScheme, expected no such role there (it has no token, or belongs in the other kind of block)
+stderr: /Theme.kt:16: role `surfaceTint`, both themes: found a use in production code, expected none (this Material role has no token)

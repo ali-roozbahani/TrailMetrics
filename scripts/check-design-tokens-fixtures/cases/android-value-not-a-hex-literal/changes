@@ -1,0 +1,1 @@
+replace	<Color.kt>	PrimaryLight = Color(0xFF1B6D24)\ninternal val PrimaryDark	PrimaryLight = Color.Green\ninternal val PrimaryDark

@@ -1,0 +1,4 @@
+exit: 2
+args: --fast
+lines: 1
+stderr: usage: check-design-tokens.sh [--repo <dir>] | --self-test

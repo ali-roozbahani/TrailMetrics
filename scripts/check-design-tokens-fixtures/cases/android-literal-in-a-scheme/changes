@@ -1,0 +1,1 @@
+replace	<Theme.kt>	primary = PrimaryLight,\n    onPrimary	primary = Color(0xFF1B6D24),\n    onPrimary
