@@ -80,7 +80,9 @@ class RouteViewModel(
                 _state.update { it.copy(selectedActivityType = action.activityType) }
                 routeDraftKeeper.save(_state.value.toStoredDraft())
             }
-            is RouteAction.UserProfileSaved -> saveProfileSheet(action.weightKg, action.themeMode)
+            is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
+            is RouteAction.ThemeModeSelected -> saveThemeMode(action.themeMode)
+            RouteAction.ProfileSheetClosed -> _state.update { it.copy(themeModeError = null) }
             RouteAction.GenerateRouteClicked -> generateRoute()
             RouteAction.ResetClicked -> reset()
             RouteAction.StartTrackingClicked -> startTracking()
@@ -183,22 +185,34 @@ class RouteViewModel(
         routeDraftKeeper.save(_state.value.toStoredDraft())
     }
 
-    private fun saveProfileSheet(weightKg: Double?, themeMode: ThemeMode?) {
+    private fun saveUserProfile(weightKg: Double) {
         viewModelScope.launch {
             try {
-                // The weight first: when it cannot be saved, the theme stays as it was too.
-                if (weightKg != null) {
-                    val userProfile = UserProfile(weightKg)
-                    userProfileRepository.saveUserProfile(userProfile)
-                    _state.update { state -> state.copy(userProfile = userProfile) }
-                }
-                if (themeMode != null) themeModeRepository.setThemeMode(themeMode)
+                val userProfile = UserProfile(weightKg)
+                userProfileRepository.saveUserProfile(userProfile)
+                _state.update { state -> state.copy(userProfile = userProfile) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // The profile and the theme in state stay the last ones that were saved.
+                // The profile in state stays the last one that was saved.
                 _events.send(RouteEvent.ShowError(RouteUiError.General))
             }
+        }
+    }
+
+    private fun saveThemeMode(themeMode: ThemeMode) {
+        _state.update { it.copy(themeModeError = null) }
+        viewModelScope.launch {
+            // The repository orders the writes, so the outcome of the last choice is the one that stays.
+            val error = try {
+                themeModeRepository.setThemeMode(themeMode)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                RouteUiError.General
+            }
+            _state.update { it.copy(themeModeError = error) }
         }
     }
 
@@ -264,6 +278,8 @@ data class RouteState(
     val userProfile: UserProfile? = null,
     /** The saved theme choice; null until it has been read. */
     val themeMode: ThemeMode? = null,
+    /** Why the last theme choice could not be saved; null once another is made or the profile sheet is closed. */
+    val themeModeError: RouteUiError? = null,
     val selectedActivityType: ActivityType = ActivityType.Running,
     val isLoading: Boolean = false
 ) {
@@ -289,14 +305,26 @@ data class RouteState(
 sealed interface RouteAction {
     /** The user changes the plan (start point, waypoints, route, activity type) or starts tracking with it. */
     val changesPlan: Boolean
-        get() = this !is UserProfileSaved && this !is LocationPermissionGranted
+        get() = when (this) {
+            is MapTapped,
+            is WaypointRemoved,
+            is ActivityTypeSelected,
+            GenerateRouteClicked,
+            ResetClicked,
+            StartTrackingClicked -> true
+            is UserProfileSaved,
+            is ThemeModeSelected,
+            ProfileSheetClosed,
+            LocationPermissionGranted -> false
+        }
 
     data class MapTapped(val coordinates: Coordinates) : RouteAction
     data class WaypointRemoved(val waypoint: RoutePoint) : RouteAction
     data class ActivityTypeSelected(val activityType: ActivityType) : RouteAction
 
-    /** Save in the profile sheet; a null value is one the user did not change or left empty, and it is not saved. */
-    data class UserProfileSaved(val weightKg: Double?, val themeMode: ThemeMode? = null) : RouteAction
+    data class UserProfileSaved(val weightKg: Double) : RouteAction
+    data class ThemeModeSelected(val themeMode: ThemeMode) : RouteAction
+    data object ProfileSheetClosed : RouteAction
     data object GenerateRouteClicked : RouteAction
     data object ResetClicked : RouteAction
     data object StartTrackingClicked : RouteAction

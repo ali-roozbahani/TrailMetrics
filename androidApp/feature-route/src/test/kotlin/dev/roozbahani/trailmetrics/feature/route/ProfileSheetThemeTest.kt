@@ -52,7 +52,8 @@ import kotlin.test.assertTrue
 
 /**
  * The profile sheet's Appearance selector in [RouteRoot] with the real [RouteViewModel]
- * (`design/route/spec.md#route.profile-settings`): what it shows, what Save writes and when Save is enabled.
+ * (`design/route/spec.md#route.profile-settings`): what it shows, when a choice is stored, and what Save and
+ * closing the sheet do.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // Without the native graphics the texts are not measured with a real font.
@@ -107,47 +108,39 @@ class ProfileSheetThemeTest {
     }
 
     @Test
-    fun `a chosen theme is selected at once and written only on Save`() {
+    fun `a chosen theme is stored and selected at once and the sheet stays open`() {
         openSheet()
             .chooseTheme(ThemeMode.Dark)
             .assertThemeSelected(ThemeMode.Dark)
-        assertEquals(emptyList(), themeModeRepository.savedModes)
-
-        robot.clickSave().assertProfileSheetNotShown()
+            .assertProfileSheetShown()
 
         assertEquals(listOf(ThemeMode.Dark), themeModeRepository.savedModes)
+        assertEquals(emptyList(), userProfileRepository.savedProfiles)
     }
 
     @Test
-    fun `with an empty weight Save is enabled only while the theme differs from the saved one`() {
-        openSheet()
-            .assertSaveDisabled()
-            .chooseTheme(ThemeMode.Light)
-            .assertSaveEnabled()
-            .chooseTheme(ThemeMode.System)
-            .assertSaveDisabled()
+    fun `with an empty weight Save is disabled whatever the theme`() {
+        openSheet().assertSaveDisabled()
+
+        ThemeMode.entries.forEach { robot.chooseTheme(it).assertThemeSelected(it).assertSaveDisabled() }
     }
 
     @Test
     fun `an invalid weight disables Save although the theme was changed`() {
         openSheet().chooseTheme(ThemeMode.Dark)
 
-        listOf("abc", "0", "-3", " ").forEach { robot.enterWeight(it).assertSaveDisabled() }
+        listOf("abc", "0", "-3", " ", "").forEach { robot.enterWeight(it).assertSaveDisabled() }
 
-        robot.enterWeight("").assertSaveEnabled()
+        robot.enterWeight("70.5").assertSaveEnabled()
     }
 
     @Test
-    fun `an empty weight with a changed theme saves the theme alone`() {
-        openSheet().chooseTheme(ThemeMode.Light).clickSave().assertProfileSheetNotShown()
-
-        assertEquals(listOf(ThemeMode.Light), themeModeRepository.savedModes)
+    fun `a typed weight stays when a theme is chosen and Save then writes the weight only`() {
+        openSheet().enterWeight("70.5").chooseTheme(ThemeMode.Dark).assertWeightShown("70.5")
         assertEquals(emptyList(), userProfileRepository.savedProfiles)
-    }
+        assertEquals(listOf(ThemeMode.Dark), themeModeRepository.savedModes)
 
-    @Test
-    fun `a valid weight and a changed theme are both saved`() {
-        openSheet().enterWeight("70.5").chooseTheme(ThemeMode.Dark).clickSave()
+        robot.clickSave().assertProfileSheetNotShown()
 
         assertEquals(listOf(UserProfile(weightKg = 70.5)), userProfileRepository.savedProfiles)
         assertEquals(listOf(ThemeMode.Dark), themeModeRepository.savedModes)
@@ -162,22 +155,56 @@ class ProfileSheetThemeTest {
     }
 
     @Test
-    fun `a dismissed sheet writes nothing and opens again with the saved choice`() {
-        openSheet().chooseTheme(ThemeMode.Dark).dismissProfileSheet().assertProfileSheetNotShown()
+    fun `a dismissed sheet keeps the chosen theme and discards the typed weight`() {
+        openSheet().enterWeight("70.5").chooseTheme(ThemeMode.Dark)
+            .dismissProfileSheet()
+            .assertProfileSheetNotShown()
 
-        assertEquals(emptyList(), themeModeRepository.savedModes)
-        robot.clickProfileIcon().assertThemeSelected(ThemeMode.System)
+        assertEquals(listOf(ThemeMode.Dark), themeModeRepository.savedModes)
+        assertEquals(emptyList(), userProfileRepository.savedProfiles)
+        robot.clickProfileIcon().assertThemeSelected(ThemeMode.Dark).assertWeightShown("")
     }
 
     @Test
-    fun `a failed theme write shows the error and the sheet still has the saved choice`() {
+    fun `a failed theme write keeps the stored choice selected and announces the error in the sheet`() {
         themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
 
-        openSheet().chooseTheme(ThemeMode.Dark).clickSave()
-            .waitForIdle()
-            .assertMessageShown(RouteUiError.General.stringRes)
-            .clickProfileIcon()
+        openSheet().chooseTheme(ThemeMode.Dark)
+            .assertProfileSheetShown()
             .assertThemeSelected(ThemeMode.System)
+            .assertErrorAnnouncedInProfileSheet(RouteUiError.General.stringRes)
+    }
+
+    @Test
+    fun `the error of a failed theme write goes away with the next choice`() {
+        themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+        openSheet().chooseTheme(ThemeMode.Dark).assertMessageShown(RouteUiError.General.stringRes)
+
+        themeModeRepository.setThemeModeFailure = null
+        robot.chooseTheme(ThemeMode.Light)
+            .assertThemeSelected(ThemeMode.Light)
+            .assertMessageNotShown(RouteUiError.General.stringRes)
+    }
+
+    @Test
+    fun `the error of a failed theme write is gone when the sheet is closed and opened again`() {
+        themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+        openSheet().chooseTheme(ThemeMode.Dark).assertMessageShown(RouteUiError.General.stringRes)
+
+        robot.dismissProfileSheet()
+            .assertMessageNotShown(RouteUiError.General.stringRes)
+            .clickProfileIcon()
+            .assertProfileSheetShown()
+            .assertMessageNotShown(RouteUiError.General.stringRes)
+    }
+
+    @Test
+    fun `a weight that cannot be saved shows its error on the screen`() {
+        userProfileRepository.saveUserProfileFailure = IllegalStateException("disk full")
+
+        openSheet().enterWeight("70.5").clickSave()
+            .assertProfileSheetNotShown()
+            .assertMessageShown(RouteUiError.General.stringRes)
     }
 
     @Test
