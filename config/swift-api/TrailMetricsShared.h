@@ -2745,6 +2745,7 @@ __attribute__((swift_name("Koin_coreKoinComponent")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KoinHelper")))
 @interface TMSKoinHelper : TMSBase <TMSKoin_coreKoinComponent>
+@property (readonly) id<TMSThemeModeRepository> themeModeRepository __attribute__((swift_name("themeModeRepository")));
 - (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
 + (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
 - (id<TMSClock>)clock __attribute__((swift_name("clock()")));
@@ -2757,7 +2758,6 @@ __attribute__((swift_name("KoinHelper")))
 - (TMSRouteDraftKeeper *)routeDraftKeeper __attribute__((swift_name("routeDraftKeeper()")));
 - (TMSSaveActivityUseCase *)saveActivityUseCase __attribute__((swift_name("saveActivityUseCase()")));
 - (id<TMSSnapshotFileDeleter>)snapshotFileDeleter __attribute__((swift_name("snapshotFileDeleter()")));
-- (id<TMSThemeModeRepository>)themeModeRepository __attribute__((swift_name("themeModeRepository()")));
 - (TMSTrackingMetricsUseCase *)trackingMetricsUseCase __attribute__((swift_name("trackingMetricsUseCase()")));
 - (TMSTrackingSessionManager *)trackingSessionManager __attribute__((swift_name("trackingSessionManager()")));
 - (id<TMSUserProfileRepository>)userProfileRepository __attribute__((swift_name("userProfileRepository()")));

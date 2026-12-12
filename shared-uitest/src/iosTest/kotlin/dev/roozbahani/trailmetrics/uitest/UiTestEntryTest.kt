@@ -61,7 +61,7 @@ class UiTestEntryTest {
             assertIs<UiTestDirectionsRepository>(koin.get<DirectionsRepository>(), "$scenario: directions binding")
             assertSessionStoreBinding(scenario, koin.get<TrackingSessionStore>())
             assertRouteDraftStoreBinding(scenario, koin.get<RouteDraftStore>())
-            assertThemeModeRepositoryBinding(scenario, helper.themeModeRepository())
+            assertThemeModeRepositoryBinding(scenario, helper.themeModeRepository)
             stopKoin()
         }
     }
@@ -215,7 +215,7 @@ class UiTestEntryTest {
         helper.trackingMetricsUseCase()
         helper.clock()
         helper.routeDraftKeeper()
-        helper.themeModeRepository()
+        helper.themeModeRepository
         val koin = KoinPlatform.getKoin()
         koin.get<LocationRepository>()
         koin.get<TrackingServiceLauncher>()

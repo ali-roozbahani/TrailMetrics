@@ -27,7 +27,8 @@ class KoinHelper : KoinComponent {
     private val clockDep: Clock by inject()
     private val routeDraftKeeperDep: RouteDraftKeeper by inject()
     private val snapshotFileDeleterDep: SnapshotFileDeleter by inject()
-    private val themeModeRepositoryDep: ThemeModeRepository by inject()
+
+    val themeModeRepository: ThemeModeRepository by inject()
 
     fun getActivityHistoryRepository(): ActivityHistoryRepository = activityHistoryRepository
     fun getCurrentLocationUseCase(): GetCurrentLocationUseCase = currentLocationUseCase
@@ -39,7 +40,6 @@ class KoinHelper : KoinComponent {
     fun trackingMetricsUseCase(): TrackingMetricsUseCase = trackingMetricsUseCaseDep
     fun clock(): Clock = clockDep
     fun snapshotFileDeleter(): SnapshotFileDeleter = snapshotFileDeleterDep
-    fun themeModeRepository(): ThemeModeRepository = themeModeRepositoryDep
 
     /** A new keeper for each KoinHelper (a factory binding): one per route screen. */
     fun routeDraftKeeper(): RouteDraftKeeper = routeDraftKeeperDep

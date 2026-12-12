@@ -28,8 +28,8 @@ class UiTestThemeModeTest {
     fun `every scenario on the in-memory theme starts at System whatever an earlier launch chose`() = runTest {
         UiTestScenario.entries.filter { it.productionThemeMode == null }.forEach { scenario ->
             assertEquals(ThemeMode.System, launchAndReadTheme(scenario), "$scenario")
-            KoinHelper().themeModeRepository().setThemeMode(ThemeMode.Dark)
-            assertEquals(ThemeMode.Dark, KoinHelper().themeModeRepository().themeMode.value, "$scenario: chosen")
+            KoinHelper().themeModeRepository.setThemeMode(ThemeMode.Dark)
+            assertEquals(ThemeMode.Dark, KoinHelper().themeModeRepository.themeMode.value, "$scenario: chosen")
             endProcess()
         }
     }
@@ -39,7 +39,7 @@ class UiTestThemeModeTest {
     @Test
     fun `a chosen theme is read by StoredTheme and cleared by the next ThemeInUserDefaults`() = runTest {
         assertEquals(ThemeMode.System, launchAndReadTheme(UiTestScenario.ThemeInUserDefaults))
-        KoinHelper().themeModeRepository().setThemeMode(ThemeMode.Dark)
+        KoinHelper().themeModeRepository.setThemeMode(ThemeMode.Dark)
         endProcess()
 
         assertEquals(ThemeMode.Dark, launchAndReadTheme(UiTestScenario.StoredTheme), "the relaunch")
@@ -64,6 +64,6 @@ class UiTestThemeModeTest {
     /** Waits for the first read, which runs on the production dispatchers. */
     private suspend fun launchAndReadTheme(scenario: UiTestScenario): ThemeMode {
         doInitKoinIosForUiTest(scenario)
-        return KoinHelper().themeModeRepository().themeMode.filterNotNull().first()
+        return KoinHelper().themeModeRepository.themeMode.filterNotNull().first()
     }
 }
