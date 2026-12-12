@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.shared.di
 
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -26,6 +27,7 @@ class KoinHelper : KoinComponent {
     private val clockDep: Clock by inject()
     private val routeDraftKeeperDep: RouteDraftKeeper by inject()
     private val snapshotFileDeleterDep: SnapshotFileDeleter by inject()
+    private val themeModeRepositoryDep: ThemeModeRepository by inject()
 
     fun getActivityHistoryRepository(): ActivityHistoryRepository = activityHistoryRepository
     fun getCurrentLocationUseCase(): GetCurrentLocationUseCase = currentLocationUseCase
@@ -37,6 +39,7 @@ class KoinHelper : KoinComponent {
     fun trackingMetricsUseCase(): TrackingMetricsUseCase = trackingMetricsUseCaseDep
     fun clock(): Clock = clockDep
     fun snapshotFileDeleter(): SnapshotFileDeleter = snapshotFileDeleterDep
+    fun themeModeRepository(): ThemeModeRepository = themeModeRepositoryDep
 
     /** A new keeper for each KoinHelper (a factory binding): one per route screen. */
     fun routeDraftKeeper(): RouteDraftKeeper = routeDraftKeeperDep
