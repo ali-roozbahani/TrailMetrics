@@ -2,7 +2,7 @@
 //  TrailColorTests.swift
 //  DesignSystemTests
 //
-//  Whether every value equals design/tokens.json is the drift check's subject (epic theme-tokens, S6), not these tests'.
+//  Whether every value equals design/tokens.json is for the drift check (epic theme-tokens, S6), not for these tests.
 //
 
 @testable import DesignSystem
@@ -32,17 +32,16 @@ final class TrailColorTests: XCTestCase {
     }
 
     func test_rolesWithTwoValues_haveTheTokensValueInEachTheme() throws {
-        let expected: [(role: TrailColorRole, light: String, dark: String)] = [
-            (.primary, "#1B6D24", "#88D982"),
-            (.onPrimaryContainer, "#002204", "#A3F69C"),
-            (.error, "#BA1A1A", "#FFB4AB"),
-            (.surfaceContainer, "#EEEEE8", "#1E201D"),
-            (.warning, "#775A00", "#F4BF2A")
+        let expected: [TrailColorRole: [String]] = [
+            .primary: ["#1B6D24", "#88D982"],
+            .onPrimaryContainer: ["#002204", "#A3F69C"],
+            .error: ["#BA1A1A", "#FFB4AB"],
+            .surfaceContainer: ["#EEEEE8", "#1E201D"],
+            .warning: ["#775A00", "#F4BF2A"]
         ]
-        for (role, lightHex, darkHex) in expected {
+        for (role, lightAndDark) in expected {
             let color = role.uiColor
-            XCTAssertEqual(try hex(color, light), lightHex, role.rawValue)
-            XCTAssertEqual(try hex(color, dark), darkHex, role.rawValue)
+            XCTAssertEqual([try hex(color, light), try hex(color, dark)], lightAndDark, role.rawValue)
         }
     }
 
