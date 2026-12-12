@@ -30,7 +30,7 @@
 # last SubagentHandback call in `.agent_transcript_path`) with `local-review-gate.sh record`, keyed by the SHA the reviewer was
 # started on (the `SHA:` line of its first message, read from `.agent_transcript_path`); the gate
 # refuses a report whose REVIEWED_SHA differs. Only a reviewer that ran from the review tree
-# (`<git common dir>/review-tree`, which scripts/local-review-prepare.sh checks out at that SHA with the
+# (`<the clone's git dir>/review-tree`, which scripts/local-review-prepare.sh makes at that SHA with the
 # base's instruction files) is recorded, in the clone that holds the tree. The transcript is read line by line (a line that is
 # not valid JSON is skipped) and polled every 0.25 s until the report appears or
 # LOCAL_REVIEW_CAPTURE_WAIT_SECONDS (default 10) are over, because the hook can run before the
@@ -464,8 +464,8 @@ handle_subagent_stop() {
         return 0
     fi
     # The reviewer reads the repository's files from the session's working directory, and judges the PR by the rule files
-    # it finds there. So only a review run from the review tree is recorded: `<git common dir>/review-tree`, the linked
-    # worktree scripts/local-review-prepare.sh checks out at the reviewed commit with the base's instruction files
+    # it finds there. So only a review run from the review tree is recorded: `<the clone's git dir>/review-tree`, the
+    # repository scripts/local-review-prepare.sh makes at the reviewed commit with the base's instruction files
     # (.claude/, CLAUDE.md files, .github/CODEOWNERS), as CI's "Build review inputs" step gives them (owner decision of
     # 2026-12-07: a PR is not judged by rules it changes itself). In the first epic run a reviewer started in
     # .git/review-input approved, and its report was dropped with "not a git work tree" and no word on where to start it.
@@ -475,6 +475,9 @@ handle_subagent_stop() {
         not_recorded "${sha:--}" "the reviewer ran in $where, which is not in a git repository; run scripts/local-review-prepare.sh, start the reviewer from the review tree it names and review again"
         return 0
     fi
+    # The review tree is a repository of its own inside the clone's git directory, so from there the git directory is
+    # the tree's (<clone>/.git/review-tree/.git): the clone's is two levels up.
+    case "$common" in */.git/review-tree/.git) common="${common%/review-tree/.git}" ;; esac
     tree="$common/review-tree"
     if [ "$(basename "$common")" != .git ]; then
         not_recorded "${sha:--}" "the reviewer ran in $where, whose git directory $common is not a clone's .git; review from the main clone's review tree"
@@ -698,9 +701,10 @@ self_test() {
     # the last SubagentHandback tool call.
     local tr="$tmp/transcript.jsonl" head3 head4 head5 rtree
     head3="$(git -C "$repo" rev-parse HEAD)"
-    # The review tree, as scripts/local-review-prepare.sh makes it: a linked worktree at <git dir>/review-tree, at the
-    # reviewed commit. at_tree <sha> moves it there.
-    git -C "$repo" worktree add -q --detach "$repo/.git/review-tree" "$head3"
+    # The review tree, as scripts/local-review-prepare.sh makes it: a repository at <git dir>/review-tree that borrows the
+    # clone's objects, at the reviewed commit. at_tree <sha> moves it there.
+    git init -q "$repo/.git/review-tree"
+    printf '%s\n' "$(cd "$repo/.git" && pwd -P)/objects" >"$repo/.git/review-tree/.git/objects/info/alternates"
     rtree="$(cd "$repo/.git/review-tree" && pwd -P)"
     at_tree() { git -C "$rtree" checkout -q --detach --force "$1"; }
     capture() { # capture <agent_type> <run-on sha> <report>
