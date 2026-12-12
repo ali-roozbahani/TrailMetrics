@@ -23,7 +23,8 @@ Read from `SKILL.md`, "The plan". The rules are there; this file holds the plan 
   duties:         # the duties of the old owner that this subtask must cover (see "Responsibilities moved"); [] when it moves none
     - <duty>
   allowed_paths:
-    - <glob>
+    - <a file path, or a directory as `dir/**`; no other wildcard: the start check (`running-an-epic.md`, step 1.4) stops the run on
+      any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`tm-design`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
@@ -84,8 +85,8 @@ on it. `ui_risk: <reason>` marks a subtask where that would cost most, and its g
 - it changes a permission, a notification or the Live Activity;
 - a later subtask builds on the screen it changes.
 
-Otherwise write `ui_risk: none`. The gate reads the line from the plan on the subtask's branch. Without the line, or when it cannot read the
-plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
+Otherwise write `ui_risk: none`. The gate reads the line from the plan on the integration branch, so a
+subtask cannot change its own mark. Without the line, or when it cannot read the plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
 
 ## Acceptance coverage (optional)
 
@@ -128,11 +129,11 @@ average pace across saved activities.
   skills: [tm-kmp-shared, tm-testing]
   depends_on: []
   allowed_paths:
-    - domain/src/commonMain/**/model/PersonalRecords.kt
-    - domain/src/commonMain/**/usecase/GetPersonalRecordsUseCase.kt
-    - domain/src/commonTest/**/usecase/GetPersonalRecordsUseCaseTest.kt
-    - data/src/commonMain/**/di/UseCaseModule.kt
-    - shared/src/iosMain/**/di/KoinHelper.kt
+    - domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/model/PersonalRecords.kt
+    - domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/usecase/GetPersonalRecordsUseCase.kt
+    - domain/src/commonTest/kotlin/dev/roozbahani/trailmetrics/domain/usecase/GetPersonalRecordsUseCaseTest.kt
+    - data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/di/UseCaseModule.kt
+    - shared/src/iosMain/kotlin/dev/roozbahani/trailmetrics/shared/di/KoinHelper.kt
   acceptance:
     - PersonalRecords is a pure domain model; GetPersonalRecordsUseCase reads
       ActivityHistoryRepository and returns null fields when history is empty.

@@ -976,13 +976,12 @@ gate_test_scope_base() {
     fi
 }
 
-# gate_read_ui_risk <plan file> <subtask branch>: reads `ui_risk:` of the plan's subtask whose `branch:` is <subtask
+# gate_read_ui_risk <plan text> <subtask branch>: reads `ui_risk:` of the plan's subtask whose `branch:` is <subtask
 # branch>, and of every subtask its `gate_with:` names (the gate runs once on such a pair). Returns 0 only when each of
 # them says exactly `ui_risk: none`; otherwise returns 1 and prints why, and the caller runs the UI suites (fail safe).
 # A block starts at `- id: <id>` and ends at the next one or at the end of the fenced yaml; a comment after ` #` is ignored.
 gate_read_ui_risk() {
     local plan="$1" branch="$2"
-    [ -f "$plan" ] && [ -r "$plan" ] || { echo "no readable plan at ${plan#"$REPO_ROOT"/}"; return 1; }
     awk -v branch="$branch" '
         function value(line) {
             sub(/^[^:]*:/, "", line); sub(/[ \t]+#.*$/, "", line); gsub(/^[ \t]+|[ \t]+$/, "", line); return line
@@ -1003,14 +1002,15 @@ gate_read_ui_risk() {
                 if (has[ids[i]] != 1) { print ids[i] " has no single ui_risk line"; exit 1 }
                 if (risk[ids[i]] != "none") { print ids[i] " is marked: " (risk[ids[i]] == "" ? "(empty)" : risk[ids[i]]); exit 1 }
             }
-        }' "$plan"
+        }' <<< "$plan"
 }
 
 # gate_ui_risk: whether the UI suites of an epic subtask run (header, "UI risk"). Only when a suite would run and the
-# branch is an epic subtask (GATE_SUBTASK_LABEL, set by gate_test_scope_base). When the plan says `none`, both suites
+# branch is an epic subtask (GATE_SUBTASK_LABEL, set by gate_test_scope_base). The plan is the integration tip's copy,
+# never the subtask's own, so a subtask cannot take its own mark away. When the plan says `none`, both suites
 # are off and the pass is narrowed; UI_RISK_NOTE says what was decided and why, for the report.
 gate_ui_risk() {
-    local out branch why
+    local out branch why plan plan_path
     UI_RISK_NOTE=""
     UI_RISK_SKIP=false
     [ "$RUN_ANDROID_UI" = true ] || [ "$RUN_IOS_UI" = true ] || return 0
@@ -1020,7 +1020,10 @@ gate_ui_risk() {
         return 0
     fi
     branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)"
-    if why="$(gate_read_ui_risk "$REPO_ROOT/docs/epics/${out#* feature/epic/}.md" "$branch" 2>&1)"; then
+    plan_path="docs/epics/${out#* feature/epic/}.md"
+    if ! plan="$(git -C "$REPO_ROOT" show "${out%% *}:$plan_path" 2>/dev/null)"; then
+        UI_RISK_NOTE="the UI tests run: no plan at $plan_path on the integration tip"
+    elif why="$(gate_read_ui_risk "$plan" "$branch" 2>&1)"; then
         RUN_ANDROID_UI=false
         RUN_IOS_UI=false
         UI_RISK_SKIP=true
@@ -1684,10 +1687,18 @@ CASES
             if [ "$rk_got" = "true|true|false|" ]; then st_ok "$rk_branch is no subtask: its UI suites run"
             else st_bad "$rk_branch is no subtask: $rk_got"; fi
         done
-        rk_git switch -q chore/demo-s1 && rk_git rm -q docs/epics/demo.md && rk_git commit -q -m "no plan"
-        rk_got="$(rk_decide chore/demo-s1)"
-        if [ "$rk_got" = "true|true|false|the UI tests run: no readable plan at docs/epics/demo.md" ]; then st_ok "without a plan file the UI tests run"
-        else st_bad "without a plan file: $rk_got"; fi
+        # The mark is read from the integration tip: a subtask that edits or deletes the plan changes nothing.
+        rk_git switch -q chore/demo-s2 && sed 's/  ui_risk: the app start changes/  ui_risk: none/' "$rk/docs/epics/demo.md" > "$rk/plan.new" \
+            && mv "$rk/plan.new" "$rk/docs/epics/demo.md" && rk_git commit -q -a -m "own mark"
+        rk_got="$(rk_decide chore/demo-s2)"
+        if [ "$rk_got" = "true|true|false|the UI tests run: S2 is marked: the app start changes" ]; then st_ok "a subtask that takes its own mark away still runs the UI tests"
+        else st_bad "a subtask took its own mark away: $rk_got"; fi
+        rk_git switch -q -c feature/epic/bare main && rk_git switch -q -c chore/bare-s1
+        mkdir -p "$rk/docs/epics" && printf '%s\n' '```yaml' '- id: S1' '  branch: chore/bare-s1' '  ui_risk: none' '```' > "$rk/docs/epics/bare.md"
+        rk_git add -A && rk_git commit -q -m "own plan"
+        rk_got="$(rk_decide chore/bare-s1)"
+        if [ "$rk_got" = "true|true|false|the UI tests run: no plan at docs/epics/bare.md on the integration tip" ]; then st_ok "without a plan on the integration tip the UI tests run, also when the subtask brings one"
+        else st_bad "without a plan on the integration tip: $rk_got"; fi
     else
         st_bad "no scratch repository for the UI risk"
     fi

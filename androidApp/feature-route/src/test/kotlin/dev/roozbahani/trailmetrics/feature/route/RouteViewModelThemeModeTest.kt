@@ -13,6 +13,7 @@ import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
 import dev.roozbahani.trailmetrics.feature.route.fakes.FakeDirectionsRepository
 import dev.roozbahani.trailmetrics.feature.route.fakes.inMemoryRouteDraftKeeper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -29,7 +30,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The theme choice in [RouteViewModel]'s state, and the profile sheet's Save with a weight, a theme or both. */
+/** The theme choice in [RouteViewModel]: what a selected theme stores, shows and leaves when it cannot be stored. */
 class RouteViewModelThemeModeTest {
 
     private val testScheduler = TestCoroutineScheduler()
@@ -65,8 +66,8 @@ class RouteViewModelThemeModeTest {
         return events
     }
 
-    private fun RouteViewModel.save(weightKg: Double?, themeMode: ThemeMode?) {
-        onAction(RouteAction.UserProfileSaved(weightKg, themeMode))
+    private fun RouteViewModel.act(action: RouteAction) {
+        onAction(action)
         testScheduler.runCurrent()
     }
 
@@ -95,63 +96,124 @@ class RouteViewModelThemeModeTest {
     }
 
     @Test
-    fun `saving both values stores both and shows both in the state`() = runTest(testScheduler) {
+    fun `a selected theme is stored and shown without the profile`() = runTest(testScheduler) {
         val viewModel = createViewModel()
 
-        viewModel.save(weightKg = 72.5, themeMode = ThemeMode.Dark)
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
 
-        assertEquals(listOf(UserProfile(72.5)), userProfileRepository.savedProfiles)
         assertEquals(listOf(ThemeMode.Dark), themeModeRepository.savedModes)
-        assertEquals(UserProfile(72.5), viewModel.state.value.userProfile)
         assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
-    }
-
-    @Test
-    fun `saving the theme alone leaves the stored profile`() = runTest(testScheduler) {
-        val viewModel = createViewModel()
-
-        viewModel.save(weightKg = null, themeMode = ThemeMode.Light)
-
-        assertEquals(listOf(ThemeMode.Light), themeModeRepository.savedModes)
         assertEquals(emptyList(), userProfileRepository.savedProfiles)
         assertEquals(PROFILE, viewModel.state.value.userProfile)
     }
 
     @Test
-    fun `saving the weight alone writes no theme`() = runTest(testScheduler) {
+    fun `a selected theme is not shown before it is stored`() = runTest(testScheduler) {
+        themeModeRepository.finishFirstRead(ThemeMode.Light)
+        val gate = CompletableDeferred<Unit>()
+        themeModeRepository.setThemeModeGate = gate
         val viewModel = createViewModel()
 
-        viewModel.save(weightKg = 72.5, themeMode = null)
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+        assertEquals(ThemeMode.Light, viewModel.state.value.themeMode)
 
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
+    }
+
+    @Test
+    fun `saving the weight writes no theme`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+
+        viewModel.act(RouteAction.UserProfileSaved(72.5))
+
+        assertEquals(listOf(UserProfile(72.5)), userProfileRepository.savedProfiles)
         assertEquals(emptyList(), themeModeRepository.savedModes)
     }
 
     @Test
-    fun `a failed theme write shows one error and leaves the theme, and the weight is saved`() =
+    fun `two themes selected while the first is being stored end with the later one`() = runTest(testScheduler) {
+        val gate = CompletableDeferred<Unit>()
+        themeModeRepository.setThemeModeGate = gate
+        val viewModel = createViewModel()
+
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Light))
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(ThemeMode.Light, ThemeMode.Dark), themeModeRepository.savedModes)
+        assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
+    }
+
+    @Test
+    fun `a failed theme write keeps the theme and is an error in the state, not an event`() = runTest(testScheduler) {
+        themeModeRepository.finishFirstRead(ThemeMode.Light)
+        themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+        val viewModel = createViewModel()
+        val events = collectEvents(viewModel)
+
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+
+        assertEquals(RouteUiError.General, viewModel.state.value.themeModeError)
+        assertEquals(ThemeMode.Light, viewModel.state.value.themeMode)
+        assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun `the next choice clears the error before it is stored`() = runTest(testScheduler) {
+        themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+        val viewModel = createViewModel()
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+        themeModeRepository.setThemeModeFailure = null
+        themeModeRepository.setThemeModeGate = CompletableDeferred()
+
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+
+        assertNull(viewModel.state.value.themeModeError)
+    }
+
+    @Test
+    fun `a write that fails after the next choice was made leaves no error once that one is stored`() =
         runTest(testScheduler) {
-            themeModeRepository.finishFirstRead(ThemeMode.Light)
-            themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+            val gate = CompletableDeferred<Unit>()
+            themeModeRepository.setThemeModeGate = gate
             val viewModel = createViewModel()
-            val events = collectEvents(viewModel)
+            themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+            viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Light))
+            themeModeRepository.setThemeModeFailure = null
+            viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
 
-            viewModel.save(weightKg = 72.5, themeMode = ThemeMode.Dark)
+            gate.complete(Unit)
+            testScheduler.runCurrent()
 
-            assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
-            assertEquals(ThemeMode.Light, viewModel.state.value.themeMode)
-            assertEquals(UserProfile(72.5), viewModel.state.value.userProfile)
+            assertNull(viewModel.state.value.themeModeError)
+            assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
         }
 
     @Test
-    fun `a failed weight write shows one error and leaves the theme too`() = runTest(testScheduler) {
+    fun `closing the profile sheet clears the error`() = runTest(testScheduler) {
+        themeModeRepository.setThemeModeFailure = IllegalStateException("disk full")
+        val viewModel = createViewModel()
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+
+        viewModel.act(RouteAction.ProfileSheetClosed)
+
+        assertNull(viewModel.state.value.themeModeError)
+    }
+
+    @Test
+    fun `a failed weight write shows one error and leaves the profile and the theme`() = runTest(testScheduler) {
         themeModeRepository.finishFirstRead(ThemeMode.Light)
         userProfileRepository.saveUserProfileFailure = IllegalStateException("disk full")
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
 
-        viewModel.save(weightKg = 72.5, themeMode = ThemeMode.Dark)
+        viewModel.act(RouteAction.UserProfileSaved(72.5))
 
         assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
-        assertEquals(emptyList(), themeModeRepository.savedModes)
+        assertNull(viewModel.state.value.themeModeError)
         assertEquals(ThemeMode.Light, viewModel.state.value.themeMode)
         assertEquals(PROFILE, viewModel.state.value.userProfile)
     }
@@ -162,8 +224,9 @@ class RouteViewModelThemeModeTest {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
 
-        viewModel.save(weightKg = null, themeMode = ThemeMode.Dark)
+        viewModel.act(RouteAction.ThemeModeSelected(ThemeMode.Dark))
 
+        assertNull(viewModel.state.value.themeModeError)
         assertEquals(emptyList(), events)
     }
 

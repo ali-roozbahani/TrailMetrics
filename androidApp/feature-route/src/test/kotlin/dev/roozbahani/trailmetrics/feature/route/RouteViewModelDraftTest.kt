@@ -10,6 +10,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
@@ -176,6 +177,22 @@ class RouteViewModelDraftTest {
             RouteState(startPoint = CURRENT_LOCATION, selectedActivityType = ActivityType.Walking),
             viewModel.state.value
         )
+    }
+
+    @Test
+    fun `a theme chosen before the plan loads does not drop the loaded plan`() = runTest(testScheduler) {
+        store.stored = STORED_PLAN
+        val gate = CompletableDeferred<Unit>()
+        store.loadGate = gate
+        val viewModel = createViewModel()
+        testScheduler.runCurrent()
+
+        viewModel.onAction(RouteAction.ThemeModeSelected(ThemeMode.Dark))
+        viewModel.onAction(RouteAction.ProfileSheetClosed)
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(STORED_PLAN.waypoints, viewModel.state.value.waypoints)
     }
 
     @Test
