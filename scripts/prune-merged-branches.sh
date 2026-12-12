@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Deletes the local branches whose pull request is merged (tm-pr-workflow, "Before starting").
 #
-# For every local branch except `main`, the checked-out one and `local-review-tree` (the branch of the local review
-# tree, which scripts/local-review-prepare.sh resets on every review; it never has a PR, see below):
+# For every local branch except `main` and the checked-out one:
 #   gh pr list --head <branch> --state all --json number,state
 #   - a MERGED PR (and no OPEN one): `git branch -D <branch>`. The repo squash-merges, so git
 #     never sees the branch as merged: `git branch -d` and `--merged` would keep it.
@@ -11,22 +10,8 @@
 #     delete it), printed as `<branch> MERGED-in-worktree <path>`, not counted as a merged
 #     branch left, and named in the summary. Removing that worktree is the human's call.
 #
-# The review tree's branch `local-review-tree` is never deleted: tm-pr-review's input check GIT_HEAD_MISMATCH wants the
-# review tree's HEAD to name a branch, so the tree keeps a branch of its own (scripts/local-review-prepare.sh). But it
-# keeps the tip of the last reviewed PR branch, and after that PR is squash-merged it was the one ref still pointing at
-# the branch's commits: a side line next to `main` in an IDE's git graph. So, without --check and after the branches
-# above are deleted, the branch is moved to the local `main` when no other local branch or remote-tracking ref contains
-# its tip (the branch it reviewed is merged and gone, nothing is in flight). Only the review tree itself,
-# `<git common dir>/review-tree` (the path scripts/local-review-prepare.sh uses), is checked out again there
-# (`checkout --force -B`, then `clean -ffdx`, as the next review does anyway). The branch checked out in any other
-# worktree, the primary clone included, is left alone, because `clean -ffdx` would delete that worktree's untracked
-# and ignored files (local.properties, signing properties): `KEPT checked out in <path>`. A tip
-# that another ref contains (an open PR, an unpushed queue entry, a branch under review, a merged branch kept in a
-# worktree) is left alone, and so is a tip already on `main`. One line: `local-review-tree <RESET <old> -> main <new>|
-# KEPT checked out in <path>|KEPT held by <ref>|ON-main>`; none when the branch does not exist or with --check.
-#
-# Output: one line per branch, `<branch> <MERGED-deleted|MERGED-in-worktree <path>|OPEN #n|NO_PR>`, the review tree's
-# line, then one summary line.
+# Output: one line per branch, `<branch> <MERGED-deleted|MERGED-in-worktree <path>|OPEN #n|NO_PR>`, then
+# one summary line.
 #
 # Usage:
 #   scripts/prune-merged-branches.sh [--check]
@@ -79,7 +64,7 @@ STUB
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
     git -C "$repo" commit -q --allow-empty -m init
-    for b in chore/merged-b open-b nopr-b closed-b cur-b local-review-tree; do git -C "$repo" branch "$b"; done
+    for b in chore/merged-b open-b nopr-b closed-b cur-b; do git -C "$repo" branch "$b"; done
     git -C "$repo" switch -q cur-b
     echo '[{"number":3,"state":"MERGED"}]' >"$tmp/prs/chore_merged-b"
     echo '[{"number":7,"state":"OPEN"}]' >"$tmp/prs/open-b"
@@ -114,9 +99,6 @@ STUB
     check "branch without a PR is kept" has_branch nopr-b
     check "branch with only a closed PR is kept" has_branch closed-b
     check "current branch is kept" has_branch cur-b
-    check "the review tree's branch is listed only as on main" contains "local-review-tree ON-main"
-    check "the review tree's branch is not listed with a PR state" bash -c '! printf "%s\n" "$1" | grep -q "^local-review-tree \(MERGED\|OPEN\|NO_PR\)"' _ "$out"
-    check "the review tree's branch is kept" has_branch local-review-tree
     check "current branch is not listed" not_listed cur-b
     check "main is kept" has_branch main
     check "main is not listed" not_listed main
@@ -136,88 +118,6 @@ STUB
     check "run exits 0 with a merged branch in a worktree (got $rc)" test "$rc" = 0
     check "worktree branch is kept" has_branch wt-merged-b
     check "worktree branch is not reported deleted" bash -c '! printf "%s\n" "$1" | grep -q "wt-merged-b MERGED-deleted"' _ "$out"
-
-    # The review tree: a linked worktree on local-review-tree. new_commit <parent> <file> <content> prints a new commit
-    # on <parent> that writes <file>, made without a checkout.
-    new_commit() {
-        local blob tree
-        GIT_INDEX_FILE="$tmp/idx" git -C "$repo" read-tree "$1"
-        blob="$(printf '%s\n' "$3" | git -C "$repo" hash-object -w --stdin)"
-        GIT_INDEX_FILE="$tmp/idx" git -C "$repo" update-index --add --cacheinfo "100644,$blob,$2"
-        tree="$(GIT_INDEX_FILE="$tmp/idx" git -C "$repo" write-tree)"
-        git -C "$repo" commit-tree "$tree" -p "$1" -m "$2"
-    }
-    side_count() { git -C "$repo" rev-list --count main..local-review-tree; }
-    rt_at() { test "$(git -C "$repo" rev-parse local-review-tree)" = "$1"; }
-    no_side_ref() {
-        local r
-        for r in $(git -C "$repo" for-each-ref --format='%(refname)'); do
-            [ "$(git -C "$repo" rev-list --count "main..$r")" = 0 ] || return 1
-        done
-    }
-    rtree="$(cd "$repo/.git" && pwd -P)/review-tree"
-
-    # 1. A finished queue: the reviewed branch is squash-merged and deleted, the tree still holds its tip, with the
-    #    base's instruction files written over it (a changed tracked file and an untracked one).
-    a1="$(new_commit main a.txt one)"
-    a2="$(new_commit "$a1" a.txt two)"
-    git -C "$repo" branch feat-a "$a2"
-    git -C "$repo" worktree add -q -B local-review-tree "$rtree" "$a2"
-    echo base-rules >"$rtree/a.txt"
-    echo extracted >"$rtree/CLAUDE.md"
-    git -C "$repo" update-ref refs/heads/main "$(new_commit main a.txt two)" # the squash merge
-    echo '[{"number":20,"state":"MERGED"}]' >"$tmp/prs/feat-a"
-    run --check
-    check "--check leaves the stale review tree alone" rt_at "$a2"
-    check "--check prints no review tree line" bash -c '! printf "%s\n" "$1" | grep -q "^local-review-tree "' _ "$out"
-    run
-    check "run exits 0 after a merged review (got $rc)" test "$rc" = 0
-    check "the merged reviewed branch is deleted" lacks_branch feat-a
-    check "the review tree is reported reset" contains "local-review-tree RESET ${a2:0:8} -> main $(git -C "$repo" rev-parse --short=8 main)"
-    check "main..local-review-tree is empty" test "$(side_count)" = 0
-    check "no ref of the workspace is off main" no_side_ref
-    check "the review tree's HEAD still names its branch" test "$(git -C "$rtree" symbolic-ref HEAD)" = refs/heads/local-review-tree
-    check "the review tree is at main" test "$(git -C "$rtree" rev-parse HEAD)" = "$(git -C "$repo" rev-parse main)"
-    check "the review tree is clean" test -z "$(git -C "$rtree" status --porcelain)"
-    run
-    check "a second run reports it on main" contains "local-review-tree ON-main"
-
-    # 2. A review in flight: its branch is still local (an open PR, an unpushed queue entry, a review not done).
-    b1="$(new_commit main b.txt one)"
-    git -C "$repo" branch feat-b "$b1"
-    git -C "$rtree" checkout -q --force -B local-review-tree "$b1"
-    echo '[{"number":21,"state":"OPEN"}]' >"$tmp/prs/feat-b"
-    run
-    check "a tree held by a local branch is kept" contains "local-review-tree KEPT held by heads/feat-b"
-    check "a tree held by a local branch is not moved" rt_at "$b1"
-    check "its tree is not checked out again" test "$(git -C "$rtree" rev-parse HEAD)" = "$b1"
-
-    # 3. Only a remote-tracking ref holds it (the local branch is gone, the PR is not merged yet).
-    git -C "$repo" update-ref refs/remotes/origin/feat-b "$b1"
-    git -C "$repo" branch -D -q feat-b
-    run
-    check "a tree held by a remote-tracking ref is kept" contains "local-review-tree KEPT held by remotes/origin/feat-b"
-    check "a tree held by a remote-tracking ref is not moved" rt_at "$b1"
-    git -C "$repo" update-ref -d refs/remotes/origin/feat-b
-
-    # 4. The branch checked out in a worktree that is not <git common dir>/review-tree, holding an ignored file: nothing
-    #    moves, nothing is cleaned.
-    git -C "$repo" worktree remove --force "$rtree"
-    git -C "$repo" worktree add -q "$tmp/other-wt" local-review-tree
-    echo local.properties >>"$repo/.git/info/exclude"
-    echo sdk.dir=/x >"$tmp/other-wt/local.properties"
-    run
-    check "a branch checked out elsewhere is kept" contains "local-review-tree KEPT checked out in $(cd "$tmp/other-wt" && pwd -P)"
-    check "a branch checked out elsewhere is not moved" rt_at "$b1"
-    check "the other worktree is not checked out again" test "$(git -C "$tmp/other-wt" rev-parse HEAD)" = "$b1"
-    check "the other worktree's ignored file stays" test "$(cat "$tmp/other-wt/local.properties")" = sdk.dir=/x
-    git -C "$repo" worktree remove --force "$tmp/other-wt"
-
-    # 5. The branch without its worktree (the tree was removed): the branch alone is moved.
-    run
-    check "a branch without its tree is reported reset" contains "local-review-tree RESET ${b1:0:8} -> main $(git -C "$repo" rev-parse --short=8 main)"
-    check "a branch without its tree is moved to main" test "$(side_count)" = 0
-    check "no ref of the workspace is off main at the end" no_side_ref
 
     git -C "$repo" branch late-merged-b
     echo '[{"number":11,"state":"MERGED"}]' >"$tmp/prs/late-merged-b"
@@ -278,7 +178,6 @@ while IFS= read -r branch; do
     [ -n "$branch" ] || continue
     [ "$branch" = main ] && continue
     [ "$branch" = "$CURRENT" ] && continue
-    [ "$branch" = local-review-tree ] && continue
 
     prs="$(gh pr list --head "$branch" --state all --json number,state 2>&1)" \
         || fail "gh pr list failed for $branch: $prs"
@@ -305,43 +204,6 @@ while IFS= read -r branch; do
     fi
     echo "$branch $status"
 done <<<"$BRANCHES"
-
-# The review tree's branch: moved to `main` once nothing else holds its tip (header).
-if [ "$MODE" = prune ] && git show-ref --verify --quiet refs/heads/local-review-tree \
-    && git show-ref --verify --quiet refs/heads/main; then
-    rt_tip="$(git rev-parse refs/heads/local-review-tree)" || fail "could not read local-review-tree"
-    main_tip="$(git rev-parse refs/heads/main)" || fail "could not read main"
-    if git merge-base --is-ancestor "$rt_tip" "$main_tip"; then
-        echo "local-review-tree ON-main"
-    else
-        # Only <git common dir>/review-tree, the path scripts/local-review-prepare.sh uses, is ever checked out again
-        # and cleaned. The branch checked out anywhere else (the primary clone included) is left alone: `clean -ffdx`
-        # there would delete its untracked and ignored files (local.properties, signing properties).
-        rt_expected="$(git rev-parse --path-format=absolute --git-common-dir)" || fail "could not read the git common dir"
-        rt_expected="$(cd "$rt_expected" && pwd -P)/review-tree" || fail "could not resolve the git common dir"
-        rt_path="$(printf '%s\n' "$WORKTREES" | awk -F '\t' '$1 == "local-review-tree" { print $2; exit }')"
-        rt_real="$rt_path"
-        [ -z "$rt_path" ] || rt_real="$(cd "$rt_path" 2>/dev/null && pwd -P)" || rt_real="$rt_path"
-        holder="$(git for-each-ref --contains "$rt_tip" --format='%(refname)' refs/heads refs/remotes \
-            | grep -v -x -e refs/heads/local-review-tree -e 'refs/remotes/.*/HEAD' | head -n 1 || true)"
-        if [ -n "$rt_path" ] && [ "$rt_real" != "$rt_expected" ]; then
-            echo "local-review-tree KEPT checked out in $rt_real"
-        elif [ -n "$holder" ]; then
-            echo "local-review-tree KEPT held by ${holder#refs/}"
-        else
-            if [ -n "$rt_path" ] && [ -e "$rt_expected/.git" ]; then
-                moved="$(git -C "$rt_expected" checkout -q --force -B local-review-tree "$main_tip" 2>&1 \
-                    && git -C "$rt_expected" clean -q -f -f -d -x 2>&1)" \
-                    || fail "could not move the review tree $rt_expected to main: $moved"
-            else
-                [ -z "$rt_path" ] || git worktree prune || fail "could not prune the missing review tree $rt_path"
-                moved="$(git branch -f local-review-tree "$main_tip" 2>&1)" \
-                    || fail "could not move local-review-tree to main: $moved"
-            fi
-            echo "local-review-tree RESET ${rt_tip:0:8} -> main ${main_tip:0:8}"
-        fi
-    fi
-fi
 
 wt_note=""
 [ -z "$in_worktree" ] || wt_note="; merged but checked out in a worktree, kept: $in_worktree"

@@ -2,8 +2,8 @@
 # Change classification: does a diff need the full CI and gate run, or only the checks that
 # always run (board, protected paths, scripts index, script self-tests, Kover floors, Room schema)?
 # A diff is `light` when none of its files can affect the Android or iOS build or their tests: docs,
-# skills and agent files, CODEOWNERS and the reviewer's workflow, and the tooling scripts under
-# scripts/ that no app job runs. This script is the one place that decides it. CI's plan
+# the design files under design/, skills and agent files, CODEOWNERS and the reviewer's workflow, and the
+# tooling scripts under scripts/ that no app job runs. This script is the one place that decides it. CI's plan
 # job calls it with --github, scripts/pre-push-check.sh with --base.
 #
 #   scripts/classify-changes.sh --base <ref>       files of `git diff --no-renames <ref> HEAD`
@@ -62,7 +62,7 @@
 #
 # UI scope (`--ui-scope`, read by the gate). The first line is `ui-scope: <android|ios|both|none>`, then one line per
 # file as `<file>  (<scope>)`. The map, per file (a diff's scope is the union):
-#   a file that is light (on the allowlist, not a heavy script): none (docs, skills, tooling scripts), except
+#   a file that is light (on the allowlist, not a heavy script): none (docs, design/, skills, tooling scripts), except
 #     scripts/android-ui-tests.sh and scripts/ios-ui-tests.sh, the UI tests' runners: android and ios
 #   androidApp/**: android;   iosApp/** and shared-uitest/**: ios
 #   .github/workflows/*.yml and *.yaml: none. A workflow cannot change what the local UI tests do; the light or
@@ -155,6 +155,7 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 #   <path>     exactly that path
 ALLOWLIST=(
     'docs/**'
+    'design/**'
     '*.md'
     'BOARD.md'
     '.claude/**'

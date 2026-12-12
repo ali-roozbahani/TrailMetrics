@@ -21,18 +21,20 @@
 # review tree below, which the session enters with `cd` before the reviewer and leaves after it. A review started
 # anywhere else (the root, a subdirectory, or inside the git directory as .git/review-input was in the first epic run)
 # is not recorded by the SubagentStop hook (scripts/claude-hooks/require-local-review.sh).
-# It also checks out the review tree, `<git common dir>/review-tree` (a linked worktree on the local branch
-# `local-review-tree`, reset to HEAD on every run), and replaces
+# It also makes the review tree, `<git common dir>/review-tree` (a repository of its own on its branch
+# `local-review-tree`, at HEAD), and replaces
 # its instruction files with the base's copies: every .claude/ directory, CLAUDE.md, CLAUDE.local.md and .mcp.json and
 # .github/CODEOWNERS are removed and the base's are extracted, from the tip of the base branch (origin/main, or <ref>
 # with --base). The reviewer runs from that tree (owner decision of 2026-12-07: a PR is not judged by rules it changes
 # itself); the SubagentStop
-# hook records only a review run there, at HEAD. The tree is reused: each run checks it out again and removes what an
-# earlier run left (`git clean -fdx` inside it). A branch, not a detached HEAD: tm-pr-review's input check
+# hook records only a review run there, at HEAD. Each run makes the tree again. A branch, not a detached HEAD: tm-pr-review's input check
 # GIT_HEAD_MISMATCH wants the checkout's HEAD to name a branch whose SHA is the reviewed one, and a detached tree failed it
-# (NO_VERDICT on the first review of the fix PR of 2026-12-07). The branch is the tree's own, checked out nowhere else;
-# scripts/prune-merged-branches.sh never deletes it, and moves it to `main` once no other ref holds its tip (the
-# reviewed PR is merged and its branch gone), so it leaves no side line of merged commits in the git graph.
+# (NO_VERDICT on the first review of the fix PR of 2026-12-07).
+# The tree is not a linked worktree of the clone: in one, Claude Code tells the session to stay there and not to `cd` back to the
+# repository root, while the push hook needs the session back in the clone (#609, 2026-12-12; LEARNINGS.md). It borrows the
+# clone's objects (objects/info/alternates), so it copies no history; it has no remote, so nothing can be pushed from
+# it, and its branch is its own, so no ref of the clone holds a reviewed commit. What the linked worktree of an earlier
+# version left (its registration and the clone's branch `local-review-tree`) is removed.
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
@@ -119,23 +121,23 @@ $problems"
     [ -s "$in/rule-changes" ] || echo "WARNING: $in/rule-changes was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING rule-changes" >&2
 }
 
-# review_tree <sha> <rules sha>: the linked worktree <git common dir>/review-tree, on the branch local-review-tree reset
-# to <sha>, with the instruction
-# files of <rules sha> in place of its own. Sets `tree`.
+# review_tree <sha> <rules sha>: the repository <git common dir>/review-tree (header), on its branch local-review-tree at
+# <sha>, with the instruction files of <rules sha> in place of its own. Sets `tree`.
 review_tree() {
     local sha="$1" rules="$2" common p
     local -a trusted
     common="$(git rev-parse --path-format=absolute --git-common-dir)"
     common="$(cd "$common" && pwd -P)"
     tree="$common/review-tree"
-    if git worktree list --porcelain | grep -qxF "worktree $tree" && [ -e "$tree/.git" ]; then
-        git -C "$tree" checkout -q --force -B local-review-tree "$sha" || refuse "the review tree $tree cannot be checked out at $sha"
-        git -C "$tree" clean -q -f -f -d -x || refuse "the review tree $tree cannot be cleaned"
-    else
-        rm -rf -- "$tree"
+    rm -rf -- "$tree"
+    # The linked worktree of an earlier version: its registration and its branch in the clone.
+    if git show-ref --verify --quiet refs/heads/local-review-tree; then
         git worktree prune
-        git worktree add -q -B local-review-tree "$tree" "$sha" || refuse "the review tree $tree cannot be created"
+        git branch -q -D local-review-tree || refuse "the branch local-review-tree of the earlier review tree cannot be deleted"
     fi
+    { git init -q --template= "$tree" && mkdir -p "$tree/.git/objects/info" \
+        && printf '%s\n' "$common/objects" > "$tree/.git/objects/info/alternates" \
+        && git -C "$tree" checkout -q -B local-review-tree "$sha"; } || refuse "the review tree $tree cannot be created at $sha"
     find "$tree" -type l -delete
     find "$tree" -name .claude -type d -prune -exec rm -rf {} +
     find "$tree" \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name .mcp.json \) -type f -exec rm -f {} +
@@ -209,7 +211,11 @@ self_test() {
     check "the review tree is named" "review tree: $rt" 0 run "$tmp/body.md"
     check "the review tree is at HEAD" "$sha" 0 git -C "$rt" rev-parse HEAD
     check "the review tree's HEAD names its branch (GIT_HEAD_MISMATCH)" "ref: refs/heads/local-review-tree" 0 cat "$(git -C "$rt" rev-parse --absolute-git-dir)/HEAD"
-    check "the review tree's branch is at HEAD" "$sha" 0 git -C "$repo" rev-parse refs/heads/local-review-tree
+    check "the review tree's branch is at HEAD" "$sha" 0 git -C "$rt" rev-parse refs/heads/local-review-tree
+    check "the review tree is a repository of its own, not a linked worktree" "$rt/.git" 0 git -C "$rt" rev-parse --path-format=absolute --git-common-dir
+    check "the clone lists no linked worktree" "1" 0 bash -c "git -C '$repo' worktree list | grep -c ''"
+    check "the clone has no branch of the review tree" "absent" 0 bash -c "git -C '$repo' show-ref --verify --quiet refs/heads/local-review-tree && echo present || echo absent"
+    check "the review tree has no remote" "none" 0 bash -c "[ -z \"\$(git -C '$rt' remote)\" ] && echo none"
     check "the review tree has HEAD's files" "hello" 0 cat "$rt/a.txt"
     check "the review tree has the base's skill" "base rule" 0 cat "$rt/.claude/skills/s/SKILL.md"
     check "the review tree has the base's CLAUDE.md" "base claude" 0 cat "$rt/CLAUDE.md"
@@ -218,7 +224,14 @@ self_test() {
     check "a .claude file the PR adds is not in the review tree" "absent" 0 bash -c "[ -e '$rt/.claude/agents/x.md' ] && echo present || echo absent"
     check "the main clone's own files are untouched" "head rule" 0 cat "$repo/.claude/skills/s/SKILL.md"
     echo leftover > "$rt/left.txt"
-    check "a second run reuses and cleans the review tree" "absent" 0 bash -c "cd '$repo' && bash scripts/local-review-prepare.sh '$tmp/body.md' >/dev/null && { [ -e '$rt/left.txt' ] && echo present || echo absent; }"
+    check "a second run leaves nothing of the first in the review tree" "absent" 0 bash -c "cd '$repo' && bash scripts/local-review-prepare.sh '$tmp/body.md' >/dev/null && { [ -e '$rt/left.txt' ] && echo present || echo absent; }"
+    # A clone that still has the linked worktree of an earlier version.
+    rm -rf -- "$rt"
+    git -C "$repo" worktree add -q -B local-review-tree "$rt" HEAD
+    check "the linked worktree of an earlier version is replaced" "review tree: $rt" 0 run "$tmp/body.md"
+    check "the replaced tree is a repository of its own" "$rt/.git" 0 git -C "$rt" rev-parse --path-format=absolute --git-common-dir
+    check "the earlier registration is gone" "1" 0 bash -c "git -C '$repo' worktree list | grep -c ''"
+    check "the earlier branch is gone from the clone" "absent" 0 bash -c "git -C '$repo' show-ref --verify --quiet refs/heads/local-review-tree && echo present || echo absent"
     check "the prompt names the review tree to start from" "run 'cd $rt' as a tool call of its own" 0 run "$tmp/body.md"
     check "the prompt says the cd and the Agent call are separate turns" "in a later message and alone" 0 run "$tmp/body.md"
     printf 'What changed only\n\nBoard: no changes\n' > "$tmp/bad.md"

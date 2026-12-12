@@ -1144,6 +1144,18 @@ was recorded. The hook's reason went to its stderr on exit 0, which the session 
 reason. Since then the hook stores the reason and `scripts/local-review-gate.sh check <sha>` prints it; `tm-pr-review`,
 "Orchestrator's part", step 2 says the `cd` is a turn of its own.
 
+## A linked worktree keeps the session: the push after the local review stopped (2026-12-12)
+
+The review tree was a linked worktree of the clone. When a session changes its directory into one, Claude Code (2.1.346) adds a
+note to its context: "This is a git worktree ... Do NOT `cd` to the original repository root." The push hook needs the session in
+the clone, where the gate's record is, so on #609 the run stopped after the review and asked the owner for the `cd`. Measured in a
+scratch repository with one headless session each: after `cd .git/review-tree` (a linked worktree) the note came; after
+`cd .git/review-clone` (a repository of its own in the same place) only the new directory was named. So
+`scripts/local-review-prepare.sh` now makes the review tree as its own repository, with the clone's objects borrowed through
+`objects/info/alternates`. Ruled out: starting the reviewer elsewhere without moving the session (the Agent tool's
+parameters have no start directory) and starting it in the clone (it would load the PR's own rule files). Not tried: a hook that
+moves the session; no hook of this repository does that.
+
 ## packageDebug on CI: an OutOfMemoryError behind "IncrementalSplitterRunnable" (2026-12-07)
 
 The flake `android-package-debug-incremental-failure` (`CI_FLAKES.md`) failed `:androidApp:app:packageDebug` on `main`
