@@ -15,7 +15,7 @@ waits for nobody (`running-an-epic.md`, step 3). The next wave starts as soon as
 whole wave is.
 
 Before each wave, check disjointness mechanically, not by eye. For every pair in the
-wave, list which tracked files match both glob sets (the snippet of `running-an-epic.md`, step 1.4). If any file matches both, the
+wave, list which tracked files match the entries of both (the snippet of `running-an-epic.md`, step 1.4). If any file matches both, the
 subtasks can't run in parallel. Tracked files alone can't catch two *new* files at the
 same path, so also compare the new file paths the plan names.
 
