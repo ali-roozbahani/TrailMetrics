@@ -6,6 +6,7 @@ import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
@@ -60,17 +61,23 @@ class UiTestEntryTest {
             assertIs<UiTestDirectionsRepository>(koin.get<DirectionsRepository>(), "$scenario: directions binding")
             assertSessionStoreBinding(scenario, koin.get<TrackingSessionStore>())
             assertRouteDraftStoreBinding(scenario, koin.get<RouteDraftStore>())
+            assertThemeModeRepositoryBinding(scenario, helper.themeModeRepository())
             stopKoin()
         }
     }
 
     @OptIn(KoinInternalApi::class)
     @Test
-    fun `only a production-store scenario creates the database and none creates location or HTTP or defaults`() {
+    fun `only a production scenario creates the database or the defaults and none creates location or HTTP`() {
         UiTestScenario.entries.forEach { scenario ->
-            // A scenario on the production session store creates the database, and only that.
+            // A scenario on a production (Room) store creates the database and one on the production theme
+            // repository the user-defaults storage, and only that.
             val usesDatabase = scenario.productionSessionStore != null || scenario.productionRouteDraftStore != null
-            val neverCreated = if (usesDatabase) NEVER_CREATED_TYPES - DATABASE else NEVER_CREATED_TYPES
+            val created = setOfNotNull(
+                DATABASE.takeIf { usesDatabase },
+                KEY_VALUE_STORAGE.takeIf { scenario.productionThemeMode != null }
+            )
+            val neverCreated = NEVER_CREATED_TYPES - created
             doInitKoinIosForUiTest(scenario)
             resolveEverythingTheAppReaches()
 
@@ -141,6 +148,7 @@ class UiTestEntryTest {
             val expected = when (scenario) {
                 UiTestScenario.PausedSessionInRoomStore -> UiTestScenario.RoomStoredSession
                 UiTestScenario.PlannedRouteInRoomStore -> UiTestScenario.RoomStoredRoutePlan
+                UiTestScenario.ThemeInUserDefaults -> UiTestScenario.StoredTheme
                 else -> scenario
             }
             assertEquals(expected, scenario.scenarioForLaterLaunches, "$scenario")
@@ -166,6 +174,15 @@ class UiTestEntryTest {
                 assertEquals(PRODUCTION_ROUTE_DRAFT_STORE, store::class.qualifiedName, "$scenario: route draft store")
             UiTestProductionRouteDraftStore.Cleared ->
                 assertIs<UiTestPreparedRouteDraftStore>(store, "$scenario: route draft store")
+        }
+    }
+
+    /** The in-memory fake, or the production repository as it is (what is stored is cleared before it exists). */
+    private fun assertThemeModeRepositoryBinding(scenario: UiTestScenario, repository: ThemeModeRepository) {
+        when (scenario.productionThemeMode) {
+            null -> assertIs<UiTestThemeModeRepository>(repository, "$scenario: theme")
+            UiTestProductionThemeMode.AsStored, UiTestProductionThemeMode.Cleared ->
+                assertEquals(PRODUCTION_THEME_MODE_REPOSITORY, repository::class.qualifiedName, "$scenario: theme")
         }
     }
 
@@ -198,6 +215,7 @@ class UiTestEntryTest {
         helper.trackingMetricsUseCase()
         helper.clock()
         helper.routeDraftKeeper()
+        helper.themeModeRepository()
         val koin = KoinPlatform.getKoin()
         koin.get<LocationRepository>()
         koin.get<TrackingServiceLauncher>()
@@ -215,12 +233,15 @@ class UiTestEntryTest {
             "dev.roozbahani.trailmetrics.data.local.repository.TrackingSessionStoreImpl"
         const val PRODUCTION_ROUTE_DRAFT_STORE =
             "dev.roozbahani.trailmetrics.data.local.repository.RouteDraftStoreImpl"
+        const val PRODUCTION_THEME_MODE_REPOSITORY =
+            "dev.roozbahani.trailmetrics.data.settings.ThemeModeRepositoryImpl"
+        const val KEY_VALUE_STORAGE = "dev.roozbahani.trailmetrics.data.common.KeyValueStorage"
 
         val NEVER_CREATED_TYPES = listOf(
             DATABASE,
             "dev.roozbahani.trailmetrics.data.location.IosLocationRepositoryImpl",
             "io.ktor.client.HttpClient",
-            "dev.roozbahani.trailmetrics.data.common.KeyValueStorage"
+            KEY_VALUE_STORAGE
         )
     }
 }
