@@ -100,10 +100,10 @@ internal val SurfaceContainerHighDark = Color(0xFF282B27)
 internal val SurfaceContainerHighestLight = Color(0xFFE2E3DD)
 internal val SurfaceContainerHighestDark = Color(0xFF333531)
 
-internal val WarningLight = Color(0xFF775A00)
+internal val WarningLight = Color(0xFFF4BF2A)
 internal val WarningDark = Color(0xFFF4BF2A)
 
-internal val OnWarningLight = Color(0xFFFFFFFF)
+internal val OnWarningLight = Color(0xFF3F2E00)
 internal val OnWarningDark = Color(0xFF3F2E00)
 
 internal val WarningContainerLight = Color(0xFFFFDF99)

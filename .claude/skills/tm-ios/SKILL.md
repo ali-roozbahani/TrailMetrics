@@ -159,9 +159,10 @@ fails, so observe through a use case that turns the failure into a value on the 
 - A new dependency needed from Swift requires a new concrete getter on `KoinHelper`
   (`shared/src/iosMain/.../KoinHelper.kt`), because `get<T>()` is inline reified and doesn't
   export. That is a `shared` change, so follow `tm-kmp-shared` for it.
-- Getter naming on `KoinHelper` is inconsistent today (`getActivityHistoryRepository()` vs
-  `trackingSessionManager()`). Call whatever exists; don't rename existing getters as a side
-  effect.
+- The getters on `KoinHelper` have three forms today: `getActivityHistoryRepository()`,
+  `trackingSessionManager()` and the property `themeModeRepository`. Call whatever exists; don't
+  rename existing getters as a side effect. A new one is a property (`tm-kmp-shared`, "Adding a
+  dependency iOS needs").
 
 ## SKIE interop from Swift
 
