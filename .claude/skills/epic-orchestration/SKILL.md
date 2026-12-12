@@ -123,9 +123,11 @@ but never commits it unprompted.
 
 `allowed_paths` is the list of files a subtask may **write**. Agents may read anything.
 
-- Globs are relative to the repo root: `**` spans directories, `*` stays within one path
-  segment. Use the narrowest glob that still covers the work. Prefer a directory glob
-  when the subtask owns the whole directory, such as a feature module.
+- An entry is relative to the repo root and has one of two forms: a file path, or a directory
+  written `dir/**`. No other wildcard: the start check stops the run on one, because
+  `scripts/subagent/worktree.sh` takes a path or a directory and no glob (`running-an-epic.md`,
+  step 1.4). A new file is named by its full path. Use the narrowest entry that still covers the
+  work, and the directory form when the subtask owns the whole directory, such as a feature module.
 - A subtask's tests go in its own paths: `domain/src/commonTest/**` alongside the
   `domain/src/commonMain/**` files it changes, `androidApp/feature-x/src/test/**` alongside
   `feature-x`. Tests are never a separate parallel subtask (`tm-testing` owns how to write
@@ -135,13 +137,13 @@ but never commits it unprompted.
   Which paths are protected is decided by `.github/CODEOWNERS` alone (`tm-pr-workflow`,
   "Boundaries"); check a path with `scripts/check-protected-paths.sh --files <path>...`
   instead of relying on a list here.
-- **Disjoint means no file could match two concurrent subtasks' globs.** Check it on
-  globs, not only on the files you expect: `androidApp/**` and
+- **Disjoint means no file could match two concurrent subtasks' entries.** Check it on the
+  entries, not only on the files you expect: `androidApp/**` and
   `androidApp/feature-history/**` overlap.
 
 ### Natural seams (safe to split along)
 
-| Area | Typical glob | Notes |
+| Area | Typical entry | Notes |
 |---|---|---|
 | Android feature UI | `androidApp/feature-<name>/**` | One module per feature. Includes its Koin UI module (`di/<Name>UiModule.kt`) and tests. |
 | iOS feature UI | `iosApp/Packages/<Name>/**` | One SPM package per feature. Adding files to an existing package doesn't touch `project.pbxproj`. Exclude `.build/` (build output, not source). |
@@ -155,8 +157,8 @@ time**, usually the contract subtask or a final wiring subtask:
 
 - `domain/**`, `data/**`, `core/**`, `shared/**`. Keep shared-layer work in **one** contract
   subtask that runs first. Split it (domain first, then data/shared) only if it's large,
-  and then sequentially. Specific hot files: `data/src/commonMain/**/di/*.kt` (Koin
-  modules), `shared/src/iosMain/**/di/KoinHelper.kt`, `shared/src/commonMain/**/di/KoinInit.kt`,
+  and then sequentially. Specific hot files: the Koin modules in `data`'s `di`
+  package, `KoinHelper.kt` and `KoinInit.kt` in `shared`'s `di` package,
   `core/**` (`AppRoute`, `RouteUiError`).
 - `androidApp/app/**`: `TrailMetricsApplication.kt` (Koin start), `MainActivity.kt` and
   `navigation/` (routes, bottom bar).

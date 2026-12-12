@@ -117,7 +117,9 @@ section 8's reason rule) before the push. A new commit needs a new review. A blo
   PR**, separate from the gate's 2 counted fix attempts (`tm-pr-workflow`, "Retry budget", `retry-budget.md`). If the
   third review still has a blocking finding: stop, don't push, report the findings.
 - Notes and `[important]` findings never trigger another round; each `[important]` gets its
-  disposition in the PR description (`tm-pr-review`, "Orchestrator's part", step 5).
+  disposition in the PR description (`tm-pr-review`, "Orchestrator's part", step 5), and each note that
+  is not a plain fact gets its `note:` line there (step 6). A note the agent decides to fix is a new
+  commit, reviewed and gated like any other.
 - `ESCALATE_TO_HUMAN` with no blocking findings: continue; the human decides.
 - `NO_VERDICT` is never recorded: fix the cause and ask again. Environment problems are not
   attempts.
@@ -225,6 +227,11 @@ The final report to the human has three parts: Done, Not done, Not verified.
 - A check that did not run, or whose output was not read, is under Not verified, never
   shown as passed. A blocked or denied command is quoted (the message) and reported, not
   worked around.
+- **For every PR, the local review's account** (owner decision of 2026-12-12): the verdict, then each
+  `[important]` finding and each judged `[note]` with what was done (fixed in `<sha>`, queued `<slug>`,
+  board record `<slug>`, skipped or rejected) and the reason in a few words. It says plainly when there were none.
+- **The report stands alone**, because the owner often sends only the terminal report to the designer: no
+  "see the PR" in place of a result, a reason or a question.
 - The PR description keeps its own headings (`tm-pr-workflow`); this shape is for the chat report.
 - It says what each queue entry ended as, PRs waiting for the owner in queue order with their merge
   commands (`queue.md`, "The report").

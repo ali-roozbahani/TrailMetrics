@@ -82,7 +82,7 @@ added after the reviews. Use these headings, and keep all four even when one is
    explicit "nothing user-visible changes" and why. "Nothing to check on a device" without
    test names is not enough for a change that alters user-visible behavior.
 
-Add these when they apply (the full text of each, with the rule that each Follow-ups or Drift bullet ends with where the item went, is in `pr-description-extras.md`): **Reviewer findings** (one line per `[important]` finding with its disposition), **Assumptions**, **Follow-ups (out of scope, not changed)**, **Drift found (not fixed)**, **Board** (always, one line: `Board: +slug-a, -slug-c` or `Board: no changes`) and **Corrections**.
+Add these when they apply (the full text of each, with the rule that each Follow-ups or Drift bullet ends with where the item went, is in `pr-description-extras.md`): **Reviewer findings** (one line per `[important]` finding with its disposition, and one per judged `[note]`), **Assumptions**, **Follow-ups (out of scope, not changed)**, **Drift found (not fixed)**, **Board** (always, one line: `Board: +slug-a, -slug-c` or `Board: no changes`) and **Corrections**.
 
 End the description with the attribution line the session specifies.
 
