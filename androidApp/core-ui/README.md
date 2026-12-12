@@ -11,8 +11,11 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
 
 ## What lives here
 
-- **`designsystem/theme/`**: `Color.kt`, `Theme.kt` (`TrailMetricsTheme`),
-  `Type.kt` — the Material3 color scheme and typography.
+- **`designsystem/theme/`**: the values of `design/tokens.json`. `Color.kt` has one color per token and theme,
+  `Theme.kt` (`TrailMetricsTheme`) the light and dark Material3 color schemes, `TrailColors.kt` the five roles that
+  Material does not have (`MaterialTheme.trailColors`: the warning colors and the waypoint pin), `Type.kt` the type
+  scale, `TrailSpacing.kt` and `TrailRadius.kt` the spacing and corner radii. Screens read the roles; the colors
+  themselves are `internal`, except `MapOutlineWhite`, which has no token.
 - **`designsystem/component/`**: `MetricCell.kt` and other small, reusable
   Composables shared across two or more feature modules. A Composable used
   by only one feature stays in that feature module — it only moves here
