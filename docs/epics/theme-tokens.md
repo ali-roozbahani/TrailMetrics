@@ -8,9 +8,9 @@
 - **Out of scope:** any layout change; the new Route layout (a separate later epic that depends on this one); the rest of the profile
   sheet's redesign (title, field, button places); the streak; new icons and pins; any file under `design/` (an agent never edits one);
   Material You dynamic color.
-- **Approved by:** pending. The owner approves this plan by merging the PR that adds it, with the questions Q1 to Q9 answered
-  (a question left without an answer takes its recommendation).
-- **Status:** draft.
+- **Approved by:** the owner, 2026-12-12, by merging the PR that adds this plan (`/docs/epics/` is a protected path). O1 to O15 are the owner's
+  decisions of that day; D1 to D7 are approved with the plan.
+- **Status:** the owner approves this plan by merging the PR that adds it (#614). No question is open.
 - **Source:** the owner's task of 2026-12-12.
 
 ## Why an epic
@@ -65,12 +65,45 @@ The owner's, of 2026-12-12, not open:
 - **O1.** Android gets the full Material 3 light and dark `ColorScheme` from `tokens.json`, the five custom roles, the type scale (Roboto) and the spacing
   and radius constants. `TrailGreen`, `TrailBlue`, `TrailRed` and `TrailAmber` are replaced by token roles.
 - **O2.** iOS gets one color asset per role with a light and a dark variant, the spacing and radius constants, and a mapping of the type scale to system
-  text styles (Q1).
+  text styles (O7).
 - **O3.** A drift check compares the code's color values with `tokens.json` in the tooling checks. The same change makes `design/tokens.json` a heavy path
   in `scripts/classify-changes.sh`.
 - **O4.** System, Light or Dark, saved on the device, default System, applied across the app, chosen in the existing profile sheet.
 - **O5.** The maps use Google's dark style in the dark theme.
 - **O6.** Every screen gets the new colors through the tokens. No layout changes.
+
+The owner's answers of 2026-12-12 to the nine questions this plan asked (Q1 to Q9 in its first version, in this order), each as the plan
+recommended, not open:
+
+- **O7. The type scale on iOS.** `spec.md` has no mapping to system text styles (it says "SF Pro with Dynamic Type" and that sizes are pt on iOS), so this table is the mapping
+  (nearest system style at the default text size; weight as in the tokens).
+
+  | Token | System style | Token | System style |
+  |---|---|---|---|
+  | `display-large`, `-medium`, `-small` | `largeTitle` | `body-large` | `body` |
+  | `headline-large` | `largeTitle` | `body-medium` | `subheadline` |
+  | `headline-medium` | `title` | `body-small` | `caption` |
+  | `headline-small`, `title-large` | `title2` | `label-large` | `subheadline`, medium |
+  | `title-medium` | `headline` | `label-medium` | `caption`, medium |
+  | `title-small` | `subheadline`, medium | `label-small` | `caption2`, medium |
+
+  The sizes are then Apple's, not the token's (17 pt for the 16 of `body-large`), and the three display styles share one.
+- **O8. Fifteen Material roles have no token and stay unset:** `surfaceTint`, `surfaceBright`, `surfaceDim` and the twelve "fixed" roles. `surfaceTint` then becomes `primary` and the
+  others keep Material's baseline colors, which are not this palette. No screen uses them today. A comment in `Theme.kt` names them, and the drift check fails when app code
+  reads one.
+- **O9. Roboto on Android** is `FontFamily.Default`, with no font file in the app. It is Roboto on most devices; some makers replace it.
+- **O10. The Pause button** uses `warning` and `on-warning`, which the tokens derive from the old amber. It is amber today through `tertiary`, which the tokens make teal and reserve for
+  charts.
+- **O11. When Save is enabled in the sheet.** The spec applies the theme on Save, and Save needs a valid weight today, so a user without a saved weight could not change the theme. Save is
+  therefore also enabled when the weight field is empty and the theme was changed; it then saves the theme alone. An invalid weight still disables Save.
+- **O12. The height of the Appearance selector.** It is drawn as designed (`index.html`: 40 dp tall on Android, 44 pt in all on iOS with 36 pt segments), and each segment gets a touch area of 48 dp and
+  44 pt, as `tokens.json` and the `tm-design` skill ask.
+- **O13. iOS materials and system colors** are replaced by the tokens too, the translucent `.thinMaterial` panels included: panels `surface-container`, cards and placeholders the
+  `surface-container` family, round buttons `surface`, secondary text `on-surface-variant`. The panels are then opaque, as `spec.md` draws the Route panel.
+- **O14. White on the map.** The white outline of the pins (spec) and of the location dot has no token, and `on-primary` is dark green in the dark theme. It is one named constant per
+  platform in the design system, listed in the drift check as the only allowed literal.
+- **O15. Places the app's choice does not reach.** The Live Activity runs in a system process, and saved map images are pictures. The Live Activity uses the token colors and follows the
+  system theme; a saved map image keeps the theme it was taken in, also in the History list.
 
 The agent's, which follow from them. The owner approves them with the plan or writes the change next to the number:
 
@@ -90,43 +123,6 @@ The agent's, which follow from them. The owner approves them with the plan or wr
 - **D6. The drift check reads text, builds nothing.** `scripts/check-design-tokens.sh` compares `Color.kt`, `Theme.kt` and the iOS asset catalog with `tokens.json`: a missing role, an
   extra role and a different value fail, in either theme. Its self-test is in the tooling list.
 - **D7. `dynamicColor` is removed.** Nobody sets it, and it would bypass the tokens.
-
-## Questions for the owner
-
-What the tokens, the spec or a library leave open. The task says to report these instead of choosing silently. Each has a recommendation.
-
-- **Q1. The type scale on iOS.** The task says `spec.md` describes the mapping to system text styles. It does not: it says "SF Pro with Dynamic Type" and that sizes are pt on
-  iOS. *Recommended:* this table (nearest system style at the default text size; weight as in the tokens).
-
-  | Token | System style | Token | System style |
-  |---|---|---|---|
-  | `display-large`, `-medium`, `-small` | `largeTitle` | `body-large` | `body` |
-  | `headline-large` | `largeTitle` | `body-medium` | `subheadline` |
-  | `headline-medium` | `title` | `body-small` | `caption` |
-  | `headline-small`, `title-large` | `title2` | `label-large` | `subheadline`, medium |
-  | `title-medium` | `headline` | `label-medium` | `caption`, medium |
-  | `title-small` | `subheadline`, medium | `label-small` | `caption2`, medium |
-
-  The sizes are then Apple's, not the token's (17 pt for the 16 of `body-large`), and the three display styles share one.
-- **Q2. Fifteen Material roles have no token:** `surfaceTint`, `surfaceBright`, `surfaceDim` and the twelve "fixed" roles. Left unset, `surfaceTint` becomes `primary` and the
-  others keep Material's baseline colors, which are not this palette. No screen uses them today. *Recommended:* leave them unset, name them in a comment in `Theme.kt`,
-  and let the drift check fail when app code reads one. Alternative: a new delivery of `tokens.json` with them.
-- **Q3. Roboto on Android.** `FontFamily.Default` is Roboto on most devices, but some makers replace it. *Recommended:* `FontFamily.Default`, no font file in the
-  app. Alternative: bundle Roboto (a new asset).
-- **Q4. The Pause button.** It is amber today through `tertiary`, which the tokens make teal and reserve for charts. *Recommended:* `warning` and `on-warning`, which the tokens derive from the
-  old amber.
-- **Q5. When Save is enabled in the sheet.** The spec applies the theme on Save, and Save needs a valid weight today, so a user without a saved weight could
-  not change the theme. *Recommended:* Save is also enabled when the weight field is empty and the theme was changed; it then saves the theme alone. An
-  invalid weight still disables Save.
-- **Q6. The height of the Appearance selector.** `index.html` draws it 40 dp tall on Android and 44 pt in all on iOS, with 36 pt segments. `tokens.json` and the `tm-design` skill ask for touch targets of 48 dp
-  and 44 pt. *Recommended:* draw it as designed and give each segment a touch area of 48 dp and 44 pt.
-- **Q7. iOS materials and system colors.** "Through the tokens" read strictly replaces the translucent `.thinMaterial` panels too. *Recommended:* yes: panels
-  `surface-container`, cards and placeholders the `surface-container` family, round buttons `surface`, secondary text `on-surface-variant`. The panels are then opaque, as `spec.md` draws the
-  Route panel.
-- **Q8. White on the map.** The white outline of the pins (spec) and of the location dot has no token, and `on-primary` is dark green in the dark theme.
-  *Recommended:* one named constant per platform in the design system, listed in the drift check as the only allowed literal. Alternative: a token in the next delivery.
-- **Q9. Places the app's choice does not reach.** The Live Activity runs in a system process, and saved map images are pictures. *Recommended:* the Live Activity
-  uses the token colors and follows the system theme; a saved map image keeps the theme it was taken in, also in the History list.
 
 ## Subtasks
 
@@ -196,7 +192,7 @@ What the tokens, the spec or a library leave open. The task says to report these
   design: "design/tokens.json; no state"
   acceptance:
     - One color asset per color token with a light and a dark variant, reached as TrailColor.<role> (D2).
-    - The spacing and radius constants, and the text styles of Q1.
+    - The spacing and radius constants, and the text styles of O7.
     - A package test resolves every role in light and in dark and finds an asset for each.
     - trailGreen, trailRed and trailAmber stay until S5 has moved their callers; the package still depends on nothing.
   tier2: the package tests (provisional name TrailColorTests)
@@ -220,11 +216,11 @@ What the tokens, the spec or a library leave open. The task says to report these
     - androidApp/feature-history/src/**
   design: "design/route/spec.md#route.profile-settings (the selector), #route.placing and #route.routed (map colors); Tracking, History, Details: no design"
   acceptance:
-    - The profile sheet has the Appearance selector (System, Light, Dark) with the saved choice selected; the choice applies on Save and not before (Q5, Q6).
+    - The profile sheet has the Appearance selector (System, Light, Dark) with the saved choice selected; the choice applies on Save and not before (O11, O12).
     - The choice applies to every screen at once, survives a restart, and System follows a change of the system theme.
     - The map uses the dark style in the dark theme, and lines, pins and the location dot change with the theme while the map is shown (D5).
     - The launch follows D3, and the system bars follow D4.
-    - No color literal outside core-ui; the Pause button uses the roles of Q4.
+    - No color literal outside core-ui; the Pause button uses the roles of O10.
     - No layout change apart from the selector.
   tier2: Robolectric tests of the sheet, the theme at the root and the map's color scheme; human check, the launch and the dark map on a device (no test observes the window before the first frame or Google's map tiles)
 
@@ -250,10 +246,10 @@ What the tokens, the spec or a library leave open. The task says to report these
     - iosApp/TrailMetricsUITests/**
   design: "design/route/spec.md#route.profile-settings (the selector), #route.placing and #route.routed (map colors); Tracking, History, Details, Live Activity: no design"
   acceptance:
-    - The profile sheet has the Appearance selector with the saved choice selected; the choice applies on Save and not before (Q5, Q6).
+    - The profile sheet has the Appearance selector with the saved choice selected; the choice applies on Save and not before (O11, O12).
     - The choice applies to every tab, sheet and alert at once, also back to System from Light or Dark, and survives a restart.
     - The map uses the dark style in the dark theme, and lines, pins and the location dot change with the theme while the map is shown (D5).
-    - trailGreen, trailRed and trailAmber are deleted; no color literal, system color or material is left outside DesignSystem (Q7, Q8); the app's AccentColor is primary.
+    - trailGreen, trailRed and trailAmber are deleted; no color literal, system color or material is left outside DesignSystem (O13, O14); the app's AccentColor is primary.
     - No layout change apart from the selector.
   tier2: a UI test that chooses Dark in the sheet, relaunches and finds it selected, the accessibility audit of the sheet, and the package tests; human check, the dark map and the Live Activity on a device (no test observes Google's map tiles or the system's drawing of the Live Activity)
 
@@ -278,7 +274,7 @@ What the tokens, the spec or a library leave open. The task says to report these
   design: "no design"
   acceptance:
     - The check passes on S2's and S3's colors and fails on a changed value, a missing role and an extra role, on each platform and in each theme (fixtures).
-    - It also fails when app code reads a role of Q2.
+    - It also fails when app code reads a role of O8.
     - It runs in the gate and in CI's tooling job, also for a light diff, and its self-test is in the tooling list.
     - design/tokens.json is a heavy path; design/route/** stays light; the classifier's design fixtures say so.
   tier2: none, tooling only
@@ -312,7 +308,7 @@ profile sheet.
   (`TrackingScreenSnapshotTest`, `MapSnapshotSaverTest`, `MapSnapshotWriterTests`, `HistoryRowSnapshotUITests`), and those tests check that a file is written, its size
   and that a row shows it: kept.
 - **The profile sheet, Android** (`RouteScreenTest`): `the profile sheet's Save is disabled for an empty, non-numeric, zero or negative weight` and
-  `the profile sheet saves a valid weight once and closes`: kept, because the theme is not changed in them (Q5).
+  `the profile sheet saves a valid weight once and closes`: kept, because the theme is not changed in them (O11).
 - **The profile sheet, iOS** (`PrivacyPolicyLinkUITests`): finds the sheet by its title "User Profile" and taps "Privacy Policy": kept. The selector makes the sheet longer, so the link must
   stay reachable without scrolling or the test scrolls to it.
 - **`AccessibilityAuditUITests`** checks touch areas and descriptions on the main screens: kept. S5 adds the open profile sheet to it. It does not check contrast.

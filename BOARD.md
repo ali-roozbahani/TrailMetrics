@@ -42,7 +42,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Area: domain, data, shared, androidApp, iosApp, scripts
 - Order: 685
 - Source: owner request 2026-12-12
-- Problem: Neither app takes its colors, type, spacing and radii from the owner-approved `design/tokens.json`, and the user cannot choose a light or a dark theme. The plan is `docs/epics/theme-tokens.md`: six subtasks in two waves, the owner's decisions O1 to O6 and the questions Q1 to Q9, which the owner decides. Reason for a record: an epic, run only on the owner's command "run the epic `theme-tokens`".
+- Problem: Neither app takes its colors, type, spacing and radii from the owner-approved `design/tokens.json`, and the user cannot choose a light or a dark theme. The plan is `docs/epics/theme-tokens.md`: six subtasks in two waves, the owner's decisions O1 to O15, no open question. Reason for a record: an epic, run only on the owner's command "run the epic `theme-tokens`".
 - Done when: the epic PR of `docs/epics/theme-tokens.md` is merged, or the owner declines the epic.
 - Refs: `docs/epics/theme-tokens.md`; `design/tokens.json`; `design/route/spec.md`; `epic-orchestration` and `tm-design` skills.
 
