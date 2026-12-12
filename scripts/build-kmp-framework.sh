@@ -199,6 +199,11 @@ self_test() {
     ST_CONFIGURATION=""
     st_run "$sh_path" "$tree" --variant bogus
     st_case "an unknown variant exits 2" 2 none "unknown variant 'bogus'"
+    st_tree "$tree-fresh"
+    st_run "$sh_path" "$tree" --variant release
+    st_case "a first build that is a release one succeeds" 0 release "rebuilding shared framework (release)"
+    st_framework_is "$tree" shared release && st_exit=0 || st_exit=1
+    st_case "its framework is at the debug path" 0 release ""
   done
   echo "build-kmp-framework self-test: $((st_total - st_failed))/$st_total cases passed"
   [ "$st_total" -gt 0 ] && [ "$st_failed" -eq 0 ]
@@ -299,6 +304,8 @@ if [ "$VARIANT" = uitest ]; then
   cp -R "$VARIANT_XCFRAMEWORK" "$XCFRAMEWORK"
 elif [ "$VARIANT" = release ]; then
   ./gradlew :shared:assembleTrailMetricsSharedReleaseXCFramework
+  # Gradle makes the debug folder only for a debug build, which a fresh checkout has not had.
+  mkdir -p "$(dirname "$XCFRAMEWORK")"
   cp -R "$RELEASE_XCFRAMEWORK" "$XCFRAMEWORK"
 else
   ./gradlew :shared:assembleTrailMetricsSharedDebugXCFramework
