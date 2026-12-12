@@ -33,7 +33,7 @@ struct ContentView: View {
         // The modifiers below are on the container, so a URL or a notification tap that arrives before the stored
         // theme is known is not lost.
         ZStack {
-            if theme.mode == nil {
+            if theme.shownMode == nil {
                 // The window's own background, as the launch screen: it has the system's theme, the only one known yet.
                 Color.clear
             } else {

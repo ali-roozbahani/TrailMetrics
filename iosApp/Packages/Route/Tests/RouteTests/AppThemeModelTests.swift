@@ -43,6 +43,18 @@ final class AppThemeModelTests: XCTestCase {
         XCTAssertEqual(model.interfaceStyle, .light)
     }
 
+    // The first draw comes before the observation starts. Waiting for the observation would draw an empty frame first.
+    func test_aModeReadBeforeTheFirstDraw_isShownWithoutTheObservation() async throws {
+        let repository = FakeThemeModeRepository(mode: nil)
+        let model = AppThemeModel(repository: repository)
+        XCTAssertNil(model.shownMode, "The root must wait: the stored theme is not read yet")
+
+        try await repository.setThemeMode(mode: .dark)
+
+        XCTAssertEqual(model.shownMode, .dark)
+        XCTAssertEqual(model.interfaceStyle, .dark)
+    }
+
     func test_aChosenMode_isFollowed_alsoBackToSystem() async {
         let model = AppThemeModel(mode: .system, modes: modes)
         let observation = Task { await model.observe() }
