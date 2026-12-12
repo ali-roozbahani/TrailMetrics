@@ -25,7 +25,8 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   `NoConnectionThenRoute`, `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
   session store `PausedSessionInRoomStore`, `RoomStoredSession`, `ClearedRoomSessionStore` (which clears the
   route-draft table too), and on the production (Room) route-draft store `PlannedRouteInRoomStore` and
-  `RoomStoredRoutePlan`, and `NoProfile`, the one with no saved user profile), and each
+  `RoomStoredRoutePlan`, on the production theme repository (user defaults) `ThemeInUserDefaults` and `StoredTheme`,
+  and `NoProfile`, the one with no saved user profile), and each
   one's `scenarioForLaterLaunches`, which a later launch without arguments runs.
 - **`UiTestControls.kt`**: the counters a UI test reads (directions
   requests and completions, saves, deletes), whether the unsaved-session
@@ -41,7 +42,7 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
 - **`UiTestFakes.kt`**, **`UiTestFixtures.kt`**, **`UiTestModule.kt`**
   (`internal`): in-memory fakes of `LocationRepository`,
   `TrackingServiceLauncher`, `DirectionsRepository`,
-  `ActivityHistoryRepository` and `UserProfileRepository`, their fixed data,
+  `ActivityHistoryRepository`, `UserProfileRepository` and `ThemeModeRepository`, their fixed data,
   and the Koin module that binds them.
 
 Swift sees exactly `doInitKoinIosForUiTest(scenario:)`, `UiTestScenario` and

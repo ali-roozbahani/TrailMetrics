@@ -12,7 +12,7 @@ Compose, or any platform framework.
   cross a navigation or persistence boundary.
 - **Repository interfaces** (`repository/`): contracts implemented by `data`
   (`ActivityHistoryRepository`, `UserProfileRepository`, `LocationRepository`,
-  `DirectionsRepository`). `domain` never implements these — only declares
+  `DirectionsRepository`, `ThemeModeRepository`). `domain` never implements these — only declares
   the contract.
 - **Use cases** (`usecase/`): single-purpose orchestration classes
   (`GetCurrentLocationUseCase`, `GenerateClosedRouteUseCase`,
