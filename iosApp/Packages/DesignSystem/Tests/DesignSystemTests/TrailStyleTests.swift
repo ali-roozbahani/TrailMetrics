@@ -1,0 +1,54 @@
+//
+//  TrailStyleTests.swift
+//  DesignSystemTests
+//
+//  The text styles of the epic theme-tokens' table O7, and the spacing and radius values of design/tokens.json.
+//
+
+import DesignSystem
+import SwiftUI
+import XCTest
+
+final class TrailStyleTests: XCTestCase {
+
+    func test_textStyles_areTheSystemStylesOfO7() {
+        XCTAssertEqual(TrailFont.displayLarge, .largeTitle)
+        XCTAssertEqual(TrailFont.displayMedium, .largeTitle)
+        XCTAssertEqual(TrailFont.displaySmall, .largeTitle)
+        XCTAssertEqual(TrailFont.headlineLarge, .largeTitle)
+        XCTAssertEqual(TrailFont.headlineMedium, .title)
+        XCTAssertEqual(TrailFont.headlineSmall, .title2)
+        XCTAssertEqual(TrailFont.titleLarge, .title2)
+        XCTAssertEqual(TrailFont.titleMedium, .headline)
+        XCTAssertEqual(TrailFont.titleSmall, .subheadline.weight(.medium))
+        XCTAssertEqual(TrailFont.bodyLarge, .body)
+        XCTAssertEqual(TrailFont.bodyMedium, .subheadline)
+        XCTAssertEqual(TrailFont.bodySmall, .caption)
+        XCTAssertEqual(TrailFont.labelLarge, .subheadline.weight(.medium))
+        XCTAssertEqual(TrailFont.labelMedium, .caption.weight(.medium))
+        XCTAssertEqual(TrailFont.labelSmall, .caption2.weight(.medium))
+        // The weighted lines prove something only if a weight makes a font unequal.
+        XCTAssertNotEqual(Font.subheadline, Font.subheadline.weight(.medium))
+    }
+
+    func test_spacing_hasTheTokensValues() {
+        XCTAssertEqual(
+            [
+                TrailSpacing.space1, TrailSpacing.space2, TrailSpacing.space3, TrailSpacing.space4,
+                TrailSpacing.space5, TrailSpacing.space6, TrailSpacing.space7
+            ],
+            [4, 8, 12, 16, 24, 32, 48]
+        )
+        XCTAssertEqual(TrailSpacing.touchIOS, 44)
+    }
+
+    func test_radius_hasTheTokensValues() {
+        XCTAssertEqual(
+            [
+                TrailRadius.radiusXs, TrailRadius.radiusSm, TrailRadius.radiusMd, TrailRadius.radiusLg,
+                TrailRadius.radiusXl, TrailRadius.radiusFull
+            ],
+            [4, 8, 12, 16, 28, 9_999]
+        )
+    }
+}
