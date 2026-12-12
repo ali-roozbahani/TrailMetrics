@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.di
 
+import dev.roozbahani.trailmetrics.AppThemeViewModel
 import dev.roozbahani.trailmetrics.BuildConfig
 import dev.roozbahani.trailmetrics.SavedSessionOfferViewModel
 import dev.roozbahani.trailmetrics.data.common.AndroidSigningCertSha1
@@ -9,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -22,6 +24,7 @@ val appModule = module {
     single<NotificationMetricTexts> { MetricTextsNotificationAdapter(androidContext()) }
     // Per build type (build.gradle.kts): data has no build types of its own.
     single { AndroidSigningCertSha1(BuildConfig.ANDROID_CERT_SHA1) }
+    viewModelOf(::AppThemeViewModel)
     // The lambda form for the qualifier of the application scope.
     viewModel {
         SavedSessionOfferViewModel(

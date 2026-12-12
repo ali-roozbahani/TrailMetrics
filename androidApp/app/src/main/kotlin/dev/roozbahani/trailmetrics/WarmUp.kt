@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics
 import dev.roozbahani.trailmetrics.data.di.ioDispatcherQualifier
 import dev.roozbahani.trailmetrics.di.APPLICATION_SCOPE
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
@@ -43,8 +44,9 @@ internal fun warmUp(
 
 /**
  * The singletons the first screens ask for on the main thread, built on the I/O dispatcher right after Koin starts: the
- * manager builds the database, the directions repository the HTTP client (its engine and plugins are found in the jar),
- * the profile repository the preferences file (D9).
+ * theme repository opens the preferences file and comes first, because the first frame waits for the theme it reads;
+ * the manager builds the database, the directions repository the HTTP client (its engine and plugins are found in the
+ * jar), the profile repository shares the preferences file (D9).
  */
 internal fun warmUpFirstScreens(koin: Koin): Deferred<Throwable?> =
     warmUp(
@@ -52,6 +54,7 @@ internal fun warmUpFirstScreens(koin: Koin): Deferred<Throwable?> =
         ioDispatcher = koin.get<CoroutineDispatcher>(ioDispatcherQualifier),
         logger = koin.get<Logger>()
     ) {
+        koin.get<ThemeModeRepository>()
         koin.get<TrackingSessionManager>()
         koin.get<DirectionsRepository>()
         koin.get<UserProfileRepository>()

@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.error.toUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -15,6 +16,7 @@ import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
@@ -62,6 +64,7 @@ class RouteScreenTest {
     private val locationRepository = FakeLocationRepository(Result.success(START))
     private val directionsRepository = FakeDirectionsRepository(Result.success(GENERATED_ROUTE))
     private val userProfileRepository = FakeUserProfileRepository()
+    private val themeModeRepository = FakeThemeModeRepository()
     private val robot = RouteScreenRobot(composeRule)
     private val startTrackingCalls = mutableListOf<StartTrackingCall>()
 
@@ -74,6 +77,7 @@ class RouteScreenTest {
                 routeModule,
                 module {
                     single<UserProfileRepository> { userProfileRepository }
+                    single<ThemeModeRepository> { themeModeRepository }
                     factory { GetCurrentLocationUseCase(locationRepository) }
                     factory { GenerateClosedRouteUseCase(directionsRepository) }
                     single { inMemoryRouteDraftKeeper(testScheduler) }
