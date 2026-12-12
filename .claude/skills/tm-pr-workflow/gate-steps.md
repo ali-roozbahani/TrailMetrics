@@ -20,7 +20,7 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   skips the production framework, the iOS build, `assembleDebug` and the UI suites. Its exceptions
   (`iosApp/Packages/TestSupport/**`, `shared-uitest/**`, `androidTest/**`, `androidApp/core-testing`) and the
   full gate for any other path or a mixed diff are in the classifier's header. An epic subtask is classified
-  for `test-only` from the integration tip it was brought up to (`subtask-merge.md`, step 6), and its narrowed
+  for `test-only`, for the UI scope and for the iOS steps from the integration tip it was brought up to (`subtask-merge.md`, step 6), and its narrowed
   pass writes no push marker.
 - **Self-test of a new script.** Its `--self-test` goes on one of the two lists the gate and CI read
   (`scripts/checks/self-tests.sh` reads both): group `tooling` (CI's `tooling` job) on
