@@ -428,11 +428,14 @@ UI_SELECT_ALWAYS=(
     'LaunchUITests'
 )
 UI_SELECT_ROUTE=(
+    'Route/LocationDisclosureUITests'
+    'Route/PrivacyPolicyLinkUITests'
     'Route/RouteGenerateThenResetUITests'
     'Route/RouteGenerateTwiceUITests'
     'Route/RouteMapLongPressUITests'
     'Route/RouteNoConnectionRetryUITests'
     'Route/RoutePlanRelaunchUITests'
+    'Route/ThemeChoiceUITests'
 )
 UI_SELECT_TRACKING=(
     'Tracking/AverageSpeedUITests'
