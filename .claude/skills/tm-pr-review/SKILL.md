@@ -42,7 +42,7 @@ Before reviewing, check all of these. If one fails, the whole report is the sing
 - `TREE_NOT_CLEAN`: `status` is not empty (the working tree is not clean).
 - `GIT_HEAD_MISMATCH`: the checkout's own `HEAD`, read from its git directory, does not name a
   branch whose SHA equals `SHA`. Where the git directory is depends on `<repo>/.git`:
-  - A directory (the main clone): `.git/HEAD` names the branch, and its SHA is in
+  - A directory (the main clone, the review tree): `.git/HEAD` names the branch, and its SHA is in
     `.git/refs/heads/<branch>`, or in `.git/packed-refs` if that file is missing.
   - A file (a linked worktree): its first line is `gitdir: <path>`, the worktree's git directory.
     `<path>/HEAD` names the branch. The branches live in the common git directory, which is the path
@@ -50,8 +50,8 @@ Before reviewing, check all of these. If one fails, the whole report is the sing
     `.git`): its SHA is in `<common>/refs/heads/<branch>`, or in `<common>/packed-refs` if that file
     is missing.
   - Nothing (no `.git` at all): the check does not apply; the other input checks still apply. No review
-    runs in such a checkout today: the reviewer always runs in the review tree (`.git/review-tree`, a linked
-    worktree, whose `.git` is a file).
+    runs in such a checkout today: the reviewer always runs in the review tree (`.git/review-tree`, a repository
+    of its own, whose `.git` is a directory).
   Where a `.git` exists, a `.git` file without a `gitdir:` first line, an unreadable `HEAD` or
   `commondir`, a `HEAD` that names no branch (a detached HEAD included) or a branch with no SHA in
   either place is a mismatch too: the check is not skipped because `.git` is a file.
@@ -387,10 +387,9 @@ as part of that HEAD, not one by one.
    `scripts/check-skill-rule-changes.sh`, never the working tree's), writes the reviewer's whole
    message to `message` in that directory (the output of `scripts/review-task.sh --base <its base> <draft>`) and
    prints the prompt of step 2. It refuses on a dirty tree. It runs only from the repository root
-   (`git rev-parse --show-toplevel`) and refuses anywhere else with the root's path. It also checks out
-   the **review tree**, `.git/review-tree` (a linked worktree on its own local branch `local-review-tree`, reset
-   to HEAD on every run, so `GIT_HEAD_MISMATCH` finds a branch at `SHA`; `scripts/prune-merged-branches.sh` moves
-   it to `main` once the reviewed branch is merged and gone), with the base's
+   (`git rev-parse --show-toplevel`) and refuses anywhere else with the root's path. It also makes
+   the **review tree**, `.git/review-tree` (a repository of its own that borrows the clone's objects, made again on
+   every run, on its branch `local-review-tree` at HEAD, so `GIT_HEAD_MISMATCH` finds a branch at `SHA`), with the base's
    instruction files in place of the PR's: every `.claude/` directory, `CLAUDE.md`, `CLAUDE.local.md`,
    `.mcp.json` and `.github/CODEOWNERS` come from the tip of the base branch. The reviewer runs from that tree,
    so it judges a PR by the base branch's instruction files (owner decision of 2026-12-07: a PR is not judged by
@@ -404,7 +403,8 @@ as part of that HEAD, not one by one.
    (SHA, BASE, INPUT_DIR and TASK) exactly as `scripts/review-task.sh --base <base> <draft>` prints them. Start it
    right after step 1 from the review tree, in three turns: `cd <review tree>` as a tool call of its own (the
    script prints it) and `pwd` showing the tree; then the Agent tool call alone, in a later message; then
-   `cd <repository root>` as a tool call of its own. Never send the `cd` and the Agent call in the same message:
+   `cd <repository root>` as a tool call of its own, without asking: the review tree is not a linked worktree, so
+   Claude Code gives no instruction to stay in it (`LEARNINGS.md`, "A linked worktree keeps the session"). Never send the `cd` and the Agent call in the same message:
    the tool calls of one message start together, so the reviewer starts in the old directory, reads the PR's own
    rule files, and the hook does not record it (entry 7 of the queue of 2026-12-07, three times). Do not
    paste the file's content into the prompt. The Agent tool with
@@ -413,7 +413,7 @@ as part of that HEAD, not one by one.
    restart to be picked up) start it headless from the shell:
    `claude -p --agent pr-reviewer --add-dir "$IN" < <message file>` (`$IN` = the input directory
    the script printed; the message file's content goes on stdin there). `--add-dir` lets it
-   read `$IN` when the git dir is outside the working directory (a linked worktree);
+   read `$IN`, which is outside the working directory (the review tree);
    without it the reviewer returns `NO_VERDICT`. It takes several values, so the message
    goes on stdin, not after it. A headless run is not recorded, so the push gate blocks it
    and the owner pushes. Don't add the gate output, your reasoning or a description of the

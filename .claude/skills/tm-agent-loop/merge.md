@@ -107,8 +107,7 @@ pushes none until the owner has merged it (section 9). A refused merge is handle
 
 Right after the agent's own merge, or at the start of the next run (Decision 6): check that
 `gh pr view <N> --json state` prints `MERGED`, then do the steps of `tm-pr-workflow`,
-"Before starting", which delete the merged local branch and prune; `scripts/prune-merged-branches.sh`
-also moves the review tree's branch `local-review-tree` to `main` once nothing else holds its tip.
+"Before starting", which delete the merged local branch and prune.
 
 The queue does not wait for `main`'s push run of the merge commit. `main` requires branches to be
 up to date, so the tree that lands is the tree CI tested; a red run on `main` is a flake or
