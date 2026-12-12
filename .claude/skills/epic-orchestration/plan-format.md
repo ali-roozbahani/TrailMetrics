@@ -85,8 +85,8 @@ on it. `ui_risk: <reason>` marks a subtask where that would cost most, and its g
 - it changes a permission, a notification or the Live Activity;
 - a later subtask builds on the screen it changes.
 
-Otherwise write `ui_risk: none`. The gate reads the line from the plan on the subtask's branch. Without the line, or when it cannot read the
-plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
+Otherwise write `ui_risk: none`. The gate reads the line from the plan on the integration branch, so a
+subtask cannot change its own mark. Without the line, or when it cannot read the plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
 
 ## Acceptance coverage (optional)
 
