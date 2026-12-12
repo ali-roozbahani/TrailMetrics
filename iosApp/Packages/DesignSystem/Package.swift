@@ -12,7 +12,7 @@ let package = Package(
     targets: [
         .target(
             name: "DesignSystem",
-            resources: [.process("Localizable.xcstrings")]
+            resources: [.process("Localizable.xcstrings"), .process("Colors.xcassets")]
         ),
         .testTarget(
             name: "DesignSystemTests",
