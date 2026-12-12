@@ -6,7 +6,9 @@
 //  and `RouteState.planPoints` (feature-route), and as the tracking map's `cameraPlan(for:pathAlreadySeen:)`.
 //
 
+import DesignSystem
 import SharedKit
+import SwiftUI
 
 /// A plan whose first waypoints arrive two or more at a time is a restored one.
 private let minimumWaypointsToFit = 2
@@ -22,16 +24,34 @@ func planPoints(startPoint: Coordinates?, waypoints: [RoutePoint], generatedRout
     (startPoint.map { [$0] } ?? []) + waypoints.map(\.coordinates) + (generatedRoute?.points.map(\.coordinates) ?? [])
 }
 
-/// What the route map shows: the start marker, one marker per waypoint and the generated route's line.
+/// What the route map shows: the start marker, one marker per waypoint and the generated route's line, in the colors
+/// of `colorScheme`.
 struct RouteMapContent: Equatable {
     var startPoint: Coordinates?
     var waypoints: [RoutePoint]
     var routePath: [Coordinates]
+    var colorScheme: ColorScheme
 
-    init(startPoint: Coordinates?, waypoints: [RoutePoint], generatedRoute: Route?) {
+    init(startPoint: Coordinates?, waypoints: [RoutePoint], generatedRoute: Route?, colorScheme: ColorScheme) {
         self.startPoint = startPoint
         self.waypoints = waypoints
         self.routePath = generatedRoute?.points.map(\.coordinates) ?? []
+        self.colorScheme = colorScheme
+    }
+}
+
+/// The colors of the map's objects, resolved for one theme: the Maps SDK draws a marker image and a line once, in the
+/// color it is given, and does not resolve a dynamic color again.
+struct RouteMapColors: Equatable {
+    let startPin: UIColor
+    let waypointPin: UIColor
+    let routeLine: UIColor
+
+    init(colorScheme: ColorScheme) {
+        let traits = UITraitCollection(userInterfaceStyle: UIUserInterfaceStyle(colorScheme))
+        startPin = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
+        waypointPin = TrailColorRole.waypoint.uiColor.resolvedColor(with: traits)
+        routeLine = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
     }
 }
 
@@ -43,11 +63,14 @@ struct RouteMapChanges: Equatable {
     var addedWaypoints: [RoutePoint]
     /// The route line is replaced (removed, and drawn again when the path is not empty).
     var replacesRouteLine: Bool
+    /// The theme changed: every marker and the line that stay get their new color.
+    var recolors = false
 
     // Read only by RouteMapChangesTests (SwiftLint's analyzer saw no production reader on 2026-11-19); kept as the
     // test's one question "is anything redrawn".
     var isEmpty: Bool {
         !replacesStartMarker && removedWaypoints.isEmpty && addedWaypoints.isEmpty && !replacesRouteLine
+            && !recolors
     }
 }
 
@@ -58,6 +81,7 @@ func routeMapChanges(from old: RouteMapContent?, to new: RouteMapContent) -> Rou
         replacesStartMarker: old?.startPoint != new.startPoint,
         removedWaypoints: oldWaypoints.filter { !new.waypoints.contains($0) },
         addedWaypoints: new.waypoints.filter { !oldWaypoints.contains($0) },
-        replacesRouteLine: (old?.routePath ?? []) != new.routePath
+        replacesRouteLine: (old?.routePath ?? []) != new.routePath,
+        recolors: old.map { $0.colorScheme != new.colorScheme } ?? false
     )
 }

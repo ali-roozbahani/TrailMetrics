@@ -5,7 +5,6 @@
 //  Created by Ali Roozbahani on 07.09.26.
 //
 
-import DesignSystem
 import History
 import Route
 import SharedKit
@@ -16,41 +15,39 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .route
     @StateObject private var savedSessionOffer = SavedSessionOfferModel()
     @ObservedObject private var sessionEndedTap = SessionEndedNotificationTap.shared
+    @ObservedObject private var theme: AppThemeModel
     private let liveActivityLink: LiveActivityLink
     private let notificationCenter: any NotificationCenterClient
 
     init(
+        theme: AppThemeModel,
         liveActivityLink: LiveActivityLink = LiveActivityLink(),
         notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
     ) {
+        self.theme = theme
         self.liveActivityLink = liveActivityLink
         self.notificationCenter = notificationCenter
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            RouteTab(savedSessionOffer: savedSessionOffer, notificationCenter: notificationCenter)
-                .tabItem {
-                    Label { Text("Route", bundle: .main) } icon: { Image(systemName: "map") }
-                }
-                .tag(AppTab.route)
-
-            HistoryTab()
-                .tabItem {
-                    Label { Text("History", bundle: .main) } icon: { Image(systemName: "clock.arrow.circlepath") }
-                }
-                .tag(AppTab.history)
+        // The modifiers below are on the container, so a URL or a notification tap that arrives before the stored
+        // theme is known is not lost.
+        ZStack {
+            if theme.mode == nil {
+                // The window's own background, as the launch screen: it has the system's theme, the only one known yet.
+                Color.clear
+            } else {
+                tabs
+            }
         }
-        .tint(Color.trailGreen)
-        .onAppear { StartupSignposts.endFirstScreen() }
+        .background(WindowTheme(style: theme.interfaceStyle))
+        .task { await theme.observe() }
         .onOpenURL(perform: handleOpenURL)
         // A tap on the session-ended notification: the Route tab, where the session's Tracking screen is (or is
         // offered by the restore below, after a cold launch).
         .onChange(of: sessionEndedTap.isPending, initial: true) { _, isPending in
             if isPending, sessionEndedTap.take() { selectedTab = .route }
         }
-        // Once per launch: the model ignores a later run of this task.
-        .task { await savedSessionOffer.restoreOnce() }
         .onChange(of: savedSessionOffer.offer) { _, offer in
             if offer != nil { selectedTab = .route }
         }
@@ -67,6 +64,25 @@ struct ContentView: View {
         } message: {
             Text("Could not restore your saved session.", bundle: .main)
         }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $selectedTab) {
+            RouteTab(savedSessionOffer: savedSessionOffer, notificationCenter: notificationCenter)
+                .tabItem {
+                    Label { Text("Route", bundle: .main) } icon: { Image(systemName: "map") }
+                }
+                .tag(AppTab.route)
+
+            HistoryTab()
+                .tabItem {
+                    Label { Text("History", bundle: .main) } icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .tag(AppTab.history)
+        }
+        .onAppear { StartupSignposts.endFirstScreen() }
+        // Once per launch: the model ignores a later run of this task.
+        .task { await savedSessionOffer.restoreOnce() }
     }
 
     // Tapping the Live Activity opens the app via this URL (system-handled —
@@ -189,5 +205,5 @@ private struct ActivityDetailsDestination: Hashable {
 }
 
 #Preview {
-    ContentView()
+    ContentView(theme: AppThemeModel())
 }
