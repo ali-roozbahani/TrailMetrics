@@ -72,7 +72,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
-import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRed
+import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
@@ -270,7 +270,7 @@ fun RouteScreen(
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = waypointDescription,
-                            tint = TrailRed,
+                            tint = MaterialTheme.trailColors.waypoint,
                             modifier = Modifier.size(48.dp)
                         )
                     }
