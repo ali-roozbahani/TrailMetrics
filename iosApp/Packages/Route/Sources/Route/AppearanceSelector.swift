@@ -10,7 +10,8 @@ import SwiftUI
 /// The theme choice of the profile sheet (design/route/spec.md#route.profile-settings), hand-drawn because a segmented
 /// `Picker` takes no token colors.
 struct AppearanceSelector: View {
-    @Binding var selection: ThemeMode
+    let selected: ThemeMode
+    let onSelected: (ThemeMode) -> Void
 
     var body: some View {
         HStack(spacing: TrailSpacing.space1) {
@@ -25,9 +26,9 @@ struct AppearanceSelector: View {
     }
 
     private func segment(for mode: ThemeMode) -> some View {
-        let isSelected = mode == selection
+        let isSelected = mode == selected
         return Button {
-            selection = mode
+            onSelected(mode)
         } label: {
             mode.label
                 .font(TrailFont.labelMedium)
@@ -56,7 +57,7 @@ private extension ThemeMode {
 }
 
 #Preview {
-    @Previewable @State var selection = ThemeMode.system
-    AppearanceSelector(selection: $selection)
+    @Previewable @State var selected = ThemeMode.system
+    AppearanceSelector(selected: selected, onSelected: { selected = $0 })
         .padding()
 }
