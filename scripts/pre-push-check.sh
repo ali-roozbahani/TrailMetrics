@@ -1032,6 +1032,17 @@ gate_ui_risk() {
     fi
 }
 
+# gate_ios_steps_then_ui_risk: sets RUN_IOS_STEPS, then lets the plan's ui_risk turn the UI suites off. In this order: a
+# file that needs the iOS UI suite but is not an iOS path (config/swift-api/, a heavy script) needs the iOS build steps
+# too, and an epic subtask without the UI suites still runs them.
+gate_ios_steps_then_ui_risk() {
+    RUN_IOS_STEPS=false
+    if [ "$DECISION" = full ] && { [ "$TOUCHES_IOS_OR_SHARED" = true ] || [ "$RUN_IOS_UI" = true ]; }; then
+        RUN_IOS_STEPS=true
+    fi
+    gate_ui_risk
+}
+
 # gate_read_test_scope <output of classify-changes.sh --test-scope>: returns 0 and sets TEST_GRADLE_TASKS and
 # TEST_IOS_PACKAGES (space-separated) when the first line is exactly `test-only`, there is at least one `gradle:` or
 # `ios:` line and every one of them is a plain name (a Gradle task path, a package directory name). Anything else
@@ -1596,9 +1607,11 @@ gate_self_test() {
         (
             REPO_ROOT="$rk"; BASE_REF="$(rk_git rev-parse main)"
             RUN_ANDROID_UI=true; RUN_IOS_UI=true; GATE_NARROWED=false; GATE_NARROWED_KIND="test-only class"
+            DECISION=full; TOUCHES_IOS_OR_SHARED=false
             gate_test_scope_base
-            gate_ui_risk
+            gate_ios_steps_then_ui_risk
             echo "$RUN_ANDROID_UI|$RUN_IOS_UI|$GATE_NARROWED|$UI_RISK_NOTE"
+            echo "$RUN_IOS_STEPS" > "$ST_ROOT/risk.ios-steps"
         )
     }
     if git init -q "$rk" && rk_git commit -q --allow-empty -m base && rk_git branch -M main \
@@ -1623,6 +1636,9 @@ gate_self_test() {
                 *) st_bad "ui_risk: none ($rk_branch): $rk_got" ;;
             esac
         done
+        rk_got="$(rk_decide chore/demo-s1)"
+        if [ "$(cat "$ST_ROOT/risk.ios-steps")" = true ]; then st_ok "without the UI suites the iOS build steps still run for a file that needs the iOS UI suite"
+        else st_bad "without the UI suites the iOS build steps were skipped: $rk_got"; fi
         while IFS='=' read -r rk_branch rk_want; do
             rk_got="$(rk_decide "chore/demo-$rk_branch")"
             if [ "$rk_got" = "true|true|false|the UI tests run: $rk_want" ]; then st_ok "the UI tests run ($rk_branch): $rk_want"
@@ -1924,19 +1940,10 @@ if [ "$DECISION" = full ]; then
     esac
 fi
 
-# An epic subtask whose plan says `ui_risk: none` runs no UI suite (gate_ui_risk). Before the iOS steps are decided: an
-# iOS or shared change still runs them, without the UI suite.
-GATE_NARROWED_KIND="test-only class"
-UI_RISK_NOTE=""
-UI_RISK_SKIP=false
-gate_ui_risk
-
 # One flag for both the secrets config check and the iOS steps below, so the iOS steps never run
 # without that check having run first. The iOS UI tests need the same builds, so they set it too.
-RUN_IOS_STEPS=false
-if [ "$DECISION" = full ] && { [ "$TOUCHES_IOS_OR_SHARED" = true ] || [ "$RUN_IOS_UI" = true ]; }; then
-    RUN_IOS_STEPS=true
-fi
+GATE_NARROWED_KIND="test-only class"
+gate_ios_steps_then_ui_risk
 
 # The iOS UI selection of an epic subtask (gate_ui_select): only when the iOS UI suite runs; the full suite otherwise.
 IOS_UI_CLASSES=""
