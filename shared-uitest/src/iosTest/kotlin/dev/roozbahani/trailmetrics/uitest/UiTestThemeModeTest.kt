@@ -11,6 +11,7 @@ import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** The theme a launch starts with, on the real user defaults for the two production scenarios. */
 class UiTestThemeModeTest {
@@ -27,11 +28,28 @@ class UiTestThemeModeTest {
     @Test
     fun `every scenario on the in-memory theme starts at System whatever an earlier launch chose`() = runTest {
         UiTestScenario.entries.filter { it.productionThemeMode == null }.forEach { scenario ->
+            val chosen = ThemeMode.entries.last { it != ThemeMode.System && it != scenario.unstorableTheme }
             assertEquals(ThemeMode.System, launchAndReadTheme(scenario), "$scenario")
-            KoinHelper().themeModeRepository.setThemeMode(ThemeMode.Dark)
-            assertEquals(ThemeMode.Dark, KoinHelper().themeModeRepository.themeMode.value, "$scenario: chosen")
+            KoinHelper().themeModeRepository.setThemeMode(chosen)
+            assertEquals(chosen, KoinHelper().themeModeRepository.themeMode.value, "$scenario: chosen")
             endProcess()
         }
+    }
+
+    @Test
+    fun `FailedThemeWrite throws for Dark and leaves the theme and no other scenario does`() = runTest {
+        assertEquals(
+            listOf(UiTestScenario.FailedThemeWrite),
+            UiTestScenario.entries.filter { it.unstorableTheme != null }
+        )
+        launchAndReadTheme(UiTestScenario.FailedThemeWrite)
+        val repository = KoinHelper().themeModeRepository
+        repository.setThemeMode(ThemeMode.Light)
+
+        assertFailsWith<UiTestThemeWriteFailedException> { repository.setThemeMode(ThemeMode.Dark) }
+
+        assertEquals(ThemeMode.Light, repository.themeMode.value)
+        endProcess()
     }
 
     // Fails when the key that the seam clears is not the one the production repository writes: the last launch then

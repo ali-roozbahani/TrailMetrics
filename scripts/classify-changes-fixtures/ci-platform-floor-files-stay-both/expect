@@ -1,0 +1,2 @@
+args: --ci-platform --base {BASE}
+decision: ci-platform: both
