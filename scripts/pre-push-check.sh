@@ -40,7 +40,9 @@
 # Static pass (owner decision of 2026-12-12, W3 of docs/epics/workflow-speed-and-rules.md): the full gate leaves (a) and
 # (b) out when `.static-passed` of this checkout says that --static passed for exactly this commit, base, decision and
 # scope, and the tree is clean (gate_static_reusable). It prints the skip with the time and the logs of that run. A note
-# that is missing, malformed or for anything else runs them. Room's stale schema output is still cleared.
+# that is missing, malformed or for anything else runs them. Room's stale schema output is still cleared. The note is
+# not taken on its own word: the log folder it names must hold that run's own last line, `STATIC_EXIT 0 HEAD <commit>`,
+# as the last line of `static-exit.log`, which the run writes when it ends (gate_static_exit).
 # Running note (owner decision of 2026-12-12, W4 of docs/epics/workflow-speed-and-rules.md): a full gate that is not
 # narrowed writes `<head> <pid>` to `.gate-running` in the git dir once (a) and (b) have passed or were skipped for a
 # noted --static pass, and removes it when it ends. While that process lives, the push hook lets an epic's integration
@@ -905,6 +907,15 @@ gate_static_note() {
     printf '%s %s %s %s\n' "$GATE_HEAD" "$(gate_static_scope)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GATE_LOG_DIR" > "$file"
 }
 
+# gate_static_exit <exit code>: the last line of a --static run, also kept in its log folder for gate_static_reusable.
+# It is called from the EXIT trap, so it states the exit code the process really has. A run that stopped before it had a
+# log folder only prints it, and a line that cannot be written only means that the full gate runs the checks again.
+gate_static_exit() {
+    local line="STATIC_EXIT $1 HEAD $GATE_HEAD"
+    if [ -d "${GATE_LOG_DIR:-}" ]; then { echo "$line" > "$GATE_LOG_DIR/static-exit.log"; } 2>/dev/null; fi
+    echo "$line"
+}
+
 # gate_static_reusable: 0 when the full gate may leave (a) and (b) out (header, "Static pass"); sets GATE_STATIC_FROM to
 # the time and the logs of the run it relies on. Every doubt is a 1.
 gate_static_reusable() {
@@ -916,6 +927,7 @@ gate_static_reusable() {
     [ "$scope" = "$(gate_static_scope)" ] || return 1
     case "$scope" in no-base:*) return 1 ;; esac
     [[ "$when" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] && [ -n "$logs" ] && [ -z "$extra" ] || return 1
+    [ "$(tail -n 1 "$logs/static-exit.log" 2>/dev/null)" = "STATIC_EXIT 0 HEAD $GATE_HEAD" ] || return 1
     gate_tree_clean || return 1
     GATE_STATIC_FROM="$when, logs $logs"
 }
@@ -999,7 +1011,7 @@ gate_run_sequence() {
 # says STATIC_EXIT: it is not a gate result and scripts/gate-result.sh never reads it.
 gate_set_exit_trap() {
     if [ "$GATE_MODE" = static ]; then
-        trap 'rc=$?; echo "STATIC_EXIT $rc HEAD $GATE_HEAD"' EXIT
+        trap 'gate_static_exit "$?"' EXIT
     else
         trap 'rc=$?; gate_running_end; echo "GATE_EXIT $rc HEAD $GATE_HEAD"' EXIT
     fi
@@ -1729,6 +1741,7 @@ gate_self_test() {
         case "$sp_steps" in 'board check|'*) echo ran ;; *) echo reused ;; esac
     }
     local sp_note="$st_repo/.git/.static-passed" sp_got sp_name sp_between
+    st_sp_logs() { cut -d' ' -f4 "$sp_note"; } # the log folder the note names
     rm -f "$sp_note"
     sp_got="$(st_pair sp-same :)"
     if [ "$sp_got" = reused ] && [ "$(st_steps sp-same)" = "${full#"$a$b"}" ] && [ "$(st_last sp-same)" = "GATE_EXIT 0 HEAD $st_sha" ] \
@@ -1753,11 +1766,22 @@ head-moved=st_git_repo commit -q --allow-empty -m moved
 malformed-note=echo "$st_sha" > "$sp_note"
 two-lines=cat "$sp_note" "$sp_note" > "$sp_note.2" && mv "$sp_note.2" "$sp_note"
 no-log-directory=printf '%s\n' "$(cut -d' ' -f1-3 "$sp_note")" > "$sp_note"
+log-folder-missing=rm -rf "$(st_sp_logs)"
+log-line-missing-no-file=rm -f "$(st_sp_logs)/static-exit.log"
+log-line-missing-empty-file=: > "$(st_sp_logs)/static-exit.log"
+log-line-not-last=echo more >> "$(st_sp_logs)/static-exit.log"
+log-line-of-another-commit=echo "STATIC_EXIT 0 HEAD 1111111111111111111111111111111111111111" > "$(st_sp_logs)/static-exit.log"
+log-line-of-a-red-run=echo "STATIC_EXIT 1 HEAD $st_sha" > "$(st_sp_logs)/static-exit.log"
 CASES
     if [ "$(st_pair sp-scope : full false)" = ran ]; then st_ok "another iOS scope: the full gate runs every check"
     else st_bad "another iOS scope was taken as the same"; fi
     if [ "$(st_pair sp-light : light true)" = ran ]; then st_ok "another decision: the full gate runs every check"
     else st_bad "another decision was taken as the same"; fi
+    if [ "$(tail -n 1 "$ST_ROOT/static.logs/static-exit.log" 2>/dev/null)" = "STATIC_EXIT 0 HEAD $st_sha" ] \
+        && [ "$(tail -n 1 "$ST_ROOT/static-stop.logs/static-exit.log" 2>/dev/null)" = "STATIC_EXIT 1 HEAD $st_sha" ] \
+        && [ ! -e "$ST_ROOT/order.logs/static-exit.log" ]; then
+        st_ok "a --static run keeps its last line in its log folder, green or red, and a full run writes none"
+    else st_bad "static-exit.log: pass '$(cat "$ST_ROOT/static.logs/static-exit.log" 2>&1)', stop '$(cat "$ST_ROOT/static-stop.logs/static-exit.log" 2>&1)'"; fi
     st_run static full true true true - sp-first
     st_run static full true true true detekt sp-failed
     if [ ! -e "$sp_note" ]; then st_ok "a failed --static leaves no note, also after an earlier pass"
