@@ -1981,7 +1981,8 @@ esac
 # background task) is not the gate's, and a wrapper's own line has no HEAD field: scripts/gate-result.sh reads only
 # this one. On a pass the commit is also appended to `.gate-passed-heads` in the git dir (the commits that passed,
 # newest last), which scripts/epic/merge-subtask.sh reads; a run during which HEAD moved records nothing. A --static
-# run ends with `STATIC_EXIT <n> HEAD <sha>` instead and records nothing.
+# run ends with `STATIC_EXIT <n> HEAD <sha>` instead and records no pass: no push marker and no `.gate-passed-heads`
+# line. It only notes its own pass for the full gate of the same commit (gate_static_note).
 GATE_HEAD="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 gate_set_exit_trap
 if [ "$GATE_MODE" = usage ]; then
