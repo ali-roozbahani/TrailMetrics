@@ -98,7 +98,10 @@ questionnaire there and answer from these facts.
    (`ios-release-build.md`: `MARKETING_VERSION` 1.0.0, a new `CURRENT_PROJECT_VERSION`).
 2. `scripts/main-ui-run.sh --release` exits 0 on the commit to release: the full UI run of `main`, the Release smoke
    test included, is green.
-3. In Xcode: scheme `TrailMetrics`, any iOS device, Product > Archive (Release: the release Kotlin framework). With
+3. In Xcode: scheme `TrailMetrics`, any iOS device, Product > Clean Build Folder, then Product > Archive (Release: the
+   release Kotlin framework). The clean comes first because the Release smoke test of step 2 starts from an empty build
+   folder too, and an incremental Release build has once kept an old resource bundle in the app and crashed at launch
+   (`LEARNINGS.md`, "An incremental Xcode build can keep a package's old resource bundle"). With
    `GoogleService-Info.plist` in `iosApp/TrailMetrics/`, the "Upload Crashlytics dSYM" phase uploads the archive's own
    dSYM (an Archive's UUID differs from a Run build's). Its path to `Crashlytics/run` assumes Xcode's default package
    checkout; check it at the first archive made with `-clonedSourcePackagesDirPath` (CI, Xcode Cloud).

@@ -16,7 +16,8 @@ map fail.
 
 `ReleaseSmokeUITests` is the Release-configuration smoke test (owner decision of 2026-12-08): the full suite skips
 it, and `scripts/ios-ui-tests.sh --release-smoke` runs it alone with `-configuration Release` (the release Kotlin
-framework, no seam), in the full UI run of `main` and its release step (`scripts/main-ui-run.sh`). It passes a
+framework, no seam), in the full UI run of `main` and its release step (`scripts/main-ui-run.sh`), built from an empty
+build folder of its own (`build/release-smoke-derived-data`). It passes a
 scenario argument that only a seam build acts on, so on a seam build it is red.
 
 ## Variant and seam
