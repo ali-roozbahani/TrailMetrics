@@ -78,6 +78,31 @@ final class ThemeChoiceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Dark"].isSelected, "Cancel undid the chosen theme")
     }
 
+    // Scenario FailedThemeWrite: storing Dark throws, Light is kept for this launch.
+    @MainActor
+    func test_aThemeThatCannotBeStored_showsTheErrorInTheSheet_untilTheNextChoiceOrTheClose() {
+        let app = launchedRouteScenario("FailedThemeWrite")
+        let errorLine = app.staticTexts["Something went wrong. Please try again."]
+        openProfileSheet(in: app)
+
+        app.buttons["Dark"].tap()
+        XCTAssertTrue(errorLine.waitForExistence(timeout: 10), "The failed write shows no error")
+        XCTAssertTrue(errorLine.isHittable, "The error is not visible in the sheet")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The error is an alert, which the sheet would cover")
+        XCTAssertTrue(app.buttons["System"].isSelected, "The previous theme is not selected after the failed write")
+
+        choose("Light", in: app)
+        XCTAssertFalse(errorLine.exists, "The error is still there after a choice that was stored")
+
+        app.buttons["Dark"].tap()
+        XCTAssertTrue(errorLine.waitForExistence(timeout: 10), "The second failed write shows no error")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(profileSheet(in: app).waitForNonExistence(timeout: 10), "Cancel did not close the sheet")
+        openProfileSheet(in: app)
+        XCTAssertFalse(errorLine.exists, "The error is still there after the sheet was closed")
+        XCTAssertTrue(app.buttons["Light"].isSelected, "The stored theme is not selected")
+    }
+
     @MainActor
     private func choose(_ theme: String, in app: XCUIApplication) {
         let segment = app.buttons[theme]
