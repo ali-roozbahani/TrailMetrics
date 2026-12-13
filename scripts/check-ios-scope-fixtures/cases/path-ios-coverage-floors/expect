@@ -1,0 +1,4 @@
+# exact file: the floors the iOS package tests are measured against
+touches: true
+warning: none
+files: config/ios-package-coverage-floors.properties

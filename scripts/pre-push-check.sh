@@ -46,8 +46,8 @@
 # the coverage report, assembleDebug and its analytics check, the production XCFramework and its check, the iOS build
 # and its analytics check, the checks before the long steps and both UI suites.
 # An epic subtask (gate_epic_subtask_tip: the branch is `<type>/<slug>-<subtask>`, exactly one local
-# `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD) is classified for test-only from that tip,
-# not from the merge-base with origin/main; every other base-compared check keeps the merge-base. Such a narrowed
+# `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD) is classified for test-only, for the UI scope and
+# for the iOS steps from that tip, not from the merge-base with origin/main; every base-compared check keeps the merge-base. Such a narrowed
 # pass is recorded in `.gate-passed-heads` (scripts/epic/merge-subtask.sh) but writes no push marker, and removes a
 # marker an earlier run left: no push can rest on it.
 # UI risk (owner decision of 2026-12-12, W1 of docs/epics/workflow-speed-and-rules.md): an epic subtask found the same
@@ -1035,6 +1035,33 @@ gate_ui_risk() {
     fi
 }
 
+# gate_touches_ios <base>: prints true when the diff from <base> to HEAD has an iOS path (IOS_PATHS, not
+# IOS_PATHS_EXCLUDED), false when it has none, and true when the list cannot be read (fail safe).
+gate_touches_ios() {
+    local list path answer=false
+    list="$(mktemp 2>/dev/null)" || { echo true; return 0; }
+    if git -C "$REPO_ROOT" diff --no-ext-diff --no-renames --name-only -z --end-of-options "$1" HEAD >"$list" 2>/dev/null; then
+        while IFS= read -r -d '' path; do
+            if [[ "$path" =~ $IOS_PATHS ]] && [[ ! "$path" =~ $IOS_PATHS_EXCLUDED ]]; then answer=true; fi
+        done <"$list"
+    else
+        answer=true
+    fi
+    rm -f "$list"
+    echo "$answer"
+}
+
+# gate_subtask_scope: an epic subtask is scoped by its own diff, from the integration tip (TEST_SCOPE_BASE), not by the
+# diff to main, which also holds every subtask merged before it (owner decision of 2026-12-12, W2 of
+# docs/epics/workflow-speed-and-rules.md). Sets UI_SCOPE_BASE and, for a subtask, TOUCHES_IOS_OR_SHARED. A problem of
+# the iOS scope block (IOS_SCOPE_PROBLEM) keeps its `true`.
+gate_subtask_scope() {
+    UI_SCOPE_BASE="$BASE_REF"
+    [ "$DECISION" = full ] && [ -n "${GATE_SUBTASK_LABEL:-}" ] || return 0
+    UI_SCOPE_BASE="$TEST_SCOPE_BASE"
+    [ -n "${IOS_SCOPE_PROBLEM:-}" ] || TOUCHES_IOS_OR_SHARED="$(gate_touches_ios "$UI_SCOPE_BASE")"
+}
+
 # gate_ios_steps_then_ui_risk: sets RUN_IOS_STEPS, then lets the plan's ui_risk turn the UI suites off. In this order: a
 # file that needs the iOS UI suite but is not an iOS path (config/swift-api/, a heavy script) needs the iOS build steps
 # too, and an epic subtask without the UI suites still runs them.
@@ -1675,7 +1702,52 @@ CASES
     else
         st_bad "no scratch repository for the UI risk"
     fi
-    # The sequence of such a pass: every step but the two UI ones, recorded, no push marker.
+    # 2d-3. The scope of an epic subtask (W2): from its integration tip, so a sibling's merged iOS file does not bring the
+    # iOS steps into an Android subtask. An ordinary branch, the integration branch, a decision that is not full and an
+    # iOS scope problem keep what the merge-base gave.
+    local sc="$ST_ROOT/scope" sc_tip sc_base sc_got
+    sc_git() { git -C "$sc" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+    eval "$(grep -E '^IOS_PATHS(_EXCLUDED)?=' "${BASH_SOURCE[0]}")"
+    # sc_scope <branch> [<decision> [<iOS scope problem>]]: `<base of the scope>|<iOS steps needed>`
+    sc_scope() {
+        sc_git switch -q "$1" || return 1
+        (
+            REPO_ROOT="$sc"; BASE_REF="$sc_base"; DECISION="${2:-full}"; IOS_SCOPE_PROBLEM="${3:-}"
+            TOUCHES_IOS_OR_SHARED=true # what the diff to main says: it holds the sibling's iOS file
+            gate_test_scope_base
+            gate_subtask_scope
+            echo "$UI_SCOPE_BASE|$TOUCHES_IOS_OR_SHARED"
+        )
+    }
+    # sc_commit <path>: one commit that adds the file
+    sc_commit() { mkdir -p "$sc/$(dirname "$1")" && echo x > "$sc/$1" && sc_git add -A && sc_git commit -q -m "$1"; }
+    if git init -q "$sc" && sc_git commit -q --allow-empty -m base && sc_git branch -M main \
+        && sc_git switch -q -c feature/epic/demo && sc_commit iosApp/Packages/Route/Sibling.swift \
+        && sc_git switch -q -c chore/demo-android && sc_commit androidApp/app/A.kt \
+        && sc_git switch -q -c chore/demo-ios feature/epic/demo && sc_commit iosApp/B.swift \
+        && sc_git switch -q -c chore/demo-floor feature/epic/demo && sc_commit config/ios-package-coverage-floors.properties \
+        && sc_git switch -q -c chore/demo-md feature/epic/demo && sc_commit iosApp/README.md \
+        && sc_git switch -q -c chore/plain feature/epic/demo && sc_commit androidApp/app/C.kt; then
+        sc_base="$(sc_git rev-parse main)"; sc_tip="$(sc_git rev-parse feature/epic/demo)"
+        sc_expect() { # sc_expect <why> <want> <sc_scope arguments>
+            local why="$1" want="$2"; shift 2
+            sc_got="$(sc_scope "$@")"
+            if [ "$sc_got" = "$want" ]; then st_ok "$why"; else st_bad "$why: got $sc_got, want $want"; fi
+        }
+        sc_expect "an Android subtask after a merged iOS sibling needs no iOS steps" "$sc_tip|false" chore/demo-android
+        sc_expect "an iOS subtask needs the iOS steps" "$sc_tip|true" chore/demo-ios
+        sc_expect "a raised iOS coverage floor needs the iOS steps" "$sc_tip|true" chore/demo-floor
+        sc_expect "a Markdown file under iosApp/ needs no iOS steps" "$sc_tip|false" chore/demo-md
+        sc_expect "an ordinary branch keeps the merge-base" "$sc_base|true" chore/plain
+        sc_expect "the integration branch keeps the merge-base" "$sc_base|true" feature/epic/demo
+        sc_expect "a light decision is not scoped again" "$sc_base|true" chore/demo-android light
+        sc_expect "a file list that could not be read keeps the iOS steps" "$sc_tip|true" chore/demo-android full "git diff failed"
+        if [ "$(REPO_ROOT="$sc"; gate_touches_ios no-such-ref)" = true ]; then st_ok "a base that cannot be read needs the iOS steps"
+        else st_bad "a base that cannot be read was read as no iOS change"; fi
+    else
+        st_bad "no scratch repository for the subtask scope"
+    fi
+    # The sequence of a pass without the UI suites: every step but the two UI ones, recorded, no push marker.
     st_run full full true false false - ui-risk "" "" true "" "gate without the UI suites"
     if [ "$(st_steps ui-risk)" = "$(printf '%s' "$full" | sed 's/ui emulator free|//; s/Android UI tests|iOS UI tests|//')" ] \
         && [ "$(st_last ui-risk)" = "GATE_EXIT 0 HEAD $st_sha" ] && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] \
@@ -1842,13 +1914,14 @@ IOS_UI_LIMIT="$(ui_test_limit IOS_UI_LIMIT)" || exit 1
 # shared-uitest/ (the test-only variant of the framework, ADR-002) that is not markdown, for the
 # root Gradle files that configure the shared framework's build, for the Gradle
 # wrapper and daemon JVM files that run it (gradlew, gradle/wrapper/gradle-wrapper.jar and
-# .properties, gradle/gradle-daemon-jvm.properties) and for scripts/build-kmp-framework.sh, the
-# iOS steps' own framework build. Not for gradlew.bat (Windows only, nothing here runs it),
+# .properties, gradle/gradle-daemon-jvm.properties), for scripts/build-kmp-framework.sh, the
+# iOS steps' own framework build, and for config/ios-package-coverage-floors.properties, which the
+# iOS package tests are measured against. Not for gradlew.bat (Windows only, nothing here runs it),
 # this script (CI's macOS iOS jobs run in full for it) or scripts/check-variant-api.sh (only
 # `--variant uitest` runs it; deliberately NOT part of the UI scope below, and its self-test
 # runs in every gate run). Exact paths and an exact `.md` suffix, as in scripts/classify-changes.sh:
 # `data/README.md.kt` counts, `androidApp/app/build.gradle.kts` does not.
-IOS_PATHS='^(iosApp/|domain/|data/|core/|shared/|shared-uitest/)|^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/libs\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties|gradle/wrapper/gradle-wrapper\.jar|gradle/gradle-daemon-jvm\.properties|gradlew|scripts/build-kmp-framework\.sh)$'
+IOS_PATHS='^(iosApp/|domain/|data/|core/|shared/|shared-uitest/)|^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/libs\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties|gradle/wrapper/gradle-wrapper\.jar|gradle/gradle-daemon-jvm\.properties|gradlew|scripts/build-kmp-framework\.sh|config/ios-package-coverage-floors\.properties)$'
 IOS_PATHS_EXCLUDED='\.md$'
 # The list is `git diff --no-renames -z`, as in scripts/classify-changes.sh: a move lists both
 # its paths, and no path is quoted (non-ASCII) or split (a newline in a name). Each path is
@@ -1908,8 +1981,8 @@ fi
 
 # --- Decide scope: is every changed file a test source (test-only)? ---
 # Only when the decision is full: light stays light. scripts/classify-changes.sh --test-scope decides, from the
-# integration tip for an epic subtask and from the merge-base with origin/main otherwise (gate_test_scope_base); the
-# iOS scope, the UI scope and every base-compared step keep BASE_REF. Fail-safe: no merge-base, an error of the
+# integration tip for an epic subtask and from the merge-base with origin/main otherwise (gate_test_scope_base), as the
+# iOS steps and the UI scope are (gate_subtask_scope); every base-compared check keeps BASE_REF. Fail-safe: no merge-base, an error of the
 # classifier or an answer gate_read_test_scope does not accept leaves the decision full.
 TEST_GRADLE_TASKS=""
 TEST_IOS_PACKAGES=""
@@ -1933,8 +2006,10 @@ fi
 # iosApp and shared-uitest only iOS; domain, data, core, shared and the root Gradle and catalog files both; docs,
 # skills, tooling scripts and workflow files none; anything else both). The full suite of each runs, never a single test. Fail-safe:
 # no merge-base, an error or an answer that is not one of the four values is `both`.
+# An epic subtask is compared with its integration tip, every other branch with the merge-base (gate_subtask_scope).
+gate_subtask_scope
 UI_SCOPE=both
-if [ "$BASE_REF" != HEAD~1 ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$BASE_REF" 2>&1)"; then
+if [ "$BASE_REF" != HEAD~1 ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$UI_SCOPE_BASE" 2>&1)"; then
     case "${UI_SCOPE_OUT%%$'\n'*}" in
         'ui-scope: android') UI_SCOPE=android ;;
         'ui-scope: ios') UI_SCOPE=ios ;;
@@ -1966,7 +2041,7 @@ gate_ui_select
 echo "Changed files since $BASE_REF:"
 echo "$CHANGED_FILES" | sed 's/^/  /'
 echo "iOS/shared checks required: $TOUCHES_IOS_OR_SHARED"
-echo "UI tests required: $UI_SCOPE (Android: $RUN_ANDROID_UI, iOS: $RUN_IOS_UI)"
+echo "UI tests required: $UI_SCOPE (Android: $RUN_ANDROID_UI, iOS: $RUN_IOS_UI), compared with ${UI_SCOPE_BASE:0:12}"
 [ "$GATE_MODE" = static ] && echo "Mode: --static (repo checks, self-tests and static checks only; not a gate pass)"
 echo
 
