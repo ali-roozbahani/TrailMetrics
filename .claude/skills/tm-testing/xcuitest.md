@@ -42,6 +42,7 @@ uses them clears the store in its tear-down with `XCUIApplication.clearPersisted
 route-draft store the same way, and `ClearedRoomSessionStore` clears that table too. `ThemeInUserDefaults` (cleared at
 launch) and `StoredTheme` (as stored) use the production theme repository (user defaults); `ThemeChoiceUITests` clears it in its
 tear-down by launching `ThemeInUserDefaults` without the persist flag.
+`FailedThemeWrite` has the in-memory theme, and storing Dark throws: the profile sheet's error line.
 
 Every launch of the UI tests also passes `-locationDisclosureAccepted YES` (`disclosureAcceptedArguments`): the Route
 screen's location disclosure then counts as accepted for that launch, through the arguments' domain of the key that
