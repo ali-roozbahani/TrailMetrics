@@ -3,7 +3,8 @@
 # ios-cold-start.md), so that a comparison is one command and nobody runs the steps by hand (owner decision of 2026-12-12,
 # W5 of docs/epics/workflow-speed-and-rules.md). Run on request, never by the gate.
 #
-#   scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android|ios [--out <dir>]
+#   scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android|ios
+#                                      [--metric cold-start|first-map-frame] [--out <dir>]
 #   scripts/perf/cold-start-compare.sh --evaluate <dir>    the result of the series files in <dir> again
 #   scripts/perf/cold-start-compare.sh --self-test
 #
@@ -19,6 +20,10 @@
 #   ios      the gate's simulator, booted without an erase; before every series it has been quiet for 60 s and the app is
 #            uninstalled. Metrics: AppLaunch and FirstScreenAppear, because the first frame may be an empty one.
 #
+# --metric first-map-frame measures the launch until the Route map's first frame instead (docs/performance/
+# android-first-map-frame.md, ios-first-map-frame.md), by the same method and rule. The map's tiles come over the network, so
+# on Android its series vary far more than the cold start's.
+#
 # The rule, fixed before any run: a metric is slower when the median of all launches after is more than 5% above the one
 # before AND the after series is the slower one in at least 3 of the 4 pairs. One slower metric makes the result SLOWER.
 # A small slowdown can stay below the rule; NOT_SLOWER does not say "equally fast".
@@ -31,7 +36,7 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SELF="$ROOT/scripts/perf/$(basename "${BASH_SOURCE[0]}")"
-USAGE="usage: scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android|ios [--out <dir>]
+USAGE="usage: scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android|ios [--metric cold-start|first-map-frame] [--out <dir>]
        scripts/perf/cold-start-compare.sh --evaluate <dir> | --self-test"
 ORDER="before after after before after before before after"
 LAUNCHES=20
@@ -39,7 +44,7 @@ MIN_VALUES=18
 PORT=5560
 AVD=TrailMetrics_UITest
 BUNDLE=dev.roozbahani.TrailMetrics
-IOS_TEST=TrailMetricsUITests/LaunchPerformanceTests/test_coldLaunch_measuresFirstFrameAndStartupIntervals
+METRIC=cold-start
 
 usage() { echo "$USAGE" >&2; exit 2; }
 say() { echo "cold-start-compare: [$(date +%H:%M:%S)] $*"; }
@@ -142,12 +147,20 @@ start_emulator() { # start_emulator <log>
     return 1
 }
 
+# What each metric runs and reads: the benchmark class and its JSON key, the UI test and its signpost intervals.
+android_class() { if [ "$METRIC" = cold-start ]; then echo ColdStartBenchmark; else echo FirstMapFrameBenchmark; fi; }
+android_key() { if [ "$METRIC" = cold-start ]; then echo timeToInitialDisplayMs; else echo first_map_frameFirstMs; fi; }
+ios_test() {
+    if [ "$METRIC" = cold-start ]; then echo test_coldLaunch_measuresFirstFrameAndStartupIntervals; else echo test_coldLaunch_measuresFirstMapFrame; fi
+}
+ios_intervals() { if [ "$METRIC" = cold-start ]; then echo AppLaunch,FirstScreenAppear; else echo FirstMapFrame; fi; }
+
 ios_xcodebuild() { # ios_xcodebuild <build-for-testing|test-without-building> <side> <log>
     local tree
     tree="$(worktree_of "$2")"
     (cd "$tree/iosApp" && TEST_RUNNER_TM_LAUNCH_ITERATIONS=$LAUNCHES xcodebuild "$1" -project TrailMetrics.xcodeproj \
         -scheme TrailMetricsUITests -configuration Release -destination "platform=iOS Simulator,id=$SIM_ID" \
-        -derivedDataPath "$tree/build/cold-derived-data" -skipMacroValidation -only-testing:"$IOS_TEST" \
+        -derivedDataPath "$tree/build/cold-derived-data" -skipMacroValidation -only-testing:"TrailMetricsUITests/LaunchPerformanceTests/$(ios_test)" \
         CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -enableCodeCoverage NO 2>&1 \
         | ../scripts/filter-xcode-log.sh) >"$3"
     grep -qE '^\*\* TEST (BUILD |EXECUTE )?SUCCEEDED \*\*' "$3"
@@ -197,7 +210,7 @@ step_series() {
         rm -rf "$outputs"
         start_emulator "$3.emulator" && (cd "$tree" && ANDROID_SERIAL="emulator-$PORT" ./gradlew :androidApp:benchmark:connectedBenchmarkAndroidTest \
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
-            -Pandroid.testInstrumentationRunnerArguments.class=dev.roozbahani.trailmetrics.benchmark.ColdStartBenchmark) >"$3" 2>&1 && ok=0
+            -Pandroid.testInstrumentationRunnerArguments.class="dev.roozbahani.trailmetrics.benchmark.$(android_class)") >"$3" 2>&1 && ok=0
         stop_emulator
         sleep 10
         [ "$ok" = 0 ] && json="$(find "$outputs" -name '*benchmarkData.json' | head -n 1)" && [ -n "$json" ] || return 1
@@ -211,22 +224,24 @@ step_series() {
 
 # android_values <benchmarkData.json> <side>, ios_values <xcodebuild log> <side>: the lines of a series file.
 android_values() {
-    python3 -I - "$1" "$2" <<'PY'
+    python3 -I - "$1" "$2" "$(android_key)" <<'PY'
 import json, sys
-runs = [v for b in json.load(open(sys.argv[1]))["benchmarks"] for v in b["metrics"]["timeToInitialDisplayMs"]["runs"]]
-print("\t".join(["timeToInitialDisplay", sys.argv[2]] + ["%.3f" % v for v in runs]))
+key = sys.argv[3]
+runs = [v for b in json.load(open(sys.argv[1]))["benchmarks"] for v in b["metrics"][key]["runs"]]
+print("\t".join([key[:-2], sys.argv[2]] + ["%.3f" % v for v in runs]))
 PY
 }
 ios_values() {
-    python3 -I - "$1" "$2" <<'PY'
+    python3 -I - "$1" "$2" "$(ios_intervals)" <<'PY'
 import re, sys
+wanted = sys.argv[3].split(",")
 found = {}
 for line in open(sys.argv[1], errors="replace"):
-    m = re.search(r"measured \[Duration \((AppLaunch|FirstScreenAppear)\), s\].*?values: \[([^\]]*)\]", line)
+    m = re.search(r"measured \[Duration \((%s)\), s\].*?values: \[([^\]]*)\]" % "|".join(wanted), line)
     if m:
         found[m.group(1)] = [float(v) * 1000 for v in m.group(2).split(",")]
-if sorted(found) != ["AppLaunch", "FirstScreenAppear"]:
-    sys.exit("no AppLaunch and FirstScreenAppear values in the log")
+if sorted(found) != sorted(wanted):
+    sys.exit("the log does not have the values of " + " and ".join(wanted))
 for name in sorted(found):
     print("\t".join([name, sys.argv[2]] + ["%.3f" % v for v in found[name]]))
 PY
@@ -241,7 +256,7 @@ compare() {
     local side number=0 try log
     trap step_clean_up EXIT
     trap 'exit 130' INT TERM HUP
-    say "$PLATFORM, before $BEFORE, after $AFTER, results in $OUT"
+    say "$METRIC on $PLATFORM, before $BEFORE, after $AFTER, results in $OUT"
     step_worktrees >"$OUT/worktrees.log" 2>&1 || no_result "the worktrees could not be made ($OUT/worktrees.log)"
     step_device || no_result "the $PLATFORM device is not ready"
     for side in before after; do
@@ -308,6 +323,11 @@ self_test() {
         'x: measured [Duration (AppLaunch), s] average: 1.0, values: [1.1185, 1.0], performanceMetricID' >"$tmp/i.log"
     if [ "$(ios_values "$tmp/i.log" after)" = "AppLaunch	after	1118.500	1000.000
 FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metrics are read"; else bad "the iOS values" "$(ios_values "$tmp/i.log" after)"; fi
+    printf '%s\n' '{"benchmarks":[{"metrics":{"first_map_frameFirstMs":{"runs":[1501.5,1502]},"timeToInitialDisplayMs":{"runs":[1]}}}]}' >"$tmp/m.json"
+    if [ "$(METRIC=first-map-frame; android_values "$tmp/m.json" after)" = "first_map_frameFirst	after	1501.500	1502.000" ]; then ok "the Android first map frame is read"; else bad "the Android first map frame" "$(METRIC=first-map-frame; android_values "$tmp/m.json" after)"; fi
+    echo 'x: measured [Duration (FirstMapFrame), s] average: 0.7, values: [0.747, 0.75], performanceMetricID' >"$tmp/m.log"
+    if [ "$(METRIC=first-map-frame; ios_values "$tmp/m.log" after)" = "FirstMapFrame	after	747.000	750.000" ]; then ok "the iOS first map frame is read"; else bad "the iOS first map frame" "$(METRIC=first-map-frame; ios_values "$tmp/m.log" after)"; fi
+    if [ "$(METRIC=first-map-frame; android_class) $(METRIC=first-map-frame; ios_test) $(android_class) $(ios_test)" = "FirstMapFrameBenchmark test_coldLaunch_measuresFirstMapFrame ColdStartBenchmark test_coldLaunch_measuresFirstFrameAndStartupIntervals" ]; then ok "each metric runs its own benchmark and UI test"; else bad "the benchmark or UI test of a metric"; fi
     if grep -v AppLaunch "$tmp/i.log" >"$tmp/i2.log"; ios_values "$tmp/i2.log" after >/dev/null 2>&1; then bad "a log without AppLaunch was read"; else ok "a log without one of the metrics is refused"; fi
 
     # The run with fake steps. FAKE_FAIL: `<step>` fails always, `series<n>` fails always, `once<n>` fails at its first try.
@@ -341,7 +361,7 @@ FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metr
         run_fake "run-$n" "$n"
         case "$rc $calls" in "3 "*" clean ") case "$calls" in *1-before*) bad "a failed $n still measured" "$out" ;; *) ok "a failed $n: no result, nothing measured, cleaned up" ;; esac ;; *) bad "a failed $n: exit $rc, $calls" "$out" ;; esac
     done
-    for n in "" "--before x" "--before x --after y" "--before x --after y --platform web" "--evaluate" "--bogus"; do
+    for n in "" "--before x" "--before x --after y" "--before x --after y --platform web" "--before x --after y --platform ios --metric jank" "--evaluate" "--bogus"; do
         # shellcheck disable=SC2086 # one word per argument
         bash "$SELF" $n >/dev/null 2>&1; rc=$?
         if [ "$rc" = 2 ]; then ok "usage error: '$n'"; else bad "'$n' exits $rc, not 2"; fi
@@ -360,18 +380,20 @@ while [ $# -gt 0 ]; do
         --before) [ $# -ge 2 ] || usage; BEFORE="$2"; shift 2 ;;
         --after) [ $# -ge 2 ] || usage; AFTER="$2"; shift 2 ;;
         --platform) [ $# -ge 2 ] || usage; PLATFORM="$2"; shift 2 ;;
+        --metric) [ $# -ge 2 ] || usage; METRIC="$2"; shift 2 ;;
         --out) [ $# -ge 2 ] || usage; OUT="$2"; shift 2 ;;
         *) usage ;;
     esac
 done
 [ -n "$BEFORE" ] && [ -n "$AFTER" ] || usage
 case "$PLATFORM" in android | ios) ;; *) usage ;; esac
+case "$METRIC" in cold-start | first-map-frame) ;; *) usage ;; esac
 BEFORE="$(git -C "$ROOT" rev-parse --verify --quiet "$BEFORE^{commit}")" || { echo "cold-start-compare: --before names no commit" >&2; exit 2; }
 AFTER="$(git -C "$ROOT" rev-parse --verify --quiet "$AFTER^{commit}")" || { echo "cold-start-compare: --after names no commit" >&2; exit 2; }
-[ -n "$OUT" ] || OUT="$HOME/agent-workspace/perf/cold-start-$PLATFORM-$(date +%Y%m%d-%H%M%S)"
+[ -n "$OUT" ] || OUT="$HOME/agent-workspace/perf/$METRIC-$PLATFORM-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT" || exit 2
 OUT="$(cd "$OUT" && pwd)"
 if [ -z "${TM_HEAVY_RUN_HELD:-}" ]; then
-    exec "$ROOT/scripts/heavy-run.sh" "$SELF" --before "$BEFORE" --after "$AFTER" --platform "$PLATFORM" --out "$OUT"
+    exec "$ROOT/scripts/heavy-run.sh" "$SELF" --before "$BEFORE" --after "$AFTER" --platform "$PLATFORM" --metric "$METRIC" --out "$OUT"
 fi
 compare

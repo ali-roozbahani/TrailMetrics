@@ -4,6 +4,8 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 
 ## Performance and efficiency
 
+When a change calls for a measurement, and how it is made: `docs/performance/README.md`, "When to measure" (`scripts/perf/measure-scope.sh`,
+`scripts/perf/cold-start-compare.sh`).
 A performance claim names its measurement file under `docs/performance/`; the budget and the metric names are in `docs/performance/README.md`.
 The measurement files: `android-cold-start.md` (the method of the Android cold start), `android-baseline-profile.md` (the
 minified build's cold-start baseline and the baseline profile, tried and not shipped), `ios-cold-start.md`,

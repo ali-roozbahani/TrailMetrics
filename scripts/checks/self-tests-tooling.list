@@ -74,3 +74,4 @@ tooling	swiftlint disable reason self-test	scripts/check-swiftlint-disable-reaso
 tooling	ios version settings self-test	scripts/check-ios-version-settings.sh
 tooling	design tokens check self-test	scripts/check-design-tokens.sh
 tooling	cold start compare self-test	scripts/perf/cold-start-compare.sh
+tooling	measure scope self-test	scripts/perf/measure-scope.sh
