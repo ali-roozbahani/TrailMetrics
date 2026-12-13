@@ -199,7 +199,7 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   never GitHub's branch update. After the owner's "go on" for a red run of `main`, its fix or revert is the next
   PR: the entry `main-ci-red-<run id>`, added with `queue.sh add --first` (`queue.md`, "A red run of `main`").
 - A PR handed to the owner and nothing left to build: wait at most 180 minutes, then report it with
-  its exact merge command (full 40-character SHA) and the entries not pushed yet.
+  its number, review steps and merge method (`queue.md`, "The owner wait") and the entries not pushed yet.
 
 ## Stop and report
 
@@ -233,8 +233,8 @@ The final report to the human has three parts: Done, Not done, Not verified.
 - **The report stands alone**, because the owner often sends only the terminal report to the designer: no
   "see the PR" in place of a result, a reason or a question.
 - The PR description keeps its own headings (`tm-pr-workflow`); this shape is for the chat report.
-- It says what each queue entry ended as, PRs waiting for the owner in queue order with their merge
-  commands (`queue.md`, "The report").
+- It says what each queue entry ended as, PRs waiting for the owner in queue order with their review
+  steps and merge method, no merge command (`queue.md`, "The owner wait").
 - One line per subagent run (agent, name, its `STATUS`, and what you checked after it: the `take`
   output and the diff you read), and the choice between yourself, one implementer and a split with its
   reason.

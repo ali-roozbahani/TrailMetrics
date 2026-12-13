@@ -18,8 +18,8 @@ appears in the merge commit.
 
 ## The orchestrator's part
 
-Once the last subtask is merged: `running-an-epic.md`, step 4 (take `main`, the board commit, the description, one local review and one full gate of the whole branch, one push, the PR, CI, the fixes), and step 5 (the report with the exact merge command
-`gh pr merge <n> --merge --match-head-commit <40-character SHA>`, the human checks with their steps, the account of every local review, and "Drift found" with the evidence). The orchestrator never merges the epic PR.
+Once the last subtask is merged: `running-an-epic.md`, step 4 (take `main`, the board commit, the description, one local review and one full gate of the whole branch, one push, the PR, CI, the fixes), and step 5 (the report with the PR's number, the review steps and the merge method
+"Create a merge commit", the human checks with their steps, the account of every local review, and "Drift found" with the evidence). The orchestrator never merges the epic PR.
 
 ## After the merge
 

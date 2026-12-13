@@ -117,7 +117,7 @@ When every subtask is merged:
 
 Before the report is sent and before the PR is opened, `scripts/epic/check-report.sh <the PR description draft>` and then `scripts/epic/check-report.sh <the report text, written to a file>` must pass: each fails and names the file when a protected-path file that the run changed (the plan, a skill, a script, CODEOWNERS, ...) is not in the text, including one that only the last fix of the run touched. The report lists every such file (`PROTECTED_CHANGED <n>` and its lines). Run it again after the last commit: it reads the branch as it is.
 
-The report of `tm-agent-loop`, "Report", ends the run: the epic PR's link and head SHA, the state of CI, the exact merge command (`gh pr merge <n> --merge --match-head-commit <40-character SHA>`), the human checks of the plan's epic-level Tier 2 that the owner has to do with their steps, the account of every local review, each subtask's and the whole branch's (verdict, `[important]` findings, judged notes, what was done and why), and **"Drift found"** with the **"Evidence"** below.
+The report of `tm-agent-loop`, "Report", ends the run: the epic PR's link and head SHA, the state of CI, the PR's number, the review steps and the merge method ("Create a merge commit", which keeps the subtask merges; the owner merges in the GitHub web UI, so no command: `tm-agent-loop`, `queue.md`, "The owner wait"), the human checks of the plan's epic-level Tier 2 that the owner has to do with their steps, the account of every local review, each subtask's and the whole branch's (verdict, `[important]` findings, judged notes, what was done and why), and **"Drift found"** with the **"Evidence"** below.
 
 ### Evidence (the part that tests the decision to merge locally)
 

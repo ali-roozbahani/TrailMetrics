@@ -207,15 +207,17 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
 When the pushed PR is handed to the owner and nothing is left to build (the next action is `WAIT` on
 it, and its Merge check is posted), the run waits for it with `watch-prs.sh --wait` (default 180 minutes;
 that is the run's maximum wait). A `MERGED` is recorded, `main` is synced, and the run goes on with `next`
-(the hand-over above). On `TIMEOUT` the run ends with the report, which gives the PR waiting for the
-owner with its exact merge command and the full 40-character head SHA:
-
-```bash
-gh pr merge <N> --squash --match-head-commit <40-character SHA> --subject "<PR title> (#<N>)" --body ""
-```
-
-followed by the entries not pushed yet and what each waits for, and the one line with the recent
+(the hand-over above). On `TIMEOUT` the run ends with the report, which hands the waiting PR over as below, followed by the entries not pushed yet and what each waits for, and the one line with the recent
 status of `main` that `SKILL.md`, "Report" asks for.
+
+**How a PR is handed to the owner** (owner decision of 2026-12-12). The owner merges in the GitHub web UI. So the report, and the PR's
+description, give:
+
+- the PR number with its link;
+- the review steps: what to read, and what to try on a device, if anything;
+- the merge method: **Squash and merge**, unless the PR says otherwise (an epic PR does: "Create a merge commit").
+
+Never a `gh pr merge` command. The command in `merge.md` is for the agent's own merges.
 
 ## A new session
 
@@ -234,7 +236,7 @@ from the file.
 
 The shape of `SKILL.md`, "Report" (Done, Not done, Not verified), with one line per queue entry of
 the run under Done or Not done: slug, PR, and what it ended as: `merged <merge sha>`, `handed to
-the owner` (with its merge command), `dropped` (why), or `not pushed` (its status and what it
+the owner` (with its review steps and merge method, "The owner wait"), `dropped` (why), or `not pushed` (its status and what it
 waits for).
 
 ## The full UI run on main
