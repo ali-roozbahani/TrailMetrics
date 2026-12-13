@@ -30,6 +30,12 @@ series taken with the method below.
 
 ## A before/after comparison (2026-12-12)
 
+Run the comparison with one command, never by hand: the script does what this section says, in a fixed order and with a fixed rule.
+
+```bash
+scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android
+```
+
 Comparing two builds needs a **fresh, wiped emulator for each series**, and series of the two builds in turns, for example
 before, after, after, before, after, before, before, after. Series after the first on one emulator start are slower, whichever
 build runs, so a comparison with several series per start measures the order too.
