@@ -219,6 +219,10 @@ description, give:
 
 Never a `gh pr merge` command. The command in `merge.md` is for the agent's own merges.
 
+**Never push to a PR that has been handed over without telling the owner** (owner decision of 2026-12-13): the new head
+SHA, what changed and why, and that a review of the old head no longer covers it. Why: the web UI merges the head it
+shows and does not notice that it moved after the owner's review.
+
 ## A new session
 
 A session never continues from memory. It starts with `tm-pr-workflow`, "Before starting", then
