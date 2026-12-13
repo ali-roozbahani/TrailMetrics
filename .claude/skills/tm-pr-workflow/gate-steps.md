@@ -63,8 +63,12 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   branch and the integration branch run the full suite, and a narrowed pass writes no push marker.
 - **`--static`.** `scripts/pre-push-check.sh --static` runs only the repo checks, the self-tests and the
   static checks, with the gate's commands, under the same lock, and stops at the first failure. It is
-  not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, it records nothing, and neither the
-  push hook, `scripts/gate-result.sh` nor `scripts/epic/merge-subtask.sh` accepts it. An `implementer`
+  not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, and neither the
+  push hook, `scripts/gate-result.sh` nor `scripts/epic/merge-subtask.sh` accepts it. A pass on a clean tree
+  is noted in the git dir, and the full gate of exactly the same commit, base and scope in the same checkout then
+  skips these checks and says so, with the time and the logs of that run (owner decision of 2026-12-12). Run
+  `--static` right before the review and change nothing in between, or the full gate runs them again. Tier 1 says
+  that they ran in `--static`. An `implementer`
   may run it, through `scripts/heavy-run.sh`, and nothing else of the gate.
 - **Secrets.** Never pass a secret (the Maps key among them) on an `xcodebuild` command line:
   `xcodebuild` echoes its arguments, and the gate's log filter hides only Xcode's
