@@ -9,6 +9,14 @@
 # shell command at `.tool_input.command`; exit 0 = no decision (normal
 # permission flow), exit 2 = block, with stderr fed back to Claude as the reason.
 # Registered in .claude/settings.json under PreToolUse with matcher "Bash".
+#
+# The epic exception (owner decision of 2026-12-12, W4 of docs/epics/workflow-speed-and-rules.md). Without the gate's
+# pass marker, one push is allowed: the integration branch of an epic, `feature/epic/<slug>`, while its final gate runs.
+# All of these must hold (epic_gate_running): that branch is checked out; `.gate-running` in the git dir names HEAD and a
+# live scripts/pre-push-check.sh process (the gate writes it only once its repo checks, self-tests and static checks have
+# passed for that commit); and the command is a plain `git push [-u] origin <that branch>`, or a plain `gh pr create`
+# with `--draft`. The review of HEAD is required as for every push. GitHub does not merge a draft, and `gh pr ready` is
+# blocked here until the gate has passed on HEAD, so a PR whose gate runs or is red cannot be merged.
 
 set -euo pipefail
 
@@ -64,6 +72,43 @@ self_test() {
     # The verdict is recorded before the full gate (which refuses to start without it), so it is older than the marker.
     mkrepo order gh;          verdict "$sha APPROVE"; sleep 1; marker; expect "verdict older than marker passes" 0 "git push"
 
+    # The epic exception. A stand-in for the running gate: a script named pre-push-check.sh that sleeps.
+    local gate_pid dead_pid epic=feature/epic/demo
+    mkdir -p "$tmp/fake" && printf '#!/bin/bash\nwhile :; do sleep 0.2; done\n' > "$tmp/fake/pre-push-check.sh"
+    bash "$tmp/fake/pre-push-check.sh" & gate_pid=$!
+    # running <head> <pid>: the gate's note
+    running() { echo "$1 $2" > "$(git -C "$repo" rev-parse --path-format=absolute --git-path .gate-running)"; }
+    # epicrepo <name>: a reviewed epic branch whose final gate runs
+    epicrepo() { mkrepo "$1" gh; git -C "$repo" switch -q -c "$epic"; verdict "$sha ESCALATE_TO_HUMAN"; running "$sha" "$gate_pid"; }
+    epicrepo e-push;  expect "epic, gate running: the push passes" 0 "git push -u origin $epic"
+                      expect "epic, gate running: the push with an output suffix passes" 0 "git push -u origin $epic 2>&1 | tail -3"
+                      expect "epic, gate running: a draft PR passes" 0 "gh pr create --draft --base main --title x --body-file b.md"
+                      expect "epic, gate running: a draft PR with a real title passes" 0 "gh pr create --draft --base main --title 'feat(theme): x & y; z' --body-file b.md"
+                      expect "epic, gate running: a PR without --draft blocks" 2 "gh pr create --base main --title x --body-file b.md"
+                      expect "epic, gate running: --draft inside the title is not the flag" 2 "gh pr create --base main --title 'x --draft y' --body-file b.md"
+                      expect "epic, gate running: a command after a quoted title blocks" 2 "gh pr create --draft --title 'x'; git push origin main"
+                      expect "epic, gate running: a draft PR that names the epic branch passes" 0 "gh pr create --draft --base main --head $epic --title x --body-file b.md"
+                      expect "epic, gate running: a draft PR of a longer branch name blocks" 2 "gh pr create --draft --base main --head $epic-two --title x"
+                      expect "epic, gate running: a draft PR of another branch blocks" 2 "gh pr create --draft --head other --base main"
+                      expect "epic, gate running: a bare push blocks" 2 "git push"
+                      expect "epic, gate running: a push of another branch blocks" 2 "git push -u origin chore/other"
+                      expect "epic, gate running: a forced push blocks" 2 "git push --force origin $epic"
+                      expect "epic, gate running: a second command blocks" 2 "git push -u origin $epic && git push origin main"
+                      expect "epic, gate running: ending the draft blocks" 2 "gh pr ready 12"
+                      expect "epic, gate running: making a draft again passes" 0 "gh pr ready 12 --undo"
+    epicrepo e-noreview; verdict "$other APPROVE"; expect "epic, gate running: no review of HEAD blocks" 2 "git push -u origin $epic"
+    epicrepo e-changes;  verdict "$sha CHANGES"; expect "epic, gate running: a CHANGES review blocks" 2 "git push -u origin $epic"
+    epicrepo e-nonote;   rm "$repo/.git/.gate-running"; expect "epic, no gate running: blocks" 2 "git push -u origin $epic"
+    epicrepo e-other;    running "$other" "$gate_pid"; expect "epic, the gate runs on another commit: blocks" 2 "git push -u origin $epic"
+    epicrepo e-notgate;  running "$sha" "$$"; expect "epic, the process is no gate: blocks" 2 "git push -u origin $epic"
+    epicrepo e-garbage;  running "$sha" "x 1"; expect "epic, a malformed note: blocks" 2 "git push -u origin $epic"
+    epicrepo e-branch;   git -C "$repo" switch -q -c chore/demo-s1; expect "another branch, gate running: blocks" 2 "git push -u origin chore/demo-s1"
+    sleep 0 & dead_pid=$!; wait "$dead_pid"
+    epicrepo e-dead;     running "$sha" "$dead_pid"; expect "epic, the gate has ended: blocks" 2 "git push -u origin $epic"
+    epicrepo e-ready;    rm "$repo/.git/.gate-running"; marker; expect "epic, the gate passed: ending the draft passes" 0 "gh pr ready 12"
+                         expect "epic, the gate passed: a PR that is no draft passes" 0 "gh pr create --base main --title x --body-file b.md"
+    kill "$gate_pid" 2>/dev/null; wait "$gate_pid" 2>/dev/null || true
+
     # The shared corpus, in the state "nothing allowed yet" (no marker, no review): `push` lines must
     # block, `nopush` lines must pass. require-local-review.sh runs the same file.
     local corpus kind cmd line n=0
@@ -118,7 +163,15 @@ fi
 VALUE_OPTS='(-C|-c|--git-dir|--work-tree|--namespace|--config-env|--super-prefix|-R|--repo|--hostname)'
 OPTS="([[:space:]]+${VALUE_OPTS}[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*"
 PUSH_RE="(^|[^[:alnum:]_=-])(git${OPTS}[[:space:]]+push|gh${OPTS}[[:space:]]+pr[[:space:]]+create)([^[:alnum:]_-]|\$)"
-if ! printf '%s\n' "$COMMAND" | tr -d "\"'" | grep -qE "$PUSH_RE"; then
+# `gh pr ready` ends a draft: it needs the gate's pass marker and the review like a push, with no exception. `--undo`
+# makes a draft again and is let through.
+READY_RE="(^|[^[:alnum:]_=-])gh${OPTS}[[:space:]]+pr[[:space:]]+ready([^[:alnum:]_-]|\$)"
+STRIPPED="$(printf '%s\n' "$COMMAND" | tr -d "\"'")"
+IS_READY=false
+if printf '%s\n' "$STRIPPED" | grep -qE "$READY_RE" && ! printf '%s\n' "$STRIPPED" | grep -qE '[[:space:]]--undo([[:space:]]|$)'; then
+    IS_READY=true
+fi
+if [ "$IS_READY" = false ] && ! printf '%s\n' "$STRIPPED" | grep -qE "$PUSH_RE"; then
     exit 0
 fi
 
@@ -169,23 +222,63 @@ MARKER="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-p
     exit 2
 }
 
-# The gate script must have been run and passed since the last commit.
-if [ ! -f "$MARKER" ]; then
+# epic_gate_running: 0 when the epic exception of the header holds for this command, else prints why not and returns 1.
+epic_gate_running() {
+    local branch file head pid extra rest
+    [ "$IS_READY" = false ] || { echo "a draft is ended only after the gate has passed"; return 1; }
+    branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)" || { echo "HEAD is not on a branch"; return 1; }
+    [[ "$branch" =~ ^feature/epic/[A-Za-z0-9._-]+$ ]] || { echo "$branch is not an epic's integration branch"; return 1; }
+    file="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .gate-running 2>/dev/null)" || return 1
+    [ -f "$file" ] || { echo "no full gate is running its long steps here"; return 1; }
+    read -r head pid extra < "$file" || true
+    [ -z "$extra" ] && [[ "$pid" =~ ^[0-9]+$ ]] && [ "$head" = "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" ] \
+        || { echo "the running gate is not on HEAD"; return 1; }
+    kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= 2>/dev/null | grep -qE '(^|[ /])pre-push-check\.sh( |$)' \
+        || { echo "the gate that wrote the note has ended"; return 1; }
+    # One plain command, so that nothing else rides on the exception. A quoted text (a PR title such as 'feat(x): y') is
+    # one word here, whatever it says; one in double quotes with a `$` or a backquote stays as it is and blocks below. An
+    # output suffix is allowed.
+    rest="$(printf '%s' "$COMMAND" | sed -E "s/'[^']*'/QUOTED/g; s/\"[^\"\$\`]*\"/QUOTED/g" | sed -E 's/[[:space:]]+2>&1([[:space:]]*\|[[:space:]]*tail[[:space:]]+-[0-9]+)?[[:space:]]*$//; s/[[:space:]]+$//')"
+    case "$rest" in
+        *[\;\&\|\`\$\(\)\<\>]* | *$'\n'*) echo "the command is not one plain command"; return 1 ;;
+        "git push origin $branch" | "git push -u origin $branch") return 0 ;;
+        'gh pr create '*)
+            rest=" $rest "
+            rest="${rest/ --head $branch / }"
+            case "$rest" in
+                *' --head '* | *' -H '* | *' --head='* | *' --repo '* | *' --repo='* | *' -R '*) echo "the PR must be of the branch that is checked out"; return 1 ;;
+                *' --draft '*) return 0 ;;
+            esac
+            echo "while the gate runs the PR is opened with --draft"
+            return 1 ;;
+    esac
+    echo "while the gate runs only a plain push of $branch and a draft PR are allowed"
+    return 1
+}
+
+# The gate script must have been run and passed since the last commit, or the epic exception holds.
+LAST_COMMIT_TIME="$(git -C "$REPO_ROOT" log -1 --format=%ct 2>/dev/null || echo 0)"
+MARKER_TIME="$(stat -c %Y "$MARKER" 2>/dev/null || stat -f %m "$MARKER" 2>/dev/null || echo 0)"
+EPIC_WHY_NOT=""
+EPIC_RUNNING=false
+if [ ! -f "$MARKER" ] || [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; then
+    if EPIC_WHY_NOT="$(epic_gate_running)"; then EPIC_RUNNING=true; fi
+fi
+if [ "$EPIC_RUNNING" = false ] && [ ! -f "$MARKER" ]; then
     {
         echo "Blocked: scripts/pre-push-check.sh has not been run yet in $REPO_ROOT (the checkout of the session directory)."
         echo "Run, as a command of its own, from the clone: scripts/pre-push-check.sh"
         echo "Then push with: git push -u origin <branch>   (alone, or with a suffix such as 2>&1 | tail -5)"
+        echo "The exception for an epic whose final gate runs does not hold: $EPIC_WHY_NOT."
     } >&2
     exit 2
 fi
 
-LAST_COMMIT_TIME="$(git -C "$REPO_ROOT" log -1 --format=%ct 2>/dev/null || echo 0)"
-MARKER_TIME="$(stat -c %Y "$MARKER" 2>/dev/null || stat -f %m "$MARKER" 2>/dev/null || echo 0)"
-
-if [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; then
+if [ "$EPIC_RUNNING" = false ] && [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; then
     {
         echo "Blocked: a commit was made after the last successful scripts/pre-push-check.sh run in $REPO_ROOT."
         echo "Run again, as a command of its own: scripts/pre-push-check.sh   (then push; a new commit also needs a new review)"
+        echo "The exception for an epic whose final gate runs does not hold: $EPIC_WHY_NOT."
     } >&2
     exit 2
 fi

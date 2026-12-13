@@ -16,6 +16,31 @@ something is faster or slower names the measurement (a file under `docs/performa
 - **Emulator and simulator numbers are labeled as such.** They describe the code on that setup, not what a
   user's phone does; a number from a real device says so too.
 
+## When to measure
+
+Owner decision of 2026-12-12. A measurement is made when a change touches what it measures, and before every release. It is not
+made for other changes.
+
+**On a change.** `scripts/perf/measure-scope.sh --base "$(git merge-base HEAD origin/main)"` says which measurement a branch calls for; the
+gate prints the same answer. For each one that is not `none`:
+
+```bash
+scripts/perf/cold-start-compare.sh --before "$(git merge-base HEAD origin/main)" --after HEAD --platform <android|ios>
+scripts/perf/cold-start-compare.sh --before ... --after HEAD --platform <android|ios> --metric first-map-frame
+```
+
+- Once per PR, before the local review; once per epic, after its last subtask and before the whole-branch review.
+- The PR description says the result with its numbers, or `Performance: none called for`.
+- `SLOWER` stops the PR for the owner, with the numbers. `NO_RESULT` is repeated once and then reported as not measured.
+- A change that the script names but that cannot affect the launch (a comment, a moved test hook) may go without a measurement. The PR
+  then says so, with the reason.
+- The first map frame on Android varies by the network (series medians from 1275 to 2056 ms on one build, 2026-12-10). Read `SLOWER` there
+  as "look closer", and say so.
+
+**Before a release.** The release documents have the step: cold start and first map frame of the release commit, on both platforms, against
+the baselines below and the 10% budget above. A regression over the budget is the owner's decision before the upload. The two-hour tracking
+runs are not part of it.
+
 ## Metrics
 
 The same names on both platforms. Each measurement file states the metric's name, the tool, the setup, the

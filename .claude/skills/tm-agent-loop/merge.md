@@ -66,8 +66,8 @@ gh pr merge <N> --squash --match-head-commit <SHA> --subject "<PR title> (#<N>)"
 human's squash merge does. Then post the "Merge check" comment with the result
 ("Auto-merge") and, if the PR merged, do the after-merge cleanup in the same run.
 
-The epic PR into `main` is merged by the human, on their own explicit command, with
-`gh pr merge --match-head-commit <tested SHA>` ("Never"). If the epic touches a protected
+The epic PR into `main` is merged by the human, in the GitHub web UI with "Create a merge commit" ("Never";
+`epic-orchestration`, `merging-the-epic.md`). If the epic touches a protected
 path, the human also approves the PR on GitHub (Decision 5). The subtasks of an epic are not PRs and
 have no Merge check: they are merged locally (`epic-orchestration`, `running-an-epic.md`); the epic PR gets
 the Merge check like any PR, and its condition 5 is "no" when the plan or another protected file is in it.

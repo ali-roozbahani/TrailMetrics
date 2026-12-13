@@ -43,6 +43,10 @@
 # that is missing, malformed or for anything else runs them. Room's stale schema output is still cleared. The note is
 # not taken on its own word: the log folder it names must hold that run's own last line, `STATIC_EXIT 0 HEAD <commit>`,
 # as the last line of `static-exit.log`, which the run writes when it ends (gate_static_exit).
+# Running note (owner decision of 2026-12-12, W4 of docs/epics/workflow-speed-and-rules.md): a full gate that is not
+# narrowed writes `<head> <pid>` to `.gate-running` in the git dir once (a) and (b) have passed or were skipped for a
+# noted --static pass, and removes it when it ends. While that process lives, the push hook lets an epic's integration
+# branch be pushed and its PR be opened as a draft, so CI runs next to the long steps. It is not a pass.
 # The light/test-only/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their
 # order.
 #
@@ -854,6 +858,19 @@ gate_end_reports() {
     report_review_verdict || true
 }
 
+# gate_running_begin, gate_running_end: the running note (header, "Running note"). Only a full gate that may end in a push
+# marker writes one, and a run removes only its own. A failure to write it is no failure of the gate: the hook then blocks.
+gate_running_begin() {
+    local file
+    [ "$GATE_MODE" != static ] && [ "$DECISION" = full ] && [ "$GATE_NARROWED" != true ] || return 0
+    file="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .gate-running 2>/dev/null)" || return 0
+    if echo "$GATE_HEAD $$" > "$file"; then GATE_RUNNING_FILE="$file"; fi
+}
+gate_running_end() {
+    [ -n "${GATE_RUNNING_FILE:-}" ] && [ "$(cat "$GATE_RUNNING_FILE" 2>/dev/null)" = "$GATE_HEAD $$" ] && rm -f "$GATE_RUNNING_FILE"
+    return 0
+}
+
 # gate_static_file: the path of this checkout's static-pass note (a linked worktree has its own).
 gate_static_file() {
     git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .static-passed 2>/dev/null
@@ -982,6 +999,7 @@ gate_run_sequence() {
         gate_static_checks
     fi
     gate_pre_long_checks
+    gate_running_begin
     gate_unit_tests
     gate_builds
     gate_ui_tests
@@ -995,7 +1013,7 @@ gate_set_exit_trap() {
     if [ "$GATE_MODE" = static ]; then
         trap 'gate_static_exit "$?"' EXIT
     else
-        trap 'rc=$?; echo "GATE_EXIT $rc HEAD $GATE_HEAD"' EXIT
+        trap 'rc=$?; gate_running_end; echo "GATE_EXIT $rc HEAD $GATE_HEAD"' EXIT
     fi
 }
 
@@ -1318,6 +1336,7 @@ gate_self_test() {
             gate_exec() {
                 echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"
                 echo "$GATE_CURRENT_STEP: $*" >> "$ST_ARGS"
+                if [ -n "${ST_RUNNING_LOG:-}" ] && grep -q "^$st_sha " "$st_repo/.git/.gate-running" 2>/dev/null; then echo "$GATE_CURRENT_STEP" >> "$ST_RUNNING_LOG"; fi
                 [ "$GATE_CURRENT_STEP" != "$ST_FAIL_STEP" ]
             }
             gate_self_test_list() {
@@ -1773,6 +1792,30 @@ CASES
     else st_bad "a --static pass on a dirty tree was noted"; fi
     rm -f "$st_repo/new-file" "$sp_note"
 
+    # 2a-3. The running note (W4): there from the first long step to the end of a full gate, also of one that fails; never
+    # before the cheap checks have passed, and never for a narrowed pass, a light diff or --static.
+    local rn_note="$st_repo/.git/.gate-running" rn_got
+    st_running() { # st_running <name> <st_run arguments...>: the first step during which the note named this commit
+        local name="$1"; shift
+        rm -f "$rn_note" "$ST_ROOT/$name.during"
+        ST_RUNNING_LOG="$ST_ROOT/$name.during" st_run "$@"
+        if [ -f "$ST_ROOT/$name.during" ]; then head -n 1 "$ST_ROOT/$name.during"; else echo never; fi
+    }
+    rn_got="$(st_running rn-full full full true true true - rn-full)"
+    if [ "$rn_got" = "unit tests" ] && [ ! -e "$rn_note" ]; then st_ok "the running note is there from the first long step and gone after a pass"
+    else st_bad "the running note of a pass: first seen at '$rn_got', left: $(cat "$rn_note" 2>/dev/null)"; fi
+    rn_got="$(st_running rn-red full full true true true assembleDebug rn-red)"
+    if [ "$rn_got" = "unit tests" ] && [ ! -e "$rn_note" ]; then st_ok "a red gate removes its running note"
+    else st_bad "the running note of a red gate: '$rn_got', left: $(cat "$rn_note" 2>/dev/null)"; fi
+    if [ "$(st_running rn-cheap full full true true true detekt rn-cheap)" = never ]; then st_ok "a gate that fails a cheap check never writes a running note"
+    else st_bad "a gate that failed detekt wrote a running note"; fi
+    if [ "$(st_running rn-narrowed full full true false false - rn-narrowed "" "" true "" "gate without the UI suites")" = never ] \
+        && [ "$(st_running rn-light full light false false false - rn-light)" = never ] \
+        && [ "$(st_running rn-static static full true true true - rn-static)" = never ]; then
+        st_ok "a narrowed pass, a light diff and --static write no running note"
+    else st_bad "a narrowed pass, a light diff or --static wrote a running note"; fi
+    rm -f "$st_repo/.git/.static-passed"
+
     # 2d-2. The UI risk of an epic subtask (W1 of docs/epics/workflow-speed-and-rules.md), with the real detection in a
     # scratch repository that holds a plan: only `ui_risk: none`, for the subtask and for its gate_with, turns both UI
     # suites off and narrows the pass. Everything unclear, the integration branch and an ordinary branch keep them.
@@ -2196,6 +2239,11 @@ echo
 # Report only: how the classifier sees this branch's diff. Never stops the gate.
 echo "==> protected-path classification of this branch (report only, never fails the gate)"
 scripts/check-protected-paths.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
+
+# Report only: the performance measurements this branch calls for (docs/performance/README.md, "When to measure"). The
+# gate never measures and never fails on it.
+echo "==> performance measurements this branch calls for (report only, never fails the gate)"
+scripts/perf/measure-scope.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
 
 # Report only: the change classification above and the files behind it. Never stops the gate.
 echo "==> change classification of this branch (report only, never fails the gate): $DECISION"

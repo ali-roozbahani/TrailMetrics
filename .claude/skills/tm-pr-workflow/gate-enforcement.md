@@ -10,6 +10,10 @@ How it is enforced, and what that means for the order of operations:
   always **commit → `--static` → local review → run the gate → push** (the gate refuses to start without the
   review's verdict for HEAD: `tm-agent-loop`, section 5). Any new commit (a fix, an amend, a review
   change) needs a fresh gate run before the next push.
+  **One exception, for an epic's integration branch** (owner decision of 2026-12-12): while its full gate runs on HEAD and
+  has passed the cheap checks, a plain push of that branch and a PR opened with `--draft` are allowed, with the review of
+  HEAD recorded. `gh pr ready` is blocked until the gate has passed. How it is used: `epic-orchestration`,
+  `running-an-epic.md`, step 4.5; what the hook checks: its header. Every other branch waits for the gate's pass.
 - The gate decides whether to run the iOS steps from **committed** changes only
   (`git diff --no-renames <merge-base with origin/main> HEAD`). Uncommitted iOS edits won't trigger
   them, which is one more reason to commit first.

@@ -20,6 +20,13 @@ If the hook blocks a call, its message says why: report the message, never look 
 same effect (another tool, a wrapper, a rewritten command, a script you write). A blocked call is a
 `BLOCKED` report, not a puzzle.
 
+**A block holds for the file, not for the tool** (owner decision of 2026-12-12). When the hook blocks reading a file, do
+not read the same file through the shell or in any other way, also when the shell would let you. Name the file and the
+block in your report under `NOTES`, and go on without it: use the summary your own command printed, or the log you wrote
+yourself ("Tests", below). When you cannot go on without the file, stop with `STATUS: BLOCKED`, and the orchestrator
+asks the owner. Why: a worker once read the output files of its own background runs through the shell after the hook had blocked
+them for Read. They were harmless, but a guard that is walked around guards nothing.
+
 ## Your input
 
 Your prompt is one line, `TASK_FILE: <absolute path>`. Read that file first and only then do anything
@@ -57,6 +64,14 @@ and SwiftLint, and they record no pass. That command, with no other argument and
 command, is the one part of the gate the guard allows you. You never run the gate itself
 (`scripts/pre-push-check.sh` without `--static`), the queue, the review scripts or anything under
 `scripts/subagent/`: those are the orchestrator's.
+
+**Reading the result of a long run.** A command that takes more than a few minutes is moved to the background, and the file its
+output then goes to is outside your worktree: you may not read it. So write the log into the worktree's git-ignored `build/`
+folder yourself, the one place outside `Allowed paths` you may write to, and read it there:
+
+```
+cd <Worktree> && mkdir -p build/worker-logs && scripts/heavy-run.sh <command> > build/worker-logs/<name>.log 2>&1; echo "exit $?"; tail -n 20 build/worker-logs/<name>.log
+```
 
 ## Waiting
 

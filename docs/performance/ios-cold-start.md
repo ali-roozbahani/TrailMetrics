@@ -98,6 +98,12 @@ anything is not distinguishable from noise in one series.
 `AppLaunch` ends at the app's first frame, **also when that frame is empty**. A change that draws an empty frame first therefore
 makes `AppLaunch` faster while the user waits longer for the screen. `FirstScreenAppear` shows that, so a comparison reads both.
 
+Run the comparison with one command, never by hand: the script does what this section says, in a fixed order and with a fixed rule.
+
+```bash
+scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform ios
+```
+
 The `theme-tokens` epic (#615) did exactly this: its first frame was empty until the stored theme was read. Its fix draws the first
 screen at once when the theme is already known. Medians of 2 series of 20 launches per build, in turns:
 
