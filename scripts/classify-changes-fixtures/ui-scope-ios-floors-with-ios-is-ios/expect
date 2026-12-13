@@ -1,0 +1,3 @@
+args: --ui-scope --base {BASE}
+decision: ui-scope: ios
+contains: config/ios-package-coverage-floors.properties  (none)

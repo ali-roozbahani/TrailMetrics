@@ -8,9 +8,11 @@
 #                                           (gate_review_precondition; the order and why: tm-agent-loop, section 5)
 #   scripts/pre-push-check.sh --static      only the repo checks, the self-tests and the static checks (groups a and b
 #                                           below), same commands, same lock; last line `STATIC_EXIT <n> HEAD <sha>`.
-#                                           NOT a gate pass: it records nothing, so no push hook, gate-result.sh or
-#                                           merge-subtask.sh accepts it. The implementer may run it in its worktree.
-#   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only),
+#                                           NOT a gate pass: no push hook, gate-result.sh or merge-subtask.sh accepts
+#                                           it. A pass on a clean tree is noted in `.static-passed` in the git dir, so
+#                                           that the full gate of the same commit and scope does not repeat it ("Static
+#                                           pass" below). The implementer may run it in its worktree.
+#   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only), the static pass,
 #                                           the stop at the first failure, --static, the review precondition, the
 #                                           epic-subtask detection, the UI risk, the iOS UI selection and the narrowed pass (no real
 #                                           step runs; exit 0 = all ok)
@@ -35,6 +37,14 @@
 #       with coverage, and their logic coverage against config/ios-package-coverage-floors.properties
 #   (d) coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build
 #   (e) the Android UI tests, then the iOS UI tests
+# Static pass (owner decision of 2026-12-12, W3 of docs/epics/workflow-speed-and-rules.md): the full gate leaves (a) and
+# (b) out when `.static-passed` of this checkout says that --static passed for exactly this commit, base, decision and
+# scope, and the tree is clean (gate_static_reusable). It prints the skip with the time and the logs of that run. A note
+# that is missing, malformed or for anything else runs them. Room's stale schema output is still cleared.
+# Running note (owner decision of 2026-12-12, W4 of docs/epics/workflow-speed-and-rules.md): a full gate that is not
+# narrowed writes `<head> <pid>` to `.gate-running` in the git dir once (a) and (b) have passed or were skipped for a
+# noted --static pass, and removes it when it ends. While that process lives, the push hook lets an epic's integration
+# branch be pushed and its PR be opened as a draft, so CI runs next to the long steps. It is not a pass.
 # The light/test-only/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their
 # order.
 #
@@ -46,8 +56,8 @@
 # the coverage report, assembleDebug and its analytics check, the production XCFramework and its check, the iOS build
 # and its analytics check, the checks before the long steps and both UI suites.
 # An epic subtask (gate_epic_subtask_tip: the branch is `<type>/<slug>-<subtask>`, exactly one local
-# `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD) is classified for test-only from that tip,
-# not from the merge-base with origin/main; every other base-compared check keeps the merge-base. Such a narrowed
+# `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD) is classified for test-only, for the UI scope and
+# for the iOS steps from that tip, not from the merge-base with origin/main; every base-compared check keeps the merge-base. Such a narrowed
 # pass is recorded in `.gate-passed-heads` (scripts/epic/merge-subtask.sh) but writes no push marker, and removes a
 # marker an earlier run left: no push can rest on it.
 # UI risk (owner decision of 2026-12-12, W1 of docs/epics/workflow-speed-and-rules.md): an epic subtask found the same
@@ -846,13 +856,82 @@ gate_end_reports() {
     report_review_verdict || true
 }
 
-# The end of a --static run that passed. It records nothing: no pass marker, no `.gate-passed-heads` line, and its
-# last line is STATIC_EXIT, which scripts/gate-result.sh does not read. So no push and no merge can rest on it.
+# gate_running_begin, gate_running_end: the running note (header, "Running note"). Only a full gate that may end in a push
+# marker writes one, and a run removes only its own. A failure to write it is no failure of the gate: the hook then blocks.
+gate_running_begin() {
+    local file
+    [ "$GATE_MODE" != static ] && [ "$DECISION" = full ] && [ "$GATE_NARROWED" != true ] || return 0
+    file="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .gate-running 2>/dev/null)" || return 0
+    if echo "$GATE_HEAD $$" > "$file"; then GATE_RUNNING_FILE="$file"; fi
+}
+gate_running_end() {
+    [ -n "${GATE_RUNNING_FILE:-}" ] && [ "$(cat "$GATE_RUNNING_FILE" 2>/dev/null)" = "$GATE_HEAD $$" ] && rm -f "$GATE_RUNNING_FILE"
+    return 0
+}
+
+# gate_static_file: the path of this checkout's static-pass note (a linked worktree has its own).
+gate_static_file() {
+    git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .static-passed 2>/dev/null
+}
+
+# gate_static_scope: what decides which checks (a) and (b) run and against what, as one word: the base, the decision,
+# whether the iOS steps run and whether a test-only diff has Gradle tests (Android lint).
+gate_static_scope() {
+    echo "$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$BASE_REF^{commit}" 2>/dev/null || echo no-base):$DECISION:$RUN_IOS_STEPS:$([ -n "$TEST_GRADLE_TASKS" ] && echo gradle || echo -)"
+}
+
+# gate_tree_clean: no changed and no untracked file (git-ignored ones aside). An error is a no.
+gate_tree_clean() {
+    local out
+    out="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=all 2>/dev/null)" && [ -z "$out" ]
+}
+
+# gate_static_begin: a --static run starts. The note of an earlier run goes, so a run that fails leaves none, and the
+# tree is looked at before the first check.
+gate_static_begin() {
+    local file
+    GATE_STATIC_CLEAN=false
+    file="$(gate_static_file)" && rm -f "$file"
+    if gate_tree_clean; then GATE_STATIC_CLEAN=true; fi
+}
+
+# gate_static_note: a --static run passed. One line, `<head> <scope> <UTC time> <log directory>`, only when the tree was
+# clean before and after the checks and HEAD is the commit they ran on. Anything else writes nothing.
+gate_static_note() {
+    local file
+    [ "${GATE_STATIC_CLEAN:-false}" = true ] && gate_tree_clean \
+        && [ "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" = "$GATE_HEAD" ] \
+        && [[ "$GATE_HEAD" =~ ^[0-9a-f]{40}$ ]] && file="$(gate_static_file)" || return 1
+    printf '%s %s %s %s\n' "$GATE_HEAD" "$(gate_static_scope)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GATE_LOG_DIR" > "$file"
+}
+
+# gate_static_reusable: 0 when the full gate may leave (a) and (b) out (header, "Static pass"); sets GATE_STATIC_FROM to
+# the time and the logs of the run it relies on. Every doubt is a 1.
+gate_static_reusable() {
+    local file head scope when logs extra
+    GATE_STATIC_FROM=""
+    file="$(gate_static_file)" && [ -f "$file" ] && [ "$(wc -l < "$file" | tr -d ' ')" = 1 ] || return 1
+    read -r head scope when logs extra < "$file" || return 1
+    [ "$head" = "$GATE_HEAD" ] && [ "$head" = "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" ] || return 1
+    [ "$scope" = "$(gate_static_scope)" ] || return 1
+    case "$scope" in no-base:*) return 1 ;; esac
+    [[ "$when" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] && [ -n "$logs" ] && [ -z "$extra" ] || return 1
+    gate_tree_clean || return 1
+    GATE_STATIC_FROM="$when, logs $logs"
+}
+
+# The end of a --static run that passed. No pass marker, no `.gate-passed-heads` line, and its last line is
+# STATIC_EXIT, which scripts/gate-result.sh does not read. So no push and no merge can rest on it.
 gate_finish_static() {
     echo
     echo "Logs of every step: $GATE_LOG_DIR"
-    echo "Static checks passed (repo checks, self-tests, static checks). This is not a gate pass: nothing is recorded;"
+    echo "Static checks passed (repo checks, self-tests, static checks). This is not a gate pass:"
     echo "run scripts/pre-push-check.sh before a push."
+    if gate_static_note; then
+        echo "Noted for this commit and scope: the full gate does not repeat these checks."
+    else
+        echo "Not noted (the tree was not clean, or HEAD moved): the full gate runs these checks again."
+    fi
     exit 0
 }
 
@@ -890,14 +969,25 @@ gate_finish_full() {
     exit 0
 }
 
-# The whole run, in the order of the header. --static ends after (b).
+# The whole run, in the order of the header. --static ends after (b); a full run after a noted --static starts at (c).
 gate_run_sequence() {
-    gate_repo_checks
-    gate_static_checks
     if [ "$GATE_MODE" = static ]; then
+        gate_static_begin
+        gate_repo_checks
+        gate_static_checks
         gate_finish_static
     fi
+    if gate_static_reusable; then
+        echo "==> repo checks, self-tests and static checks"
+        echo "    skipped: --static passed for this commit and scope at $GATE_STATIC_FROM"
+        # gate_static_checks clears it before its first Gradle step; the reason is there.
+        rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
+    else
+        gate_repo_checks
+        gate_static_checks
+    fi
     gate_pre_long_checks
+    gate_running_begin
     gate_unit_tests
     gate_builds
     gate_ui_tests
@@ -911,7 +1001,7 @@ gate_set_exit_trap() {
     if [ "$GATE_MODE" = static ]; then
         trap 'rc=$?; echo "STATIC_EXIT $rc HEAD $GATE_HEAD"' EXIT
     else
-        trap 'rc=$?; echo "GATE_EXIT $rc HEAD $GATE_HEAD"' EXIT
+        trap 'rc=$?; gate_running_end; echo "GATE_EXIT $rc HEAD $GATE_HEAD"' EXIT
     fi
 }
 
@@ -1033,6 +1123,33 @@ gate_ui_risk() {
     else
         UI_RISK_NOTE="the UI tests run: $why"
     fi
+}
+
+# gate_touches_ios <base>: prints true when the diff from <base> to HEAD has an iOS path (IOS_PATHS, not
+# IOS_PATHS_EXCLUDED), false when it has none, and true when the list cannot be read (fail safe).
+gate_touches_ios() {
+    local list path answer=false
+    list="$(mktemp 2>/dev/null)" || { echo true; return 0; }
+    if git -C "$REPO_ROOT" diff --no-ext-diff --no-renames --name-only -z --end-of-options "$1" HEAD >"$list" 2>/dev/null; then
+        while IFS= read -r -d '' path; do
+            if [[ "$path" =~ $IOS_PATHS ]] && [[ ! "$path" =~ $IOS_PATHS_EXCLUDED ]]; then answer=true; fi
+        done <"$list"
+    else
+        answer=true
+    fi
+    rm -f "$list"
+    echo "$answer"
+}
+
+# gate_subtask_scope: an epic subtask is scoped by its own diff, from the integration tip (TEST_SCOPE_BASE), not by the
+# diff to main, which also holds every subtask merged before it (owner decision of 2026-12-12, W2 of
+# docs/epics/workflow-speed-and-rules.md). Sets UI_SCOPE_BASE and, for a subtask, TOUCHES_IOS_OR_SHARED. A problem of
+# the iOS scope block (IOS_SCOPE_PROBLEM) keeps its `true`.
+gate_subtask_scope() {
+    UI_SCOPE_BASE="$BASE_REF"
+    [ "$DECISION" = full ] && [ -n "${GATE_SUBTASK_LABEL:-}" ] || return 0
+    UI_SCOPE_BASE="$TEST_SCOPE_BASE"
+    [ -n "${IOS_SCOPE_PROBLEM:-}" ] || TOUCHES_IOS_OR_SHARED="$(gate_touches_ios "$UI_SCOPE_BASE")"
 }
 
 # gate_ios_steps_then_ui_risk: sets RUN_IOS_STEPS, then lets the plan's ui_risk turn the UI suites off. In this order: a
@@ -1207,6 +1324,7 @@ gate_self_test() {
             gate_exec() {
                 echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"
                 echo "$GATE_CURRENT_STEP: $*" >> "$ST_ARGS"
+                if [ -n "${ST_RUNNING_LOG:-}" ] && grep -q "^$st_sha " "$st_repo/.git/.gate-running" 2>/dev/null; then echo "$GATE_CURRENT_STEP" >> "$ST_RUNNING_LOG"; fi
                 [ "$GATE_CURRENT_STEP" != "$ST_FAIL_STEP" ]
             }
             gate_self_test_list() {
@@ -1599,6 +1717,81 @@ gate_self_test() {
         st_ok "a failed selected iOS UI step stops the gate and records no pass"
     else st_bad "a failed selected iOS UI step: rc $(cat "$ST_ROOT/ui-select-fail.rc")"; fi
 
+    # 2a-2. The static pass (W3): st_run's scratch repository, a --static run and then a full one. st_pair runs both, with
+    # a command between them, and prints `reused` when the full run skipped (a) and (b), else `ran`.
+    local sp_steps
+    st_git_repo() { git -C "$st_repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+    st_pair() { # st_pair <name> <command between> [<decision> <ios steps> of the full run]
+        st_run static full true true true - "$1-static"
+        eval "$2"
+        st_run full "${3:-full}" "${4:-true}" true true - "$1"
+        sp_steps="$(st_steps "$1")"
+        case "$sp_steps" in 'board check|'*) echo ran ;; *) echo reused ;; esac
+    }
+    local sp_note="$st_repo/.git/.static-passed" sp_got sp_name sp_between
+    rm -f "$sp_note"
+    sp_got="$(st_pair sp-same :)"
+    if [ "$sp_got" = reused ] && [ "$(st_steps sp-same)" = "${full#"$a$b"}" ] && [ "$(st_last sp-same)" = "GATE_EXIT 0 HEAD $st_sha" ] \
+        && [ -e "$st_repo/.git/.pre-push-check-passed" ] && grep -q '^    skipped: --static passed for this commit and scope at ' "$ST_ROOT/sp-same.out"; then
+        st_ok "after a --static pass of the same commit and scope the full gate starts at the long steps, says so and records its pass"
+    else st_bad "after a --static pass: $sp_got, $(st_steps sp-same), $(st_last sp-same)"; fi
+    mkdir -p "$st_repo/data/build/intermediates/room/schemas" && echo 'build/' > "$st_repo/.git/info/exclude"
+    sp_got="$(st_pair sp-room :)"
+    if [ "$sp_got" = reused ] && [ ! -e "$st_repo/data/build/intermediates/room/schemas" ]; then st_ok "the skip still clears Room's stale schema output"
+    else st_bad "Room's schema output after the skip: $sp_got"; fi
+    while IFS='=' read -r sp_name sp_between; do
+        sp_got="$(st_pair "sp-$sp_name" "$sp_between")"
+        if [ "$sp_got" = ran ] && [ "$(st_steps "sp-$sp_name")" = "$full" ]; then st_ok "the full gate runs every check: $sp_name"
+        else st_bad "the full gate should run every check ($sp_name): $sp_got"; fi
+        st_git_repo reset -q --hard "$st_sha"; st_git_repo clean -qfd
+    done <<'CASES'
+no-note=rm -f "$sp_note"
+untracked-file=: > "$st_repo/new-file"
+another-commit=sed -i.bak "s/^$st_sha/1111111111111111111111111111111111111111/" "$sp_note"; rm -f "$sp_note.bak"
+another-base=sed -i.bak "s/ $st_sha:/ 1111111111111111111111111111111111111111:/" "$sp_note"; rm -f "$sp_note.bak"
+head-moved=st_git_repo commit -q --allow-empty -m moved
+malformed-note=echo "$st_sha" > "$sp_note"
+two-lines=cat "$sp_note" "$sp_note" > "$sp_note.2" && mv "$sp_note.2" "$sp_note"
+no-log-directory=printf '%s\n' "$(cut -d' ' -f1-3 "$sp_note")" > "$sp_note"
+CASES
+    if [ "$(st_pair sp-scope : full false)" = ran ]; then st_ok "another iOS scope: the full gate runs every check"
+    else st_bad "another iOS scope was taken as the same"; fi
+    if [ "$(st_pair sp-light : light true)" = ran ]; then st_ok "another decision: the full gate runs every check"
+    else st_bad "another decision was taken as the same"; fi
+    st_run static full true true true - sp-first
+    st_run static full true true true detekt sp-failed
+    if [ ! -e "$sp_note" ]; then st_ok "a failed --static leaves no note, also after an earlier pass"
+    else st_bad "a failed --static left a note"; fi
+    : > "$st_repo/new-file"; st_run static full true true true - sp-dirty
+    if [ ! -e "$sp_note" ] && grep -q '^Not noted' "$ST_ROOT/sp-dirty.out" && [ "$(st_last sp-dirty)" = "STATIC_EXIT 0 HEAD $st_sha" ]; then
+        st_ok "a --static pass on a tree that is not clean is not noted"
+    else st_bad "a --static pass on a dirty tree was noted"; fi
+    rm -f "$st_repo/new-file" "$sp_note"
+
+    # 2a-3. The running note (W4): there from the first long step to the end of a full gate, also of one that fails; never
+    # before the cheap checks have passed, and never for a narrowed pass, a light diff or --static.
+    local rn_note="$st_repo/.git/.gate-running" rn_got
+    st_running() { # st_running <name> <st_run arguments...>: the first step during which the note named this commit
+        local name="$1"; shift
+        rm -f "$rn_note" "$ST_ROOT/$name.during"
+        ST_RUNNING_LOG="$ST_ROOT/$name.during" st_run "$@"
+        if [ -f "$ST_ROOT/$name.during" ]; then head -n 1 "$ST_ROOT/$name.during"; else echo never; fi
+    }
+    rn_got="$(st_running rn-full full full true true true - rn-full)"
+    if [ "$rn_got" = "unit tests" ] && [ ! -e "$rn_note" ]; then st_ok "the running note is there from the first long step and gone after a pass"
+    else st_bad "the running note of a pass: first seen at '$rn_got', left: $(cat "$rn_note" 2>/dev/null)"; fi
+    rn_got="$(st_running rn-red full full true true true assembleDebug rn-red)"
+    if [ "$rn_got" = "unit tests" ] && [ ! -e "$rn_note" ]; then st_ok "a red gate removes its running note"
+    else st_bad "the running note of a red gate: '$rn_got', left: $(cat "$rn_note" 2>/dev/null)"; fi
+    if [ "$(st_running rn-cheap full full true true true detekt rn-cheap)" = never ]; then st_ok "a gate that fails a cheap check never writes a running note"
+    else st_bad "a gate that failed detekt wrote a running note"; fi
+    if [ "$(st_running rn-narrowed full full true false false - rn-narrowed "" "" true "" "gate without the UI suites")" = never ] \
+        && [ "$(st_running rn-light full light false false false - rn-light)" = never ] \
+        && [ "$(st_running rn-static static full true true true - rn-static)" = never ]; then
+        st_ok "a narrowed pass, a light diff and --static write no running note"
+    else st_bad "a narrowed pass, a light diff or --static wrote a running note"; fi
+    rm -f "$st_repo/.git/.static-passed"
+
     # 2d-2. The UI risk of an epic subtask (W1 of docs/epics/workflow-speed-and-rules.md), with the real detection in a
     # scratch repository that holds a plan: only `ui_risk: none`, for the subtask and for its gate_with, turns both UI
     # suites off and narrows the pass. Everything unclear, the integration branch and an ordinary branch keep them.
@@ -1675,7 +1868,52 @@ CASES
     else
         st_bad "no scratch repository for the UI risk"
     fi
-    # The sequence of such a pass: every step but the two UI ones, recorded, no push marker.
+    # 2d-3. The scope of an epic subtask (W2): from its integration tip, so a sibling's merged iOS file does not bring the
+    # iOS steps into an Android subtask. An ordinary branch, the integration branch, a decision that is not full and an
+    # iOS scope problem keep what the merge-base gave.
+    local sc="$ST_ROOT/scope" sc_tip sc_base sc_got
+    sc_git() { git -C "$sc" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+    eval "$(grep -E '^IOS_PATHS(_EXCLUDED)?=' "${BASH_SOURCE[0]}")"
+    # sc_scope <branch> [<decision> [<iOS scope problem>]]: `<base of the scope>|<iOS steps needed>`
+    sc_scope() {
+        sc_git switch -q "$1" || return 1
+        (
+            REPO_ROOT="$sc"; BASE_REF="$sc_base"; DECISION="${2:-full}"; IOS_SCOPE_PROBLEM="${3:-}"
+            TOUCHES_IOS_OR_SHARED=true # what the diff to main says: it holds the sibling's iOS file
+            gate_test_scope_base
+            gate_subtask_scope
+            echo "$UI_SCOPE_BASE|$TOUCHES_IOS_OR_SHARED"
+        )
+    }
+    # sc_commit <path>: one commit that adds the file
+    sc_commit() { mkdir -p "$sc/$(dirname "$1")" && echo x > "$sc/$1" && sc_git add -A && sc_git commit -q -m "$1"; }
+    if git init -q "$sc" && sc_git commit -q --allow-empty -m base && sc_git branch -M main \
+        && sc_git switch -q -c feature/epic/demo && sc_commit iosApp/Packages/Route/Sibling.swift \
+        && sc_git switch -q -c chore/demo-android && sc_commit androidApp/app/A.kt \
+        && sc_git switch -q -c chore/demo-ios feature/epic/demo && sc_commit iosApp/B.swift \
+        && sc_git switch -q -c chore/demo-floor feature/epic/demo && sc_commit config/ios-package-coverage-floors.properties \
+        && sc_git switch -q -c chore/demo-md feature/epic/demo && sc_commit iosApp/README.md \
+        && sc_git switch -q -c chore/plain feature/epic/demo && sc_commit androidApp/app/C.kt; then
+        sc_base="$(sc_git rev-parse main)"; sc_tip="$(sc_git rev-parse feature/epic/demo)"
+        sc_expect() { # sc_expect <why> <want> <sc_scope arguments>
+            local why="$1" want="$2"; shift 2
+            sc_got="$(sc_scope "$@")"
+            if [ "$sc_got" = "$want" ]; then st_ok "$why"; else st_bad "$why: got $sc_got, want $want"; fi
+        }
+        sc_expect "an Android subtask after a merged iOS sibling needs no iOS steps" "$sc_tip|false" chore/demo-android
+        sc_expect "an iOS subtask needs the iOS steps" "$sc_tip|true" chore/demo-ios
+        sc_expect "a raised iOS coverage floor needs the iOS steps" "$sc_tip|true" chore/demo-floor
+        sc_expect "a Markdown file under iosApp/ needs no iOS steps" "$sc_tip|false" chore/demo-md
+        sc_expect "an ordinary branch keeps the merge-base" "$sc_base|true" chore/plain
+        sc_expect "the integration branch keeps the merge-base" "$sc_base|true" feature/epic/demo
+        sc_expect "a light decision is not scoped again" "$sc_base|true" chore/demo-android light
+        sc_expect "a file list that could not be read keeps the iOS steps" "$sc_tip|true" chore/demo-android full "git diff failed"
+        if [ "$(REPO_ROOT="$sc"; gate_touches_ios no-such-ref)" = true ]; then st_ok "a base that cannot be read needs the iOS steps"
+        else st_bad "a base that cannot be read was read as no iOS change"; fi
+    else
+        st_bad "no scratch repository for the subtask scope"
+    fi
+    # The sequence of a pass without the UI suites: every step but the two UI ones, recorded, no push marker.
     st_run full full true false false - ui-risk "" "" true "" "gate without the UI suites"
     if [ "$(st_steps ui-risk)" = "$(printf '%s' "$full" | sed 's/ui emulator free|//; s/Android UI tests|iOS UI tests|//')" ] \
         && [ "$(st_last ui-risk)" = "GATE_EXIT 0 HEAD $st_sha" ] && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] \
@@ -1786,7 +2024,8 @@ esac
 # background task) is not the gate's, and a wrapper's own line has no HEAD field: scripts/gate-result.sh reads only
 # this one. On a pass the commit is also appended to `.gate-passed-heads` in the git dir (the commits that passed,
 # newest last), which scripts/epic/merge-subtask.sh reads; a run during which HEAD moved records nothing. A --static
-# run ends with `STATIC_EXIT <n> HEAD <sha>` instead and records nothing.
+# run ends with `STATIC_EXIT <n> HEAD <sha>` instead and records no pass: no push marker and no `.gate-passed-heads`
+# line. It only notes its own pass for the full gate of the same commit (gate_static_note).
 GATE_HEAD="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 gate_set_exit_trap
 if [ "$GATE_MODE" = usage ]; then
@@ -1842,13 +2081,14 @@ IOS_UI_LIMIT="$(ui_test_limit IOS_UI_LIMIT)" || exit 1
 # shared-uitest/ (the test-only variant of the framework, ADR-002) that is not markdown, for the
 # root Gradle files that configure the shared framework's build, for the Gradle
 # wrapper and daemon JVM files that run it (gradlew, gradle/wrapper/gradle-wrapper.jar and
-# .properties, gradle/gradle-daemon-jvm.properties) and for scripts/build-kmp-framework.sh, the
-# iOS steps' own framework build. Not for gradlew.bat (Windows only, nothing here runs it),
+# .properties, gradle/gradle-daemon-jvm.properties), for scripts/build-kmp-framework.sh, the
+# iOS steps' own framework build, and for config/ios-package-coverage-floors.properties, which the
+# iOS package tests are measured against. Not for gradlew.bat (Windows only, nothing here runs it),
 # this script (CI's macOS iOS jobs run in full for it) or scripts/check-variant-api.sh (only
 # `--variant uitest` runs it; deliberately NOT part of the UI scope below, and its self-test
 # runs in every gate run). Exact paths and an exact `.md` suffix, as in scripts/classify-changes.sh:
 # `data/README.md.kt` counts, `androidApp/app/build.gradle.kts` does not.
-IOS_PATHS='^(iosApp/|domain/|data/|core/|shared/|shared-uitest/)|^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/libs\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties|gradle/wrapper/gradle-wrapper\.jar|gradle/gradle-daemon-jvm\.properties|gradlew|scripts/build-kmp-framework\.sh)$'
+IOS_PATHS='^(iosApp/|domain/|data/|core/|shared/|shared-uitest/)|^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradle/libs\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties|gradle/wrapper/gradle-wrapper\.jar|gradle/gradle-daemon-jvm\.properties|gradlew|scripts/build-kmp-framework\.sh|config/ios-package-coverage-floors\.properties)$'
 IOS_PATHS_EXCLUDED='\.md$'
 # The list is `git diff --no-renames -z`, as in scripts/classify-changes.sh: a move lists both
 # its paths, and no path is quoted (non-ASCII) or split (a newline in a name). Each path is
@@ -1908,8 +2148,8 @@ fi
 
 # --- Decide scope: is every changed file a test source (test-only)? ---
 # Only when the decision is full: light stays light. scripts/classify-changes.sh --test-scope decides, from the
-# integration tip for an epic subtask and from the merge-base with origin/main otherwise (gate_test_scope_base); the
-# iOS scope, the UI scope and every base-compared step keep BASE_REF. Fail-safe: no merge-base, an error of the
+# integration tip for an epic subtask and from the merge-base with origin/main otherwise (gate_test_scope_base), as the
+# iOS steps and the UI scope are (gate_subtask_scope); every base-compared check keeps BASE_REF. Fail-safe: no merge-base, an error of the
 # classifier or an answer gate_read_test_scope does not accept leaves the decision full.
 TEST_GRADLE_TASKS=""
 TEST_IOS_PACKAGES=""
@@ -1933,8 +2173,10 @@ fi
 # iosApp and shared-uitest only iOS; domain, data, core, shared and the root Gradle and catalog files both; docs,
 # skills, tooling scripts and workflow files none; anything else both). The full suite of each runs, never a single test. Fail-safe:
 # no merge-base, an error or an answer that is not one of the four values is `both`.
+# An epic subtask is compared with its integration tip, every other branch with the merge-base (gate_subtask_scope).
+gate_subtask_scope
 UI_SCOPE=both
-if [ "$BASE_REF" != HEAD~1 ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$BASE_REF" 2>&1)"; then
+if [ "$BASE_REF" != HEAD~1 ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$UI_SCOPE_BASE" 2>&1)"; then
     case "${UI_SCOPE_OUT%%$'\n'*}" in
         'ui-scope: android') UI_SCOPE=android ;;
         'ui-scope: ios') UI_SCOPE=ios ;;
@@ -1966,13 +2208,18 @@ gate_ui_select
 echo "Changed files since $BASE_REF:"
 echo "$CHANGED_FILES" | sed 's/^/  /'
 echo "iOS/shared checks required: $TOUCHES_IOS_OR_SHARED"
-echo "UI tests required: $UI_SCOPE (Android: $RUN_ANDROID_UI, iOS: $RUN_IOS_UI)"
+echo "UI tests required: $UI_SCOPE (Android: $RUN_ANDROID_UI, iOS: $RUN_IOS_UI), compared with ${UI_SCOPE_BASE:0:12}"
 [ "$GATE_MODE" = static ] && echo "Mode: --static (repo checks, self-tests and static checks only; not a gate pass)"
 echo
 
 # Report only: how the classifier sees this branch's diff. Never stops the gate.
 echo "==> protected-path classification of this branch (report only, never fails the gate)"
 scripts/check-protected-paths.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
+
+# Report only: the performance measurements this branch calls for (docs/performance/README.md, "When to measure"). The
+# gate never measures and never fails on it.
+echo "==> performance measurements this branch calls for (report only, never fails the gate)"
+scripts/perf/measure-scope.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
 
 # Report only: the change classification above and the files behind it. Never stops the gate.
 echo "==> change classification of this branch (report only, never fails the gate): $DECISION"

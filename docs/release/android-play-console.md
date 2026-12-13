@@ -161,5 +161,7 @@ Inputs from the code:
   year's level.
 - [ ] **Release check**: before uploading, `scripts/main-ui-run.sh --release` exits 0 on the commit the AAB is built
   from (`tm-agent-loop`, "The full UI run on main").
+- [ ] **Performance**: cold start and first map frame are within the budget (`android-release-build.md`, "Building the bundle",
+  step 2).
 - [ ] **Final smoke test**: the signed bundle from the internal track through every screen
-  (`android-release-build.md`, "Building the bundle", step 5).
+  (`android-release-build.md`, "Building the bundle", step 6).

@@ -37,6 +37,12 @@ Apple's pages (read 2026-12-08): `CFBundleShortVersionString` has "three period-
   grep -n 'CURRENT_PROJECT_VERSION = ' iosApp/TrailMetrics.xcodeproj/project.pbxproj
   ```
 
+## Before the upload: the performance step
+
+Owner decision of 2026-12-12. Cold start and first map frame of the release commit are within the budget of `docs/performance/README.md` (10% over
+the baseline), measured by the steps of `docs/performance/ios-cold-start.md` and `docs/performance/ios-first-map-frame.md`, "How to measure again". A
+number over the budget is the owner's decision before the upload. The agent can run this step.
+
 ## The Kotlin framework of a Release build
 
 - A Release build and an Archive link the **release** `TrailMetricsShared.xcframework` (Kotlin's release
