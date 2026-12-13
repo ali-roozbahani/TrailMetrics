@@ -8,7 +8,10 @@
 # The full suite also leaves out ReleaseSmokeUITests, the Release-configuration smoke test (the analogue of Android's
 # MinifiedAppSmokeTest; owner decision of 2026-12-08): `--release-smoke` runs it alone, on the app built in Release,
 # which links the release Kotlin framework and has no UI-test seam. It runs in the full UI run of main and in its
-# release step (scripts/main-ui-run.sh, --auto, --run and --release), not in the per-PR gate.
+# release step (scripts/main-ui-run.sh, --auto, --run and --release), not in the per-PR gate. It builds into its own
+# derived data (RELEASE_SMOKE_DATA), whose build folder is emptied first, as a release starts: in the shared derived data
+# Xcode once kept a package's old resource bundle inside the app (2026-12-13: no color assets, a crash at launch) although
+# it had just built the new one.
 #
 #   scripts/ios-ui-tests.sh [--tests <TrailMetricsUITests/Class[/method]>]... [--sim-log <file>]
 #   scripts/ios-ui-tests.sh --release-smoke [--sim-log <file>]
@@ -398,7 +401,7 @@ ui_test_args() {
         -skipMacroValidation
     )
     if [ "${release_smoke:-0}" = 1 ]; then
-        args+=(-configuration Release -only-testing:TrailMetricsUITests/ReleaseSmokeUITests)
+        args+=(-configuration Release -derivedDataPath "$RELEASE_SMOKE_DATA" -only-testing:TrailMetricsUITests/ReleaseSmokeUITests)
     elif [ $# -gt 0 ]; then
         for t in "$@"; do args+=(-only-testing:"$t"); done
     else
@@ -425,13 +428,14 @@ ui_test_args_self_test() {
         echo "ok   no --tests: the full suite without LaunchPerformanceTests and ReleaseSmokeUITests"
     else echo "FAIL no --tests: $got"; fails=$((fails + 1)); fi
     release_smoke=1 ui_test_args SIM; got="${args[*]}"
-    if [ "$got" = "$base -configuration Release -only-testing:TrailMetricsUITests/ReleaseSmokeUITests $tail" ]; then
-        echo "ok   --release-smoke: the Release configuration and ReleaseSmokeUITests alone"
+    if [ "$got" = "$base -configuration Release -derivedDataPath $RELEASE_SMOKE_DATA -only-testing:TrailMetricsUITests/ReleaseSmokeUITests $tail" ]; then
+        echo "ok   --release-smoke: the Release configuration, its own derived data and ReleaseSmokeUITests alone"
     else echo "FAIL --release-smoke: $got"; fails=$((fails + 1)); fi
     return $fails
 }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RELEASE_SMOKE_DATA="$ROOT/build/release-smoke-derived-data"   # the fetched packages in it stay between runs
 only=()
 sim_log=""
 release_smoke=0
@@ -512,6 +516,7 @@ if [ "$release_smoke" = 1 ]; then
     # (CONFIGURATION=Release) then find it up to date. The release variant has no UI-test seam.
     stamp "framework build start (scripts/build-kmp-framework.sh --variant release)"
     scripts/build-kmp-framework.sh --variant release || { status=$?; sim_log_stop "$status"; exit 1; }
+    rm -rf "$RELEASE_SMOKE_DATA/Build" || fail_env "could not empty $RELEASE_SMOKE_DATA/Build: a smoke test on an old build proves nothing"
 else
     stamp "framework build start (scripts/build-kmp-framework.sh --variant uitest)"
     scripts/build-kmp-framework.sh --variant uitest || { status=$?; sim_log_stop "$status"; exit 1; }

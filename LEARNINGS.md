@@ -1200,3 +1200,14 @@ three levels and failed on one; nothing was saved, so every following run fetche
 not enough: an exact key hit never saves again, so an incomplete set saved under the final key would stay incomplete. The job
 now restores by prefix only, saves under a key that ends with a hash of the jars present, and saves only when that set
 changed in the run, failed runs included.
+
+## An incremental Xcode build can keep a package's old resource bundle (2026-12-13)
+
+The Release smoke test of `main` crashed at launch in `TrailColorRole.uiColor` (1996550b): the color was not in the bundle.
+The code was right. The test built in the shared derived data, where the last Release build was from before the color
+tokens. Xcode (27B52) built the new `DesignSystem_DesignSystem.bundle` with its `Assets.car` in the products folder, but ran no
+copy step for it, so the app still held the bundle of 9 December, which had no asset catalog. The same commit passed from an
+empty build folder. So `scripts/ios-ui-tests.sh --release-smoke` now builds into its own derived data and empties its build
+folder first (a whole run takes about 2 minutes), and the release steps clean before the Archive
+(`docs/release/ios-app-store.md`, section 5). To tell the two apart: compare the dates and the content of
+`<Products>/<Package>_<Target>.bundle` and of the copy inside the `.app`.
