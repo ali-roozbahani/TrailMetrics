@@ -212,16 +212,23 @@ internal class UiTestUserProfileRepository(initialProfile: UserProfile?) : UserP
     }
 }
 
-/** Starts at [ThemeMode.System], already read, and keeps a chosen theme for this launch only. */
-internal class UiTestThemeModeRepository : ThemeModeRepository {
+/**
+ * Starts at [ThemeMode.System], already read, and keeps a chosen theme for this launch only. Storing [unstorableTheme]
+ * throws and leaves the theme, as a failed write of the production repository does.
+ */
+internal class UiTestThemeModeRepository(private val unstorableTheme: ThemeMode? = null) : ThemeModeRepository {
     private val _themeMode = MutableStateFlow<ThemeMode?>(ThemeMode.System)
     override val themeMode: StateFlow<ThemeMode?> = _themeMode.asStateFlow()
 
     @Throws(Exception::class, CancellationException::class)
     override suspend fun setThemeMode(mode: ThemeMode) {
+        if (mode == unstorableTheme) throw UiTestThemeWriteFailedException()
         _themeMode.value = mode
     }
 }
+
+/** The failure of storing [UiTestScenario.unstorableTheme]. */
+internal class UiTestThemeWriteFailedException : Exception("UI test scenario FailedThemeWrite: the theme was not stored")
 
 /** The failure of every delete in [UiTestScenario.FailedDelete]. */
 internal class UiTestDeleteFailedException : Exception("UI test scenario FailedDelete: delete failed")

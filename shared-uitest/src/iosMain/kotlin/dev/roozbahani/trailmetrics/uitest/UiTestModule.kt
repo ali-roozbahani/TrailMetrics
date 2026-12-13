@@ -58,7 +58,7 @@ private fun themeModeRepositoryOf(
     productionThemeModeRepository: ThemeModeRepository?
 ): ThemeModeRepository =
     if (scenario.productionThemeMode == null) {
-        UiTestThemeModeRepository()
+        UiTestThemeModeRepository(unstorableTheme = scenario.unstorableTheme)
     } else {
         checkNotNull(productionThemeModeRepository) { "UI test: $scenario needs the production theme repository" }
     }
