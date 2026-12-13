@@ -410,6 +410,9 @@ ui_test_args() {
     args+=(CODE_SIGNING_ALLOWED=NO ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO)
 }
 
+# empty_smoke_build <derived data>: the Release smoke test's build output goes, the fetched packages stay.
+empty_smoke_build() { rm -rf "$1/Build" && [ ! -e "$1/Build" ]; }
+
 # The self-test of ui_test_args: one test keeps the arguments of a single --tests run, several give one
 # -only-testing: each in one run, none the full suite.
 ui_test_args_self_test() {
@@ -431,6 +434,12 @@ ui_test_args_self_test() {
     if [ "$got" = "$base -configuration Release -derivedDataPath $RELEASE_SMOKE_DATA -only-testing:TrailMetricsUITests/ReleaseSmokeUITests $tail" ]; then
         echo "ok   --release-smoke: the Release configuration, its own derived data and ReleaseSmokeUITests alone"
     else echo "FAIL --release-smoke: $got"; fails=$((fails + 1)); fi
+    local data; data="$(mktemp -d)"
+    mkdir -p "$data/Build/Products/Release-iphonesimulator/TrailMetrics.app/Old.bundle" "$data/SourcePackages/checkouts"
+    if empty_smoke_build "$data" && [ ! -e "$data/Build" ] && [ -d "$data/SourcePackages/checkouts" ] && empty_smoke_build "$data"; then
+        echo "ok   the Release smoke test's old build is emptied, its packages stay, and an empty folder is fine"
+    else echo "FAIL the Release smoke test's old build is still there: $(cd "$data" && find . -name '*.bundle')"; fails=$((fails + 1)); fi
+    rm -rf "$data"
     return $fails
 }
 
@@ -516,7 +525,7 @@ if [ "$release_smoke" = 1 ]; then
     # (CONFIGURATION=Release) then find it up to date. The release variant has no UI-test seam.
     stamp "framework build start (scripts/build-kmp-framework.sh --variant release)"
     scripts/build-kmp-framework.sh --variant release || { status=$?; sim_log_stop "$status"; exit 1; }
-    rm -rf "$RELEASE_SMOKE_DATA/Build" || fail_env "could not empty $RELEASE_SMOKE_DATA/Build: a smoke test on an old build proves nothing"
+    empty_smoke_build "$RELEASE_SMOKE_DATA" || fail_env "could not empty $RELEASE_SMOKE_DATA/Build: a smoke test on an old build proves nothing"
 else
     stamp "framework build start (scripts/build-kmp-framework.sh --variant uitest)"
     scripts/build-kmp-framework.sh --variant uitest || { status=$?; sim_log_stop "$status"; exit 1; }
