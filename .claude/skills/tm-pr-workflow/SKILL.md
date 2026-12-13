@@ -150,7 +150,7 @@ The steps, one bullet each, are in `gate-steps.md`; read it before the first gat
 
 How it is enforced (the full text, with the exact shapes of the push and PR commands, is in `gate-enforcement.md`; read it before the first commit):
 
-- The `PreToolUse` hook blocks the push and the PR creation unless `.git/.pre-push-check-passed` is newer than the last commit: always **commit → `--static` → local review → run the gate → push**, and a new commit needs a fresh review and a fresh gate run.
+- The `PreToolUse` hook blocks the push and the PR creation unless `.git/.pre-push-check-passed` is newer than the last commit: always **commit → `--static` → local review → run the gate → push**, and a new commit needs a fresh review and a fresh gate run. The one exception is an epic's integration branch, pushed as a draft PR while its final gate runs (`gate-enforcement.md`).
 - The gate reads **committed** changes only. The hooks match on command text, so pass long text through a file (`git commit -F`, `--body-file`); the deny rules match the whole command text too (a command never names `local.properties`, `.env` or `Secrets.xcconfig`).
 - Run the gate as `scripts/pre-push-check.sh` alone; push the branch with an absolute `cd` or `git -C` when not in the clone; run `scripts/prune-merged-branches.sh` as its own command before creating a branch.
 - `./gradlew test` on its own runs zero tests; use the gate script and read counts from `allTests`.

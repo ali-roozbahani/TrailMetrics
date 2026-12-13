@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.uitest
 
 import dev.roozbahani.trailmetrics.domain.model.RouteError
+import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 
 /**
  * The scripted situations the iOS UI tests launch the app in. Swift matches the launch
@@ -191,6 +192,12 @@ enum class UiTestScenario(
     NoProfile(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false),
 
     /**
+     * Empty history, nothing held. Storing [ThemeMode.Dark] throws and leaves the theme; every other choice is kept for
+     * this launch, as in the scenarios on the in-memory theme.
+     */
+    FailedThemeWrite(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /**
      * Empty history, nothing held. The theme repository is the production one (user defaults), what is stored
      * cleared at launch, so it starts as System and a theme chosen here outlives the process. A launch with the
      * persist flag hands [StoredTheme] to the launches without arguments that follow (see
@@ -233,8 +240,11 @@ enum class UiTestScenario(
             RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
-            RoomStoredRoutePlan, NoProfile -> null
+            RoomStoredRoutePlan, NoProfile, FailedThemeWrite -> null
         }
+
+    /** The theme that cannot be stored; null when every choice is kept. */
+    internal val unstorableTheme: ThemeMode? get() = if (this == FailedThemeWrite) ThemeMode.Dark else null
 
     /**
      * The scenario that the launches without launch arguments run after this one was launched with the persist
@@ -250,7 +260,8 @@ enum class UiTestScenario(
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
             RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
-            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme -> this
+            RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
+            FailedThemeWrite -> this
         }
 
     /**

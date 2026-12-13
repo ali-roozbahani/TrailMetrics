@@ -99,6 +99,9 @@ unrelated side effect.
 
 ## 4. Local review
 
+First `scripts/perf/measure-scope.sh --base "$(git merge-base HEAD origin/main)"`: when it calls for a measurement, make it now, as
+`docs/performance/README.md`, "When to measure" says, so that a slowdown is found before the review and the gate.
+
 Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
 Draft the PR description first (`tm-pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
 yet), then run the `pr-reviewer` on the final HEAD as `tm-pr-review`, "Orchestrator's part"
@@ -128,7 +131,7 @@ section 8's reason rule) before the push. A new commit needs a new review. A blo
 
 **The order is `scripts/pre-push-check.sh --static`, then the local review (section 4), then the full gate**
 (owner decision of 2026-12-09). `--static` is the cheap check (the repo checks, the self-tests and the lint-type
-steps, 13 to 60 s in the gates of 2026-12-09); it is not a gate pass. Why the review comes before the full gate: a
+steps, 13 to 60 s in the gates of 2026-12-09); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`tm-pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
 review finding costs a fix commit, and a fix commit makes every earlier full-gate run void, because a pass counts for
 its one commit only; a full gate run before the review is then paid twice. The expensive part is the UI suites: in the
 gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
@@ -142,7 +145,8 @@ review of each half allows it.
 
 Run `scripts/pre-push-check.sh` until green within the retry budget (its result is its own last line, `GATE_EXIT <n> HEAD <sha>`), write the
 gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: the PR is created with its final text, the
-description the local review read. Then push and open the
+description the local review read. (An epic's PR is the one exception: it opens as a draft while its gate runs and
+gets its final text before it leaves draft; `epic-orchestration`, `running-an-epic.md`, step 4.5.) Then push and open the
 PR with `gh pr create --base main --title "<PR title>" --body-file <file>` (`tm-pr-workflow`,
 "Tier 1", "Push and PR", "PR description"). A new commit needs a fresh review and a fresh gate run.
 
@@ -199,7 +203,7 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   never GitHub's branch update. After the owner's "go on" for a red run of `main`, its fix or revert is the next
   PR: the entry `main-ci-red-<run id>`, added with `queue.sh add --first` (`queue.md`, "A red run of `main`").
 - A PR handed to the owner and nothing left to build: wait at most 180 minutes, then report it with
-  its exact merge command (full 40-character SHA) and the entries not pushed yet.
+  its number, review steps and merge method (`queue.md`, "The owner wait") and the entries not pushed yet.
 
 ## Stop and report
 
@@ -233,8 +237,8 @@ The final report to the human has three parts: Done, Not done, Not verified.
 - **The report stands alone**, because the owner often sends only the terminal report to the designer: no
   "see the PR" in place of a result, a reason or a question.
 - The PR description keeps its own headings (`tm-pr-workflow`); this shape is for the chat report.
-- It says what each queue entry ended as, PRs waiting for the owner in queue order with their merge
-  commands (`queue.md`, "The report").
+- It says what each queue entry ended as, PRs waiting for the owner in queue order with their review
+  steps and merge method, no merge command (`queue.md`, "The owner wait").
 - One line per subagent run (agent, name, its `STATUS`, and what you checked after it: the `take`
   output and the diff you read), and the choice between yourself, one implementer and a split with its
   reason.

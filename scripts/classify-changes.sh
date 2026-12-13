@@ -75,6 +75,9 @@
 #   .github/workflows/*.yml and *.yaml: none. A workflow cannot change what the local UI tests do; the light or
 #     full decision of such a file is the same as before (ci.yml is `full`), and a secrets reference is the
 #     workflow guard's business (scripts/check-workflow-guard.sh), not the UI scope's
+#   the coverage floor files, config/kover-floors.properties and config/ios-package-coverage-floors.properties: none. A
+#     floor changes no app, so no UI test can see it; the decision stays full, so the tests and the coverage checks run
+#     (owner decision of 2026-12-12, W2 of docs/epics/workflow-speed-and-rules.md)
 #   everything else: both. That is domain/, data/, core/, shared/, the root Gradle files and the version catalog,
 #   design/tokens.json (a heavy file), and, failing safe, any heavy script, the gate's own scripts and any path not
 #   mentioned here.
@@ -266,6 +269,7 @@ ui_scope_of_path() {
     case "$1" in
         scripts/android-ui-tests.sh) echo android; return ;;
         scripts/ios-ui-tests.sh) echo ios; return ;;
+        config/kover-floors.properties | config/ios-package-coverage-floors.properties) echo none; return ;;
     esac
     if [ -z "$2" ] && [ -n "$3" ]; then
         echo none
