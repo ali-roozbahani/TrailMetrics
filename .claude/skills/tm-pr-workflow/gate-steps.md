@@ -66,7 +66,9 @@ Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the bullets from 
   not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, and neither the
   push hook, `scripts/gate-result.sh` nor `scripts/epic/merge-subtask.sh` accepts it. A pass on a clean tree
   is noted in the git dir, and the full gate of exactly the same commit, base and scope in the same checkout then
-  skips these checks and says so, with the time and the logs of that run (owner decision of 2026-12-12). Run
+  skips these checks and says so, with the time and the logs of that run (owner decision of 2026-12-12). It does so
+  only when the log folder the note names ends that run with `STATIC_EXIT 0 HEAD <sha>` for the same commit (the last
+  line of its `static-exit.log`, owner decision of 2026-12-13). Run
   `--static` right before the review and change nothing in between, or the full gate runs them again. Tier 1 says
   that they ran in `--static`. An `implementer`
   may run it, through `scripts/heavy-run.sh`, and nothing else of the gate.
