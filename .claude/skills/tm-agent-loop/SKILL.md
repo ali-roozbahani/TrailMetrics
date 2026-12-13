@@ -145,7 +145,8 @@ review of each half allows it.
 
 Run `scripts/pre-push-check.sh` until green within the retry budget (its result is its own last line, `GATE_EXIT <n> HEAD <sha>`), write the
 gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: the PR is created with its final text, the
-description the local review read. Then push and open the
+description the local review read. (An epic's PR is the one exception: it opens as a draft while its gate runs and
+gets its final text before it leaves draft; `epic-orchestration`, `running-an-epic.md`, step 4.5.) Then push and open the
 PR with `gh pr create --base main --title "<PR title>" --body-file <file>` (`tm-pr-workflow`,
 "Tier 1", "Push and PR", "PR description"). A new commit needs a fresh review and a fresh gate run.
 
