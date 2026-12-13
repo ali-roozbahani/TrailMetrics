@@ -53,7 +53,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 
 ### PR description
 
-Required. It is final before the push: it is the local reviewer's `TASK`, and the local review reads the draft.
+Required. It is final before the push (an epic PR: before it leaves draft, `epic-orchestration`, `running-an-epic.md`, step 4.5): it is the local reviewer's `TASK`, and the local review reads the draft.
 Write the gate result and the local review's dispositions into it before the push, and give the PR that body at
 creation.
 Draft it at `~/agent-workspace/pr-body-<slug>.md` before the local review, without
