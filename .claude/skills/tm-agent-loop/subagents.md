@@ -74,6 +74,10 @@ The result is still **one PR with one review and one gate run**: the local revie
 gate (section 5) run once on the final HEAD, in the main clone, after every implementer's commits are
 in. An implementer's failed test run or blocked call is not an attempt of the gate's retry budget.
 
+**A read the guard blocked** (owner decision of 2026-12-12). A worker does not read a blocked file another way; it reports the block
+(`implementer.md`). Put every such block in the report to the owner. Do not read the file for the worker without the owner's answer,
+unless it is a file you would read for your own work anyway.
+
 **Heavy runs: one at a time on this Mac** (16 GB: two concurrent Gradle or `xcodebuild` runs took twice
 as long each and pushed swap up). Every Gradle or `xcodebuild` command goes through
 `scripts/heavy-run.sh <command>`; the gate starts itself under it, and an implementer runs its module's
