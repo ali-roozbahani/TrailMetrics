@@ -21,7 +21,7 @@ Read from `commits-push-pr.md`, "PR description". The rules are there; this file
        (`<nn>-iOS-UI-tests.log`): the number in its last `Executed <n> tests` line,
        `awk '/Executed [0-9]+ tests?,/ {n = $0; sub(/.*Executed /, "", n); sub(/ .*/, "", n)} END {print n}' <log>`.
        A change under `iosApp/TrailMetricsUITests/` makes the gate's decision `full`, so the UI suite runs whole,
-       except on an epic subtask, where `--ui-select` runs the classes its changed feature maps to: that count covers
+       except on an epic subtask, which runs no UI suite when its plan says `ui_risk: none`, and where otherwise `--ui-select` runs the classes its changed feature maps to: that count covers
        those classes and no others, and Tier 1 says which classes it counted. A `test-only` run runs no UI suite.
    - **Before.** A before count is the same count read from a gate run on the base, when one is at hand. Without
      one, it is the after count minus the tests the diff adds plus the tests it removes (Gradle: test functions;

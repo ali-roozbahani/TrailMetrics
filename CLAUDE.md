@@ -74,7 +74,7 @@ MockK and Turbine are not in the catalog. No JUnit5, no AssertK, no Truth. Detai
   iOS code or shared code changed), a non-blocking merged Kover coverage report, an enforced
   `koverVerify` (per-module minimum line coverage) and the full UI tests of the platform or platforms
   the diff touches (`scripts/classify-changes.sh --ui-scope`: Android on a dedicated AVD, iOS on a
-  pinned simulator; on an epic subtask, the iOS classes its changed feature maps to, `--ui-select`). CI's Android and iOS build and test jobs run on `main`, after the merge
+  pinned simulator; on an epic subtask none, unless its plan marks it with a `ui_risk`; the epic's final gate runs both suites). CI's Android and iOS build and test jobs run on `main`, after the merge
   (a push is classified light or full from its own diff, like a pull request; a light push skips them and verifies
   nothing older, and a full push that can affect one platform only runs that platform's job alone,
   `scripts/main-ci-status.sh`), and on an epic PR (`feature/epic/**`, full); any other pull request gets the tooling check, and merge condition 6

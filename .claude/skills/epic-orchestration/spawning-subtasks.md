@@ -60,7 +60,7 @@ the question of the pass marker per worktree (it is verified, see `worktree-isol
   review record, the gate, the local merge and the push all have to run there, so the run stops and asks the owner. It stopped #609 and the epic
   `theme-tokens`. The review tree is a repository of its own and gives no such instruction. If the session has entered a worktree anyway, it returns to the
   main clone, as a tool call of its own, before the next of those steps.
-- **Resource contention.** Every subtask runs the full gate. Its heavy steps (Gradle
+- **Resource contention.** Every subtask runs the gate without the two UI suites, unless its plan marks it with a `ui_risk` (`plan-format.md`, "UI-risky subtasks"). The gate's heavy steps (Gradle
   `detekt`, `lint`, `allTests test`, the Kover coverage report and `koverVerify`,
   `assembleDebug`, plus SwiftLint, the XCFramework build and `xcodebuild` once the diff
   touches `iosApp/` or the shared layer) run unless `scripts/classify-changes.sh` decides
