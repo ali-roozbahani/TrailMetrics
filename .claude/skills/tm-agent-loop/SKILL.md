@@ -99,6 +99,9 @@ unrelated side effect.
 
 ## 4. Local review
 
+First `scripts/perf/measure-scope.sh --base "$(git merge-base HEAD origin/main)"`: when it calls for a measurement, make it now, as
+`docs/performance/README.md`, "When to measure" says, so that a slowdown is found before the review and the gate.
+
 Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
 Draft the PR description first (`tm-pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
 yet), then run the `pr-reviewer` on the final HEAD as `tm-pr-review`, "Orchestrator's part"

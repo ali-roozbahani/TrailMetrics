@@ -10,6 +10,8 @@ Add these when they apply. Recent PRs use them consistently:
   check>` (`tm-pr-review`, "Orchestrator's part", step 5); a fixed `[blocking]` finding is listed with its fix commit. One line per judged note, `note: fixed in <sha>` or
   `note: skipped, <reason>` (step 6 there).
 - **Responsibilities moved**: present when the change moves state, a decision, a side effect, a timer or an outside resource from one component or layer to another: the five questions and their one-line answers (`duty -> new owner -> proof`) of `epic-orchestration`, `plan-format.md`, "Responsibilities moved"; `tm-pr-review`, item 16, checks the diff against them.
+- **Performance**: present when `scripts/perf/measure-scope.sh` calls for a measurement: each result with its numbers, or why none was needed
+  (`docs/performance/README.md`, "When to measure").
 - **Assumptions**: every place the docs were ambiguous and the call you made (see
   Boundaries).
 - **Follow-ups (out of scope, not changed)**: problems found but deliberately left out of this

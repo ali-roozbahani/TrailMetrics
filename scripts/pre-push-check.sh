@@ -2216,6 +2216,11 @@ echo
 echo "==> protected-path classification of this branch (report only, never fails the gate)"
 scripts/check-protected-paths.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
 
+# Report only: the performance measurements this branch calls for (docs/performance/README.md, "When to measure"). The
+# gate never measures and never fails on it.
+echo "==> performance measurements this branch calls for (report only, never fails the gate)"
+scripts/perf/measure-scope.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
+
 # Report only: the change classification above and the files behind it. Never stops the gate.
 echo "==> change classification of this branch (report only, never fails the gate): $DECISION"
 echo "$CLASSIFICATION" | tail -n +2 | sed 's/^/    /'
