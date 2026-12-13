@@ -228,7 +228,8 @@ internal class UiTestThemeModeRepository(private val unstorableTheme: ThemeMode?
 }
 
 /** The failure of storing [UiTestScenario.unstorableTheme]. */
-internal class UiTestThemeWriteFailedException : Exception("UI test scenario FailedThemeWrite: the theme was not stored")
+internal class UiTestThemeWriteFailedException :
+    Exception("UI test scenario FailedThemeWrite: the theme was not stored")
 
 /** The failure of every delete in [UiTestScenario.FailedDelete]. */
 internal class UiTestDeleteFailedException : Exception("UI test scenario FailedDelete: delete failed")
