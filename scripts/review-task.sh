@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the message for the local pr-reviewer (tm-pr-review, "Orchestrator's part", step 2):
+# Prints the message for the local reviewer (tm-pr-review, "Orchestrator's part", step 2):
 # SHA, BASE, INPUT_DIR and TASK, where TASK is the PR description plus each BOARD.md
 # record its `Board:` line removes ("-slug"), as the record is on origin/main.
 #
@@ -11,7 +11,7 @@
 # passes its base always, so the message's BASE line equals the input's `base` file (tm-pr-review, "Inputs",
 # HEAD_OR_BASE_MISMATCH). <sha> is a full commit SHA of this repository; anything else is a usage error.
 #
-# <body file> is the draft PR description, ~/agent-workspace/pr-body-<slug>.md, the file the PR
+# <body file> is the draft PR description, pr-body-<slug>.md in the settings' `workspace` folder, the file the PR
 # is created with. Its `Title:` first line and the blank line below it, if present, are dropped,
 # as for `gh pr create`, by scripts/set-pr-body.sh --print-body (the body the PR is given). Run it
 # after the commit being reviewed, from the repository.
