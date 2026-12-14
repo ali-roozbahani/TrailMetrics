@@ -81,3 +81,5 @@ tooling	start gate self-test	scripts/checks/parity/start-gate.sh
 tooling	start hooks self-test	scripts/checks/parity/start-hooks.sh
 tooling	rule ledger self-test	scripts/checks/parity/rule-ledger.sh
 tooling	review seeds self-test	scripts/checks/parity/check-review-seeds.sh
+tooling	workflow config self-test	scripts/check-workflow-config.sh
+tooling	project config reader self-test	scripts/lib/project-config.sh

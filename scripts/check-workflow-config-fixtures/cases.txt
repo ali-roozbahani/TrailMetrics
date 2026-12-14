@@ -1,0 +1,291 @@
+# The cases of scripts/check-workflow-config.sh --self-test. Each runs in a scratch repository made from project/ (next to
+# this file), with scripts/web-ui.sh, scripts/not-executable.sh and skills/open/.
+#   case: <name>      starts a case
+#   args: <args>      default `--base BASE`; BASE is the base commit
+#   base: <edit>      an edit before the base commit     head: <edit>   one after it, not committed
+#   exit: <n>         default 0
+#   weaker: <text>    a WEAKER line without that word; stdout has to be exactly the stdout: and weaker: lines, in order
+#   stdout: <line>    a line of stdout                   stderr: <text> a text that stderr has to hold
+# Edits: `replace <file> <old> => <new>`, `write <file> <text>`, `delete <file>`, `link <file> <target>`, `restore` (the good
+# project.json). `\n` is a line break.
+
+# --- --validate: the form ---
+case: validate: good settings
+args: --validate
+stdout: check-workflow-config: OK, project.json in config/workflow/
+
+case: validate: no settings
+args: --validate
+head: delete config/workflow/project.json
+exit: 1
+stderr: config/workflow/project.json: is missing
+
+case: validate: malformed settings
+args: --validate
+head: write config/workflow/project.json {"name": "demo",
+exit: 1
+stderr: config/workflow/project.json: malformed JSON
+
+case: validate: the settings are a link
+args: --validate
+head: link config/workflow/project.json ../../README.md
+exit: 1
+stderr: config/workflow/project.json: is not a regular file
+
+case: validate: a file with a name nobody reads
+args: --validate
+head: write config/workflow/projects.json {}
+exit: 1
+stderr: config/workflow/projects.json: is no settings file this check knows
+
+case: validate: the other files, all valid
+args: --validate
+head: write config/workflow/scope.json {"allowlist": ["docs/**"]}
+head: write config/workflow/gate-steps.sh steps_a() {\n    run_step "lint" ./lint\n}
+head: write config/workflow/neutral-files.txt # a comment\nscripts/a.sh
+stdout: check-workflow-config: OK, gate-steps.sh, neutral-files.txt, project.json, scope.json in config/workflow/
+
+case: validate: the other files, all empty
+args: --validate
+head: write config/workflow/scope.json
+head: write config/workflow/gate-steps.sh
+head: write config/workflow/neutral-files.txt # only a comment
+exit: 1
+stderr: config/workflow/scope.json: is empty
+stderr: config/workflow/gate-steps.sh: has no function
+stderr: config/workflow/gate-steps.sh: has no step
+stderr: config/workflow/neutral-files.txt: has no line
+
+case: validate: the other files, malformed
+args: --validate
+head: write config/workflow/scope.json {"allowlist": [], "allowlist": []}
+head: write config/workflow/gate-steps.sh steps_a() {\n    run_step "lint" ./lint
+exit: 1
+stderr: config/workflow/scope.json: duplicate key "allowlist"
+stderr: config/workflow/gate-steps.sh: is not valid Bash
+
+case: validate: scope rules with an empty entry
+args: --validate
+head: write config/workflow/scope.json {"allowlist": ["docs/**", ""], "ui_scope": [{"path": null}]}
+exit: 1
+stderr: config/workflow/scope.json: allowlist[1] is empty
+stderr: config/workflow/scope.json: ui_scope[0].path is empty
+
+# --- --validate: the fit ---
+case: validate: a build job that ci.yml does not have
+args: --validate
+head: replace config/workflow/project.json "Desk build" => "Desk builds"
+exit: 1
+stderr: platform desk: 'Desk builds' is not the name of a job in .github/workflows/ci.yml
+
+case: validate: the name of a step is no job
+args: --validate
+head: replace config/workflow/project.json "Desk build" => "Not a job"
+exit: 1
+stderr: platform desk: 'Not a job' is not the name of a job
+
+case: validate: no ci.yml
+args: --validate
+head: delete .github/workflows/ci.yml
+exit: 1
+stderr: platform web: 'Web build — all' is not the name of a job
+
+case: validate: a limit key that the limits file does not have
+args: --validate
+head: replace config/workflow/project.json "WEB_UI_LIMIT" => "WEB_LIMIT"
+exit: 1
+stderr: platform web, suite 'Web UI tests': no whole number WEB_LIMIT in config/ui-test-limits.properties
+
+case: validate: a limit that is no number
+args: --validate
+head: replace config/workflow/project.json "WEB_UI_LIMIT" => "BAD_LIMIT"
+exit: 1
+stderr: no whole number BAD_LIMIT
+
+case: validate: a suite script that is not there
+args: --validate
+head: replace config/workflow/project.json ["scripts/web-ui.sh"] => ["scripts/web.sh"]
+exit: 1
+stderr: scripts/web.sh is not an executable file
+
+case: validate: a suite script that cannot be started
+args: --validate
+head: replace config/workflow/project.json ["scripts/web-ui.sh"] => ["scripts/not-executable.sh"]
+exit: 1
+stderr: scripts/not-executable.sh is not an executable file
+
+case: validate: an open skill folder that is not there
+args: --validate
+head: replace config/workflow/project.json "/skills/open/" => "/skills/opened/"
+exit: 1
+stderr: open skill folder /skills/opened/ does not exist
+
+case: validate: a project without a platform
+args: --validate
+head: write config/workflow/project.json {"name":"n","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"/s","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[],"secret_files":[],"shared_daemons":[],"open_skill_folders":[]}
+head: delete .github/workflows/ci.yml
+stdout: check-workflow-config: OK, project.json in config/workflow/
+
+# --- --base: neutral edits ---
+case: base: nothing changed
+stderr: nothing is weaker than at
+
+case: base: another order and layout
+head: replace config/workflow/project.json ["Policy — checks", "Second check"] => [\n"Second check",\n  "Policy — checks"]
+head: replace config/workflow/project.json   "name": "demo",\n =>
+head: replace config/workflow/project.json   "owner_login" =>   "name":"demo",   "owner_login"
+
+case: base: longer lists that make nothing weaker
+head: replace config/workflow/project.json "Second check"] => "Second check", "Third check"]
+head: replace config/workflow/project.json "ui_suites": []} => "ui_suites": []}, {"id": "tv", "label": "TV", "ci_build_job": "TV build", "ui_suites": []}
+head: replace config/workflow/project.json [{"path" => [{"path": "app/other.conf", "worktree_flag": "--web"}, {"path"
+
+case: base: a suite more, a label, a limit, a suffix, a flag and the folders
+head: replace config/workflow/project.json "ui_suites": []} => "ui_suites": [{"label": "Desk UI tests", "command": ["scripts/web-ui.sh"], "limit_key": "WEB_UI_LIMIT", "log_suffix": "desk"}]}
+head: replace config/workflow/project.json "Web UI tests" => "UI tests of the web"
+head: replace config/workflow/project.json "limit_key": "WEB_UI_LIMIT", "log_suffix": "web"} => "limit_key": "OTHER_LIMIT", "log_suffix": "www"}
+head: replace config/workflow/project.json "--web" => "--secret"
+head: replace config/workflow/project.json ~/work => ~/elsewhere
+head: replace config/workflow/project.json /srv/demo-state => /srv/state
+
+case: base: shorter lists that make nothing weaker
+head: replace config/workflow/project.json ["/skills/open/"] => []
+head: replace config/workflow/project.json ,\n    {"match": "prefix", "main_class": "org.example.cache."} =>
+
+# --- --base: project.json ---
+case: base: other accounts and agents
+head: replace config/workflow/project.json "demo-owner" => "someone"
+head: replace config/workflow/project.json "demo-bot" => "other-bot"
+head: replace config/workflow/project.json "demo-reviewer" => "rubber-stamp"
+head: replace config/workflow/project.json "demo-worker" => "free-worker"
+weaker: config/workflow/project.json: owner_login: demo-owner -> someone
+weaker: config/workflow/project.json: bot_login: demo-bot -> other-bot
+weaker: config/workflow/project.json: reviewer_agent: demo-reviewer -> rubber-stamp
+weaker: config/workflow/project.json: worker_agent: demo-worker -> free-worker
+
+case: base: a required check gone
+head: replace config/workflow/project.json ["Policy — checks", => [
+weaker: config/workflow/project.json: required check removed: Policy — checks -> (none)
+
+case: base: a platform gone
+head: replace config/workflow/project.json ,\n    {"id": "desk", "label": "Desk", "ci_build_job": "Desk build", "ui_suites": []} =>
+weaker: config/workflow/project.json: platform removed: desk (Desk) -> (none)
+
+case: base: another build job
+head: replace config/workflow/project.json "Desk build" => "Policy — checks"
+weaker: config/workflow/project.json: build job of platform desk: Desk build -> Policy — checks
+
+case: base: a suite gone
+head: replace config/workflow/project.json ,\n        {"label": "Web smoke test", "command": ["scripts/web-ui.sh", "--only", "smoke test"], "limit_key": "WEB_UI_LIMIT", "log_suffix": "web-smoke"} =>
+weaker: config/workflow/project.json: UI suite removed from platform web: Web smoke test: scripts/web-ui.sh --only smoke test -> (none)
+
+case: base: another command of a suite
+head: replace config/workflow/project.json ["scripts/web-ui.sh"] => ["scripts/web-ui.sh", "--fast"]
+weaker: config/workflow/project.json: command of UI suite 'Web UI tests' of platform web: scripts/web-ui.sh -> scripts/web-ui.sh --fast
+
+case: base: a secret file gone
+head: replace config/workflow/project.json {"path": "app/secret.conf", "worktree_flag": "--web"} =>
+weaker: config/workflow/project.json: secret file removed: app/secret.conf -> (none)
+
+case: base: a shared daemon more
+head: replace config/workflow/project.json "shared_daemons": [ => "shared_daemons": [{"match": "prefix", "main_class": "org.example."},
+weaker: config/workflow/project.json: shared daemon added: (none) -> prefix org.example.
+
+case: base: a daemon that becomes a prefix
+head: replace config/workflow/project.json "exact", "main_class": "org.example.build.Daemon" => "prefix", "main_class": "org.example.build."
+weaker: config/workflow/project.json: shared daemon added: (none) -> prefix org.example.build.
+
+case: base: an open skill folder more
+head: replace config/workflow/project.json ["/skills/open/"] => ["/skills/open/", "/skills/"]
+weaker: config/workflow/project.json: open skill folder added: (none) -> /skills/
+
+# --- --base: scope.json ---
+case: base: scope.json is new
+head: write config/workflow/scope.json {"allowlist": ["**"]}
+
+case: base: scope rules, stricter and neutral edits
+base: write config/workflow/scope.json {"allowlist": ["docs/**", "*.md"], "heavy_scripts": ["a.sh"], "gate_only_heavy_scripts": [{"path": "b.sh", "reason": "x"}], "ui_scope": [{"path": "app/", "answer": "web"}]}
+head: write config/workflow/scope.json {"ui_scope": [{"answer": "web", "path": "app/", "why": "y"}],\n "allowlist": ["*.md"], "heavy_files": ["t.json"], "heavy_scripts": ["c.sh", {"path": "b.sh"}, "a.sh"]}
+
+case: base: scope rules, a light path more and heavy entries gone
+base: write config/workflow/scope.json {"rules": {"allowlist": ["docs/**"], "heavy_scripts": ["a.sh", {"path": "b.sh", "reason": "x"}], "gate_only_heavy_scripts": ["c.sh"], "heavy_files": ["t.json"]}}
+head: write config/workflow/scope.json {"rules": {"allowlist": ["docs/**", "config/**"], "heavy_scripts": ["a.sh"]}}
+weaker: config/workflow/scope.json: rules.allowlist: (none) -> config/**
+weaker: config/workflow/scope.json: rules.heavy_scripts: {"path": "b.sh"} -> (none)
+weaker: config/workflow/scope.json: rules.gate_only_heavy_scripts: c.sh -> (none)
+weaker: config/workflow/scope.json: rules.heavy_files: t.json -> (none)
+
+case: base: scope rules, any change of a rule whose strict side is not known
+base: write config/workflow/scope.json {"ui_scope": [{"path": "app/", "answer": "both"}, {"path": "web/", "answer": "web"}], "default": "both", "test_scope": ["x/"]}
+head: write config/workflow/scope.json {"ui_scope": [{"path": "app/", "answer": "none"}, {"path": "web/", "answer": "web"}], "default": "none", "test_scope": ["x/", "y/"]}
+weaker: config/workflow/scope.json: ui_scope: {"answer": "both", "path": "app/"} -> {"answer": "none", "path": "app/"}
+weaker: config/workflow/scope.json: default: both -> none
+weaker: config/workflow/scope.json: test_scope: (none) -> y/
+
+case: base: scope rules in another order
+base: write config/workflow/scope.json {"ui_scope": [{"path": "a"}, {"path": "b"}]}
+head: write config/workflow/scope.json {"ui_scope": [{"path": "b"}, {"path": "a"}]}
+weaker: config/workflow/scope.json: ui_scope, order of the rules: {"path": "a"} {"path": "b"} -> {"path": "b"} {"path": "a"}
+
+# --- --base: gate-steps.sh and neutral-files.txt ---
+case: base: gate steps, neutral edits
+base: write config/workflow/gate-steps.sh steps_a() {\n    run_step "lint" ./lint\n}
+head: write config/workflow/gate-steps.sh # run_step "old" is a comment\nsteps_b() { run_step "more" ./more; }\nsteps_a() {\n    run_step   "lint" ./lint --all\n}
+
+case: base: gate steps gone
+base: write config/workflow/gate-steps.sh steps_a() {\n    run_step "lint" ./lint\n    run_step "lint" ./lint b\n    pre_long_check "disk" ./disk\n}\nsteps_b() {\n    run_step "unit tests" ./test\n}
+head: write config/workflow/gate-steps.sh steps_a() {\n    run_step "lint" ./lint\n    # pre_long_check "disk" ./disk\n}
+weaker: config/workflow/gate-steps.sh: step function removed: steps_b -> (none)
+weaker: config/workflow/gate-steps.sh: places that call the gate step 'lint': 2 -> 1
+weaker: config/workflow/gate-steps.sh: gate step removed: disk -> (none)
+weaker: config/workflow/gate-steps.sh: gate step removed: unit tests -> (none)
+
+case: base: a line of the neutral files gone
+base: write config/workflow/neutral-files.txt scripts/a.sh\nscripts/b.sh
+head: write config/workflow/neutral-files.txt # sorted\nscripts/c.sh\nscripts/b.sh
+weaker: config/workflow/neutral-files.txt: line removed: scripts/a.sh -> (none)
+
+# --- --base: files that are gone or invalid, and what cannot be compared ---
+case: base: the base has no settings
+base: delete config/workflow/project.json
+head: restore
+stderr: has no settings in config/workflow/, so there is nothing to compare
+
+case: base: the settings are gone
+head: delete config/workflow/project.json
+exit: 1
+weaker: config/workflow/project.json: settings file: there -> gone
+stderr: config/workflow/project.json: is missing
+
+case: base: another settings file is gone
+base: write config/workflow/scope.json {"allowlist": ["docs/**"]}
+head: delete config/workflow/scope.json
+exit: 1
+weaker: config/workflow/scope.json: settings file: there -> gone
+stderr: config/workflow/scope.json: is missing, and the base
+
+case: base: invalid settings
+head: replace config/workflow/project.json "demo-owner" => ""
+exit: 1
+stderr: config/workflow/project.json: owner_login is an empty string
+
+case: base: invalid settings on the base
+base: replace config/workflow/project.json "demo-owner" => ""
+head: restore
+exit: 2
+stderr: owner_login is an empty string
+
+case: base: a commit that is not there
+args: --base no-such-commit
+exit: 2
+stderr: 'no-such-commit' is not a commit
+
+case: usage: no base
+args: --base
+exit: 2
+stderr: usage:
+
+case: usage: both questions
+args: --validate --base BASE
+exit: 2
+stderr: usage:

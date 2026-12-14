@@ -1,0 +1,97 @@
+# The ways one value of the settings can be missing, empty or malformed, for `scripts/lib/project-config.sh --self-test`.
+# One case per line: <name><TAB><text in project/project.json><TAB><its replacement, `-` for nothing><TAB><text of the reason>
+name: missing	"name": "demo",	-	name is missing
+name: empty	"name": "demo"	"name": ""	name is an empty string
+name: a number	"name": "demo"	"name": 1	name is not a string
+owner_login: missing	"owner_login": "demo-owner",	-	owner_login is missing
+owner_login: empty	"owner_login": "demo-owner"	"owner_login": ""	owner_login is an empty string
+owner_login: a number	"owner_login": "demo-owner"	"owner_login": 1	owner_login is not a string
+bot_login: missing	"bot_login": "demo-bot",	-	bot_login is missing
+bot_login: empty	"bot_login": "demo-bot"	"bot_login": ""	bot_login is an empty string
+bot_login: a number	"bot_login": "demo-bot"	"bot_login": 1	bot_login is not a string
+workspace: missing	"workspace": "~/work",	-	workspace is missing
+workspace: empty	"workspace": "~/work"	"workspace": ""	workspace is an empty string
+workspace: a number	"workspace": "~/work"	"workspace": 1	workspace is not a string
+state_dir: missing	"state_dir": "/srv/demo-state",	-	state_dir is missing
+state_dir: empty	"state_dir": "/srv/demo-state"	"state_dir": ""	state_dir is an empty string
+state_dir: a number	"state_dir": "/srv/demo-state"	"state_dir": 1	state_dir is not a string
+reviewer_agent: missing	"reviewer_agent": "demo-reviewer",	-	reviewer_agent is missing
+reviewer_agent: empty	"reviewer_agent": "demo-reviewer"	"reviewer_agent": ""	reviewer_agent is an empty string
+reviewer_agent: a number	"reviewer_agent": "demo-reviewer"	"reviewer_agent": 1	reviewer_agent is not a string
+worker_agent: missing	"worker_agent": "demo-worker",	-	worker_agent is missing
+worker_agent: empty	"worker_agent": "demo-worker"	"worker_agent": ""	worker_agent is an empty string
+worker_agent: a number	"worker_agent": "demo-worker"	"worker_agent": 1	worker_agent is not a string
+name: null	"name": "demo"	"name": null	name is not a string
+name: only a blank	"name": "demo"	"name": " "	name has a control character, or a blank at one end
+name: a tab	"name": "demo"	"name": "de\tmo"	name has a control character, or a blank at one end
+name: a line break	"name": "demo"	"name": "de\nmo"	name has a control character, or a blank at one end
+owner_login: no login	"demo-owner"	"@demo owner"	owner_login is not a login
+bot_login: no login	"demo-bot"	"demo/bot"	bot_login is not a login
+workspace: a relative folder	"~/work"	"work"	workspace is not an absolute path
+workspace: the home folder itself	"~/work"	"~/"	workspace is not an absolute path
+workspace: a folder above	"~/work"	"~/../work"	workspace is not an absolute path
+state_dir: the root folder	"/srv/demo-state"	"/"	state_dir is not an absolute path
+state_dir: a slash at the end	"/srv/demo-state"	"/srv/demo-state/"	state_dir is not an absolute path
+reviewer_agent: no agent name	"demo-reviewer"	"demo reviewer"	reviewer_agent is not the name of an agent
+an unknown key	"name": "demo",	"name": "demo", "nmae": "x",	nmae is an unknown key
+a duplicate key	"name": "demo",	"name": "demo", "name": "demo",	duplicate key "name"
+a duplicate key inside a platform	"id": "desk",	"id": "desk", "id": "desk",	duplicate key "id"
+a comment	"name": "demo",	"name": "demo", // why	malformed JSON
+a comma too many	"/skills/open/"]	"/skills/open/",]	malformed JSON
+a value that is no JSON	"name": "demo"	"name": NaN	malformed JSON: NaN is not a JSON value
+required_checks: missing	"required_checks": ["Policy — checks", "Second check"],	-	required_checks is missing
+required_checks: an empty list	["Policy — checks", "Second check"]	[]	required_checks is an empty list
+required_checks: a string	["Policy — checks", "Second check"]	"Policy — checks"	required_checks is not a list
+required_checks: an empty item	"Second check"	""	required_checks[1] is an empty string
+required_checks: a number	"Second check"	2	required_checks[1] is not a string
+required_checks: twice	"Second check"	"Policy — checks"	required_checks[1] is listed twice
+platforms: missing	"platforms"	"platform"	platforms is missing
+platforms: null	"platforms": [	"platforms": null, "x": [	platforms is not a list
+platforms: an item that is no object	{"id": "desk", "label": "Desk", "ci_build_job": "Desk build", "ui_suites": []}	"desk"	platforms[1] is not an object
+a platform's id: missing	"id": "desk", 	-	platforms[1].id is missing
+a platform's id: empty	"id": "desk"	"id": ""	platforms[1].id is an empty string
+a platform's label: missing	"label": "Desk", 	-	platforms[1].label is missing
+a platform's label: empty	"label": "Desk"	"label": ""	platforms[1].label is an empty string
+a platform's ci_build_job: missing	"ci_build_job": "Desk build", 	-	platforms[1].ci_build_job is missing
+a platform's ci_build_job: empty	"ci_build_job": "Desk build"	"ci_build_job": ""	platforms[1].ci_build_job is an empty string
+a platform's id: another form	"desk"	"Desk Top"	platforms[1].id is not an id
+a platform's id: twice	"desk"	"web"	platforms[1].id is listed twice
+a platform's build job: twice	"Desk build"	"Web build — all"	platforms[1].ci_build_job is listed twice
+a platform's ui_suites: missing	, "ui_suites": []	-	platforms[1].ui_suites is missing
+a platform's ui_suites: no list	"ui_suites": []	"ui_suites": {}	platforms[1].ui_suites is not a list
+a platform's unknown key	"id": "desk",	"id": "desk", "ui": true,	platforms[1].ui is an unknown key
+a suite's label: missing	"label": "Web UI tests", 	-	platforms[0].ui_suites[0].label is missing
+a suite's command: missing	"command": ["scripts/web-ui.sh"], 	-	platforms[0].ui_suites[0].command is missing
+a suite's limit_key: missing	"limit_key": "WEB_UI_LIMIT", 	-	platforms[0].ui_suites[0].limit_key is missing
+a suite's log_suffix: missing	, "log_suffix": "web"}	}	platforms[0].ui_suites[0].log_suffix is missing
+a suite's label: empty	"Web UI tests"	""	platforms[0].ui_suites[0].label is an empty string
+a suite's label: twice	"Web smoke test"	"Web UI tests"	platforms[0].ui_suites[1].label is listed twice
+a suite's command: a string	["scripts/web-ui.sh"]	"scripts/web-ui.sh"	platforms[0].ui_suites[0].command is not a list
+a suite's command: empty	["scripts/web-ui.sh"]	[]	platforms[0].ui_suites[0].command is an empty list
+a suite's command: an empty word	"--only"	""	platforms[0].ui_suites[1].command[1] is an empty string
+a suite's command: outside the repository	["scripts/web-ui.sh"]	["../web-ui.sh"]	platforms[0].ui_suites[0].command[0] is not a path in the repository
+a suite's limit_key: another form	"WEB_UI_LIMIT"	"60"	platforms[0].ui_suites[0].limit_key is not a limit key
+a suite's log_suffix: another form	"log_suffix": "web"}	"log_suffix": "a/b"}	platforms[0].ui_suites[0].log_suffix is not a suffix
+a suite's log_suffix: twice	"web-smoke"	"web"	platforms[0].ui_suites[1].log_suffix is listed twice
+a suite's unknown key	"log_suffix": "web"}	"log_suffix": "web", "retry": 1}	platforms[0].ui_suites[0].retry is an unknown key
+secret_files: missing	"secret_files": [{"path": "app/secret.conf", "worktree_flag": "--web"}],	-	secret_files is missing
+secret_files: strings	[{"path": "app/secret.conf", "worktree_flag": "--web"}]	["app/secret.conf"]	secret_files[0] is not an object
+a secret file's path: missing	"path": "app/secret.conf", 	-	secret_files[0].path is missing
+a secret file's path: empty	"app/secret.conf"	""	secret_files[0].path is an empty string
+a secret file's path: absolute	"app/secret.conf"	"/app/secret.conf"	secret_files[0].path is not a path in the repository
+a secret file's path: a pattern	"app/secret.conf"	"app/*.conf"	secret_files[0].path is not a path in the repository
+a secret file's flag: missing	, "worktree_flag": "--web"	-	secret_files[0].worktree_flag is missing
+a secret file's flag: no option	"--web"	"web"	secret_files[0].worktree_flag is not an option
+shared_daemons: missing	"shared_daemons"	"daemons"	shared_daemons is missing
+a daemon's match: missing	"match": "exact", 	-	shared_daemons[0].match is missing
+a daemon's match: another word	"exact"	"substring"	shared_daemons[0].match is not exact or prefix
+a daemon's class: missing	, "main_class": "org.example.build.Daemon"	-	shared_daemons[0].main_class is missing
+a daemon's class: one word	"org.example.build.Daemon"	"java"	shared_daemons[0].main_class is not a full class name
+a daemon's prefix: no dot at the end	"org.example.cache."	"org.example.cache"	shared_daemons[1].main_class is not a package
+a daemon's prefix: one name	"org.example.cache."	"org."	shared_daemons[1].main_class is not a package
+open_skill_folders: null	["/skills/open/"]	null	open_skill_folders is not a list
+open_skill_folders: not anchored	"/skills/open/"	"skills/open/"	open_skill_folders[0] is not a folder
+open_skill_folders: the whole repository	"/skills/open/"	"/"	open_skill_folders[0] is not a folder
+open_skill_folders: a pattern	"/skills/open/"	"/skills/*/"	open_skill_folders[0] is not a folder
+open_skill_folders: twice	["/skills/open/"]	["/skills/open/", "/skills/open/"]	open_skill_folders[1] is listed twice
+open_skill_folders: renamed	"open_skill_folders"	"open_folders"	open_skill_folders is missing
