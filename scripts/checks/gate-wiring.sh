@@ -45,6 +45,7 @@ USAGE="usage: scripts/checks/gate-wiring.sh [--root <dir>] [--table <file>] | --
 VIOLATIONS="$(cat <<'TABLE'
 board check	fast	append	BOARD.md	\n### Planted Slug\n	Planted Slug
 protected paths	fast	append	.github/CODEOWNERS	!/planted/ @nobody\n	problem\(s\)
+workflow config	fast	append	config/workflow/project.json	planted\n	project\.json: malformed JSON
 workflow guard	fast	append	.github/workflows/ci.yml	# ${{ secrets.PLANTED }}\n	adds a reference to secrets
 ci triggers	fast	create	.github/workflows/planted.yml	name: planted\non: push\njobs: {}\n	planted\.yml
 no println	fast	create	domain/src/commonMain/kotlin/Planted.kt	fun planted() { println("x") }\n	Planted\.kt:1
