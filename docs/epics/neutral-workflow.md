@@ -25,6 +25,14 @@
 - **O5. Strength.** The verification stays as strong as now, or stronger. A change that makes a check weaker needs his approval first.
 - **O6. The second project** of S9 stays on this machine: no new remote repository and no new service.
 
+## Owner decision during the run (2026-12-14)
+
+- **O7. Three files added to `allowed_paths`, each with a limit.** The plan's own acceptance needs them, and the first version of the plan did not list them.
+  - `scripts/checks/gate-wiring.sh` in S2 and S9: only new table lines may be added; no existing line is removed or changed. Why it is needed: the
+    script fails for a gate step that has no planted violation in its table, and both subtasks add a repo check.
+  - `scripts/main-ui-run.sh` and `scripts/ui-flake.sh` in S3: only the self-test setup may change. Why it is needed: their self-tests copy the
+    classifier into a scratch project, which from S3 on also needs the classifier's rule file.
+
 ## The three layers
 
 | Layer | What is in it | Where |
@@ -185,6 +193,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - scripts/check-workflow-config-fixtures/**
     - scripts/pre-push-check.sh
     - scripts/classify-changes.sh
+    - scripts/checks/gate-wiring.sh
     - scripts/checks/self-tests-tooling.list
     - scripts/README.md
     - .github/CODEOWNERS
@@ -196,6 +205,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "The reader is on the heavy script list. CODEOWNERS owns /config/workflow/, /scripts/lib/ and the new check."
     - "gate-wiring.sh is a gate step with the trigger of 'What the new permanent steps cost', in a group after the static checks and not in --static. Gate self-test cases: each kind of trigger, an app-only diff that skips it with a reason, an unreadable diff that runs it, an epic subtask judged by its own diff."
     - "Parity: 0 differences, apart from the two added gate steps, which the comparison names."
+    - "O7: scripts/checks/gate-wiring.sh only gets new table lines; no existing line is removed or changed."
   tier2: none - no user-visible behavior
 
 - id: S3
@@ -210,12 +220,15 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - scripts/classify-changes.sh
     - scripts/classify-changes-fixtures/**
     - config/workflow/scope.json
+    - scripts/main-ui-run.sh
+    - scripts/ui-flake.sh
   design: no design
   ui_risk: none
   acceptance:
     - "classify-changes.sh names no module, platform or file of this app; the rules and their reasons are in scope.json."
     - "Every existing fixture passes unchanged. Parity over all commits and all tracked files: 0 differences."
     - "New fixtures: a missing, empty and malformed rule file; a project with one platform; a project with none."
+    - "O7: in scripts/main-ui-run.sh and scripts/ui-flake.sh only the self-test setup changes."
   tier2: none - no user-visible behavior
 
 - id: S4
@@ -363,6 +376,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - config/workflow/neutral-files.txt
     - config/workflow/gate-steps.sh
     - scripts/pre-push-check.sh
+    - scripts/checks/gate-wiring.sh
     - scripts/checks/self-tests-tooling.list
     - scripts/README.md
     - .github/CODEOWNERS
@@ -374,6 +388,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "check-neutral.sh runs in every gate. second-project.sh runs with the trigger of 'What the new permanent steps cost', with the same self-test cases as S2's. The measured time of each is in the hand-back."
     - "second-project.sh is a step of the local gate and not of CI. It makes no network call: the run passes with the network tools replaced by ones that fail."
     - "The design folder format is checked on the second project's own folder."
+    - "O7: scripts/checks/gate-wiring.sh only gets new table lines; no existing line is removed or changed."
   tier2: none - no user-visible behavior
 
 - id: S10
