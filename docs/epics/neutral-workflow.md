@@ -85,12 +85,12 @@ start sentence names them:
 | Subtask | Changes | Judged by |
 |---|---|---|
 | S1, S7, S8 | no gate file | the own gate, which equals the tip's |
-| S2 | one new step; the classifier's heavy list | the start gate `--static`, then the own gate; the start classifier decides light or full |
+| S2 | two new steps; the classifier's heavy list | the start gate `--static`, then the own gate; the start classifier decides light or full |
 | S3 | the classifier | the start gate `--static`, then the own gate; the start classifier decides light or full, and the new one has to give the same answer |
 | S4 | the gate itself, and the three scripts that read it | the start gate `--static`, then the own gate; the parity run compares every step, command and order |
 | S5 | the push and review hooks, the review scripts | the own gate (no gate file changes); the tip's review check; the start hooks and the new hooks have to answer the recorded commands alike |
 | S6 | the lock, the merge script and the queue | the own gate (no gate file changes), started under a copy of the tip's `heavy-run.sh`; merged by the tip's `merge-subtask.sh` |
-| S9 | the project's step file | the start gate `--static`, then the own gate |
+| S9 | the project's step file and the gate self-test's expected list | the start gate `--static`, then the own gate |
 | S10 | names in all of them | the start gate with the same table of names applied, `--static`, then the own gate; the byte-for-byte proof |
 | The whole branch | everything | the own gate in full with both UI suites, the start gate `--static`, and CI, whose steps in `ci.yml` do not change; before the push, the start hooks and the new hooks both have to allow it |
 
@@ -107,6 +107,27 @@ start sentence names them:
 It creates no remote repository, uses no account, no network and no new service, and costs nothing. It runs as a step of the local gate and not in CI. Only
 the script and its small fixture files are in this repository.
 
+## What the new permanent steps cost
+
+S1 and S9 add three steps that stay in the gate. `check-neutral.sh` is a repo check. The other two form a group of their own after the static
+checks, in the full gate and not in `--static`, so a commit pays for them once and a worker's `--static` gets no slower.
+
+| Step | Runs | Forecast for one run |
+|---|---|---|
+| `check-neutral.sh` | in every gate and every `--static`, light ones too; its self-test also in CI | under 5 s |
+| `gate-wiring.sh` | only when the diff has a file that can disconnect a check: `scripts/**`, `config/workflow/**`, `config/detekt/**`, the SwiftLint settings and pin, a Gradle build file or the version catalog | 1.5 to 2.5 min |
+| `second-project.sh` | only when the diff has a method script, a hook, an agent file, a file of `config/workflow/` or the second project's own files | 0.5 to 1.5 min |
+
+- **An ordinary app change:** under 5 s more. **A change of the method:** 2 to 4 min more. The two full gates of 2026-12-13 took 16.5 and 19 min.
+- **What the forecast rests on** (measured in a fresh clone on 2026-12-14): the 14 repo checks one by one 8 s, Android lint 30 s, detekt 15 s, SwiftLint under
+  1 s, one text scan of the skills and scripts 0.1 s, and 91 s for the full self-tests of the eight scripts whose main path the second project runs once.
+  The steps do not exist yet, so the totals are a forecast.
+- **`gate-wiring.sh` has the wider trigger** because an app check, a lint setting or a build file can disconnect a check as well as a method file can.
+- **Fail safe:** when the diff or the list of method files cannot be read, both run. An epic subtask is judged by its own diff, as for its other scopes. When one of
+  them does not run, the gate prints a `skip` line with the reason; a skipped step is not a pass.
+- A change of a skill's text alone starts neither: no step of them reads it. `check-neutral.sh` does.
+- **In this epic:** `gate-wiring.sh` runs in about eight gates and `second-project.sh` in about three, so about 15 to 25 min in all. The report takes it off the saved time.
+
 ## Verification: as strong as now, or stronger
 
 **Weaker by design: nothing.** A finding during the run that some check must become weaker is a stop for the owner.
@@ -117,11 +138,11 @@ the script and its small fixture files are in this repository.
 | V2 | Somebody shortens a list or drops a step in a settings file | `scripts/check-workflow-config.sh --base` lists every removed step, added light path, removed heavy entry, secret, required check or changed owner; the base's copy computes it; the reviewer escalates each | **stronger** |
 | V3 | The owner's auto-mode rule names `scripts/pre-push-check.sh` and `scripts/claude-hooks/*`, not the new files | the owner adds both folders before S2 starts (O3) | equal only with the owner's step: **without it, weaker** |
 | V4 | The changed gate checks itself | "Which gate judges a subtask": the start gate judges too; CI's own step list in `ci.yml` does not change and is the independent check | equal |
-| V5 | A step is in the list but no longer wired | a planted violation per repo check and static check must stop the gate, kept as a permanent self-test | **stronger** |
+| V5 | A step is in the list but no longer wired | a planted violation per repo check and static check must stop the gate; a permanent gate step that runs whenever a file that can disconnect a check changed | **stronger** |
 | V6 | Tools that read the gate's text find nothing after the split and pass | `check-heavy-scripts`, `check-ios-scope` and `check-room-schema` move to the new files in the same subtask and fail when they find no step | equal |
 | V7 | A rule is lost when a skill is split | the rule ledger: every rule sentence of the base is found word for word, or with a listed name change, after the split | **stronger** |
 | V8 | The reviewer sees the app's items less clearly in a second skill | both skills are preloaded; seeded defects are reviewed before and after the split | equal, measured |
-| V9 | TrailMetrics terms creep back | `scripts/check-neutral.sh` in the gate and in the self-tests | **stronger** |
+| V9 | TrailMetrics terms creep back | `scripts/check-neutral.sh` in every gate | **stronger** |
 
 ## Subtasks
 
@@ -144,7 +165,7 @@ the script and its small fixture files are in this repository.
     - "parity/compare.sh <start commit> compares the working tree with the start commit, byte for byte: the classifier in its six modes over every first-parent commit of main and over every tracked file; the gate's ordered step names and commands for every mix of decision, scope, subtask and static pass; the push, review and branch hooks and the worker guard over the recorded commands; queue.sh next over the recorded queue files."
     - "Run against the unchanged tree it prints 0 differences; with one planted change per area it names that change."
     - "parity/start-gate.sh <start commit> runs the start gate's --static on the current commit as 'Which gate judges a subtask' says, and fails when another version answered. parity/start-hooks.sh does the same for the push and review hooks. Each has a case with a planted newer version."
-    - "gate-wiring.sh plants one violation per repo check and static check in a scratch copy and fails when the gate does not stop on it. It is permanent."
+    - "gate-wiring.sh plants one violation per repo check and static check in a scratch copy and fails when the gate does not stop on it. It is permanent; S2 connects it to the gate. Its measured time is in the hand-back."
     - "parity/rule-ledger.sh lists the rule sentences of every skill and CLAUDE.md file at the start commit and reports each one that is not found later."
     - "parity/review-seeds/ holds one seeded diff per project-specific review item and two per neutral item, with the expected finding."
   tier2: none - no user-visible behavior
@@ -173,7 +194,8 @@ the script and its small fixture files are in this repository.
     - "The contract above, with a fixture for every way it can be missing, empty or malformed; each one fails closed."
     - "check-workflow-config.sh --base prints one line per weakening (V2) and none for a neutral edit; a gate step runs it."
     - "The reader is on the heavy script list. CODEOWNERS owns /config/workflow/, /scripts/lib/ and the new check."
-    - "Parity: 0 differences, apart from the one added gate step, which the comparison names."
+    - "gate-wiring.sh is a gate step with the trigger of 'What the new permanent steps cost', in a group after the static checks and not in --static. Gate self-test cases: each kind of trigger, an app-only diff that skips it with a reason, an unreadable diff that runs it, an epic subtask judged by its own diff."
+    - "Parity: 0 differences, apart from the two added gate steps, which the comparison names."
   tier2: none - no user-visible behavior
 
 - id: S3
@@ -340,6 +362,7 @@ the script and its small fixture files are in this repository.
     - scripts/checks/second-project-fixtures/**
     - config/workflow/neutral-files.txt
     - config/workflow/gate-steps.sh
+    - scripts/pre-push-check.sh
     - scripts/checks/self-tests-tooling.list
     - scripts/README.md
     - .github/CODEOWNERS
@@ -348,7 +371,8 @@ the script and its small fixture files are in this repository.
   acceptance:
     - "second-project.sh builds a small project in a temporary folder on this machine, with a local bare repository as its remote (other name, other accounts, one platform called web, no Gradle, no Xcode), points it at the method files from a folder outside it, with a fake gh, and runs: a green and a red gate, a review record, a blocked and an allowed push, two queue entries, a worker stopped outside its paths, and one epic subtask merged locally."
     - "neutral-files.txt lists every method file. check-neutral.sh fails on a term of this app in one of them, and on a method script that the list lacks. One planted term per kind is found."
-    - "It is a step of the local gate and not of CI. It makes no network call: the run passes with the network tools replaced by ones that fail."
+    - "check-neutral.sh runs in every gate. second-project.sh runs with the trigger of 'What the new permanent steps cost', with the same self-test cases as S2's. The measured time of each is in the hand-back."
+    - "second-project.sh is a step of the local gate and not of CI. It makes no network call: the run passes with the network tools replaced by ones that fail."
     - "The design folder format is checked on the second project's own folder."
   tier2: none - no user-visible behavior
 
@@ -499,7 +523,7 @@ Searched: every script that reads the gate, the classifier, `ci.yml` or the self
 - `check-ios-scope.sh --self-test` reads the iOS path block from the gate: changed in S4 to read it where it moves, same cases.
 - `check-room-schema.sh --self-test` checks the clean-up line's place in the gate: changed in S4, same order asserted.
 - `check-heavy-scripts.sh --self-test` writes gates with DECISION and RUN_IOS_STEPS blocks: changed in S4 to the new form, every case kept.
-- `pre-push-check.sh --self-test`, the expected step order: kept; one step added in S2 and one in S9.
+- `pre-push-check.sh --self-test`, the expected step order: kept; two steps added in S2 and two in S9.
 - `check-protected-paths`, `check-skill-rule-changes` and `classify-changes` fixtures name method skills: names only, S10.
 
 ## Acceptance coverage
@@ -528,8 +552,17 @@ Fixed before the run, so the number is not chosen afterwards.
 - **W3 (static pass not repeated):** the time of each static run that a gate relied on. Measured.
 - **W4 (final gate and CI together):** the minutes in which both ran. Measured.
 - **Minus the cost:** rework for a break that only the final gate's UI suites found, and CI runs spent on a red gate. Measured.
+- **Minus the new steps:** the time of `check-neutral.sh`, `gate-wiring.sh` and `second-project.sh` in every gate of the epic, read from the gate's own step lines. Measured.
 - The gates of `theme-tokens` (138 min for six subtasks, UI suites about 18 min each) are named as context, not as the baseline.
 - **Forecast:** S2, S3, S4, S6, S9 and S10 are full gates under the old rules, so about 110 min from W1, about 10 to 15 min from W3 and up to 23 min from W4.
+
+## The added gate time, as the report measures it
+
+- For each of the three steps: the number of runs, the median and the longest time, and the total over the epic, from the gate's step lines, next to the forecast.
+- The added time of one full gate, measured for both cases: the final gate, where all three run, and one gate of a commit that changes app code only, made in a
+  scratch clone after the last subtask with `gate-wiring.sh` and `second-project.sh` skipped.
+- When the median of the two long steps together is over 4 min, or an app-only gate gets more than 5 s slower, the report says why and proposes what to do. Nothing
+  is cut to meet the forecast: a check that gets shorter is the owner's decision (O5).
 
 ## Epic-level Tier 2
 
