@@ -1,27 +1,22 @@
 #!/usr/bin/env bash
-# Change classification: does a diff need the full CI and gate run, or only the checks that
-# always run (board, protected paths, scripts index, script self-tests, Kover floors, Room schema,
-# design tokens)?
-# A diff is `light` when none of its files can affect the Android or iOS build or their tests: docs,
-# the design files under design/ except design/tokens.json, skills and agent files, CODEOWNERS and the
-# reviewer's workflow, and the tooling scripts under scripts/ that no app job runs. This script is the
-# one place that decides it. CI's plan job calls it with --github, scripts/pre-push-check.sh with --base.
+# Change classification: does a diff need the full CI and gate run, or only the checks that always run?
+# A diff is `light` when none of its files can affect a build or its tests. This script is the one place that decides it.
+# CI's plan job calls it with --github, the local gate with --base. It holds the mechanism only: which files are light,
+# heavy, a test source or of one platform is in the project's rules, config/workflow/scope.json, each with its reason
+# (see "The rules").
 #
 #   scripts/classify-changes.sh --base <ref>       files of `git diff --no-renames <ref> HEAD`
 #   scripts/classify-changes.sh --files <path>...  classify the given paths instead
-#   scripts/classify-changes.sh --github           CI: `pull_request` classifies the diff from
-#                                                  PR_BASE_SHA to HEAD, and a `push` (to main) the
-#                                                  diff from PUSH_BEFORE_SHA (`github.event.before`)
-#                                                  to HEAD, each base fetched if missing by
-#                                                  scripts/ci/pr-base.sh, with the same rules; a
-#                                                  force push (PUSH_FORCED=true), a push without a
-#                                                  usable before commit, workflow_dispatch and an
-#                                                  epic PR (below) are always full. A full diff
+#   scripts/classify-changes.sh --github           CI: `pull_request` classifies the diff from PR_BASE_SHA to HEAD, and a
+#                                                  `push` (to main) the diff from PUSH_BEFORE_SHA
+#                                                  (`github.event.before`) to HEAD, each base fetched if missing by
+#                                                  scripts/ci/pr-base.sh, with the same rules; a force push
+#                                                  (PUSH_FORCED=true), a push without a usable before commit,
+#                                                  workflow_dispatch and an epic PR (below) are always full. A full diff
 #                                                  then gets its CI platform (below). Writes
-#                                                  `decision=<light|android|ios|full>` to
-#                                                  $GITHUB_OUTPUT and the result to
-#                                                  $GITHUB_STEP_SUMMARY.
-#   scripts/classify-changes.sh --self-test        run the fixtures in scripts/classify-changes-fixtures/
+#                                                  `decision=<light|a platform's id|full>` to $GITHUB_OUTPUT and the
+#                                                  result to $GITHUB_STEP_SUMMARY.
+#   scripts/classify-changes.sh --self-test        run the cases in scripts/classify-changes-fixtures/
 #   --ci           (before --base or --files) classify as CI does: the gate-only scripts are light
 #   --ui-scope     (before --base or --files) print which platform's UI tests the diff needs, instead of
 #                  light or full (see "UI scope" below)
@@ -29,13 +24,13 @@
 #                  light or full, as --github reads it (see "CI platform" below); implies --ci
 #   --test-scope   (before --base or --files) print whether every changed file is a test source and which tests
 #                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
-#   --ui-select    (before --base or --files) print which iOS UI-test classes an epic subtask's diff maps to, instead
-#                  of light or full (see "iOS UI selection" below); not with --ui-scope, --test-scope or --github
-#   --root <dir>   (first) run git in another repository (used by the fixtures)
+#   --ui-select    (before --base or --files) print which UI-test classes an epic subtask's diff maps to, instead
+#                  of light or full (see "UI selection" below); not with --ui-scope, --test-scope or --github
+#   --root <dir>   (first) the repository to classify, instead of the one found as "Which project" says
 #
 # --base compares two trees (`<ref>` and HEAD), so <ref> is the merge-base (the gate) or the
 # PR's base SHA (CI, where HEAD is the PR's merge commit). --no-renames lists both paths of a
-# rename, so a source file renamed into docs/ still counts as source.
+# rename, so a source file renamed into a light folder still counts as source.
 #
 # Output (read by the callers, keep it stable): the first line is `light` or `full`. For
 # `light`, one line per file as `<file>  (<allowlist entry>)`. For `full`, one line per file
@@ -45,695 +40,701 @@
 # for a --github run in which scripts/check-heavy-scripts.sh failed (stdout still starts with `full`,
 # the decision written is `full`, and the CI step fails).
 #
-# Fail safe: `light` only when the file list was computed without an error, is not empty, every
+# Fail safe: `light` only when the rules and the file list were read without an error, the list is not empty, every
 # file in it matches an allowlist entry and none matches a heavy-script or heavy-file entry. Anything else is
 # `full`. Callers treat anything but exit 0 with a first line of exactly `light` as `full` too.
 #
-# Scripts. `scripts/**` is on the allowlist, so a change to a tooling script is light, except the
-# scripts on HEAVY_SCRIPTS below: those that the Android or iOS jobs, Gradle, the Xcode project or the
-# gate's build steps start (directly or through another heavy script), that decide this very
-# classification, or whose self-test runs only in the iOS job. A heavy entry wins over the
-# allowlist. `scripts/check-heavy-scripts.sh` fails when something that those steps start is not on the
-# list, so a script added later is not missed silently; `--github` runs it first (below).
+# Which project. The rules, the platforms and the diff come from the working tree of one project: the repository of
+# --root <dir> when it is given (and never another one when that has no rules); else the repository of the current
+# directory when it has the folder config/workflow/; else the repository this script is in. The platforms are those of
+# config/workflow/project.json, read through scripts/lib/project-config.sh; a rule names a platform by its id.
 #
-# Design. `design/**` is on the allowlist: a feature's spec.md and index.html are read by people, not by a build. The
-# exception is design/tokens.json, on HEAVY_FILES below: the colors of both apps come from it, so a change of it is full
-# for the gate and for CI, with both platforms' UI tests and both build jobs (owner decision of 2026-12-12). A heavy file wins
-# over the allowlist, as a heavy script does. That the code has the file's colors is checked in every run, light ones
-# too, by scripts/check-design-tokens.sh.
+# Rules that cannot be used. A missing, empty or malformed scope.json (or one that is a link), a duplicate, unknown or
+# missing key, a wrong type, an empty text, an entry of no supported form, a platform the project does not have, settings
+# that project-config.sh refuses, no python3: the answer is `full`, `ui-scope: both`, `ci-platform: both`, `full` for the
+# test scope and the UI selection, each with the one line `(no file list: <reason>)` and exit 0, as for a file list that
+# cannot be read. --github writes `decision=full`.
 #
-# Gate or CI. A script can be one that only the local gate runs. GATE_ONLY_HEAVY_SCRIPTS names those:
-# full for the gate (`--base`, `--files`: the default, the stricter reading) and light for CI (`--github`, or `--ci` with `--base`/`--files`), where no Android or iOS job
-# runs them and their self-tests run in the always-run `tooling` job. The reading is chosen by the caller,
-# never by the diff, and an error or an unknown mode is the stricter one.
-#
-# UI scope (`--ui-scope`, read by the gate). The first line is `ui-scope: <android|ios|both|none>`, then one line per
-# file as `<file>  (<scope>)`. The map, per file (a diff's scope is the union):
-#   a file that is light (on the allowlist, not a heavy script or file): none (docs, design/, skills, tooling scripts), except
-#     scripts/android-ui-tests.sh and scripts/ios-ui-tests.sh, the UI tests' runners: android and ios
-#   androidApp/**: android;   iosApp/** and shared-uitest/**: ios
-#   .github/workflows/*.yml and *.yaml: none. A workflow cannot change what the local UI tests do; the light or
-#     full decision of such a file is the same as before (ci.yml is `full`), and a secrets reference is the
-#     workflow guard's business (scripts/check-workflow-guard.sh), not the UI scope's
-#   the coverage floor files, config/kover-floors.properties and config/ios-package-coverage-floors.properties: none. A
-#     floor changes no app, so no UI test can see it; the decision stays full, so the tests and the coverage checks run
-#     (owner decision of 2026-12-12, W2 of docs/epics/workflow-speed-and-rules.md)
-#   everything else: both. That is domain/, data/, core/, shared/, the root Gradle files and the version catalog,
-#   design/tokens.json (a heavy file), and, failing safe, any heavy script, the gate's own scripts and any path not
-#   mentioned here.
-# A diff whose file list cannot be read exactly (the cases that make the classification `(no file list: ...)`)
-# is `both`. Callers treat anything but a first line of exactly one of the four values as `both`.
-#
-# CI platform (`--ci-platform`, and `--github` for a full diff; owner decision of 2026-12-08, task ci-platform-scope). The
-# first line is `ci-platform: <android|ios|both|none>`, then one line per file as `<file>  (<scope>)`. It decides
-# which of CI's two build jobs a full push of main needs: `--github` writes `decision=android` (only the Android job
-# runs), `decision=ios` (only the iOS job) or `decision=full` (both) for `android`, `ios` and `both`. The map, per
-# file, the first that matches (a diff's scope is the union), read as CI reads the classification (`--ci`):
-#   a heavy script: both (a build step runs it); design/tokens.json, a heavy file: both (both apps' colors come from it)
-#   a file that is light (on the allowlist): none
-#   androidApp/**/*.gradle.kts, androidApp/**/*.gradle, androidApp/**/gradle.properties: both (Gradle build files:
-#     the iOS job's Gradle configures every module, so they can break it)
-#   androidApp/**: android
-#   iosApp/**: ios (no Android step reads it)
-#   everything else: both. That is domain/, data/, core/, shared/, shared-uitest/ (a Gradle module the Android job
-#     lints and tests, unlike the UI scope's ios), the root Gradle files, gradle/**, .github/workflows/** and any path
-#     not mentioned here.
-# `--github` prints the first line of this answer after its own result lines (whose first line stays light or full).
-# Fail safe as the other modes: a diff whose file list cannot be read exactly is `both`, and `--github` writes
-# `full` for any answer but exactly `ci-platform: android` or `ci-platform: ios`. workflow_dispatch, an epic PR, a
-# force push, a push without a usable before commit and a failed heavy-scripts check stay `full` without a platform.
-#
-# Test scope (`--test-scope`, read by the gate when the decision is not light; owner decision D6 of
-# docs/epics/gate-speed-and-live-activity-flake.md). The first line is `test-only` or `full`.
-#   test-only: every changed file is a test source. Then one line per Gradle task to run, `gradle: <task>`, and one
-#     line per iOS package whose tests run, `ios: <package>` (each once, in the order of the diff), then one line per
-#     file as `<file>  (<rule>)`. The gate runs those tests, with SwiftLint, detekt, koverVerify and, when there is a
-#     `gradle:` line, Android lint; it skips the production framework, the iOS build, assembleDebug and the UI suites
-#     (it still builds the test-only framework variant that the iOS package tests link).
-#   full: one line per file as `<file>  (<rule>)`, or one line `(no file list: <reason>)`.
-# The rules, per file, the first that matches:
-#   */src/androidTest/**, */src/androidDeviceTest/**, */src/androidInstrumentedTest/**: full (instrumented tests: the
-#     UI suite runs; D6's androidTest exception)
-#   shared-uitest/**: full (D6's exception: the full iOS scope, that is the full gate)
-#   androidApp/core-testing/**: test-only, `gradle: test` (D6's exception: the module is a `testImplementation`
-#     dependency only, so its dependents' tests run; the root `test` runs the unit tests of every Android module,
-#     whichever of them depends on it now or later)
-#   iosApp/Packages/TestSupport/**: test-only, `ios: History`, `ios: Route`, `ios: Tracking` (D6's exception)
-#   iosApp/Packages/<P>/Tests/**: test-only, `ios: <P>`
-#   androidApp/{app,core-ui,feature-route,feature-tracking,feature-history}/src/test/**: test-only,
-#     `gradle: :androidApp:<module>:test`
-#   {domain,core,data,shared}/src/<set>/** with <set> one of KMP_TEST_SOURCE_SETS: test-only,
-#     `gradle: :<module>:allTests` and `gradle: :<module>:testAndroidHostTest`
-#   anything else: full (a path in no rule: production code, docs, scripts, iosApp/TrailMetricsUITests/**, a module
-#     or a source set not named here)
-# A diff is test-only only when every file is; one file that is not makes it full (a mixed diff). Fail safe as the
-# light/full decision: an error, an unreadable or empty list, or a bad entry is `full`. Callers treat anything but
-# exit 0 with a first line of exactly `test-only` and at least one `gradle:` or `ios:` line as `full`.
-#
-# iOS UI selection (`--ui-select`, read by the gate for an epic subtask only, when the iOS UI suite runs anyway; owner
-# decision D7 of docs/epics/gate-speed-and-live-activity-flake.md). The first line is `select` or `full`.
-#   select: every changed file maps to a feature. Then one line per iOS UI-test class to run,
-#     `class: TrailMetricsUITests/<Class>` (AccessibilityAuditUITests and LaunchUITests first, in every selection, then
-#     the classes of Route, Tracking and History, in that order, each once), then one line per file as `<file>  (<rule>)`.
-#   full: one line per file as `<file>  (<rule>)`, or one line `(no file list: <reason>)`, or, when every file maps but
-#     the map does not match HEAD's UI-test sources, a line `(no selection: <reason>)` before the file lines.
-# The map, per file:
-#   iosApp/Packages/Route/**: the classes in iosApp/TrailMetricsUITests/Route/ (UI_SELECT_ROUTE)
-#   iosApp/Packages/Tracking/**: the classes in iosApp/TrailMetricsUITests/Tracking/ (UI_SELECT_TRACKING)
-#   iosApp/Packages/History/**: DetailsDeleteTwiceUITests and DetailsFailedDeleteUITests (UI_SELECT_HISTORY)
-#   anything else: no map entry, the full suite (DesignSystem, SharedKit, TestSupport, the app target iosApp/TrailMetrics/**,
-#     the UI-test sources themselves, shared Kotlin, androidApp/**, docs, scripts: any path not named here)
-# Two mapped packages select the union of their classes; a mapped and an unmapped path (a mixed diff) is `full`.
-# LaunchPerformanceTests is never selected (scripts/ios-ui-tests.sh leaves it out of the full suite too). There is no
-# Android selection: the Android UI suite is never narrowed. The class lists are written below, not read from the
-# folders, so a reviewer sees what a selection runs; before it answers `select`, the classifier checks them against
-# HEAD's tree: every listed class file is there and declares its class, and the Route/, Tracking/ and Details* class
-# files of a selected feature are exactly the listed ones. A class added, renamed or removed without this list is a
-# `full` answer with its reason (fail safe), never a class left out. Fail safe as the other modes: an error, an
-# unreadable or empty list is `full`. Callers treat anything but exit 0 with a first line of exactly `select` and well
-# formed `class:` lines (AccessibilityAuditUITests and LaunchUITests among them) as `full`.
-#
-# Bash 3.2 (macOS /bin/bash) compatible; needs nothing but git.
-set -uo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-
-# The allowlist of changes that cannot affect the builds. Each entry has one of three forms, compared literally (no glob,
-# no substring):
+# The rules (config/workflow/scope.json). An object; `reason`, `why` and `comment` (a text or a list of texts) may be in
+# every object and decide nothing. In every list the first entry that matches wins.
+#   allowlist                 the files that cannot affect a build; without it everything is full
+#   heavy_scripts             the files that stay full although the allowlist has them, for the gate and for CI: what a build
+#                             or test step starts, or what decides this classification
+#   gate_only_heavy_scripts   those that only the local gate runs: full for the gate, light for CI ("Gate or CI")
+#   heavy_files               like heavy_scripts, for files that are no script
+#   ui_scope, ci_platform     { "rules": [...] }, see "UI scope" and "CI platform"
+#   test_scope                { "runners": [...], "rules": [...] }, see "Test scope"
+#   ui_selection              see "UI selection"
+# The three heavy lists have to be there (they may be empty): a lost one would make a heavy file light. Without one of the
+# others the answer is the strict one, both or full. An entry of the first four lists is a text or { "path": <text> } in
+# one of three forms, compared literally:
 #   <dir>/**   every path that starts with `<dir>/`
 #   *<suffix>  every path whose file name (after the last `/`) ends with <suffix>, at any depth
 #   <path>     exactly that path
-ALLOWLIST=(
-    'docs/**'
-    'design/**'
-    '*.md'
-    'BOARD.md'
-    '.claude/**'
-    '.github/CODEOWNERS'
-    'scripts/**'
-)
+# The other rules have path patterns, compared folder by folder: `**` is any number of folders, none too, and at the end
+# everything below; a `*` in a name is any text in it, so `*` alone is any one name; `{word}` is a name that the rule's
+# `values` give: a list of names, or "*" for any name of A-Z, a-z, 0-9, `_` and `-`. Everything else is literal.
+#
+# Heavy wins. A heavy entry wins over the allowlist, so a folder of tooling scripts can be light while the ones a build step
+# starts are not. `scripts/check-heavy-scripts.sh` fails when something that those steps start is not on the
+# list, so a script added later is not missed silently; `--github` runs it first (below).
+#
+# Gate or CI. A script can be one that only the local gate runs (gate_only_heavy_scripts):
+# full for the gate (`--base`, `--files`: the default, the stricter reading) and light for CI (`--github`, or `--ci` with
+# `--base`/`--files`), where no build job runs it. The reading is chosen by the caller,
+# never by the diff, and an error or an unknown mode is the stricter one.
+#
+# The words of a scope. A diff's scope is the union of its files' scopes, in one word: `none`; the id of a platform, when it
+# needs exactly that one and the project has others; else `both`, which means every platform of the project. So with one
+# platform `both` and that platform mean the same, and the word is always `both`; with three or more, two of them are
+# `both` too (more than needed, never less); with no platform a light file is `none` and any other file `both`.
+#
+# UI scope (`--ui-scope`, read by the gate). The first line is `ui-scope: <a platform's id|both|none>`, then one line per
+# file as `<file>  (<scope>)`. A rule has `paths` (patterns) or `when` (`light`: on the allowlist and not heavy; `heavy`: a
+# heavy script or file), and its `scope`: a platform's id, `both` or `none`. A file that no rule matches is `both`.
+# A diff whose file list cannot be read exactly (the cases that make the classification `(no file list: ...)`)
+# is `both`. Callers treat anything but a first line with exactly one of these words as `both`.
+#
+# CI platform (`--ci-platform`, and `--github` for a full diff). The
+# first line is `ci-platform: <a platform's id|both|none>`, then one line per file as `<file>  (<scope>)`. It decides
+# which of CI's build jobs a full push of main needs: `--github` writes `decision=<id>` (only that platform's job
+# runs) or `decision=full` (all of them). The rules have the form of the UI scope's and are read as CI reads the
+# classification (`--ci`).
+# `--github` prints the first line of this answer after its own result lines (whose first line stays light or full).
+# Fail safe as the other modes: a diff whose file list cannot be read exactly is `both`, and `--github` writes
+# `full` for any answer but exactly `ci-platform: <id>`. workflow_dispatch, an epic PR, a
+# force push, a push without a usable before commit and a failed heavy-scripts check stay `full` without a platform.
+#
+# Test scope (`--test-scope`, read by the gate when the decision is not light). The first line is `test-only` or `full`.
+#   test-only: every changed file is a test source. Then one line per thing to run, `<runner>: <word>`, the runners in the
+#     order of `runners`, each word once in the order of the diff, then one line per file as `<file>  (<label>)`. The gate
+#     runs those tests and skips the builds and the UI suites.
+#   full: one line per file as `<file>  (<label>)`, or one line `(no file list: <reason>)`.
+# A rule has `paths`, `values` for the `{word}`s in them, `run` (runner: words, with `{word}` filled in) and the `label` of
+# the output line. A rule without `run`, and a file that no rule matches, is `full`.
+# A diff is test-only only when every file is; one file that is not makes it full (a mixed diff). Fail safe as the
+# light/full decision: an error, an unreadable or empty list, or a bad entry is `full`. Callers treat anything but
+# exit 0 with a first line of exactly `test-only` and at least one runner's line as `full`.
+#
+# UI selection (`--ui-select`, read by the gate for an epic subtask only, when the UI suite runs anyway). The first line is
+# `select` or `full`.
+#   select: every changed file maps to a feature. Then one line per UI-test class to run, `class: <target>/<Class>` (those
+#     of `always` first, in every selection, then the classes of the features in the order of the rules, each once), then
+#     one line per file as `<file>  (<label>)`.
+#   full: one line per file as `<file>  (<label>)`, or one line `(no file list: <reason>)`, or, when every file maps but
+#     the map does not match HEAD's UI-test sources, a line `(no selection: <reason>)` before the file lines.
+# The rules name the test `target`, its `folder`, the `file_suffix` of a class file, the classes that `always` run, and per
+# feature its `name`, its `path`, its `classes`, the pattern of its `class_files` and its `label`. A class is written as its
+# file below the folder, without the suffix; the class has the file's name.
+# Two mapped features select the union of their classes; a mapped and an unmapped path (a mixed diff) is `full`.
+# Before it answers `select`, the classifier checks the lists against HEAD's tree: every listed class file is there and
+# declares its class, and the files that match `class_files` of a selected feature are exactly the listed ones. A class
+# added, renamed or removed without the list is a `full` answer with its reason (fail safe), never a class left out. Fail
+# safe as the other modes: an error, an unreadable or empty list is `full`. Callers treat anything but exit 0 with a first
+# line of exactly `select` and well formed `class:` lines (those of `always` among them) as `full`.
+#
+# Bash 3.2 (macOS /bin/bash) compatible; needs git and python3 (standard library only).
+set -uo pipefail
 
-# The scripts that stay full although scripts/** is allowlisted (same three forms), for the gate and for CI.
-# Why each is here (what CI's Android and iOS jobs run or depend on):
-#   build-kmp-framework.sh   run by the Xcode project's build phases and scheme pre-actions, by CI's iOS jobs
-#                            and by the gate's iOS steps; it runs check-variant-api.sh
-#   check-variant-api.sh     run by build-kmp-framework.sh --variant uitest (its fixtures are read only by its
-#                            --self-test, a `tooling` self-test: light)
-#   check-production-framework.sh   a step of CI's iOS job; its self-test runs only there (group macos)
-#   check-swift-api.sh              a step of CI's iOS job (the Swift-visible API dump); its self-test runs in tooling
-#   check-no-analytics-linked.sh    a step of CI's Android and iOS jobs and of the gate's full and iOS steps
-#                            (self-test: tooling)
-#   check-room-schema.*      `--check-export-fresh` is a step after the Android build, in CI and the gate
-#   check-ios-coverage.sh, .py   `--results` is a step of CI's iOS job and of the gate's iOS steps, after the package
-#                            tests (its fixtures are read only by its --self-test, a `tooling` self-test: light)
-#   check-localized-strings.*, check-optional-try.*   SwiftLint rules; their self-tests run only in
-#                            CI's iOS job (group ios-swiftlint)
-#   swiftlint-pin.sh         CI's iOS job installs and checks SwiftLint with it, the gate's iOS steps check the
-#                            version with it; its self-test is a `tooling` one (light)
-#   run-limited.sh           the time limit of the gate's UI-test steps and of each iOS package's tests in CI's iOS job
-#                            (self-test: tooling)
-#   classify-changes.sh      CI's plan job runs it and its decision gates the Android and iOS jobs; also the
-#                            gate's (a wrong list would make everything light). Its fixtures are read only by its
-#                            --self-test, a `tooling` self-test: light
-#   lib/**                   the reader of the project's settings, config/workflow/. This classifier takes its own rules
-#                            through it from S3 of docs/epics/neutral-workflow.md on, in CI's plan job too, which is why
-#                            it is not gate-only; its self-test is a `tooling` one
-#   ci/**                    pr-base.sh, which the classification and CI's base-comparing steps use
-#   checks/self-tests.sh, checks/self-tests.list, checks/self-tests-fixtures/**   what the iOS job runs: the
-#                            runner and the list of the groups it runs. The tooling list and scripts-index.sh
-#                            are light: only the always-run jobs and the gate read them
-#   check-heavy-scripts.*    the check that keeps this list complete; `--github` (CI's plan job) runs it
-# Keep the list in step with what runs: scripts/check-heavy-scripts.sh checks it.
-HEAVY_SCRIPTS=(
-    'scripts/build-kmp-framework.sh'
-    'scripts/check-variant-api.sh'
-    'scripts/check-production-framework.sh'
-    'scripts/check-swift-api.sh'
-    'scripts/check-no-analytics-linked.sh'
-    'scripts/check-room-schema.sh'
-    'scripts/check-room-schema.py'
-    'scripts/check-ios-coverage.sh'
-    'scripts/check-ios-coverage.py'
-    'scripts/check-localized-strings.sh'
-    'scripts/check-localized-strings-fixtures/**'
-    'scripts/check-optional-try.sh'
-    'scripts/check-optional-try-fixtures/**'
-    'scripts/swiftlint-pin.sh'
-    'scripts/run-limited.sh'
-    'scripts/classify-changes.sh'
-    'scripts/lib/**'
-    'scripts/ci/**'
-    'scripts/checks/self-tests.sh'
-    'scripts/checks/self-tests.list'
-    'scripts/checks/self-tests-fixtures/**'
-    'scripts/check-heavy-scripts.sh'
-    'scripts/check-heavy-scripts.py'
-)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT=""    # the repository to classify (--root, or default_root)
 
-# The scripts that only the local gate runs: full when the gate classifies (CLASSIFY_FOR=gate, the default),
-# light when CI does (CLASSIFY_FOR=ci). No step of .github/workflows/ci.yml, no Xcode build phase and no
-# Gradle file runs them, and their self-tests are in scripts/checks/self-tests-tooling.list (run by CI's
-# `tooling` job in every run, and by the gate in every run). For the gate they stay full so that a change to
-# them is exercised by running the gate in full.
-#   pre-push-check.sh        the gate itself (CI's tooling self-tests that read it run in every run)
-#   heavy-run.sh             the gate starts itself under it and Gradle runs go through it (self-test: tooling)
-#   filter-xcode-log.sh, scrub-env.sh   the gate's xcodebuild steps and its environment (self-tests: tooling)
-#   android-ui-tests.sh, ios-ui-tests.sh   the gate's UI test steps (the gate runs them; their self-tests of the
-#                            device log keep and the simulator log capture: tooling)
-#   ui-flake.sh              the gate records every UI-test step with it (self-test: tooling)
-#   check-ui-emulator-free.sh   the gate's check for a stray UI-test emulator before its long steps (self-test: tooling)
-# scripts/check-heavy-scripts.sh fails when a CI step, Gradle or the Xcode project runs one of these.
-GATE_ONLY_HEAVY_SCRIPTS=(
-    'scripts/pre-push-check.sh'
-    'scripts/heavy-run.sh'
-    'scripts/filter-xcode-log.sh'
-    'scripts/scrub-env.sh'
-    'scripts/android-ui-tests.sh'
-    'scripts/ios-ui-tests.sh'
-    'scripts/ui-flake.sh'
-    'scripts/check-ui-emulator-free.sh'
-)
-
-# The files that stay full although the allowlist has their folder (same three forms), for the gate and for CI.
-#   design/tokens.json       the source of both apps' colors (see "Design" in the header)
-HEAVY_FILES=(
-    'design/tokens.json'
-)
+SETTINGS_FOLDER="config/workflow"
+RULES_FILE="$SETTINGS_FOLDER/scope.json"
 
 # Who is classifying: `gate` (the default: the local gate, --files, --base) or `ci` (--github, or --ci).
 CLASSIFY_FOR=gate
 
-# `--ui-scope`: classify_list prints the UI scope instead of the light/full decision (see "UI scope").
+# What is printed instead of the light/full decision (see the section of that name in the header).
 UI_SCOPE_MODE=0
-
-# The UI scope of one path: $1 the path, $2 the heavy-script or heavy-file entry it matched (or ""), $3 the allowlist entry
-# it matched (or ""). Prints android, ios, both or none.
-ui_scope_of_path() {
-    case "$1" in
-        scripts/android-ui-tests.sh) echo android; return ;;
-        scripts/ios-ui-tests.sh) echo ios; return ;;
-        config/kover-floors.properties | config/ios-package-coverage-floors.properties) echo none; return ;;
-    esac
-    if [ -z "$2" ] && [ -n "$3" ]; then
-        echo none
-        return
-    fi
-    # A workflow file directly under .github/workflows/ cannot change
-    # what the local UI tests do: CI is not part of them. Its light or full decision is not touched; only this answer
-    # is. A `case` pattern's `*` also matches `/`, so the folder is tested first: a file in a subfolder stays `both`.
-    local workflow_rest="${1#.github/workflows/}"
-    if [ "$workflow_rest" != "$1" ] && [ "${workflow_rest#*/}" = "$workflow_rest" ]; then
-        case "$workflow_rest" in
-            *.yml | *.yaml) echo none; return ;;
-        esac
-    fi
-    case "$1" in
-        androidApp/*) echo android ;;
-        iosApp/* | shared-uitest/*) echo ios ;;
-        *) echo both ;;
-    esac
-}
-
-# `--ci-platform`: classify_list prints the CI platform instead of the light/full decision (see "CI platform").
 CI_PLATFORM_MODE=0
-
-# The CI platform of one path: $1 the path, $2 the heavy-script or heavy-file entry it matched (or ""), $3 the allowlist entry
-# it matched (or ""). Prints android, ios, both or none.
-ci_platform_of_path() {
-    if [ -n "$2" ]; then
-        echo both
-        return
-    fi
-    if [ -n "$3" ]; then
-        echo none
-        return
-    fi
-    case "$1" in
-        androidApp/*.gradle.kts | androidApp/*.gradle | androidApp/*/gradle.properties | androidApp/gradle.properties) echo both ;;
-        androidApp/*) echo android ;;
-        iosApp/*) echo ios ;;
-        *) echo both ;;
-    esac
-}
-
-# `--test-scope`: classify_list prints the test scope instead of the light/full decision (see "Test scope").
 TEST_SCOPE_MODE=0
-
-# The Gradle modules whose unit tests `src/test/**` holds (com.android.application and com.android.library modules;
-# androidApp/benchmark has none, androidApp/core-testing is an exception of its own).
-ANDROID_TEST_MODULES=(
-    'androidApp/app'
-    'androidApp/core-ui'
-    'androidApp/feature-route'
-    'androidApp/feature-tracking'
-    'androidApp/feature-history'
-)
-# The Kotlin Multiplatform modules with an Android host-test target (`withHostTestBuilder`), so both `allTests`
-# (every target's tests, iOS simulator included) and `testAndroidHostTest` exist. shared-uitest is an exception.
-KMP_TEST_MODULES=(
-    'domain'
-    'core'
-    'data'
-    'shared'
-)
-# Their test source sets. Device-test source sets are not on it: they are instrumented tests (full).
-KMP_TEST_SOURCE_SETS=(
-    'commonTest'
-    'iosTest'
-    'iosArm64Test'
-    'iosSimulatorArm64Test'
-    'appleTest'
-    'nativeTest'
-    'androidHostTest'
-)
-
-# The test scope of one path. Sets TS_GRADLE (Gradle tasks, space-separated), TS_IOS (iOS packages, space-separated)
-# and TS_RULE (the rule, for the output line). Both lists empty: the path is not a test source (full).
-test_scope_of_path() {
-    local path="$1" module set rest package after
-    TS_GRADLE=""
-    TS_IOS=""
-    TS_RULE="in no test-only rule"
-    case "$path" in
-        */src/androidTest/?* | */src/androidDeviceTest/?* | */src/androidInstrumentedTest/?*)
-            TS_RULE="instrumented test source: the UI suite runs, full"
-            return
-            ;;
-        shared-uitest/?*)
-            TS_RULE="shared-uitest: the full iOS scope runs, full"
-            return
-            ;;
-        androidApp/core-testing/?*)
-            TS_GRADLE="test"
-            TS_RULE="core-testing, a testImplementation dependency: its dependents' tests (gradle test)"
-            return
-            ;;
-        iosApp/Packages/TestSupport/?*)
-            TS_IOS="History Route Tracking"
-            TS_RULE="TestSupport: the tests of History, Route and Tracking"
-            return
-            ;;
-        iosApp/Packages/?*/Tests/?*)
-            rest="${path#iosApp/Packages/}"
-            package="${rest%%/*}"
-            after="${rest#*/}"
-            case "$after" in
-                Tests/?*)
-                    case "$package" in
-                        *[!A-Za-z0-9_-]*) ;;
-                        *)
-                            TS_IOS="$package"
-                            TS_RULE="test source of the iOS package $package"
-                            ;;
-                    esac
-                    ;;
-            esac
-            return
-            ;;
-    esac
-    for module in "${ANDROID_TEST_MODULES[@]}"; do
-        case "$path" in
-            "$module/src/test/"?*)
-                TS_GRADLE=":${module//\//:}:test"
-                TS_RULE="test source of :${module//\//:}"
-                return
-                ;;
-        esac
-    done
-    for module in "${KMP_TEST_MODULES[@]}"; do
-        for set in "${KMP_TEST_SOURCE_SETS[@]}"; do
-            case "$path" in
-                "$module/src/$set/"?*)
-                    TS_GRADLE=":$module:allTests :$module:testAndroidHostTest"
-                    TS_RULE="KMP test source ($set) of :$module"
-                    return
-                    ;;
-            esac
-        done
-    done
-}
-
-# Prints the list $1 (words, each followed by one space) with the words of $2 appended that it does not hold yet.
-test_scope_union() {
-    local list="$1" word
-    for word in $2; do
-        case " $list" in
-            *" $word "*) ;;
-            *) list="$list$word " ;;
-        esac
-    done
-    printf '%s' "$list"
-}
-
-# `--ui-select`: classify_list prints the iOS UI selection instead of the light/full decision (see "iOS UI selection").
 UI_SELECT_MODE=0
-# The UI-test target's folder; each entry below is a class file under it, without `.swift`, whose class has the
-# file's name.
-UI_SELECT_DIR='iosApp/TrailMetricsUITests'
-UI_SELECT_ALWAYS=(
-    'Accessibility/AccessibilityAuditUITests'
-    'LaunchUITests'
-)
-UI_SELECT_ROUTE=(
-    'Route/LocationDisclosureUITests'
-    'Route/PrivacyPolicyLinkUITests'
-    'Route/RouteGenerateThenResetUITests'
-    'Route/RouteGenerateTwiceUITests'
-    'Route/RouteMapLongPressUITests'
-    'Route/RouteNoConnectionRetryUITests'
-    'Route/RoutePlanRelaunchUITests'
-    'Route/ThemeChoiceUITests'
-)
-UI_SELECT_TRACKING=(
-    'Tracking/AverageSpeedUITests'
-    'Tracking/ElapsedTimeTicksUITests'
-    'Tracking/FinishedSessionDiscardUITests'
-    'Tracking/LiveActivityStopUITests'
-    'Tracking/MetricsFollowTheLocaleUITests'
-    'Tracking/RestoredSessionOfferUITests'
-    'Tracking/SessionEndedNotificationUITests'
-    'Tracking/StartWaitsForRestoreUITests'
-    'Tracking/TrackingFinishTwiceUITests'
-    'Tracking/TrackingSessionNotSavedUITests'
-    'Tracking/TrackingSessionNotSavedWithErrorUITests'
-    'Tracking/TrackingStopConfirmsUITests'
-)
-UI_SELECT_HISTORY=(
-    'DetailsDeleteTwiceUITests'
-    'DetailsFailedDeleteUITests'
-)
 
-# The feature a path maps to (Route, Tracking or History), or nothing (no map entry).
-ui_select_feature_of_path() {
-    case "$1" in
-        iosApp/Packages/Route/?*) echo Route ;;
-        iosApp/Packages/Tracking/?*) echo Tracking ;;
-        iosApp/Packages/History/?*) echo History ;;
-    esac
-}
+# The program that reads and checks the rules and answers for one list of files. Arguments: the rules file, its name in a
+# message, the repository, gate or ci, the ids of the platforms (separated by spaces), the file with the NUL-separated
+# paths, the mode, and optionally a second mode and the file for its answer (so that --github reads the rules once).
+# Exit 0 with the answer on stdout, or 3 with the reason. The mode `class-files` is the self-test's: it prints every class
+# file of the UI selection and its class. No single quote in it: it is a single-quoted string, so it needs no temporary file.
+# shellcheck disable=SC2016 # Python, not shell
+ENGINE='
+import json, os, re, sys
 
-# The map's entries of `always` or a feature, one per line.
-ui_select_entries() {
-    case "$1" in
-        always) printf '%s\n' "${UI_SELECT_ALWAYS[@]}" ;;
-        Route) printf '%s\n' "${UI_SELECT_ROUTE[@]}" ;;
-        Tracking) printf '%s\n' "${UI_SELECT_TRACKING[@]}" ;;
-        History) printf '%s\n' "${UI_SELECT_HISTORY[@]}" ;;
-    esac
-}
+NOTES = ("reason", "why", "comment")
+NAME = re.compile(r"[A-Za-z0-9_-]+")
+WORD = re.compile(r"[A-Za-z0-9_.:-]+")
+CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+HOLE = re.compile(r"\{([a-z]+)\}")
+EMPTY = "full\n(no file list: the list of changed files is empty)\n"
 
-# The rule of a mapped path, for its output line.
-ui_select_rule() {
-    case "$1" in
-        Route) echo "Route: the classes in $UI_SELECT_DIR/Route/" ;;
-        Tracking) echo "Tracking: the classes in $UI_SELECT_DIR/Tracking/" ;;
-        History) echo "History: the two Details* classes" ;;
-    esac
-}
 
-# ui_select_check_tree <feature>...: returns 0 when the map of `always` and of each feature matches HEAD's tree in
-# $ROOT: every entry's file is there and declares its class, and the class files of the feature's folder (Route/,
-# Tracking/, the Details* files of the target's top level) are exactly its entries. Otherwise prints why and returns 1.
-ui_select_check_tree() {
-    local tree feature entry path name content want got re
-    tree="$(git -C "$ROOT" ls-tree -r --name-only HEAD -- "$UI_SELECT_DIR/" 2>/dev/null)" \
-        || { echo "cannot list $UI_SELECT_DIR/ in HEAD"; return 1; }
-    for feature in always "$@"; do
-        for entry in $(ui_select_entries "$feature"); do
-            path="$UI_SELECT_DIR/$entry.swift"
-            name="${entry##*/}"
-            case $'\n'"$tree"$'\n' in
-                *$'\n'"$path"$'\n'*) ;;
-                *) echo "$path is not in HEAD"; return 1 ;;
-            esac
-            content="$(git -C "$ROOT" show "HEAD:$path" 2>/dev/null)" || { echo "cannot read $path in HEAD"; return 1; }
-            re="(^|[^A-Za-z0-9_])class[[:space:]]+$name([^A-Za-z0-9_]|\$)"
-            if ! [[ "$content" =~ $re ]]; then
-                echo "$path does not declare class $name"
-                return 1
-            fi
-        done
-        case "$feature" in
-            Route | Tracking)
-                got="$(printf '%s\n' "$tree" | sed -n "s#^$UI_SELECT_DIR/\\($feature/[^/]*UITests\\)\\.swift\$#\\1#p" | sort)"
-                ;;
-            History)
-                got="$(printf '%s\n' "$tree" | sed -n "s#^$UI_SELECT_DIR/\\(Details[^/]*UITests\\)\\.swift\$#\\1#p" | sort)"
-                ;;
-            *) continue ;;
-        esac
-        want="$(ui_select_entries "$feature" | sort)"
-        if [ "$got" != "$want" ]; then
-            echo "the map of $feature is out of date: HEAD has [$(printf '%s' "$got" | tr '\n' ' ')], the map [$(printf '%s' "$want" | tr '\n' ' ')]"
-            return 1
-        fi
-    done
-    return 0
-}
+class Bad(Exception):
+    pass
 
-# Prints the result of a diff whose features are $1 (words, each followed by one space; empty: none) and whose file
-# lines are $2, when $3 is 0 (every file mapped); else `full` with the file lines.
-ui_select_result() {
-    local features="$1" lines="$2" unmapped="$3" reason feature entry
-    if [ "$unmapped" -ne 0 ] || [ -z "$features" ]; then
-        printf 'full\n%s' "$lines"
-        return
-    fi
-    # shellcheck disable=SC2086 # one word per feature
-    if ! reason="$(ui_select_check_tree $features)"; then
-        printf 'full\n(no selection: %s)\n%s' "$reason" "$lines"
-        return
-    fi
-    printf 'select\n'
-    for feature in always Route Tracking History; do
-        case "always $features" in
-            *"$feature "*) ;;
-            *) continue ;;
-        esac
-        for entry in $(ui_select_entries "$feature"); do
-            printf 'class: TrailMetricsUITests/%s\n' "${entry##*/}"
-        done
-    done
-    printf '%s' "$lines"
-}
 
-# Returns 0 when path $2 matches allowlist entry $1, 1 when it does not, 2 when the entry has
-# none of the three forms.
-entry_matches() {
-    local entry="$1" path="$2" prefix suffix name
-    case "$entry" in
-        *'/**')
-            prefix="${entry%'**'}"
-            case "$prefix" in /* | *'*'* | *'?'* | *'['*) return 2 ;; esac
-            [ "${#path}" -gt "${#prefix}" ] && [ "${path:0:${#prefix}}" = "$prefix" ]
-            ;;
-        '*'*)
-            suffix="${entry#'*'}"
-            case "$suffix" in '' | */* | *'*'* | *'?'* | *'['*) return 2 ;; esac
-            name="${path##*/}"
-            [ "${#name}" -ge "${#suffix}" ] && [ "${name:$((${#name} - ${#suffix}))}" = "$suffix" ]
-            ;;
-        '' | /* | *'*'* | *'?'* | *'['*)
-            return 2
-            ;;
-        *)
-            [ "$path" = "$entry" ]
-            ;;
-    esac
-}
+# --- the form of the rules
 
-# Classifies the NUL-separated paths in file $1 and prints the result (format in the header).
-classify_list() {
-    local list="$1" path entry matched rc count=0 light_lines="" full_lines="" heavy heavy_kind
-    local ui_lines="" ui_android=0 ui_ios=0 ui_one ui_result
-    local cp_lines="" cp_android=0 cp_ios=0 cp_one cp_result
-    local ts_lines="" ts_gradle="" ts_ios="" ts_not_test=0 word
-    local us_lines="" us_features="" us_unmapped=0 us_feature
-    for entry in "${HEAVY_SCRIPTS[@]}" "${GATE_ONLY_HEAVY_SCRIPTS[@]}"; do
-        entry_matches "$entry" "x"
-        if [ $? -eq 2 ]; then
-            printf 'full\n(no file list: heavy-script entry %s has no supported form)\n' "$entry"
-            return 0
-        fi
-    done
-    for entry in "${HEAVY_FILES[@]}"; do
-        entry_matches "$entry" "x"
-        if [ $? -eq 2 ]; then
-            printf 'full\n(no file list: heavy-file entry %s has no supported form)\n' "$entry"
-            return 0
-        fi
-    done
-    for entry in "${ALLOWLIST[@]}"; do
-        entry_matches "$entry" "x"
-        if [ $? -eq 2 ]; then
-            printf 'full\n(no file list: allowlist entry %s has no supported form)\n' "$entry"
-            return 0
-        fi
-    done
-    while IFS= read -r -d '' path; do
-        count=$((count + 1))
-        matched=""
-        heavy=""
-        heavy_kind="heavy script"
-        for entry in "${HEAVY_SCRIPTS[@]}"; do
-            entry_matches "$entry" "$path"
-            if [ $? -eq 0 ]; then
-                heavy="$entry"
+def quoted(value):
+    return json.dumps(value, ensure_ascii=False)
+
+
+def text(value, where, form=None, what=""):
+    if not isinstance(value, str):
+        raise Bad(where + " is not a string")
+    if not value.strip():
+        raise Bad(where + " is an empty string")
+    if value != value.strip() or not value.isprintable():
+        raise Bad(where + " has a control character, or a blank at one end")
+    if form is not None and not form.fullmatch(value):
+        raise Bad(where + " is not " + what + ": " + quoted(value))
+    return value
+
+
+def items(value, where, may_be_empty=True):
+    if not isinstance(value, list):
+        raise Bad(where + " is not a list")
+    if not value and not may_be_empty:
+        raise Bad(where + " is an empty list")
+    return [(where + "[" + str(index) + "]", item) for index, item in enumerate(value)]
+
+
+def fields(value, where, required, optional=()):
+    """Checks the keys of an object and its notes."""
+    if not isinstance(value, dict):
+        raise Bad((where or "the file") + " is not an object")
+    at = where + "." if where else ""
+    for key, item in value.items():
+        if key in NOTES:
+            for place, note in items(item, at + key) if isinstance(item, list) else [(at + key, item)]:
+                text(note, place)
+        elif key not in required and key not in optional:
+            raise Bad(at + key + " is an unknown key")
+    for key in required:
+        if key not in value:
+            raise Bad(at + key + " is missing")
+
+
+def entry(value, where, kind):
+    """An entry of the allowlist or of a heavy list: (its text, how it matches, the text to compare)."""
+    if isinstance(value, dict):
+        fields(value, where, ("path",))
+        where, value = where + ".path", value["path"]
+    text(value, where)
+    if value.endswith("/**"):
+        how, part, bad = "below", value[:-2], value.startswith("/")
+    elif value.startswith("*"):
+        how, part, bad = "name", value[1:], len(value) == 1 or "/" in value
+    else:
+        how, part, bad = "is", value, value.startswith("/")
+    if bad or any(c in part for c in "*?["):
+        raise Bad(kind + " entry " + value + " has no supported form")
+    return value, how, part
+
+
+def entries(data, key, kind):
+    return [entry(item, where, kind) for where, item in items(data.get(key, []), key)]
+
+
+def pattern(value, where):
+    """A path pattern as the list of its names."""
+    parts = text(value, where).split("/")
+    for part in parts:
+        simple = part == "**" or HOLE.fullmatch(part) or (part.count("*") <= 1 and not re.search(r"[?\[\]{}\\]", part))
+        if part in ("", ".", "..") or not simple:
+            raise Bad(where + " has no supported form: " + quoted(value))
+    return parts
+
+
+def patterns(rule, where):
+    return [pattern(item, place) for place, item in items(rule["paths"], where + ".paths", False)]
+
+
+def scope_rules(data, key, platforms):
+    if key not in data:
+        return []
+    fields(data[key], key, ("rules",))
+    rules = []
+    for where, rule in items(data[key]["rules"], key + ".rules"):
+        fields(rule, where, ("scope",), ("paths", "when"))
+        if ("paths" in rule) == ("when" in rule):
+            raise Bad(where + " needs either paths or when")
+        when = text(rule["when"], where + ".when", re.compile("light|heavy"), "light or heavy") if "when" in rule else None
+        scope = text(rule["scope"], where + ".scope")
+        if scope not in ("both", "none") and scope not in platforms:
+            raise Bad(where + ".scope is not both, none or the id of a platform of the project: " + quoted(scope))
+        rules.append((patterns(rule, where) if when is None else [], when, scope))
+    return rules
+
+
+def fill(value, found):
+    return HOLE.sub(lambda hole: found[hole.group(1)], value)
+
+
+def test_rules(data):
+    """The runners in their order, and the rules."""
+    if "test_scope" not in data:
+        return [], []
+    scope, rules = data["test_scope"], []
+    fields(scope, "test_scope", ("runners", "rules"))
+    runners = [text(item, where, NAME, "a name") for where, item in items(scope["runners"], "test_scope.runners")]
+    for where, rule in items(scope["rules"], "test_scope.rules"):
+        fields(rule, where, ("paths", "label"), ("values", "run"))
+        paths, values, run = patterns(rule, where), {}, {}
+        given = rule.get("values", {})
+        fields(given, where + ".values", (), tuple(given) if isinstance(given, dict) else ())
+        for key, names in given.items():
+            place = where + ".values." + key
+            values[key] = names if names == "*" else [text(n, at, NAME, "a name") for at, n in items(names, place, False)]
+        for parts in paths:
+            if {part[1:-1] for part in parts if HOLE.fullmatch(part)} != set(values):
+                raise Bad(where + ": the words in {} of each of its paths are not the keys of its values")
+        label = text(rule["label"], where + ".label")
+        texts = [label]
+        if "run" in rule:
+            fields(rule["run"], where + ".run", (), runners)
+            for runner in [key for key in rule["run"] if key not in NOTES]:
+                run[runner] = [text(w, at) for at, w in items(rule["run"][runner], where + ".run." + runner, False)]
+                texts += run[runner]
+                for word in run[runner]:
+                    if not WORD.fullmatch(HOLE.sub("x", word)):
+                        raise Bad(where + ".run." + runner + " is not a list of plain words: " + quoted(word))
+            if not run:
+                raise Bad(where + ".run is empty")
+        for item in texts:
+            if not set(HOLE.findall(item)) <= set(values) or re.search(r"[{}]", HOLE.sub("", item)):
+                raise Bad(where + " has a word in {} that its values do not have: " + quoted(item))
+        rules.append((paths, values, run, label))
+    return runners, rules
+
+
+def class_list(value, where, may_be_empty):
+    found = []
+    for at, item in items(value, where, may_be_empty):
+        parts = text(item, at).split("/")
+        if not all(NAME.fullmatch(part) for part in parts) or not CLASS.fullmatch(parts[-1]):
+            raise Bad(at + " is not a class file below the folder: " + quoted(item))
+        found.append(item)
+    return found
+
+
+def selection_rules(data):
+    if "ui_selection" not in data:
+        return None
+    rules, names = data["ui_selection"], set()
+    fields(rules, "ui_selection", ("target", "folder", "file_suffix", "always", "features"))
+    text(rules["target"], "ui_selection.target", NAME, "a name")
+    if any("*" in part or "{" in part for part in pattern(rules["folder"], "ui_selection.folder")):
+        raise Bad("ui_selection.folder is not a folder: " + quoted(rules["folder"]))
+    text(rules["file_suffix"], "ui_selection.file_suffix", re.compile(r"(\.[A-Za-z0-9]+)+"), "a file suffix")
+    class_list(rules["always"], "ui_selection.always", True)
+    features = []
+    for where, rule in items(rules["features"], "ui_selection.features"):
+        fields(rule, where, ("name", "path", "class_files", "classes", "label"))
+        name = text(rule["name"], where + ".name", NAME, "a name")
+        if name in names:
+            raise Bad(where + ".name is there twice: " + quoted(name))
+        names.add(name)
+        path, files = pattern(rule["path"], where + ".path"), pattern(rule["class_files"], where + ".class_files")
+        if any("{" in part for part in path + files):
+            raise Bad(where + " has a word in {}, which only a test scope has")
+        classes = class_list(rule["classes"], where + ".classes", False)
+        features.append((name, path, files, classes, text(rule["label"], where + ".label")))
+    return dict(rules, features=features)
+
+
+def no_duplicates(pairs):
+    found = {}
+    for key, value in pairs:
+        if key in found:
+            raise Bad("duplicate key " + quoted(key))
+        found[key] = value
+    return found
+
+
+def no_constant(name):
+    raise Bad("malformed JSON: " + name + " is not a JSON value")
+
+
+class Rules:
+    def __init__(self, path, platforms):
+        if not os.path.lexists(path):
+            raise Bad("is missing")
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise Bad("is not a regular file")
+        with open(path, "rb") as handle:
+            raw = handle.read()
+        if not raw.strip():
+            raise Bad("is empty")
+        try:
+            data = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates, parse_constant=no_constant)
+        except UnicodeDecodeError:
+            raise Bad("malformed JSON: not UTF-8")
+        except (ValueError, RecursionError) as error:
+            raise Bad("malformed JSON: " + str(error))
+        # A missing heavy list would make a heavy file light, so these have to be there.
+        fields(data, "", ("heavy_scripts", "gate_only_heavy_scripts", "heavy_files"),
+               ("allowlist", "ui_scope", "ci_platform", "test_scope", "ui_selection"))
+        for platform in platforms:
+            if platform in ("both", "none", "light", "full"):
+                raise Bad("cannot be used: a platform of the project has the id " + platform + ", a word of the answers")
+        self.platforms = platforms
+        self.heavy_scripts = entries(data, "heavy_scripts", "heavy-script")
+        self.gate_only = entries(data, "gate_only_heavy_scripts", "heavy-script")
+        self.heavy_files = entries(data, "heavy_files", "heavy-file")
+        self.allowlist = entries(data, "allowlist", "allowlist")
+        self.scopes = {"ui-scope": scope_rules(data, "ui_scope", platforms),
+                       "ci-platform": scope_rules(data, "ci_platform", platforms)}
+        self.runners, self.tests = test_rules(data)
+        self.selection = selection_rules(data)
+
+
+# --- matching
+
+def first_entry(found, path):
+    """The text of the first entry that matches the path, or None."""
+    for value, how, part in found:
+        if how == "below":
+            hit = len(path) > len(part) and path.startswith(part)
+        elif how == "name":
+            hit = path.rsplit("/", 1)[-1].endswith(part)
+        else:
+            hit = path == part
+        if hit:
+            return value
+    return None
+
+
+def match(parts, names, values):
+    """The words that the names of a path give to the {word}s of a pattern, or None when it does not match."""
+    if not parts:
+        return None if names else {}
+    part, rest = parts[0], parts[1:]
+    if part == "**":
+        if not rest:
+            return {} if "/".join(names) else None
+        for skipped in range(len(names)):
+            found = match(rest, names[skipped:], values)
+            if found is not None:
+                return found
+        return None
+    if not names:
+        return None
+    name, word = names[0], {}
+    if part[0] == "{":
+        allowed = values[part[1:-1]]
+        if not (NAME.fullmatch(name) if allowed == "*" else name in allowed):
+            return None
+        word = {part[1:-1]: name}
+    elif "*" in part:
+        start, end = part.split("*")
+        if not name or len(name) < len(start) + len(end) or not (name.startswith(start) and name.endswith(end)):
+            return None
+    elif name != part:
+        return None
+    found = match(rest, names[1:], values)
+    if found is None or any(found.get(key, value) != value for key, value in word.items()):
+        return None
+    return dict(found, **word)
+
+
+def first_match(paths, path, values=None):
+    names = path.split("/")
+    for parts in paths:
+        found = match(parts, names, values or {})
+        if found is not None:
+            return found
+    return None
+
+
+# --- the answers
+
+def classified(rules, paths, reader):
+    """(path, its heavy entry or None, the kind of that entry, its allowlist entry or None) per path."""
+    for path in paths:
+        kind, allowed = "heavy script", None
+        heavy = first_entry(rules.heavy_scripts, path)
+        if heavy is None and reader != "ci":
+            heavy = first_entry(rules.gate_only, path)
+        if heavy is None:
+            heavy = first_entry(rules.heavy_files, path)
+            if heavy is not None:
+                kind = "heavy file"
+        if heavy is None:
+            allowed = first_entry(rules.allowlist, path)
+        yield path, heavy, kind, allowed
+
+
+def decision(files):
+    light, full = [], []
+    for path, heavy, kind, allowed in files:
+        if heavy is not None:
+            full.append(path + "  (" + kind + ": " + heavy + ")\n")
+        elif allowed is not None:
+            light.append(path + "  (" + allowed + ")\n")
+        else:
+            full.append(path + "  (not on the allowlist)\n")
+    return "full\n" + "".join(full) if full else "light\n" + "".join(light)
+
+
+def one_word(scopes, platforms):
+    """The union of scopes in one word (the header, The words of a scope)."""
+    needed = set(scopes) - {"none"}
+    if not needed:
+        return "none"
+    return needed.pop() if len(needed) == 1 and len(platforms) > 1 else "both"
+
+
+def scope_answer(rules, mode, files):
+    lines, scopes = [], set()
+    for path, heavy, _, allowed in files:
+        scope = "both"
+        for paths, when, answer in rules.scopes[mode]:
+            if when == "heavy":
+                hit = heavy is not None
+            elif when == "light":
+                hit = heavy is None and allowed is not None
+            else:
+                hit = first_match(paths, path) is not None
+            if hit:
+                scope = answer
                 break
-            fi
-        done
-        if [ -z "$heavy" ] && [ "$CLASSIFY_FOR" != ci ]; then
-            for entry in "${GATE_ONLY_HEAVY_SCRIPTS[@]}"; do
-                entry_matches "$entry" "$path"
-                if [ $? -eq 0 ]; then
-                    heavy="$entry"
-                    break
-                fi
-            done
-        fi
-        if [ -z "$heavy" ]; then
-            for entry in "${HEAVY_FILES[@]}"; do
-                entry_matches "$entry" "$path"
-                if [ $? -eq 0 ]; then
-                    heavy="$entry"
-                    heavy_kind="heavy file"
-                    break
-                fi
-            done
-        fi
-        if [ -z "$heavy" ]; then
-            for entry in "${ALLOWLIST[@]}"; do
-                entry_matches "$entry" "$path"
-                rc=$?
-                if [ "$rc" -eq 0 ]; then
-                    matched="$entry"
-                    break
-                fi
-            done
-        fi
-        if [ "$UI_SCOPE_MODE" -eq 1 ]; then
-            ui_one="$(ui_scope_of_path "$path" "$heavy" "$matched")"
-            ui_lines="$ui_lines$path  ($ui_one)"$'\n'
-            case "$ui_one" in
-                android) ui_android=1 ;;
-                ios) ui_ios=1 ;;
-                both) ui_android=1; ui_ios=1 ;;
-            esac
-        fi
-        if [ "$CI_PLATFORM_MODE" -eq 1 ]; then
-            cp_one="$(ci_platform_of_path "$path" "$heavy" "$matched")"
-            cp_lines="$cp_lines$path  ($cp_one)"$'\n'
-            case "$cp_one" in
-                android) cp_android=1 ;;
-                ios) cp_ios=1 ;;
-                both) cp_android=1; cp_ios=1 ;;
-            esac
-        fi
-        if [ "$TEST_SCOPE_MODE" -eq 1 ]; then
-            test_scope_of_path "$path"
-            ts_lines="$ts_lines$path  ($TS_RULE)"$'\n'
-            if [ -z "$TS_GRADLE" ] && [ -z "$TS_IOS" ]; then
-                ts_not_test=1
-            fi
-            ts_gradle="$(test_scope_union "$ts_gradle" "$TS_GRADLE")"
-            ts_ios="$(test_scope_union "$ts_ios" "$TS_IOS")"
-        fi
-        if [ "$UI_SELECT_MODE" -eq 1 ]; then
-            us_feature="$(ui_select_feature_of_path "$path")"
-            if [ -n "$us_feature" ]; then
-                us_lines="$us_lines$path  ($(ui_select_rule "$us_feature"))"$'\n'
-                us_features="$(test_scope_union "$us_features" "$us_feature")"
-            else
-                us_lines="$us_lines$path  (no map entry: the full suite)"$'\n'
-                us_unmapped=1
-            fi
-        fi
-        if [ -n "$heavy" ]; then
-            full_lines="$full_lines$path  ($heavy_kind: $heavy)"$'\n'
-        elif [ -n "$matched" ]; then
-            light_lines="$light_lines$path  ($matched)"$'\n'
-        else
-            full_lines="$full_lines$path  (not on the allowlist)"$'\n'
-        fi
-    done <"$list"
-    if [ "$UI_SCOPE_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
-        if [ "$ui_android" -eq 1 ] && [ "$ui_ios" -eq 1 ]; then ui_result=both
-        elif [ "$ui_android" -eq 1 ]; then ui_result=android
-        elif [ "$ui_ios" -eq 1 ]; then ui_result=ios
-        else ui_result=none
-        fi
-        printf 'ui-scope: %s\n%s' "$ui_result" "$ui_lines"
-    elif [ "$CI_PLATFORM_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
-        if [ "$cp_android" -eq 1 ] && [ "$cp_ios" -eq 1 ]; then cp_result=both
-        elif [ "$cp_android" -eq 1 ]; then cp_result=android
-        elif [ "$cp_ios" -eq 1 ]; then cp_result=ios
-        else cp_result=none
-        fi
-        printf 'ci-platform: %s\n%s' "$cp_result" "$cp_lines"
-    elif [ "$TEST_SCOPE_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
-        if [ "$ts_not_test" -eq 0 ] && [ -n "$ts_gradle$ts_ios" ]; then
-            printf 'test-only\n'
-            for word in $ts_gradle; do printf 'gradle: %s\n' "$word"; done
-            for word in $ts_ios; do printf 'ios: %s\n' "$word"; done
-            printf '%s' "$ts_lines"
-        else
-            printf 'full\n%s' "$ts_lines"
-        fi
-    elif [ "$UI_SELECT_MODE" -eq 1 ] && [ "$count" -gt 0 ]; then
-        ui_select_result "$us_features" "$us_lines" "$us_unmapped"
-    elif [ "$count" -eq 0 ]; then
-        printf 'full\n(no file list: the list of changed files is empty)\n'
-    elif [ -z "$full_lines" ]; then
-        printf 'light\n%s' "$light_lines"
+        scopes.add(scope)
+        lines.append(path + "  (" + one_word([scope], rules.platforms) + ")\n")
+    return mode + ": " + one_word(scopes, rules.platforms) + "\n" + "".join(lines)
+
+
+def test_answer(rules, paths):
+    lines, only_tests = [], True
+    run = {runner: [] for runner in rules.runners}
+    for path in paths:
+        label, words = "in no test-only rule", {}
+        for where, values, wanted, says in rules.tests:
+            found = first_match(where, path, values)
+            if found is not None:
+                label = fill(says, found)
+                words = {runner: [fill(word, found) for word in wanted[runner]] for runner in wanted}
+                break
+        lines.append(path + "  (" + label + ")\n")
+        only_tests = only_tests and bool(words)
+        for runner in words:
+            run[runner] += [word for word in words[runner] if word not in run[runner]]
+    if not only_tests:
+        return "full\n" + "".join(lines)
+    wanted = [runner + ": " + word + "\n" for runner in rules.runners for word in run[runner]]
+    return "test-only\n" + "".join(wanted + lines)
+
+
+def git(root, *args, **more):
+    import subprocess
+    source = {"input": more["data"]} if more else {"stdin": subprocess.DEVNULL}
+    done = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **source)
+    return done.stdout if done.returncode == 0 else None
+
+
+def file_contents(root, paths):
+    """{path: its bytes in HEAD}, without those that cannot be read."""
+    wanted = "".join("HEAD:" + path + "\n" for path in paths).encode("utf-8")
+    out, found = git(root, "cat-file", "--batch", data=wanted) or b"", {}
+    for path in paths:
+        head, _, out = out.partition(b"\n")
+        words = head.split(b" ")
+        if len(words) == 3 and words[2].isdigit():
+            size = int(words[2])
+            if words[1] == b"blob" and len(out) > size:
+                found[path] = out[:size]
+            out = out[size + 1:]
+    return found
+
+
+def stale_selection(root, selection, features):
+    """Why the map of always and of these features does not match the tree of HEAD, or None."""
+    folder, suffix = selection["folder"], selection["file_suffix"]
+    listed = git(root, "ls-tree", "-r", "--name-only", "HEAD", "--", folder + "/")
+    if listed is None:
+        return "cannot list " + folder + "/ in HEAD"
+    tree = listed.decode("utf-8", "surrogateescape").split("\n")
+    wanted = [(None, None, selection["always"])] + [(name, files, classes) for name, _, files, classes, _ in features]
+    listed_files = [folder + "/" + item + suffix for _, _, classes in wanted for item in classes]
+    contents = file_contents(root, [path for path in listed_files if path in tree])
+    for name, files, classes in wanted:
+        for item in classes:
+            path, own = folder + "/" + item + suffix, item.rsplit("/", 1)[-1]
+            if path not in tree:
+                return path + " is not in HEAD"
+            if path not in contents:
+                return "cannot read " + path + " in HEAD"
+            declared = rb"(^|[^A-Za-z0-9_])class\s+" + own.encode("ascii") + rb"([^A-Za-z0-9_]|$)"
+            if not re.search(declared, contents[path]):
+                return path + " does not declare class " + own
+        if name is None:
+            continue
+        below = [p[len(folder) + 1:-len(suffix)] for p in tree if p.startswith(folder + "/") and p.endswith(suffix)]
+        have, want = sorted(p for p in below if first_match([files], p) is not None), sorted(classes)
+        if have != want:
+            return "the map of " + name + " is out of date: HEAD has [" + " ".join(have) + "], the map [" + " ".join(want) + "]"
+    return None
+
+
+def selection_answer(rules, paths, root):
+    selection, lines, chosen, unmapped = rules.selection, [], [], False
+    for path in paths:
+        for feature in selection["features"] if selection else []:
+            if first_match([feature[1]], path) is not None:
+                lines.append(path + "  (" + feature[4] + ")\n")
+                if feature not in chosen:
+                    chosen.append(feature)
+                break
+        else:
+            lines.append(path + "  (no map entry: the full suite)\n")
+            unmapped = True
+    if unmapped:
+        return "full\n" + "".join(lines)
+    stale = stale_selection(root, selection, chosen)
+    if stale is not None:
+        return "full\n(no selection: " + stale + ")\n" + "".join(lines)
+    classes = selection["always"] + [item for feature in selection["features"] if feature in chosen for item in feature[3]]
+    names = dict.fromkeys(item.rsplit("/", 1)[-1] for item in classes)
+    return "select\n" + "".join("class: " + selection["target"] + "/" + name + "\n" for name in names) + "".join(lines)
+
+
+def class_files(selection):
+    classes = selection["always"] + [c for feature in selection["features"] for c in feature[3]] if selection else []
+    return "".join(selection["folder"] + "/" + c + selection["file_suffix"] + "\t" + c.rsplit("/", 1)[-1] + "\n" for c in classes)
+
+
+def answer(rules, mode, paths, reader, root):
+    if mode == "class-files":
+        return class_files(rules.selection)
+    if not paths:
+        return EMPTY
+    if mode == "decision":
+        return decision(classified(rules, paths, reader))
+    if mode in rules.scopes:
+        return scope_answer(rules, mode, classified(rules, paths, reader))
+    if mode == "test-scope":
+        return test_answer(rules, paths)
+    if mode == "ui-select":
+        return selection_answer(rules, paths, root)
+    raise Bad("unknown mode " + mode)
+
+
+def main(path, shown, root, reader, platforms, listed, mode, second="", second_file=""):
+    try:
+        try:
+            rules = Rules(path, platforms.split())
+        except Bad as error:
+            raise Bad(shown + ": " + str(error))
+        except OSError as error:
+            raise Bad(shown + ": cannot be read: " + str(error.strerror or error))
+        with open(listed, "rb") as handle:
+            paths = [raw.decode("utf-8", "surrogateescape") for raw in handle.read().split(b"\0")[:-1]]
+        output = answer(rules, mode, paths, reader, root).encode("utf-8", "surrogateescape")
+        if second:
+            with open(second_file, "wb") as handle:
+                handle.write(answer(rules, second, paths, reader, root).encode("utf-8", "surrogateescape"))
+        code = 0
+    except Exception as error:
+        why = str(error) if isinstance(error, Bad) else type(error).__name__ + ": " + str(error)
+        output, code = " ".join(why.split()).encode("utf-8", "backslashreplace"), 3
+    sys.stdout.buffer.write(output)
+    sys.stdout.buffer.flush()
+    return code
+
+
+sys.exit(main(*sys.argv[1:]))
+'
+
+# The repository to classify when --root is not given (the header, "Which project").
+default_root() {
+    local top
+    top="$(unset GIT_DIR GIT_WORK_TREE; git rev-parse --show-toplevel 2>/dev/null)"
+    if [ -n "$top" ] && { [ -e "$top/$SETTINGS_FOLDER" ] || [ -L "$top/$SETTINGS_FOLDER" ]; }; then
+        printf '%s\n' "$top"
     else
-        printf 'full\n%s' "$full_lines"
+        (cd "$SCRIPT_DIR/.." && pwd)
     fi
 }
 
-# Classifies `git diff --no-renames <base> HEAD` in $ROOT and prints the result.
+# load_settings: finds the project of $ROOT and reads its platforms (PLATFORMS: one line `<id> <label> <build job>` each,
+# separated by tabs; PLATFORM_IDS: the ids in one line), once per process. Returns 1 with SETTINGS_REASON set when the
+# settings cannot be used; every answer is then the fail-safe one.
+SETTINGS_STATE=""
+SETTINGS_REASON=""
+PLATFORMS=""
+PLATFORM_IDS=""
+load_settings() {
+    local reader="$SCRIPT_DIR/lib/project-config.sh" id rest
+    case "$SETTINGS_STATE" in ok) return 0 ;; failed) return 1 ;; esac
+    SETTINGS_STATE=failed
+    if [ ! -f "$reader" ]; then
+        SETTINGS_REASON="scripts/lib/project-config.sh is missing"
+        return 1
+    fi
+    # shellcheck source=scripts/lib/project-config.sh
+    if ! . "$reader" 2>/dev/null || ! declare -F project_config_load project_config_platforms >/dev/null; then
+        SETTINGS_REASON="scripts/lib/project-config.sh cannot be used"
+        return 1
+    fi
+    if ! project_config_load "$ROOT" 2>/dev/null || ! PLATFORMS="$(project_config_platforms 2>/dev/null)"; then
+        SETTINGS_REASON="${PROJECT_CONFIG_REASON:-the settings of the project cannot be read}"
+        return 1
+    fi
+    while IFS=$'\t' read -r id rest; do
+        [ -z "$id" ] || PLATFORM_IDS="$PLATFORM_IDS${PLATFORM_IDS:+ }$id"
+    done <<<"$PLATFORMS"
+    SETTINGS_STATE=ok
+}
+
+# The mode that the options chose.
+current_mode() {
+    if [ "$UI_SCOPE_MODE" -eq 1 ]; then echo ui-scope
+    elif [ "$CI_PLATFORM_MODE" -eq 1 ]; then echo ci-platform
+    elif [ "$TEST_SCOPE_MODE" -eq 1 ]; then echo test-scope
+    elif [ "$UI_SELECT_MODE" -eq 1 ]; then echo ui-select
+    else echo decision
+    fi
+}
+
+# run_engine <list file> <mode> [<second mode> <file for its answer>]: prints the engine's answer. Returns 1 and prints the
+# reason when there is none.
+run_engine() {
+    local list="$1" out rc
+    shift
+    if ! load_settings; then
+        printf '%s\n' "$SETTINGS_REASON"
+        return 1
+    fi
+    out="$(python3 -I -S -c "$ENGINE" "$PROJECT_CONFIG_ROOT/$RULES_FILE" "$RULES_FILE" "$ROOT" "$CLASSIFY_FOR" "$PLATFORM_IDS" \
+        "$list" "$@" 2>/dev/null)"
+    rc=$?
+    if [ "$rc" -eq 0 ] && [ -n "$out" ]; then
+        printf '%s\n' "$out"
+        return 0
+    fi
+    if [ "$rc" -eq 3 ] && [ -n "$out" ]; then
+        printf '%s\n' "$out"
+    else
+        printf '%s: python3 gave no answer (exit %s)\n' "$RULES_FILE" "$rc"
+    fi
+    return 1
+}
+
+# Classifies the NUL-separated paths in file $1 and prints the result (format in the header). $2 and $3 (optional): a
+# second mode and the file its answer goes to; the file stays away when there is no answer.
+classify_list() {
+    local list="$1" out
+    shift
+    if out="$(run_engine "$list" "$(current_mode)" "$@")"; then
+        printf '%s\n' "$out"
+    else
+        printf 'full\n(no file list: %s)\n' "$out"
+    fi
+}
+
+# Classifies `git diff --no-renames <base> HEAD` in $ROOT and prints the result. $2 and $3 as for classify_list.
 classify_git() {
     local base="$1" tmp
+    shift
     tmp="$(mktemp -d 2>/dev/null)" || { printf 'full\n(no file list: mktemp failed)\n'; return 0; }
     if ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
         printf 'full\n(no file list: %s is not a git repository)\n' "$ROOT"
@@ -745,7 +746,7 @@ classify_git() {
             >"$tmp/list" 2>"$tmp/err"; then
         printf 'full\n(no file list: git diff failed: %s)\n' "$(head -n 1 "$tmp/err")"
     else
-        classify_list "$tmp/list"
+        classify_list "$tmp/list" "$@"
     fi
     rm -rf "$tmp"
 }
@@ -763,10 +764,10 @@ classify_files() {
     rm -f "$tmp"
 }
 
-# An epic PR (owner decision of 2026-12-03): a pull request whose head branch starts with feature/epic/ and is a
+# An epic PR: a pull request whose head branch starts with feature/epic/ and is a
 # branch of this repository (PR_HEAD_REPO equal to PR_BASE_REPO, both set), so a fork's branch of that name is not
 # one. Its decision is always full, whatever the diff: CI confirms the exact head of an epic PR as it does a push of
-# main (.github/workflows/ci.yml, `plan`).
+# main.
 is_epic_pr() {
     local ref="${PR_HEAD_REF:-}" head_repo="${PR_HEAD_REPO:-}" base_repo="${PR_BASE_REPO:-}"
     case "$ref" in
@@ -776,22 +777,40 @@ is_epic_pr() {
     [ -n "$head_repo" ] && [ "$head_repo" = "$base_repo" ]
 }
 
+# The labels of the project's platforms, `A or B`; without the platform of id $1 when it is given.
+platform_labels() {
+    local id label rest out=""
+    while IFS=$'\t' read -r id label rest; do
+        [ -n "$id" ] && [ "$id" != "${1:-}" ] || continue
+        out="$out${out:+ or }$label"
+    done <<<"$PLATFORMS"
+    printf '%s' "$out"
+}
+
+# The label of the platform of id $1.
+platform_label() {
+    local id label rest
+    while IFS=$'\t' read -r id label rest; do
+        [ "$id" != "$1" ] || printf '%s' "$label"
+    done <<<"$PLATFORMS"
+}
+
 # CI mode (see the header). EVENT_NAME, PR_BASE_SHA, PUSH_BEFORE_SHA, PUSH_FORCED, PR_HEAD_REF, PR_HEAD_REPO and
 # PR_BASE_REPO come from the workflow's env, never from interpolated event text. scripts/ci/pr-base.sh validates and
 # fetches the base (a pull request's base, or a push's before commit), as it does for CI's other base-comparing steps;
 # this function only words its answer.
-# A push to main is classified like a pull request (owner decision of 2026-12-07): since the build jobs moved to main
-# (2026-11-30), an always-full push ran both build jobs for every merged docs, skill or tooling PR. Anything unsure stays
+# A push to main is classified like a pull request. Anything unsure stays
 # full: a force push (the before commit need not be an ancestor), a before that is missing or all zeros, one that is not
-# a commit here after the fetch, and any error. A light push run verifies nothing beyond "nothing broke"
-# (scripts/main-ci-status.sh, "Light and full").
-# A full diff read from git then gets its CI platform (see "CI platform"; owner decision of 2026-12-08): `android` or
-# `ios` when only that platform's build job is needed, `full` otherwise. Only a diff classified from its base gets one;
+# a commit here after the fetch, and any error. A light push run verifies nothing beyond "nothing broke".
+# A full diff read from git then gets its CI platform (see "CI platform"): a platform's id when only
+# that platform's build job is needed, `full` otherwise. Only a diff classified from its base gets one;
 # every "always full" answer above stays `full`.
 github_mode() {
     local result decision=full event="${EVENT_NAME:-}" base rc heavy_report="" heavy_failed=0
-    local platform_base="" platform_result="" platform_first
+    local platform_base="" platform_result="" platform_first tmp="" id labels
+    local -a second=()
     CLASSIFY_FOR=ci
+    load_settings || true    # here and not only in a subshell: the platforms are needed below
     # The list of heavy scripts must be complete before any decision is trusted (see the header).
     if [ -x "$SCRIPT_DIR/check-heavy-scripts.sh" ]; then
         heavy_report="$("$SCRIPT_DIR/check-heavy-scripts.sh" --root "$ROOT" 2>&1)" || heavy_failed=1
@@ -808,7 +827,12 @@ github_mode() {
         result=$'full\n(push event: a force push, or PUSH_FORCED is not false: always full)'
     else
         case "$rc" in
-            0) result="$(classify_git "$base")"; platform_base="$base" ;;
+            0)
+                # Both answers from one reading of the rules.
+                tmp="$(mktemp -d 2>/dev/null)" && second=("$(CI_PLATFORM_MODE=1; current_mode)" "$tmp/platform")
+                result="$(classify_git "$base" ${second[@]+"${second[@]}"})"
+                platform_base="$base"
+                ;;
             # Not a commit here even after the fetch: classify_git names the base it cannot read (and is full).
             1) result="$(classify_git "${!base_name:-}")" ;;
             4) result="full"$'\n'"(no file list: $base_name is not a commit SHA)" ;;
@@ -824,14 +848,15 @@ github_mode() {
     fi
     [ "${result%%$'\n'*}" = "light" ] && decision=light
     if [ "$decision" = full ] && [ -n "$platform_base" ]; then
-        platform_result="$(CI_PLATFORM_MODE=1 classify_git "$platform_base")"
+        # Without an answer of its own (no file list, no rules) the platform is as unknown as the decision.
+        platform_result="$result"
+        [ -z "$tmp" ] || [ ! -s "$tmp/platform" ] || platform_result="$(cat "$tmp/platform")"
         platform_first="${platform_result%%$'\n'*}"
-        case "$platform_first" in
-            'ci-platform: android') decision=android ;;
-            'ci-platform: ios') decision=ios ;;
-            *) decision=full ;;
-        esac
+        for id in $PLATFORM_IDS; do
+            [ "$platform_first" != "ci-platform: $id" ] || decision="$id"
+        done
     fi
+    [ -z "$tmp" ] || rm -rf "$tmp"
     if [ "$event" = pull_request ] && is_epic_pr; then
         result="full"$'\n'"(epic pull request, head ${PR_HEAD_REF}: always full; the diff alone would be ${decision})"
         decision=full
@@ -852,13 +877,13 @@ github_mode() {
         {
             printf '### Change classification: %s\n\n' "$decision"
             if [ "$decision" = light ]; then
-                printf 'No changed file can affect the Android or iOS build or tests, so the heavy steps are skipped.\n\n'
-            elif [ "$decision" = android ]; then
-                printf 'Only the Android build job runs: no changed file can affect the iOS build or tests.\n\n'
-            elif [ "$decision" = ios ]; then
-                printf 'Only the iOS build job runs: no changed file can affect the Android build or tests.\n\n'
-            else
+                labels="$(platform_labels)"
+                printf 'No changed file can affect the %sbuild or tests, so the heavy steps are skipped.\n\n' "$labels${labels:+ }"
+            elif [ "$decision" = full ]; then
                 printf 'All steps run.\n\n'
+            else
+                printf 'Only the %s build job runs: no changed file can affect the %s build or tests.\n\n' \
+                    "$(platform_label "$decision")" "$(platform_labels "$decision")"
             fi
             printf '%s\n' "$result" | sed 's/^/    /'
             if [ -n "$platform_result" ]; then
@@ -888,19 +913,21 @@ github_mode() {
 #   expect   `args: ...` (default `--base {BASE}`), `env: NAME=VALUE`, `setup: shallow` (run in
 #            a depth-1 clone that lacks the base), `setup: no-repo` (run outside any git
 #            repository) or `setup: ui-test-classes` (the base commit holds a stub file, declaring its
-#            class, for every class of the --ui-select map, and Performance/LaunchPerformanceTests.swift;
+#            class, for every class of the --ui-select map and for those in ui-test-classes-not-selected;
 #            a `files/` directory is copied after them, so it can change one), `exit: N` (default 0), `decision: light|full` (the first line of
 #            stdout), `contains: text`, `absent: text`, `output: line` (a line of
 #            $GITHUB_OUTPUT). `{BASE}` in args and env is the base commit's SHA.
+# The base commit holds the settings of the project this script is in (config/workflow/), so these cases are about its
+# rules. rules/ is about the mechanism, with small projects of its own: see "The cases of rules/".
 
 fixture_git() {
     git -C "$1" -c user.name=classify-self-test -c user.email=self-test@example.invalid \
         -c commit.gpgsign=false -c core.hooksPath=/dev/null -c gc.auto=0 -c maintenance.auto=false "${@:2}"
 }
 
-# remove_scratch <dir>: removes a scratch directory as scripts/check-skill-rule-changes.py's remove_scratch does. Only
+# remove_scratch <dir>: removes a scratch directory. Only
 # "Directory not empty" is retried, up to 5 attempts 0.2 s apart: something may still be writing into it (one CI run of
-# that script failed this way; the writer is unknown). Any other error fails at once. When every attempt fails, it names
+# another self-test failed this way; the writer is unknown). Any other error fails at once. When every attempt fails, it names
 # the directory and what is left under it (at most 50 relative paths) on stderr, so a CI log shows it. SCRATCH_RM and
 # SCRATCH_SLEEP stand in for rm and sleep in remove_scratch_cases.
 remove_scratch() {
@@ -921,16 +948,29 @@ remove_scratch() {
     return 1
 }
 
+# put_settings <repo> <folder>: the settings files of the folder, project.json and scope.json, become the repository's.
+put_settings() {
+    mkdir -p "$1/$SETTINGS_FOLDER" && cp "$2/project.json" "$2/scope.json" "$1/$SETTINGS_FOLDER/"
+}
+
+# put_class_files <repo> [<file with more of them>]: a stub for every class file of the repository's UI selection, declaring
+# its class. A line is `<path><TAB><class>`.
+put_class_files() {
+    local repo="$1" list="$1/.git/class-files" path name
+    (ROOT="$repo" && run_engine /dev/null class-files) >"$list" || return 1
+    [ $# -lt 2 ] || cat "$2" >>"$list" || return 1
+    while IFS=$'\t' read -r path name; do
+        mkdir -p "$repo/$(dirname "$path")" && printf 'final class %s {}\n' "$name" >"$repo/$path" || return 1
+    done <"$list"
+}
+
 make_fixture_repo() {
-    local repo="$1" changes="$2" setup="${3:-}" op a b entry
+    local repo="$1" changes="$2" setup="${3:-}" op a b
     git init -q "$repo" || return 1
     echo seed >"$repo/seed.txt"
+    put_settings "$repo" "$SCRIPT_DIR/../$SETTINGS_FOLDER" || return 1
     if [ "$setup" = ui-test-classes ]; then
-        for entry in "${UI_SELECT_ALWAYS[@]}" "${UI_SELECT_ROUTE[@]}" "${UI_SELECT_TRACKING[@]}" "${UI_SELECT_HISTORY[@]}" \
-                'Performance/LaunchPerformanceTests'; do
-            mkdir -p "$repo/$UI_SELECT_DIR/$(dirname "$entry")" || return 1
-            printf 'import XCTest\n\nfinal class %s: XCTestCase {}\n' "${entry##*/}" >"$repo/$UI_SELECT_DIR/$entry.swift" || return 1
-        done
+        put_class_files "$repo" "$SCRIPT_DIR/classify-changes-fixtures/ui-test-classes-not-selected" || return 1
     fi
     # files/ (optional, next to `changes`): files that exist in the base commit as they are.
     if [ -d "$(dirname "$changes")/files" ]; then
@@ -963,8 +1003,8 @@ make_fixture_repo() {
 # itself, with no pipe: `cat <files> | grep -q` under this script's pipefail is false when grep has its match and exits
 # before cat has written everything (cat dies of SIGPIPE, exit 141). That race made a `contains:` check of a passing
 # fixture fail (github-heavy-scripts-check-fails, whose stdout and stderr are both non-empty) in about 1 of 9 tries
-# when 8 self-tests ran at once, and never seen when they ran one after another (S6 of
-# docs/epics/gate-speed-and-live-activity-flake.md). self_test checks it on an output far larger than a pipe's buffer.
+# when 8 self-tests ran at once, and never seen when they ran one after another.
+# self_test checks it on an output far larger than a pipe's buffer.
 fixture_output_has() {
     local text="$1"
     shift
@@ -1071,8 +1111,8 @@ output_check_case() {
     return 0
 }
 
-# remove_scratch with a stand-in rm and sleep (SCRATCH_RM, SCRATCH_SLEEP), the cases of check-skill-rule-changes.py's
-# remove_scratch: "Directory not empty" twice, then removed (3 rm calls, 2 sleeps); every time (fails, naming the
+# remove_scratch with a stand-in rm and sleep (SCRATCH_RM, SCRATCH_SLEEP):
+# "Directory not empty" twice, then removed (3 rm calls, 2 sleeps); every time (fails, naming the
 # directory and the file left); "Permission denied" (fails at once: 1 rm call, no sleep). Prints one line per case and
 # returns the number of failed cases.
 fake_rm() {
@@ -1134,6 +1174,235 @@ remove_scratch_cases() {
     return "$failed"
 }
 
+# --- The cases of rules/: the mechanism, with projects of other platforms and with rules that cannot be used.
+# Each folder of rules/ is a small project: its project.json and scope.json, and cases.tsv, one case per line:
+#   <arguments><TAB><first line of the answer><TAB><text in the answer>
+# `--github <path>...` is a push to main that adds these files; its text may also be in $GITHUB_OUTPUT or the summary.
+# broken.tsv has one line per thing that can be wrong in the rules of one-platform (its first line says the form).
+
+# rules_result <name> <problem or empty>: prints one case and counts it.
+rules_result() {
+    RULES_TOTAL=$((RULES_TOTAL + 1))
+    if [ -z "$2" ]; then echo "    ok   $1"; return; fi
+    RULES_FAILED=$((RULES_FAILED + 1))
+    echo "    SELF-TEST FAIL: $1: $2"
+}
+
+# rules_repo <repo> <folder of rules/>: a repository with these settings; commit_rules_repo commits it as `base`.
+rules_repo() {
+    git init -q "$1" && put_settings "$1" "$2" && { ! grep -q '"ui_selection"' "$2/scope.json" || put_class_files "$1"; }
+}
+
+commit_rules_repo() {
+    fixture_git "$1" add -A && fixture_git "$1" commit -q -m base && git -C "$1" tag base
+}
+
+# rules_answer <repo> <command...>: one run from a folder outside any repository, with the environment of a push whose
+# before commit is the tag `base`. Sets RULES_OUT and RULES_RC; $GITHUB_OUTPUT and the summary are <repo>.out and
+# <repo>.summary.
+rules_answer() {
+    local repo="$1"
+    shift
+    : >"$repo.out"
+    : >"$repo.summary"
+    RULES_OUT="$(cd "$RULES_TMP" && env -u PR_BASE_SHA -u PR_HEAD_REF -u PR_HEAD_REPO -u PR_BASE_REPO EVENT_NAME=push \
+        PUSH_FORCED=false PUSH_BEFORE_SHA="$(git -C "$repo" rev-parse --verify --quiet base)" GITHUB_OUTPUT="$repo.out" \
+        GITHUB_STEP_SUMMARY="$repo.summary" GIT_CEILING_DIRECTORIES="$RULES_TMP" "$@" 2>"$repo.err" </dev/null)"
+    RULES_RC=$?
+}
+
+# rules_check <name> <repo> <first line> <text> [unread]: judges the last run. `unread`: the answer is that line and the one
+# line `(no file list: ...)` with the text (and the platform's line, for --github), never more.
+rules_check() {
+    local repo="$2" rest="${RULES_OUT#*$'\n'}" problem=""
+    [ "$RULES_RC" = 0 ] || problem="; exit $RULES_RC"
+    [ "${RULES_OUT%%$'\n'*}" = "$3" ] || problem="$problem; first line '${RULES_OUT%%$'\n'*}', expected '$3'"
+    printf '%s\n' "$RULES_OUT" >"$repo.stdout"
+    fixture_output_has "$4" "$repo.stdout" "$repo.out" "$repo.summary" || problem="$problem; missing: $4"
+    if [ "${5:-}" = unread ]; then
+        rest="${rest%$'\nfull'}"
+        case "$rest" in
+            *$'\n'*) problem="$problem; more than the reason: $rest" ;;
+            '(no file list: '*"$4"*')') ;;
+            *) problem="$problem; no reason with the text: $rest" ;;
+        esac
+    fi
+    [ ! -s "$repo.err" ] || problem="$problem; stderr: $(cat "$repo.err")"
+    rules_result "$1" "${problem#; }"
+}
+
+# rules_run <repo> <arguments>: the classifier on the repository; for `--github <path>...` these files are added first.
+rules_run() {
+    local repo="$1" path
+    local -a argv=()
+    read -r -a argv <<<"$2"
+    if [ "${argv[0]}" = --github ]; then
+        fixture_git "$repo" checkout -q --detach base
+        for path in "${argv[@]:1}"; do
+            mkdir -p "$repo/$(dirname "$path")" && echo added >"$repo/$path"
+        done
+        fixture_git "$repo" add -A && fixture_git "$repo" commit -q -m head
+        argv=(--github)
+    fi
+    rules_answer "$repo" bash "$RULES_ENTRY" --root "$repo" "${argv[@]}"
+}
+
+# rules_unread <name> <repo> <text of the reason>: every mode gives its fail-safe answer with this reason. The arguments are
+# ones that get another answer when the rules can be read (one-platform/cases.tsv), the second and the last pair aside.
+rules_unread() {
+    local args first
+    while IFS=$'\t' read -r args first; do
+        rules_run "$2" "$args"
+        rules_check "$1: $args" "$2" "$first" "$3" unread
+        case "$args" in
+            --github*) [ "$(cat "$2.out")" = decision=full ] || rules_result "$1: $args" "wrote '$(cat "$2.out")'" ;;
+        esac
+    done <<'EOT'
+--files docs/a.md	full
+--ci --files tools/gate.sh	full
+--ui-scope --files docs/a.md	ui-scope: both
+--ci-platform --files docs/a.md	ci-platform: both
+--test-scope --files app/cart/a.test.ts	full
+--ui-select --files app/cart/a.ts	full
+--github docs/a.md	full
+EOT
+}
+
+# rules_ask <folder> [<option>...]: the UI scope of a file that is light in one-platform only, asked from that folder, so the
+# answer says whose rules were read.
+rules_ask() {
+    rules_answer "$RULES_TMP/bare" bash -c 'cd "$1" && shift && exec bash "$@"' _ "$1" "$RULES_ENTRY" "${@:2}" \
+        --ui-scope --files tools/a.txt
+}
+
+# Which project the rules come from, without and with --root.
+rules_lookup_cases() {
+    local good="$1" bare="$RULES_TMP/bare" empty="$RULES_TMP/no-rules" read="tools/a.txt  (none)" own="tools/a.txt  (both)"
+    git init -q "$bare" && git init -q "$empty" && mkdir -p "$empty/$SETTINGS_FOLDER" "$good/app/deep" \
+        && cp "$good/$SETTINGS_FOLDER/project.json" "$empty/$SETTINGS_FOLDER/" || rules_result "lookup" "no repositories"
+    rules_ask "$good/app/deep"
+    rules_check "without --root: the project of the current directory" "$bare" "ui-scope: none" "$read"
+    rules_ask "$empty"
+    rules_check "without --root: a project with the folder but no rules does not get another's" "$bare" "ui-scope: both" \
+        "scope.json: is missing" unread
+    rules_ask "$bare"
+    rules_check "without --root: a repository without the folder gets this script's project" "$bare" "ui-scope: both" "$own"
+    rules_ask "$RULES_TMP"
+    rules_check "without --root: outside any repository it is this script's project" "$bare" "ui-scope: both" "$own"
+    rules_ask "$good" --root "$bare"
+    rules_check "--root: never another project's rules" "$bare" "ui-scope: both" "project.json: is missing" unread
+}
+
+# A python3 or a reader of the settings that is missing or does not work.
+rules_tool_cases() {
+    local repo="$1" tool name alone="$RULES_TMP/alone/scripts"
+    for name in no-python bad-engine; do
+        mkdir -p "$RULES_TMP/$name"
+        for tool in git mktemp dirname rm head cat; do ln -s "$(command -v "$tool")" "$RULES_TMP/$name/$tool"; done
+    done
+    printf '#!%s\ncase "$*" in *scope.json*) exit 72 ;; esac\nexec %s "$@"\n' "$BASH" "$(command -v python3)" \
+        >"$RULES_TMP/bad-engine/python3"
+    chmod +x "$RULES_TMP/bad-engine/python3"
+    rules_answer "$repo" env PATH="$RULES_TMP/no-python" "$BASH" "$RULES_ENTRY" --root "$repo" --files docs/a.md
+    rules_check "no python3" "$repo" full "python3 not found" unread
+    rules_answer "$repo" env PATH="$RULES_TMP/bad-engine" "$BASH" "$RULES_ENTRY" --root "$repo" --ui-scope --files docs/a.md
+    rules_check "a python3 that fails on the rules" "$repo" "ui-scope: both" "python3 gave no answer (exit 72)" unread
+    mkdir -p "$alone" && cp "$RULES_ENTRY" "$alone/classify-changes.sh"
+    rules_answer "$repo" bash "$alone/classify-changes.sh" --root "$repo" --files docs/a.md
+    rules_check "no reader of the settings" "$repo" full "project-config.sh is missing" unread
+    mkdir -p "$alone/lib" && echo 'if (' >"$alone/lib/project-config.sh"
+    rules_answer "$repo" bash "$alone/classify-changes.sh" --root "$repo" --files docs/a.md
+    rules_check "a reader of the settings that does not work" "$repo" full "project-config.sh cannot be used" unread
+}
+
+# rules_replace <from> <to> <text> <its replacement, - for nothing>: copies a file with the first place of the text changed.
+rules_replace() {
+    python3 -I -c '
+import sys
+source, target, old, new = sys.argv[1:]
+text = open(source, encoding="utf-8").read()
+if old not in text:
+    sys.exit("the good rules have no " + old)
+open(target, "w", encoding="utf-8").write(text.replace(old, "" if new == "-" else new, 1))' "$@"
+}
+
+# rule_cases <rules folder> <the classifier>: prints one line per case; sets RULES_TOTAL and RULES_FAILED.
+rule_cases() {
+    local rules="$1" project repo file args first text name from to one="$1/one-platform"
+    RULES_TOTAL=0
+    RULES_FAILED=0
+    RULES_ENTRY="$2"
+    echo "--- rules/ (small projects, and rules that cannot be used)"
+    RULES_TMP="$(mktemp -d)" && RULES_TMP="$(cd "$RULES_TMP" && pwd -P)" || { rules_result "rules/" "mktemp failed"; return; }
+    for project in "$rules"/*/; do
+        name="$(basename "$project")"
+        repo="$RULES_TMP/$name"
+        if ! { rules_repo "$repo" "$project" && commit_rules_repo "$repo"; } >"$RULES_TMP/log" 2>&1; then
+            rules_result "$name" "could not build the repository: $(cat "$RULES_TMP/log")"
+            continue
+        fi
+        while IFS=$'\t' read -r args first text; do
+            case "$args" in '' | '#'*) continue ;; esac
+            rules_run "$repo" "$args"
+            rules_check "$name: $args" "$repo" "$first" "$text"
+        done <"$project/cases.tsv"
+    done
+    [ "$RULES_TOTAL" -gt 30 ] || rules_result "the cases of rules/" "only $RULES_TOTAL ran"
+
+    # The files as a whole, in every mode.
+    for name in missing empty malformed settings; do
+        repo="$RULES_TMP/$name"
+        file="$repo/$SETTINGS_FOLDER/scope.json"
+        rules_repo "$repo" "$one" || rules_result "$name" "could not build the repository"
+        case "$name" in
+            missing) rm -f "$file"; text="$RULES_FILE: is missing" ;;
+            empty) : >"$file"; text="$RULES_FILE: is empty" ;;
+            malformed) head -c 300 "$one/scope.json" >"$file"; text="$RULES_FILE: malformed JSON" ;;
+            settings) echo '{}' >"$repo/$SETTINGS_FOLDER/project.json"; text="$SETTINGS_FOLDER/project.json: name is missing" ;;
+        esac
+        commit_rules_repo "$repo"
+        rules_unread "$name" "$repo" "$text"
+    done
+
+    # One thing wrong in rules that are otherwise good.
+    repo="$RULES_TMP/broken"
+    file="$repo/$SETTINGS_FOLDER/scope.json"
+    rules_repo "$repo" "$one" || rules_result "broken.tsv" "could not build the repository"
+    while IFS=$'\t' read -r name from to text; do
+        case "$name" in '' | '#'*) continue ;; esac
+        if ! rules_replace "$one/scope.json" "$file" "$from" "$to" 2>"$RULES_TMP/log"; then
+            rules_result "$name" "$(cat "$RULES_TMP/log")"
+            continue
+        fi
+        rules_run "$repo" "--files docs/a.md"
+        rules_check "$name" "$repo" full "$text" unread
+    done <"$rules/broken.tsv"
+    { cat "$one/scope.json"; echo x; } >"$file"
+    rules_run "$repo" "--files docs/a.md"
+    rules_check "text after the object" "$repo" full "malformed JSON" unread
+    printf '{"allowlist": "\377"}\n' >"$file"
+    rules_run "$repo" "--files docs/a.md"
+    rules_check "not UTF-8" "$repo" full "malformed JSON: not UTF-8" unread
+    rm -f "$file" && ln -s "$one/scope.json" "$file"
+    rules_run "$repo" "--files docs/a.md"
+    rules_check "a link" "$repo" full "is not a regular file" unread
+    rm -f "$file" && mkdir "$file"
+    rules_run "$repo" "--files docs/a.md"
+    rules_check "a folder" "$repo" full "is not a regular file" unread
+    rmdir "$file"
+    echo '{"heavy_scripts": [], "gate_only_heavy_scripts": [], "heavy_files": []}' >"$file"
+    rules_run "$repo" "--files docs/a.md"
+    rules_check "no allowlist: everything is full" "$repo" full "docs/a.md  (not on the allowlist)"
+    put_settings "$repo" "$one"
+    rules_replace "$one/project.json" "$repo/$SETTINGS_FOLDER/project.json" '"id": "web"' '"id": "full"'
+    rules_run "$repo" "--files docs/a.md"
+    rules_check "a platform whose id is a word of the answers" "$repo" full "has the id full" unread
+
+    rules_lookup_cases "$RULES_TMP/one-platform"
+    rules_tool_cases "$RULES_TMP/one-platform"
+    remove_scratch "$RULES_TMP" || rules_result "rules/" "could not remove the scratch directory $RULES_TMP"
+}
+
 self_test() {
     local fixtures="$SCRIPT_DIR/classify-changes-fixtures" entry="$SCRIPT_DIR/classify-changes.sh"
     local dir total=0 failed=0
@@ -1145,6 +1414,9 @@ self_test() {
     total=$((total + 3))
     output_check_case || failed=$((failed + 1))
     total=$((total + 1))
+    rule_cases "$fixtures/rules" "$entry"
+    failed=$((failed + RULES_FAILED))
+    total=$((total + RULES_TOTAL))
     for dir in "$fixtures"/*/; do
         [ -f "$dir/expect" ] || continue
         total=$((total + 1))
@@ -1164,9 +1436,9 @@ usage_error() {
 
 # Runs a classification function. Without --ui-scope its output is the decision. With it, a result that is not
 # a `ui-scope:` line (the function answered `full` with `(no file list: ...)`: an unreadable list, an empty diff,
-# a bad entry) is `both`, the fail-safe, and the reason line is kept.
+# rules that cannot be used) is `both`, the fail-safe, and the reason line is kept.
 # With --test-scope, a result whose first line is neither `test-only` nor `full` is `full` (never reached today: every
-# answer of classify_list starts with one of them; kept so that a later change fails safe).
+# answer of classify_list starts with one of them; kept so that a later change fails safe). The same for the decision.
 ui_scope_wrap() {
     local out
     # With --ci-platform: a result that is not a `ci-platform:` line is `both`, the fail-safe, as for --ui-scope.
@@ -1196,7 +1468,11 @@ ui_scope_wrap() {
         return
     fi
     if [ "$UI_SCOPE_MODE" -ne 1 ]; then
-        "$@"
+        out="$("$@")"
+        case "${out%%$'\n'*}" in
+            light | full) printf '%s\n' "$out" ;;
+            *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
+        esac
         return
     fi
     out="$("$@")"
@@ -1207,13 +1483,14 @@ ui_scope_wrap() {
 }
 
 main() {
-    local mode="" base=""
+    local mode="" base="" root_given=0
     local -a files=()
     while [ $# -gt 0 ]; do
         case "$1" in
             --root)
                 [ $# -ge 2 ] || usage_error "--root needs a directory"
                 ROOT="$2"
+                root_given=1
                 shift 2
                 ;;
             --ci)
@@ -1272,6 +1549,7 @@ main() {
             || usage_error "--ci-platform with --ui-scope, --test-scope or --ui-select"
         case "$mode" in github | self-test) usage_error "--ci-platform with --$mode" ;; esac
     fi
+    [ "$root_given" -eq 1 ] || ROOT="$(default_root)"
     case "$mode" in
         base) ui_scope_wrap classify_git "$base" ;;
         files) ui_scope_wrap classify_files ${files[@]+"${files[@]}"} ;;

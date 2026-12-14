@@ -1,0 +1,9 @@
+{
+  "comment": "A library with no platform, no test scope and no UI selection.",
+  "allowlist": ["docs/**"],
+  "heavy_scripts": [],
+  "gate_only_heavy_scripts": [],
+  "heavy_files": [],
+  "ui_scope": { "rules": [{ "when": "light", "scope": "none" }] },
+  "ci_platform": { "rules": [{ "when": "light", "scope": "none" }] }
+}

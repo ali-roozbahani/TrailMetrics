@@ -1,0 +1,44 @@
+{
+  "comment": "A web shop with one platform. Its rules have every form the classifier knows.",
+  "allowlist": ["docs/**", { "path": "*.md", "reason": "Text." }, "LICENSE", "tools/**"],
+  "heavy_scripts": ["tools/build.sh"],
+  "gate_only_heavy_scripts": ["tools/gate.sh"],
+  "heavy_files": ["docs/api.json"],
+  "ui_scope": {
+    "rules": [
+      { "when": "light", "scope": "none" },
+      { "paths": ["server/**/*.sql"], "scope": "none", "reason": ["No page", "reads it."] },
+      { "paths": ["app/**"], "scope": "web" }
+    ]
+  },
+  "ci_platform": {
+    "rules": [
+      { "when": "heavy", "scope": "both" },
+      { "when": "light", "scope": "none" },
+      { "paths": ["app/**"], "scope": "web" }
+    ]
+  },
+  "test_scope": {
+    "runners": ["npm", "smoke"],
+    "rules": [
+      { "paths": ["*/**/slow/**"], "label": "slow test: full" },
+      {
+        "paths": ["app/{area}/**/*.test.ts", "app/{area}/tests/**"],
+        "values": { "area": "*" },
+        "run": { "npm": ["test:{area}"] },
+        "label": "test of {area}"
+      },
+      { "paths": ["{part}/checks/**"], "values": { "part": ["api", "jobs"] }, "run": { "smoke": ["{part}"], "npm": ["all"] }, "label": "checks of {part}" }
+    ]
+  },
+  "ui_selection": {
+    "target": "e2e",
+    "folder": "e2e/tests",
+    "file_suffix": ".spec.ts",
+    "always": ["Smoke"],
+    "features": [
+      { "name": "Cart", "path": "app/cart/**", "class_files": "cart/*Flow", "classes": ["cart/PayFlow"], "label": "Cart: its flows" },
+      { "name": "Search", "path": "app/search/**", "class_files": "Search*", "classes": ["SearchPage"], "label": "Search: its page" }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+# One thing wrong in one-platform/scope.json: <name><TAB><text in it><TAB><its replacement, - for nothing><TAB><text of the reason>
+a duplicate key	"heavy_files":	"heavy_scripts": [], "heavy_files":	duplicate key "heavy_scripts"
+an unknown key	"allowlist":	"allow_list":	allow_list is an unknown key
+a heavy list that is missing	"heavy_files": ["docs/api.json"],	-	heavy_files is missing
+a gate-only list that is missing	"gate_only_heavy_scripts": ["tools/gate.sh"],	-	gate_only_heavy_scripts is missing
+null instead of a list	["tools/build.sh"]	null	heavy_scripts is not a list
+a text instead of a list	["tools/build.sh"]	"tools/build.sh"	heavy_scripts is not a list
+a number as an entry	["tools/build.sh"]	[7]	heavy_scripts[0] is not a string
+an empty entry	"docs/**"	""	allowlist[0] is an empty string
+a blank at the end of an entry	"docs/**"	"docs/** "	allowlist[0] has a control character, or a blank at one end
+an entry with an unknown key	"reason": "Text."	"reson": "Text."	allowlist[1].reson is an unknown key
+an entry without a path	"path": "*.md", 	-	allowlist[1].path is missing
+a reason that is empty	"reason": "Text."	"reason": ""	allowlist[1].reason is an empty string
+an allowlist entry for everything	"docs/**"	"**"	allowlist entry ** has no supported form
+an allowlist entry that is a lone star	"docs/**"	"*"	allowlist entry * has no supported form
+an allowlist entry from the root	"docs/**"	"/docs/**"	allowlist entry /docs/** has no supported form
+an allowlist entry with a star in the middle	"docs/**"	"docs/*.txt"	allowlist entry docs/*.txt has no supported form
+a heavy script of no supported form	"tools/build.sh"	"tools/b?.sh"	heavy-script entry tools/b?.sh has no supported form
+a gate-only script of no supported form	"tools/gate.sh"	"tools/[g].sh"	heavy-script entry tools/[g].sh has no supported form
+a heavy file of no supported form	"docs/api.json"	"*/api.json"	heavy-file entry */api.json has no supported form
+a list instead of an object	"values": { "area": "*" }	"values": ["area"]	test_scope.rules[1].values is not an object
+a platform the project does not have	"scope": "web"	"scope": "desk"	ui_scope.rules[2].scope is not both, none or the id of a platform of the project: "desk"
+a rule without a scope	"when": "light", "scope": "none"	"when": "light"	ui_scope.rules[0].scope is missing
+a rule with neither paths nor when	"when": "light", "scope": "none"	"scope": "none"	ui_scope.rules[0] needs either paths or when
+a rule with both paths and when	"when": "light", "scope": "none"	"when": "light", "paths": ["a"], "scope": "none"	ui_scope.rules[0] needs either paths or when
+a when that is no word of it	"when": "light"	"when": "new"	ui_scope.rules[0].when is not light or heavy: "new"
+a rule with no path in its list	["server/**/*.sql"]	[]	ui_scope.rules[1].paths is an empty list
+a path pattern with two stars in a name	"server/**/*.sql"	"server/*a*.sql"	ui_scope.rules[1].paths[0] has no supported form: "server/*a*.sql"
+a path pattern that leaves the project	"server/**/*.sql"	"../server/**"	ui_scope.rules[1].paths[0] has no supported form: "../server/**"
+a runner that is not listed	"runners": ["npm", "smoke"]	"runners": ["npm"]	test_scope.rules[2].run.smoke is an unknown key
+a run with nothing in it	"run": { "npm": ["test:{area}"] }	"run": {}	test_scope.rules[1].run is empty
+a run of more than one word	"test:{area}"	"test {area}"	test_scope.rules[1].run.npm is not a list of plain words: "test {area}"
+a word in {} without values	"values": { "area": "*" },	-	test_scope.rules[1]: the words in {} of each of its paths are not the keys of its values
+a label with an unknown word in {}	"test of {area}"	"test of {part}"	test_scope.rules[1] has a word in {} that its values do not have: "test of {part}"
+a rule without a label	, "label": "slow test: full"	-	test_scope.rules[0].label is missing
+a selection without its folder	"folder": "e2e/tests",	-	ui_selection.folder is missing
+a selection without a class	["cart/PayFlow"]	[]	ui_selection.features[0].classes is an empty list
+a class that is no name	"cart/PayFlow"	"cart/Pay Flow"	ui_selection.features[0].classes[0] is not a class file below the folder: "cart/Pay Flow"
+a feature that is there twice	"name": "Search"	"name": "Cart"	ui_selection.features[1].name is there twice: "Cart"

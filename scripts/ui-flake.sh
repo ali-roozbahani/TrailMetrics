@@ -171,6 +171,10 @@ self_test() {
     mkdir -p "$repo/scripts" "$repo/androidApp" "$repo/iosApp" "$repo/docs"
     cp "$SELF" "$repo/scripts/ui-flake.sh"
     cp "$ROOT/scripts/classify-changes.sh" "$repo/scripts/classify-changes.sh"
+    # What the classifier reads: the project's settings, its rules and their reader.
+    mkdir -p "$repo/scripts/lib" "$repo/config/workflow"
+    cp "$ROOT/scripts/lib/project-config.sh" "$repo/scripts/lib/project-config.sh"
+    cp "$ROOT/config/workflow/project.json" "$ROOT/config/workflow/scope.json" "$repo/config/workflow/"
     chmod +x "$repo"/scripts/*.sh
     echo base > "$repo/README.md"
     git -C "$repo" add -A && git -C "$repo" commit -q -m base
