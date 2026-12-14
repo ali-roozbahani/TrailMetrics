@@ -12,21 +12,30 @@
 # `<sha> <VERDICT>` to the git dir's `.review-verdict` (never committed) and prints it. This only
 # writes the older push hook's record; the push is allowed by the hook's own check of the recorded
 # report and dispositions (scripts/local-review-gate.sh check), which this script does not replace.
-# The recorded report is read from ${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}/<sha>/report.
+# The recorded report is read from ${LOCAL_REVIEWS_DIR:-<state_dir>/local-reviews}/<sha>/report; `state_dir` is in the
+# project's settings (config/workflow/project.json, read with scripts/lib/project-config.sh). While these cannot be read,
+# nothing is written, whatever the source of the report.
 #
 # Exit: 0 written, 1 refused, 2 usage error. Bash 3.2 compatible.
 set -euo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}"
+READER="$(dirname "$SELF")/lib/project-config.sh"
 USAGE="usage: scripts/local-review-record-verdict.sh [<report file> | -] | --self-test"
 SHA_RE='^([0-9a-f]{40}|[0-9a-f]{64})$'
 
 refuse() { echo "local-review-record-verdict: refused: $*" >&2; exit 1; }
 
 record() {
-    local src="${1:-}" head file l1 l2 verdict reviewed out why
+    local src="${1:-}" head file l1 l2 verdict reviewed out why state REVIEWS_DIR note
     head="$(git rev-parse HEAD 2>/dev/null)" || refuse "not inside a git work tree"
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && state="$(project_config_get state_dir)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        refuse "the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }"
+    fi
+    REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-$state/local-reviews}"
+    note="$(git rev-parse --path-format=absolute --git-common-dir)/.review-not-recorded" # local-review-gate.sh, `not-recorded`
     file="$(mktemp)"
     trap 'rm -f -- "$file"' RETURN
     if [ -z "$src" ]; then
@@ -34,8 +43,9 @@ record() {
             why=""
             if [ -f "$REVIEWS_DIR/$head/not-recorded" ]; then
                 why=" The hook's reason: $(cat "$REVIEWS_DIR/$head/not-recorded")"
-            elif [ -f "$REVIEWS_DIR/not-recorded-last" ]; then
-                why=" The hook's last refusal (it names no SHA or another one): $(cat "$REVIEWS_DIR/not-recorded-last")"
+            else
+                [ -f "$note" ] || note="$REVIEWS_DIR/not-recorded-last"
+                [ ! -f "$note" ] || why=" The hook's last refusal (it names no SHA or another one): $(cat "$note")"
             fi
             refuse "no report is recorded for HEAD ${head:0:12}: the reviewer has not finished, or the SubagentStop hook did not capture it (scripts/local-review-gate.sh check $head says what is held).$why"
         fi
@@ -68,6 +78,13 @@ self_test() {
     git init -q "$repo"
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
+    # The settings of another project (state folder ~/demo-state), so that a path left in the code is found.
+    local settings_file="$repo/config/workflow/project.json"
+    settings() {
+        mkdir -p "$(dirname "$settings_file")"
+        sed 's#"/srv/demo-state"#"~/demo-state"#' "$(dirname "$SELF")/check-workflow-config-fixtures/project/project.json" > "$settings_file"
+    }
+    settings
     git -C "$repo" commit -q --allow-empty -m init
     sha="$(git -C "$repo" rev-parse HEAD)"
     check() { # check <description> <expected substring> <expected exit> <command...>
@@ -108,6 +125,23 @@ self_test() {
     check "nothing was written by the refusals" "absent" 0 sh -c "[ ! -e '$vfile' ] && echo absent"
     mkdir -p "$LOCAL_REVIEWS_DIR/$sha" && cp "$tmp/approve" "$LOCAL_REVIEWS_DIR/$sha/report"
     check "the recorded report for HEAD is used without an argument" "$sha APPROVE" 0 run
+    # The settings: their state folder, and nothing written while they cannot be read.
+    local mode
+    for mode in missing empty malformed; do
+        rm -f "$vfile"
+        case "$mode" in missing) rm -f "$settings_file" ;; empty) : > "$settings_file" ;; malformed) echo '{' > "$settings_file" ;; esac
+        check "settings $mode: the recorded report is refused, with the file's name" "(config/workflow/project.json) cannot be used" 1 run
+        check "settings $mode: a report in a file is refused too" "(config/workflow/project.json) cannot be used" 1 run "$tmp/approve"
+        check "settings $mode: nothing was written" "absent" 0 sh -c "[ ! -e '$vfile' ] && echo absent"
+    done
+    settings
+    home_run() { (unset LOCAL_REVIEWS_DIR; cd "$repo" && HOME="$tmp/home" bash "$SELF" "$@"); }
+    check "no report in the settings' state folder" "no report is recorded for HEAD" 1 home_run
+    echo "2026-01-01T00:00:00Z the settings were broken" > "$repo/.git/.review-not-recorded"
+    check "a reason kept in the git directory is printed" "the settings were broken" 1 home_run
+    rm -f "$repo/.git/.review-not-recorded"
+    mkdir -p "$tmp/home/demo-state/local-reviews/$sha" && cp "$tmp/approve" "$tmp/home/demo-state/local-reviews/$sha/report"
+    check "the report in the settings' state folder is used" "$sha APPROVE" 0 home_run
     check "usage error exits 2" "usage:" 2 bash "$SELF" a b
     if [ "$fails" = 0 ]; then echo "local-review-record-verdict.sh self-test: all passed"; else echo "local-review-record-verdict.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
