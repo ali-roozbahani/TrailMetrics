@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The record of the local pr-reviewer's report per commit, and the decision whether a push of that
+# The record of the local reviewer's report per commit, and the decision whether a push of that
 # commit is allowed. Used by scripts/claude-hooks/require-local-review.sh (SubagentStop: record;
 # PreToolUse: check); the hook is the only caller of `record`.
 #
@@ -28,9 +28,13 @@
 # is not one). Form and the existence of the queue entry are checked, not that the finding is handled.
 # A review of another commit never counts.
 #
-# Records: ${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}/<sha>/report (latest report),
+# Records: ${LOCAL_REVIEWS_DIR:-<state_dir>/local-reviews}/<sha>/report (latest report),
 # report.<n> (earlier reports of the same sha, kept), dispositions (first line `report <sha256>`,
 # then one disposition per line). Outside the repo; nothing here deletes a record.
+#
+# Settings: `state_dir` (the records, and the queue file unless QUEUE_FILE is set) and `reviewer_agent` (a name in a message)
+# of the project of the current directory (config/workflow/project.json, read with scripts/lib/project-config.sh). When they
+# cannot be read, `record` records nothing, and every command that needs the folder fails with a reason that names the file.
 #
 # `not-recorded <sha|-> <reason>` (the hook's call, like `record`): the SubagentStop hook ends on exit 0 and its stderr
 # never reaches the session, so a review it refused to record left no reason anywhere (entry 7 of the queue of
@@ -39,15 +43,44 @@
 # not-recorded-last, in the records directory (replaced on every refusal; the cleaner deletes it once it is over 3 days
 # old and never counts it as unknown). `check <sha>` with no report
 # prints the stored reason for that SHA, or the last one with its time when none names it;
-# scripts/local-review-record-verdict.sh does the same. It records no report and allows nothing.
+# scripts/local-review-record-verdict.sh does the same. It records no report and allows nothing. When the settings cannot
+# be read the records directory is unknown: the line then goes to `.review-not-recorded` in the clone's git directory, which
+# both print as the last refusal, until a later refusal or record is written.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}"
+READER="$SCRIPT_DIR/lib/project-config.sh"
+REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-}"
 SHA_RE='^([0-9a-f]{40}|[0-9a-f]{64})$'
 
 die() { echo "local-review-gate: $*" >&2; exit 1; }
+
+# setting <key>: one value of the project's settings, or 1 with the reason on stdout.
+setting() {
+    local why
+    # shellcheck source=/dev/null
+    { [ -f "$READER" ] && . "$READER" && project_config_load && project_config_get "$1"; } 2>/dev/null && return 0
+    why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+    echo "the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }"
+    return 1
+}
+
+# need_reviews_dir: sets REVIEWS_DIR, or returns 1 with the reason in SETTINGS_PROBLEM.
+SETTINGS_PROBLEM=""
+need_reviews_dir() {
+    local state
+    [ -z "$REVIEWS_DIR" ] || return 0
+    state="$(setting state_dir)" || { SETTINGS_PROBLEM="$state"; return 1; }
+    REVIEWS_DIR="$state/local-reviews"
+}
+
+# git_dir_note: the file for a reason when the records directory is unknown (header, `not-recorded`).
+git_dir_note() {
+    local common
+    common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
+    echo "$common/.review-not-recorded"
+}
 
 sha256_of() {
     if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -61,8 +94,11 @@ count_tag() {
 }
 
 cmd_record() {
-    local run_on="${1:-}" tmp l1 l2 verdict reviewed dir n
+    local run_on="${1:-}" tmp l1 l2 verdict reviewed dir n state
     [[ "$run_on" =~ $SHA_RE ]] || die "record: usage: record <full run-on sha> < report"
+    # Also when LOCAL_REVIEWS_DIR names the folder: a report is recorded only for a project whose settings can be read.
+    state="$(setting state_dir)" || die "record: $state"
+    REVIEWS_DIR="${REVIEWS_DIR:-$state/local-reviews}"
     tmp="$(mktemp)"
     trap 'rm -f -- "$tmp"' RETURN
     # A report is short; refuse anything large instead of storing it.
@@ -96,6 +132,7 @@ cmd_record() {
         mv -- "$dir/report" "$dir/report.$n"
     fi
     cp -- "$tmp" "$dir/report"
+    rm -f -- "$(git_dir_note)"
     echo "recorded ${run_on:0:12}: $verdict, blocking $(count_tag "$dir/report" blocking), important $(count_tag "$dir/report" important)"
 }
 
@@ -119,7 +156,11 @@ fixed_in_ok() {
 # queue_entry_ok <slug>: the queue file has an entry of that slug that is not dropped. The queue file
 # is the one scripts/queue/queue.sh reads (tab-separated: order slug branch after kind status pr).
 queue_entry_ok() {
-    local qf="${QUEUE_FILE:-$HOME/agent-workspace/queue/queue.tsv}"
+    local qf="${QUEUE_FILE:-}"
+    if [ -z "$qf" ]; then
+        qf="$(setting state_dir)" || { echo "local-review-gate: $qf" >&2; return 1; }
+        qf="$qf/queue/queue.tsv"
+    fi
     [ -f "$qf" ] || return 1
     awk -F '\t' -v s="$1" '!/^#/ && NF == 7 && $2 == s && $6 != "dropped" { found = 1 } END { exit !found }' "$qf"
 }
@@ -144,6 +185,7 @@ cmd_disposition() {
     local sha="${1:-}" dir imp d i=0
     [[ "$sha" =~ $SHA_RE ]] || die "disposition: usage: disposition <full sha> <disposition>..."
     shift
+    need_reviews_dir || die "disposition: $SETTINGS_PROBLEM"
     dir="$REVIEWS_DIR/$sha"
     [ -f "$dir/report" ] || die "disposition: no review recorded for ${sha:0:12}"
     imp="$(count_tag "$dir/report" important)"
@@ -168,11 +210,18 @@ cmd_disposition() {
 block() { echo "Blocked: $*" >&2; exit 1; }
 
 cmd_not_recorded() {
-    local sha="${1:-}" reason="${2:-}" line
+    local sha="${1:-}" reason="${2:-}" line note
     { [ "$sha" = - ] || [[ "$sha" =~ $SHA_RE ]]; } && [ -n "$reason" ] && [ "$#" -eq 2 ] \
         || die "not-recorded: usage: not-recorded <full sha|-> <reason>"
-    mkdir -p "$REVIEWS_DIR"
     line="$(date -u +%Y-%m-%dT%H:%M:%SZ) $(printf '%s' "$reason" | tr '\n' ' ')"
+    note="$(git_dir_note)" || note=""
+    if ! need_reviews_dir; then
+        [ -n "$note" ] || die "not-recorded: $SETTINGS_PROBLEM"
+        printf '%s\n' "$line" >"$note"
+        return 0
+    fi
+    [ -z "$note" ] || rm -f -- "$note"
+    mkdir -p "$REVIEWS_DIR"
     if [ "$sha" != - ]; then
         mkdir -p "$REVIEWS_DIR/$sha"
         printf '%s\n' "$line" >"$REVIEWS_DIR/$sha/not-recorded"
@@ -181,24 +230,32 @@ cmd_not_recorded() {
 }
 
 # not_recorded_reason <sha>: the hook's stored reason for not recording a review of <sha>, or the last one it stored
-# for any review (labelled), or nothing.
+# for any review (labelled), or nothing. The note in the git directory, when there is one, is newer than the last one.
 not_recorded_reason() {
-    local f="$REVIEWS_DIR/$1/not-recorded"
+    local f="$REVIEWS_DIR/$1/not-recorded" last
+    last="$(git_dir_note)" && [ -f "$last" ] || last="$REVIEWS_DIR/not-recorded-last"
     if [ -f "$f" ]; then
         printf 'The SubagentStop hook did not record the last review of %s: %s\n' "${1:0:12}" "$(cat "$f")"
-    elif [ -f "$REVIEWS_DIR/not-recorded-last" ]; then
-        printf "The SubagentStop hook's last refusal (it names no SHA or another one): %s\n" "$(cat "$REVIEWS_DIR/not-recorded-last")"
+    elif [ -f "$last" ]; then
+        printf "The SubagentStop hook's last refusal (it names no SHA or another one): %s\n" "$(cat "$last")"
     fi
+}
+
+# reviewer_name: the reviewer's name for a message that blocks anyway.
+reviewer_name() {
+    local name
+    if name="$(setting reviewer_agent)"; then echo "$name"; else echo reviewer; fi
 }
 
 cmd_check() {
     local sha="${1:-}" dir report verdict reviewed blocking imp unparsed lines want got line n=0 why
     [[ "$sha" =~ $SHA_RE ]] || die "check: usage: check <full sha>"
+    need_reviews_dir || block "$SETTINGS_PROBLEM. So it is not known whether a review of ${sha:0:12} is recorded."
     dir="$REVIEWS_DIR/$sha"
     report="$dir/report"
     if [ ! -f "$report" ]; then
         why="$(not_recorded_reason "$sha")"
-        block "no local review is recorded for ${sha:0:12}. Run the pr-reviewer on this exact commit (tm-pr-review, \"Orchestrator's part\"); a review of another commit does not count.${why:+
+        block "no local review is recorded for ${sha:0:12}. Run the $(reviewer_name) on this exact commit (tm-pr-review, \"Orchestrator's part\"); a review of another commit does not count.${why:+
 $why}"
     fi
     # Re-validate the stored report: a hand-placed or altered file must not pass.
@@ -242,6 +299,13 @@ self_test() {
     git init -q "$repo"
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
+    # The settings of another project (reviewer demo-reviewer, state folder ~/demo-state), so that a name left in the code is found.
+    local settings_file="$repo/config/workflow/project.json"
+    settings() {
+        mkdir -p "$(dirname "$settings_file")"
+        sed 's#"/srv/demo-state"#"~/demo-state"#' "$SCRIPT_DIR/check-workflow-config-fixtures/project/project.json" >"$settings_file"
+    }
+    settings
     git -C "$repo" commit -q --allow-empty -m zero
     mainc="$(git -C "$repo" rev-parse HEAD)"
     git -C "$repo" update-ref refs/remotes/origin/main "$mainc"
@@ -367,6 +431,36 @@ self_test() {
     [ ! -e "$LOCAL_REVIEWS_DIR/$nr_sha/report" ] && echo "ok   not-recorded records no report" || { echo "FAIL not-recorded wrote a report" >&2; fails=$((fails + 1)); }
     out="$("$SCRIPT_DIR/local-review-gate.sh" not-recorded "$nr_sha" 2>&1)" && rc=0 || rc=$?
     [ "$rc" = 1 ] && echo "ok   not-recorded without a reason is a usage error" || { echo "FAIL not-recorded without a reason: exit $rc" >&2; fails=$((fails + 1)); }
+
+    # The settings: the state folder for the records and the queue, the reviewer's name, and what happens without them.
+    says() { # says <name> <text>: the message of the last `run` holds it
+        case "$out" in *"$2"*) echo "ok   $1" ;; *) echo "FAIL $1: no '$2' in: $out" >&2; fails=$((fails + 1)) ;; esac
+    }
+    local note="$repo/.git/.review-not-recorded" env_dir="$LOCAL_REVIEWS_DIR" state="$tmp/demo-state"
+    reset
+    run "no record: blocked" 1 chk "$sha"; says "the message names the settings' reviewer" "Run the demo-reviewer on this exact commit"
+    rm -f "$settings_file"
+    run "settings missing: nothing is recorded, LOCAL_REVIEWS_DIR set or not" 1 rec approve "$sha" "$sha"
+    says "settings missing: the reason names the file" "config/workflow/project.json"
+    [ ! -e "$env_dir/$sha/report" ] && echo "ok   settings missing: no report was written" || { echo "FAIL settings missing: a report was written" >&2; fails=$((fails + 1)); }
+    unset LOCAL_REVIEWS_DIR QUEUE_FILE
+    run "settings missing: check blocks" 1 chk "$sha"; says "settings missing: check names the file" "(config/workflow/project.json) cannot be used: is missing"
+    run "settings missing: a disposition is refused" 1 disp "$sha" "board record some-slug"; says "settings missing: the disposition's reason names the file" "config/workflow/project.json"
+    run "settings missing: not-recorded keeps the reason in the git directory" 0 bash "$SCRIPT_DIR/local-review-gate.sh" not-recorded - "the settings were broken"
+    settings
+    run "settings repaired: check blocks, no review is recorded" 1 chk "$sha"; says "settings repaired: check prints the kept reason" "the settings were broken"
+    run "a later reason goes to the state folder" 0 bash "$SCRIPT_DIR/local-review-gate.sh" not-recorded - "a later reason"
+    run "check blocks with the later reason" 1 chk "$sha"; says "check prints the later reason" "a later reason"
+    [ ! -e "$note" ] && echo "ok   the kept reason is gone after a later one" || { echo "FAIL the kept reason stays" >&2; fails=$((fails + 1)); }
+    run "a report is recorded in the settings' state folder" 0 rec two-important "$sha" "$sha"
+    [ -f "$state/local-reviews/$sha/report" ] && echo "ok   the report is in the state folder" || { echo "FAIL no report in $state" >&2; fails=$((fails + 1)); }
+    run "no queue file in the state folder: queued is refused" 1 disp "$sha" "queued some-entry" "board record some-slug"
+    mkdir -p "$state/queue"; printf '1\tsome-entry\tchore/some-entry\t-\tagent\tplanned\t-\n' >"$state/queue/queue.tsv"
+    run "the queue file of the state folder is read" 0 disp "$sha" "queued some-entry" "board record some-slug"
+    run "check allows with both" 0 chk "$sha"
+    rm -f "$settings_file"; LOCAL_REVIEWS_DIR="$state/local-reviews" run "settings missing: a queued disposition blocks" 1 chk "$sha"
+    settings
+    export LOCAL_REVIEWS_DIR="$env_dir" QUEUE_FILE="$tmp/queue.tsv"
 
     if [ "$fails" -ne 0 ]; then
         echo "local-review-gate.sh self-test: $fails failed" >&2

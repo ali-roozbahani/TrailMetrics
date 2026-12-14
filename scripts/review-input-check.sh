@@ -8,7 +8,8 @@
 #   scripts/review-input-check.sh --self-test
 #
 # Prints `OK`, or `NO_VERDICT: <CODE>` for the first failing check, in the skill's order and with its codes:
-#   INPUT_MISSING <file>      an input file (head, base, branch, status, commits, diff, protected, rule-changes) is missing
+#   INPUT_MISSING <file>      an input file (head, base, branch, status, commits, diff, protected, rule-changes,
+#                             config-changes) is missing
 #   HEAD_OR_BASE_MISMATCH     `head` is not SHA, or `base` is not BASE
 #   TREE_NOT_CLEAN            `status` is not empty
 #   GIT_HEAD_MISMATCH         where the checkout has a `.git`: a directory (a clone) or a file (a linked worktree,
@@ -29,6 +30,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SELF="$ROOT/scripts/review-input-check.sh"
 USAGE="usage: scripts/review-input-check.sh <checkout dir> <input dir> <SHA> <BASE> | --self-test"
 CODES="INPUT_MISSING HEAD_OR_BASE_MISMATCH TREE_NOT_CLEAN GIT_HEAD_MISMATCH CLASSIFIER_ERROR"
+INPUTS="head base branch status commits diff protected rule-changes config-changes"
 
 sha_of_branch() { # sha_of_branch <common git dir> <branch>
     local common="$1" b="$2"
@@ -61,7 +63,7 @@ git_head_matches() { # git_head_matches <checkout> <sha>: 0 ok or no .git, 1 mis
 
 check() { # check <checkout> <input dir> <sha> <base>
     local dir="$1" in="$2" sha="$3" base="$4" f
-    for f in head base branch status commits diff protected rule-changes; do
+    for f in $INPUTS; do
         [ -r "$in/$f" ] || { echo "NO_VERDICT: INPUT_MISSING $f"; return 1; }
     done
     [ "$(tr -d '[:space:]' < "$in/head")" = "$sha" ] && [ "$(tr -d '[:space:]' < "$in/base")" = "$base" ] \
@@ -92,7 +94,7 @@ self_test() {
     sha="$(git -C "$repo" rev-parse HEAD)"
     in="$tmp/input"; mkdir -p "$in"
     echo "$sha" > "$in/head"; echo "$base" > "$in/base"; echo chore/x > "$in/branch"; : > "$in/status"
-    echo c > "$in/commits"; echo d > "$in/diff"; echo "unprotected" > "$in/protected"; echo none > "$in/rule-changes"
+    echo c > "$in/commits"; echo d > "$in/diff"; echo "unprotected" > "$in/protected"; echo none > "$in/rule-changes"; echo none > "$in/config-changes"
 
     # The checkouts the reviewer meets.
     expect "a clone on its branch" OK "$repo"
@@ -113,7 +115,7 @@ self_test() {
     expect "a .git file without gitdir" "NO_VERDICT: GIT_HEAD_MISMATCH" "$wt"
 
     # The input checks.
-    for f in head base branch status commits diff protected rule-changes; do
+    for f in head base branch status commits diff protected rule-changes config-changes; do
         mv "$in/$f" "$in/$f.off"
         expect "missing input $f" "NO_VERDICT: INPUT_MISSING $f" "$tree"
         mv "$in/$f.off" "$in/$f"
