@@ -27,6 +27,8 @@ from parity_lib import ParityError, git, state_vars  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 AREAS = ["classifier", "gate", "hooks", "guard", "queue"]
+# Where each side works, below the scratch directory. Equally long: the guard cuts what it logs to a number of characters.
+SIDE_FOLDERS = {"start": "side-a", "tree": "side-b"}
 EPIC = "feature/epic/demo"
 JOBS = max(4, os.cpu_count() or 4)
 
@@ -63,7 +65,6 @@ GATE_PLAN = "docs/epics/parity-demo.md"
 EARLIER_SUBTASK = ["domain/src/commonMain/kotlin/ParityEarlier.kt"]
 BRANCH_KINDS = ["ordinary", "integration", "subtask-risk-none", "subtask-risk-named", "subtask-without-line",
                 "subtask-without-plan", "subtask-pair-risk-named"]
-QUICK_KINDS = ["ordinary", "subtask-risk-none", "subtask-risk-named"]
 
 # A few files that every classifier rule has something to say about (--quick, the self-test).
 QUICK_FILES = ["design/tokens.json", "README.md", "BOARD.md", "gradlew", "settings.gradle.kts", "scripts/README.md",
@@ -109,8 +110,8 @@ class Context:
         lib.make_fakes(work)
 
     def build_sides(self):
-        self.sides["start"] = lib.side_from_commit(self.root, self.start, self.work / "start" / "side")
-        self.sides["tree"] = lib.side_from_tree(self.tree, self.work / "tree" / "side")
+        self.sides["start"] = lib.side_from_commit(self.root, self.start, self.folder("start") / "side")
+        self.sides["tree"] = lib.side_from_tree(self.tree, self.folder("tree") / "side")
 
     def script(self, side, name):
         path = self.sides[side] / name
@@ -118,8 +119,8 @@ class Context:
             raise ParityError(f"the {side} side has no {name}")
         return path
 
-    def folder(self, side, name):
-        path = self.work / side / name
+    def folder(self, side, name=""):
+        path = self.work / SIDE_FOLDERS[side] / name
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -200,7 +201,7 @@ def compare_classifier(context, report):
 
 def compare_classifier_events(context, report):
     """--base and --github on real commits: each case is a commit on top of the side's own files."""
-    names = QUICK_CHANGES if context.quick else list(CHANGES)
+    names = QUICK_CHANGES[:2] if context.quick else list(CHANGES)
     missing = "1" * 40
     cases = []
     for name in names:
@@ -452,14 +453,14 @@ def compare_gate_runs(report, label, start, tree, expected, seen):
 
 
 def compare_gate(context, report):
-    kinds = QUICK_KINDS if context.quick else BRANCH_KINDS
-    changes = QUICK_CHANGES if context.quick else list(CHANGES)
-    jobs = [("scenario", kind, change) for kind in kinds for change in changes]
+    jobs = [("scenario", kind, change) for kind in BRANCH_KINDS for change in CHANGES]
     if context.quick:
         # Enough for the code paths of the harness; the whole product is the real run.
-        jobs = [("scenario", "ordinary", c) for c in changes] + [("scenario", "subtask-risk-none", "full-shared"),
-                                                                 ("scenario", "subtask-risk-named", "full-ios-one-feature")]
-        jobs.append(("special", "ordinary", "full-shared"))
+        jobs = [("scenario", "ordinary", "full-shared")]
+        if not context.args.area:
+            jobs += [("scenario", "ordinary", "light-docs"), ("scenario", "ordinary", "test-only-both"),
+                     ("scenario", "subtask-risk-none", "full-shared"), ("scenario", "subtask-risk-named", "full-ios-one-feature"),
+                     ("special", "ordinary", "full-shared")]
     else:
         jobs += [("special", kind, "full-android") for kind in ("ordinary", "subtask-risk-named")]
     count = max(2, min(JOBS // 2, 6, len(jobs)))
@@ -511,7 +512,7 @@ def recorded_commands(context):
                 (context.script("start", lib.PUSH_CORPUS)).read_text(encoding="utf-8").splitlines() if " " in line]
     own = lib.read_list(HERE / "commands.txt")
     if context.quick:
-        commands, own = commands[::8], own[::9]
+        commands, own = commands[::16], own[::18]
     for extra in context.args.commands:
         own += lib.read_list(extra)
     return list(dict.fromkeys(commands + own))

@@ -298,6 +298,9 @@ def first_difference(start, tree):
         a = left[index] if index < len(left) else "(nothing)"
         b = right[index] if index < len(right) else "(nothing)"
         if a != b:
+            same = len(os.path.commonprefix([a, b]))
+            if same > 60:   # long and alike at the start: show the place where they part
+                a, b = "..." + a[same - 40:], "..." + b[same - 40:]
             return f"start '{short(a)}' tree '{short(b)}'"
     return "equal"
 
