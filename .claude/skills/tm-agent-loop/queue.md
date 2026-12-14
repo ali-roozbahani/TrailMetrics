@@ -238,7 +238,7 @@ from the file.
 
 ## The report
 
-The shape of `SKILL.md`, "Report" (Done, Not done, Not verified), with one line per queue entry of
+The shape of `SKILL.md`, "Report" (Done, Not done, Not verified, then the Workflow review), with one line per queue entry of
 the run under Done or Not done: slug, PR, and what it ended as: `merged <merge sha>`, `handed to
 the owner` (with its review steps and merge method, "The owner wait"), `dropped` (why), or `not pushed` (its status and what it
 waits for).

@@ -77,7 +77,7 @@ a line names a file that does not exist. Each script's header says how to run it
 ## Epics
 
 - `scripts/epic/merge-subtask.sh`: the local merge of a subtask into the integration branch; refuses without a gate pass recorded for exactly that commit, an allowed local review, and the integration tip in the subtask branch.
-- `scripts/epic/check-report.sh`: fails when a protected-path file that the run changed is not named in the report or the epic PR's description.
+- `scripts/epic/check-report.sh`: fails when a protected-path file that the run changed is not named in the report or the epic PR's description; with `--final-report` also when the report has no complete `Workflow review` section.
 - `scripts/epic/keep-device-log.sh`: keeps the device log of a verification run that did not end as expected in the run record, before the next run clears it.
 
 ## The PR queue (local, serial)

@@ -223,7 +223,7 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
 
 ## Report
 
-The final report to the human has three parts: Done, Not done, Not verified.
+The final report to the human has three parts: Done, Not done, Not verified. It ends with the Workflow review below.
 
 - Done: each item with the command run and what it printed (exit code, SHA, URL, counts),
   never a conclusion alone. Who pushed, and which SHA, branch or credential, comes from
@@ -247,6 +247,15 @@ The final report to the human has three parts: Done, Not done, Not verified.
   the read failed.
 - One line with the full UI run on `main` (section 9: the output of `scripts/main-ui-run.sh --auto`, `NOT_DUE`
   with its reason or the result of the run), under Done, or under Not verified when it could not run.
+- **The Workflow review ends every report, of a task and of an epic** (owner decision of 2026-12-14). It is short, under the heading
+  `Workflow review`, with four labelled lines, each `none` when there is nothing to say:
+  - `Bottlenecks:` what the work waited for most.
+  - `Time lost:` how much and where, from a log or a script's output. A time that was not measured is called an estimate.
+  - `Done badly:` what the workflow, its rules or its tools did badly, the agent's own mistakes included.
+  - `Proposals:` what to change. A proposal that would make a check weaker is marked `weakens verification`.
+
+  The review changes nothing by itself: a proposal is not a follow-up of `tm-pr-workflow`, "Board", rule 1, and becomes a queue entry only
+  after the owner says yes.
 - The final report is sent only when the queue ends (`DONE` or the owner wait ran out) or after a
   stop-and-report condition, never between opening a PR and its Merge check; an interim line saying "continuing" is not
   a report and must be followed by the next tool call in the same turn.
