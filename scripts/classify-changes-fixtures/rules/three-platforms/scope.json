@@ -1,0 +1,20 @@
+{
+  "allowlist": ["docs/**"],
+  "heavy_scripts": [],
+  "gate_only_heavy_scripts": [],
+  "heavy_files": [],
+  "ui_scope": {
+    "rules": [
+      { "when": "light", "scope": "none" },
+      { "paths": ["web/**"], "scope": "web" },
+      { "paths": ["desk/**"], "scope": "desk" },
+      { "paths": ["tv/**"], "scope": "tv" }
+    ]
+  },
+  "ci_platform": {
+    "rules": [
+      { "when": "light", "scope": "none" },
+      { "paths": ["desk/**"], "scope": "desk" }
+    ]
+  }
+}

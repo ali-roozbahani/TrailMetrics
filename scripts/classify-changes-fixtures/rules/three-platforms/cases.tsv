@@ -1,0 +1,8 @@
+# Three platforms: one of them has its id, more than one is `both`.
+--ui-scope --files desk/a docs/a	ui-scope: desk	desk/a  (desk)
+--ui-scope --files desk/a tv/a	ui-scope: both	tv/a  (tv)
+--ui-scope --files web/a desk/a tv/a	ui-scope: both	web/a  (web)
+--ui-scope --files core/a	ui-scope: both	core/a  (both)
+--github desk/a docs/a	full	decision=desk
+--github desk/a	full	Only the Desk build job runs: no changed file can affect the Web or TV build or tests.
+--github web/a	full	decision=full

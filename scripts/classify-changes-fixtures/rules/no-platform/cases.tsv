@@ -1,0 +1,13 @@
+# No platform: a light file is `none` in every scope, any other file still fails safe.
+--files docs/a.md	light	docs/a.md  (docs/**)
+--files src/a.c	full	src/a.c  (not on the allowlist)
+--ci --files docs/a.md	light	docs/a.md  (docs/**)
+--ui-scope --files docs/a.md	ui-scope: none	docs/a.md  (none)
+--ui-scope --files docs/a.md src/a.c	ui-scope: both	src/a.c  (both)
+--ci-platform --files docs/a.md	ci-platform: none	docs/a.md  (none)
+--ci-platform --files src/a.c	ci-platform: both	src/a.c  (both)
+--test-scope --files src/a.c	full	src/a.c  (in no test-only rule)
+--ui-select --files src/a.c	full	src/a.c  (no map entry: the full suite)
+--github docs/a.md	light	decision=light
+--github docs/a.md	light	No changed file can affect the build or tests
+--github src/a.c	full	decision=full

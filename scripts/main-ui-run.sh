@@ -224,6 +224,10 @@ self_test() {
     cp "$SELF" "$clone/scripts/main-ui-run.sh"
     cp "$LIMITS" "$clone/config/ui-test-limits.properties"
     cp "$ROOT/scripts/classify-changes.sh" "$clone/scripts/classify-changes.sh"
+    # What the classifier reads: the project's settings, its rules and their reader.
+    mkdir -p "$clone/scripts/lib" "$clone/config/workflow"
+    cp "$ROOT/scripts/lib/project-config.sh" "$clone/scripts/lib/project-config.sh"
+    cp "$ROOT/config/workflow/project.json" "$ROOT/config/workflow/scope.json" "$clone/config/workflow/"
     cp "$ROOT/scripts/run-limited.sh" "$clone/scripts/run-limited.sh"
     cp "$ROOT/scripts/ui-flake.sh" "$clone/scripts/ui-flake.sh"
     printf '#!/usr/bin/env bash\nexec "$@"\n' > "$clone/scripts/heavy-run.sh"

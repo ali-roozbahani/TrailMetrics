@@ -1,0 +1,16 @@
+{
+  "name": "shop",
+  "owner_login": "owner",
+  "bot_login": "bot",
+  "workspace": "/srv/shop",
+  "state_dir": "/srv/shop-state",
+  "reviewer_agent": "reviewer",
+  "worker_agent": "worker",
+  "required_checks": ["Checks"],
+  "platforms": [
+    { "id": "web", "label": "Web", "ci_build_job": "Web build", "ui_suites": [] }
+  ],
+  "secret_files": [],
+  "shared_daemons": [],
+  "open_skill_folders": []
+}
