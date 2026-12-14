@@ -7,8 +7,8 @@
 #   scripts/checks/parity/rule-ledger.sh --self-test
 #   --root <dir>   another repository (the self-test)
 #
-# A rule sentence is what scripts/check-skill-rule-changes.py OF THE START COMMIT takes for one (its rule words, its split of
-# a line into sentences). It is found when its words stand next to each other in one file, whatever the line breaks.
+# A rule sentence is what scripts/check-skill-rule-changes.py OF THE START COMMIT takes for one (its rule words, its split into
+# sentences), on the joined lines of a paragraph or a list item. It is found when its words stand next to each other in one file, whatever the line breaks.
 # --renames <file>: `<old><TAB><new>` lines (`#` comments), applied in order to a sentence that was not found before it is
 # searched again; one found only that way is printed as `RENAMED <file>:<line>: <old text>  ->  <new text>`.
 #
