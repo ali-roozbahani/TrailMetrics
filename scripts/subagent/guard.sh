@@ -1,10 +1,28 @@
 #!/usr/bin/env bash
-# Claude Code PreToolUse hook of the `implementer` subagent (.claude/agents/implementer.md, `hooks:`
-# in its front matter, so it runs only while that subagent runs). It keeps the implementer inside its
+# Claude Code PreToolUse hook of the worker subagent, `worker_agent` of the project's settings. It keeps the worker inside its
 # own git worktree and its allowed paths, and away from everything that leaves the machine or belongs
 # to the orchestrator. Wire format as the other hooks (scripts/claude-hooks/block-git-push.sh): stdin
 # JSON with `.tool_name`, `.tool_input` and `.cwd`; exit 0 = no decision (the normal permission flow
 # goes on), exit 2 = block, stderr is the reason fed back to the subagent.
+#
+# Two ways to run it:
+#   guard.sh                  named by the `hooks:` block in the front matter of the worker's agent file
+#                             (.claude/agents/<worker>.md), so it runs only while the worker runs and judges every call it
+#                             gets, whatever agent type the input names. This repository uses this way.
+#   guard.sh --session-hook   a PreToolUse hook of the whole session, for a plugin: Claude Code ignores `hooks:` in the agent
+#                             file of a plugin. In the plugin's hooks.json: matcher
+#                             "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Glob", command
+#                             "\"$CLAUDE_PLUGIN_ROOT\"/scripts/subagent/guard.sh --session-hook". It judges only a call whose
+#                             `.agent_type` is `<worker_agent>` or `<plugin>:<worker_agent>` (scripts/claude-hooks/is-agent.jq)
+#                             and lets every other caller pass at once, without a log line. A caller it cannot place: with an
+#                             `agent_id` and no readable type it is blocked; with neither it is the main session and passes.
+#                             While the settings cannot be read, a caller with an agent type is blocked, as it may be the
+#                             worker; the main session passes and can repair them.
+#
+# The project's settings (config/workflow/project.json of the main clone, read with scripts/lib/project-config.sh) give the
+# worker's name, the secrets files and the state folder of the log. They come from the main clone and never from the
+# worktree, whose files the worker may change. Settings that cannot be read block every call that is judged: the worker
+# cannot repair them, the orchestrator can.
 #
 # The worktree and its allowed paths come from `.cwd`: the git work tree it is in must be a linked
 # worktree with the `tm-subagent` record that scripts/subagent/worktree.sh create writes (in the
@@ -25,13 +43,14 @@
 # Write, Edit, MultiEdit, NotebookEdit: the target must resolve (directories through `cd -P`, so a
 #   link in the path is followed) to a file inside the worktree, not be a symbolic link itself, have no
 #   `..` component and be an allowed path.
-# Read, Grep, Glob: refused when they name, or resolve to, the git-ignored secrets files (the iOS
-#   secrets config, `local.properties`, `.env*`). The worktree path of such a file is not covered by the
+# Read, Grep, Glob: refused when they name, or resolve to, a git-ignored secrets file: one of `secret_files` of the settings,
+#   known by its file name wherever it lies (the main clone, a worktree, another folder), or a dotenv file (`.env*`, in every
+#   project). The worktree path of such a file is not covered by the
 #   rooted deny rules of .claude/settings.json; that is why this exists.
 # Bash: refused when the command names a secrets file (the same names; the rooted deny rules of
 #   .claude/settings.json also refuse a command that spells them, for any path). A command that reads
 #   the linked file without spelling its name (`grep -R KEY .`, `cat *`, a glob) is not seen: the
-#   orchestrator links the files (`--ios`, `--android`) only for an implementer that needs the build, and
+#   orchestrator links the files (the `worktree_flag` options of worktree.sh) only for an implementer that needs the build, and
 #   the settings deny rules for the worktree's paths (given to the owner as text) are the second lock.
 #   Also refused, as a word of a simple command: `git push`, `git remote`,
 #   `git config`, `git credential`, `git update-ref`, `git worktree`, `git fetch`, `git pull`, and
@@ -55,8 +74,8 @@
 # subagent, and that `.cwd` is the main clone on every call (see the paragraph above). Whether `agent_id`
 # (it would tell two implementers apart) is in the hook input is what the log below records.
 #
-# What it records. Every call, allowed or blocked, appends one tab-separated line to the guard log,
-# ${TM_GUARD_LOG:-$HOME/agent-workspace/queue/subagent/guard.log} (outside the repository, in the
+# What it records. Every call it judges, allowed or blocked, appends one tab-separated line to the guard log,
+# ${TM_GUARD_LOG:-<state_dir>/queue/subagent/guard.log} (outside the repository, in the
 # queue folder, where scripts/dev/clean-agent-workspace.sh removes the lines older than 3 days at the
 # start of every task), and `scripts/subagent/guard.sh --log
 # [<n>]` prints its last n lines (default 40). Columns: time, ALLOW or BLOCK, tool, agent_id,
@@ -69,22 +88,30 @@
 #   - whether the hook input carries the subagent's id: the `agent_id` column is `-` when it does not,
 #     and the key names show every field the input had;
 #   - what a block inside a subagent was (the BLOCK lines, which the subagent only sees as a message);
-# A call that gets no line never reached the hook. Nothing else is recorded (no file content, no
+# A call that gets no line never reached the hook, or was blocked because the settings, which name the log's folder, cannot
+# be read. Nothing else is recorded (no file content, no
 # command output). Writing the log can never change a decision: a log that cannot be written is ignored.
 #
-# Needs jq. BREAK-GLASS (human only): remove the `hooks:` block from .claude/agents/implementer.md.
+# Needs jq. BREAK-GLASS (human only): remove the `hooks:` block from the worker's agent file.
 # Bash 3.2 compatible.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKTREE="$SCRIPT_DIR/worktree.sh"
-SECRETS_RE='(Secrets\.xcconfig|(^|/)local\.properties|(^|/)\.env([^/]*)?$)'
-# The same names found anywhere in a command line (a word, not only a path component).
+READER="$SCRIPT_DIR/../lib/project-config.sh"
+IS_AGENT="$SCRIPT_DIR/../claude-hooks/is-agent.jq"
+# The dotenv family, as a path and as a word anywhere in a command line.
+DOTENV_PATH_RE='(^|/)\.env([^/]*)?$'
+DOTENV_WORD_RE='(^|[^[:alnum:]_])\.env([^[:alnum:]]|$)'
 # A command's leading `cd <dir> && `, and the rest of it (BASH_REMATCH[1]).
 CD_PREFIX_RE='^cd +[^ ;&|]+ +&& +(.*)$'
-BASH_SECRETS_RE='(Secrets\.xcconfig|(^|[^[:alnum:]_.-])local\.properties|(^|[^[:alnum:]_])\.env([^[:alnum:]]|$))'
 
-GUARD_LOG="${TM_GUARD_LOG:-$HOME/agent-workspace/queue/subagent/guard.log}"
+# From the settings (read_settings); the name stays `worker` while they cannot be read.
+WORKER=worker
+SECRET_NAMES=""    # the secrets files' names, one per line
+SECRET_LABELS=""   # how a message names them: `<label>, <label>, `
+SETTINGS_PROBLEM="the project's settings were not read"
+GUARD_LOG="${TM_GUARD_LOG:-}"
 LOG_PREFIX=""   # tool, agent_id, agent_type, input keys, cwd: set once the input is read
 LOG_BLOCKED=""  # the command or path of the call, for a BLOCK line
 
@@ -98,6 +125,7 @@ redact_words() { tr '\t\r\n' '   ' | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /
 log_call() { # log_call <exit status of the guard> [<reason>]
     local verdict=ALLOW reason="${2:-}" blocked="$LOG_BLOCKED"
     [ "$1" = 0 ] || verdict=BLOCK
+    [ -n "$GUARD_LOG" ] || return 0
     # A command or path that names a secrets file may hold a secret value: its text is not logged.
     case "$reason" in *"secrets file"*) blocked="(not logged: it names a secrets file)" ;; esac
     [ -n "$LOG_PREFIX" ] || LOG_PREFIX="-	-	-	-	-"
@@ -115,21 +143,96 @@ log_call() { # log_call <exit status of the guard> [<reason>]
 }
 
 DENY_REASON=""
-deny() { DENY_REASON="$*"; echo "implementer guard: $*" >&2; exit 2; }
+deny() { DENY_REASON="$*"; echo "$WORKER guard: $*" >&2; exit 2; }
 
-guard() {
+# main_clone <dir>: the top directory of the main clone <dir> belongs to (of a worktree: the clone it was made from).
+main_clone() {
+    local common
+    [ -n "$1" ] && common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
+    case "$common" in
+        */.git) (cd "$common/.." 2>/dev/null && pwd -P) ;;
+        *) git -C "$1" rev-parse --show-toplevel 2>/dev/null ;;
+    esac
+}
+
+# read_settings <dir>...: reads the settings of the first <dir> that is in a git repository. Returns 1 with SETTINGS_PROBLEM,
+# which names the file, when they cannot be used.
+read_settings() {
+    local dir main="" state platforms files rows
+    for dir in "$@"; do main="$(main_clone "$dir")" && [ -n "$main" ] && break; done
+    # shellcheck source=/dev/null
+    if { [ -f "$READER" ] && . "$READER" && project_config_load "${main:-$PWD}" && WORKER="$(project_config_get worker_agent)" \
+        && state="$(project_config_get state_dir)" && platforms="$(project_config_list platforms)" \
+        && files="$(project_config_list secret_files)" \
+        && rows="$(printf '%s\n--\n%s\n' "$platforms" "$files" | awk -f "$SCRIPT_DIR/secret-files.awk")"; } 2>/dev/null; then
+        SECRET_NAMES="$(printf '%s\n' "$rows" | cut -f3)"
+        SECRET_LABELS="$(printf '%s\n' "$rows" | awk -F '\t' 'NF { printf "%s, ", $4 }')"
+        GUARD_LOG="${GUARD_LOG:-$state/queue/subagent/guard.log}"
+        SETTINGS_PROBLEM=""
+        return 0
+    fi
+    WORKER=worker
+    SETTINGS_PROBLEM="${PROJECT_CONFIG_REASON:-$READER or secret-files.awk cannot be used}"
+    SETTINGS_PROBLEM="the project's settings (config/workflow/project.json in the main clone) cannot be used: ${SETTINGS_PROBLEM#config/workflow/project.json: }. Every call is blocked until the orchestrator has repaired that file: stop and report it"
+    return 1
+}
+
+# names_secret <text> <dotenv pattern>: the text holds the name of a secrets file. The names are literal text.
+names_secret() {
+    local name
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        case "$1" in *"$name"*) return 0 ;; esac
+    done <<< "$SECRET_NAMES"
+    printf '%s' "$1" | grep -Eq "$2"
+}
+
+# judged_in_session <input>: --session-hook only. 0: the call is the worker's, or a caller that cannot be placed, then with
+# the reason to block it in CALLER_PROBLEM; 1: another caller, which passes.
+CALLER_PROBLEM=""
+judged_in_session() {
+    local caller rc=0
+    if ! command -v jq >/dev/null 2>&1; then
+        case "$1" in *agent_id* | *agent_type*) return 0 ;; *) return 1 ;; esac # guard() blocks without jq
+    fi
+    caller="$(printf '%s' "$1" | jq -r 'if (.agent_type | type) == "string" and .agent_type != "" then "typed"
+        elif .agent_id != null then "untyped" else "main" end' 2>/dev/null)" || caller=unreadable
+    case "$caller" in
+        main) return 1 ;;
+        typed) ;;
+        untyped) CALLER_PROBLEM="the hook input has an agent_id and no readable agent_type, so it is not known whether this is the worker"; return 0 ;;
+        *) CALLER_PROBLEM="unreadable hook input"; return 0 ;;
+    esac
+    read_settings "$(printf '%s' "$1" | jq -r '.cwd | strings' 2>/dev/null)" "${CLAUDE_PROJECT_DIR:-}" "$PWD" || return 0 # guard() blocks
+    printf '%s' "$1" | jq -e --arg name "$WORKER" -f "$IS_AGENT" >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        1) return 1 ;;
+        *) CALLER_PROBLEM="$IS_AGENT could not compare the agent type with the worker's name"; return 0 ;;
+    esac
+}
+
+guard() { # guard [--session-hook]
     local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
     local wts mainmsg first target check_record
     input="$(cat)"
+    if [ "${1:-}" = --session-hook ]; then judged_in_session "$input" || exit 0; fi
     trap 'log_call $? "$DENY_REASON"' EXIT
-    command -v jq >/dev/null 2>&1 || deny "jq is missing, so this hook cannot read the call"
+    if ! command -v jq >/dev/null 2>&1; then
+        read_settings "${CLAUDE_PROJECT_DIR:-}" "$PWD" # for the name and the log
+        deny "jq is missing, so this hook cannot read the call"
+    fi
+    [ -z "$SETTINGS_PROBLEM" ] \
+        || read_settings "$(printf '%s' "$input" | jq -r '.cwd | strings' 2>/dev/null)" "${CLAUDE_PROJECT_DIR:-}" "$PWD"
     LOG_PREFIX="$(printf '%s' "$input" | jq -r '[.tool_name // "-", .agent_id // "-", .agent_type // "-", (keys | join(",")), .cwd // "-"] | @tsv' 2>/dev/null)" || LOG_PREFIX=""
     LOG_BLOCKED="$(printf '%s' "$input" | jq -r '.tool_input.command // .tool_input.file_path // .tool_input.notebook_path // .tool_input.path // .tool_input.pattern // empty' 2>/dev/null)" || LOG_BLOCKED=""
+    [ -z "$CALLER_PROBLEM" ] || deny "$CALLER_PROBLEM"
     tool="$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null)" || deny "unreadable hook input"
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)" || deny "unreadable hook input"
     [ -n "$cwd" ] && [ -d "$cwd" ] || deny "the hook input has no readable working directory"
     root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || deny "$cwd is not inside a git work tree"
+    [ -z "$SETTINGS_PROBLEM" ] || deny "$SETTINGS_PROBLEM"
     root="$(cd "$root" && pwd -P)"
     gitdir="$(git -C "$root" rev-parse --path-format=absolute --git-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
     common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
@@ -143,7 +246,7 @@ guard() {
         # folder; a Bash command must begin with `cd <that worktree>` (every call, so the implementer
         # writes `cd <worktree> && ...`), and the rest of it is judged as if the shell were there.
         wts="${TM_WORKTREE_DIR:-$root/.claude/worktrees}"
-        wts="$(cd "$wts" 2>/dev/null && pwd -P)" || deny "$root is the main clone and has no worktree folder: the implementer works only in its own worktree (scripts/subagent/worktree.sh create)"
+        wts="$(cd "$wts" 2>/dev/null && pwd -P)" || deny "$root is the main clone and has no worktree folder: the $WORKER works only in its own worktree (scripts/subagent/worktree.sh create)"
         mainmsg="the shell of a subagent starts in the main clone $root every call: begin every Bash command with cd <your worktree> && and give Write and Edit the absolute path inside your worktree"
         case "$tool" in
             Read | Grep | Glob)
@@ -204,7 +307,7 @@ guard() {
             dir="$(dirname "$abs")"; rest="$(basename "$abs")"
             while [ ! -d "$dir" ] && [ "$dir" != / ]; do rest="$(basename "$dir")/$rest"; dir="$(dirname "$dir")"; done
             real="$(cd "$dir" && pwd -P)/$rest"
-            [ ! -L "$abs" ] || deny "'$p' is a symbolic link; the implementer does not write through links"
+            [ ! -L "$abs" ] || deny "'$p' is a symbolic link; the $WORKER does not write through links"
             case "$real" in "$root"/*) ;; *) deny "'$p' is outside the worktree $root" ;; esac
             rel="${real#"$root"/}"
             bash "$WORKTREE" check-path "$root" "$rel" || deny "'$rel' is not one of the allowed paths: $(tr '\n' ' ' < "$rec/allowed")"
@@ -213,11 +316,11 @@ guard() {
             p="$(printf '%s' "$input" | jq -r '[.tool_input.file_path, .tool_input.path, .tool_input.pattern, .tool_input.glob] | map(select(. != null)) | join("\n")' 2>/dev/null)"
             while IFS= read -r word; do
                 [ -n "$word" ] || continue
-                printf '%s' "$word" | grep -Eq "$SECRETS_RE" && deny "'$word' names a git-ignored secrets file; it is not read"
+                names_secret "$word" "$DOTENV_PATH_RE" && deny "'$word' names a git-ignored secrets file; it is not read"
                 case "$word" in /*) abs="$word" ;; *) abs="$cwd/$word" ;; esac
                 if [ -L "$abs" ]; then
                     real="$(cd "$(dirname "$abs")" 2>/dev/null && cd "$(dirname "$(readlink "$abs")")" 2>/dev/null && pwd -P)/$(basename "$(readlink "$abs")")"
-                    printf '%s' "$real" | grep -Eq "$SECRETS_RE" && deny "'$word' is a link to a git-ignored secrets file; it is not read"
+                    names_secret "$real" "$DOTENV_PATH_RE" && deny "'$word' is a link to a git-ignored secrets file; it is not read"
                 fi
             done <<< "$p"
             ;;
@@ -232,8 +335,8 @@ guard() {
             if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](push|remote|config|credential|update-ref|worktree|fetch|pull)([[:space:]]|$)'; then
                 deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits). If this was a harmless command that only spells one of those words, rephrase it."
             fi
-            if printf '%s' "$cmd" | grep -Eq "$BASH_SECRETS_RE"; then
-                deny "the command names a git-ignored secrets file (the iOS secrets config, local.properties, .env*): it is not read, printed or copied"
+            if names_secret "$cmd" "$DOTENV_WORD_RE"; then
+                deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
             fi
             if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](-c|--config-env|--exec-path)([[:space:]=]|$)|alias\.'; then
                 deny "git -c, --config-env, --exec-path and aliases can run another command under git's name: not allowed here"
@@ -274,10 +377,20 @@ self_test() {
     git -C "$repo" config user.name t
     mkdir -p "$repo/src" "$repo/docs"
     echo one > "$repo/src/a.txt"; echo two > "$repo/docs/b.txt"
-    printf 'iosApp/TrailMetrics/Secrets.xcconfig\nlocal.properties\n' > "$repo/.gitignore"
+    printf 'app/secret.conf\nkeys.local\n' > "$repo/.gitignore"
+    # The settings of another project (worker demo-worker, secrets app/secret.conf and keys.local), so that a name left in the
+    # code is found.
+    local settings_file="$repo/config/workflow/project.json" two_secrets='s#"--web"}\]#"--web"}, {"path": "keys.local", "worktree_flag": "--desk"}]#'
+    settings() { # settings <sed edit>...
+        local edits=(-e 's#"/srv/demo-state"#"~/demo-state"#') e
+        for e in "$@"; do edits+=(-e "$e"); done
+        mkdir -p "$(dirname "$settings_file")"
+        sed "${edits[@]}" "$SCRIPT_DIR/../check-workflow-config-fixtures/project/project.json" > "$settings_file"
+    }
+    settings "$two_secrets"
     git -C "$repo" add -A && git -C "$repo" commit -q -m base
-    : > "$repo/local.properties"
-    (cd "$repo" && bash "$WORKTREE" create impl --from main --allow src --allow docs/new.txt --android) >/dev/null
+    : > "$repo/keys.local"; mkdir -p "$repo/app"; : > "$repo/app/secret.conf"
+    (cd "$repo" && bash "$WORKTREE" create impl --from main --allow src --allow docs/new.txt --desk) >/dev/null
     wt="$tmp/wts/impl"
     ln -s "$tmp/outside.txt" "$wt/src/link.txt"
     git -C "$repo" worktree add -q -b plain "$tmp/plain" main
@@ -307,20 +420,20 @@ self_test() {
     expect "a write without a path" 2 "$wt" Write '{}' "without a file path"
 
     expect "a normal read" 0 "$wt" Read "$(file_in "$wt/src/a.txt")"
-    expect "a read of local.properties" 2 "$wt" Read "$(file_in "$wt/local.properties")" "secrets file"
-    expect "a read of the iOS secrets config" 2 "$wt" Read "$(file_in "$wt/iosApp/TrailMetrics/Secrets.xcconfig")" "secrets file"
-    expect "a grep that names a secrets file" 2 "$wt" Grep "$(jq -n '{pattern: "KEY", glob: "**/local.properties"}')" "secrets file"
+    expect "a read of keys.local" 2 "$wt" Read "$(file_in "$wt/keys.local")" "secrets file"
+    expect "a read of the Web secrets config" 2 "$wt" Read "$(file_in "$wt/app/secret.conf")" "secrets file"
+    expect "a grep that names a secrets file" 2 "$wt" Grep "$(jq -n '{pattern: "KEY", glob: "**/keys.local"}')" "secrets file"
     expect "a glob of src" 0 "$wt" Glob "$(jq -n '{pattern: "src/**/*.kt"}')"
 
-    expect "gradle through the lock" 0 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh ./gradlew :domain:allTests')"
+    expect "a build through the lock" 0 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh ./build test')"
     expect "git status and commit" 0 "$wt" Bash "$(bash_in 'git status && git add -A && git commit -q -m x')"
     expect "git push" 2 "$wt" Bash "$(bash_in 'git push origin HEAD')" "pushes"
     expect "git -C . push" 2 "$wt" Bash "$(bash_in 'git -C . push -u origin chore/x')"
     expect "a push after other commands" 2 "$wt" Bash "$(bash_in 'echo hi && git push')"
     expect "an alias that stands for the push" 2 "$wt" Bash "$(bash_in 'git -c alias.p=push p origin HEAD')" "under git's name"
     expect "git -c with another setting" 2 "$wt" Bash "$(bash_in 'git -c core.editor=true commit')"
-    expect "a Bash command that names local.properties" 2 "$wt" Bash "$(bash_in 'cat local.properties')" "secrets file"
-    expect "a Bash command that names the iOS secrets config" 2 "$wt" Bash "$(bash_in 'sed -n 1p iosApp/TrailMetrics/Secrets.xcconfig')" "secrets file"
+    expect "a Bash command that names keys.local" 2 "$wt" Bash "$(bash_in 'cat keys.local')" "secrets file"
+    expect "a Bash command that names the Web secrets config" 2 "$wt" Bash "$(bash_in 'sed -n 1p app/secret.conf')" "secrets file"
     expect "a Bash command that names a .env file" 2 "$wt" Bash "$(bash_in 'cat app/.env.local')" "secrets file"
     expect "a Bash command that names an environment word is not a secrets file" 0 "$wt" Bash "$(bash_in 'echo environment env')"
     expect "git remote" 2 "$wt" Bash "$(bash_in 'git remote add x y')"
@@ -351,7 +464,7 @@ self_test() {
     # From the main clone (a subagent's cwd, always): by what the call names.
     expect "main clone: Read of any file is allowed" 0 "$repo" Read "$(file_in "$repo/src/a.txt")"
     expect "main clone: Read of the task file is allowed" 0 "$repo" Read "$(file_in "$tmp/wts/impl.task.md")"
-    expect "main clone: Read of a secrets file" 2 "$repo" Read "$(file_in "$repo/local.properties")" "secrets file"
+    expect "main clone: Read of a secrets file" 2 "$repo" Read "$(file_in "$repo/keys.local")" "secrets file"
     expect "main clone: Grep" 0 "$repo" Grep "$(jq -n '{pattern: "one"}')"
     expect "main clone: Read of a file outside the clone" 2 "$repo" Read "$(file_in "/etc/hosts")" "outside the main clone"
     expect "main clone: Read of a relative path" 0 "$repo" Read "$(file_in "src/a.txt")"
@@ -364,7 +477,7 @@ self_test() {
     expect "main clone: a Grep pattern that looks like a path is only a pattern" 0 "$repo" Grep "$(jq -n --arg p "$repo/src" '{pattern: "/etc/passwd", path: $p}')"
     expect "main clone: Glob of a pattern outside the clone" 2 "$repo" Glob "$(jq -n '{pattern: "/etc/*"}')" "outside the main clone"
     expect "main clone: Glob of a relative pattern" 0 "$repo" Glob "$(jq -n '{pattern: "src/**/*.kt"}')"
-    expect "main clone: Grep that names a secrets file" 2 "$repo" Grep "$(jq -n '{pattern: "KEY", glob: "**/Secrets.xcconfig"}')" "secrets file"
+    expect "main clone: Grep that names a secrets file" 2 "$repo" Grep "$(jq -n '{pattern: "KEY", glob: "**/secret.conf"}')" "secrets file"
     expect "main clone: Write to an allowed path of a worktree" 0 "$repo" Write "$(file_in "$wt/src/deep/new.kt")"
     expect "main clone: Write to a path that is not allowed" 2 "$repo" Write "$(file_in "$wt/docs/b.txt")" "not one of the allowed paths"
     expect "main clone: Write to the main clone itself" 2 "$repo" Write "$(file_in "$repo/src/x")" "not inside a worktree"
@@ -378,7 +491,7 @@ self_test() {
     expect "main clone: cd, then the full gate" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh")" "orchestrator"
     expect "main clone: cd, then --static with another argument" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static extra")" "orchestrator"
     expect "main clone: cd, then a refused command" 2 "$repo" Bash "$(bash_in "cd $wt && gh pr list")" "orchestrator's"
-    expect "main clone: cd, then a command that names a secrets file" 2 "$repo" Bash "$(bash_in "cd $wt && cat local.properties")" "secrets file"
+    expect "main clone: cd, then a command that names a secrets file" 2 "$repo" Bash "$(bash_in "cd $wt && cat keys.local")" "secrets file"
     expect "main clone: cd into a subdirectory of the worktree" 2 "$repo" Bash "$(bash_in "cd $wt/src && ls")" "not the root of a worktree"
     expect "main clone: cd with a relative path" 2 "$repo" Bash "$(bash_in "cd .claude/worktrees/impl")" "not an absolute path"
     expect "main clone: cd somewhere else" 2 "$repo" Bash "$(bash_in 'cd /tmp && ls')" "not one of the worktrees"
@@ -393,8 +506,8 @@ self_test() {
     # The guard log: what the hook received and every block, readable afterwards.
     local tab last
     tab="$(printf '\t')"
-    jq -n --arg cwd "$wt" --arg p "$wt/src/a.txt" '{tool_name: "Read", tool_input: {file_path: $p}, cwd: $cwd, agent_id: "agent-42", agent_type: "implementer"}' | bash "${BASH_SOURCE[0]}" 2>/dev/null
-    if grep -Eq "ALLOW${tab}Read${tab}agent-42${tab}implementer${tab}agent_id,agent_type,cwd,tool_input,tool_name${tab}$wt${tab}-${tab}-$" "$tmp/guard.log"; then echo "ok   log: an allowed call records the agent id, type and input keys"; else
+    jq -n --arg cwd "$wt" --arg p "$wt/src/a.txt" '{tool_name: "Read", tool_input: {file_path: $p}, cwd: $cwd, agent_id: "agent-42", agent_type: "demo-worker"}' | bash "${BASH_SOURCE[0]}" 2>/dev/null
+    if grep -Eq "ALLOW${tab}Read${tab}agent-42${tab}demo-worker${tab}agent_id,agent_type,cwd,tool_input,tool_name${tab}$wt${tab}-${tab}-$" "$tmp/guard.log"; then echo "ok   log: an allowed call records the agent id, type and input keys"; else
         echo "FAIL log: no line with agent-42 and the keys" >&2; tail -n 3 "$tmp/guard.log" >&2; fails=$((fails + 1)); fi
     if grep -Eq "ALLOW${tab}Read${tab}-${tab}-${tab}cwd,tool_input,tool_name${tab}" "$tmp/guard.log"; then echo "ok   log: an input without agent_id logs a dash and its keys"; else
         echo "FAIL log: no dash line for an input without agent_id" >&2; tail -n 3 "$tmp/guard.log" >&2; fails=$((fails + 1)); fi
@@ -404,18 +517,90 @@ self_test() {
     last="$(bash "${BASH_SOURCE[0]}" --log 2)"
     if [ "$(printf '%s\n' "$last" | wc -l | tr -d ' ')" = 2 ] && printf '%s' "$last" | grep -q 'BLOCK'; then echo "ok   log: --log prints the last lines"; else
         echo "FAIL log: --log 2" >&2; printf '%s\n' "$last" >&2; fails=$((fails + 1)); fi
-    expect "a blocked secrets command for the log" 2 "$wt" Bash "$(bash_in 'echo TOKEN=abc123 > local.properties')" "secrets file"
+    expect "a blocked secrets command for the log" 2 "$wt" Bash "$(bash_in 'echo TOKEN=abc123 > keys.local')" "secrets file"
     if grep -q "BLOCK.*(not logged: it names a secrets file)" "$tmp/guard.log" && ! grep -q 'abc123' "$tmp/guard.log"; then echo "ok   log: a secrets block does not log the command text"; else
         echo "FAIL log: the secrets block logged the command or no line" >&2; tail -n 2 "$tmp/guard.log" >&2; fails=$((fails + 1)); fi
     expect "a blocked remote command with a credential in it" 2 "$wt" Bash "$(bash_in 'git remote add https://user:pw123@example.com/r.git TOKEN=tok456 HEAD')" "remotes"
     if grep -q "BLOCK.*git remote add <value> <value> HEAD" "$tmp/guard.log" && ! grep -Eq 'pw123|tok456' "$tmp/guard.log"; then echo "ok   log: a value-like word of a blocked command is redacted"; else
         echo "FAIL log: the credential reached the log, or no line" >&2; tail -n 2 "$tmp/guard.log" >&2; fails=$((fails + 1)); fi
-    expect "a read of a secrets path with a credential in it" 2 "$wt" Read "$(file_in "$wt/https://user:pw789@example.com/local.properties")" "secrets file"
+    expect "a read of a secrets path with a credential in it" 2 "$wt" Read "$(file_in "$wt/https://user:pw789@example.com/keys.local")" "secrets file"
     if grep -q "BLOCK.*<value> names a git-ignored secrets file" "$tmp/guard.log" && ! grep -q 'pw789' "$tmp/guard.log"; then echo "ok   log: a value-like word in a reason is redacted"; else
         echo "FAIL log: the credential reached the log through the reason, or no line" >&2; tail -n 2 "$tmp/guard.log" >&2; fails=$((fails + 1)); fi
     # An unwritable log changes no decision.
     TM_GUARD_LOG=/dev/null/x/guard.log expect "an unwritable log: a blocked call is still blocked" 2 "$wt" Bash "$(bash_in 'git remote add x y')" "remotes"
     TM_GUARD_LOG=/dev/null/x/guard.log expect "an unwritable log: a normal read is still allowed" 0 "$wt" Read "$(file_in "$wt/src/a.txt")"
+
+    # The settings: the worker's name, the list of secrets files, and what happens when they cannot be read.
+    expect "the messages name the settings' worker" 2 "$wt" Write "$(file_in "$wt/src/link.txt")" "demo-worker guard: '$wt/src/link.txt' is a symbolic link; the demo-worker does not write"
+    expect "the message lists the settings' secrets files" 2 "$wt" Bash "$(bash_in 'cat keys.local')" "(the Web secrets config, keys.local, .env*)"
+    expect "a secrets file of a folder in the main clone, read" 2 "$repo" Read "$(file_in "$repo/app/secret.conf")" "secrets file"
+    expect "a secrets file in the main clone, by its absolute path in a command" 2 "$repo" Bash "$(bash_in "cd $wt && cat $repo/app/secret.conf")" "secrets file"
+    ln -s "$repo/keys.local" "$repo/src/other-name"
+    expect "a link in the main clone to a secrets file" 2 "$repo" Read "$(file_in "$repo/src/other-name")" "is a link to a git-ignored secrets file"
+    rm "$repo/src/other-name"
+    mkdir -p "$wt/config/workflow"; sed 's#"secret_files": \[.*\]#"secret_files": []#' "$settings_file" > "$wt/config/workflow/project.json"
+    expect "the worktree's own settings do not count" 2 "$wt" Read "$(file_in "$wt/keys.local")" "secrets file"
+    settings 's#app/secret.conf#app/k.y+s#'
+    expect "another list: its file is refused" 2 "$repo" Read "$(file_in "$repo/app/k.y+s")" "secrets file"
+    expect "a name is literal text, not a pattern" 0 "$repo" Read "$(file_in "$repo/app/kxyys")"
+    expect "another list: a file that is not on it is read" 0 "$repo" Read "$(file_in "$repo/keys.local")"
+    settings 's#"secret_files": \[.*\]#"secret_files": []#'
+    expect "no secrets files: a file is read" 0 "$repo" Read "$(file_in "$repo/app/secret.conf")"
+    expect "no secrets files: the dotenv family is still refused" 2 "$repo" Read "$(file_in "$repo/app/.env.local")" "secrets file"
+    expect "no secrets files: in a command too" 2 "$wt" Bash "$(bash_in 'cat .env')" "secrets file (.env*): it is not read"
+    local mode
+    for mode in missing empty malformed; do
+        case "$mode" in missing) rm -f "$settings_file" ;; empty) : > "$settings_file" ;; malformed) echo '{' > "$settings_file" ;; esac
+        expect "settings $mode: a read is blocked" 2 "$repo" Read "$(file_in "$repo/src/a.txt")" "config/workflow/project.json"
+        expect "settings $mode: a command is blocked" 2 "$repo" Bash "$(bash_in "cd $wt && ls")" "config/workflow/project.json"
+        expect "settings $mode: an allowed write is blocked" 2 "$wt" Write "$(file_in "$wt/src/x.kt")" "config/workflow/project.json"
+        expect "settings $mode: an empty command is blocked" 2 "$wt" Bash '{}' "config/workflow/project.json"
+    done
+    # The log's folder comes from the settings when TM_GUARD_LOG is not set.
+    settings "$two_secrets"
+    (unset TM_GUARD_LOG; HOME="$tmp" run "$wt" "$(file_in "$wt/src/a.txt")" Read)
+    if grep -q "ALLOW${tab}Read" "$tmp/demo-state/queue/subagent/guard.log" 2>/dev/null; then echo "ok   log: in the settings' state folder"; else
+        echo "FAIL log: nothing in the settings' state folder" >&2; fails=$((fails + 1)); fi
+    out="$(unset TM_GUARD_LOG; cd "$repo" && HOME="$tmp" bash "$SCRIPT_DIR/guard.sh" --log 1 2>&1)"
+    case "$out" in *"ALLOW${tab}Read"*) echo "ok   log: --log reads it there" ;; *) echo "FAIL log: --log in the state folder: $out" >&2; fails=$((fails + 1)) ;; esac
+
+    # --session-hook: only the worker is judged. `git push` from the worktree is what the guard refuses to it.
+    session() { # session <description> <exit> <jq edit of the input> [<substring of the reason>]
+        local rc
+        jq -n --arg cwd "$wt" '{tool_name: "Bash", tool_input: {command: "git push"}, cwd: $cwd}' | jq "$3" \
+            | bash "${BASH_SOURCE[0]}" --session-hook 2>"$tmp/err" && rc=0 || rc=$?
+        if [ "$rc" = "$2" ] && { [ -z "${4:-}" ] || grep -qF -- "$4" "$tmp/err"; }; then echo "ok   session: $1"; else
+            echo "FAIL session: $1: expected exit $2${4:+ and '$4'}, got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    local lines
+    session "the worker is judged" 2 '.agent_type = "demo-worker" | .agent_id = "a1"' "demo-worker guard: a git command that pushes"
+    session "the worker of a plugin is judged" 2 '.agent_type = "some-plugin:demo-worker" | .agent_id = "a1"' "pushes"
+    session "the worker without an agent_id is judged" 2 '.agent_type = "demo-worker"' "pushes"
+    session "what the worker may do passes" 0 '.agent_type = "demo-worker" | .tool_input.command = "git status"'
+    lines="$(wc -l < "$tmp/guard.log")"
+    session "the main session passes" 0 '.'
+    session "another agent passes" 0 '.agent_type = "explorer" | .agent_id = "a1"'
+    session "a worker of another project passes" 0 '.agent_type = "implementer" | .agent_id = "a1"'
+    session "a longer name passes" 0 '.agent_type = "demo-worker-two" | .agent_id = "a1"'
+    session "another case passes" 0 '.agent_type = "Demo-Worker" | .agent_id = "a1"'
+    session "a second colon passes" 0 '.agent_type = "a:b:demo-worker" | .agent_id = "a1"'
+    session "an empty plugin passes" 0 '.agent_type = ":demo-worker" | .agent_id = "a1"'
+    session "a blank at the end passes" 0 '.agent_type = "demo-worker " | .agent_id = "a1"'
+    session "a line break at the end passes" 0 '.agent_type = "demo-worker\n" | .agent_id = "a1"'
+    if [ "$(wc -l < "$tmp/guard.log")" = "$lines" ]; then echo "ok   session: another caller leaves no log line"; else echo "FAIL session: another caller was logged" >&2; fails=$((fails + 1)); fi
+    session "an agent_id without a type is blocked" 2 '.agent_id = "a1"' "no readable agent_type"
+    session "an agent_id with an empty type is blocked" 2 '.agent_id = "a1" | .agent_type = ""' "no readable agent_type"
+    session "an agent_id with a type that is no text is blocked" 2 '.agent_id = "a1" | .agent_type = ["demo-worker"]' "no readable agent_type"
+    session "an input that is no object is blocked" 2 '"text"' "unreadable hook input"
+    rm -f "$settings_file"
+    session "settings missing: the worker is blocked" 2 '.agent_type = "demo-worker" | .agent_id = "a1" | .tool_input.command = "ls"' "config/workflow/project.json"
+    session "settings missing: the main session passes" 0 '.'
+    settings "$two_secrets"
+    # Without the mode the type in the input changes nothing: the agent file's own hook judges every call.
+    jq -n --arg cwd "$wt" '{tool_name: "Bash", tool_input: {command: "git push"}, cwd: $cwd, agent_type: "explorer"}' | bash "${BASH_SOURCE[0]}" 2>/dev/null && rc=0 || rc=$?
+    if [ "$rc" = 2 ]; then echo "ok   without --session-hook every call is judged"; else echo "FAIL without --session-hook another type passes: exit $rc" >&2; fails=$((fails + 1)); fi
+    bash "${BASH_SOURCE[0]}" --session-hook extra </dev/null 2>/dev/null && rc=0 || rc=$?
+    if [ "$rc" = 2 ]; then echo "ok   --session-hook with another argument is a usage error"; else echo "FAIL --session-hook extra: exit $rc" >&2; fails=$((fails + 1)); fi
 
     if [ "$fails" -eq 0 ]; then echo "guard.sh self-test: all passed"; else echo "guard.sh self-test: $fails failed" >&2; fi
     [ "$fails" -eq 0 ]
@@ -425,9 +610,11 @@ case "${1:-}" in
     --log)
         [ $# -le 2 ] || { echo "usage: scripts/subagent/guard.sh --log [<n>]" >&2; exit 2; }
         n="${2:-40}"; case "$n" in '' | *[!0-9]*) echo "usage: scripts/subagent/guard.sh --log [<n>]" >&2; exit 2 ;; esac
+        [ -n "$GUARD_LOG" ] || read_settings "$PWD" || { echo "guard: ${SETTINGS_PROBLEM%%. Every call*}, so the log's folder is not known" >&2; exit 1; }
         if [ -f "$GUARD_LOG" ]; then tail -n "$n" "$GUARD_LOG"; else echo "guard: no log yet ($GUARD_LOG)"; fi
         exit 0 ;;
     --self-test) [ $# -eq 1 ] || { echo "usage: scripts/subagent/guard.sh --self-test (a hook otherwise: JSON on stdin)" >&2; exit 2; }; self_test; exit $? ;;
+    --session-hook) [ $# -eq 1 ] || { echo "usage: scripts/subagent/guard.sh --session-hook (a hook: JSON on stdin)" >&2; exit 2; }; guard --session-hook ;;
     "") guard ;;
     *) echo "usage: scripts/subagent/guard.sh --self-test (a hook otherwise: JSON on stdin)" >&2; exit 2 ;;
 esac
