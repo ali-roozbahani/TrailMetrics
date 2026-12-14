@@ -25,13 +25,21 @@
 - **O5. Strength.** The verification stays as strong as now, or stronger. A change that makes a check weaker needs his approval first.
 - **O6. The second project** of S9 stays on this machine: no new remote repository and no new service.
 
-## Owner decision during the run (2026-12-14)
+## Owner decisions during the run (2026-12-14)
 
 - **O7. Three files added to `allowed_paths`, each with a limit.** The plan's own acceptance needs them, and the first version of the plan did not list them.
   - `scripts/checks/gate-wiring.sh` in S2 and S9: only new table lines may be added; no existing line is removed or changed. Why it is needed: the
     script fails for a gate step that has no planted violation in its table, and both subtasks add a repo check.
   - `scripts/main-ui-run.sh` and `scripts/ui-flake.sh` in S3: only the self-test setup may change. Why it is needed: their self-tests copy the
     classifier into a scratch project, which from S3 on also needs the classifier's rule file.
+- **O8. One start gate difference is accepted, for the rest of this epic.** S2 makes `scripts/lib/**` a heavy script, as its acceptance asks, and
+  `start-gate.sh` compares the whole answers of both classifiers, so it exits 1 whenever the diff holds `scripts/lib/project-config.sh`. The
+  difference is accepted only when all three hold:
+  1. the old gate's own checks are green;
+  2. the only differing line is the one that moves `scripts/lib/project-config.sh` from a light to a heavy script, never from heavy to light;
+  3. the overall decision is the same in every mode.
+
+  Anything else stops the run as before. The final report lists every run that used O8.
 
 ## The three layers
 
@@ -102,7 +110,7 @@ start sentence names them:
 | S10 | names in all of them | the start gate with the same table of names applied, `--static`, then the own gate; the byte-for-byte proof |
 | The whole branch | everything | the own gate in full with both UI suites, the start gate `--static`, and CI, whose steps in `ci.yml` do not change; before the push, the start hooks and the new hooks both have to allow it |
 
-- **Both have to be green.** When the two disagree, that is a parity difference and a stop, never a choice of the better answer.
+- **Both have to be green.** When the two disagree, that is a parity difference and a stop, never a choice of the better answer. The one exception is O8.
 - **How the start gate judges a newer tree.** In a scratch clone of the subtask's commit it lies in the untracked folder `.reference/` and is
   started through `scripts/heavy-run.sh`. Tried on 2026-12-14: all static checks ran in 73 s, judged by the old version. Started without the lock it restarts itself
   as `scripts/pre-push-check.sh`, which is the new version, so the tool of S1 also checks which version answered.
