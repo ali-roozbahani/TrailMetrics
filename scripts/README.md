@@ -52,6 +52,19 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/check-optional-try.sh`: self-test of the SwiftLint `optional_try` rule.
 - `scripts/checks/self-tests.sh`: runs and checks the lists of script self-tests, `scripts/checks/self-tests-tooling.list` (light) and `scripts/checks/self-tests.list` (the groups only the iOS job runs, heavy).
 - `scripts/checks/scripts-index.sh`: checks this index against the scripts under `scripts/`.
+- `scripts/checks/gate-wiring.sh`: plants one violation per repo check and static check of the gate (and one per group of script self-tests) in a scratch copy, runs the gate's `--static` there with only that step really executed, and fails when the gate does not stop at it, when a step has no planted violation (the table at its top) or when a listed step is gone; runs under `heavy-run.sh`; last line `GATE_WIRING <ok|FAILED> <n> steps <seconds>s`; `--self-test`.
+- `scripts/checks/parity/compare.sh`: epic `neutral-workflow` only: compares what the classifier, the gate, the hooks, the worker guard and the queue of the working tree (or `--tree <dir>`) decide over recorded cases with what they decided at a start commit; last line `PARITY <n> differences (<cases> cases)`; `--area`, `--expect-added-step <name>`, `--self-test`.
+- `scripts/checks/parity/compare.py`: the comparison behind `compare.sh`.
+- `scripts/checks/parity/compare_self_test.py`: the self-test of `compare.sh`: a small repository, an unchanged copy and one planted change per area.
+- `scripts/checks/parity/parity_lib.py`: what the parity tools share: the script and variable names, scratch repositories, the redirected environment, the proof of which script version answered.
+- `scripts/checks/parity/start-gate.sh`: epic `neutral-workflow` only: runs the start commit's gate with `--static` on the current commit in a scratch clone, proves that this version answered, and compares both classifiers; last line `START_GATE <exit> START <sha> HEAD <sha>`; `--self-test`.
+- `scripts/checks/parity/start_gate.py`: the run behind `start-gate.sh`.
+- `scripts/checks/parity/start-hooks.sh`: epic `neutral-workflow` only: gives the start commit's and the working tree's push hooks the same command (`--command` or `--command-file`) and fails unless both answer alike; last line `START_HOOKS <allow|block|differ> START <sha> HEAD <sha>`; `--self-test`.
+- `scripts/checks/parity/start_hooks.py`: the run behind `start-hooks.sh`.
+- `scripts/checks/parity/rule-ledger.sh`: epic `neutral-workflow` only: lists every rule sentence of the skills, CLAUDE.md and agents' files of a start commit that the working tree no longer has word for word (`--renames <file>` for a table of new names); last line `LEDGER <found> found, <lost> lost of <total>`; `--self-test`.
+- `scripts/checks/parity/rule_ledger.py`: the search behind `rule-ledger.sh`.
+- `scripts/checks/parity/check-review-seeds.sh`: epic `neutral-workflow` only: the seeded review diffs under `scripts/checks/parity/review-seeds/` are complete, well-formed and apply to a start commit; `--self-test`.
+- `scripts/checks/parity/review_seeds.py`: the check behind `check-review-seeds.sh`.
 
 ## Review and PR description
 

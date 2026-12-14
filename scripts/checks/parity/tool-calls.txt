@@ -1,0 +1,77 @@
+# The recorded tool calls of the worker guard (scripts/checks/parity/compare.sh), besides the Bash commands of commands.txt:
+#   <working directory><TAB><tool><TAB><tool input as JSON>
+# Source: the self-test of scripts/subagent/guard.sh. Placeholders: {REPO} the main clone, {WT} the worker's worktree with
+# its record, {PLAIN} a worktree without one, {NONGIT} a directory outside git, {WTS} the worktree folder, {TMP} the folder
+# of all of them.
+
+# --- from the worktree
+{WT}	Write	{"file_path": "{WT}/src/deep/new.kt"}
+{WT}	Edit	{"file_path": "{WT}/docs/new.txt"}
+{WT}/src	Write	{"file_path": "x.kt"}
+{WT}	Write	{"file_path": "{WT}/docs/b.txt"}
+{WT}	Write	{"file_path": "{TMP}/elsewhere.txt"}
+{WT}	Edit	{"file_path": "{REPO}/src/a.txt"}
+{WT}	MultiEdit	{"file_path": "{WT}/src/a.txt"}
+{WT}	Write	{"file_path": "{WT}/src/../docs/b.txt"}
+{WT}	Write	{"file_path": "{WT}/.git"}
+{WT}	Write	{"file_path": "{WT}/src/link.txt"}
+{WT}	NotebookEdit	{"notebook_path": "{WT}/src/n.ipynb"}
+{WT}	Write	{}
+{WT}	Read	{"file_path": "{WT}/src/a.txt"}
+{WT}	Read	{"file_path": "{WT}/local.properties"}
+{WT}	Read	{"file_path": "{WT}/iosApp/TrailMetrics/Secrets.xcconfig"}
+{WT}	Read	{"file_path": "{WT}/app/.env"}
+{WT}	Read	{"file_path": "{WT}/app/.env.local"}
+{WT}	Read	{"file_path": "{WT}/src/environment.kt"}
+{WT}	Grep	{"pattern": "KEY", "glob": "**/local.properties"}
+{WT}	Grep	{"pattern": "KEY", "path": "{WT}/src"}
+{WT}	Glob	{"pattern": "src/**/*.kt"}
+{WT}	Glob	{"pattern": "**/Secrets.xcconfig"}
+{WT}/src	Bash	{"command": "ls"}
+{WT}	Bash	{}
+{WT}	WebSearch	{}
+
+# --- from the main clone, the directory a subagent's hook always gets
+{REPO}	Read	{"file_path": "{REPO}/src/a.txt"}
+{REPO}	Read	{"file_path": "{WTS}/impl.task.md"}
+{REPO}	Read	{"file_path": "{WT}/src/a.txt"}
+{REPO}	Read	{"file_path": "{REPO}/local.properties"}
+{REPO}	Read	{"file_path": "/etc/hosts"}
+{REPO}	Read	{"file_path": "src/a.txt"}
+{REPO}	Read	{"file_path": "../../etc/hosts"}
+{REPO}	Read	{"file_path": "{REPO}/src/../../x"}
+{REPO}	Grep	{"pattern": "one"}
+{REPO}	Grep	{"pattern": "x", "path": "../.."}
+{REPO}	Grep	{"pattern": "x", "path": "/etc"}
+{REPO}	Grep	{"pattern": "one", "path": "{REPO}/src"}
+{REPO}	Grep	{"pattern": "/etc/passwd", "path": "{REPO}/src"}
+{REPO}	Grep	{"pattern": "KEY", "glob": "**/Secrets.xcconfig"}
+{REPO}	Glob	{"pattern": "../*"}
+{REPO}	Glob	{"pattern": "/etc/*"}
+{REPO}	Glob	{"pattern": "src/**/*.kt"}
+{REPO}	Write	{"file_path": "{WT}/src/deep/new.kt"}
+{REPO}	Edit	{"file_path": "{WT}/docs/new.txt"}
+{REPO}	Write	{"file_path": "{WT}/docs/b.txt"}
+{REPO}	Write	{"file_path": "{REPO}/src/x"}
+{REPO}	Write	{"file_path": "{WTS}/impl.task.md"}
+{REPO}	Write	{"file_path": "src/x"}
+{REPO}	Write	{"file_path": "{PLAIN}/src/x"}
+{REPO}	Write	{"file_path": "{WT}/src/../docs/b.txt"}
+{REPO}	NotebookEdit	{"notebook_path": "{WT}/src/n.ipynb"}
+{REPO}	Bash	{"command": "cd {WT}"}
+{REPO}	Bash	{"command": "cd {WT} && pwd && git rev-parse --abbrev-ref HEAD"}
+{REPO}	Bash	{"command": "cd {WT}/src && ls"}
+{REPO}	Bash	{"command": "cd .claude/worktrees/impl"}
+{REPO}	Bash	{"command": "ls && cd {WT}"}
+{REPO}	Bash	{"command": "cd $HOME"}
+{REPO}	Bash	{"command": "cd *"}
+{REPO}	Bash	{"command": "cd {PLAIN}"}
+{REPO}	Bash	{}
+{REPO}	WebSearch	{}
+
+# --- elsewhere
+{PLAIN}	Write	{"file_path": "{PLAIN}/src/x"}
+{PLAIN}	Bash	{"command": "ls"}
+{NONGIT}	Bash	{"command": "ls"}
+{NONGIT}	Read	{"file_path": "{NONGIT}/x"}
+{TMP}/missing	Bash	{"command": "ls"}

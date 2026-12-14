@@ -1,0 +1,220 @@
+# The recorded commands of scripts/checks/parity/compare.sh: one Bash command per line, given to the push hooks, the branch
+# hook and the worker guard of both versions. Together with scripts/claude-hooks/push-commands-fixtures/corpus of the start
+# commit, which is read from there. Sources: only this repository, the hooks', the guard's and the worktree script's own
+# self-tests and the commands the skills spell out.
+# Placeholders: {REPO} the scratch checkout, {REPO2} a second one, {TMP} the folder of both, {SHA} HEAD, {EPIC} the epic
+# branch, {WT} the worker's worktree, {REVIEWS} the review records, {NL} a line break.
+
+# --- scripts/claude-hooks/block-git-push.sh --self-test
+git push -u origin x
+git push -u origin {EPIC}
+git push origin {EPIC}
+git push -u origin {EPIC} 2>&1 | tail -3
+gh pr create --draft --base main --title x --body-file b.md
+gh pr create --draft --base main --title 'feat(theme): x & y; z' --body-file b.md
+gh pr create --base main --title x --body-file b.md
+gh pr create --base main --title 'x --draft y' --body-file b.md
+gh pr create --draft --title 'x'; git push origin main
+gh pr create --draft --base main --head {EPIC} --title x --body-file b.md
+gh pr create --draft --base main --head {EPIC}-two --title x
+gh pr create --draft --head other --base main
+git push -u origin chore/other
+git push --force origin {EPIC}
+git push -u origin {EPIC} && git push origin main
+gh pr ready 12
+gh pr ready 12 --undo
+git push -u origin chore/demo-s1
+
+# --- scripts/claude-hooks/require-local-review.sh --self-test
+git sneak
+git -c alias.p=push p
+git push origin other:branch
+env git push origin other:x
+echo origin | xargs git push
+bash -c 'git --no-pager push origin other:x'
+env git --git-dir=x push origin other:x
+sudo gh -R o/r pr create --head other
+git --git-dir x push origin other:x
+git --no-pager push origin HEAD
+git push origin \{NL}other:x
+git push origin \{NL}HEAD
+"git" push origin other:x
+git 'push' origin other:x
+g"i"t push origin other:x
+git push && env git push origin other:x
+git push; bash -c 'git push origin other:x'
+env git push origin other:x && git push
+env gh pr create --head other
+cd {REPO2} && git push
+cd ../repo2 && git push
+cd {REPO2} && git -C . push
+cd {TMP} && git -C repo2 push
+git -C {REPO2} push
+pushd {REPO2} && git push
+cd "$X" && git push
+cd ~ && git push
+cd - && git push
+cd && git push
+cd {TMP}/nosuch && git push
+(cd {REPO2}); git push
+{ cd ../repo2; git push; }
+if true; then cd ../repo2; git push; fi
+builtin cd ../repo2 && git push
+command cd ../repo2 && git push
+git push origin cd
+cd {REPO2} && git status
+cd {REPO2} && cd {REPO} && git push
+cd ../repo2 && gh pr create
+git push origin nosuch:branch
+git push --all origin
+git push --tags
+git push --mirror origin
+git push origin --delete old
+git push origin :old
+git push origin --delete main
+git push origin other:refs/tags/v1
+git push origin other:main
+git push origin other:refs/heads/main
+git push origin other:feature/epic/x
+git push origin other:chore/a
+git push -u origin main:main
+git -C {REPO} push
+gh pr create --head other
+gh pr create --head someone:branch
+gh pr create --head main --base main
+gh api repos/o/r/pulls -f title=t
+scripts/local-review-gate.sh record {SHA}
+scripts/local-review-gate.sh check {SHA}
+scripts/local-review-gate.sh disposition {SHA} 'board record some-slug'
+echo x > {REVIEWS}/{SHA}/report
+cat ~/agent-workspace/local-reviews/{SHA}/report
+rm local-reviews/{SHA}/report
+echo the word local-reviews is only a word
+
+# --- scripts/claude-hooks/block-branch-create-while-merged-branches.sh --self-test
+git switch -c new-b
+git switch -C new-b
+git switch --create new-b
+git switch --force-create new-b
+git checkout -b new-b
+git checkout -B new-b
+git checkout --orphan new-b
+git branch new-b
+git branch new-b main
+git worktree add -b new-b ../wt
+git worktree add ../wt -B new-b main
+git -C . switch -c new-b
+git -C . checkout -b new-b
+git -C . branch new-b
+git -C . worktree add -b new-b ../wt
+git fetch && git switch -c new-b origin/main
+git switch main
+git checkout main
+git checkout -- file.txt
+git branch
+git branch -vv
+git branch -D old-merged
+git branch --list chore/*
+git worktree add ../wt main
+git worktree list
+git commit -m fix
+echo git switch -c new-b
+
+# --- scripts/subagent/guard.sh --self-test
+scripts/heavy-run.sh ./gradlew :domain:allTests
+git status && git add -A && git commit -q -m x
+git -C . push -u origin chore/x
+echo hi && git push
+git -c alias.p=push p origin HEAD
+git -c core.editor=true commit
+cat local.properties
+sed -n 1p iosApp/TrailMetrics/Secrets.xcconfig
+cat app/.env.local
+echo environment env
+git remote add x y
+gh pr create --fill
+/opt/homebrew/bin/gh pr merge 5
+curl https://example.com
+wget https://example.com
+ssh host ls
+scp a host:b
+rsync a b
+claude -p hello
+git config user.name x
+git credential fill
+git update-ref refs/heads/x HEAD
+git pull
+scripts/subagent/worktree.sh take impl
+scripts/pre-push-check.sh
+scripts/queue/queue.sh show
+scripts/set-pr-body.sh 12 draft.md
+scripts/main-ci-status.sh --recent 5
+scripts/wait-for-checks.sh 12
+scripts/heavy-run.sh scripts/pre-push-check.sh --static
+scripts/heavy-run.sh scripts/pre-push-check.sh
+scripts/heavy-run.sh scripts/pre-push-check.sh --static --self-test
+scripts/heavy-run.sh scripts/pre-push-check.sh --static && scripts/pre-push-check.sh
+scripts/heavy-run.sh scripts/pre-push-check.sh --static | tail -n 5
+scripts/heavy-run.sh scripts/pre-push-check.sh --static extra
+scripts/pre-push-check.sh --static
+cd src && ls
+cd {WT}/src && ls
+cd /tmp && ls
+cd .. && ls
+cd * && ls
+cd $HOME && ls
+cd ~ && ls
+pushd src && ls
+gh pr list
+
+# --- scripts/subagent/worktree.sh --self-test and its header
+scripts/subagent/worktree.sh create impl --from main --allow src
+scripts/subagent/worktree.sh remove impl --force
+scripts/subagent/worktree.sh list
+
+# --- the commands the skills, the agents' files and CLAUDE.md spell out
+gh api user --jq .login
+git status --porcelain
+git fetch --prune origin && git switch main && git pull --ff-only
+scripts/prune-merged-branches.sh
+scripts/prune-merged-branches.sh && git switch -c chore/new-b
+git switch -c {EPIC}-two origin/main
+git switch -c chore/new-b {EPIC}
+git fetch origin && git switch -c {EPIC}-two origin/main
+git fetch --unshallow
+git merge origin/main --no-edit
+git merge {EPIC} --no-edit
+git merge --no-ff {EPIC}
+git merge-base HEAD origin/main
+git rev-parse --show-toplevel
+git ls-remote --heads origin '{EPIC}'
+git log {EPIC} --grep='^Epic-Subtask: '
+git diff --name-only {EPIC}...HEAD
+git diff --no-renames origin/main HEAD
+git commit -F message.txt
+git commit --amend
+git commit -m "docs(hooks): say when git push is blocked"
+git revert {SHA}
+git branch -d old
+git restore file.txt
+gh workflow run CI --ref {EPIC}
+gh run view 12 --log-failed
+gh run rerun 12 --failed
+gh run list --workflow CI --json event,headSha
+gh pr view 12 --json state,mergeStateStatus,headRefOid
+gh pr list --head chore/x --base main --state open --json number,url
+gh pr merge 12 --squash --auto
+gh pr edit 12 --title x
+gh pr comment 12 --body-file b.md
+gh pr checks 12
+gh auth status
+gh pr create --base main --title "docs(x): y" --body-file b.md
+gh pr create --draft --base main --head {EPIC} --title "feat(x): y" --body-file b.md
+git -C {REPO} push -u origin HEAD
+cd {REPO} && git push -u origin HEAD
+cd {REPO} && gh pr create --base main --title "docs(x): y" --body-file b.md
+scripts/local-review-record-verdict.sh
+scripts/local-review-prepare.sh draft.md
+scripts/review-task.sh draft.md
+git add scripts/README.md
+./gradlew :domain:koverLog

@@ -1,0 +1,3 @@
+# the agent entry is built, the ready owner entry waits: BUILD
+1	a	chore/a	-	agent	planned	-
+2	o	chore/o	-	owner	ready	-
