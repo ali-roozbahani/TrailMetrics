@@ -240,7 +240,7 @@ self_test() {
     check "rule-changes file is written" "none (script not on the base)" 0 cat "$in/rule-changes"
     check "config-changes file: a base without the check" "none (the base has no settings check)" 0 cat "$in/config-changes"
     check "the prompt names the settings' reviewer" "subagent_type demo-reviewer)" 0 run "$tmp/body.md"
-    check "message file starts with SHA""SHA: $sha" 0 cat "$in/message"
+    check "message file starts with SHA" "SHA: $sha" 0 cat "$in/message"
     check "message file carries the description" "Board: -gone-task" 0 cat "$in/message"
     check "message file carries the board record" "### gone-task" 0 cat "$in/message"
     # The review tree: HEAD's files, the base's instruction files.
