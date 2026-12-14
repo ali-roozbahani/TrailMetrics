@@ -1,0 +1,289 @@
+{
+  "comment": [
+    "The rules of scripts/classify-changes.sh for this project, each with its reason. The script's header explains the form, the mechanism and the fail-safe rules.",
+    "The order of a list is part of the rule: the first entry that matches decides. This file is on no light list, so a change of it is a full gate and a full CI run."
+  ],
+
+  "allowlist": [
+    { "path": "docs/**", "reason": "Documentation: no build and no test reads it." },
+    {
+      "path": "design/**",
+      "reason": "A feature's spec.md and index.html are read by people, not by a build. The exception is design/tokens.json, see heavy_files."
+    },
+    { "path": "*.md", "reason": "Markdown at any depth is text for people and agents." },
+    { "path": "BOARD.md", "reason": "The backlog: a text." },
+    { "path": ".claude/**", "reason": "Skills, agent files and their settings: they steer the agent, not the apps." },
+    { "path": ".github/CODEOWNERS", "reason": "It decides who reviews, not what is built." },
+    {
+      "path": "scripts/**",
+      "reason": "A tooling script that no app job runs, so a change of it is light. The scripts that a build or test step runs are the exceptions, see heavy_scripts and gate_only_heavy_scripts."
+    }
+  ],
+
+  "heavy_scripts": [
+    {
+      "path": "scripts/build-kmp-framework.sh",
+      "reason": "Run by the Xcode project's build phases and scheme pre-actions, by CI's iOS jobs and by the gate's iOS steps; it runs check-variant-api.sh."
+    },
+    {
+      "path": "scripts/check-variant-api.sh",
+      "reason": "Run by build-kmp-framework.sh --variant uitest. Its fixtures are read only by its --self-test, a `tooling` self-test: light."
+    },
+    {
+      "path": "scripts/check-production-framework.sh",
+      "reason": "A step of CI's iOS job; its self-test runs only there (group macos)."
+    },
+    {
+      "path": "scripts/check-swift-api.sh",
+      "reason": "A step of CI's iOS job (the Swift-visible API dump); its self-test runs in `tooling`."
+    },
+    {
+      "path": "scripts/check-no-analytics-linked.sh",
+      "reason": "A step of CI's Android and iOS jobs and of the gate's full and iOS steps (self-test: `tooling`)."
+    },
+    { "path": "scripts/check-room-schema.sh", "reason": "`--check-export-fresh` is a step after the Android build, in CI and the gate." },
+    { "path": "scripts/check-room-schema.py", "reason": "The program of check-room-schema.sh." },
+    {
+      "path": "scripts/check-ios-coverage.sh",
+      "reason": "`--results` is a step of CI's iOS job and of the gate's iOS steps, after the package tests. Its fixtures are read only by its --self-test, a `tooling` self-test: light."
+    },
+    { "path": "scripts/check-ios-coverage.py", "reason": "The program of check-ios-coverage.sh." },
+    {
+      "path": "scripts/check-localized-strings.sh",
+      "reason": "It belongs to the SwiftLint rules; its self-test runs only in CI's iOS job (group ios-swiftlint)."
+    },
+    { "path": "scripts/check-localized-strings-fixtures/**", "reason": "Read by that self-test, which runs only in CI's iOS job." },
+    {
+      "path": "scripts/check-optional-try.sh",
+      "reason": "It belongs to the SwiftLint rules; its self-test runs only in CI's iOS job (group ios-swiftlint)."
+    },
+    { "path": "scripts/check-optional-try-fixtures/**", "reason": "Read by that self-test, which runs only in CI's iOS job." },
+    {
+      "path": "scripts/swiftlint-pin.sh",
+      "reason": "CI's iOS job installs and checks SwiftLint with it, the gate's iOS steps check the version with it; its self-test is a `tooling` one (light)."
+    },
+    {
+      "path": "scripts/run-limited.sh",
+      "reason": "The time limit of the gate's UI-test steps and of each iOS package's tests in CI's iOS job (self-test: `tooling`)."
+    },
+    {
+      "path": "scripts/classify-changes.sh",
+      "reason": "CI's plan job runs it and its decision gates the Android and iOS jobs; also the gate's (a wrong answer would make everything light). Its fixtures are read only by its --self-test, a `tooling` self-test: light."
+    },
+    {
+      "path": "scripts/lib/**",
+      "reason": "The reader of the project's settings, config/workflow/. The classifier finds the project and its platforms through it, in CI's plan job too, which is why it is not gate-only; its self-test is a `tooling` one."
+    },
+    { "path": "scripts/ci/**", "reason": "pr-base.sh, which the classification and CI's base-comparing steps use." },
+    {
+      "path": "scripts/checks/self-tests.sh",
+      "reason": "The runner of the self-tests, which the iOS job runs. The tooling list and scripts-index.sh are light: only the always-run jobs and the gate read them."
+    },
+    { "path": "scripts/checks/self-tests.list", "reason": "The list of the groups that the iOS job runs." },
+    { "path": "scripts/checks/self-tests-fixtures/**", "reason": "They belong to that runner, which the iOS job runs." },
+    {
+      "path": "scripts/check-heavy-scripts.sh",
+      "reason": "The check that keeps this list complete: it fails when something that a build or test step starts is not on it. `classify-changes.sh --github` (CI's plan job) runs it."
+    },
+    { "path": "scripts/check-heavy-scripts.py", "reason": "The program of check-heavy-scripts.sh." }
+  ],
+
+  "gate_only_heavy_scripts": [
+    {
+      "path": "scripts/pre-push-check.sh",
+      "comment": [
+        "Every entry of this list: no step of .github/workflows/ci.yml, no Xcode build phase and no Gradle file runs it, and its self-test is in scripts/checks/self-tests-tooling.list, which CI's `tooling` job and the gate run every time. So it is light for CI.",
+        "For the gate it stays full, so that a change of it is exercised by running the gate in full. scripts/check-heavy-scripts.sh fails when a CI step, Gradle or the Xcode project runs one of them."
+      ],
+      "reason": "The gate itself. CI's tooling self-tests that read it run in every run."
+    },
+    { "path": "scripts/heavy-run.sh", "reason": "The gate starts itself under it and Gradle runs go through it (self-test: `tooling`)." },
+    { "path": "scripts/filter-xcode-log.sh", "reason": "Part of the gate's xcodebuild steps (self-test: `tooling`)." },
+    { "path": "scripts/scrub-env.sh", "reason": "It cleans the environment of the gate's xcodebuild steps (self-test: `tooling`)." },
+    {
+      "path": "scripts/android-ui-tests.sh",
+      "reason": "The gate's Android UI test step: the gate runs it. Its self-test, of the device log that is kept, is a `tooling` one."
+    },
+    {
+      "path": "scripts/ios-ui-tests.sh",
+      "reason": "The gate's iOS UI test steps: the gate runs it. Its self-test, of the simulator log capture, is a `tooling` one."
+    },
+    { "path": "scripts/ui-flake.sh", "reason": "The gate records every UI-test step with it (self-test: `tooling`)." },
+    {
+      "path": "scripts/check-ui-emulator-free.sh",
+      "reason": "The gate's check for a stray UI-test emulator before its long steps (self-test: `tooling`)."
+    }
+  ],
+
+  "heavy_files": [
+    {
+      "path": "design/tokens.json",
+      "reason": "The colors of both apps come from it, so a change of it is full for the gate and for CI, with both platforms' UI tests and both build jobs (owner decision of 2026-12-12). That the code has the file's colors is checked in every run, light ones too, by scripts/check-design-tokens.sh."
+    }
+  ],
+
+  "ui_scope": {
+    "reason": [
+      "Which platform's UI tests the gate runs.",
+      "What no rule names is both: domain/, data/, core/, shared/, the root Gradle files and the version catalog, design/tokens.json (a heavy file), and, failing safe, any heavy script, the gate's own scripts and any path not mentioned here."
+    ],
+    "rules": [
+      { "paths": ["scripts/android-ui-tests.sh"], "scope": "android", "reason": "The runner of the Android UI tests." },
+      { "paths": ["scripts/ios-ui-tests.sh"], "scope": "ios", "reason": "The runner of the iOS UI tests." },
+      {
+        "paths": ["config/kover-floors.properties", "config/ios-package-coverage-floors.properties"],
+        "scope": "none",
+        "reason": "The coverage floor files. A floor changes no app, so no UI test can see it; the decision stays full, so the tests and the coverage checks run (owner decision of 2026-12-12, W2 of docs/epics/workflow-speed-and-rules.md)."
+      },
+      { "when": "light", "scope": "none", "reason": "Docs, design/, skills and tooling scripts." },
+      {
+        "paths": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
+        "scope": "none",
+        "reason": "A workflow directly in that folder cannot change what the local UI tests do: CI is not part of them. Only this answer says so: the light or full decision of such a file is not touched (ci.yml is full), and a secrets reference is the workflow guard's business (scripts/check-workflow-guard.sh), not the UI scope's. A file in a subfolder stays both."
+      },
+      { "paths": ["androidApp/**"], "scope": "android", "reason": "The Android app." },
+      { "paths": ["iosApp/**", "shared-uitest/**"], "scope": "ios", "reason": "The iOS app, and the framework variant that only the iOS UI tests use." }
+    ]
+  },
+
+  "ci_platform": {
+    "reason": [
+      "Which of CI's two build jobs a full push of main needs (owner decision of 2026-12-08, task ci-platform-scope).",
+      "A push to main is classified like a pull request since the owner decision of 2026-12-07: since the build jobs moved to main (2026-11-30), an always-full push ran both build jobs for every merged docs, skill or tooling PR. A light push run verifies nothing beyond \"nothing broke\" (scripts/main-ci-status.sh, \"Light and full\"). An epic pull request is always full (owner decision of 2026-12-03): CI confirms its exact head as it does a push of main.",
+      "What no rule names is both: domain/, data/, core/, shared/, shared-uitest/ (a Gradle module the Android job lints and tests, unlike the UI scope's ios), the root Gradle files, gradle/**, .github/workflows/** and any path not mentioned here."
+    ],
+    "rules": [
+      {
+        "when": "heavy",
+        "scope": "both",
+        "reason": "A build step runs a heavy script, and both apps' colors come from design/tokens.json, the heavy file."
+      },
+      { "when": "light", "scope": "none", "reason": "No build job reads a file of the allowlist." },
+      {
+        "paths": ["androidApp/**/*.gradle.kts", "androidApp/**/*.gradle", "androidApp/**/gradle.properties"],
+        "scope": "both",
+        "reason": "Gradle build files: the iOS job's Gradle configures every module, so they can break it."
+      },
+      { "paths": ["androidApp/**"], "scope": "android", "reason": "The Android app; no iOS step reads its sources." },
+      { "paths": ["iosApp/**"], "scope": "ios", "reason": "The iOS app; no Android step reads it." }
+    ]
+  },
+
+  "test_scope": {
+    "reason": [
+      "Whether every changed file is a test source, and which tests then run (owner decision D6 of docs/epics/gate-speed-and-live-activity-flake.md). A `gradle:` line is a Gradle task, an `ios:` line an iOS package whose tests run.",
+      "For test-only the gate runs those tests, with SwiftLint, detekt, koverVerify and, when there is a `gradle:` line, Android lint. It skips the production framework, the iOS build, assembleDebug and the UI suites; it still builds the test-only framework variant that the iOS package tests link.",
+      "What no rule names is full: production code, docs, scripts, iosApp/TrailMetricsUITests/**, a module or a source set not named here."
+    ],
+    "runners": ["gradle", "ios"],
+    "rules": [
+      {
+        "paths": ["*/**/src/androidTest/**", "*/**/src/androidDeviceTest/**", "*/**/src/androidInstrumentedTest/**"],
+        "label": "instrumented test source: the UI suite runs, full",
+        "reason": "Instrumented tests are the UI suite's (D6's androidTest exception)."
+      },
+      {
+        "paths": ["shared-uitest/**"],
+        "label": "shared-uitest: the full iOS scope runs, full",
+        "reason": "D6's exception: the full iOS scope, that is the full gate."
+      },
+      {
+        "paths": ["androidApp/core-testing/**"],
+        "run": { "gradle": ["test"] },
+        "label": "core-testing, a testImplementation dependency: its dependents' tests (gradle test)",
+        "reason": "D6's exception: the module is a `testImplementation` dependency only, so its dependents' tests run. The root `test` runs the unit tests of every Android module, whichever of them depends on it now or later."
+      },
+      {
+        "paths": ["iosApp/Packages/TestSupport/**"],
+        "run": { "ios": ["History", "Route", "Tracking"] },
+        "label": "TestSupport: the tests of History, Route and Tracking",
+        "reason": "D6's exception: the packages whose tests use it."
+      },
+      {
+        "paths": ["iosApp/Packages/{package}/Tests/**"],
+        "values": { "package": "*" },
+        "run": { "ios": ["{package}"] },
+        "label": "test source of the iOS package {package}",
+        "reason": "The tests of one iOS package, whichever it is."
+      },
+      {
+        "paths": ["androidApp/{module}/src/test/**"],
+        "values": { "module": ["app", "core-ui", "feature-route", "feature-tracking", "feature-history"] },
+        "run": { "gradle": [":androidApp:{module}:test"] },
+        "label": "test source of :androidApp:{module}",
+        "reason": "The Gradle modules whose unit tests `src/test/**` holds (com.android.application and com.android.library modules). androidApp/benchmark has none, androidApp/core-testing is an exception of its own."
+      },
+      {
+        "paths": ["{module}/src/{set}/**"],
+        "values": {
+          "module": ["domain", "core", "data", "shared"],
+          "set": ["commonTest", "iosTest", "iosArm64Test", "iosSimulatorArm64Test", "appleTest", "nativeTest", "androidHostTest"]
+        },
+        "run": { "gradle": [":{module}:allTests", ":{module}:testAndroidHostTest"] },
+        "label": "KMP test source ({set}) of :{module}",
+        "reason": "The Kotlin Multiplatform modules with an Android host-test target (`withHostTestBuilder`), so both `allTests` (every target's tests, iOS simulator included) and `testAndroidHostTest` exist; shared-uitest is an exception. Device-test source sets are not on the list: they are instrumented tests (full)."
+      }
+    ]
+  },
+
+  "ui_selection": {
+    "reason": [
+      "Which iOS UI-test classes an epic subtask's diff maps to, read by the gate only when the iOS UI suite runs anyway (owner decision D7 of docs/epics/gate-speed-and-live-activity-flake.md). There is no Android selection: the Android UI suite is never narrowed.",
+      "What no feature names is the full suite: DesignSystem, SharedKit, TestSupport, the app target iosApp/TrailMetrics/**, the UI-test sources themselves, shared Kotlin, androidApp/**, docs, scripts, any path not named here.",
+      "LaunchPerformanceTests is never selected: scripts/ios-ui-tests.sh leaves it out of the full suite too.",
+      "The class lists are written here, not read from the folders, so a reviewer sees what a selection runs."
+    ],
+    "target": "TrailMetricsUITests",
+    "folder": "iosApp/TrailMetricsUITests",
+    "file_suffix": ".swift",
+    "always": ["Accessibility/AccessibilityAuditUITests", "LaunchUITests"],
+    "features": [
+      {
+        "name": "Route",
+        "path": "iosApp/Packages/Route/**",
+        "class_files": "Route/*UITests",
+        "classes": [
+          "Route/LocationDisclosureUITests",
+          "Route/PrivacyPolicyLinkUITests",
+          "Route/RouteGenerateThenResetUITests",
+          "Route/RouteGenerateTwiceUITests",
+          "Route/RouteMapLongPressUITests",
+          "Route/RouteNoConnectionRetryUITests",
+          "Route/RoutePlanRelaunchUITests",
+          "Route/ThemeChoiceUITests"
+        ],
+        "label": "Route: the classes in iosApp/TrailMetricsUITests/Route/",
+        "reason": "The folder Route/ of the UI-test target holds the classes of this package's screens."
+      },
+      {
+        "name": "Tracking",
+        "path": "iosApp/Packages/Tracking/**",
+        "class_files": "Tracking/*UITests",
+        "classes": [
+          "Tracking/AverageSpeedUITests",
+          "Tracking/ElapsedTimeTicksUITests",
+          "Tracking/FinishedSessionDiscardUITests",
+          "Tracking/LiveActivityStopUITests",
+          "Tracking/MetricsFollowTheLocaleUITests",
+          "Tracking/RestoredSessionOfferUITests",
+          "Tracking/SessionEndedNotificationUITests",
+          "Tracking/StartWaitsForRestoreUITests",
+          "Tracking/TrackingFinishTwiceUITests",
+          "Tracking/TrackingSessionNotSavedUITests",
+          "Tracking/TrackingSessionNotSavedWithErrorUITests",
+          "Tracking/TrackingStopConfirmsUITests"
+        ],
+        "label": "Tracking: the classes in iosApp/TrailMetricsUITests/Tracking/",
+        "reason": "The folder Tracking/ of the UI-test target holds the classes of this package's screens."
+      },
+      {
+        "name": "History",
+        "path": "iosApp/Packages/History/**",
+        "class_files": "Details*UITests",
+        "classes": ["DetailsDeleteTwiceUITests", "DetailsFailedDeleteUITests"],
+        "label": "History: the two Details* classes",
+        "reason": "The Details* classes at the top level of the UI-test target are the ones of this package's screens."
+      }
+    ]
+  }
+}

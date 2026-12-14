@@ -1,0 +1,35 @@
+# One platform: `both` and that platform mean the same, and the word is always `both` (`full` for --github).
+--files docs/a.md	light	docs/a.md  (docs/**)
+--files app/b/READ.md LICENSE	light	app/b/READ.md  (*.md)
+--files LICENSE.txt	full	LICENSE.txt  (not on the allowlist)
+--files docs/api.json	full	docs/api.json  (heavy file: docs/api.json)
+--files tools/build.sh tools/a.sh	full	tools/build.sh  (heavy script: tools/build.sh)
+--ci --files tools/build.sh	full	tools/build.sh  (heavy script: tools/build.sh)
+--files tools/gate.sh	full	tools/gate.sh  (heavy script: tools/gate.sh)
+--ci --files tools/gate.sh	light	tools/gate.sh  (tools/**)
+--ui-scope --files docs/a.md	ui-scope: none	docs/a.md  (none)
+--ui-scope --files app/a.ts docs/a.md	ui-scope: both	app/a.ts  (both)
+--ui-scope --files server/a/b/c.sql server/d.sql	ui-scope: none	server/d.sql  (none)
+--ui-scope --files server/a.ts	ui-scope: both	server/a.ts  (both)
+--ui-scope --files tools/gate.sh	ui-scope: both	tools/gate.sh  (both)
+--ci-platform --files docs/a.md	ci-platform: none	docs/a.md  (none)
+--ci-platform --files app/a.ts	ci-platform: both	app/a.ts  (both)
+--ci-platform --files tools/build.sh	ci-platform: both	tools/build.sh  (both)
+--ci-platform --files server/a.ts	ci-platform: both	server/a.ts  (both)
+--test-scope --files app/cart/a.test.ts	test-only	npm: test:cart
+--test-scope --files app/cart/x/y/a.test.ts app/pay/tests/b	test-only	npm: test:pay
+--test-scope --files api/checks/a	test-only	smoke: api
+--test-scope --files api/checks/a	test-only	api/checks/a  (checks of api)
+--test-scope --files web/checks/a	full	web/checks/a  (in no test-only rule)
+--test-scope --files app/cart/slow/a.test.ts	full	app/cart/slow/a.test.ts  (slow test: full)
+--test-scope --files slow/a.test.ts	full	slow/a.test.ts  (in no test-only rule)
+--test-scope --files app/c@rt/a.test.ts	full	app/c@rt/a.test.ts  (in no test-only rule)
+--test-scope --files app/cart/a.test.ts app/cart/a.ts	full	app/cart/a.ts  (in no test-only rule)
+--github docs/a.md	light	decision=light
+--github docs/a.md	light	No changed file can affect the Web build or tests
+--github app/a.ts	full	decision=full
+--github app/a.ts	full	ci-platform: both
+--ui-select --files app/cart/a.ts	select	class: e2e/Smoke
+--ui-select --files app/cart/a.ts	select	class: e2e/PayFlow
+--ui-select --files app/search/a.ts	select	app/search/a.ts  (Search: its page)
+--ui-select --files app/cart/a.ts app/a.ts	full	app/a.ts  (no map entry: the full suite)
