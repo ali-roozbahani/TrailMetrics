@@ -1,12 +1,15 @@
 """Every rule sentence of the start commit is still there. Run through scripts/checks/parity/rule-ledger.sh (usage, exit codes).
 
 The rule words and the split into sentences are the start commit's own: its scripts/check-skill-rule-changes.py is loaded
-from git, not copied here.
+from git, not copied here. That script judges single removed lines; here the lines of a paragraph or of a list item are
+joined first, because a rule wraps: the part after the break often has no rule word of its own, and a change of it would
+be missed (`unless the task's Scope` / `names it`).
 """
 
 import argparse
 import importlib.util
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -25,7 +28,7 @@ def load_rules(root, start, work):
     spec = importlib.util.spec_from_file_location("start_rules", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    for name in ("covered", "sentences", "has_rule_word"):
+    for name in ("covered", "sentences", "has_rule_word", "LIST_MARKER"):
         if not hasattr(module, name):
             raise ParityError(f"{lib.RULE_CHANGES} at {start[:12]} has no {name}: its rules cannot be used")
     return module
@@ -33,6 +36,49 @@ def load_rules(root, start, work):
 
 def is_ledger_file(rules, name):
     return rules.covered(name) or (name.startswith(AGENTS) and name.endswith(".md"))
+
+
+FENCE = re.compile(r"\s*(```|~~~)")
+OWN_LINE = re.compile(r"\s*(#{1,6}\s|\||---\s*$)")   # a heading, a table row, a rule or the edge of the front matter
+
+
+def blocks(rules, text):
+    """[(line number, line), ...] per block: a paragraph or a list item with its wrapped lines. A heading, a table row and a
+    line of a code block are blocks of their own; an empty line and a list marker start a new one."""
+    found, current, fenced = [], [], False
+
+    def close():
+        nonlocal current
+        if current:
+            found.append(current)
+        current = []
+
+    for number, line in enumerate(text.split("\n"), 1):
+        fence = FENCE.match(line) is not None
+        if fence or fenced or OWN_LINE.match(line):
+            close()
+            found.append([(number, line)])
+            fenced = fenced != fence
+            continue
+        words = line.split()
+        if not words or rules.LIST_MARKER.fullmatch(words[0]):
+            close()
+        if words:
+            current.append((number, line))
+    close()
+    return found
+
+
+def block_sentences(rules, block):
+    """[(line its first word is on, words)]: the start commit's split, on the joined lines."""
+    numbers = [number for number, line in block for _ in line.split()]
+    sentences = rules.sentences(" ".join(line for _, line in block))
+    at = len(numbers) - sum(len(words) for words in sentences)   # a leading list marker is in no sentence
+    found = []
+    for words in sentences:
+        found.append((numbers[at], words))
+        at += len(words)
+    return found
 
 
 def rule_sentences(rules, root, start):
@@ -45,8 +91,8 @@ def rule_sentences(rules, root, start):
         content = lib.git_bytes(root, "show", f"{start}:{name}")
         if b"\0" in content:
             raise ParityError(f"{name} is a binary file at {start[:12]}: its rules cannot be read")
-        for number, line in enumerate(content.decode("utf-8", "replace").split("\n"), 1):
-            found += [(name, number, words) for words in rules.sentences(line) if rules.has_rule_word(" ".join(words))]
+        for block in blocks(rules, content.decode("utf-8", "replace")):
+            found += [(name, number, words) for number, words in block_sentences(rules, block) if rules.has_rule_word(" ".join(words))]
     return found
 
 
@@ -139,9 +185,9 @@ def self_test():
     with lib.Scratch() as work:
         own = lib.repo_root(__file__) / lib.RULE_CHANGES
 
-        def run(name, changes, *extra):
+        def run(name, changes, *extra, start_files=None):
             repo = lib.init_repo(work / name)
-            files = dict(base)
+            files = dict(base, **(start_files or {}))
             files[lib.RULE_CHANGES] = own.read_text(encoding="utf-8")
             for path, text in files.items():
                 (repo / path).parent.mkdir(parents=True, exist_ok=True)
@@ -159,16 +205,22 @@ def self_test():
             return code, out.getvalue() + err.getvalue()
 
         code, out = run("same", {})
-        check("an unchanged tree loses nothing", code == 0 and out == "LEDGER 6 found, 0 lost of 6\n", out)
+        check("an unchanged tree loses nothing", code == 0 and out == "LEDGER 5 found, 0 lost of 5\n", out)
         moved = {skill: "# One\n\nSee two.\n", other: "Never push to\n`main`. It moved. You must run the gate before a push,\nand only then.\n"}
         code, out = run("moved", moved)
         check("a sentence may move to another file and wrap elsewhere", code == 0 and "0 lost" in out, out)
         code, out = run("reworded", {skill: base[skill].replace("Never push to `main`.", "Avoid a push to `main`.")})
         check("a reworded rule is lost, with its old file and line", code == 1 and f"LOST {skill}:3: Never push to `main`." in out, out)
         code, out = run("elsewhere", {skill: None, "README.md": base[skill]})
-        check("a rule outside the skills and CLAUDE.md files does not count", code == 1 and "3 lost of 6" in out, out)
+        check("a rule outside the skills and CLAUDE.md files does not count", code == 1 and "2 lost of 5" in out, out)
         code, out = run("agent", {agent: "Start no other agent.\n"})
         check("an agent file's rule is covered", code == 1 and f"LOST {agent}:1: Do not start another agent." in out, out)
+        code, out = run("wrapped-tail", {skill: base[skill].replace("before a push, and", "before a release, and")})
+        check("a change in the wrapped part of a rule is a loss", code == 1 and f"LOST {skill}:4: You must run the gate before a push," in out, out)
+        code, out = run("no-rule-word-in-tail", {"docs/CLAUDE.md": "Never add a library unless the task\n  does not forbid it. Then go on.\n"}, start_files={"docs/CLAUDE.md": "Never add a library unless the task\n  names it. Then go on.\n"})
+        check("the part without a rule word on its line is covered", code == 1 and "LOST docs/CLAUDE.md:1: Never add a library unless the task names it." in out, out)
+        code, out = run("blocks", {}, start_files={"docs/CLAUDE.md": "# Never a title\nNever one.\n\n| a | never b |\n| c | d |\n```\n# never in code\nls\n```\n- at most two\n- three\n"})
+        check("headings, table rows, code lines and list items are sentences of their own", code == 0 and "LEDGER 10 found, 0 lost of 10" in out, out)
         code, out = run("part-of-word", {"app/CLAUDE.md": "At most two attempts.x\n"})
         check("words are compared whole", code == 1 and "LOST app/CLAUDE.md:1:" in out, out)
         table = work / "renames.txt"

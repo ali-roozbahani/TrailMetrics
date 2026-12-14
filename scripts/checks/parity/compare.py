@@ -440,12 +440,12 @@ def compare_gate_runs(report, label, start, tree, expected, seen):
         report.diff("gate", label, f"step added: '{name}'")
     if not gone and not added and start_names != tree_names:
         report.diff("gate", label, "order of the steps: " + lib.first_difference("\n".join(start_names), "\n".join(tree_names)))
-    for name in start_names:
-        if name in gone or start_names.count(name) != 1 or tree_names.count(name) != 1:
-            continue
-        a, b = start["steps"][start_names.index(name)], kept[tree_names.index(name)]
-        if a != b:
-            report.diff("gate", label, f"step '{name}': start '{lib.short(' '.join(a), 300)}' tree '{lib.short(' '.join(b), 300)}'")
+    for name in dict.fromkeys(start_names):
+        # A name may be used twice: its first, second, ... uses are compared with each other.
+        pairs = zip([s for s in start["steps"] if step_name(s) == name], [s for s in kept if step_name(s) == name])
+        for a, b in pairs:
+            if a != b:
+                report.diff("gate", label, f"step '{name}': start '{lib.short(' '.join(a), 300)}' tree '{lib.short(' '.join(b), 300)}'")
     for aspect, a, b in (("skip lines", start["skips"], skips), ("records", start["records"], tree["records"])):
         if a != b:
             report.diff("gate", label, f"{aspect}: " + lib.first_difference("\n".join(a), "\n".join(b)))

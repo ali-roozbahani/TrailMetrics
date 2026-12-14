@@ -127,6 +127,10 @@ def unit_checks(checks):
     checks.check("gate: another order is a difference", len(found) == 1 and "order of the steps" in found[0], found)
     found = result(steps=steps[:2] + [("running", "lint ./gradlew lint --offline")])[0]
     checks.check("gate: another command is a difference", len(found) == 1 and "step 'lint'" in found[0], found)
+    twice = compare.Report()
+    compare.compare_gate_runs(twice, "case", dict(base, steps=steps + [("-", "lint ./gradlew a")]),
+                              dict(base, steps=steps + [("-", "lint ./gradlew b")]), set(), set())
+    checks.check("gate: another command of a step whose name is used twice is a difference", len(twice.differences) == 1 and "step 'lint'" in twice.differences[0], twice.differences)
     found = result(steps=steps + [("-", r"more\ self-test scripts/c.sh --self-test")])
     checks.check("gate: an added self-test is noted, no difference", found[0] == [] and found[1] == ["ADDED self-test: more self-test"], found)
     found = result(steps=[steps[0], steps[2]])[0]
