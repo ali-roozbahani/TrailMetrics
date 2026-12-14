@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-heavy-scripts: the list of scripts that stay full (HEAVY_SCRIPTS in classify-changes.sh)
+"""check-heavy-scripts: the list of scripts that stay full (`heavy_scripts` in config/workflow/scope.json)
 must contain every script that the Android or iOS build or tests run.
 
 A pull request that changes only tooling scripts is classified light (scripts/classify-changes.sh):
@@ -10,8 +10,12 @@ This check reads what the heavy steps run and fails for a script that the classi
   * Gradle: *.gradle.kts, *.gradle, gradle.properties, buildSrc/, gradle/ (comment lines left out)
   * CI: the steps of .github/workflows/ci.yml that are skipped when the decision is light
     (`if: ... decision != 'light'` on the step, or on its job)
-  * the gate: the top-level `if [ "$DECISION" ...` and `if [ "$RUN_IOS_STEPS" ...` blocks of
-    scripts/pre-push-check.sh
+  * the gate's steps, config/workflow/gate-steps.sh: every block that a light gate skips, at any depth, that is an `if` on
+    $DECISION, on a $RUN_... variable or on gate_ui_due, up to its `fi`; and the functions of that file that such a block
+    calls, whole. And the top-level blocks of that form in the engine, scripts/pre-push-check.sh. A repository with a gate
+    (the engine's file starts with `#!`: a scratch repository of scripts/classify-changes.sh's fixtures has one line of text
+    under that name, which is no script) has to have the steps file, with a step in it and one in such a block: a file in which this check finds nothing is a
+    problem, never a pass
   * scripts/checks/self-tests.list and self-tests-tooling.list: the scripts of the groups that only the heavy CI steps run; the
     groups come from the `self-tests.sh --run <groups>` arguments in ci.yml, and a group no CI step runs
     is a problem of its own
@@ -22,13 +26,14 @@ This check reads what the heavy steps run and fails for a script that the classi
 A reference counts when it is `scripts/<path>` and the path exists. The classifier is the oracle, so this
 check has no copy of the list. It asks the way the source's caller does: what CI's heavy steps, Gradle and the
 Xcode project run must be full for CI (`classify-changes.sh --ci --files`), so a script on the gate-only list
-(GATE_ONLY_HEAVY_SCRIPTS: light in CI) fails here when one of them runs it, and so must what a script started
+(`gate_only_heavy_scripts`: light in CI) fails here when one of them runs it, and so must what a script started
 that way starts; what the gate's blocks run must be full for the gate (`--files`).
 
 Usage: check-heavy-scripts.py [--root <dir>]
 A source that exists but cannot be read is an error (exit 2), never a pass.
 
-Exit 0 ok (or nothing to check), 1 a script is missing from the list (report on stdout), 2 error.
+Exit 0 ok (or nothing to check), 1 a script is missing from the list or the gate's steps were not found (report on stdout),
+2 error.
 """
 import os
 import re
@@ -37,8 +42,13 @@ import sys
 
 REF = re.compile(r"scripts/[A-Za-z0-9_][A-Za-z0-9_./-]*")
 LIGHT_IF = re.compile(r"decision\s*!=\s*'light'")
-GATE_BLOCK_START = re.compile(r'^if \[ "\$(DECISION|RUN_IOS_STEPS)" ')
-# Control scripts: heavy for their own reasons (see HEAVY_SCRIPTS); not followed.
+GATE = "scripts/pre-push-check.sh"
+GATE_STEPS = "config/workflow/gate-steps.sh"
+# A condition that a light gate never meets.
+GATE_CONDITION = re.compile(r'\$\{?(DECISION|RUN_[A-Z0-9_]+)\b|\bgate_ui_due\b')
+GATE_STEP = re.compile(r"""(?<![\w-])(?:run_step|pre_long_check|gate_run_self_tests)[ \t]+["']""")
+GATE_FUNCTION = re.compile(r"^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\))?\s*\{")
+# Control scripts: heavy for their own reasons (see `heavy_scripts`); not followed.
 NOT_FOLLOWED = ("scripts/classify-changes.sh", "scripts/pre-push-check.sh", "scripts/ci/", "scripts/checks/",
                 "scripts/check-heavy-scripts.")
 RUN_GROUPS = re.compile(r"self-tests\.sh\s+--run\s+([A-Za-z0-9_ -]+)")
@@ -115,7 +125,8 @@ class Checker:
         if not self.is_heavy(rel, ci):
             self.problems.append("%s is started by %s but classify-changes.sh%s: %s" % (
                 rel, started_by, " (for CI)" if ci else "",
-                "add it to HEAVY_SCRIPTS (not GATE_ONLY_HEAVY_SCRIPTS)" if ci else "add it to HEAVY_SCRIPTS or GATE_ONLY_HEAVY_SCRIPTS"))
+                "add it to heavy_scripts (not gate_only_heavy_scripts) in config/workflow/scope.json" if ci
+                else "add it to heavy_scripts or gate_only_heavy_scripts in config/workflow/scope.json"))
         else:
             work.append((rel, started_by, ci))
         return True
@@ -170,10 +181,22 @@ class Checker:
                 if heavy:
                     feed(refs_in(code_lines(text)), ".github/workflows/ci.yml, step '%s'" % step_name)
         # The gate's heavy blocks.
-        gate = read(os.path.join(self.root, "scripts", "pre-push-check.sh"))
+        gate = read(os.path.join(self.root, GATE))
         if gate is not None:
             self.sources += 1
-            feed(refs_in(code_lines("\n".join(self.gate_blocks(gate)))), "scripts/pre-push-check.sh (its DECISION and RUN_IOS_STEPS blocks)", ci=False)
+            feed(refs_in(self.gate_blocks(gate, top_level=True)), "%s (its top-level blocks that a light gate skips)" % GATE, ci=False)
+        steps = read(os.path.join(self.root, GATE_STEPS))
+        if steps is not None:
+            self.sources += 1
+            heavy = self.heavy_gate_lines(steps)
+            if not any(GATE_STEP.search(line) for line in code_lines(steps)):
+                self.problems.append("%s has no step, so nothing in it was checked" % GATE_STEPS)
+            elif not any(GATE_STEP.search(line) for line in heavy):
+                self.problems.append("%s has no step in a block that a light gate skips (an `if` on $DECISION, a $RUN_ variable or "
+                                     "gate_ui_due), so nothing in it was checked" % GATE_STEPS)
+            feed(refs_in(heavy), "%s (its blocks that a light gate skips)" % GATE_STEPS, ci=False)
+        elif gate is not None and gate.startswith("#!"):
+            self.problems.append("there is a gate, %s, but no %s, so its steps were not checked" % (GATE, GATE_STEPS))
         # The self-tests that only the iOS job runs.
         for list_name in ("self-tests-tooling.list", "self-tests.list"):
             lst = read(os.path.join(self.root, "scripts", "checks", list_name))
@@ -249,15 +272,48 @@ class Checker:
         return steps
 
     @staticmethod
-    def gate_blocks(text):
-        inside = False
-        for line in text.splitlines():
-            if not inside and GATE_BLOCK_START.match(line):
-                inside = True
-            if inside:
-                yield line
-                if re.match(r"^fi\b", line):
-                    inside = False
+    def gate_blocks(text, top_level=False):
+        """The code lines of the `if` blocks whose condition a light gate never meets, each up to the `fi` at the same
+        indentation (or on the same line)."""
+        indent, found = None, []
+        for line in code_lines(text):
+            if indent is None:
+                start = re.match(r"^(\s*)if\s", line)
+                if not start or (top_level and start.group(1)) or not GATE_CONDITION.search(line):
+                    continue
+                indent = start.group(1)
+                if re.search(r";\s*fi\b", line):
+                    found.append(line)
+                    indent = None
+                    continue
+            found.append(line)
+            if re.match(re.escape(indent) + r"fi\b", line):
+                indent = None
+        return found
+
+    @classmethod
+    def heavy_gate_lines(cls, text):
+        """The blocks of the steps file, and the whole functions of that file that they call, at any depth."""
+        functions, name = {}, None
+        for line in code_lines(text):
+            start = GATE_FUNCTION.match(line)
+            if start:
+                name = start.group(1)
+                functions[name] = []
+            if name is not None:
+                functions[name].append(line)
+                if re.match(r"^\}", line) or (start and re.search(r"\}\s*$", line)):
+                    name = None
+        heavy = cls.gate_blocks(text)
+        work, seen = list(heavy), set()
+        while work:
+            for word in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", work.pop()):
+                if word in functions and word not in seen:
+                    seen.add(word)
+                    body = functions[word][1:] if len(functions[word]) > 1 else functions[word]
+                    heavy += body
+                    work += body
+        return heavy
 
 
 def main(argv):
