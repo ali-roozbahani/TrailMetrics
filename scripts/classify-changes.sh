@@ -196,6 +196,9 @@ ALLOWLIST=(
 #   classify-changes.sh      CI's plan job runs it and its decision gates the Android and iOS jobs; also the
 #                            gate's (a wrong list would make everything light). Its fixtures are read only by its
 #                            --self-test, a `tooling` self-test: light
+#   lib/**                   the reader of the project's settings, config/workflow/. This classifier takes its own rules
+#                            through it from S3 of docs/epics/neutral-workflow.md on, in CI's plan job too, which is why
+#                            it is not gate-only; its self-test is a `tooling` one
 #   ci/**                    pr-base.sh, which the classification and CI's base-comparing steps use
 #   checks/self-tests.sh, checks/self-tests.list, checks/self-tests-fixtures/**   what the iOS job runs: the
 #                            runner and the list of the groups it runs. The tooling list and scripts-index.sh
@@ -219,6 +222,7 @@ HEAVY_SCRIPTS=(
     'scripts/swiftlint-pin.sh'
     'scripts/run-limited.sh'
     'scripts/classify-changes.sh'
+    'scripts/lib/**'
     'scripts/ci/**'
     'scripts/checks/self-tests.sh'
     'scripts/checks/self-tests.list'

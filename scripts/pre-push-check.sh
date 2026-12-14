@@ -13,7 +13,8 @@
 #                                           that the full gate of the same commit and scope does not repeat it ("Static
 #                                           pass" below). The implementer may run it in its worktree.
 #   scripts/pre-push-check.sh --self-test   the self-test of the log prune, the step order (full, light, test-only), the static pass,
-#                                           the stop at the first failure, --static, the review precondition, the
+#                                           the stop at the first failure, --static, the workflow config step, when the
+#                                           gate wiring step runs, the review precondition, the
 #                                           epic-subtask detection, the UI risk, the iOS UI selection and the narrowed pass (no real
 #                                           step runs; exit 0 = all ok)
 #
@@ -33,6 +34,11 @@
 #       runs). A tie would put detekt first: it caught most of the late failures.
 #   A stop in (a) or (b), and any --static run, is not a fix attempt of the retry budget (tm-pr-workflow, retry-budget.md).
 #       -- end of --static; then, before the long steps, the iOS secrets config and the stray UI emulator --
+#   (w) the gate's own wiring: scripts/checks/gate-wiring.sh plants one violation per step of (a) and (b) in a scratch
+#       copy and fails when the gate does not stop on it. 1.5 to 2.5 minutes, so it runs only when the branch's own diff
+#       has a file that can disconnect a check (GATE_WIRING_PATHS), whatever the decision is: in a light gate too, and
+#       also when (a) and (b) were left out for a noted --static pass. Otherwise a `skip` line says why. A diff that
+#       cannot be read runs it. Never in --static.
 #   (c) unit tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
 #       with coverage, and their logic coverage against config/ios-package-coverage-floors.properties
 #   (d) coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build
@@ -40,12 +46,13 @@
 # Static pass (owner decision of 2026-12-12, W3 of docs/epics/workflow-speed-and-rules.md): the full gate leaves (a) and
 # (b) out when `.static-passed` of this checkout says that --static passed for exactly this commit, base, decision and
 # scope, and the tree is clean (gate_static_reusable). It prints the skip with the time and the logs of that run. A note
-# that is missing, malformed or for anything else runs them. Room's stale schema output is still cleared. The note is
+# that is missing, malformed or for anything else runs them. Room's stale schema output is still cleared, and the WEAKER
+# lines of the workflow config step are printed again from that run's log. The note is
 # not taken on its own word: the log folder it names must hold that run's own last line, `STATIC_EXIT 0 HEAD <commit>`,
 # as the last line of `static-exit.log`, which the run writes when it ends (gate_static_exit).
 # Running note (owner decision of 2026-12-12, W4 of docs/epics/workflow-speed-and-rules.md): a full gate that is not
 # narrowed writes `<head> <pid>` to `.gate-running` in the git dir once (a) and (b) have passed or were skipped for a
-# noted --static pass, and removes it when it ends. While that process lives, the push hook lets an epic's integration
+# noted --static pass, and (w) has passed or was skipped, and removes it when it ends. While that process lives, the push hook lets an epic's integration
 # branch be pushed and its PR be opened as a draft, so CI runs next to the long steps. It is not a pass.
 # The light/test-only/full decision, the iOS and UI scopes, the limits and the pins decide which steps run, not their
 # order.
@@ -59,7 +66,8 @@
 # and its analytics check, the checks before the long steps and both UI suites.
 # An epic subtask (gate_epic_subtask_tip: the branch is `<type>/<slug>-<subtask>`, exactly one local
 # `feature/epic/<slug>` matches it and its tip is an ancestor of HEAD) is classified for test-only, for the UI scope and
-# for the iOS steps from that tip, not from the merge-base with origin/main; every base-compared check keeps the merge-base. Such a narrowed
+# for the iOS steps from that tip, not from the merge-base with origin/main, and so is (w), in a light gate too; every
+# base-compared check keeps the merge-base. Such a narrowed
 # pass is recorded in `.gate-passed-heads` (scripts/epic/merge-subtask.sh) but writes no push marker, and removes a
 # marker an earlier run left: no push can rest on it.
 # UI risk (owner decision of 2026-12-12, W1 of docs/epics/workflow-speed-and-rules.md): an epic subtask found the same
@@ -167,8 +175,9 @@ gate_quiet_summary() {
     GATE_QUIET_PASSED=0
 }
 
-# gate_skip <name> <reason>: one line for a step that the test-only class does not run. It is not a pass, and it starts
-# nothing (no gate_exec), so the self-test's step lists do not hold it.
+# gate_skip <name> <reason>: one line for a step that the test-only class does not run, or that this branch's diff does not
+# call for (gate_wiring_check). It is not a pass, and it starts nothing (no gate_exec), so the self-test's step lists do
+# not hold it.
 gate_skip() {
     printf '  skip  %-40s        %s\n' "$1" "$2"
 }
@@ -378,6 +387,30 @@ check_room_schema() {
     "$script" --base "$BASE_REF"
 }
 
+# The project's settings (config/workflow/): valid, fitting the repository, and compared with the merge base. A setting that
+# became weaker does not fail the step: it is for the reviewer, and gate_weaker_lines shows it. In every classification
+# (no build needed). Fail closed as check_kover_floors.
+check_workflow_config() {
+    local script="$REPO_ROOT/scripts/check-workflow-config.sh"
+    if [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        echo "scripts/check-workflow-config.sh is missing or not executable"
+        return 1
+    fi
+    "$script" --validate || return 1
+    if [ "$BASE_REF" = HEAD~1 ]; then
+        echo "no merge-base with origin/main: nothing to compare the settings with"
+        return 1
+    fi
+    "$script" --base "$BASE_REF"
+}
+
+# gate_weaker_lines <log>...: the WEAKER lines of a workflow config step in the gate's own output. A log that is not there
+# has none (the step itself passed or failed on its own).
+gate_weaker_lines() {
+    grep -h '^WEAKER ' "$@" 2>/dev/null | sed 's/^/        /'
+    return 0
+}
+
 # --- (a) the repo checks and the script self-tests: every classification, no build ---
 gate_repo_checks() {
     # --base: the slug of a record this branch deleted must not be named in any other file (CI: same check, base fetched by the script).
@@ -385,6 +418,10 @@ gate_repo_checks() {
 
     # Protected paths (.github/CODEOWNERS): the file must be valid. Same command as CI's tooling job.
     run_step "protected paths" scripts/check-protected-paths.sh --validate
+
+    # The workflow's settings. CI's tooling job runs the script's --self-test, which also validates the committed settings.
+    run_step "workflow config" check_workflow_config
+    gate_weaker_lines "$GATE_STEP_LOG"
 
     # A diff that touches .github/workflows/pr-review.yml, or adds a reference to secrets in a workflow file, is pushed
     # by the owner, not the agent (tm-agent-loop, section 5). The push hook allows a push only after this gate passed,
@@ -515,6 +552,69 @@ gate_pre_long_checks() {
     if [ "$DECISION" = test-only ]; then
         gate_skip "iOS secrets config" "test-only: no iOS app build (the package tests do not read it)"
         gate_skip "ui emulator free" "test-only: no UI suite"
+    fi
+}
+
+# --- (w) the gate's own wiring (full gate only, any decision) ---
+
+# The files that can disconnect a check, as patterns of a `case` (`*` also matches `/`): every script, the workflow's
+# settings, detekt's settings, SwiftLint's settings at any depth and its pin, the Gradle build files at any depth and the
+# version catalog.
+GATE_WIRING_PATHS=(
+    'scripts/*'
+    'config/workflow/*'
+    'config/detekt/*'
+    '.swiftlint.yml' '*/.swiftlint.yml'
+    'config/swiftlint.pin'
+    '*.gradle.kts' '*.gradle'
+    'gradle.properties' '*/gradle.properties'
+    'gradle/libs.versions.toml'
+)
+
+# gate_diff_has <pattern>...: 0 when the branch's own diff has a file that matches a pattern, and when the diff cannot be read
+# (fail safe); 1 when it has none. GATE_DIFF_WHY says why. An epic subtask's own diff starts at its integration tip
+# (gate_epic_subtask_tip, asked here because a light decision has not asked it), any other branch's at the merge-base with
+# origin/main. A renamed file counts with both its paths.
+gate_diff_has() {
+    local base="$BASE_REF" from="the merge-base with origin/main" out list path pattern found=""
+    if [ "$base" = HEAD~1 ]; then
+        GATE_DIFF_WHY="the diff cannot be read: no merge-base with origin/main"
+        return 0
+    fi
+    if out="$(gate_epic_subtask_tip)"; then
+        base="${out%% *}"
+        from="the tip of ${out#* }"
+    fi
+    if ! list="$(mktemp 2>/dev/null)"; then
+        GATE_DIFF_WHY="the diff cannot be read: no temporary file"
+        return 0
+    fi
+    if ! git -C "$REPO_ROOT" diff --no-ext-diff --no-renames --name-only -z --end-of-options "$base" HEAD >"$list" 2>/dev/null; then
+        rm -f "$list"
+        GATE_DIFF_WHY="the diff cannot be read: git diff from ${base:0:12} failed"
+        return 0
+    fi
+    while IFS= read -r -d '' path; do
+        for pattern in "$@"; do
+            # shellcheck disable=SC2254 # a pattern on purpose
+            case "$path" in $pattern) found="$path"; break 2 ;; esac
+        done
+    done <"$list"
+    rm -f "$list"
+    if [ -n "$found" ]; then
+        GATE_DIFF_WHY="$found changed since $from"
+        return 0
+    fi
+    GATE_DIFF_WHY="no changed file since $from can disconnect a check"
+    return 1
+}
+
+gate_wiring_check() {
+    if gate_diff_has "${GATE_WIRING_PATHS[@]}"; then
+        echo "==> gate wiring: $GATE_DIFF_WHY"
+        run_step "gate wiring" scripts/checks/gate-wiring.sh
+    else
+        gate_skip "gate wiring" "$GATE_DIFF_WHY"
     fi
 }
 
@@ -917,10 +1017,11 @@ gate_static_exit() {
 }
 
 # gate_static_reusable: 0 when the full gate may leave (a) and (b) out (header, "Static pass"); sets GATE_STATIC_FROM to
-# the time and the logs of the run it relies on. Every doubt is a 1.
+# the time and the logs of the run it relies on, and GATE_STATIC_LOGS to its log folder. Every doubt is a 1.
 gate_static_reusable() {
     local file head scope when logs extra
     GATE_STATIC_FROM=""
+    GATE_STATIC_LOGS=""
     file="$(gate_static_file)" && [ -f "$file" ] && [ "$(wc -l < "$file" | tr -d ' ')" = 1 ] || return 1
     read -r head scope when logs extra < "$file" || return 1
     [ "$head" = "$GATE_HEAD" ] && [ "$head" = "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" ] || return 1
@@ -930,6 +1031,7 @@ gate_static_reusable() {
     [ "$(tail -n 1 "$logs/static-exit.log" 2>/dev/null)" = "STATIC_EXIT 0 HEAD $GATE_HEAD" ] || return 1
     gate_tree_clean || return 1
     GATE_STATIC_FROM="$when, logs $logs"
+    GATE_STATIC_LOGS="$logs"
 }
 
 # The end of a --static run that passed. No pass marker, no `.gate-passed-heads` line, and its last line is
@@ -981,7 +1083,7 @@ gate_finish_full() {
     exit 0
 }
 
-# The whole run, in the order of the header. --static ends after (b); a full run after a noted --static starts at (c).
+# The whole run, in the order of the header. --static ends after (b); a full run after a noted --static starts after (b).
 gate_run_sequence() {
     if [ "$GATE_MODE" = static ]; then
         gate_static_begin
@@ -992,6 +1094,7 @@ gate_run_sequence() {
     if gate_static_reusable; then
         echo "==> repo checks, self-tests and static checks"
         echo "    skipped: --static passed for this commit and scope at $GATE_STATIC_FROM"
+        gate_weaker_lines "$GATE_STATIC_LOGS"/*-workflow-config.log
         # gate_static_checks clears it before its first Gradle step; the reason is there.
         rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
     else
@@ -999,6 +1102,7 @@ gate_run_sequence() {
         gate_static_checks
     fi
     gate_pre_long_checks
+    gate_wiring_check
     gate_running_begin
     gate_unit_tests
     gate_builds
@@ -1336,6 +1440,7 @@ gate_self_test() {
             gate_exec() {
                 echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"
                 echo "$GATE_CURRENT_STEP: $*" >> "$ST_ARGS"
+                if [ "$GATE_CURRENT_STEP" = "workflow config" ] && [ -n "${ST_WEAKER:-}" ]; then printf 'settings checked\n%s\n' "$ST_WEAKER"; fi
                 if [ -n "${ST_RUNNING_LOG:-}" ] && grep -q "^$st_sha " "$st_repo/.git/.gate-running" 2>/dev/null; then echo "$GATE_CURRENT_STEP" >> "$ST_RUNNING_LOG"; fi
                 [ "$GATE_CURRENT_STEP" != "$ST_FAIL_STEP" ]
             }
@@ -1347,6 +1452,9 @@ gate_self_test() {
                 esac
             }
             gate_have_swiftlint() { return 0; }
+            # ST_WIRING=<file>: the diff has this file. Without it the real gate_diff_has reads the scratch repository,
+            # whose diff is empty (the trigger has its own cases, 2f).
+            if [ -n "${ST_WIRING:-}" ]; then gate_diff_has() { GATE_DIFF_WHY="$ST_WIRING changed since the start"; return 0; }; fi
             gate_end_reports() { :; }
             gate_set_exit_trap
             gate_run_sequence
@@ -1360,7 +1468,7 @@ gate_self_test() {
     # checks of both platforms, the checks before the long steps, (c) unit tests, (d) coverage and builds, (e) UI
     # tests, Android then iOS. A change of the order changes this list in the same diff.
     local a b full
-    a='board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
+    a='board check|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|fake tooling self-test 2|'
     b='swiftlint version|swiftlint|fake swiftlint self-test|android lint|detekt|'
     full="$a$b"'iOS secrets config|ui emulator free|unit tests|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|'
     st_run full full true true true - order
@@ -1390,7 +1498,7 @@ gate_self_test() {
     if [ "$(st_steps stop-first)" = 'board check|' ] && [ "$(cat "$ST_ROOT/stop-first.rc")" = 1 ]; then st_ok "a failed first step runs nothing after it"
     else st_bad "after a failed board check the gate ran: $(st_steps stop-first)"; fi
     st_run full full true true true "fake tooling self-test 1" stop-quiet
-    if [ "$(st_steps stop-quiet)" = 'board check|protected paths|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|' ] \
+    if [ "$(st_steps stop-quiet)" = 'board check|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling self-test 1|' ] \
         && grep -qxF 'Gate stopped after "fake tooling self-test 1". Fix it and run the gate again. Do not push.' "$ST_ROOT/stop-quiet.out"; then
         st_ok "the first failing self-test (a quiet step) stops the gate"
     else st_bad "after a failed quiet self-test the gate ran: $(st_steps stop-quiet)"; fi
@@ -1427,6 +1535,72 @@ gate_self_test() {
     st_run static light false false false - static-light
     if [ "$(st_steps static-light)" = "$a" ]; then st_ok "--static on a light diff runs (a) only"
     else st_bad "--static, light: $(st_steps static-light)"; fi
+
+    # Group (w), the gate wiring step: after the static checks and the checks of the machine, before every long step; in a
+    # light gate and after a noted --static pass too; never in --static; a skip line when the diff does not call for it.
+    local gw_full gw_got
+    rm -f "$st_repo/.git/.static-passed" # of the --static runs above
+    gw_full="$(printf '%s' "$full" | sed 's/ui emulator free|/ui emulator free|gate wiring|/')"
+    ST_WIRING=scripts/x.sh st_run full full true true true - wiring
+    if [ "$(st_steps wiring)" = "$gw_full" ] && grep -qxF 'gate wiring: scripts/checks/gate-wiring.sh' "$ST_ROOT/wiring.args" \
+        && grep -qxF '==> gate wiring: scripts/x.sh changed since the start' "$ST_ROOT/wiring.out" && [ "$(st_last wiring)" = "GATE_EXIT 0 HEAD $st_sha" ]; then
+        st_ok "gate wiring runs after the static checks and before the unit tests, and the gate says which file calls for it"
+    else st_bad "gate wiring in a full gate: $(st_steps wiring), $(grep 'gate wiring' "$ST_ROOT/wiring.out" | tr '\n' '/')"; fi
+    if grep -qE '^  skip  gate wiring  .* no changed file since the merge-base with origin/main can disconnect a check$' "$ST_ROOT/order.out"; then
+        st_ok "a gate that does not need gate wiring prints a skip line with the reason"
+    else st_bad "no skip line for gate wiring: $(grep 'gate wiring' "$ST_ROOT/order.out")"; fi
+    ST_WIRING=scripts/x.sh st_run full light false false false - wiring-light
+    if [ "$(st_steps wiring-light)" = "${a}gate wiring|" ]; then st_ok "gate wiring runs in a light gate too"
+    else st_bad "gate wiring in a light gate: $(st_steps wiring-light)"; fi
+    ST_WIRING=scripts/x.sh st_run static full true true true - wiring-static
+    if [ "$(st_steps wiring-static)" = "$a$b" ] && ! grep -q 'gate wiring' "$ST_ROOT/wiring-static.out"; then st_ok "--static never runs gate wiring and says nothing about it"
+    else st_bad "gate wiring in --static: $(st_steps wiring-static)"; fi
+    ST_WIRING=scripts/x.sh st_run full full true true true - wiring-reused
+    if [ "$(st_steps wiring-reused)" = "${gw_full#"$a$b"}" ]; then st_ok "a static pass that is taken over does not leave gate wiring out"
+    else st_bad "gate wiring after a noted --static pass: $(st_steps wiring-reused)"; fi
+    rm -f "$st_repo/.git/.static-passed"
+    ST_WIRING=scripts/x.sh st_run full full true true true "gate wiring" wiring-stop
+    if [ "$(st_steps wiring-stop)" = "$a$b"'iOS secrets config|ui emulator free|gate wiring|' ] && [ "$(st_last wiring-stop)" = "GATE_EXIT 1 HEAD $st_sha" ] \
+        && grep -qxF 'Gate stopped after "gate wiring". Fix it and run the gate again. Do not push.' "$ST_ROOT/wiring-stop.out" \
+        && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && [ ! -e "$st_repo/.git/.gate-passed-heads" ]; then
+        st_ok "a failed gate wiring stops the gate before the long steps and records nothing"
+    else st_bad "a failed gate wiring: $(st_steps wiring-stop), $(st_last wiring-stop)"; fi
+
+    # The workflow config step: its WEAKER lines are in the gate's own output, also when a full gate takes its static pass over.
+    local wk='WEAKER config/workflow/project.json: required check removed: A -> (none)'
+    ST_WEAKER="$wk" st_run static full true true true - weaker-static
+    ST_WEAKER="" st_run full full true true true - weaker-reused
+    for gw_got in weaker-static weaker-reused; do
+        if grep -qxF "        $wk" "$ST_ROOT/$gw_got.out" && ! grep -q 'settings checked' "$ST_ROOT/$gw_got.out"; then
+            st_ok "a weaker setting is shown in the gate's own output ($gw_got)"
+        else st_bad "a weaker setting is not shown ($gw_got): $(head -n 8 "$ST_ROOT/$gw_got.out" | tr '\n' '/')"; fi
+    done
+    if [ "$(st_steps weaker-reused)" = "${full#"$a$b"}" ] && ! grep -q 'WEAKER' "$ST_ROOT/order.out"; then st_ok "the second one took the static pass over; without a weaker setting there is no such line"
+    else st_bad "weaker-reused ran: $(st_steps weaker-reused)"; fi
+    rm -f "$st_repo/.git/.static-passed"
+    # check_workflow_config with a fake script that records its arguments and fails on the option named in ST_WC_FAIL.
+    local wc_root="$ST_ROOT/wc"
+    mkdir -p "$wc_root/scripts"
+    # st_wc <base> <failing option or ->: `<exit code>|<the script's arguments>|<output>`
+    st_wc() {
+        local out rc
+        : > "$ST_ROOT/wc.args"
+        out="$(REPO_ROOT="$wc_root"; BASE_REF="$1"; export ST_WC_ARGS="$ST_ROOT/wc.args" ST_WC_FAIL="$2"; check_workflow_config 2>&1)"; rc=$?
+        echo "$rc|$(tr '\n' ';' < "$ST_ROOT/wc.args")|$out"
+    }
+    st_wc_expect() { # st_wc_expect <why> <want> <base> <failing option>
+        gw_got="$(st_wc "$3" "$4")"
+        if [ "$gw_got" = "$2" ]; then st_ok "workflow config: $1"; else st_bad "workflow config: $1: got $gw_got, want $2"; fi
+    }
+    st_wc_expect "a missing script fails" "1||scripts/check-workflow-config.sh is missing or not executable" abc -
+    # shellcheck disable=SC2016 # the fake script's own variables
+    printf '%s\n' '#!/bin/bash' 'echo "$*" >> "$ST_WC_ARGS"' '[ "$1" != "$ST_WC_FAIL" ]' > "$wc_root/scripts/check-workflow-config.sh"
+    st_wc_expect "a script that cannot be started fails" "1||scripts/check-workflow-config.sh is missing or not executable" abc -
+    chmod +x "$wc_root/scripts/check-workflow-config.sh"
+    st_wc_expect "both questions, against the merge-base" "0|--validate;--base abc;|" abc -
+    st_wc_expect "invalid settings fail" "1|--validate;|" abc --validate
+    st_wc_expect "a comparison that fails is a failure" "1|--validate;--base abc;|" abc --base
+    st_wc_expect "no merge-base fails" "1|--validate;|no merge-base with origin/main: nothing to compare the settings with" HEAD~1 -
 
     # 2a. The self-tests in parallel (S6 of docs/epics/gate-speed-and-live-activity-flake.md): gate_run_self_tests with
     # a fake list and a fake gate_exec that writes its output, sleeps as its name says and records its start and end.
@@ -1807,6 +1981,10 @@ CASES
     rn_got="$(st_running rn-red full full true true true assembleDebug rn-red)"
     if [ "$rn_got" = "unit tests" ] && [ ! -e "$rn_note" ]; then st_ok "a red gate removes its running note"
     else st_bad "the running note of a red gate: '$rn_got', left: $(cat "$rn_note" 2>/dev/null)"; fi
+    if [ "$(ST_WIRING=scripts/x.sh st_running rn-wiring full full true true true - rn-wiring)" = "unit tests" ] \
+        && [ "$(ST_WIRING=scripts/x.sh st_running rn-wiring-red full full true true true "gate wiring" rn-wiring-red)" = never ]; then
+        st_ok "gate wiring runs before the running note is written, and a failed one never writes it"
+    else st_bad "the running note was there during gate wiring, or after a failed one"; fi
     if [ "$(st_running rn-cheap full full true true true detekt rn-cheap)" = never ]; then st_ok "a gate that fails a cheap check never writes a running note"
     else st_bad "a gate that failed detekt wrote a running note"; fi
     if [ "$(st_running rn-narrowed full full true false false - rn-narrowed "" "" true "" "gate without the UI suites")" = never ] \
@@ -1934,6 +2112,54 @@ CASES
         sc_expect "a file list that could not be read keeps the iOS steps" "$sc_tip|true" chore/demo-android full "git diff failed"
         if [ "$(REPO_ROOT="$sc"; gate_touches_ios no-such-ref)" = true ]; then st_ok "a base that cannot be read needs the iOS steps"
         else st_bad "a base that cannot be read was read as no iOS change"; fi
+        # 2f. When gate wiring runs (gate_diff_has with GATE_WIRING_PATHS), on the same repository.
+        # gw_due <branch> [<base>] [<decision>]: `due|<why>` or `skip|<why>`
+        gw_due() {
+            sc_git switch -q "$1" || return 1
+            (
+                REPO_ROOT="$sc"; BASE_REF="${2:-$sc_base}"; DECISION="${3:-full}"
+                if gate_diff_has "${GATE_WIRING_PATHS[@]}"; then echo "due|$GATE_DIFF_WHY"; else echo "skip|$GATE_DIFF_WHY"; fi
+            )
+        }
+        gw_expect() { # gw_expect <why> <want> <gw_due arguments>
+            local why="$1" want="$2"; shift 2
+            sc_got="$(gw_due "$@")"
+            if [ "$sc_got" = "$want" ]; then st_ok "gate wiring: $why"; else st_bad "gate wiring: $why: got $sc_got, want $want"; fi
+        }
+        # gw_branch <name> <from> <path>...: a branch with one commit per path
+        gw_branch() { local p; sc_git switch -q -c "$1" "$2" || return 1; shift 2; for p in "$@"; do sc_commit "$p" || return 1; done; }
+        local gw_path gw_n=0 gw_main="since the merge-base with origin/main" gw_tip="since the tip of feature/epic/wired"
+        for gw_path in scripts/new.sh scripts/queue/deep/notes.txt config/workflow/project.json config/detekt/detekt.yml \
+            .swiftlint.yml iosApp/.swiftlint.yml config/swiftlint.pin build.gradle.kts settings.gradle.kts \
+            androidApp/app/build.gradle.kts data/build.gradle gradle.properties androidApp/gradle.properties gradle/libs.versions.toml; do
+            gw_n=$((gw_n + 1))
+            gw_branch "chore/trigger-$gw_n" main androidApp/app/First.kt "$gw_path" || st_bad "no scratch branch for $gw_path"
+            gw_expect "a change of $gw_path runs it" "due|$gw_path changed $gw_main" "chore/trigger-$gw_n"
+        done
+        gw_branch chore/app-only main androidApp/app/A.kt iosApp/Packages/Route/B.swift domain/src/C.kt docs/a.md \
+            docs/scripts/a.sh config/kover-floors.properties config/workflows/a.json androidApp/app/build.gradle.kts.md iosApp/x.swiftlint.yml \
+            || st_bad "no scratch branch for an app-only diff"
+        gw_expect "an app-only diff skips it" "skip|no changed file $gw_main can disconnect a check" chore/app-only
+        sc_git switch -q -c chore/script-gone chore/trigger-1 && sc_git rm -q scripts/new.sh && sc_git commit -q -m gone
+        gw_expect "a deleted script runs it" "due|scripts/new.sh changed $gw_main" \
+            chore/script-gone "$(sc_git rev-parse chore/trigger-1)"
+        sc_git switch -q -c chore/script-moved chore/trigger-1 && sc_git mv scripts/new.sh docs.sh && sc_git commit -q -m moved
+        gw_expect "a script that moved out of its folder runs it" "due|scripts/new.sh changed $gw_main" \
+            chore/script-moved "$(sc_git rev-parse chore/trigger-1)"
+        gw_expect "a base that cannot be read runs it" "due|the diff cannot be read: git diff from no-such-ref failed" chore/app-only no-such-ref
+        gw_expect "no merge-base runs it" "due|the diff cannot be read: no merge-base with origin/main" chore/app-only HEAD~1
+        sc_got="$(mktemp() { return 1; }; gw_due chore/app-only)"
+        if [ "$sc_got" = "due|the diff cannot be read: no temporary file" ]; then st_ok "gate wiring: no temporary file runs it"
+        else st_bad "gate wiring: no temporary file: $sc_got"; fi
+        # An epic subtask by its own diff: a sibling's merged script does not count, its own does, whatever the decision is.
+        gw_branch feature/epic/wired main scripts/sibling.sh && gw_branch chore/wired-app feature/epic/wired androidApp/app/W.kt \
+            && gw_branch chore/wired-light feature/epic/wired docs/w.md && gw_branch chore/wired-script feature/epic/wired scripts/own.sh \
+            && gw_branch chore/unwired feature/epic/wired docs/u.md || st_bad "no scratch epic for gate wiring"
+        gw_expect "an epic subtask that changes the app only skips it" "skip|no changed file $gw_tip can disconnect a check" chore/wired-app
+        gw_expect "a light epic subtask is judged by its own diff too" "skip|no changed file $gw_tip can disconnect a check" chore/wired-light "$sc_base" light
+        gw_expect "an epic subtask that changes a script runs it" "due|scripts/own.sh changed $gw_tip" chore/wired-script
+        gw_expect "an ordinary branch with the same commits runs it" "due|scripts/sibling.sh changed $gw_main" chore/unwired
+        gw_expect "the integration branch is judged by the diff to main" "due|scripts/sibling.sh changed $gw_main" feature/epic/wired
     else
         st_bad "no scratch repository for the subtask scope"
     fi

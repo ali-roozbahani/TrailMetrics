@@ -57,6 +57,12 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/check-ui-emulator-free.sh          @ali-roozbahani
 /scripts/classify-changes.sh                @ali-roozbahani
 /scripts/classify-changes-fixtures/         @ali-roozbahani
+# The settings of the workflow, their only reader and their check: what the gate, the hooks and the queue decide with.
+/config/workflow/                           @ali-roozbahani
+/scripts/lib/                               @ali-roozbahani
+/scripts/check-workflow-config.sh           @ali-roozbahani
+/scripts/check-workflow-config.py           @ali-roozbahani
+/scripts/check-workflow-config-fixtures/    @ali-roozbahani
 /scripts/check-full-clone.sh                @ali-roozbahani
 /scripts/check-ci-triggers.sh               @ali-roozbahani
 /scripts/check-ci-triggers.py               @ali-roozbahani

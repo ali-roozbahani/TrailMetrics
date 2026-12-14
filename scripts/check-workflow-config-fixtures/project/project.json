@@ -1,0 +1,28 @@
+{
+  "name": "demo",
+  "owner_login": "demo-owner",
+  "bot_login": "demo-bot",
+  "workspace": "~/work",
+  "state_dir": "/srv/demo-state",
+  "reviewer_agent": "demo-reviewer",
+  "worker_agent": "demo-worker",
+  "required_checks": ["Policy — checks", "Second check"],
+  "platforms": [
+    {
+      "id": "web",
+      "label": "Web",
+      "ci_build_job": "Web build — all",
+      "ui_suites": [
+        {"label": "Web UI tests", "command": ["scripts/web-ui.sh"], "limit_key": "WEB_UI_LIMIT", "log_suffix": "web"},
+        {"label": "Web smoke test", "command": ["scripts/web-ui.sh", "--only", "smoke test"], "limit_key": "WEB_UI_LIMIT", "log_suffix": "web-smoke"}
+      ]
+    },
+    {"id": "desk", "label": "Desk", "ci_build_job": "Desk build", "ui_suites": []}
+  ],
+  "secret_files": [{"path": "app/secret.conf", "worktree_flag": "--web"}],
+  "shared_daemons": [
+    {"match": "exact", "main_class": "org.example.build.Daemon"},
+    {"match": "prefix", "main_class": "org.example.cache."}
+  ],
+  "open_skill_folders": ["/skills/open/"]
+}

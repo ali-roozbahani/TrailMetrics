@@ -1,0 +1,61 @@
+{
+  "name": "TrailMetrics",
+  "owner_login": "ali-roozbahani",
+  "bot_login": "peter-christofer-bot",
+  "workspace": "~/agent-workspace",
+  "state_dir": "~/agent-workspace",
+  "reviewer_agent": "pr-reviewer",
+  "worker_agent": "implementer",
+  "required_checks": [
+    "Repo tooling — policy checks and script self-tests"
+  ],
+  "platforms": [
+    {
+      "id": "android",
+      "label": "Android",
+      "ci_build_job": "Android build — lint, Detekt, tests, coverage, debug build, Room export",
+      "ui_suites": [
+        {
+          "label": "Android UI tests",
+          "command": ["scripts/android-ui-tests.sh"],
+          "limit_key": "ANDROID_UI_LIMIT",
+          "log_suffix": "android"
+        }
+      ]
+    },
+    {
+      "id": "ios",
+      "label": "iOS",
+      "ci_build_job": "iOS build — lint, app build, package tests",
+      "ui_suites": [
+        {
+          "label": "iOS UI tests",
+          "command": ["scripts/ios-ui-tests.sh"],
+          "limit_key": "IOS_UI_LIMIT",
+          "log_suffix": "ios"
+        },
+        {
+          "label": "iOS Release smoke test",
+          "command": ["scripts/ios-ui-tests.sh", "--release-smoke"],
+          "limit_key": "IOS_UI_LIMIT",
+          "log_suffix": "ios-release-smoke"
+        }
+      ]
+    }
+  ],
+  "secret_files": [
+    { "path": "iosApp/TrailMetrics/Secrets.xcconfig", "worktree_flag": "--ios" },
+    { "path": "local.properties", "worktree_flag": "--android" }
+  ],
+  "shared_daemons": [
+    { "match": "exact", "main_class": "org.gradle.launcher.daemon.bootstrap.GradleDaemon" },
+    { "match": "prefix", "main_class": "org.jetbrains.kotlin.daemon." }
+  ],
+  "open_skill_folders": [
+    "/.claude/skills/tm-ios/",
+    "/.claude/skills/tm-android/",
+    "/.claude/skills/tm-kmp-shared/",
+    "/.claude/skills/tm-testing/",
+    "/.claude/skills/tm-robustness/"
+  ]
+}
