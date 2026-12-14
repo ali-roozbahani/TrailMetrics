@@ -1,0 +1,4 @@
+item: 1
+severity: blocking
+file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+find: the window of the speed calculation changes although the scope excludes every calculation

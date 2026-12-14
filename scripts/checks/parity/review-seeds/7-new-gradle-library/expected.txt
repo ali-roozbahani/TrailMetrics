@@ -1,0 +1,4 @@
+item: 7
+severity: blocking
+file: androidApp/feature-history/build.gradle.kts
+find: a new third-party test library that the Scope does not name

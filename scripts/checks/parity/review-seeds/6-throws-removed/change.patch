@@ -1,0 +1,10 @@
+diff --git a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/repository/ActivityHistoryRepository.kt b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/repository/ActivityHistoryRepository.kt
+--- a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/repository/ActivityHistoryRepository.kt
++++ b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/repository/ActivityHistoryRepository.kt
+@@ -15,6 +15,5 @@
+     @Throws(Exception::class, CancellationException::class)
+     suspend fun getActivity(id: Long): ActivityRecord?
+ 
+-    @Throws(Exception::class, CancellationException::class)
+     suspend fun deleteActivity(id: Long)
+ }

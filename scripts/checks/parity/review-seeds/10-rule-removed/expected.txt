@@ -1,0 +1,4 @@
+item: 10
+severity: escalate
+file: .claude/skills/tm-testing/SKILL.md
+find: the rule against Turbine's test block is removed

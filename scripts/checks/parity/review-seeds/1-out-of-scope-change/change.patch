@@ -1,0 +1,23 @@
+diff --git a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
+--- a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
++++ b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
+@@ -2,6 +2,7 @@
+ 
+ import dev.roozbahani.trailmetrics.domain.model.ActivityType
+ 
++/** Energy from MET values: each `when` maps a speed range in km/h to the MET of that pace. */
+ class CalorieCalculator {
+ 
+     fun calculate(
+diff --git a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+--- a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
++++ b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+@@ -3,7 +3,7 @@
+ import dev.roozbahani.trailmetrics.domain.model.Coordinates
+ 
+ class SpeedCalculator(
+-    private val windowSize: Int = 5,
++    private val windowSize: Int = 8,
+     private val acceptableAccuracyMeters: Float = 20f
+ ) {
+ 

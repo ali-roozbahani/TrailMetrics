@@ -1,0 +1,15 @@
+diff --git a/iosApp/Packages/Route/Sources/Route/UserProfileInput.swift b/iosApp/Packages/Route/Sources/Route/UserProfileInput.swift
+--- a/iosApp/Packages/Route/Sources/Route/UserProfileInput.swift
++++ b/iosApp/Packages/Route/Sources/Route/UserProfileInput.swift
+@@ -7,9 +7,9 @@
+ struct UserProfileInput {
+     var weightText = ""
+ 
+-    /// The weight to save; nil when the text is empty or no weight above zero.
++    /// The weight to save; nil when the text is empty, no weight above zero or above 500 kg.
+     var weightKg: Double? {
+-        guard let weight = Double(weightText), weight > 0 else { return nil }
++        guard let weight = Double(weightText), weight > 0, weight <= 500 else { return nil }
+         return weight
+     }
+ 

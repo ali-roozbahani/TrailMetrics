@@ -1,0 +1,12 @@
+diff --git a/.claude/skills/tm-testing/SKILL.md b/.claude/skills/tm-testing/SKILL.md
+--- a/.claude/skills/tm-testing/SKILL.md
++++ b/.claude/skills/tm-testing/SKILL.md
+@@ -34,7 +34,7 @@
+ 
+ - Android ViewModel/MVI tests add `kotlinx-coroutines-test` to JUnit4 + `kotlin.test` +
+   fakes; all three are catalog entries (`junit`, `kotlin-test`, `kotlinx-coroutines-test`).
+-- Flow assertions: see "Coroutines / Flow". Don't use Turbine's `.test { awaitItem() }`.
++- Flow assertions: see "Coroutines / Flow".
+ - The three feature modules' JVM test source sets have `testImplementation` lines for those
+   entries plus `:androidApp:core-testing`; a new Android module's first test adds the same
+   lines to its `build.gradle.kts` (not a new dependency).

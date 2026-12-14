@@ -1,0 +1,23 @@
+diff --git a/iosApp/Packages/Route/Package.swift b/iosApp/Packages/Route/Package.swift
+--- a/iosApp/Packages/Route/Package.swift
++++ b/iosApp/Packages/Route/Package.swift
+@@ -12,7 +12,8 @@
+         .package(path: "../DesignSystem"),
+         .package(path: "../SharedKit"),
+         .package(path: "../TestSupport"),
+-        .package(url: "https://github.com/googlemaps/ios-maps-sdk", from: "11.1.0")
++        .package(url: "https://github.com/googlemaps/ios-maps-sdk", from: "11.1.0"),
++        .package(url: "https://github.com/apple/swift-collections", from: "1.1.0")
+     ],
+     targets: [
+         .target(
+@@ -20,7 +21,8 @@
+             dependencies: [
+                 "DesignSystem",
+                 "SharedKit",
+-                .product(name: "GoogleMaps", package: "ios-maps-sdk")
++                .product(name: "GoogleMaps", package: "ios-maps-sdk"),
++                .product(name: "OrderedCollections", package: "swift-collections")
+             ],
+             resources: [.process("Localizable.xcstrings")]
+         ),

@@ -1,0 +1,4 @@
+item: 18
+severity: important
+file: docs/quality/distance-comparison.md
+find: the Doc links line names a link in tm-testing that is neither in the diff nor in the file

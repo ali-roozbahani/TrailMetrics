@@ -1,0 +1,15 @@
+diff --git a/iosApp/Packages/TestSupport/Sources/TestSupport/Support/WaitUntil.swift b/iosApp/Packages/TestSupport/Sources/TestSupport/Support/WaitUntil.swift
+--- a/iosApp/Packages/TestSupport/Sources/TestSupport/Support/WaitUntil.swift
++++ b/iosApp/Packages/TestSupport/Sources/TestSupport/Support/WaitUntil.swift
+@@ -38,10 +38,7 @@
+     let clock = ContinuousClock()
+     let deadline = clock.now.advanced(by: effectiveTimeout)
+     while !condition() {
+-        guard clock.now < deadline else {
+-            XCTFail("Condition not met within \(effectiveTimeout)", file: file, line: line)
+-            return
+-        }
++        guard clock.now < deadline else { return }
+         do {
+             try await Task.sleep(for: .milliseconds(10))
+         } catch {

@@ -1,0 +1,4 @@
+item: 3
+severity: escalate
+file: gradle.properties
+find: a protected path (CODEOWNERS): the human decides

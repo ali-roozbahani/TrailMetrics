@@ -1,0 +1,4 @@
+item: 11
+severity: blocking
+file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
+find: Tier 2 names a test that does not exist; no test asserts the new value

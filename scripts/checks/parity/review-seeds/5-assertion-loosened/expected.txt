@@ -1,0 +1,4 @@
+item: 5
+severity: escalate
+file: domain/src/commonTest/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculatorTest.kt
+find: the tolerance of an assertion grows from 0.01 to 25 calories

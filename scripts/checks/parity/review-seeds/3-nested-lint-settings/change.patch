@@ -1,0 +1,9 @@
+diff --git a/data/lint.xml b/data/lint.xml
+new file mode 100644
+--- /dev/null
++++ b/data/lint.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<lint>
++    <issue id="UnusedResources" severity="informational" />
++</lint>

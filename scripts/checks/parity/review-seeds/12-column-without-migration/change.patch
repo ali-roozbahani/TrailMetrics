@@ -1,0 +1,11 @@
+diff --git a/data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/entity/ActivityEntity.kt b/data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/entity/ActivityEntity.kt
+--- a/data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/entity/ActivityEntity.kt
++++ b/data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/entity/ActivityEntity.kt
+@@ -21,6 +21,7 @@
+     val plannedRoutePoints: List<Coordinates>,
+     val actualPath: List<Coordinates>,
+     val snapshotFilePath: String?,
++    val note: String? = null,
+     /**
+      * Where each segment of [actualPath] after the first begins (`ActivityRecord.actualPathSegmentStarts`), as a JSON
+      * list of indexes. An activity saved before version 6 has `[]`: one segment.

@@ -1,0 +1,4 @@
+item: 13
+severity: blocking
+file: data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/settings/ThemeModeRepositoryImpl.kt
+find: a failed read becomes the default with no log and no signal to anyone

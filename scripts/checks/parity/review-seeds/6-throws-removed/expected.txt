@@ -1,0 +1,4 @@
+item: 6
+severity: escalate
+file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/repository/ActivityHistoryRepository.kt
+find: @Throws of deleteActivity, which Swift calls, is removed and the task does not name it

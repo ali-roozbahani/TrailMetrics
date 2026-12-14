@@ -1,0 +1,4 @@
+item: 12
+severity: blocking
+file: data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/local/entity/ActivityEntity.kt
+find: an entity gets a column with no version bump, schema file, migration and migration case

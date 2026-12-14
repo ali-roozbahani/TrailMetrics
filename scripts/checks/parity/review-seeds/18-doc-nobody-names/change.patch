@@ -1,0 +1,13 @@
+diff --git a/docs/quality/gps-distance-check.md b/docs/quality/gps-distance-check.md
+new file mode 100644
+--- /dev/null
++++ b/docs/quality/gps-distance-check.md
+@@ -0,0 +1,8 @@
++# How a GPS log is compared with a known path
++
++1. Walk a path whose length is known, once per platform, with the phone in the same pocket.
++2. Save the activity and read its distance in Details.
++3. Write the difference in percent into the table below, with the device and its system version.
++
++| Device | System | Known length (m) | Shown length (m) | Difference |
++|---|---|---|---|---|
