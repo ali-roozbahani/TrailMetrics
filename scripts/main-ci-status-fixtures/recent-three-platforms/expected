@@ -1,0 +1,6 @@
+45 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa #15 success partial
+44 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb #14 success desk-only
+43 cccccccccccccccccccccccccccccccccccccccc #13 cancelled unverified
+42 dddddddddddddddddddddddddddddddddddddddd #12 success full
+41 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee #11 success light
+RECENT green=1 light=1 one-platform=1 red=0 running=0 unverified=1 unacknowledged-red=0 other-green=1

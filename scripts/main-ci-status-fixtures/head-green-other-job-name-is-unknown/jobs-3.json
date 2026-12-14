@@ -1,0 +1,1 @@
+{"jobs": [{"name": "Web build — lint only", "conclusion": "success"}, {"name": "Android build — lint, Detekt, tests, coverage, debug build, Room export", "conclusion": "success"}, {"name": "iOS build — lint, app build, package tests", "conclusion": "success"}]}

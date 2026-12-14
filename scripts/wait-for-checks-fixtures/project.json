@@ -1,0 +1,14 @@
+{
+  "name": "fixtures",
+  "owner_login": "owner",
+  "bot_login": "bot",
+  "workspace": "/srv/fixtures",
+  "state_dir": "/srv/fixtures-state",
+  "reviewer_agent": "reviewer",
+  "worker_agent": "worker",
+  "required_checks": ["Repo tooling — policy checks and script self-tests"],
+  "platforms": [],
+  "secret_files": [],
+  "shared_daemons": [],
+  "open_skill_folders": []
+}

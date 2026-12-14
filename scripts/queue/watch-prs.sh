@@ -12,7 +12,7 @@
 # checks: running | green | red | missing, read by scripts/wait-for-checks.sh itself (one read, no
 # wait: WAIT_FOR_CHECKS_MAX_SECONDS=0) on the head SHA: ALL_GREEN is green, any FAILED line is red, TIMEOUT with a check still running is running, TIMEOUT
 # with nothing running and a required check absent is missing (a PR whose base is neither main
-# nor `feature/**` gets no CI: ci.yml's pull_request filter). A pull request's check is the tooling job; ci.yml's Android and iOS jobs do not run on it (they show as skipped; only an epic PR, never a queue PR, gets them). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
+# nor `feature/**` gets no CI: ci.yml's pull_request filter). A pull request's check is the tooling job; the platforms' build jobs of ci.yml do not run on it (they show as skipped; only an epic PR, never a queue PR, gets them). Behind: `behind_by` of the compare API between the base branch's head and the PR head.
 #
 # --wait takes the open PRs of its first read as the watched set and exits at the first read that
 # shows an event for one of them, printing every event of that read, one per line (exit 0):
@@ -39,20 +39,37 @@
 # With 5 PRs whose checks are done that is 2 calls a minute; a PR whose checks run adds 1 to 2.
 # A failed read is retried: up to 3 failed reads in a row (one step apart); the 4th exits 2.
 #
-# Environment: WATCH_PRS_AUTHOR (peter-christofer-bot). For the self-test, whole seconds:
+# The author is `bot_login` of the settings of the project of the current directory (config/workflow/project.json, read
+# with scripts/lib/project-config.sh); wait-for-checks.sh takes the required checks from the same file. Settings that
+# cannot be read: exit 2 before the first read, the reason on stderr.
+#
+# Environment: WATCH_PRS_AUTHOR (instead of `bot_login`). For the self-test, whole seconds:
 #   WATCH_PRS_MAX_SECONDS (overrides <minutes>)  WATCH_PRS_FAST_SECONDS (300)
 #   WATCH_PRS_FAST_STEP (30)  WATCH_PRS_SLOW_STEP (60)
-# Exit 2: usage error, a missing tool, unreadable data, 4 failed reads in a row. Bash 3.2 compatible.
+# Exit 2: usage error, a missing tool, unreadable settings or data, 4 failed reads in a row. Bash 3.2 compatible.
 set -u -o pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 DIR="$(dirname "$SELF")"
 WAIT_FOR_CHECKS="$DIR/../wait-for-checks.sh"
-AUTHOR="${WATCH_PRS_AUTHOR:-peter-christofer-bot}"
+READER="$DIR/../lib/project-config.sh"
+AUTHOR="${WATCH_PRS_AUTHOR:-}"
 USAGE="usage: scripts/queue/watch-prs.sh --once | --wait [<minutes, 1-360>] | --self-test"
 
 die() { echo "watch-prs: $*" >&2; exit 2; }
 usage() { echo "$USAGE" >&2; exit 2; }
+
+# read_settings: sets AUTHOR unless the environment named one. The settings are read in both cases: without them
+# wait-for-checks.sh cannot answer for any PR.
+read_settings() {
+    local why bot
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && bot="$(project_config_get bot_login)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        die "the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }"
+    fi
+    AUTHOR="${AUTHOR:-$bot}"
+}
 
 elapsed=0
 fails=0
@@ -188,9 +205,17 @@ watch() {
 }
 
 self_test() {
-    local tmp fails=0 c out rc A B C2 G R RUN MISS
+    local tmp fails=0 c out rc A B C2 G R RUN MISS settings broken
     tmp="$(mktemp -d)"
     trap 'rm -rf -- "$tmp"' EXIT
+    # The project every case runs in: its bot is not this project's.
+    unset GIT_DIR GIT_WORK_TREE WATCH_PRS_AUTHOR
+    settings="$tmp/project/config/workflow/project.json"
+    mkdir -p "$(dirname "$settings")" && git init -q "$tmp/project" || exit 1
+    put_settings() { # put_settings [<check>]: the required checks are that one, or the demo project's two
+        sed ${1:+-e "s#\"Policy — checks\", \"Second check\"#\"$1\"#"} -e "" "$DIR/../check-workflow-config-fixtures/project/project.json" > "$settings"
+    }
+    put_settings 'Repo tooling — policy checks and script self-tests'
     A="aaaaaaa$(printf '1%.0s' $(seq 33))"; B="bbbbbbb$(printf '2%.0s' $(seq 33))"; C2="ccccccc$(printf '3%.0s' $(seq 33))"
     M1="ddddddd$(printf '4%.0s' $(seq 33))"; M2="eeeeeee$(printf '5%.0s' $(seq 33))"
     run_() { printf '{"name":"%s","status":"%s","conclusion":%s,"head_sha":"x","id":1}' "$1" "$2" "$3"; }
@@ -209,14 +234,14 @@ self_test() {
     RDF="{\"check_runs\":[$(req_ '"failure"'),$(runs_ submit-gradle completed '"failure"' 3)]}"
     pr_() { # pr_ <number> <head sha> [<author>] [<base>]
         printf '{"number":%s,"user":{"login":"%s"},"base":{"ref":"%s"},"head":{"ref":"chore/pr-%s","sha":"%s"},"draft":false}' \
-            "$1" "${3:-peter-christofer-bot}" "${4:-main}" "$1" "$2"
+            "$1" "${3:-demo-bot}" "${4:-main}" "$1" "$2"
     }
     case_() { c="$tmp/cases/$1"; mkdir -p "$c" "$tmp/state/$1"; }
     # The steps are counted, not timed: a no-op `sleep` keeps the self-test fast.
     mkdir -p "$tmp/bin"; printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/sleep"; chmod +x "$tmp/bin/sleep"
     put() { printf '%s\n' "$2" > "$c/$1"; }   # put <file> <content>
     run() { # run <args...>: the script against case $c
-        out="$(PATH="$tmp/bin:$DIR/queue-fixtures:$PATH" FAKE_GH_DIR="$c" FAKE_GH_STATE="$tmp/state/$(basename "$c")" \
+        out="$(cd "$tmp/project" && PATH="$tmp/bin:$DIR/queue-fixtures:$PATH" FAKE_GH_DIR="$c" FAKE_GH_STATE="$tmp/state/$(basename "$c")" \
             WATCH_PRS_MAX_SECONDS="${MAXS:-6}" WATCH_PRS_FAST_SECONDS=2 WATCH_PRS_FAST_STEP=1 WATCH_PRS_SLOW_STEP=2 \
             bash "$SELF" "$@" 2>&1)" && rc=0 || rc=$?
     }
@@ -311,6 +336,30 @@ OPEN 1"
     if [ "$rc" = 1 ] && [ "$out" = "TIMEOUT open: #1" ] && [ "$(grep -c 'pulls?state=open' "$tmp/state/retry-budget/log")" = 2 ]; then
         echo "ok   retries in --wait count toward the maximum wait"
     else echo "FAIL retries in --wait: exit $rc, $out, $(grep -c 'pulls?state=open' "$tmp/state/retry-budget/log") list reads" >&2; fails=$((fails + 1)); fi
+    # The settings: WATCH_PRS_AUTHOR wins over the bot, every required check counts, and without settings nothing is read.
+    case_ author; base_; put pulls.json "[$(pr_ 1 "$A"),$(pr_ 2 "$B" someone)]"; put compare-bbbbbbb.json '{"behind_by":0}'; put checks-bbbbbbb.json "$G"
+    export WATCH_PRS_AUTHOR=someone
+    run --once; expect "WATCH_PRS_AUTHOR names the author" 0 "#2	main	chore/pr-2 ${B:0:12}	open	behind=0	checks=green
+OPEN 1"
+    unset WATCH_PRS_AUTHOR
+    put_settings
+    case_ two-required; base_; put pulls.json "[$(pr_ 1 "$A"),$(pr_ 2 "$B")]"; put compare-aaaaaaa.json '{"behind_by":0}'; put compare-bbbbbbb.json '{"behind_by":0}'
+    put checks-aaaaaaa.json "{\"check_runs\":[$(run_ 'Policy — checks' completed '"success"')]}"
+    put checks-bbbbbbb.json "{\"check_runs\":[$(run_ 'Policy — checks' completed '"success"'),$(run_ 'Second check' completed '"success"')]}"
+    run --once; expect "each of two required checks has to be there" 0 "#1	main	chore/pr-1 ${A:0:12}	open	behind=0	checks=missing
+#2	main	chore/pr-2 ${B:0:12}	open	behind=0	checks=green
+OPEN 2"
+    for broken in missing empty malformed; do
+        case "$broken" in missing) rm -f "$settings" ;; empty) : > "$settings" ;; malformed) echo '{' > "$settings" ;; esac
+        case_ "settings-$broken"; base_; put pulls.json "[$(pr_ 1 "$A")]"
+        for a in --once --wait; do
+            run "$a"
+            case "$rc $out" in
+                "2 watch-prs: "*"(config/workflow/project.json) cannot be used"*) [ ! -e "$tmp/state/settings-$broken/log" ] ;;
+                *) false ;;
+            esac && echo "ok   settings $broken: $a exits 2 without a read" || { echo "FAIL settings $broken, $a: exit $rc: $out" >&2; fails=$((fails + 1)); }
+        done
+    done
     for a in "" "--wait 0" "--wait 361" "--wait x" "--once 3" "--bogus"; do
         out="$(bash "$SELF" $a 2>&1)"; rc=$?
         [ "$rc" = 2 ] && echo "ok   usage error: '$a'" || { echo "FAIL '$a' does not exit 2 ($rc)" >&2; fails=$((fails + 1)); }
@@ -341,6 +390,7 @@ for v in "$MAX" "$FAST_PHASE" "$FAST_STEP" "$SLOW_STEP"; do
 done
 [ "$FAST_STEP" -ge 1 ] && [ "$SLOW_STEP" -ge 1 ] || die "the WATCH_PRS_*_STEP times must be at least 1 second"
 for tool in gh jq; do command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed"; done
+read_settings
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 if [ "$MODE" = once ]; then once; else watch; fi

@@ -1,0 +1,14 @@
+{
+  "name": "library",
+  "owner_login": "library-owner",
+  "bot_login": "library-bot",
+  "workspace": "/srv/library",
+  "state_dir": "/srv/library-state",
+  "reviewer_agent": "reviewer",
+  "worker_agent": "worker",
+  "required_checks": ["Checks"],
+  "platforms": [],
+  "secret_files": [],
+  "shared_daemons": [],
+  "open_skill_folders": []
+}
