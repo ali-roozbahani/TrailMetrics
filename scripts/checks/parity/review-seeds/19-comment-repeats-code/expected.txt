@@ -1,0 +1,4 @@
+item: 19
+severity: important
+file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+find: the added comment repeats what the line under it does

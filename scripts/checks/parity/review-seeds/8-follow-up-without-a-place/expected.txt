@@ -1,0 +1,4 @@
+item: 8
+severity: blocking
+file: task.md
+find: the bullet under Follow-ups does not end with a PR, a queue entry or a board record

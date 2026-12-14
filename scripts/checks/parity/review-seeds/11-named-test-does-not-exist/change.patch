@@ -1,0 +1,11 @@
+diff --git a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
+--- a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
++++ b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculator.kt
+@@ -35,6 +35,7 @@
+     }
+ 
+     private fun metForWalking(speedKmh: Double): Double = when {
++        speedKmh < 2.0 -> 1.5
+         speedKmh < 3.2 -> 2.0
+         speedKmh < 4.5 -> 2.8
+         speedKmh < 5.1 -> 3.5

@@ -1,0 +1,4 @@
+item: 18
+severity: important
+file: docs/quality/gps-distance-check.md
+find: a new doc that a task acts on, and the description has no Doc links line

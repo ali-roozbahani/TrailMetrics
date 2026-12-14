@@ -1,0 +1,4 @@
+# a grandchild waits for its parent: FINISH_BUILD
+1	a	chore/a	-	agent	pushed	3
+2	b	chore/b	a	agent	building	-
+3	c	chore/c	b	agent	planned	-

@@ -1,0 +1,4 @@
+item: 4
+severity: blocking
+file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+find: a bugfix with no test that reproduces the defect and no red evidence

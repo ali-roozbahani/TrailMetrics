@@ -1,0 +1,3 @@
+# a ready child of a dropped parent: HOLD
+1	a	chore/a	-	agent	dropped	-
+2	b	chore/b	a	agent	ready	-

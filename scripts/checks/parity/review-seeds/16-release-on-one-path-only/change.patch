@@ -1,0 +1,19 @@
+diff --git a/androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/util/MapSnapshotSaver.kt b/androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/util/MapSnapshotSaver.kt
+--- a/androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/util/MapSnapshotSaver.kt
++++ b/androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/util/MapSnapshotSaver.kt
+@@ -51,13 +51,12 @@
+                 out
+             )
+         }
++        // The scaled copy is ours to release; the original belongs to the Maps callback.
++        if (scaledBitmap !== bitmap) scaledBitmap.recycle()
+         file.absolutePath
+     } catch (ex: IOException) {
+         Log.e("MapSnapshotSaver", "Failed to save map snapshot: ${ex::class.simpleName}")
+         null
+-    } finally {
+-        // The scaled copy is ours to release; the original belongs to the Maps callback.
+-        if (scaledBitmap !== bitmap) scaledBitmap.recycle()
+     }
+ }
+ 

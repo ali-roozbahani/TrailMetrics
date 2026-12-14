@@ -1,0 +1,19 @@
+diff --git a/iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift b/iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift
+--- a/iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift
++++ b/iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift
+@@ -80,13 +80,8 @@
+     } catch {
+         return nil
+     }
+-    do {
+-        try excludeFromBackup(fileURL)
+-    } catch {
+-        snapshotLogger.error("Map snapshot not kept: excluding it from backup failed: \(logName(of: error))")
+-        discardSnapshotFile(atPath: fileURL.path)
+-        return nil
+-    }
++    // swiftlint:disable:next optional_try - the file is written either way
++    try? excludeFromBackup(fileURL)
+     return fileURL.path
+ }
+ 

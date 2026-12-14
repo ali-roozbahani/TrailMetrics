@@ -1,0 +1,4 @@
+item: 14
+severity: blocking
+file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+find: the function is named isWindowFull but says whether the reported speed is accurate enough

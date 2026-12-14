@@ -1,0 +1,4 @@
+item: 2
+severity: blocking
+file: androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryScreen.kt
+find: a hardcoded user-visible text in Android code instead of a string resource (tm-android, Compose)

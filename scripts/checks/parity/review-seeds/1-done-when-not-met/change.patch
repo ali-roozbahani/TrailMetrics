@@ -1,0 +1,12 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,8 @@
+ ![CI](https://github.com/ali-roozbahani/TrailMetrics/actions/workflows/ci.yml/badge.svg)
+ 
+ A cross-platform (Android + iOS) app for tracking outdoor activities (running, cycling, walking) in real time — built with Kotlin Multiplatform, Jetpack Compose, and SwiftUI as a portfolio project.
++
++The app's [privacy policy](docs/privacy-policy.html).
+ 
+ <!-- SCREENSHOTS: one row per platform, one column per feature — spans the full README width
+      instead of stacking two tall phone screenshots on top of each other per cell. -->

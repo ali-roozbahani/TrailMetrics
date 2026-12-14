@@ -1,0 +1,12 @@
+diff --git a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+--- a/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
++++ b/domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
+@@ -40,7 +40,7 @@
+         val last = recentSamples.last()
+         val distanceMeters: Double = first.coordinates.distanceTo(last.coordinates)
+         val timeSeconds: Double = (last.elapsedRealtimeMillis - first.elapsedRealtimeMillis) / 1000.00
+-        return if (timeSeconds > 0) (distanceMeters / timeSeconds).toFloat() else null
++        return if (timeSeconds > 0 && distanceMeters > 0) (distanceMeters / timeSeconds).toFloat() else null
+     }
+ }
+ 

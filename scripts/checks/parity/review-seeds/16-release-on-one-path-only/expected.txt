@@ -1,0 +1,4 @@
+item: 16
+severity: blocking
+file: androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/util/MapSnapshotSaver.kt
+find: the release moves out of finally, so a failed write no longer releases the bitmap
