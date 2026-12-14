@@ -795,7 +795,7 @@ gate_project_self_test() {
     # The framework variants: the test-only one before the package tests, the production one in (d), and the iOS UI tests,
     # which build the test-only one again, last of all.
     if [ "$(grep -E 'build-kmp-framework|^iOS UI tests:' "$ST_ROOT/order.args" | tr '\n' '/')" \
-        ='KMP XCFramework (test-only variant): scripts/build-kmp-framework.sh --variant uitest/KMP XCFramework: scripts/build-kmp-framework.sh/iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh/' ] \
+        = 'KMP XCFramework (test-only variant): scripts/build-kmp-framework.sh --variant uitest/KMP XCFramework: scripts/build-kmp-framework.sh/iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh/' ] \
         && [ "$(tail -n 1 "$ST_ROOT/order.steps")" = "iOS UI tests" ]; then
         st_ok "the production framework is built after the test-only variant, and the iOS UI tests come last"
     else st_bad "the framework variants: $(grep 'build-kmp-framework' "$ST_ROOT/order.args" | tr '\n' '/')"; fi
