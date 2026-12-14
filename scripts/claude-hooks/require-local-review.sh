@@ -361,7 +361,7 @@ handle_pre_tool_use() {
     command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')"
     if touches_records "$command"; then
         read_settings "${cwd:-$PWD}" || REVIEWER=reviewer # blocked either way: only the name in the message needs them
-        echo "Blocked: the local review records are written by the reviewer's own report only (SubagentStop hook). Do not call 'local-review-gate.sh record' or touch the local-reviews directory; run the $REVIEWER instead.'local-review-gate.sh disposition' and 'check' are allowed." >&2
+        echo "Blocked: the local review records are written by the reviewer's own report only (SubagentStop hook). Do not call 'local-review-gate.sh record' or touch the local-reviews directory; run the $REVIEWER instead. 'local-review-gate.sh disposition' and 'check' are allowed." >&2
         # disposition/check are the allowed uses of the script; they do not mention the directory.
         return 2
     fi

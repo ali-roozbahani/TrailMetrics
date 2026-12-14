@@ -63,7 +63,7 @@ USAGE="usage: scripts/local-review-prepare.sh [--base <ref>] <body file> | --sel
 refuse() { echo "local-review-prepare: refused: $*" >&2; exit 1; }
 
 prepare() {
-    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc status problems tree
+    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc_reader rc status problems tree
     [ -f "$body" ] || refuse "the PR description draft '$body' does not exist"
     local root here gd reviewer why config_check file
     if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
@@ -111,7 +111,10 @@ $problems"
         echo 'none (script not on the base)' > "$in/rule-changes"
     else
         rc="$(mktemp -d)"
-        if git archive "$base" -- scripts/check-skill-rule-changes.sh scripts/check-skill-rule-changes.py \
+        # The reader of the settings goes with it when the base has one: the script may take its lists through it.
+        rc_reader="$(git ls-tree --name-only "$base" scripts/lib/project-config.sh)" || rc_reader=""
+        # shellcheck disable=SC2086 # one path or nothing
+        if git archive "$base" -- scripts/check-skill-rule-changes.sh scripts/check-skill-rule-changes.py $rc_reader \
             | tar -x -C "$rc" && bash "$rc/scripts/check-skill-rule-changes.sh" "$base" "$sha" > "$rc/out"; then
             mv -- "$rc/out" "$in/rule-changes"
         else
@@ -317,12 +320,16 @@ self_test() {
     }
     git -C "$repo" switch -q -c feature/epic/settings
     cp "$SCRIPT_DIR/check-workflow-config.sh" "$SCRIPT_DIR/check-workflow-config.py" "$repo/scripts/"
+    # A stand-in for the base's rule script: it says whether the reader of the settings lies next to it.
+    printf '#!/bin/bash\n[ -f "$(dirname "$0")/lib/project-config.sh" ] && echo "reader there" || echo "no reader"\n' > "$repo/scripts/check-skill-rule-changes.sh"
+    : > "$repo/scripts/check-skill-rule-changes.py"
     commit "chore: add the settings check"
     git -C "$repo" switch -q -c chore/settings
     echo four > "$repo/four.txt"; commit "chore: no settings change"
     review_settings() { run --base feature/epic/settings "$tmp/body.md"; }
     check "a change without settings is prepared" "prepared the review" 0 review_settings
     config_is "config-changes: nothing is weaker" "none"
+    check "rule-changes: the base's script has the base's reader next to it" "reader there" 0 cat "$in/rule-changes"
     sed -i.bak 's/"demo-reviewer"/"other-reviewer"/' "$settings_file" && rm "$settings_file.bak"; commit "chore: another reviewer"
     check "a weaker setting is prepared" "prepared the review" 0 review_settings
     config_is "config-changes: the weakening" "WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-reviewer"
