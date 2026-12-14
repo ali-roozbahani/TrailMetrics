@@ -127,7 +127,7 @@ When every subtask is merged:
 
 ## 5. The report
 
-Before the report is sent and before the PR is opened, `scripts/epic/check-report.sh <the PR description draft>` and then `scripts/epic/check-report.sh <the report text, written to a file>` must pass: each fails and names the file when a protected-path file that the run changed (the plan, a skill, a script, CODEOWNERS, ...) is not in the text, including one that only the last fix of the run touched. The report lists every such file (`PROTECTED_CHANGED <n>` and its lines). Run it again after the last commit: it reads the branch as it is.
+Before the report is sent and before the PR is opened, `scripts/epic/check-report.sh <the PR description draft>` and then `scripts/epic/check-report.sh <the report text, written to a file> --final-report` must pass: each fails and names the file when a protected-path file that the run changed (the plan, a skill, a script, CODEOWNERS, ...) is not in the text, including one that only the last fix of the run touched. The report lists every such file (`PROTECTED_CHANGED <n>` and its lines). Run it again after the last commit: it reads the branch as it is.
 
 The report of `tm-agent-loop`, "Report", ends the run: the epic PR's link and head SHA, the state of CI, the PR's number, the review steps and the merge method ("Create a merge commit", which keeps the subtask merges; the owner merges in the GitHub web UI, so no command: `tm-agent-loop`, `queue.md`, "The owner wait"), the human checks of the plan's epic-level Tier 2 that the owner has to do with their steps, the account of every local review, each subtask's and the whole branch's (verdict, `[important]` findings, judged notes, what was done and why), and **"Drift found"** with the **"Evidence"** below.
 
@@ -143,6 +143,11 @@ The "Drift found" part has a short measured comparison from the run record, with
 - the assumptions of this skill that the run confirmed or corrected (the worktree `cwd`, the push hook with a merge commit at HEAD, the local merge order, the run record), each with its evidence.
 
 The owner judges the decision from this, not from opinion, and changes it if the evidence says he was wrong.
+
+### Workflow review
+
+The report ends with the Workflow review of `tm-agent-loop`, "Report" (owner decision of 2026-12-14). `Time lost:` uses the run record's times. `--final-report`
+fails when the section or one of its four lines is missing or empty.
 
 ## Resuming after the PR is open
 
