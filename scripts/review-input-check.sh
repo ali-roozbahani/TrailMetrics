@@ -26,8 +26,13 @@
 # Bash 3.2 compatible.
 set -u
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SELF="$ROOT/scripts/review-input-check.sh"
+# Where things are (owner decision D12 of docs/epics/neutral-workflow.md): this script and the skill whose rules it copies are
+# files of the method, found from this script's own folder (METHOD_ROOT, its parent), not from a project. It reads no project:
+# the checkout it checks is its first argument, so the current directory does not matter (the self-test shows it outside any
+# git work tree).
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || { echo "review-input-check: cannot find its own folder" >&2; exit 2; }
+METHOD_ROOT="$(cd "$SELF_DIR/.." && pwd)"
+SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
 USAGE="usage: scripts/review-input-check.sh <checkout dir> <input dir> <SHA> <BASE> | --self-test"
 CODES="INPUT_MISSING HEAD_OR_BASE_MISMATCH TREE_NOT_CLEAN GIT_HEAD_MISMATCH CLASSIFIER_ERROR"
 INPUTS="head base branch status commits diff protected rule-changes config-changes"
@@ -132,7 +137,7 @@ self_test() {
     expect "a protected file" OK "$tree"
 
     # The skill still says what the checks above assume.
-    skill="$ROOT/.claude/skills/tm-pr-review/SKILL.md"
+    skill="$METHOD_ROOT/.claude/skills/tm-pr-review/SKILL.md"
     listed="$(sed -n '/^Before reviewing, check all of these/,/^No other code and no free-text/p' "$skill" | sed -n 's/^- `\([A-Z_]*\)[ `:].*/\1/p' | tr '\n' ' ')"
     if [ "$listed" = "$CODES " ]; then echo "ok   the skill's closed list of codes is the script's"; else
         echo "FAIL the skill lists '$listed', the script checks '$CODES '" >&2; fails=$((fails + 1)); fi
@@ -144,6 +149,16 @@ self_test() {
 
     out="$(bash "$SELF" 2>&1)" && rc=0 || rc=$?
     if [ "$rc" = 2 ]; then echo "ok   a usage error exits 2"; else echo "FAIL usage error: exit $rc" >&2; fails=$((fails + 1)); fi
+
+    # Started outside any git work tree (GIT_CEILING_DIRECTORIES keeps git from looking above the scratch folder), by its path:
+    # the same answers, from the checkout of its argument.
+    mkdir -p "$tmp/plain"
+    out="$(cd "$tmp/plain" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF" "$tree" "$in" "$sha" "$base" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" = 0 ] && [ "$out" = OK ]; then echo "ok   started outside a git work tree: the checkout of its argument is checked"
+    else echo "FAIL started outside a git work tree: exit $rc, '$out'" >&2; fails=$((fails + 1)); fi
+    out="$(cd "$tmp/plain" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF" "$repo" "$in" "$sha" "$base" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" = 1 ] && [ "$out" = "NO_VERDICT: GIT_HEAD_MISMATCH" ]; then echo "ok   started outside a git work tree: a mismatch is still found"
+    else echo "FAIL started outside a git work tree, a mismatch: exit $rc, '$out'" >&2; fails=$((fails + 1)); fi
     if [ "$fails" -eq 0 ]; then echo "review-input-check self-test: all passed"; else echo "review-input-check self-test: $fails failed" >&2; fi
     [ "$fails" -eq 0 ]
 }
