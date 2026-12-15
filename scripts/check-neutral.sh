@@ -287,8 +287,13 @@ def pattern(any_case):
 patterns = [(p, case) for p, case in ((pattern(False), False), (pattern(True), True)) if p is not None]
 PLAN = re.compile(r"docs/epics/[A-Za-z0-9._/-]+")
 # The history of a rule: a sentence that names its source (a PR, a plan), or a `Why:` up to the end of its paragraph.
-SOURCE = re.compile(r"(?:^|(?<=[\s(]))(PR )?#[0-9]{2,}(?![0-9A-Za-z_])|docs/epics/", re.MULTILINE)
+SOURCE = re.compile(r"(?:^|(?<=[\s(]))(PR )?#[0-9]{2,}(?![0-9A-Za-z_])|docs/epics/|(?<![0-9])20[0-9]{2}-[01][0-9]-[0-3][0-9](?![0-9])",
+                    re.MULTILINE)
 WHY = re.compile(r"(?<![A-Za-z])Why:")
+# Owner decision D14 (docs/epics/neutral-workflow.md): a history sentence is excused only when it records a source or a date (SOURCE),
+# never when it carries an instruction (these words).
+INSTRUCTION = re.compile(r"(?<![A-Za-z])(must|never|always|should|shall|do not|don't|has to|have to|is required|are required)(?![A-Za-z])",
+                         re.IGNORECASE)
 PARAGRAPH_END = re.compile(r"\n[ \t#]*\n|\n[ \t]*(?:#[ \t]*)?(?:[-*|]|[0-9]+\.)[ \t]")
 SENTENCE_END = re.compile(r"[.;](?=\s+[A-Z(`*])|\n[ \t#]*\n|\n[ \t]*(?:#[ \t]*)?(?:[-*|]|[0-9]+\.)[ \t]")
 COMMENT_LINE = re.compile(r"[ \t]*#")
@@ -315,7 +320,7 @@ def history_spans(text, prose):
     for end in ends:
         if end <= start:
             continue
-        if SOURCE.search(text, start, end):
+        if SOURCE.search(text, start, end) and not INSTRUCTION.search(text, start, end):
             spans.append((start, end))
         start = end
     for match in WHY.finditer(text):
@@ -323,7 +328,8 @@ def history_spans(text, prose):
         end = stop.start() if stop else len(text)
         if not prose:
             end = min([end] + [b for b in code_breaks(text) if b > match.end()])
-        spans.append((match.start(), end))
+        if SOURCE.search(text, match.start(), end) and not INSTRUCTION.search(text, match.start(), end):
+            spans.append((match.start(), end))
     return spans
 
 
@@ -445,7 +451,7 @@ self_test() {
     printf '%s\n' '#!/bin/bash' 'webpack --mode demo' > "$repo/scripts/build-web.sh"
     printf '%s\n' '#!/bin/bash' 'echo started' > "$repo/scripts/other/started.sh"
     printf '%s\n' '# Method' '' 'The plan docs/epics/demo-web.md says so.' '' \
-        '- A rule for every project. Why: in the first run the Web build of demo broke,' '  so it was written down.' \
+        '- A rule for every project. Why: in the first run, on 2026-11-02, the Web build of demo broke,' '  so it was written down.' \
         '- Another rule; the web build broke in #12, which is why it exists.' '' 'Read the project profile.' \
         > "$repo/skills/method/SKILL.md"
     st_git add -A && st_git commit -q -m base || return 1
@@ -472,6 +478,11 @@ self_test() {
     expect "a planted UI suite is found" 1 "UI suite 'WEB_UI_LIMIT'" "echo 'Raise WEB_UI_LIMIT.' >> scripts/tools/run.sh"
     expect "a term in a method script is found, with its line" 1 "scripts/tools/run.sh:4: account 'demo-bot'" "echo '# pushed as demo-bot' >> scripts/tools/run.sh"
     expect "a term is never found inside another word" 0 - "echo 'Websites, demos, desktops, webpacks and mywebapp/ are other words.' >> $m"
+    # D14 (docs/epics/neutral-workflow.md): a rule's history is excused only when it records a source or a date, and never when it carries
+    # an instruction.
+    expect "D14: a dated history sentence lets its term stand" 0 - "echo 'On 2026-11-03 the web build broke once.' >> $m"
+    expect "D14: a Why: without a source or a date does not" 1 "platform 'web'" "printf '%s\\n' '' '- A third rule. Why: the web build broke.' >> $m"
+    expect "D14: a sourced history sentence that carries an instruction does not" 1 "platform 'web'" "echo 'The web build broke in #13, so it must always run first.' >> $m"
     expect "a planted script that the list lacks, in a method folder, is found" 1 "scripts/new.sh: a script that config/workflow/neutral-files.txt lacks (it is in the method folder scripts/)" "echo 'echo new' > scripts/new.sh"
     expect "a planted script that a method script starts and the list lacks is found" 1 "scripts/other/started.sh: a script that config/workflow/neutral-files.txt lacks (scripts/tools/run.sh names it)" "echo 'scripts/other/started.sh' >> scripts/tools/run.sh"
     expect "a started script that is the project's passes" 0 - "echo 'scripts/other/started.sh' >> scripts/tools/run.sh; echo 'project scripts/other/started.sh' >> config/workflow/neutral-files.txt"
