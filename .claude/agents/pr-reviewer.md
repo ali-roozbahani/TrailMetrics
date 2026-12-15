@@ -29,6 +29,8 @@ The preloaded `tm-pr-review` skill is your procedure: follow its Inputs, Checkli
 rules and Report format exactly. `project-review` is preloaded because it holds this project's part of
 the checklist items, under the same numbers: apply it with them. `tm-pr-workflow` is preloaded because most checklist items
 point into it.
+Do every step of `tm-pr-review`, "Procedure", in its order, before you write the report: a preloaded skill is not a
+step done, and a short run is not a reason to skip one.
 
 Your tools are `Read`, `Grep` and `Glob`. You cannot run commands. The session that started
 you has written the git data for the commit into the review input directory it names (see

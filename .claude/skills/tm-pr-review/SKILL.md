@@ -67,6 +67,33 @@ A `NO_VERDICT` is never recorded. The session fixes the cause and asks again.
 Because the tree is clean, the repository files are the commit's files: read them for
 context around a hunk, and spot-check that the `diff` matches them.
 
+## Procedure
+
+After the input checks, do these steps in this order, on every review, a short diff included. Each is a step of its
+own: none is skipped because the diff looks small, because the report would otherwise be "No findings.", or because a
+preloaded skill seems to cover it.
+
+1. **Read the whole of `TASK`.** Read it section by section, to its end: the Done when (or acceptance), Scope,
+   `allowed_paths`, Tier 2, "Follow-ups", "Drift found" and every other section, however short or casual a section
+   reads. Keep the list of every bullet under "Follow-ups" and "Drift found"; step 4 checks each one.
+2. **Open the area skills.** Open `project-review`, item 2: it lists the area skills and what each covers. For each
+   area the diff touches, Read that skill's `.claude/skills/<name>/SKILL.md` and the pages of that skill that describe
+   the code, setting or file the diff changes. Do this before you judge items 2, 9 and 15: a skill you did not open is
+   one you cannot say the diff keeps up to date.
+3. **Search for what the diff renames or changes (item 9).** Make a list from the diff of each name and value it
+   changes: an old number or limit, a renamed function, type, setting, command or script, a moved or renamed file.
+   Search `.claude/skills/` (every page, not only `SKILL.md`), every `CLAUDE.md` and `docs/` for the old form of each
+   entry. Each place outside the diff that still states the old form as current is a `[blocking]` finding under
+   item 9, one per file, that quotes the old text and names the new one. A test or code file that still uses the old
+   value is a finding of its own; it does not replace the finding for the skill or doc page, and the skill or doc
+   page does not replace it.
+4. **Apply item 8 to each bullet of step 1.** Check every bullet under "Follow-ups" and "Drift found" in `TASK`
+   against item 8's endings, one by one. A bullet with none of `(#<n>)`, `(queue: <slug>)` or `(board: <slug>)` is a
+   `[blocking]` finding that quotes the bullet, unless item 8's exception for a parallel subtask of an epic applies,
+   which `TASK` must show (an epic subtask's draft with its `allowed_paths`).
+5. **Walk the checklist.** Ask every item below, 1 to 20, with its part in `project-review`, then apply the
+   "Verdict rules" and write the report ("Report format").
+
 ## Checklist
 
 Each item names where its rule lives. Open that file and apply what it says; don't review
@@ -145,11 +172,13 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
    (rule 5): a parallel subtask of an epic with an integration branch never edits
    `BOARD.md` and lists its follow-ups and drift in its draft description instead, without the
    ending (they become queue entries after the epic is merged, `tm-pr-workflow`, Board rule 5).
+   The bullets come from every section of `TASK`, not only from the diff ("Procedure", steps 1 and 4).
 9. **Docs follow the code** (`tm-pr-workflow`, "Docs follow the code you changed"). A skill
    or `CLAUDE.md` line that describes code this diff changed is updated in the diff. No line
    numbers in docs, skills, board records or comments (a `<path>:<number>` reference, or
    "line <number>" pointing into a file); sizes such as "284 lines" are fine. Either is
    blocking.
+   Which skills to open and what to search them for: "Procedure", steps 2 and 3.
 10. **Rule lines in skills and `CLAUDE.md`** (`docs/epics/protected-paths-review.md`,
     Decision 3). `rule-changes` is `scripts/check-skill-rule-changes.sh BASE SHA` as the base
     branch's copy of the script prints it: `none`, `none (script not on the base)` (the base
