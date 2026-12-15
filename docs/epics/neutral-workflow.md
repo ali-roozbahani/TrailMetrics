@@ -92,6 +92,12 @@ The owner changed the plan; the edits these subtasks name to `scripts/pre-push-c
   judged. Planted cases in the script's self-test: an added key escalates; an added key with a weakened existing value is still
   caught; a failure of the base's check for another reason still gives NO_VERDICT. S9b's allowed paths gain
   `scripts/local-review-prepare.sh`.
+- **D21. S9b accepted with the five keys; the review skill learns the `key added` lines in S10.** S9b is accepted at 7a48f7a6 with
+  `not_yet_tracked_patterns`, `classifier_checks`, `worktree_leftover_dirs`, `kept_processes` and `self_test_groups` at today's
+  values, if its full gate and full parity run are green. S10 (whose allowed paths already hold the review skill under its old and new
+  name) adds to the review skill: the reviewer names every added key with its value, compares it with the behavior it replaced, and
+  says whether it loosens anything. That text is a commit of its own, which S10's rename proof sets aside. Then the queue entry
+  `pr-review-names-key-added-lines` is dropped.
 - The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
   continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
   owner named the two others).
@@ -659,6 +665,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "The parity tools of this subtask and of the whole branch are taken from S9's merge commit, outside the repository. Proof: replacing the names back gives the parent commit's files byte for byte, apart from the removal of scripts/checks/parity/."
     - "ci.yml changes in comments only. Plans under docs/epics/ keep the old names; project-profile has the table of old and new names. BOARD.md gets the new names in the orchestrator's board commit, since a subtask never edits it."
     - "The last parity run, before the harness is removed: 0 differences apart from the names and the added checks."
+    - "D21: the review skill says how the reviewer handles each `key added` line of config-changes: it names the key and its value, compares it with the behavior it replaced, and says whether it loosens anything; in a commit of its own, set aside by the rename proof. Then the queue entry pr-review-names-key-added-lines is dropped."
   tier2: none - no user-visible behavior
 ```
 
