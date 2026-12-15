@@ -2265,7 +2265,7 @@ fi
 if [ "$DECISION" = test-only ]; then
     gate_decide gate_test_only_report
     if [ "$GATE_NARROWED" = true ]; then
-        # No script path in this block: scripts/check-heavy-scripts.sh reads the gate's DECISION blocks.
+        # No script path in this block: the project's checks that read the gate as text read its DECISION blocks.
         echo "    narrowed subtask pass: recorded for the epic merge step, no push marker"
     fi
 fi
