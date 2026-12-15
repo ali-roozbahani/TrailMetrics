@@ -27,7 +27,8 @@ with the same force: the one there names this project's tool or path.
 - GitHub as the host, with `gh` logged in as the bot account (`bot_login` in `config/workflow/project.json`), `jq` and `python3`.
 - A default branch named `main`.
 - The settings in `config/workflow/` that this skill's scripts read: `project.json` (the accounts, `workspace`, `state_dir`, the
-  reviewer and worker agents, `required_checks`, `platforms`, `secret_files`, `open_skill_folders`), `scope.json` (the classifier's
+  reviewer and worker agents, `required_checks`, `platforms`, `secret_files`, `open_skill_folders` and the lists the scripts need, such as
+  `not_yet_tracked_patterns` and `classifier_checks`), `scope.json` (the classifier's
   rules) and `gate-steps.sh` (the gate's steps). Settings that cannot be read stop the gate, the hooks and the queue (fail closed).
 
 ## Topic files
