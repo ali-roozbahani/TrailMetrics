@@ -33,7 +33,7 @@ equal the prompt's.
 (the full `BASE..SHA` diff), `protected` (the classifier's output), `rule-changes` (the
 rule-change script's output as the base branch's copy of it computes it; checklist item 10) and
 `config-changes` (the settings that became weaker, as the base branch's copy of the settings check
-computes them; checklist item 20).
+computes them, and the keys the head adds that that copy does not know; checklist item 20).
 
 Before reviewing, check all of these. If one fails, the whole report is the single line
 `NO_VERDICT: <CODE>`, with the code of the first check that failed, from this closed list:
@@ -266,7 +266,14 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
     `scripts/check-workflow-config.sh --base`: one line `WEAKER <file>: <what>: <old> -> <new>` per setting that became
     weaker, or `none`, or `none (the base has no settings check)`. Each `WEAKER` line is `ESCALATE_TO_HUMAN` with the
     reason `settings weakened`, also when `TASK` explains it: one finding per line, which quotes the line and says what
-    the change lets through. Any other content (an empty file too) is `ESCALATE_TO_HUMAN` with the same reason.
+    the change lets through. A line `key added: <key>` means that the base's copy of the check does not know a key
+    the head's settings add; that copy still judged every other setting, so the file can hold `WEAKER` lines too. Each
+    `key added` line is `ESCALATE_TO_HUMAN` with the reason `settings weakened`, also when `TASK` explains it: one
+    finding per line, which names the key and its value in the head's settings file (`diff`), compares that value
+    with the behavior it replaced (what the scripts did before the key existed, read from `diff` and the base's
+    files), and says whether it loosens anything: a step, check, path, file or person that the old behavior stopped
+    or checked and the new value lets through, or `loosens nothing` with the reason. Any other content (an empty file
+    too) is `ESCALATE_TO_HUMAN` with the same reason.
 
 ## Verdict rules
 
@@ -306,6 +313,7 @@ PROTECTED: none | <file>, <file>, ...
 4. [note] <escalation reason>: <file> (<symbol or quoted text>): <why the human decides>
 5. [note] rule-weakened: <file> ("<listed text>"): <weakens the rule or not, and why>
 6. [note] settings weakened: <file> ("<WEAKER line>"): <what the change lets through>
+7. [note] settings weakened: <file> ("key added: <key>"): <the key's value>; <the behavior it replaced>; <what it loosens, or loosens nothing, and why>
 ```
 
 Then numbered findings, blocking first, then important, then notes, or the single line
@@ -362,7 +370,10 @@ as part of that HEAD, not one by one.
    PR makes to them is in `diff`. If `rule-changes` cannot be written it
    says so, and the reviewer answers `NO_VERDICT: INPUT_MISSING rule-changes`.
    It writes `config-changes` the same way, with the base's copy of `scripts/check-workflow-config.sh --base`: its
-   `WEAKER` lines, or `none`, or `none (the base has no settings check)`. When that copy fails it writes no file and
+   `WEAKER` lines, or `none`, or `none (the base has no settings check)`. When that copy fails only because the head
+   adds keys it does not know, the script sets those keys aside, lets that copy judge every other setting, and writes
+   one line `key added: <key>` per added key with any `WEAKER` lines (owner decision D20 of epic `neutral-workflow`);
+   item 20 says how the reviewer judges them. When that copy fails for any other reason it writes no file and
    says so, and the reviewer answers `NO_VERDICT: INPUT_MISSING config-changes`.
 
 2. Start the reviewer with the prompt `scripts/local-review-prepare.sh` printed and nothing
