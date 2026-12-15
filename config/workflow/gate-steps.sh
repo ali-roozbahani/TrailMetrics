@@ -1206,7 +1206,8 @@ CASES
         sp_expect "the integration branch is judged by the diff to main" "due|scripts/heavy-run.sh changed $gw_main" feature/epic/proof
         # Both steps of (w), with the gate's own lines: an app-only diff skips both with a reason, a list that cannot be read
         # runs both.
-        sp_got="$(sc_git switch -q chore/app-only-method && (
+        gw_branch chore/app-only-plain main androidApp/app/Z.kt docs/z.md || st_bad "no scratch branch for an app-only diff without scripts"
+        sp_got="$(sc_git switch -q chore/app-only-plain && (
             REPO_ROOT="$sc"; BASE_REF="$sc_base"; gate_read_method_list "$sp_list"
             run_step() { echo "run $1"; }; gate_skip() { echo "skip $1: $2"; }
             gate_diff_checks; SECOND_PROJECT_PROBLEM="the list of method files cannot be read: x"; gate_diff_checks) | tr '\n' '/')"
