@@ -656,6 +656,42 @@ def run_settings_case(entry, base_settings, head_settings, exit_code, listed, st
     return ""
 
 
+def front_matter_folders_problem(script_dir):
+    """None when, for the same settings, the folders whose front matter this script compares are the folders that
+    check-protected-paths.py leaves open (`open_skill_folders`), else a message. The check of the time when each script held
+    a copy of the list, kept (owner decision D7 of the epic neutral-workflow): both read the list now, and this finds a
+    script that stops reading it, or reads it in another way, for this project's settings and for another project's."""
+    import importlib.util
+    source = script_dir / "check-protected-paths.py"
+    try:
+        spec = importlib.util.spec_from_file_location("check_protected_paths", source)
+        protected = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(protected)
+    except (OSError, SyntaxError, ImportError) as error:
+        return f"cannot load {source}: {error}"
+    real = script_dir.parent / SETTINGS
+    try:
+        texts = [("this project's settings", real.read_text(encoding="utf-8")),
+                 ("another project's settings", settings_text(("/.claude/skills/shop/", "/skills/open/")))]
+    except OSError as error:
+        return f"cannot read {real}: {error}"
+    for name, text in texts:
+        tmp = tempfile.mkdtemp(prefix="tm-front-matter-folders-")
+        try:
+            repo = Path(tmp)
+            self_git(repo, "init", "-q")
+            base = commit_files(repo, {SETTINGS: text.encode("utf-8")}, "settings")
+            ours = sorted(front_matter_folders(repo, base))
+            theirs = sorted(p.lstrip("/") for p in protected.load_settings(repo).open_folders)
+        except (GitError, RuntimeError) as error:
+            return f"{name}: {error}"
+        finally:
+            remove_scratch(tmp)
+        if not ours or ours != theirs:
+            return f"{name}: the front-matter folders {ours} differ from the open folders of check-protected-paths.py {theirs}"
+    return None
+
+
 def self_test(script_dir):
     failed = total = 0
     print("--- rule-word matcher")
@@ -677,6 +713,12 @@ def self_test(script_dir):
         problem = check()
         failed += bool(problem)
         print(f"    {'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
+
+    print("--- front-matter folders equal the open folders of check-protected-paths.py")
+    total += 1
+    problem = front_matter_folders_problem(script_dir)
+    failed += bool(problem)
+    print(f"    {'FAIL' if problem else 'ok  '} front-matter folders" + (f": {problem}" if problem else ""))
 
     fixtures = script_dir / FIXTURES
     entry = script_dir / "check-skill-rule-changes.sh"
