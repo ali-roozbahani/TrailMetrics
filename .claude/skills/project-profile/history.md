@@ -1,9 +1,9 @@
 # This repository's precedents for the method's rules
 
-Read from `tm-pr-workflow`. The rules are there; this file holds the PRs of this repository that the method skills named as examples,
+Read from `pr-workflow`. The rules are there; this file holds the PRs of this repository that the method skills named as examples,
 word for word. A history line that gives the reason of a rule and holds a rule word stays in the method skill where it is.
 
-From `tm-pr-workflow`, "Branching":
+From `pr-workflow`, "Branching":
 
 - Use the name from the task's `Branch:` line. If it uses any other prefix (`docs/`, `ci/`,
   `fix/`, ...), switch to the closest allowed one and say so under "Assumptions" in the PR.
@@ -11,12 +11,12 @@ From `tm-pr-workflow`, "Branching":
 - Slug: lowercase, hyphenated, describes the change (`chore/fix-gate-test-coverage`,
   `bugfix/route-reset-profile-refetch`).
 
-From `tm-pr-workflow`, "Boundaries", the rule on third-party dependencies (its whole text: `SKILL.md` of this skill, "Skills"):
+From `pr-workflow`, "Boundaries", the rule on third-party dependencies (its whole text: `SKILL.md` of this skill, "Skills"):
 
 - #34 hit this and
   reported it rather than adding `sqlite-bundled`'s JVM artifact.
 
-From `tm-pr-workflow`, `retry-budget.md`:
+From `pr-workflow`, `retry-budget.md`:
 
 - The budget covers only the local gate loop. It does **not** cover:
   - Review feedback on an open PR. Each requested change is a new commit on the same
@@ -25,7 +25,7 @@ From `tm-pr-workflow`, `retry-budget.md`:
     reviewer's correction led to a new, separately scoped task. None of them was a gate
     failure: all of #30–#37 were green in CI on the first run.
 
-From `tm-pr-workflow`, `tier2.md`:
+From `pr-workflow`, `tier2.md`:
 
 - For docs-, test-, CI- or skill-only changes, say plainly that nothing
   user-visible changes (see #32, #35).

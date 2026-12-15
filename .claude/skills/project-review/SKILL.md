@@ -1,11 +1,11 @@
 ---
 name: project-review
-description: What a reviewer needs to know about this app - this project's part of the review checklist items of `tm-pr-review`, under the same item numbers (area skills, floor files, SKIE and `@Throws`, dependency files, test levels, Room, Swift main actor, Kotlin and Swift comments), its verdict reasons, and the build commands a worker needs. Preloaded by the `pr-reviewer` together with `tm-pr-review`. Not the review method itself.
+description: What a reviewer needs to know about this app - this project's part of the review checklist items of `pr-review`, under the same item numbers (area skills, floor files, SKIE and `@Throws`, dependency files, test levels, Room, Swift main actor, Kotlin and Swift comments), its verdict reasons, and the build commands a worker needs. Preloaded by the `pr-reviewer` together with `pr-review`. Not the review method itself.
 ---
 
 # TrailMetrics review items
 
-This project's part of the checklist in `tm-pr-review`. A part belongs to the item with the same number and is asked
+This project's part of the checklist in `pr-review`. A part belongs to the item with the same number and is asked
 with it; the method's text of that item applies too. An item without a heading here has no project part.
 
 ## Checklist
@@ -15,7 +15,7 @@ with it; the method's text of that item applies too. An item without a heading h
 `tm-kmp-shared` (module boundaries), `tm-android`
 (MVI shape, Compose, Koin, deprecated APIs), `tm-ios` (ViewModel/View shape, SKIE use,
 deprecated APIs), `tm-robustness` (crashes, ANR, exceptions, dispatchers, process death,
-leaks, performance; rule ids and severities), `tm-design` (UI changes and `design/`: its "Review rule"), `tm-testing` (testing stack, no
+leaks, performance; rule ids and severities), `design-folder` (UI changes and `design/`: its "Review rule"), `tm-testing` (testing stack, no
 MockK/Turbine/JUnit5/AssertK/Truth).
 
 Test counts: for each Gradle module and iOS package whose tests the diff changes, and for the iOS UI tests when the diff

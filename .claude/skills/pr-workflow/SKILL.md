@@ -1,5 +1,5 @@
 ---
-name: tm-pr-workflow
+name: pr-workflow
 description: Use for every task that will end in a commit, push or PR — creating the branch, running the Tier 1 local gate (scripts/pre-push-check.sh), the 2-attempt retry budget, commit message and PR title format, what the PR description must contain, Tier 2 (the automated test for each user-visible behavior, or a human check with its reason), and the standing boundaries (files not to touch as a side effect, no new dependencies, no module-boundary crossing, stating assumptions, following the task's reference pattern). Not for how to write the code itself (see the project's code skills, named in project-profile) or for planning multi-agent epics.
 ---
 
@@ -34,7 +34,7 @@ with the same force: the one there names this project's tool or path.
 ## Topic files
 
 Read each file when the task reaches its topic, not before; a reviewer reads it for a diff that touches the topic.
-Section headings are unchanged, so a reference to `tm-pr-workflow`, "<heading>", is found in this file or in the file
+Section headings are unchanged, so a reference to `pr-workflow`, "<heading>", is found in this file or in the file
 named here. The detail files that already existed (`gate-steps.md`, `gate-enforcement.md`, `tier2.md`, `board.md`,
 `flake-log.md`, `pr-description-extras.md`, `test-counts.md`, `task-template.md`, `after-pr-open.md`,
 `enforcement-and-history.md`) are named where this file points to them.
@@ -70,7 +70,7 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   (`project-profile`, `github.md`).
 - `scripts/main-ui-run.sh --status` prints the last full UI run of every platform on `main` (its SHA, result and
   time) and `DUE <reason>` or `NOT_DUE <reason>`. `DUE` is reported first; with an empty queue run
-  `scripts/main-ui-run.sh --auto` before the task (`tm-agent-loop`, section 9), so a run that was due when the
+  `scripts/main-ui-run.sh --auto` before the task (`agent-loop`, section 9), so a run that was due when the
   last session ended is not forgotten. It never fails the start of a task.
 - `scripts/main-ci-status.sh --recent 5` prints, newest first, one line per run (run id, merge SHA,
   PR number or `-`, conclusion or `running`, `full`, `light` or `<platform id>-only` for a green run, failed job
@@ -104,7 +104,7 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   - The owner's "go on" after such a report is the trigger for
     `scripts/main-ci-status.sh --ack <run id>`, and, for a red run that is not the runner shortage, for the entry of
     its fix or revert, first in the queue: `scripts/queue/queue.sh add main-ci-red-<run id> --branch
-    bugfix/main-ci-red-<run id> --first --kind agent --task <file>` (`tm-agent-loop`, `queue.md`, "A red run of
+    bugfix/main-ci-red-<run id> --first --kind agent --task <file>` (`agent-loop`, `queue.md`, "A red run of
     `main`"). `--ack` stores the highest acknowledged run id in `main-ci-ack` in the state folder (`state_dir` in
     `config/workflow/project.json`) and never lowers it. Runs at or below it are not unacknowledged: one
     `--ack` acknowledges every red run up to that id.
@@ -148,7 +148,7 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   `fix/`, ...), switch to the closest allowed one and say so under "Assumptions" in the PR.
 - Branch from the local `main` that "Before starting" left equal to `origin/main`, never from
   `origin/main` directly, unless the task names a different base or the branch is a queue entry
-  built on its parent's local branch (`tm-agent-loop`, section 9).
+  built on its parent's local branch (`agent-loop`, section 9).
 - Slug: lowercase, hyphenated, describes the change (`chore/fix-gate-test-coverage`,
   `bugfix/login-reset-profile-refetch`).
 
@@ -167,7 +167,7 @@ failing step stops the gate, which is then fixed within the retry budget; `--sta
 never pass a secret on a build tool's command line, and never read, print, create or commit a secrets file of the project; one heavy run
 at a time, through `scripts/heavy-run.sh`; the coverage verification, the project's schema and floor checks and the shallow-clone check
 are gate steps; the local reviewer's verdict for HEAD must be recorded before the full gate, which refuses to start without it, and
-before every push, or the push hook refuses it (order `--static`, review, full gate: `tm-agent-loop`, section 5).
+before every push, or the push hook refuses it (order `--static`, review, full gate: `agent-loop`, section 5).
 
 How it is enforced (the full text, with the exact shapes of the push and PR commands, is in `gate-enforcement.md`; read it before the first commit):
 
@@ -204,7 +204,7 @@ The user-visible behavior of a change is validated by automated tests, not by a 
   The Markdown files of the reference skills (the folders of `open_skill_folders` in `config/workflow/project.json`) are not protected
   (their folders have ownerless lines in CODEOWNERS; `scripts/check-protected-paths.py` leaves a file there open when its name ends in
   `.md` and protects any other file there, a script, a binary or a settings file), so an agent may edit them in a task that calls for it;
-  the reviewer judges that diff like any other, and the rule-change signal (`tm-pr-review` item 10) escalates any removed or rewritten
+  the reviewer judges that diff like any other, and the rule-change signal (`pr-review` item 10) escalates any removed or rewritten
   rule line.
 - An agent never merges a PR that touches a protected path. The human merges those. The epic PR into
   `main` is always the human's; the subtasks of an epic are not PRs (`epic-orchestration`).
@@ -256,7 +256,7 @@ The user-visible behavior of a change is validated by automated tests, not by a 
 
 ## After the PR is open
 
-The agent continues with `tm-agent-loop`, sections 6 and 8 (`watching-ci.md`, `merge.md`), and posts the "Merge check" comment on
+The agent continues with `agent-loop`, sections 6 and 8 (`watching-ci.md`, `merge.md`), and posts the "Merge check" comment on
 every PR. The human's part that follows, for context, is in `after-pr-open.md`.
 
 Review comments turn into new commits on the same branch, each through the gate again.

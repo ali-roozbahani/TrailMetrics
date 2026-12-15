@@ -6,7 +6,7 @@ The constant of `Haversine.kt` says which radius it is. The board keeps the miss
 Scope: the comment and `BOARD.md`.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.

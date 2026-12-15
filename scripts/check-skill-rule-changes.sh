@@ -4,10 +4,10 @@
 # sentence of that line that holds a rule word reappears unchanged, word for word, in the added
 # lines of the same hunk of the same file (how a line splits into sentences: the docstring of
 # check-skill-rule-changes.py). The local reviewer gets its output as the review input `rule-changes`,
-# computed by the BASE branch's copy of this script (tm-pr-review, "Inputs"; scripts/local-review-prepare.sh).
+# computed by the BASE branch's copy of this script (pr-review, "Inputs"; scripts/local-review-prepare.sh).
 # It also lists, as `<file>:-: (front matter changed) <how>; ...`, every Markdown file in the five
 # reference skill folders (ownerless in CODEOWNERS) whose YAML front matter the diff adds, removes or
-# edits (tm-pr-review, item 3).
+# edits (pr-review, item 3).
 #
 #   scripts/check-skill-rule-changes.sh [--repo <dir>] <base> <head>   git diff <base> <head>
 #   scripts/check-skill-rule-changes.sh --self-test                     run the fixtures in

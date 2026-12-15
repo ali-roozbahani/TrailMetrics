@@ -24,13 +24,13 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   `--task <file>` (or `--task -` for stdin) and refuses without a text, an empty one included. The text
   is kept in `tasks/<slug>.md` next to the queue file and printed by `queue.sh task <slug>`. Write it as
   the task template asks (what to do, its scope, when it is done).
-- **Every follow-up and drift the agent can do** (`tm-pr-workflow`, "Board", rule 1) is an entry
+- **Every follow-up and drift the agent can do** (`pr-workflow`, "Board", rule 1) is an entry
   of its own: `add <slug> --branch <type>/<slug> --task <file> [--after <parent slug>] [--kind owner]`.
   `--after` only when it needs the parent's change; `--kind owner` when its PR will touch a
   protected path or needs the owner's review, or the entry waits for a question to the owner. The slug is its name in the parent's PR description
   (`(queue: <slug>)`) until its PR exists.
 - **An `[important]` reviewer finding the agent will fix in a PR of its own** is such an entry: `add`
-  it first, then dispose the finding as `queued <slug>` (`tm-pr-review`, "Orchestrator's part",
+  it first, then dispose the finding as `queued <slug>` (`pr-review`, "Orchestrator's part",
   step 5). The push gate accepts the disposition only for a slug that is an entry of the queue
   file and not dropped; it does not check that the entry fixes the finding.
 - **No limit on open entries** (owner decision of 2026-11-27). The agent works through related tasks
@@ -38,7 +38,7 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   to the end of the queue with `add`, however many entries are open. An entry comes only from what the
   work or its review found, never from browsing for work (the board, the code, other records); the task's
   own PR, named or picked with `check-board.sh --next`, is the exception.
-- **A follow-up that needs the owner is still an entry** (`tm-pr-workflow`, "Board", rule 1): `--kind owner`, at
+- **A follow-up that needs the owner is still an entry** (`pr-workflow`, "Board", rule 1): `--kind owner`, at
   the end of the queue, with the question and one recommended option in the report; the rest of the queue goes on,
   and the entry is built after the owner answers. `queue.sh` has no status for "waiting for the owner"; `kind owner`
   and the report carry it.
@@ -171,19 +171,19 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   that lands is the tree the local gate tested on the PR's head (merge condition 6). Where the platforms' builds do not run on a queue PR, a full push run of `main` is the
   first CI build of the platforms' code, so a red run there is a
   regression or the runner shortage; a light push run (a merge of docs, skills or tooling) builds none, a
-  one-platform run (`<platform id>-only`) builds one, and neither verifies anything older (`tm-pr-workflow`, "Before starting"). Each merge has its own push run (never cancelled), so a red run names its
+  one-platform run (`<platform id>-only`) builds one, and neither verifies anything older (`pr-workflow`, "Before starting"). Each merge has its own push run (never cancelled), so a red run names its
   commit, and the next entry merges `origin/main` and runs the full gate before it is pushed, which builds the
   previous merge again. Before every merge (and before the start of a task, as
-  `tm-pr-workflow`, "Before starting" says) take one instant, non-blocking read:
+  `pr-workflow`, "Before starting" says) take one instant, non-blocking read:
 
   ```bash
   scripts/main-ci-status.sh --recent 5
   ```
 
   `unacknowledged-red=0`: merge. A run still `running` is not a reason to wait, and a cancelled run (`unverified`,
-  exit 5) is reported with what verifies it and is not a stop (`tm-pr-workflow`, "Before starting"). An unacknowledged
+  exit 5) is reported with what verifies it and is not a stop (`pr-workflow`, "Before starting"). An unacknowledged
   red run, or a read that fails (exit 4): stop everything (no push, no merge, no build) and report
-  it as `tm-pr-workflow`, "Before starting" says; only the owner's "go on" acknowledges it, except the
+  it as `pr-workflow`, "Before starting" says; only the owner's "go on" acknowledges it, except the
   runner-not-acquired case that section names, which the agent acknowledges itself.
 - **A red run of `main`: the fix or the revert.** After the owner's "go on" for a red run that is not the
   runner shortage (it runs `scripts/main-ci-status.sh --ack <run id>`), the fix or the revert of that run is the
@@ -198,7 +198,7 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   commit, and the choice:
   - **fix**: the reproducing test first (the failed CI step is a gate step), red on the merged code, then the fix;
   - **revert**: `git revert <merge commit>` on the entry's branch (its own tool call), when the cause is not
-    found, or the fix does not pass the gate, within the gate's 2 counted fix attempts (`tm-pr-workflow`, "Retry budget").
+    found, or the fix does not pass the gate, within the gate's 2 counted fix attempts (`pr-workflow`, "Retry budget").
     The owner may name the choice in his "go on".
   Either PR has no build CI, like every PR: the gate on its exact head (merge condition 6) and `main`'s next push
   run are its proof.
@@ -226,7 +226,7 @@ shows and does not notice that it moved after the owner's review.
 
 ## A new session
 
-A session never continues from memory. It starts with `tm-pr-workflow`, "Before starting", then
+A session never continues from memory. It starts with `pr-workflow`, "Before starting", then
 `scripts/queue/queue.sh show`, `scripts/queue/watch-prs.sh --once` and `queue.sh next`. Where the
 file and GitHub disagree, GitHub wins: a PR merged or closed meanwhile is recorded (`set`) first.
 A `building` entry is finished (`FINISH_BUILD`). A run that finds open entries continues them
@@ -246,7 +246,7 @@ waits for).
 
 ## The full UI run on main
 
-Moved word for word from `SKILL.md`, section 9 (the bullet that was there). The rule is unchanged; it is still cited as `tm-agent-loop`, section 9.
+Moved word for word from `SKILL.md`, section 9 (the bullet that was there). The rule is unchanged; it is still cited as `agent-loop`, section 9.
 
 - **The full UI run on main** (owner decision of 2026-11-15). When `queue.sh next` prints `DONE`, before the
   final report, with the clone on a clean, pulled `main`, run `scripts/main-ui-run.sh --auto`. The script
@@ -256,6 +256,6 @@ Moved word for word from `SKILL.md`, section 9 (the bullet that was there). The 
   records the result, and on a red keeps the logs and adds the queue entry `main-ui-red-<sha>`: that entry is
   the first of the queue, and `queue.sh next` says what to do (a `bugfix/` PR through the gate). A run that was
   due when a session ended is shown by `scripts/main-ui-run.sh --status` at the start of the next task
-  (`tm-pr-workflow`, "Before starting"): run `--auto` then if the queue is empty. Before a release (a tag, a
+  (`pr-workflow`, "Before starting"): run `--auto` then if the queue is empty. Before a release (a tag, a
   store build) run `scripts/main-ui-run.sh --release`: it runs when due and exits 0 only when the full run of
   the current `main` is green. Nothing in this repository releases yet, so the release step must call it.

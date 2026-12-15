@@ -1,6 +1,6 @@
 # The dependency bump in this project
 
-Read from `tm-pr-workflow`, `dependency-bump.md`. The rules are there; this file holds them as they name this project's files and tools,
+Read from `pr-workflow`, `dependency-bump.md`. The rules are there; this file holds them as they name this project's files and tools,
 word for word as the method said them before it was made neutral.
 
 A bump that deprecates APIs ends with no deprecated call and no suppression. With `allWarningsAsErrors = true`

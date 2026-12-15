@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A mechanical copy of the reviewer's input checks (tm-pr-review, "Inputs"), for the self-test below. The
+# A mechanical copy of the reviewer's input checks (pr-review, "Inputs"), for the self-test below. The
 # reviewer itself is a model that reads the skill's prose; this script applies the same rules to a checkout
 # so that a rule which would reject a checkout the reviewer really meets is found before it is merged (#276 added a
 # rule that rejected the CI reviewer's tree of then, which had no .git, and every reviewer run answered NO_VERDICT).
@@ -137,7 +137,7 @@ self_test() {
     expect "a protected file" OK "$tree"
 
     # The skill still says what the checks above assume.
-    skill="$METHOD_ROOT/.claude/skills/tm-pr-review/SKILL.md"
+    skill="$METHOD_ROOT/.claude/skills/pr-review/SKILL.md"
     listed="$(sed -n '/^Before reviewing, check all of these/,/^No other code and no free-text/p' "$skill" | sed -n 's/^- `\([A-Z_]*\)[ `:].*/\1/p' | tr '\n' ' ')"
     if [ "$listed" = "$CODES " ]; then echo "ok   the skill's closed list of codes is the script's"; else
         echo "FAIL the skill lists '$listed', the script checks '$CODES '" >&2; fails=$((fails + 1)); fi

@@ -6,12 +6,12 @@ and, at its end, what the epics that have run confirmed or corrected ("What the 
 Recorded so that the epics that run can confirm or correct them:
 
 - Branch naming `feature/epic/<slug>` and sibling subtask branches: the retired workflow doc
-  named no convention. It was first thought that `ci.yml`'s `feature/**` trigger forces the prefix; that trigger filters the base branch of a pull request, so it forces nothing, and the prefix is the branch-type rule of `tm-pr-workflow`, "Branching" (corrected 2026-11-19).
+  named no convention. It was first thought that `ci.yml`'s `feature/**` trigger forces the prefix; that trigger filters the base branch of a pull request, so it forces nothing, and the prefix is the branch-type rule of `pr-workflow`, "Branching" (corrected 2026-11-19).
 - (Superseded 2026-11-19, see below.) Protection for epic branches through a single ruleset: the retired workflow doc
   predated required checks on `main` and said nothing about epic branches.
 - (Superseded 2026-11-19, see below.) Subtask merges into the epic branch: the retired workflow doc only forbade merging into
   `main`. Decision 5 of `docs/epics/agentic-dev-loop.md` now lets an agent merge them under
-  `tm-agent-loop`'s conditions; the human merges every other subtask PR.
+  `agent-loop`'s conditions; the human merges every other subtask PR.
 - The plan lives in `docs/epics/<slug>.md`: the retired workflow doc said the plan must be
   reviewed, not where it goes.
 - "Ready" means the dependency is merged, not just its PR opened.
@@ -25,7 +25,7 @@ Added on 2026-11-19, when the skill was read against the first epic's plan (`run
 
 - The plan is on `main` (merged by the owner, which is the approval) before the integration branch exists. Earlier text had the plan itself as the first commit on the epic branch.
 - A subtask worker is an `implementer` that the orchestrator integrates. The earlier text had a subtask agent that opened its own PR, which the push hook (a recorded local review of the commit),
-  the depth lock on subagents and `tm-agent-loop`, "Never", do not allow.
+  the depth lock on subagents and `agent-loop`, "Never", do not allow.
 - The command "run the epic `<slug>`" starts or resumes a run. An epic run does not use the local PR queue, and the queue must be at `DONE` or only waiting for the owner when an epic starts.
 - **The owner's decision of 2026-11-19: a subtask is not a PR, and the first run tests it.** Each subtask is built by its worker, taken in by the orchestrator, reviewed and gated locally, and merged locally into the integration
   branch (a merge commit with the trailer `Epic-Subtask: <id>`). There is no per-subtask PR and no per-subtask CI. When every subtask is merged, the branch is reviewed and gated as a whole, pushed once, and one PR

@@ -6,7 +6,7 @@ The published privacy policy is linked for a reader of the repository.
 Scope: `README.md` and `shared/README.md`. Done when: both files link `docs/privacy-policy.html`.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.

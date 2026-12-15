@@ -20,6 +20,6 @@ What a project records here, and where this one has it:
 - **Where CI's push trigger runs.** A branch that CI's push trigger does not name gets CI only once its PR is open; a full run of such
   a branch is `workflow_dispatch`, started by hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by
   `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a
-  runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
+  runner-not-acquired red run (`pr-workflow`, "Before starting").
 - **The repository's history before these rules**: commit types, PR descriptions and branch prefixes used before the rules, commits
   that reached `main` without a PR, and how this skill's readings (the Boundaries list, the retry budget) came about.

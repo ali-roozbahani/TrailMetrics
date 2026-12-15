@@ -1,6 +1,6 @@
 ---
-name: tm-pr-review
-description: The pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the twenty checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. The project's part of the items is in project-review. Not for writing code or running the gate (see tm-pr-workflow).
+name: pr-review
+description: The pre-push review checklist, used by the read-only `pr-reviewer` subagent (`.claude/agents/pr-reviewer.md`) and by the session that starts it. Covers the review inputs, the twenty checklist items, verdict rules (APPROVE, CHANGES, ESCALATE_TO_HUMAN), the fixed report format, and how the session starts the reviewer and records the verdict for the gate. The project's part of the items is in project-review. Not for writing code or running the gate (see pr-workflow).
 ---
 
 # Pre-push review
@@ -103,14 +103,14 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
 1. **Task.** The diff does what `TASK`'s Done when (or acceptance) says, and nothing its
    Scope says must not change. If `TASK` lists `allowed_paths`, every changed file in
    `diff` is inside them. Missing work or an out-of-scope file is blocking. A fix of the
-   task's own subject within the sweep bound (`tm-pr-workflow`, "Docs follow the code you
+   task's own subject within the sweep bound (`pr-workflow`, "Docs follow the code you
    changed") is in scope, not creep; one over the bound or of another subject is out of scope.
 2. **Repo skills** for the touched areas: the area skills that `project-review`, item 2, lists with what
-   each covers, and `tm-pr-workflow` (branch prefix in `branch`,
+   each covers, and `pr-workflow` (branch prefix in `branch`,
    `type(scope): summary` commit format, Boundaries). Read them under
    `.claude/skills/<name>/SKILL.md`. Also `CLAUDE.md`'s hard rules. For the commit format and the headings of
-   the PR description, which are in `.claude/skills/tm-pr-workflow/commits-push-pr.md`, Read that file too.
-   For a diff that adds or removes tests, also Read `.claude/skills/tm-pr-workflow/test-counts.md`: Tier 1
+   the PR description, which are in `.claude/skills/pr-workflow/commits-push-pr.md`, Read that file too.
+   For a diff that adds or removes tests, also Read `.claude/skills/pr-workflow/test-counts.md`: Tier 1
    gives the before and after counts it describes, for each module or package whose tests the diff
    changes (`project-review`, item 2), or says the step that would count them was skipped.
    A new hardcoded user-visible string is blocking, in any module of any platform (the rule of each: `project-review`, item 2).
@@ -153,9 +153,9 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
    signatures, or the errors it declares? What counts and when it is `ESCALATE_TO_HUMAN`: `project-review`, item 6.
 7. **New dependencies.** Any change to a file or block that declares a dependency or a build plugin
    (`project-review`, item 7, names them) must be named in `TASK`'s Scope. Otherwise blocking
-   (`CLAUDE.md`, "Hard rules"; `tm-pr-workflow`, Boundaries).
-8. **Board and queue bookkeeping** (`tm-pr-workflow`, "Board", rule 1; the rules are in
-   `.claude/skills/tm-pr-workflow/board.md`, which you Read). Every bullet under
+   (`CLAUDE.md`, "Hard rules"; `pr-workflow`, Boundaries).
+8. **Board and queue bookkeeping** (`pr-workflow`, "Board", rule 1; the rules are in
+   `.claude/skills/pr-workflow/board.md`, which you Read). Every bullet under
    "Follow-ups" and "Drift found" ends with `(#<n>)`, `(queue: <slug>)` or `(board: <slug>)`; a
    bullet with none is blocking. Each `BOARD.md` record the diff adds states in its Problem one
    of the reasons rule 1 admits (an owner decision or design the owner opened, an epic,
@@ -164,16 +164,16 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
    reason is a same-subject fix within the sweep bound, are blocking; a record the task
    started from is deleted in its own commit (`chore(board): remove <slug>`); no `After` or
    skill/doc mention of a removed slug is left; the change is not board-only (a diff that
-   touches only `CI_FLAKES.md` is judged like any other), except a sweep PR (`tm-pr-workflow`,
+   touches only `CI_FLAKES.md` is judged like any other), except a sweep PR (`pr-workflow`,
    Board rule 4): only `BOARD.md` changes, every added record has `Source: sweep <skill>`
    with the skill on the "Open sweeps" line of Board rule 4 as it is in the base (a Source
    line naming another skill is blocking), and "What changed" says the owner's sweep task
    names it; a missing Source line or sentence is blocking. Exception
    (rule 5): a parallel subtask of an epic with an integration branch never edits
    `BOARD.md` and lists its follow-ups and drift in its draft description instead, without the
-   ending (they become queue entries after the epic is merged, `tm-pr-workflow`, Board rule 5).
+   ending (they become queue entries after the epic is merged, `pr-workflow`, Board rule 5).
    The bullets come from every section of `TASK`, not only from the diff ("Procedure", steps 1 and 4).
-9. **Docs follow the code** (`tm-pr-workflow`, "Docs follow the code you changed"). A skill
+9. **Docs follow the code** (`pr-workflow`, "Docs follow the code you changed"). A skill
    or `CLAUDE.md` line that describes code this diff changed is updated in the diff. No line
    numbers in docs, skills, board records or comments (a `<path>:<number>` reference, or
    "line <number>" pointing into a file); sizes such as "284 lines" are fine. Either is
@@ -197,8 +197,8 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
     softened, a limit loosened) or not (moved, reworded with the same force, a count
     corrected); the verdict escalates either way. The list is the input as given: a line the
     script missed is still judged under items 1 and 2.
-11. **Tier 2: automated tests for user-visible behavior** (`tm-pr-workflow`, "Tier 2: what
-    automated tests cannot show"; the text is in `.claude/skills/tm-pr-workflow/tier2.md`, which you
+11. **Tier 2: automated tests for user-visible behavior** (`pr-workflow`, "Tier 2: what
+    automated tests cannot show"; the text is in `.claude/skills/pr-workflow/tier2.md`, which you
     Read). If the diff changes user-visible behavior (a screen, the state
     behind it, a navigation, a notification text), each such behavior needs a test, in
     the diff or on `main`, that asserts it, at the level the project gives it
@@ -254,7 +254,7 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
 17. **Main-actor blocking.** Does a line the diff adds or changes, or a call it makes, do synchronous file, network or
     database work or a blocking wait on the thread that draws the interface? Follow the calls, also in early-return,
     cancellation and cleanup branches. The contexts, the calls and the severity: `project-review`, item 17.
-18. **A new doc without a link**, for every file the diff adds under `docs/` (`tm-pr-workflow`, Boundaries, "A new doc is
+18. **A new doc without a link**, for every file the diff adds under `docs/` (`pr-workflow`, Boundaries, "A new doc is
     reachable from a skill"). Check the description's "Doc links" line for the file: a link it names must be in the
     diff or the files, in the skill of the doc's area; a "no link" needs a reason that fits the file. `[important]` when
     the line is missing, names a link that is not there, or gives no reason, or a doc a task acts on (a checklist, a
@@ -338,13 +338,13 @@ that needs to refer to a severity says the word without brackets (blocking, impo
 ## Orchestrator's part
 
 The implementing session runs this before every push, after its last commit and `scripts/pre-push-check.sh --static`,
-and before the full gate, which refuses to start without the recorded verdict (the order and its reason: `tm-agent-loop`, section 5).
+and before the full gate, which refuses to start without the recorded verdict (the order and its reason: `agent-loop`, section 5).
 The implementing session is the orchestrator, the main agent: it starts the reviewer, never an `implementer`
 subagent, and it does so once, on the final HEAD in the main clone, after the commits of every implementer
-have been taken into the task branch (`tm-agent-loop`, "Subagents"). An implementer's commits are reviewed
+have been taken into the task branch (`agent-loop`, "Subagents"). An implementer's commits are reviewed
 as part of that HEAD, not one by one.
 
-1. Draft the PR description (`tm-pr-workflow`, "PR description", `commits-push-pr.md`) at
+1. Draft the PR description (`pr-workflow`, "PR description", `commits-push-pr.md`) at
    `<workspace>/pr-body-<slug>.md`, without `Reviewer findings`. Commit everything
    (`git status --porcelain` must be empty), then run:
 
@@ -421,7 +421,7 @@ as part of that HEAD, not one by one.
 5. Report the verdict and its findings in the PR description. `ESCALATE_TO_HUMAN` means the
    human decides; say why the reviewer escalated. Each `[important]` finding of the local report
    gets one disposition, one line each, under the heading `Reviewer
-   findings` (`tm-pr-workflow`, "PR description", `commits-push-pr.md`), before the PR is merged: `fixed in <sha>` |
+   findings` (`pr-workflow`, "PR description", `commits-push-pr.md`), before the PR is merged: `fixed in <sha>` |
    `board record <slug>` (the record has its reason line) | `queued <slug>` (a PR of its own, an
    entry of the local queue; the gate checks that the entry exists, not that it fixes the finding)
    | `rejected: <reason a human can check>`. Before the push, write the local ones with `scripts/local-review-gate.sh disposition

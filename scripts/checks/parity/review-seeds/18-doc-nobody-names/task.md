@@ -6,7 +6,7 @@ A method for the next check of the recorded distance, with an empty table for it
 Scope: one new file under `docs/quality/`.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.

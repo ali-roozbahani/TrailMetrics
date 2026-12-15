@@ -80,7 +80,7 @@ can fail on the defect:
    because ..."). If a Robolectric test can fail on the defect, write that one, even when an instrumented one
    would also be possible.
 4. **XCUITest**: the iOS counterpart of tier 3 ("XCUITest", `xcuitest-rules.md`).
-5. **Human check** (Tier 2 of `tm-pr-workflow`): only what no tier can show (real GPS in the field, what the
+5. **Human check** (Tier 2 of `pr-workflow`): only what no tier can show (real GPS in the field, what the
    Maps SDK draws, a human judgement of design), with the reason in the PR.
 
 A bug found by hand on a device is not a reason for a human check: write the test that reproduces it (red on
@@ -210,7 +210,7 @@ dispatcher on the same `testScheduler`.
 A bugfix starts with a test that reproduces the defect. Run it on the unfixed code and see it
 fail for the right reason (the defect, not a compile error or a setup problem), and commit it
 before or together with the fix. Put the red evidence in a commit message (the test commit, or the fix
-commit when they are one): the test name and its failure message, as `tm-pr-review` item 4 checks it. A pinned "currently ..." test of a known defect is rewritten to assert the correct
+commit when they are one): the test name and its failure message, as `pr-review` item 4 checks it. A pinned "currently ..." test of a known defect is rewritten to assert the correct
 behavior when the defect is fixed, not deleted.
 
 ## First move by kind of change
@@ -228,12 +228,12 @@ behavior when the defect is fixed, not deleted.
 
 ## What to test, and coverage priorities (current state: measured, uneven)
 
-The merged Kover report (see `tm-pr-workflow`, Tier 1) is the current measure; `core` has no tests
+The merged Kover report (see `pr-workflow`, Tier 1) is the current measure; `core` has no tests
 of its own, and `androidApp/core-ui`'s own tests cover the theme, `MetricTexts` and `LocationPermissionRequest` (its map
 composables are covered by the feature modules' tests).
 `domain`, `data`, `shared`, `androidApp/app` and the feature modules have a `koverVerify` minimum, so adding untested code there can fail the gate.
 The iOS packages with `Tests/` (DesignSystem, History, Route, Tracking) have a floor of their logic files' line coverage in
-`config/ios-package-coverage-floors.properties` (`tm-pr-workflow`, "Coverage ratchet"), so untested Swift logic there can fail it too.
+`config/ios-package-coverage-floors.properties` (`pr-workflow`, "Coverage ratchet"), so untested Swift logic there can fail it too.
 What is counted and why (logic files, the view files excluded): `docs/quality/ios-coverage.md`.
 When asked to raise coverage without a more specific target, prioritize in this order:
 1. `domain`: pure logic first — `CalorieCalculator`, speed/Haversine calculations,
@@ -246,7 +246,7 @@ When asked to raise coverage without a more specific target, prioritize in this 
 ## Detekt / CI note
 
 `./gradlew test` runs zero KMP tests; the gate runs `allTests test`. After any test-framework
-or dependency change, compare test counts before and after with the method in `tm-pr-workflow`
+or dependency change, compare test counts before and after with the method in `pr-workflow`
 ("PR description", Tier 1 item): per module and per target, from the JUnit XML. A silent drop
 to zero discovered tests in one task is the failure mode to watch for, not just a red/green
 result.

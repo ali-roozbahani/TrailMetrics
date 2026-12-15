@@ -21,7 +21,7 @@ same path, so also compare the new file paths the plan names.
 
 ### Workers
 
-A worker is the `implementer` subagent (`.claude/agents/implementer.md`, `tm-agent-loop`, "Subagents"). One worker per subtask; the orchestrator
+A worker is the `implementer` subagent (`.claude/agents/implementer.md`, `agent-loop`, "Subagents"). One worker per subtask; the orchestrator
 integrates its commits. For each subtask of a wave, from the main clone with a clean tree:
 
 1. `git switch -c <the subtask's branch> feature/epic/<slug>`. The branch is the plan's `branch`; it is local and is never pushed, and it stays checked out in the main clone
@@ -41,7 +41,7 @@ integrates its commits. For each subtask of a wave, from the main clone with a c
    fixes, is a plan defect: stop and report (`running-an-epic.md`, step 3.5). The orchestrator never widens a worker's allowed paths.
 6. `scripts/subagent/worktree.sh remove <name>` once the commits are taken, then the integration steps: the branch brought up to the integration tip, the local review, the gate and the local merge (`subtask-merge.md`).
 
-A subtask that is small (a few files, a plan line) may be done by the orchestrator itself, as `tm-agent-loop`, "Subagents" says for any task; it
+A subtask that is small (a few files, a plan line) may be done by the orchestrator itself, as `agent-loop`, "Subagents" says for any task; it
 still stays inside `allowed_paths`, and is integrated like a worker's (`subtask-merge.md`).
 
 When a subtask's `allowed_paths` name a script that the implementer guard reserves to the orchestrator (`scripts/pre-push-check.sh`, `scripts/wait-for-checks.sh` and the others of `scripts/subagent/guard.sh`'s list), the task file tells the worker to edit it with its file tools and leave it uncommitted, and the orchestrator stages it, runs its self-test and commits it in the worktree before the `take`, saying so in the commit message (owner decision of 2026-12-06; the guard is not opened for it).
@@ -55,7 +55,7 @@ the question of the pass marker per worktree (it is verified, see `worktree-isol
 
 - **The orchestrator's session stays in the main clone** (owner decision of 2026-12-12). It never changes its directory into a worker's worktree, with no
   exception: it reads a worker's files by absolute path or with `git -C <worktree>`. The one exception to staying in the main clone is entering the
-  review tree to start the reviewer, with the return to the main clone as the next tool call of its own after the reviewer's start (`tm-pr-review`,
+  review tree to start the reviewer, with the return to the main clone as the next tool call of its own after the reviewer's start (`pr-review`,
   "Orchestrator's part", step 2). Why: Claude Code tells a session that has entered a linked worktree not to `cd` back to the repository root, while the
   review record, the gate, the local merge and the push all have to run there, so the run stops and asks the owner. It stopped #609 and the epic
   `theme-tokens`. The review tree is a repository of its own and gives no such instruction. If the session has entered a worktree anyway, it returns to the

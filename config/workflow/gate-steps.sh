@@ -344,7 +344,7 @@ gate_repo_checks() {
     gate_weaker_lines "$GATE_STEP_LOG"
 
     # A diff that touches .github/workflows/pr-review.yml, or adds a reference to secrets in a workflow file, is pushed
-    # by the owner, not the agent (tm-agent-loop, section 5). The push hook allows a push only after this gate passed,
+    # by the owner, not the agent (agent-loop, section 5). The push hook allows a push only after this gate passed,
     # so a failure here keeps the agent from pushing such a branch. Every other workflow change passes.
     run_step "workflow guard" scripts/check-workflow-guard.sh --base "$BASE_REF"
 
@@ -657,7 +657,7 @@ gate_builds() {
         # Schema export freshness: the build must leave data/schemas/ as committed. Room's KSP step
         # rewrites the current version's schema file when an entity changed without a version bump,
         # and adds a file for a new version. A converter that keeps its column type does not change
-        # the exported schema, so this step does not see it (the migration harness and tm-pr-review
+        # the exported schema, so this step does not see it (the migration harness and pr-review
         # item 12 do). Only after the Gradle build ran.
         run_step "room schema export fresh" scripts/check-room-schema.sh --check-export-fresh
     elif [ "$DECISION" = test-only ]; then
@@ -725,7 +725,7 @@ run_limited() {
 # One UI-test step: the platform's runner script under a time limit, with its own elapsed time. The runner prints
 # the pins it ran on (emulator and image, simulator and runtime, Xcode). No retry: red is red (tm-testing). The run
 # is recorded by scripts/ui-flake.sh (its log, its result), which says when a pass follows a failure that nothing
-# related explains: a local flake, counted and logged like a CI flake (tm-pr-workflow, "Flake log"). The record never
+# related explains: a local flake, counted and logged like a CI flake (pr-workflow, "Flake log"). The record never
 # changes the step's result. The runner gets the step's log as TM_UI_STEP_LOG: scripts/ios-ui-tests.sh keeps the
 # simulator's log of a run that did not pass next to it (`<step log without .log>-simulator.log`),
 # scripts/android-ui-tests.sh the device log (`<step log without .log>-logcat.log`). An iOS run of an epic subtask's

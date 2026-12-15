@@ -1,6 +1,6 @@
 # Commits, push and PR, the PR description
 
-Moved from `SKILL.md`, word for word except the references that now name this skill's files: the sections "Commits", "Push and PR" and "PR description". Rules have been added to them since the move; the sections are still cited as `tm-pr-workflow`, "Commits", "Push and PR" and "PR description". The sentences that named this project's scopes, account, repository and test tools are in `project-profile` ("Commits and PRs of this project", `test-counts.md`).
+Moved from `SKILL.md`, word for word except the references that now name this skill's files: the sections "Commits", "Push and PR" and "PR description". Rules have been added to them since the move; the sections are still cited as `pr-workflow`, "Commits", "Push and PR" and "PR description". The sentences that named this project's scopes, account, repository and test tools are in `project-profile` ("Commits and PRs of this project", `test-counts.md`).
 
 ## Commits
 
@@ -14,11 +14,11 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   only when the change really spans everything.
 - One type per message. Don't combine them (`docs+chore:` in #7 is not the pattern).
 - End every commit message with the attribution trailer the session specifies. The one exception
-  is a local `git merge origin/main` commit (`tm-agent-loop`, section 9): the squash merge drops it
+  is a local `git merge origin/main` commit (`agent-loop`, section 9): the squash merge drops it
   from `main`, so it needs no trailer (`git merge origin/main --no-edit`).
 - **A bugfix's red evidence goes in a commit message**: the commit that adds the reproducing test, or
   the fix commit when they are one, states the test's name and its failure message on the unfixed
-  code. The local reviewer enforces exactly that (`tm-pr-review`, item 4; a missing test or
+  code. The local reviewer enforces exactly that (`pr-review`, item 4; a missing test or
   missing evidence is blocking), and the project's testing skill says the same (`project-profile`, "Skills"). The PR
   description may repeat it, but the commit message is what the reviewer checks.
 
@@ -40,12 +40,12 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   `a pull request for branch "<branch>" into branch "main" already exists: <url>` is the same case, never a failure to retry.
   A retry with the lookup empty is allowed at most twice, a minute apart; then stop and report.
 - Never push to `main`, and never enable GitHub's auto-merge setting. An agent merges only
-  under the conditions in `tm-agent-loop`; the human merges everything else, after CI is
+  under the conditions in `agent-loop`; the human merges everything else, after CI is
   green and Tier 2 has passed (every human check the PR lists is done). A human check
   listed under Tier 2 does not block a merge the agent makes: it stays in the PR's
   description, and the human does it when testing the feature (the epic-level Tier 2),
   not before the merge.
-- The agent's part does not end at the open PR: the run continues with `tm-agent-loop`,
+- The agent's part does not end at the open PR: the run continues with `agent-loop`,
   sections 6 and 8 (watch CI, merge conditions), and the "Merge check" comment is
   posted on every PR.
 - **The PR title becomes the commit on `main`.** PRs are squash-merged as
@@ -67,10 +67,10 @@ added after the reviews. Use these headings, and keep all four even when one is
 
 1. **What changed**: the diff in reviewer terms, including what was deliberately *not*
    changed if the Scope named it.
-2. **Skills/docs followed**: e.g. the code skills of the modules touched, `tm-pr-workflow`.
+2. **Skills/docs followed**: e.g. the code skills of the modules touched, `pr-workflow`.
 3. **Tier 1**: the gate result on the pushed HEAD, which steps ran, and why a platform's steps
    were skipped if they were. It quotes the gate's last line as printed, `GATE_EXIT 0 HEAD <full sha>`, for the commit
-   that is pushed: that line is what merge condition 6 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
+   that is pushed: that line is what merge condition 6 reads (`scripts/queue/gate-evidence.sh`, `agent-loop`,
    `merge.md`). For test changes, include test counts before and after, from the test results the gate's run left
    (never from a task that runs fewer tests than it seems to), counted as `test-counts.md` says:
    - Report before and after for each module and package the PR touches, and for a UI suite when

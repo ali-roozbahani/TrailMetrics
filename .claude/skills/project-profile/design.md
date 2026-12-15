@@ -1,7 +1,7 @@
 # This project's design folder: tokens, features, platform rules
 
-Read from `tm-design`. The folder's format, the reading order, the roles and the review rule are there; this file holds what this app's
-folder holds and the rules of its two platforms, word for word as `tm-design` said them before it was made neutral.
+Read from `design-folder`. The folder's format, the reading order, the roles and the review rule are there; this file holds what this app's
+folder holds and the rules of its two platforms, word for word as `design-folder` said them before it was made neutral.
 
 ## The tokens
 
@@ -25,5 +25,5 @@ folder holds and the rules of its two platforms, word for word as `tm-design` sa
 - Copy strings exactly as the spec writes them. Where they live in the code: `tm-android`, "Compose"; `tm-ios`, "Strings".
 - Touch targets: at least 48 dp on Android and 44 pt on iOS.
 
-`tm-design` is loaded for any UI work in TrailMetrics (a screen, component, color, text or theme, on Android or iOS) and for any change
+`design-folder` is loaded for any UI work in TrailMetrics (a screen, component, color, text or theme, on Android or iOS) and for any change
 to `design/`, with the platform skill (`tm-android` or `tm-ios`).

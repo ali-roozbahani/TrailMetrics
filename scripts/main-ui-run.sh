@@ -14,12 +14,12 @@
 #
 # When it is due (owner decision of 2026-11-15, step 3):
 #   - the queue has become empty and main has code changes since the last full run, or no run is recorded;
-#     `--auto` is what tm-agent-loop (section 9) runs at the queue's `DONE`, and `--status` is a line of the
+#     `--auto` is what agent-loop (section 9) runs at the queue's `DONE`, and `--status` is a line of the
 #     start of every task, so a run that was due when a session ended is not forgotten;
 #   - before every release (`--release`; nothing in this repository releases yet, so a release step has to call it).
 # "Code changes" is the classifier's answer (`scripts/classify-changes.sh --ui-scope --base <last SHA>`): anything
 # but `none` (docs, skills, tooling scripts and workflow files) is due. The SHA of the last full run, its result and the result of
-# each platform are kept in ${TM_MAIN_UI_STATE:-<state_dir>/keep-main-ui-last-run}, one line, red runs included (the
+# each platform are kept in ${WF_MAIN_UI_STATE:-<state_dir>/keep-main-ui-last-run}, one line, red runs included (the
 # `keep-` prefix is what scripts/dev/clean-agent-workspace.sh does not delete): main
 # at a red run's SHA is not run again (it is the queue's entry now), and the next merge makes a run due. The line is
 # `<sha> <green|red> <time>` and one `<platform id>=<pass|fail|none>` per platform; `none` is a platform without a suite.
@@ -51,8 +51,8 @@ set -uo pipefail
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname "$SELF")"
 READER="$SCRIPT_DIR/lib/project-config.sh"
-STATE="${TM_MAIN_UI_STATE:-}"
-LOG_DIR="${TM_MAIN_UI_LOG_DIR:-}"
+STATE="${WF_MAIN_UI_STATE:-}"
+LOG_DIR="${WF_MAIN_UI_LOG_DIR:-}"
 # Set by read_settings:
 ROOT=""                # the project
 LIMITS=""              # the gate's limits, their one source of truth
@@ -158,7 +158,7 @@ add_red_entry() { # <sha> <failed suites, joined with ", "> <every suite with it
         echo
         echo "Logs of the failed suites (kept):$logs."
         echo "Find the cause with the logs and the commits since the previous full run, then fix it, or, when no change of"
-        echo "ours explains it, log the failure in CI_FLAKES.md (tm-pr-workflow, \"Flake log\"). No retry of the run to make"
+        echo "ours explains it, log the failure in CI_FLAKES.md (pr-workflow, \"Flake log\"). No retry of the run to make"
         echo "it green: the rule is the project's testing skill's (project-profile), red is red. A fix is a bugfix/ PR through the gate like any other; its"
         echo "gate runs the UI tests of the platform it touches."
     } > "$task"
@@ -293,13 +293,13 @@ other_project_cases() {
     settings="$repo/config/workflow/project.json"
     local method="$tmp/method/scripts"
     export HOME="$home"
-    unset TM_MAIN_UI_STATE TM_MAIN_UI_LOG_DIR TM_UI_FLAKE_DIR TM_TEST_FAIL
+    unset WF_MAIN_UI_STATE WF_MAIN_UI_LOG_DIR WF_UI_FLAKE_DIR WF_TEST_FAIL
     mkdir -p "$method/lib" "$method/queue" "$repo/scripts" "$repo/config/workflow" "$repo/app" "$repo/docs" "$home"
     cp "$SELF" "$here/scripts/classify-changes.sh" "$here/scripts/run-limited.sh" "$here/scripts/ui-flake.sh" "$method/"
     cp "$here/scripts/lib/project-config.sh" "$method/lib/"
     printf '#!/usr/bin/env bash\nexec "$@"\n' > "$method/heavy-run.sh"
-    printf '#!/usr/bin/env bash\necho "$@" >> "$TM_TEST_QUEUE"\n' > "$method/queue/queue.sh"
-    printf '#!/usr/bin/env bash\necho "ran web $# $*" >> "$TM_TEST_RAN"\n[ "${TM_TEST_FAIL:-}" != "web$#" ]\n' > "$repo/scripts/web-ui.sh"
+    printf '#!/usr/bin/env bash\necho "$@" >> "$WF_TEST_QUEUE"\n' > "$method/queue/queue.sh"
+    printf '#!/usr/bin/env bash\necho "ran web $# $*" >> "$WF_TEST_RAN"\n[ "${WF_TEST_FAIL:-}" != "web$#" ]\n' > "$repo/scripts/web-ui.sh"
     chmod +x "$method"/*.sh "$method"/queue/*.sh "$repo/scripts/web-ui.sh"
     put_settings() { sed -e 's#"/srv/demo-state"#"~/demo-state"#' "$here/scripts/check-workflow-config-fixtures/project/project.json" > "$settings"; }
     put_settings
@@ -311,19 +311,19 @@ other_project_cases() {
     save() { git -C "$repo" add -A && git -C "$repo" commit -q -m "$1" && git -C "$repo" push -q origin main 2>/dev/null; }
     save base
     cd "$repo" || return 1
-    : > "$TM_TEST_RAN"; : > "$TM_TEST_QUEUE"
+    : > "$WF_TEST_RAN"; : > "$WF_TEST_QUEUE"
     local go="$method/main-ui-run.sh"
 
     t "another project: the state file is in its state folder" 0 "$home/demo-state/keep-main-ui-last-run" "$go" --state-file
     t "another project: its suites run, a platform without one is none" 0 "main-ui-run: Web pass, Desk none: green at " "$go" --auto
     t "another project: both suites ran in order, the two words of an argument kept together" 0 "same" \
-        sh -c "printf 'ran web 0 \nran web 2 --only smoke test\n' | cmp -s - '$TM_TEST_RAN' && echo same"
+        sh -c "printf 'ran web 0 \nran web 2 --only smoke test\n' | cmp -s - '$WF_TEST_RAN' && echo same"
     t "another project: the state line has its ids" 0 " web=pass desk=none" cat "$home/demo-state/keep-main-ui-last-run"
     t "another project: --status prints them" 0 "(web=pass desk=none)" "$go" --status
     echo x > "$repo/app/a.ts"; save code
-    export TM_TEST_FAIL=web2
+    export WF_TEST_FAIL=web2
     t "another project: one red suite of two makes the platform red" 1 "Web fail, Desk none: red" "$go" --auto
-    unset TM_TEST_FAIL
+    unset WF_TEST_FAIL
     sha="$(git -C "$repo" rev-parse HEAD)"
     t "another project: the log is in its workspace" 0 "" test -e "$home/work/keep-main-ui-${sha:0:8}-web-smoke.log"
     t "another project: the entry's text names its suites" 0 "is red: Web smoke test (Web UI tests: pass, Web smoke test: fail)" cat "$home/work/task-main-ui-red-${sha:0:7}.md"
@@ -336,12 +336,12 @@ other_project_cases() {
 data = json.load(open(sys.argv[1]))
 for platform in data["platforms"]: platform["ui_suites"] = []
 json.dump(data, open(sys.argv[1], "w"))' "$settings"
-    cp "$home/demo-state/keep-main-ui-last-run" "$tmp/state-before"; : > "$TM_TEST_RAN"
+    cp "$home/demo-state/keep-main-ui-last-run" "$tmp/state-before"; : > "$WF_TEST_RAN"
     t "no suite: --due" 3 "NOT_DUE the project's settings have no UI suite" "$go" --due
     t "no suite: --auto" 0 "NOT_DUE the project's settings have no UI suite" "$go" --auto
     t "no suite: --run runs nothing and is not green" 2 "nothing to run" "$go" --run
     t "no suite: --release has nothing to wait for" 0 "there is no UI run for a release to wait for" "$go" --release
-    t "no suite: nothing ran and no state was written" 0 "" sh -c "[ ! -s '$TM_TEST_RAN' ] && cmp -s '$tmp/state-before' '$home/demo-state/keep-main-ui-last-run'"
+    t "no suite: nothing ran and no state was written" 0 "" sh -c "[ ! -s '$WF_TEST_RAN' ] && cmp -s '$tmp/state-before' '$home/demo-state/keep-main-ui-last-run'"
 
     # Settings that cannot be read: exit 2 with the file's name, never NOT_DUE, green or allowed, although the last run was green.
     put_settings
@@ -355,7 +355,7 @@ json.dump(data, open(sys.argv[1], "w"))' "$settings"
         t "settings $kind: --state-file" 2 "(config/workflow/project.json) cannot be used: " "$go" --state-file
         t "settings $kind: --status says that it is not known" 0 "UNKNOWN the project's settings (config/workflow/project.json)" "$go" --status
     done
-    t "settings: nothing ran without them" 0 "" test ! -s "$TM_TEST_RAN"
+    t "settings: nothing ran without them" 0 "" test ! -s "$WF_TEST_RAN"
 }
 
 self_test() {
@@ -380,16 +380,16 @@ self_test() {
     cp "$here/scripts/ui-flake.sh" "$clone/scripts/ui-flake.sh"
     printf '#!/usr/bin/env bash\nexec "$@"\n' > "$clone/scripts/heavy-run.sh"
     for s in android ios; do
-        printf '#!/usr/bin/env bash\necho "ran %s $*" >> "$TM_TEST_RAN"\n[ "${TM_TEST_FAIL:-}" = %s ] && [ "$1" != --release-smoke ] && exit 1\n[ "${TM_TEST_FAIL:-}" = smoke ] && [ "$1" = --release-smoke ] && exit 1\nexit 0\n' "$s" "$s" > "$clone/scripts/$s-ui-tests.sh"
+        printf '#!/usr/bin/env bash\necho "ran %s $*" >> "$WF_TEST_RAN"\n[ "${WF_TEST_FAIL:-}" = %s ] && [ "$1" != --release-smoke ] && exit 1\n[ "${WF_TEST_FAIL:-}" = smoke ] && [ "$1" = --release-smoke ] && exit 1\nexit 0\n' "$s" "$s" > "$clone/scripts/$s-ui-tests.sh"
     done
-    printf '#!/usr/bin/env bash\necho "$@" >> "$TM_TEST_QUEUE"\nexit 0\n' > "$clone/scripts/queue/queue.sh"
+    printf '#!/usr/bin/env bash\necho "$@" >> "$WF_TEST_QUEUE"\nexit 0\n' > "$clone/scripts/queue/queue.sh"
     chmod +x "$clone"/scripts/*.sh "$clone"/scripts/queue/queue.sh
     echo base > "$clone/README.md"
     git -C "$clone" add -A && git -C "$clone" commit -q -m base && git -C "$clone" push -q origin main 2>/dev/null
     local run="$clone/scripts/main-ui-run.sh"
     cd "$clone" || return 1
-    export TM_MAIN_UI_STATE="$tmp/state" TM_MAIN_UI_LOG_DIR="$tmp/logs" TM_TEST_RAN="$tmp/ran" TM_TEST_QUEUE="$tmp/queue" TM_UI_FLAKE_DIR="$tmp/flakes"
-    : > "$TM_TEST_RAN"; : > "$TM_TEST_QUEUE"
+    export WF_MAIN_UI_STATE="$tmp/state" WF_MAIN_UI_LOG_DIR="$tmp/logs" WF_TEST_RAN="$tmp/ran" WF_TEST_QUEUE="$tmp/queue" WF_UI_FLAKE_DIR="$tmp/flakes"
+    : > "$WF_TEST_RAN"; : > "$WF_TEST_QUEUE"
 
     t() { # name wanted-exit wanted-fragment command...
         local name="$1" want="$2" frag="$3"
@@ -402,14 +402,14 @@ self_test() {
         fi
     }
     commit() { printf '%s\n' "$2" >> "$clone/$1"; git -C "$clone" add -A && git -C "$clone" commit -q -m "$1" && git -C "$clone" push -q origin main 2>/dev/null; }
-    ran() { wc -l < "$TM_TEST_RAN" | tr -d ' '; }
+    ran() { wc -l < "$WF_TEST_RAN" | tr -d ' '; }
 
     t "no run recorded: due" 0 "DUE no full run is recorded" "$run" --due
     t "--auto runs both suites when due" 0 "Android pass, iOS pass: green" "$run" --auto
     [ "$(ran)" = 3 ] && echo "ok   both suites and the iOS Release smoke test ran (3)" || { echo "FAIL suites ran: $(ran), wanted 3"; fails=$((fails + 1)); }
-    grep -qx "ran ios --release-smoke" "$TM_TEST_RAN" && echo "ok   the iOS Release smoke test ran with --release-smoke" \
-        || { echo "FAIL no --release-smoke run: $(cat "$TM_TEST_RAN")"; fails=$((fails + 1)); }
-    grep -q "^$(git -C "$clone" rev-parse HEAD) green " "$TM_MAIN_UI_STATE" && echo "ok   the state names HEAD and green" || { echo "FAIL state: $(cat "$TM_MAIN_UI_STATE" 2>&1)"; fails=$((fails + 1)); }
+    grep -qx "ran ios --release-smoke" "$WF_TEST_RAN" && echo "ok   the iOS Release smoke test ran with --release-smoke" \
+        || { echo "FAIL no --release-smoke run: $(cat "$WF_TEST_RAN")"; fails=$((fails + 1)); }
+    grep -q "^$(git -C "$clone" rev-parse HEAD) green " "$WF_MAIN_UI_STATE" && echo "ok   the state names HEAD and green" || { echo "FAIL state: $(cat "$WF_MAIN_UI_STATE" 2>&1)"; fails=$((fails + 1)); }
     t "a green run leaves no kept logs" 0 "" sh -c "! ls '$tmp/logs'/keep-main-ui-* >/dev/null 2>&1"
     t "main at the last run: not due" 3 "NOT_DUE main is at the last full run" "$run" --due
     commit docs/a.md "docs only"
@@ -423,16 +423,16 @@ self_test() {
     t "--release runs the due run first and allows a green one" 0 "release allowed" "$run" --release
     [ "$(ran)" = 6 ] && echo "ok   --release ran both suites and the smoke test (6 in all)" || { echo "FAIL ran $(ran), wanted 6"; fails=$((fails + 1)); }
     commit androidApp/Y.kt "more code"
-    export TM_TEST_FAIL=android
+    export WF_TEST_FAIL=android
     t "a red Android suite: exit 1, both suites ran" 1 "Android fail, iOS pass: red" "$run" --auto
     [ "$(ran)" = 9 ] && echo "ok   the iOS suite and the smoke test ran after the red Android one" || { echo "FAIL ran $(ran), wanted 9"; fails=$((fails + 1)); }
-    grep -q "^$(git -C "$clone" rev-parse HEAD) red " "$TM_MAIN_UI_STATE" && echo "ok   the state names HEAD and red" || { echo "FAIL state: $(cat "$TM_MAIN_UI_STATE")"; fails=$((fails + 1)); }
+    grep -q "^$(git -C "$clone" rev-parse HEAD) red " "$WF_MAIN_UI_STATE" && echo "ok   the state names HEAD and red" || { echo "FAIL state: $(cat "$WF_MAIN_UI_STATE")"; fails=$((fails + 1)); }
     local sha7; sha7="$(git -C "$clone" rev-parse HEAD | cut -c1-7)"
-    grep -q "add main-ui-red-$sha7 --branch bugfix/main-ui-red-$sha7 --kind agent" "$TM_TEST_QUEUE" \
-        && echo "ok   the red run added the queue entry main-ui-red-$sha7" || { echo "FAIL queue calls: $(cat "$TM_TEST_QUEUE")"; fails=$((fails + 1)); }
+    grep -q "add main-ui-red-$sha7 --branch bugfix/main-ui-red-$sha7 --kind agent" "$WF_TEST_QUEUE" \
+        && echo "ok   the red run added the queue entry main-ui-red-$sha7" || { echo "FAIL queue calls: $(cat "$WF_TEST_QUEUE")"; fails=$((fails + 1)); }
     t "a red run keeps its logs" 0 "" sh -c "ls '$tmp/logs'/keep-main-ui-*-android.log >/dev/null"
     commit androidApp/Z.kt "code for the smoke case"
-    export TM_TEST_FAIL=smoke
+    export WF_TEST_FAIL=smoke
     t "a red iOS Release smoke test makes the iOS result and the run red" 1 "Android pass, iOS fail: red" "$run" --auto
     t "a red smoke test keeps its log" 0 "" sh -c "ls '$tmp/logs'/keep-main-ui-*-ios-release-smoke.log >/dev/null"
     sha7="$(git -C "$clone" rev-parse HEAD | cut -c1-7)"
@@ -444,7 +444,7 @@ self_test() {
     else
         echo "FAIL the red smoke test's task text: $(cat "$smoke_task" 2>&1)"; fails=$((fails + 1))
     fi
-    unset TM_TEST_FAIL
+    unset WF_TEST_FAIL
     t "main at a red run's SHA is not run again" 3 "(" "$run" --due
     t "--release refuses while the last run is red" 1 "no release" "$run" --release
     commit docs/c.md "docs only after the red run"
@@ -462,7 +462,7 @@ self_test() {
     t "--status never fails" 0 "last full UI run on main" "$run" --status
     t "an unknown option is a usage error" 2 "usage" "$run" --nonsense
     # The workspace cleaner deletes a loose file of the workspace after 3 days unless its name starts with keep-.
-    out="$(env -u TM_MAIN_UI_STATE "$run" --state-file)"
+    out="$(env -u WF_MAIN_UI_STATE "$run" --state-file)"
     case "$(basename "$out")" in keep-*) echo "ok   the default state file name starts with keep-";; *) echo "FAIL the default state file is $out: the cleaner would delete it"; fails=$((fails + 1));; esac
     other_project_cases
     cd "$back" || return 1

@@ -417,8 +417,8 @@ REF_FILES = [pattern.lstrip("/") + name for pattern in UNOWNED_PATTERNS
 REF_NON_MARKDOWN = [pattern.lstrip("/") + name for pattern, name in
                     zip(UNOWNED_PATTERNS * 2, ("run.sh", "scripts/x.py", "icon.png", "settings.json",
                                                "hooks/pre.sh", "x.json", "a.kts", "b.yaml"))]
-OTHER_CLAUDE = [".claude/skills/tm-pr-review/SKILL.md", ".claude/skills/tm-pr-workflow/SKILL.md",
-                ".claude/skills/tm-agent-loop/SKILL.md",
+OTHER_CLAUDE = [".claude/skills/pr-review/SKILL.md", ".claude/skills/pr-workflow/SKILL.md",
+                ".claude/skills/agent-loop/SKILL.md",
                 ".claude/skills/epic-orchestration/SKILL.md", ".claude/settings.json",
                 ".claude/agents/pr-reviewer.md", ".claude/skills/tm-ios-extra/SKILL.md",
                 ".claude/skills/tm-testing-extra/x.md"]
@@ -508,13 +508,13 @@ E2E_CASES = [
      ["--files", ".claude/skills/tm-robustness-extra/SKILL.md"], 0,
      "protected\n.claude/skills/tm-robustness-extra/SKILL.md  (/.claude/)\n", []),
     ("ownerless: a sixth ownerless skill folder is rejected by validate",
-     REF_CODEOWNERS + "/.claude/skills/tm-pr-workflow/\n", ["--validate"], 1, None,
-     ["CODEOWNERS:12: '/.claude/skills/tm-pr-workflow/': no owner (only these patterns may have none",
+     REF_CODEOWNERS + "/.claude/skills/pr-workflow/\n", ["--validate"], 1, None,
+     ["CODEOWNERS:12: '/.claude/skills/pr-workflow/': no owner (only these patterns may have none",
       "FAILED, 1 problem(s)"]),
     ("ownerless: a sixth ownerless skill folder is an error in classification",
-     REF_CODEOWNERS + "/.claude/skills/tm-pr-workflow/\n",
-     ["--files", ".claude/skills/tm-pr-workflow/SKILL.md"], 2, "",
-     ["unsupported CODEOWNERS syntax", "'/.claude/skills/tm-pr-workflow/': no owner"]),
+     REF_CODEOWNERS + "/.claude/skills/pr-workflow/\n",
+     ["--files", ".claude/skills/pr-workflow/SKILL.md"], 2, "",
+     ["unsupported CODEOWNERS syntax", "'/.claude/skills/pr-workflow/': no owner"]),
     ("ownerless: the unanchored form of a folder is rejected too",
      REF_CODEOWNERS + "tm-ios/\n", ["--validate"], 1, None,
      ["CODEOWNERS:12: 'tm-ios/': no owner", "FAILED, 2 problem(s)"]),
@@ -546,26 +546,26 @@ E2E_CASES = [
 
 # The same in projects with other settings: (name, settings text, or None for no settings file, CODEOWNERS text, args, exit
 # code, exact stdout or None, texts that must appear in stdout + stderr).
-OTHER_SETTINGS = settings_text("shop-owner", ["/.claude/skills/tm-pr-workflow/"])
-OTHER_CODEOWNERS = ("/CLAUDE.md @shop-owner\n/.claude/ @shop-owner\n/.claude/skills/tm-pr-workflow/\n")
+OTHER_SETTINGS = settings_text("shop-owner", ["/.claude/skills/pr-workflow/"])
+OTHER_CODEOWNERS = ("/CLAUDE.md @shop-owner\n/.claude/ @shop-owner\n/.claude/skills/pr-workflow/\n")
 SETTINGS_CASES = [
     ("settings: their own open folder is unprotected, this project's are not", OTHER_SETTINGS, OTHER_CODEOWNERS,
-     ["--files", ".claude/skills/tm-pr-workflow/SKILL.md", REF_SKILLS[0]], 0,
+     ["--files", ".claude/skills/pr-workflow/SKILL.md", REF_SKILLS[0]], 0,
      f"protected\n{REF_SKILLS[0]}  (/.claude/)\n", []),
     ("settings: an open folder is open for Markdown only", OTHER_SETTINGS, OTHER_CODEOWNERS,
-     ["--files", ".claude/skills/tm-pr-workflow/x.sh"], 0,
-     "protected\n.claude/skills/tm-pr-workflow/x.sh  (/.claude/skills/tm-pr-workflow/)\n", []),
+     ["--files", ".claude/skills/pr-workflow/x.sh"], 0,
+     "protected\n.claude/skills/pr-workflow/x.sh  (/.claude/skills/pr-workflow/)\n", []),
     ("settings: validate OK with their owner", OTHER_SETTINGS, OTHER_CODEOWNERS, ["--validate"], 0, None, ["OK, 3 patterns"]),
     ("settings: this project's owner is another one there", OTHER_SETTINGS, OTHER_CODEOWNERS + "/README.md @ali-roozbahani\n",
      ["--validate"], 1, None, ["CODEOWNERS:4: '/README.md': owner '@ali-roozbahani' is not @shop-owner"]),
     ("settings: a line of this project's folders may not be ownerless there", OTHER_SETTINGS,
      OTHER_CODEOWNERS + UNOWNED_PATTERNS[0] + "\n", ["--files", REF_SKILLS[0]], 2, "",
      ["unsupported CODEOWNERS syntax",
-      f"'{UNOWNED_PATTERNS[0]}': no owner (only these patterns may have none: /.claude/skills/tm-pr-workflow/)"]),
+      f"'{UNOWNED_PATTERNS[0]}': no owner (only these patterns may have none: /.claude/skills/pr-workflow/)"]),
     ("settings: no open folder at all, so no ownerless line", settings_text("shop-owner", []), OTHER_CODEOWNERS,
-     ["--files", "README.md"], 2, "", ["'/.claude/skills/tm-pr-workflow/': no owner (only these patterns may have none: none"]),
+     ["--files", "README.md"], 2, "", ["'/.claude/skills/pr-workflow/': no owner (only these patterns may have none: none"]),
     ("settings: their own pattern may match no tracked file, this project's may not",
-     settings_text("shop-owner", ["/.claude/skills/tm-pr-workflow/"], ["/later/"]),
+     settings_text("shop-owner", ["/.claude/skills/pr-workflow/"], ["/later/"]),
      OTHER_CODEOWNERS + "/later/ @shop-owner\nlint.xml @shop-owner\n", ["--validate"], 1, None,
      ["CODEOWNERS:5: 'lint.xml': matches no tracked file", "FAILED, 1 problem(s)"]),
 ] + [
@@ -590,9 +590,9 @@ REAL_PATH_CASES = [
     (".github/CODEOWNERS", "/.github/"),
     (".claude/settings.json", "/.claude/"),
     (".claude/agents/pr-reviewer.md", "/.claude/"),
-    (".claude/skills/tm-pr-review/SKILL.md", "/.claude/"),
+    (".claude/skills/pr-review/SKILL.md", "/.claude/"),
     (".claude/skills/tm-ios-extra/SKILL.md", "/.claude/"),  # a sibling folder by name prefix
-    (".claude/skills/tm-pr-workflow/SKILL.md", "/.claude/"),
+    (".claude/skills/pr-workflow/SKILL.md", "/.claude/"),
     (".claude/skills/epic-orchestration/SKILL.md", "/.claude/"),
     (".claude/skills/tm-ios/CLAUDE.md", "CLAUDE.md"),  # an instruction file stays protected
     ("CLAUDE.md", "/CLAUDE.md"),

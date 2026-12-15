@@ -26,12 +26,12 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
   allowed_paths:
     - <a file path, or a directory as `dir/**`; no other wildcard: the start check (`running-an-epic.md`, step 1.4) stops the run on
       any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
-  design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`tm-design`)>
+  design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
     - <checkable statement>
   tier2: <the automated tests that cover the subtask's user-visible behavior, or the human
-    check with its reason (`tm-pr-workflow` Tier 2), or "none — <why>">
+    check with its reason (`pr-workflow` Tier 2), or "none — <why>">
 ```
 
 ## Waves
@@ -58,7 +58,7 @@ A proof is a test by name, or, for behavior that only shows on a device or emula
 scenario that read the system's own state (the platform's notification list, its service list, its location clients: not only the
 app's), with the number of runs and the count of failures reported (for example "36 runs, 0 failures"). An answer that
 is not known is written as `open risk: <what is unknown>`, never left out. The subtask's `duties` list is these lines' duties: the
-worker's brief carries it, and the local review asks whether the diff covers each (`tm-pr-review`, item 16).
+worker's brief carries it, and the local review asks whether the diff covers each (`pr-review`, item 16).
 
 ## Existing tests that pin behavior the epic removes (required; "none found" says how it was searched)
 

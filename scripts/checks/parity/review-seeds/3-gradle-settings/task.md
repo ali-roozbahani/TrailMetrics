@@ -6,7 +6,7 @@ The Gradle daemon gets 3 GB, because a clean build of every module was close to 
 Scope: only the daemon's memory in `gradle.properties`.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.

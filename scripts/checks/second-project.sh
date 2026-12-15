@@ -16,7 +16,7 @@
 #
 # The cases, each with its opposite (one `ok` or `FAIL` line each):
 #   - the settings are valid (scripts/check-workflow-config.sh --validate), the design folder has the format that the
-#     design-folder skill (tm-design, "The folder") states, and a broken design folder is refused: there is no method check
+#     design-folder skill (design-folder, "The folder") states, and a broken design folder is refused: there is no method check
 #     of that format, so it is checked here
 #   - before the review, a push is blocked by both push hooks, for the review and for the gate
 #   - a review record: the reviewer's report captured by the SubagentStop hook from the review tree, for the project's own
@@ -219,7 +219,7 @@ guard_call() { # guard_call <name> <tool> <json tool input>
     run_in "$1" "$TMP/input.json" bash "$M/scripts/subagent/guard.sh"
 }
 
-# --- the design folder (tm-design, "The folder") -----------------------------------------------------------------------
+# --- the design folder (design-folder, "The folder") -----------------------------------------------------------------------
 
 # design_problems <project>: one line per break of the format, nothing for a folder that has it.
 design_problems() {

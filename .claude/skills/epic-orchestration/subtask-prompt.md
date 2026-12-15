@@ -32,7 +32,7 @@ Duties of the old owner, for a subtask that moves a responsibility (the plan's `
 covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHANGE`, and one you find that the list lacks is reported, not skipped.
 
 ## Read first
-- Skills: tm-pr-workflow (commits), <the code skills of the plan's `skills`>
+- Skills: pr-workflow (commits), <the code skills of the plan's `skills`>
 - Reference implementation: <path>
 - <anything else>
 

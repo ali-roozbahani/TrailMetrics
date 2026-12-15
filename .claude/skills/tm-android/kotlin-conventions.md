@@ -68,7 +68,7 @@ Owner decision of 2026-12-10, for new comments and, by a second owner decision o
 - Why: a comment that repeats the code goes stale when the code changes and hides the comments that carry a reason.
   Example: `MainActivity`'s `stopTrackingRequested` (who reads the flag, and why it pops back to Route) and
   `trackingUiModule`'s `TrackingMetricsUseCase` note (why it is not registered there). Enforced: reviewer only
-  (`tm-pr-review`, item 19). Severity: important.
+  (`pr-review`, item 19). Severity: important.
 
 
 ## Detekt (CI-enforced, `maxIssues: 0`)

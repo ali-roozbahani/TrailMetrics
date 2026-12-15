@@ -1,6 +1,6 @@
 # After every push: watch CI
 
-Moved word for word from `SKILL.md`, section 6. The rules are unchanged; they are still cited as `tm-agent-loop`, section 6.
+Moved word for word from `SKILL.md`, section 6. The rules are unchanged; they are still cited as `agent-loop`, section 6.
 
 ## 6. After every push: watch CI
 
@@ -74,7 +74,7 @@ than `success` or `skipped`. For a failed job:
    re-run only once its whole run has completed, so the earliest moment is the end of the
    slowest job: wait for it with `scripts/wait-for-checks.sh --until-complete --expect-head "$(git rev-parse HEAD)" <PR number>`,
    then re-run, then watch again. A green re-run
-   of a (b) is logged in `CI_FLAKES.md` (`tm-pr-workflow`, "Flake log").
+   of a (b) is logged in `CI_FLAKES.md` (`pr-workflow`, "Flake log").
 4. A second failure of the same SHA, or a refusal of the script: stop and report the run URL,
    the failing step and test, and the class; never re-run again.
 

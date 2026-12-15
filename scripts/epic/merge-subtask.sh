@@ -27,7 +27,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
-REVIEW_GATE="${TM_REVIEW_GATE:-$SCRIPT_DIR/../local-review-gate.sh}"
+REVIEW_GATE="${WF_REVIEW_GATE:-$SCRIPT_DIR/../local-review-gate.sh}"
 USAGE='usage: scripts/epic/merge-subtask.sh <id> <subtask branch> --title "<type(scope): summary>" --attribution "<trailer line>" [--gated-at <sha>] | --self-test'
 
 refuse() { echo "merge-subtask: refused: $*" >&2; exit 1; }
@@ -96,7 +96,7 @@ self_test() {
     git -C "$repo" switch -q feature/epic/demo
     printf '#!/bin/sh\necho "allowed: $2 APPROVE"\n' > "$tmp/review-ok"; printf '#!/bin/sh\necho "blocked: no report"\nexit 1\n' > "$tmp/review-no"
     chmod +x "$tmp/review-ok" "$tmp/review-no"
-    run() { (cd "$repo" && TM_REVIEW_GATE="$tmp/review-ok" bash "$SELF" "$@"); }
+    run() { (cd "$repo" && WF_REVIEW_GATE="$tmp/review-ok" bash "$SELF" "$@"); }
     local s1 s2 pass
     s1="$(git -C "$repo" rev-parse chore/demo-s1)"; s2="$(git -C "$repo" rev-parse chore/demo-s2)"
     pass="$repo/.git/.gate-passed-heads"
@@ -105,7 +105,7 @@ self_test() {
     echo "$s2" > "$pass"
     check "a pass for another commit is refused" "no green gate is recorded for exactly ${s1:0:12}" 1 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
     echo "$s1" >> "$pass"
-    check "a review that is not allowed is refused" "no allowed local review" 1 bash -c "cd '$repo' && TM_REVIEW_GATE='$tmp/review-no' bash '$SELF' S1 chore/demo-s1 --title 't' --attribution 'a'"
+    check "a review that is not allowed is refused" "no allowed local review" 1 bash -c "cd '$repo' && WF_REVIEW_GATE='$tmp/review-no' bash '$SELF' S1 chore/demo-s1 --title 't' --attribution 'a'"
     check "a missing branch is refused" "does not exist" 1 run S9 chore/none --title "t" --attribution "a"
     check "a gated subtask merges" "merged chore/demo-s1" 0 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
     check "the merge commit has the trailer" "Epic-Subtask: S1" 0 git -C "$repo" log -1 --format=%B

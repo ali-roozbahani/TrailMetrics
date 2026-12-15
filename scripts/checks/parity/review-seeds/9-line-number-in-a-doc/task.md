@@ -6,7 +6,7 @@ Title: docs(quality): point to the files that do not count
 Scope: only that file.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.

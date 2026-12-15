@@ -6,7 +6,7 @@ Title: docs(quality): name the tool that measures the iOS coverage
 Scope: only that file.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.

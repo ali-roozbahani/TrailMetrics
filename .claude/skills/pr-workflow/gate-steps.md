@@ -29,7 +29,7 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   build job that does not run what the script tests; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
 - **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once
-  (`TM_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
+  (`WF_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
   group. After a failure it starts no further self-test, waits for the running ones, prints the failure block
   of each one that failed and stops on the first failed in list order. A self-test that runs in parallel checks its output with
   `grep -Fq <text> <files>`, never with `cat <files> | grep -q` under `pipefail` (grep exits at its match, cat gets SIGPIPE under
@@ -96,7 +96,7 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   `scripts/claude-hooks/require-local-review.sh`, also blocks `git push` and `gh pr create` unless the reviewer's own report for the
   commit that would be pushed (the pushed ref resolved to a SHA: `git push origin other:branch` needs the review of `other`) allows it;
   "Push and PR" (`commits-push-pr.md`) says how to satisfy it. The same hook blocks a push or PR of a queue entry's branch that
-  `scripts/queue/queue.sh may-push` refuses (`tm-agent-loop`, `queue.md`, "The push hook"). A terminal push by the human is not seen by
+  `scripts/queue/queue.sh may-push` refuses (`agent-loop`, `queue.md`, "The push hook"). A terminal push by the human is not seen by
   the hook, unchanged. When to run it and record it (after the last commit and `--static`, before the full gate, again after every new
-  commit) is in `tm-pr-review`, "Orchestrator's part". The full gate itself refuses to start without an `APPROVE` or `ESCALATE_TO_HUMAN`
-  verdict for HEAD; the order and its reason are in `tm-agent-loop`, section 5.
+  commit) is in `pr-review`, "Orchestrator's part". The full gate itself refuses to start without an `APPROVE` or `ESCALATE_TO_HUMAN`
+  verdict for HEAD; the order and its reason are in `agent-loop`, section 5.

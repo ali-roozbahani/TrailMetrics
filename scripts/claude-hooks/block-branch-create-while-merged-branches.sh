@@ -10,7 +10,7 @@
 # worktree (`MERGED-in-worktree` in the script's output) is not left: the check exits 0 and the
 # creation passes. Every other command passes untouched. The hook deletes nothing.
 #
-# Why: tm-pr-workflow, "Before starting", used to tell the agent in prose to delete the merged
+# Why: pr-workflow, "Before starting", used to tell the agent in prose to delete the merged
 # local branches, and three runs in a row created the next branch anyway.
 #
 # Wire format: same as block-git-push.sh (stdin JSON with the command at `.tool_input.command`
@@ -314,7 +314,7 @@ case "$RC" in
             echo "  scripts/prune-merged-branches.sh"
             echo "It deletes the merged ones and keeps open or PR-less branches. Then create the branch in the next command:"
             echo "  git switch -c <feature|bugfix|chore>/<slug>"
-            echo "Name the OPEN and NO_PR lines it prints in your report (tm-pr-workflow, \"Before starting\")."
+            echo "Name the OPEN and NO_PR lines it prints in your report (pr-workflow, \"Before starting\")."
         } >&2
         exit 2
         ;;

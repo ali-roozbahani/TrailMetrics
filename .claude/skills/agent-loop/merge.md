@@ -1,6 +1,6 @@
 # The merge conditions, auto-merge and after-merge cleanup
 
-Moved word for word from `SKILL.md`, section 8 and the sections "Auto-merge" and "After-merge cleanup". The rules are unchanged; they are still cited as `tm-agent-loop`, section 8, "Merge conditions", "Auto-merge" and "After-merge cleanup". Section 7, the reading of the verdict of a review check in CI, was removed with that check (owner decision of 2026-12-09).
+Moved word for word from `SKILL.md`, section 8 and the sections "Auto-merge" and "After-merge cleanup". The rules are unchanged; they are still cited as `agent-loop`, section 8, "Merge conditions", "Auto-merge" and "After-merge cleanup". Section 7, the reading of the verdict of a review check in CI, was removed with that check (owner decision of 2026-12-09).
 
 ## 8. Merge conditions
 
@@ -26,7 +26,7 @@ hold:
 A `rejected: <reason>` for an `[important]` finding needs a reason that shows the finding is
 wrong, not only that the task did not ask for it; otherwise the disposition is `fixed in <sha>`,
 `queued <slug>` (the agent fixes it in a queue entry and a PR of its own, `queue.sh add` first) or
-`board record <slug>` (only for the reasons of `tm-pr-workflow`, "Board", rule 1).
+`board record <slug>` (only for the reasons of `pr-workflow`, "Board", rule 1).
 
 ### Checking the merge conditions
 
@@ -106,11 +106,11 @@ pushes none until the owner has merged it (section 9). A refused merge is handle
 ## After-merge cleanup
 
 Right after the agent's own merge, or at the start of the next run (Decision 6): check that
-`gh pr view <N> --json state` prints `MERGED`, then do the steps of `tm-pr-workflow`,
+`gh pr view <N> --json state` prints `MERGED`, then do the steps of `pr-workflow`,
 "Before starting", which delete the merged local branch and prune.
 
 The queue does not wait for `main`'s push run of the merge commit. `main` requires branches to be
 up to date, so the tree that lands is the tree CI tested; a red run on `main` is a flake or
 infrastructure, and the next PR's own CI covers the same code. Instead, right before each merge,
 read `main` once, without waiting (`queue.md`, "Merge, hand-over and the read of main"); the
-start-of-task read of `tm-pr-workflow`, "Before starting" stays as it is.
+start-of-task read of `pr-workflow`, "Before starting" stays as it is.

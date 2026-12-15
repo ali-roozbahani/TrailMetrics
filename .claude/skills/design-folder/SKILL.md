@@ -1,5 +1,5 @@
 ---
-name: tm-design
+name: design-folder
 description: Use for any UI work (a screen, component, color, text or theme, on any platform) and for any change to design/. Covers the design folder's format (tokens.json, a feature's spec.md and index.html, state ids), the reading order, who approves and who may edit a design, how to implement one on each platform, and the review rule. This project's tokens, features and platform rules are in project-profile (design.md). Not for how to write the code (see the project's code skills) or for tests (see the project's testing skill).
 ---
 
@@ -12,7 +12,7 @@ and add to it. What this project's folder holds (its tokens, its features, its w
 ## Requirements
 
 - macOS for the local gate, GitHub with `gh`, `jq` and `python3`, and a default branch named `main`, as for every PR
-  (`tm-pr-workflow`, "Requirements").
+  (`pr-workflow`, "Requirements").
 - The settings in `config/workflow/` that decide how a change of `design/` is gated: `scope.json` (a feature's `spec.md` and
   `index.html` are on its `allowlist`, so light; a token file that the code's colors come from is on its `heavy_files`, so full, with
   every platform's UI suite).

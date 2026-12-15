@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deletes the agent workspace's files of finished work, whatever their names: PR description drafts,
 # commit messages, merge-check comments, reviewer messages, gate and CI logs, scratch scripts and
-# diffs, and old review records. Run at the start of every task (tm-agent-loop, "Preconditions") and
+# diffs, and old review records. Run at the start of every task (agent-loop, "Preconditions") and
 # by `scripts/queue/queue.sh set` whenever an entry becomes merged or dropped, so a long queue session
 # cleans as it goes. What is in use is never deleted (see "A loose file"), which makes a run safe at
 # any time; only the rewrite of the two logs under queue/ is not (see below).

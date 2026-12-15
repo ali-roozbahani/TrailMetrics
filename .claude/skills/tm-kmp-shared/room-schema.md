@@ -28,7 +28,7 @@ open every older database and keep its rows. The procedure, in order:
    version and entity list) and `Converters.kt` (its stored form exports no schema file and bumps no version,
    yet can make existing data unreadable), are protected paths in `.github/CODEOWNERS`, so such a PR is the
    owner's to merge even when it touches nothing else protected: build it through the gate as usual, post
-   the Merge check (condition 5 is "no", `tm-agent-loop`, section 8, `merge.md`) and hand it over. A change of a DAO, a
+   the Merge check (condition 5 is "no", `agent-loop`, section 8, `merge.md`) and hand it over. A change of a DAO, a
    mapper, a repository, the builders or a test (`ConvertersTest` included) stays open; an entity change
    reaches the protected files because it needs the bump (step 2).
 
@@ -41,6 +41,6 @@ file (d), or a main source set calls `fallbackToDestructiveMigration` (e). Its
 `--check-export-fresh` step after the build fails when the build rewrote or added a file under
 `data/schemas/`: an entity change without a bump (step 2). A converter that keeps its column type
 does not change the exported schema, so neither check sees a change of its stored form (step 1):
-the harness case with a frozen fixture of the old form (step 5) and `tm-pr-review` item 12 catch
+the harness case with a frozen fixture of the old form (step 5) and `pr-review` item 12 catch
 it. Both are text and path checks; whether the rows survive is the harness's job (step 5), and
 whether its assertions are meaningful the reviewer's.

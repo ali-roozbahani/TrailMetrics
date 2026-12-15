@@ -395,7 +395,7 @@ handle_pre_tool_use() {
             reason="$(bash "$QUEUE" may-push "${target#BRANCH }" 2>&1)" || {
                 {
                     echo "Blocked by the queue: ${reason#REFUSE }."
-                    echo "A PR of the queue is pushed only when 'scripts/queue/queue.sh next' prints PUSH for it, after the previous PR of the queue is merged (tm-agent-loop, section 9). Build it locally, wait for the merge, then push at PUSH. Do not work around this hook."
+                    echo "A PR of the queue is pushed only when 'scripts/queue/queue.sh next' prints PUSH for it, after the previous PR of the queue is merged (agent-loop, section 9). Build it locally, wait for the merge, then push at PUSH. Do not work around this hook."
                 } >&2
                 return 2
             }
@@ -404,7 +404,7 @@ handle_pre_tool_use() {
         if ! reason="$(cd "$root" && "$GATE" check "$target" 2>&1 >/dev/null)"; then
             {
                 echo "$reason"
-                echo "No push and no PR until the local review of this exact commit allows it (tm-pr-workflow, \"Push and PR\"): review the final commit, fix, review again, write the dispositions, then push. Do not work around this hook."
+                echo "No push and no PR until the local review of this exact commit allows it (pr-workflow, \"Push and PR\"): review the final commit, fix, review again, write the dispositions, then push. Do not work around this hook."
             } >&2
             return 2
         fi

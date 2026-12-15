@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks a PR description draft against the rules the local reviewer reads it by, before the first push.
 #
-#   scripts/check-pr-description.sh <draft>            the structure (the same rules `tm-pr-review`, item 8 and `tm-pr-workflow`, "PR description" give)
+#   scripts/check-pr-description.sh <draft>            the structure (the same rules `pr-review`, item 8 and `pr-workflow`, "PR description" give)
 #   scripts/check-pr-description.sh --final [--head <sha>] <draft>
 #                                                      the structure and "ready to be the description of the pushed PR"
 #   scripts/check-pr-description.sh --self-test
@@ -16,7 +16,7 @@
 # (`Generated with [Claude Code]`) among the last three non-blank lines of the description (a harness may follow it with a link).
 # It also requires the gate's own last line, `GATE_EXIT 0 HEAD <40-hex sha>`, copied into the Tier 1 section, and no
 # `GATE_EXIT <n>` line there with n other than 0: the Tier 1 text is what binds the PR to the gate run on its head
-# (scripts/queue/gate-evidence.sh reads the same line at merge time; tm-agent-loop, merge.md, condition 6). With
+# (scripts/queue/gate-evidence.sh reads the same line at merge time; agent-loop, merge.md, condition 6). With
 # `--head <sha>` the line must name that SHA (the commit that will be pushed: `--head "$(git rev-parse HEAD)"`).
 # Bash 3.2 compatible; python3 (standard library) does the reading.
 set -u

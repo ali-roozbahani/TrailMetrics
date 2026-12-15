@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deletes the local branches whose pull request is merged (tm-pr-workflow, "Before starting").
+# Deletes the local branches whose pull request is merged (pr-workflow, "Before starting").
 #
 # For every local branch except `main` and the checked-out one:
 #   gh pr list --head <branch> --state all --json number,state

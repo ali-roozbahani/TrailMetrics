@@ -1,13 +1,13 @@
 # This project's gate: its steps, its ratchets, its tool rules
 
-Read from `tm-pr-workflow`, "Tier 1: the local gate" and `gate-steps.md`. The method (the classes, the order of the groups, the stop at
+Read from `pr-workflow`, "Tier 1: the local gate" and `gate-steps.md`. The method (the classes, the order of the groups, the stop at
 the first failure, `--static`, the record) is there, in neutral words; this file holds what this project's gate runs and the rules that
 name its tools. The steps themselves are the functions of `config/workflow/gate-steps.sh` (one per group, the reasons in its comments);
 the engine that runs them is `scripts/pre-push-check.sh`. This file says the same in words.
 
 ## The headline, as this project says it
 
-The steps, one bullet each, are in `gate-steps.md`; read it before the first gate run. Headlines: `scripts/classify-changes.sh` decides `light` or full, and a skipped step is not a pass (the PR's Tier 1 says which steps ran and why the rest did not); a new script's `--self-test` goes on one of the two lists; the steps run cheapest first and a failing step stops the gate, which is then fixed within the retry budget; `--static` runs only the cheap checks and is not a gate pass; never pass a secret on an `xcodebuild` command line, and never read, print, create or commit the iOS secrets config; one heavy run at a time, through `scripts/heavy-run.sh`; `koverVerify`, the Room schema check and the shallow-clone check are gate steps; the local `pr-reviewer` verdict for HEAD must be recorded before the full gate, which refuses to start without it, and before every push, or the push hook refuses it (order `--static`, review, full gate: `tm-agent-loop`, section 5).
+The steps, one bullet each, are in `gate-steps.md`; read it before the first gate run. Headlines: `scripts/classify-changes.sh` decides `light` or full, and a skipped step is not a pass (the PR's Tier 1 says which steps ran and why the rest did not); a new script's `--self-test` goes on one of the two lists; the steps run cheapest first and a failing step stops the gate, which is then fixed within the retry budget; `--static` runs only the cheap checks and is not a gate pass; never pass a secret on an `xcodebuild` command line, and never read, print, create or commit the iOS secrets config; one heavy run at a time, through `scripts/heavy-run.sh`; `koverVerify`, the Room schema check and the shallow-clone check are gate steps; the local `pr-reviewer` verdict for HEAD must be recorded before the full gate, which refuses to start without it, and before every push, or the push hook refuses it (order `--static`, review, full gate: `agent-loop`, section 5).
 
 - `./gradlew test` on its own runs zero tests; use the gate script and read counts from `allTests`.
 - `./gradlew test` on its own runs zero tests. KMP tests only run under `allTests`. Use
@@ -18,7 +18,7 @@ The steps, one bullet each, are in `gate-steps.md`; read it before the first gat
 
 ## The steps, bullet by bullet
 
-Moved word for word from `tm-pr-workflow`, `gate-steps.md` (which was moved word for word from its `SKILL.md`, "Tier 1: the local gate").
+Moved word for word from `pr-workflow`, `gate-steps.md` (which was moved word for word from its `SKILL.md`, "Tier 1: the local gate").
 The lists and the reasons the first bullet names are in `config/workflow/scope.json`; the steps and their order in
 `config/workflow/gate-steps.sh`.
 
@@ -51,7 +51,7 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   Android build job; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
 - **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once
-  (`TM_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
+  (`WF_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
   group. After a failure it starts no further self-test, waits for the running ones, prints the failure block
   of each one that failed and stops on the first failed in list order. The classifier's self-test once failed
   in a parallel run: a `cat <files> | grep -q` check under `pipefail` turned false when grep exited at its match
@@ -150,10 +150,10 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   `git push` and `gh pr create` unless the reviewer's own report for the commit that would be
   pushed (the pushed ref resolved to a SHA: `git push origin other:branch` needs the review of
   `other`) allows it; "Push and PR" (`commits-push-pr.md`) says how to satisfy it. The same hook blocks
-  a push or PR of a queue entry's branch that `scripts/queue/queue.sh may-push` refuses (`tm-agent-loop`,
+  a push or PR of a queue entry's branch that `scripts/queue/queue.sh may-push` refuses (`agent-loop`,
   `queue.md`, "The push hook"). A terminal push by the human is not seen by the hook, unchanged. When to run it and record it (after the last commit and `--static`, before the full gate, again after
-  every new commit) is in `tm-pr-review`, "Orchestrator's part". The full gate itself refuses to start without an
-  `APPROVE` or `ESCALATE_TO_HUMAN` verdict for HEAD; the order and its reason are in `tm-agent-loop`, section 5.
+  every new commit) is in `pr-review`, "Orchestrator's part". The full gate itself refuses to start without an
+  `APPROVE` or `ESCALATE_TO_HUMAN` verdict for HEAD; the order and its reason are in `agent-loop`, section 5.
 
 ## The reviewer and the worker
 
@@ -170,7 +170,7 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 
 ## Coverage ratchet
 
-The method's rule ("a PR that adds tests raises the floor ...") is `tm-pr-workflow`, "Coverage ratchet". This project has two ratchets,
+The method's rule ("a PR that adds tests raises the floor ...") is `pr-workflow`, "Coverage ratchet". This project has two ratchets,
 Kover for the Gradle modules and one per iOS package:
 
 - **Coverage ratchet.** A PR that adds tests to a module with a Kover floor raises that floor

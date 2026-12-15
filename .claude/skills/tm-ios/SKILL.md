@@ -286,7 +286,7 @@ does; a `///` doc comment states the contract the signature cannot say (a result
 effect, the actor or lifetime it assumes), never the declaration's name again. The existing comments were cleaned up
 to it by the owner's decision of 2026-12-10 (#597, #598; the counts before the cleanup are in
 `docs/quality/comment-style-survey.md`). Enforced: reviewer only
-(`tm-pr-review`, item 19). Severity: important.
+(`pr-review`, item 19). Severity: important.
 
 ## Known deviations in the current code
 

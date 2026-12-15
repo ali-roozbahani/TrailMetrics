@@ -1,6 +1,6 @@
 # Dependency version bump
 
-Moved from `SKILL.md`, word for word except the references that now name this skill's files: the section "Dependency version bump". The rules are unchanged; they are still cited as `tm-pr-workflow`, "Dependency version bump". This project's files, tools and the libraries that move together are in `project-profile`, `dependency-bump.md`.
+Moved from `SKILL.md`, word for word except the references that now name this skill's files: the section "Dependency version bump". The rules are unchanged; they are still cited as `pr-workflow`, "Dependency version bump". This project's files, tools and the libraries that move together are in `project-profile`, `dependency-bump.md`.
 
 ## Dependency version bump
 

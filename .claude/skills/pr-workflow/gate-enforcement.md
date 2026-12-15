@@ -8,7 +8,7 @@ How it is enforced, and what that means for the order of operations:
   `scripts/claude-hooks/block-git-push.sh`) blocks any Bash call containing `git push`
   or `gh pr create` unless `.git/.pre-push-check-passed` is **newer than the last commit**. So the order is
   always **commit → `--static` → local review → run the gate → push** (the gate refuses to start without the
-  review's verdict for HEAD: `tm-agent-loop`, section 5). Any new commit (a fix, an amend, a review
+  review's verdict for HEAD: `agent-loop`, section 5). Any new commit (a fix, an amend, a review
   change) needs a fresh gate run before the next push.
   **One exception, for an epic's integration branch** (owner decision of 2026-12-12): while its full gate runs on HEAD and
   has passed the cheap checks, a plain push of that branch and a PR opened with `--draft` are allowed, with the review of
@@ -27,7 +27,7 @@ How it is enforced, and what that means for the order of operations:
   Write such text with the Write or Edit tool and give a command its path (`git commit -F <file>`, `--body-file <file>`,
   `queue.sh add --task <file>`). The
   rules are the guard against reading those files: never weaken them, never route a denied command around them
-  (`tm-agent-loop`, "When the permission classifier denies a command", `denied-commands.md`).
+  (`agent-loop`, "When the permission classifier denies a command", `denied-commands.md`).
 - **Shapes of the push and PR commands.** The hooks read the command text and the session
   directory, so use these shapes and nothing cleverer:
   - Run the gate as a command of its own, from the clone: `scripts/pre-push-check.sh`.

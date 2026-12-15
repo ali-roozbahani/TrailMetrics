@@ -1,6 +1,6 @@
 # When the permission classifier denies a command
 
-Moved word for word from `SKILL.md`. The rules are unchanged; they are still cited as `tm-agent-loop`, "When the permission classifier denies a command".
+Moved word for word from `SKILL.md`. The rules are unchanged; they are still cited as `agent-loop`, "When the permission classifier denies a command".
 
 ## When the permission classifier denies a command
 

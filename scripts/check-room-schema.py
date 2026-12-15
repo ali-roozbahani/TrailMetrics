@@ -38,7 +38,7 @@ deleted or untracked file under data/schemas/. Room's KSP step rewrites the curr
 when an entity changes, and writes a new file for a new version; either way the change needs a
 version bump and a migration, or must be reverted. A converter that keeps its column type does not
 change the exported schema, so neither mode sees a change of its stored form: the migration
-harness (a frozen-fixture case) and tm-pr-review item 12 catch that. Room writes its build output
+harness (a frozen-fixture case) and pr-review item 12 catch that. Room writes its build output
 only when the schema differs from the committed one, so after a change was built and then reverted
 a stale output can remain (a false red in a local build; CI starts from a clean checkout).
 The gate's steps (config/workflow/gate-steps.sh) delete Room's schema build output before the first

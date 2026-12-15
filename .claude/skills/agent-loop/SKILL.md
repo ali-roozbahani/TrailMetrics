@@ -1,6 +1,6 @@
 ---
-name: tm-agent-loop
-description: Use for every run that ends in a PR, a named task or a board pick ("take the next task", "work the board"). Covers one run from picking the record with scripts/check-board.sh --next (only a run without a named task) to its merged PR and the PRs of its follow-ups, worked through the local PR queue (scripts/queue/), with the PRs that need the human handed over and reported — implement, protected-path check, local review and its fix budget, gate, push, PR, watching CI (a failed job, its one re-run), the merge conditions, auto-merge, after-merge cleanup, the queue cycle (queue.sh next, watch-prs.sh, the read of main's recent runs before each merge, the owner wait), and when to stop and report. Not for the per-PR rules themselves (see tm-pr-workflow) or for epics (see epic-orchestration).
+name: agent-loop
+description: Use for every run that ends in a PR, a named task or a board pick ("take the next task", "work the board"). Covers one run from picking the record with scripts/check-board.sh --next (only a run without a named task) to its merged PR and the PRs of its follow-ups, worked through the local PR queue (scripts/queue/), with the PRs that need the human handed over and reported — implement, protected-path check, local review and its fix budget, gate, push, PR, watching CI (a failed job, its one re-run), the merge conditions, auto-merge, after-merge cleanup, the queue cycle (queue.sh next, watch-prs.sh, the read of main's recent runs before each merge, the owner wait), and when to stop and report. Not for the per-PR rules themselves (see pr-workflow) or for epics (see epic-orchestration).
 ---
 
 # Agent loop
@@ -26,7 +26,7 @@ settings) is in `project-profile`; the sentences of this skill that named them a
 ## Topic files
 
 Read each file when the run reaches its topic, not before. Section numbers and headings are unchanged, so a
-reference to `tm-agent-loop`, section N, is found in this file or in the file named here.
+reference to `agent-loop`, section N, is found in this file or in the file named here.
 
 | File | Read it when |
 |---|---|
@@ -39,7 +39,7 @@ reference to `tm-agent-loop`, section N, is found in this file or in the file na
 
 ## Preconditions
 
-Do the start-of-run steps of `tm-pr-workflow`, "Before starting" (login, clean tree, `main`
+Do the start-of-run steps of `pr-workflow`, "Before starting" (login, clean tree, `main`
 pulled, merged branches deleted, `fetch --prune`).
 
 Then, before any new work, run `scripts/dev/clean-agent-workspace.sh` and say in the report how many
@@ -72,7 +72,7 @@ scripts/check-board.sh --next
 ```
 
 - A record that the project plans like an epic (`project-profile`, "Board"), or an epic with no plan on `main` approved by the owner: don't code. Write the plan for
-  the human to approve (`tm-pr-workflow`, "Board", rule 0) and stop.
+  the human to approve (`pr-workflow`, "Board", rule 0) and stop.
 - An epic whose approved plan is on `main`: run it only on the owner's command "run the epic `<slug>`", by
   `epic-orchestration` (`running-an-epic.md`), which is a run of its own and does not use the queue. Without that
   command, report that the epic waits for it and do not start it.
@@ -83,7 +83,7 @@ scripts/check-board.sh --next
 
 ## 2. Implement
 
-Follow `tm-pr-workflow` from "Before starting" on: branch prefix and name, commits with
+Follow `pr-workflow` from "Before starting" on: branch prefix and name, commits with
 `git commit -F <file>`, Boundaries, "Docs follow the code you changed", the "Board" rules,
 and the record deleted in its own commit. Load the code skills for the paths you touch.
 Scope is the task (a picked record's Done when) and the same-subject fixes of that sweep, nothing
@@ -115,8 +115,8 @@ First the project's measurement check, when it has one (`project-profile`, "Perf
 now, as the project's performance doc says, so that a slowdown is found before the review and the gate.
 
 Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
-Draft the PR description first (`tm-pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
-yet), then run the `pr-reviewer` on the final HEAD as `tm-pr-review`, "Orchestrator's part"
+Draft the PR description first (`pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
+yet), then run the `pr-reviewer` on the final HEAD as `pr-review`, "Orchestrator's part"
 describes: `scripts/local-review-prepare.sh <draft>` fills the inputs and writes its message to a
 file, the reviewer is started with the two-line prompt it prints, and
 `scripts/local-review-record-verdict.sh` records the verdict. A hook (`scripts/claude-hooks/require-local-review.sh`) captures the
@@ -129,10 +129,10 @@ section 8's reason rule) before the push. A new commit needs a new review. A blo
 - `APPROVE`: continue.
 - `CHANGES`, or blocking findings under `ESCALATE_TO_HUMAN`: fix them as a new commit and
   review again. That is one review fix attempt. The budget is **2 review fix attempts per
-  PR**, separate from the gate's 2 counted fix attempts (`tm-pr-workflow`, "Retry budget", `retry-budget.md`). If the
+  PR**, separate from the gate's 2 counted fix attempts (`pr-workflow`, "Retry budget", `retry-budget.md`). If the
   third review still has a blocking finding: stop, don't push, report the findings.
 - Notes and `[important]` findings never trigger another round; each `[important]` gets its
-  disposition in the PR description (`tm-pr-review`, "Orchestrator's part", step 5), and each note that
+  disposition in the PR description (`pr-review`, "Orchestrator's part", step 5), and each note that
   is not a plain fact gets its `note:` line there (step 6). A note the agent decides to fix is a new
   commit, reviewed and gated like any other.
 - `ESCALATE_TO_HUMAN` with no blocking findings: continue; the human decides.
@@ -143,7 +143,7 @@ section 8's reason rule) before the push. A new commit needs a new review. A blo
 
 **The order is `scripts/pre-push-check.sh --static`, then the local review (section 4), then the full gate**
 (owner decision of 2026-12-09). `--static` is the cheap check (the repo checks, the self-tests and the lint-type
-steps, about a minute at most: `project-profile`, `gate.md`); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`tm-pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
+steps, about a minute at most: `project-profile`, `gate.md`); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
 review finding costs a fix commit, and a fix commit makes every earlier full-gate run void, because a pass counts for
 its one commit only; a full gate run before the review is then paid twice. The expensive part is the UI suites: in the
 gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
@@ -159,7 +159,7 @@ Run `scripts/pre-push-check.sh` until green within the retry budget (its result 
 gate result into the description, its last line quoted as printed, and run `scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>`: the PR is created with its final text, the
 description the local review read. (An epic's PR is the one exception: it opens as a draft while its gate runs and
 gets its final text before it leaves draft; `epic-orchestration`, `running-an-epic.md`, step 4.5.) Then push and open the
-PR with `gh pr create --base main --title "<PR title>" --body-file <file>` (`tm-pr-workflow`,
+PR with `gh pr create --base main --title "<PR title>" --body-file <file>` (`pr-workflow`,
 "Tier 1", "Push and PR", "PR description"). A new commit needs a fresh review and a fresh gate run.
 
 A diff that touches `.github/workflows/` is pushed like any other, as a PR (owner decision of
@@ -188,7 +188,7 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
 
 - The task's PR is the first entry; every follow-up and drift the agent can do, found while building
   a task or in its review, is added to the end of the queue (`queue.sh add`) and becomes a PR of its own
-  (`tm-pr-workflow`, "Board", rule 1). The queue has no limit on open entries (owner decision of
+  (`pr-workflow`, "Board", rule 1). The queue has no limit on open entries (owner decision of
   2026-11-27). An entry other than the task's own PR comes only from what the work or its review found, never
   from browsing for work.
   A follow-up that needs the owner is an entry too (`--kind owner`, its question in the report); once the owner
@@ -248,7 +248,7 @@ The final report to the human has three parts: Done, Not done, Not verified. It 
   board record `<slug>`, skipped or rejected) and the reason in a few words. It says plainly when there were none.
 - **The report stands alone**, because the owner often sends only the terminal report to the designer: no
   "see the PR" in place of a result, a reason or a question.
-- The PR description keeps its own headings (`tm-pr-workflow`); this shape is for the chat report.
+- The PR description keeps its own headings (`pr-workflow`); this shape is for the chat report.
 - It says what each queue entry ended as, PRs waiting for the owner in queue order with their review
   steps and merge method, no merge command (`queue.md`, "The owner wait").
 - One line per subagent run (agent, name, its `STATUS`, and what you checked after it: the `take`
@@ -266,7 +266,7 @@ The final report to the human has three parts: Done, Not done, Not verified. It 
   - `Done badly:` what the workflow, its rules or its tools did badly, the agent's own mistakes included.
   - `Proposals:` what to change. A proposal that would make a check weaker is marked `weakens verification`.
 
-  The review changes nothing by itself: a proposal is not a follow-up of `tm-pr-workflow`, "Board", rule 1, and becomes a queue entry only
+  The review changes nothing by itself: a proposal is not a follow-up of `pr-workflow`, "Board", rule 1, and becomes a queue entry only
   after the owner says yes.
 - The final report is sent only when the queue ends (`DONE` or the owner wait ran out) or after a
   stop-and-report condition, never between opening a PR and its Merge check; an interim line saying "continuing" is not
@@ -288,4 +288,4 @@ The final report to the human has three parts: Done, Not done, Not verified. It 
   command stops what follows (a failed `git revert` once let a following
   `git commit --amend` run). Run a history-changing command (`git revert`, `merge`,
   `cherry-pick`, `stash`) in its own tool call and read its output before the next command.
-  The read-only review input block of `tm-pr-review`, "Orchestrator's part", is not affected.
+  The read-only review input block of `pr-review`, "Orchestrator's part", is not affected.

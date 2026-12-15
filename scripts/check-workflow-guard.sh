@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Workflow guard (gate step): the agent pushes every change under .github/workflows/ itself, except two
-# cases that only the owner pushes (owner decision of 2026-11-15; tm-agent-loop, section 5):
+# cases that only the owner pushes (owner decision of 2026-11-15; agent-loop, section 5):
 #   1. a diff that touches .github/workflows/pr-review.yml (that file holds the reviewer's API key step, and a
 #      pull_request run uses the file as it is on the PR head);
 #   2. a diff that adds a reference to `secrets` in any workflow file (`secrets.NAME`, `secrets[...]`,
@@ -38,7 +38,7 @@ guard() {
             *) continue ;;
         esac
         if [ "$file" = "$PR_REVIEW" ]; then
-            echo "workflow guard: this branch changes $file; the owner pushes changes to that file, the agent does not. Do not push: hand the change over as a patch (tm-agent-loop, section 5)." >&2
+            echo "workflow guard: this branch changes $file; the owner pushes changes to that file, the agent does not. Do not push: hand the change over as a patch (agent-loop, section 5)." >&2
             violations=1
         fi
         added="$(git -C "$repo" diff -U0 --no-renames "$base" "$head" -- "$file")" || return 2
@@ -57,7 +57,7 @@ guard() {
         status=$?
         [ "$status" -le 1 ] || { echo "check-workflow-guard: grep failed (status $status)" >&2; return 2; }
         if [ -n "$lines" ]; then
-            echo "workflow guard: this branch adds a reference to secrets in $file; the owner pushes a change that reads a secret, the agent does not. Do not push: hand the change over as a patch (tm-agent-loop, section 5). Added lines (number among the added ones: text):" >&2
+            echo "workflow guard: this branch adds a reference to secrets in $file; the owner pushes a change that reads a secret, the agent does not. Do not push: hand the change over as a patch (agent-loop, section 5). Added lines (number among the added ones: text):" >&2
             printf '%s\n' "$lines" | sed 's/^/    /' >&2
             violations=1
         fi

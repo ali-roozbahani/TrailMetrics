@@ -33,19 +33,19 @@
 #   - a full failure followed by a selected pass is not compared either, and a later full pass looks past the selected
 #     pass: the run before a full pass is the last one on that platform that is not a selected pass.
 #
-# Where it lives: ${TM_UI_FLAKE_DIR:-<state_dir>/ui-flakes}/history.tsv, pending.tsv and logged.tsv (a folder
+# Where it lives: ${WF_UI_FLAKE_DIR:-<state_dir>/ui-flakes}/history.tsv, pending.tsv and logged.tsv (a folder
 # of the project's state, which the cleaner does not delete). `state_dir` and the platforms are in the settings of the
 # project of the current directory (config/workflow/project.json, read with scripts/lib/project-config.sh); when they cannot
-# be read every option but a listing with TM_UI_FLAKE_DIR exits 2 with the reason, so no flake is hidden behind a `0`. The gate prints the pending flakes in a report-only
+# be read every option but a listing with WF_UI_FLAKE_DIR exits 2 with the reason, so no flake is hidden behind a `0`. The gate prints the pending flakes in a report-only
 # step and `scripts/main-ui-run.sh --status` the number, so one is not forgotten; the rule for logging them is
-# tm-pr-workflow, "Flake log".
+# pr-workflow, "Flake log".
 # Bash 3.2 compatible.
 set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname "$SELF")"
 READER="$SCRIPT_DIR/lib/project-config.sh"
-DIR="${TM_UI_FLAKE_DIR:-}"
+DIR="${WF_UI_FLAKE_DIR:-}"
 ROOT=""     # the project, and its platform ids, one per line (read_settings)
 IDS=""
 
@@ -171,7 +171,7 @@ cmd_record() {
     count="$(count_of "$platform" "$sig")"
     echo "ui-flake: FLAKE $id: $platform UI tests: $sig"
     echo "    failed $p_time on $(short "$p_sha") ($p_context), passed $now on $(short "$sha") ($context); nothing that changes the $platform UI scope in between"
-    echo "    occurrence $count of this signature on this machine. Log it (tm-pr-workflow, \"Flake log\"): job \`local $p_context: $platform UI tests\`, step as the run printed it,"
+    echo "    occurrence $count of this signature on this machine. Log it (pr-workflow, \"Flake log\"): job \`local $p_context: $platform UI tests\`, step as the run printed it,"
     echo "    test and first error line as above, re-run: no (there is no retry; the next run passed); then scripts/ui-flake.sh --logged $id"
     return 0
 }
@@ -211,7 +211,7 @@ self_test() {
     chmod +x "$repo"/scripts/*.sh
     echo base > "$repo/README.md"
     git -C "$repo" add -A && git -C "$repo" commit -q -m base
-    export TM_UI_FLAKE_DIR="$tmp/flakes"
+    export WF_UI_FLAKE_DIR="$tmp/flakes"
     cd "$repo" || return 1
     local tool="$repo/scripts/ui-flake.sh"
     commit() { printf '%s\n' "$2" >> "$repo/$1"; git -C "$repo" add -A && git -C "$repo" commit -q -m "$1"; }
@@ -260,9 +260,9 @@ self_test() {
     # A selected run (--selected): its pass is never the pass of a flake, and a full pass looks past it.
     t "a full failure, then a selected pass on the same commit: no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
     t "then a full pass on the same commit: a flake (the selected pass in between hides nothing)" "FLAKE" rec ios pass "$tmp/pass.log"
-    awk -F '\t' 'END {exit !($7 == "full")}' "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
+    awk -F '\t' 'END {exit !($7 == "full")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
     t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
-    grep -q "	fail	gate	.*	selected$" "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
+    grep -q "	fail	gate	.*	selected$" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
     t "a selected failure, then a selected pass on the same commit: not compared, no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
 
@@ -276,7 +276,7 @@ self_test() {
     put_settings
     commit web/a.ts one
     cd "$repo" || return 1
-    unset TM_UI_FLAKE_DIR
+    unset WF_UI_FLAKE_DIR
     export HOME="$tmp/home"
     tool="$SELF"    # from outside the project
     printf '%s\n' "/x/PlayTests.swift:9: error: -[PlayerUITests.PlayTests test_play] : Never started." > "$tmp/xctest-fail.log"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the message for the local reviewer (tm-pr-review, "Orchestrator's part", step 2):
+# Prints the message for the local reviewer (pr-review, "Orchestrator's part", step 2):
 # SHA, BASE, INPUT_DIR and TASK, where TASK is the PR description plus each BOARD.md
 # record its `Board:` line removes ("-slug"), as the record is on origin/main.
 #
@@ -8,7 +8,7 @@
 # BASE is `git merge-base HEAD origin/main`. `--base <sha>` prints that commit as BASE instead: the base
 # scripts/local-review-prepare.sh chose and wrote to the review input (`base`, `diff`, `protected`), which
 # with its own `--base <ref>` is the merge-base with an epic's integration branch, not with origin/main. It
-# passes its base always, so the message's BASE line equals the input's `base` file (tm-pr-review, "Inputs",
+# passes its base always, so the message's BASE line equals the input's `base` file (pr-review, "Inputs",
 # HEAD_OR_BASE_MISMATCH). <sha> is a full commit SHA of this repository; anything else is a usage error.
 #
 # <body file> is the draft PR description, pr-body-<slug>.md in the settings' `workspace` folder, the file the PR

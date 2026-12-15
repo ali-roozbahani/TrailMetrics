@@ -913,7 +913,7 @@ them are in the PRs named below.
 
 **Context at the start of a session** (a headless scratch session, `/context` after loading the skills through the
 `Skill` tool; no auto-memory in the copy). A bare session is 19.4k tokens (system prompt 2.6k, tools 4.5k, deferred
-tools 14.9k, agents 0.4k, `CLAUDE.md` 2k, skill list 3.9k, messages 6k). Loading `tm-pr-workflow`, `tm-agent-loop`,
+tools 14.9k, agents 0.4k, `CLAUDE.md` 2k, skill list 3.9k, messages 6k). Loading `pr-workflow`, `agent-loop`,
 `tm-android`, `tm-robustness` and `tm-testing` (an Android task) makes it 73.1k, so the skills are about 54k tokens.
 The same with `tm-ios` instead of `tm-android` (an iOS task) is 81.3k, about 62k. Files that a task reads later
 (`gate-steps.md`, `gate-enforcement.md`, `queue.md`, `subagents.md`) are not in these numbers.
@@ -981,7 +981,7 @@ agent remembering a sentence. Each now refuses by a script (`scripts/epic/`, `sc
 The first epic (`route-completion-to-domain`, #364) moved "the route is completed" from the UI to `TrackingSessionManager` in `domain`. The manager
 is a process-wide singleton and the UI's trackers were per screen, so the move changed who owned the state and what happened when the session ended.
 Every local review (six), the CI reviewer, the gate and all CI jobs passed; the owner found both defects by running the app. The rule that came out of
-it is `epic-orchestration`, `plan-format.md`, "Responsibilities moved", and `tm-pr-review`, item 16.
+it is `epic-orchestration`, `plan-format.md`, "Responsibilities moved", and `pr-review`, item 16.
 
 - **State moved into a longer-lived owner, and nothing reset it** (question 1, lifetime). The Android and iOS trackers lived and died with a screen, so
   a new session started from a clean tracker. The manager's `routeProgress` lived as long as the process: after a session was cleared (a saved Finish) or discarded
@@ -1129,7 +1129,7 @@ the SHA just pushed; the same command run again worked. The wait takes the SHA i
 read came at 22:29:23Z, and GitHub's first check suite for the pushed head is from 22:29:24Z: the push command had returned, but
 the PR still showed the old head `0906f635`, so the wait watched the old head and saw the new one at its next read, 30 s later.
 Had the old head's checks been finished, the wait would have reported them as the PR's. The fix (#520) is `--expect-head
-<sha>`: the wait after a push names the pushed SHA (`tm-agent-loop`, `watching-ci.md`), watches it from the start, and reads
+<sha>`: the wait after a push names the pushed SHA (`agent-loop`, `watching-ci.md`), watches it from the start, and reads
 the PR again while it shows another head (at most 4 reads, then `HEAD_NOT_ON_PR`). The general rule: after a write to a
 remote service, wait on the value you wrote, not on the first value the service reads back.
 
@@ -1141,7 +1141,7 @@ recorded: the session sent `cd .git/review-tree` and the Agent call as parallel 
 transcripts of all three reviewers show `cwd` = the repository root, where they read the PR's own rule files. The hook
 was right to refuse; #526's own review, with the `cd`, a `pwd` and the Agent call as separate turns, ran in the tree and
 was recorded. The hook's reason went to its stderr on exit 0, which the session never sees, so the three refusals gave no
-reason. Since then the hook stores the reason and `scripts/local-review-gate.sh check <sha>` prints it; `tm-pr-review`,
+reason. Since then the hook stores the reason and `scripts/local-review-gate.sh check <sha>` prints it; `pr-review`,
 "Orchestrator's part", step 2 says the `cd` is a turn of its own.
 
 ## A linked worktree keeps the session: the push after the local review stopped (2026-12-12)

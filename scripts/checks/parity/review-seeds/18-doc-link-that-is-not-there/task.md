@@ -6,7 +6,7 @@ A method for comparing the recorded distance of both platforms, with an empty ta
 Scope: one new file under `docs/quality/`.
 
 ## Skills/docs followed
-`tm-pr-workflow`
+`pr-workflow`
 
 ## Tier 1
 The static checks passed. No test was added or removed.
