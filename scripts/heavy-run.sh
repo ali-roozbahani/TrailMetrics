@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Runs one heavy command (Gradle, xcodebuild, the KMP framework build, the gate) while holding the
-# machine-wide heavy-run lock, so only one such run is going at a time, whoever starts it: a second
-# caller waits until the first one is done. Two concurrent Gradle or xcodebuild runs on the 16 GB
-# Mac took twice as long each and pushed swap up (the owner's measurement).
+# Runs one heavy command (a build tool's run, the gate) while holding the machine-wide heavy-run lock,
+# so only one such run is going at a time, whoever starts it: a second caller waits until the first
+# one is done. Two concurrent build tool runs took twice as long each and pushed swap up (the owner's
+# measurement; this project's tools and machine: project-profile, gate.md, "One heavy run at a time").
 #
 #   scripts/heavy-run.sh [--max-wait <seconds>] [--] <command> [<args>...]
 #   scripts/heavy-run.sh --status       prints `free`, or the holder's line, and exits 0 / 3
@@ -14,17 +14,17 @@
 #   75  --max-wait ran out while the lock was held by another run (default: wait without limit)
 #   127 the command could not be started
 #
-# What counts as heavy: ./gradlew (any task), xcodebuild, scripts/build-kmp-framework.sh and
-# scripts/pre-push-check.sh (which starts itself under this script, so a bare run of the gate is
-# covered). A subagent in a worktree runs its module's tests the same way:
-# `scripts/heavy-run.sh ./gradlew :<module>:testDebugUnitTest`.
+# What counts as heavy: every run of the project's build tools, the project's scripts that start one
+# (project-profile, gate.md) and scripts/pre-push-check.sh (which starts itself under this script, so a
+# bare run of the gate is covered). A subagent in a worktree runs its module's tests the same way:
+# `scripts/heavy-run.sh <the build tool's test command>`.
 #
 # How the lock works. A small perl process holds an exclusive flock(2) on
 # ${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.lock for as long as the command runs;
 # the command is its child and does not inherit the lock's file descriptor. The kernel drops the lock
 # when the holder exits for any reason, so there is no stale lock to clean up and nothing to time
 # out: a holder killed with SIGKILL frees it at once (its command, if still running, is then no
-# longer counted). Gradle daemons started by the command do not keep the lock either. The info file
+# longer counted). Build daemons started by the command do not keep the lock either. The info file
 # next to the lock (holder pid, start time, directory, command) is for the waiting callers' message
 # only; the lock is the flock, never that file. A waiter prints who it waits for and how long it has
 # waited at once and every 60 seconds, and when it gets the lock it says how long it waited.
@@ -44,7 +44,7 @@
 # lines older than 3 days at the start of every task of the project whose state folder holds it, so nobody has to delete it.
 #
 # Re-entry: the command runs with TM_HEAVY_RUN_HELD=<holder pid>. A heavy command that starts
-# another one (the gate runs Gradle and xcodebuild; Xcode's build phase runs Gradle) calls this
+# another one (the gate runs the build tools; a build tool's build phase can run another one) calls this
 # script again; it sees the variable and a live holder pid and runs the command directly instead of
 # waiting for itself.
 #
@@ -55,7 +55,7 @@
 # the gate that reports them runs under it. The name of the folder is the one that this lock has always had; every copy of
 # this script has to use the same one. TM_LOCK_DIR is for the self-tests.
 #
-# Limits: a guardrail for agents and scripts that follow it, not a wall: a Gradle or xcodebuild
+# Limits: a guardrail for agents and scripts that follow it, not a wall: a build tool run
 # started from a terminal without this script is not counted. flock is per machine (a lock file on a
 # network disk is not supported). Needs perl (macOS and Linux have it). Bash 3.2 compatible.
 set -u

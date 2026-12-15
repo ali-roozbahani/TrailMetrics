@@ -38,7 +38,7 @@
 #
 # GitHub-managed runs are not waited for and never judged. A check run whose check suite belongs to a workflow
 # run with a path under `dynamic/` (a workflow GitHub generates, not a file of this repository: Automatic Dependency
-# Submission, `dynamic/dependency-graph/auto-submission`, whose job `submit-gradle` runs on every branch push) is
+# Submission, `dynamic/dependency-graph/auto-submission`, whose job `submit-<build tool>` runs on every branch push) is
 # dropped before anything is judged and is not printed: green, red or still running, it changes nothing. It is
 # found by its workflow run's path, read from the workflow runs of the SHA, not by the job's name, so a job of this
 # repository's own workflows with the same name still counts. The workflow runs are read again at every step while a

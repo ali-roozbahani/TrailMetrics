@@ -41,6 +41,67 @@
 
   Anything else stops the run as before. The final report lists every run that used O8.
 
+## Owner decisions during the run (2026-12-15)
+
+S9's worker found that the gate cannot run a second project, and that 26 method files still name this app (`NEEDS_CONTRACT_CHANGE`).
+The owner changed the plan; the edits these subtasks name to `scripts/pre-push-check.sh`, `scripts/claude-hooks/*`,
+`config/workflow/**`, `scripts/lib/**` and the six sibling scripts below are approved.
+
+- **D12. S9a, before S9.** The gate takes the project from the current directory's git tree, and its sibling scripts from the
+  script's own folder: `scripts/pre-push-check.sh`, `scripts/check-full-clone.sh`, `scripts/checks/self-tests.sh`,
+  `scripts/checks/scripts-index.sh`, `scripts/review-input-check.sh`, `scripts/rerun-failed-once.sh`, `scripts/cancel-head-ci.sh`.
+  Conditions: outside a git tree it fails closed; the gate record still binds to the exact repository and HEAD, and a record from
+  another checkout is still refused (shown); in this repository old and new decisions have 0 differences; `gate-wiring.sh` passes
+  without any change (O7); the second-project cases pass 30 of 30. Its own review and gate. Then S9's commits are taken in.
+- **D13. S9b, after S9a, and the excuse rule.** The method files with an app term (26 on S9's branch, one excuse line each) are
+  listed, each with its term and class: (a) it affects behavior (a path, name or command used at run time), or (b) prose or an
+  example only. Every (a) is fixed by moving the term to `config/workflow/` or `project-profile`. A (b) may stay as an excuse only
+  with a written reason; the excuses are one explicit list, named in the final report, and `check-neutral.sh` still fails on any
+  term outside it, shown with a planted case. This replaces "the check fails on any term" for class (b) only. S9b shares files with
+  S9a, so it runs after it. O7 still holds for `scripts/checks/gate-wiring.sh`: an (a) term there that can only be moved by
+  changing an existing line stops the run for the owner.
+- **D14. Four deviations of S9 accepted**, on two conditions: `neutral-files.txt` may hold more kinds of lines than paths, but an
+  unknown kind of line fails the check; fixtures are not scanned; a history sentence is excused only when it records a source or
+  a date, never when it carries an instruction; emulator and simulator are not counted as app terms.
+- **D15. The five (b) excuses of S9b accepted** under D13: `scripts/check-skill-rule-changes.py`, `scripts/skill-changes-digest.sh`,
+  `scripts/main-ui-run.sh`, `scripts/ui-flake.sh`, `scripts/queue/watch-prs.sh`, all self-test data, each with its written reason, in
+  one explicit list; `check-neutral.sh` still fails on any term outside it.
+- **D16. The (a) files of S9b.** `scripts/check-board.py` drops the `.gradle` skip folder, with no key (a test shows nothing changes
+  inside a git tree). Five keys are added to `config/workflow/`, to the schema in `scripts/check-workflow-config.py` and to the reader
+  `scripts/lib/project-config.sh`: `not_yet_tracked_patterns` (check-protected-paths.py), `classifier_checks` (classify-changes.sh),
+  `worktree_leftover_dirs` and `kept_processes` (subagent/worktree.sh), `self_test_groups` (checks/self-tests.sh). Each is required in
+  the schema (an empty list is allowed): a missing key is an unreadable setting and the gate stays red. The platform list of
+  `checks/self-tests.sh` moves to a fixed method path under `config/workflow/`, no key. This project's values reproduce today's
+  behavior exactly (parity 0 differences); the second project gets its own values and passes; a planted case shows that removing a
+  key turns the gate red. `scripts/epic/keep-device-log.sh` leaves the method list and goes into the one explicit list of this
+  project's files, with its reason.
+- **D17. `scripts/checks/gate-wiring.sh`**: no existing line changes (O7 stands). It goes into the same list of this project's files:
+  its violation table is this project's data. A queue entry, on hold, `gate-wiring-table-as-project-data`, for the plugin split.
+- **D18. The fixtures get the five keys.** S9b's allowed paths gain the 15 fixture files of the check-workflow-config,
+  classify-changes, main-ci-status and wait-for-checks self-tests (not `wait-for-checks-fixtures/settings-malformed/project.json`, which
+  is malformed on purpose); the inline settings of the self-tests are in its paths already. They get the five keys (empty lists, except
+  where a test needs values); D16 stands: the keys are required. No other line of any fixture changes; every self-test keeps its cases
+  and passes; the "key removed" planted cases go only into the check-workflow-config fixtures. S9's second-project fixture gets the
+  keys on S9's branch.
+- **D19. The platform list stays** at `scripts/checks/self-tests.list`; nothing moves, `check-heavy-scripts` and `ci.yml` are not touched.
+  Only the platform groups of `checks/self-tests.sh` go to the key `self_test_groups`. (This replaces the move of D16.)
+- **D20. config-changes for added keys.** When the base's copy of the settings check fails only because the head adds keys the base
+  does not know, `scripts/local-review-prepare.sh` writes one line `key added: <key>` per added key, and each escalates under item 20
+  of the review. The fallback applies only when the unknown keys are the sole failure; any other failure still gives NO_VERDICT. Only
+  the unknown keys are set aside: the base's check still runs on every other setting, so a changed value of an existing key is still
+  judged. Planted cases in the script's self-test: an added key escalates; an added key with a weakened existing value is still
+  caught; a failure of the base's check for another reason still gives NO_VERDICT. S9b's allowed paths gain
+  `scripts/local-review-prepare.sh`.
+- **D21. S9b accepted with the five keys; the review skill learns the `key added` lines in S10.** S9b is accepted at 7a48f7a6 with
+  `not_yet_tracked_patterns`, `classifier_checks`, `worktree_leftover_dirs`, `kept_processes` and `self_test_groups` at today's
+  values, if its full gate and full parity run are green. S10 (whose allowed paths already hold the review skill under its old and new
+  name) adds to the review skill: the reviewer names every added key with its value, compares it with the behavior it replaced, and
+  says whether it loosens anything. That text is a commit of its own, which S10's rename proof sets aside. Then the queue entry
+  `pr-review-names-key-added-lines` is dropped.
+- The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
+  continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
+  owner named the two others).
+
 ## The three layers
 
 | Layer | What is in it | Where |
@@ -370,11 +431,100 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "Each method skill states its requirements: macOS, GitHub with gh, jq, python3, a main branch."
   tier2: none - no user-visible behavior
 
+- id: S9a
+  title: Let the gate take the project from git (D12)
+  branch: chore/neutral-workflow-project-from-git
+  skills: [tm-pr-workflow, tm-testing]
+  depends_on: [S4, S5, S6, S7, S8]
+  gate_with: []
+  duties:
+    - "the gate's record binds to the exact repository and HEAD; a record from another checkout is refused"
+  allowed_paths:
+    - scripts/pre-push-check.sh
+    - scripts/check-full-clone.sh
+    - scripts/checks/self-tests.sh
+    - scripts/checks/scripts-index.sh
+    - scripts/review-input-check.sh
+    - scripts/rerun-failed-once.sh
+    - scripts/cancel-head-ci.sh
+  design: no design
+  ui_risk: none
+  acceptance:
+    - "D12: each script takes the project from the current directory's git tree and its sibling scripts from its own folder; outside a git tree it fails closed."
+    - "D12: the gate record binds to the exact repository and HEAD; a record from another checkout is refused (a self-test case)."
+    - "D12: in this repository old and new decisions have 0 differences (parity); gate-wiring.sh passes without any change (O7)."
+    - "D12: the second-project cases of S9's scripts/checks/second-project.sh pass 30 of 30 on this subtask's tree."
+  tier2: none - no user-visible behavior
+
+- id: S9b
+  title: Take this app's terms out of the method files, or excuse them with a reason (D13)
+  branch: chore/neutral-workflow-app-terms
+  skills: [tm-pr-workflow, tm-testing]
+  depends_on: [S9a]
+  gate_with: []
+  duties: []
+  allowed_paths:
+    - .claude/skills/epic-orchestration/decisions-history.md
+    - .claude/skills/epic-orchestration/running-an-epic.md
+    - .claude/skills/tm-pr-workflow/gate-steps.md
+    - .claude/skills/tm-pr-workflow/SKILL.md
+    - .claude/skills/project-profile/**
+    - config/workflow/**
+    - scripts/check-board.py
+    - scripts/check-full-clone.sh
+    - scripts/check-ci-triggers.py
+    - scripts/check-protected-paths.py
+    - scripts/check-skill-rule-changes.py
+    - scripts/checks/gate-wiring.sh
+    - scripts/checks/self-tests.sh
+    - scripts/ci/pr-base.sh
+    - scripts/classify-changes.sh
+    - scripts/epic/keep-device-log.sh
+    - scripts/heavy-run.sh
+    - scripts/main-ci-status.sh
+    - scripts/main-ui-run.sh
+    - scripts/pre-push-check.sh
+    - scripts/queue/watch-prs.sh
+    - scripts/run-limited.sh
+    - scripts/scrub-env.sh
+    - scripts/skill-changes-digest.sh
+    - scripts/subagent/guard.sh
+    - scripts/subagent/worktree.sh
+    - scripts/ui-flake.sh
+    - scripts/wait-for-checks.sh
+    - scripts/check-workflow-config.py
+    - scripts/lib/project-config.sh
+    - scripts/local-review-prepare.sh
+    - scripts/check-workflow-config-fixtures/cases.txt
+    - scripts/check-workflow-config-fixtures/project/project.json
+    - scripts/check-workflow-config-fixtures/reader-cases.tsv
+    - scripts/classify-changes-fixtures/rules/no-platform/project.json
+    - scripts/classify-changes-fixtures/rules/one-platform/project.json
+    - scripts/classify-changes-fixtures/rules/three-platforms/project.json
+    - scripts/main-ci-status-fixtures/project.json
+    - scripts/main-ci-status-fixtures/head-green-one-platform-project/project.json
+    - scripts/main-ci-status-fixtures/head-green-other-job-name-is-unknown/project.json
+    - scripts/main-ci-status-fixtures/recent-no-platforms/project.json
+    - scripts/main-ci-status-fixtures/recent-three-platforms/project.json
+    - scripts/wait-for-checks-fixtures/project.json
+    - scripts/wait-for-checks-fixtures/two-required-checks-green/project.json
+    - scripts/wait-for-checks-fixtures/two-required-checks-second-missing/project.json
+    - scripts/wait-for-checks-fixtures/two-required-checks-second-red/project.json
+  design: no design
+  ui_risk: none
+  acceptance:
+    - "D13: a list of the 26 files, each with its terms and class (a) or (b). Every (a) is fixed: the term moves to config/workflow/ or project-profile."
+    - "D13: every remaining (b) term is one excuse with a written reason; the excuses are one explicit list."
+    - "D13: S9's check-neutral.sh, run on this subtask's tree with that list, passes, and fails on a planted term outside the list."
+    - "O7: scripts/checks/gate-wiring.sh only gets new table lines; an (a) term there that needs an existing line changed stops the run for the owner."
+    - "D16: the five keys in config/workflow, required in the schema (empty list allowed) and read by the reader; this project's values give parity 0 differences; removing a key turns the gate red (a planted case); check-board.py without .gradle changes nothing inside a git tree (a test); the platform list stays at scripts/checks/self-tests.list (D19); the 15 fixtures get the five keys and nothing else (D18)."
+  tier2: none - no user-visible behavior
+
 - id: S9
   title: Prove it with a second project and keep it neutral
   branch: chore/neutral-workflow-proof
   skills: [tm-pr-workflow, tm-testing]
-  depends_on: [S4, S5, S6, S7, S8]
+  depends_on: [S4, S5, S6, S7, S8, S9a, S9b]
   gate_with: []
   duties: []
   allowed_paths:
@@ -515,6 +665,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "The parity tools of this subtask and of the whole branch are taken from S9's merge commit, outside the repository. Proof: replacing the names back gives the parent commit's files byte for byte, apart from the removal of scripts/checks/parity/."
     - "ci.yml changes in comments only. Plans under docs/epics/ keep the old names; project-profile has the table of old and new names. BOARD.md gets the new names in the orchestrator's board commit, since a subtask never edits it."
     - "The last parity run, before the harness is removed: 0 differences apart from the names and the added checks."
+    - "D21: the review skill says how the reviewer handles each `key added` line of config-changes: it names the key and its value, compares it with the behavior it replaced, and says whether it loosens anything; in a commit of its own, set aside by the rename proof. Then the queue entry pr-review-names-key-added-lines is dropped."
   tier2: none - no user-visible behavior
 ```
 
@@ -525,7 +676,10 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
 - Wave 3: S3 ∥ S5   (the classifier vs the hooks, review and worker scripts)
 - Wave 4: S4 ∥ S6   (the gate and its readers vs the queue, CI and epic scripts)
 - Wave 5: S7 ∥ S8   (the review skill and the agents vs the other method skills)
-- Wave 6: S9
+- Wave 6: S9 (stopped 2026-12-15, NEEDS_CONTRACT_CHANGE; D12 to D14)
+- Wave 6a: S9a
+- Wave 6b: S9b (shares files with S9a)
+- Wave 6c: S9 again (its commits brought up to the tip; its excuse list as S9b leaves it, D13 and D14)
 - Wave 7: S10
 
 ## Responsibilities moved

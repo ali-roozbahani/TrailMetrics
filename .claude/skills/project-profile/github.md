@@ -97,6 +97,12 @@ From `tm-pr-workflow`, "Before starting":
   `Android build — lint, Detekt, tests, coverage, debug build, Room export` and `iOS build — lint, app build, package tests`, with the
   aggregator checks `Android — all stages` and `iOS — all stages`; an epic PR's CI takes 15 to 40 minutes in all.
 - The macOS jobs' runner-not-acquired flakes are the entry `ios-2a-job-not-acquired` of `CI_FLAKES.md`.
+- The base-compared steps of ci.yml that call `scripts/ci/pr-base.sh` besides the classifier are, as its header said before S9b of
+  `docs/epics/neutral-workflow.md`, word for word: 'the "Kover floors check" and "Room schema check" steps of .github/workflows/ci.yml'.
+  The same S9b took this project's names out of the method's headers: `scripts/check-full-clone.sh` named the Room schema check among
+  the diff checks, and `scripts/check-ci-triggers.py` gave as the cost of a second run "the macOS iOS job".
+- GitHub's Automatic Dependency Submission runs its job `submit-gradle` on every branch push of this repository;
+  `scripts/wait-for-checks.sh` drops it by its workflow's `dynamic/` path (its header named the job before S9b).
 
 Word for word from `tm-agent-loop`, `merge.md` and `watching-ci.md` and `queue.md`:
 

@@ -29,3 +29,9 @@ From `tm-pr-workflow`, `tier2.md`:
 
 - For docs-, test-, CI- or skill-only changes, say plainly that nothing
   user-visible changes (see #32, #35).
+
+From `epic-orchestration`, `decisions-history.md` ("Added on 2026-11-19", "The review is told what the plan names"), the two places
+that named this project before S9b of `docs/epics/neutral-workflow.md`, word for word:
+
+- "a change of what Swift sees or of an `@Throws` (item 6)"
+- "the first epic's S4 edit of a `tm-android` sentence prints `none` (measured)"

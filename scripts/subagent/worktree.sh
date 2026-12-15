@@ -11,9 +11,10 @@
 #   scripts/subagent/worktree.sh check-path <worktree dir> <repo-relative path>    (used by the guard)
 #   scripts/subagent/worktree.sh --self-test
 #
-# The secrets files with their options, the shared build daemons and the worker's name in the messages are `secret_files`,
-# `shared_daemons` and `worker_agent` of the main clone's settings (config/workflow/project.json, read with scripts/lib/project-config.sh). create, take and remove refuse,
-# and change nothing, when these cannot be read.
+# The secrets files with their options, the shared build daemons, the leftover folders, the kept processes and the worker's
+# name in the messages are `secret_files`, `shared_daemons`, `worktree_leftover_dirs`, `kept_processes` and `worker_agent` of
+# the main clone's settings (config/workflow/project.json, read with scripts/lib/project-config.sh). create, take and remove
+# refuse, and change nothing, when these cannot be read.
 #
 # create <name>: `<name>` is lowercase letters, digits and `-`. It makes the worktree
 #   `<main clone>/.claude/worktrees/<name>` (inside the clone, so the subagent's file tools work
@@ -27,8 +28,8 @@
 #   the worktree's own git directory (`<git dir>/worktrees/<name>/tm-subagent/`: `allowed`, `from`,
 #   `base`, `branch`), which no file tool of the implementer is allowed to write, and is what the
 #   guard and `take` read.
-#   A path that already exists refuses, except one that holds only an empty `.gradle` directory (a
-#   leftover that reappears after `remove`), which `create` clears with `rmdir` and reports.
+#   A path that already exists refuses, except one that holds only an empty directory whose name is in the settings'
+#   `worktree_leftover_dirs` (a leftover that reappears after `remove`), which `create` clears with `rmdir` and reports.
 #   Each secrets file of the settings has an option (`worktree_flag`; a usage error lists them) that puts a symbolic link to
 #   that git-ignored file of the main clone into the worktree, at the same path, so the module's build works there. The files
 #   are never read, printed or copied by this script; a missing one refuses. The worktree path differs from the root
@@ -60,8 +61,9 @@
 #   or `lsof`, and `ps`), never from a session's list of its shells, and the path reaches the matcher
 #   through the environment, so no matcher matches its own command line. Never ended: this script, its
 #   ancestors and its children; the heavy-run lock holder (its pid from the lock's info file) and every
-#   process below it; a shared build daemon of the settings (`daemon_pids`) and every process below it; an
-#   emulator, simulator or adb (each printed as `kept`). A build tool's client that a worker started is
+#   process below it; a shared build daemon of the settings (`daemon_pids`) and every process below it; a process whose
+#   command line matches one of the extended regular expressions of the settings' `kept_processes` (devices and their tools;
+#   each printed as `kept`). A build tool's client that a worker started is
 #   not a daemon and is ended. A process gets TERM, and KILL
 #   after 5 s if it is still the same one (same start time); a second and third pass end what the first
 #   one's processes started while they ended. The orchestrator copies these lines into its report (a
@@ -81,6 +83,8 @@ MAIN=""
 WORKER=worker
 SECRETS=""  # from the settings, one line per secrets file: <path> <option> <file name> <name in a message> (secret-files.awk)
 DAEMONS=""  # from the settings, one line per shared daemon: <exact|prefix> <main class, or its prefix>
+LEFTOVERS="" # from the settings, one folder name per line (worktree_leftover_dirs)
+KEPT=""     # from the settings, the kept_processes joined with '|' into one extended regex; empty: none is kept
 SETTINGS_PROBLEM=""
 
 usage() {
@@ -94,14 +98,20 @@ usage() {
 }
 refuse() { echo "worktree: refused: $*" >&2; exit 1; }
 
-# read_settings: WORKER, SECRETS and DAEMONS of the main clone's settings, or 1 with SETTINGS_PROBLEM, which names the file.
+# read_settings: WORKER, SECRETS, DAEMONS, LEFTOVERS and KEPT of the main clone's settings, or 1 with SETTINGS_PROBLEM, which
+# names the file.
 read_settings() {
-    local platforms files
+    local platforms files kept line
     # shellcheck source=/dev/null
     if { [ -f "$READER" ] && . "$READER" && project_config_load "$MAIN" && WORKER="$(project_config_get worker_agent)" \
         && platforms="$(project_config_list platforms)" \
         && files="$(project_config_list secret_files)" && DAEMONS="$(project_config_list shared_daemons)" \
+        && LEFTOVERS="$(project_config_list worktree_leftover_dirs)" && kept="$(project_config_list kept_processes)" \
         && SECRETS="$(printf '%s\n--\n%s\n' "$platforms" "$files" | awk -f "$(dirname "$SELF")/secret-files.awk")"; } 2>/dev/null; then
+        KEPT=""
+        while IFS= read -r line; do
+            [ -z "$line" ] || KEPT="$KEPT${KEPT:+|}$line"
+        done <<< "$kept"
         return 0
     fi
     SETTINGS_PROBLEM="${PROJECT_CONFIG_REASON:-$READER or secret-files.awk cannot be used}"
@@ -178,7 +188,7 @@ require_main_clone() {
 }
 
 cmd_create() {
-    local name="${1:-}" from="" options="" links="" n allowed="" branch dir sha e rec option path label
+    local name="${1:-}" from="" options="" links="" n allowed="" branch dir sha e rec option path label leftover
     [ -n "$name" ] || usage
     shift
     while [ $# -gt 0 ]; do
@@ -210,11 +220,16 @@ cmd_create() {
     branch="chore/wt-$name"
     dir="$(wt_root_dir)/$name"
     git show-ref --verify --quiet "refs/heads/$branch" && refuse "the branch $branch already exists"
-    # A removed worktree's path can come back holding only an empty `.gradle` directory (seen after `remove` in
-    # 2026-11 and 2026-12, written later by something outside this script, not by the worktree's own processes). It
-    # holds nothing, so it is cleared; `rmdir` removes only empty directories, so anything else still refuses.
-    if [ -d "$dir" ] && [ -z "$(ls -A "$dir/.gradle" 2>/dev/null)" ] && [ "$(ls -A "$dir")" = ".gradle" ]; then
-        rmdir "$dir/.gradle" "$dir" 2>/dev/null && echo "cleared a leftover empty .gradle at $dir"
+    # A removed worktree's path can come back holding only an empty directory of the settings' worktree_leftover_dirs (a
+    # build tool's folder, seen after `remove` in 2026-11 and 2026-12, written later by something outside this script,
+    # not by the worktree's own processes). It holds nothing, so it is cleared; `rmdir` removes only empty directories, so
+    # anything else still refuses.
+    if [ -d "$dir" ]; then
+        leftover="$(ls -A "$dir")"
+        case "$leftover" in '' | *$'\n'*) leftover="" ;; esac
+        if [ -n "$leftover" ] && printf '%s\n' "$LEFTOVERS" | grep -qxF -- "$leftover" && [ -z "$(ls -A "$dir/$leftover" 2>/dev/null)" ]; then
+            rmdir "$dir/$leftover" "$dir" 2>/dev/null && echo "cleared a leftover empty $leftover at $dir"
+        fi
     fi
     [ ! -e "$dir" ] || refuse "$dir already exists"
     while IFS=$'\t' read -r path option label; do
@@ -325,7 +340,7 @@ redact_cmd() { # the same rule as scripts/heavy-run.sh `redact`: a word with '='
 }
 
 # end_worktree_processes <dir>: ends (TERM, then KILL after 5 s) every process of the worktree except the
-# ones related_pids names (a shared build daemon among them) and an emulator, simulator or adb, and prints one
+# ones related_pids names (a shared build daemon among them) and those the settings keep (KEPT), and prints one
 # line per process it ended or kept.
 end_worktree_processes() {
     local dir="$1" table holder="" rel pids p cmd lst list="" round alive deadline sig
@@ -350,8 +365,8 @@ end_worktree_processes() {
             esac
             cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)" || continue
             [ -n "$cmd" ] || continue
-            if printf '%s\n' "$cmd" | grep -Eq 'qemu-system|(^|/)emulator( |$)|Simulator\.app|CoreSimulator|launchd_sim|simctl|(^|/)adb( |$)'; then
-                [ "$round" = 1 ] && echo "processes: kept pid $p (an emulator, simulator or adb): $(redact_cmd "$cmd")"
+            if [ -n "$KEPT" ] && printf '%s\n' "$cmd" | grep -Eq -- "$KEPT"; then
+                [ "$round" = 1 ] && echo "processes: kept pid $p (a process the settings keep): $(redact_cmd "$cmd")"
                 continue
             fi
             lst="$(ps -o lstart= -p "$p" 2>/dev/null | sed 's/^ *//')"
@@ -574,6 +589,10 @@ self_test() {
     check "create refuses a leftover whose .gradle holds a file" "already exists" 1 w create leftover2 --from chore/task --allow src
     mkdir -p "$tmp/wts/leftover3/.gradle" "$tmp/wts/leftover3/other"
     check "create refuses a leftover that holds more than .gradle" "already exists" 1 w create leftover3 --from chore/task --allow src
+    # The folders are those of the settings: the demo project's .cache too, which this project's settings do not name.
+    mkdir -p "$tmp/wts/leftover4/.cache"
+    check "create clears a leftover that holds only an empty folder of the settings, another one than .gradle" "cleared a leftover empty .cache" 0 w create leftover4 --from chore/task --allow src
+    w remove leftover4 --force >/dev/null 2>&1
     check "check-path: a file under an allowed directory" "" 0 w check-path "$wt" src/deep/x.kt
     check "check-path: the allowed file" "" 0 w check-path "$wt" docs/new.txt
     check "check-path: another file of that directory is not allowed" "" 1 w check-path "$wt" docs/b.txt
@@ -637,7 +656,7 @@ self_test() {
     # Processes: wait loops of the leaked shape, started in a worktree, are ended by take and remove and
     # listed; the same shape in a sibling worktree (`loops-2`), the lock holder, an emulator and a shared
     # build daemon are not, while a leaked client of the build tool is.
-    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt pd pf pw pn px k take_out remove_out
+    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt pd pf pw pn px pk k take_out remove_out
     export TM_LOCK_DIR="$tmp/locks"; mkdir -p "$TM_LOCK_DIR"; HEAVY_INFO="$TM_LOCK_DIR/heavy-run.info"
     TEST_PIDS=""
     trap 'for k in $TEST_PIDS; do pkill -KILL -P "$k" 2>/dev/null; done; kill -KILL $TEST_PIDS 2>/dev/null; rm -rf -- "$TMP_ROOT"' EXIT
@@ -657,6 +676,8 @@ self_test() {
     # The heavy-run lock holder and an emulator, both in the worktree.
     (cd "$lw" && exec bash -c 'while :; do sleep 1; done # holder') & ph=$!
     (cd "$lw" && exec -a qemu-system-x86_64 sleep 300) & pe=$!
+    # adb, which this project's kept_processes keep and the demo project's settings of this test do not.
+    (cd "$lw" && exec -a adb sleep 300) & pk=$!
     # The settings' daemon with an `exact` class (a `java` program with that main class; its `sleep` child stands for its
     # workers), one of the `prefix` entry, a leaked build client of a worker, a loop that only names the daemon class, and a
     # program whose words match only if an entry is read as a pattern, or an exact class as a prefix.
@@ -665,7 +686,7 @@ self_test() {
     (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.example.build.ClientMain test) 2>/dev/null & pw=$!
     (cd "$lw" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done # org.example.build.Daemon') & pn=$!
     (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.example.build.DaemonTwo orgXexample.build.Daemon org.example.cacheX x.org.example.cache.W) 2>/dev/null & px=$!
-    TEST_PIDS="$pa $pb $pc $ph $pe $pd $pf $pw $pn $px"
+    TEST_PIDS="$pa $pb $pc $ph $pe $pd $pf $pw $pn $px $pk"
     printf '%s\t2026-01-01T00:00:00\t%s\tfake heavy command\n' "$ph" "$lw" > "$HEAVY_INFO"
     for k in $TEST_PIDS; do started "$k" || echo "FAIL the test process $k did not start" >&2; done
     sleep 1
@@ -675,7 +696,8 @@ self_test() {
     take_out="$out"
     check "take lists the loop that names the worktree in its command line" "ended pid $pb started " 0 printf '%s' "$out"
     check "take keeps the heavy-run lock holder, and says so" "kept pid $ph (the heavy-run lock holder" 0 printf '%s' "$out"
-    check "take keeps an emulator, and says so" "kept pid $pe (an emulator" 0 printf '%s' "$out"
+    check "take keeps an emulator, and says so" "kept pid $pe (a process the settings keep" 0 printf '%s' "$out"
+    check "take ends a process that only another project's settings keep" "ended pid $pk started " 0 printf '%s' "$out"
     check "take does not list the sibling worktree's loop" "" 1 grep -q "pid $pc " <<< "$out"
     check "the loop A is gone" "" 1 kill -0 "$pa"
     check "the loop B is gone" "" 1 kill -0 "$pb"

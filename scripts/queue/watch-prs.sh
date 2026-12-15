@@ -33,7 +33,7 @@
 #   repos/{owner}/{repo}/git/ref/heads/<base>                every read, once per base branch
 #   repos/{owner}/{repo}/compare/<base sha>...<head sha>     only when either SHA changed
 #   check runs of the head SHA (through wait-for-checks.sh)  only until they are green or red
-#     (and the SHA's workflow runs, read by it to drop GitHub-managed runs such as submit-gradle: they never make a
+#     (and the SHA's workflow runs, read by it to drop GitHub-managed runs such as dependency submission: they never make a
 #     PR running or red; wait-for-checks.sh, header)
 #   repos/{owner}/{repo}/pulls/<n>                           only when a PR left the open list
 # With 5 PRs whose checks are done that is 2 calls a minute; a PR whose checks run adds 1 to 2.

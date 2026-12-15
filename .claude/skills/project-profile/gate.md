@@ -114,6 +114,13 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   prints who it waits for and starts when that run ends. Any other Gradle or `xcodebuild` command
   the agent starts goes through `scripts/heavy-run.sh <command>` too (two at once took twice as
   long each and pushed swap up on this Mac). A wait is not a failure and not an attempt.
+  What counts as heavy here, as `scripts/heavy-run.sh`'s header said it before the method was made neutral (epic
+  `docs/epics/neutral-workflow.md`, S9b), word for word: "./gradlew (any task), xcodebuild, scripts/build-kmp-framework.sh and
+  scripts/pre-push-check.sh (which starts itself under this script, so a bare run of the gate is covered). A subagent in a
+  worktree runs its module's tests the same way: `scripts/heavy-run.sh ./gradlew :<module>:testDebugUnitTest`."
+- **Time limits.** `scripts/run-limited.sh` kills a command's process group when its limit is hit; in this project that group is
+  "xcodebuild, Gradle, the emulator, the simulator's test runner", and "CI's iOS job runs each package's `xcodebuild test` through it
+  (.github/workflows/ci.yml, "Run iOS package tests"), so a silent package is killed and named" (its header before S9b, word for word).
 - **Coverage.** `koverVerify` fails the gate when a module is below its minimum in
   `config/kover-floors.properties`; see "Coverage ratchet". A module with no floor gets one when
   its first test of its own runs on the Android host. The iOS package tests run with coverage, and
@@ -188,7 +195,8 @@ Kover for the Gradle modules and one per iOS package:
 ## CI's build steps and the gate's scrubbing
 
 - **CI's `xcodebuild` steps don't scrub the environment or filter the log; the gate does.**
-  The gate removes secret-looking variables (`scripts/scrub-env.sh`) and filters the
+  The gate removes secret-looking variables (`scripts/scrub-env.sh`, because "xcodebuild logs the environment of the scheme
+  pre-action and of the Run Script phase", as its header said before S9b of `docs/epics/neutral-workflow.md`) and filters the
   `export` dump out of the `xcodebuild` output (`scripts/filter-xcode-log.sh`). CI's
   `xcodebuild` steps do neither. Decided 2026-10-18 to leave CI as it is: the iOS jobs hold
   no secret (`ci.yml` references no `secrets.`, and the generated configuration file

@@ -130,10 +130,17 @@ $problems"
     else
         rc="$(mktemp -d)"
         if git archive "$base" -- scripts/check-workflow-config.sh scripts/check-workflow-config.py scripts/lib/project-config.sh \
-            | tar -x -C "$rc" && bash "$rc/scripts/check-workflow-config.sh" --root "$root" --base "$base" > "$rc/out"; then
+            | tar -x -C "$rc" && bash "$rc/scripts/check-workflow-config.sh" --root "$root" --base "$base" > "$rc/out" 2> "$rc/err"; then
+            cat "$rc/err" >&2
             [ -s "$rc/out" ] || echo none > "$rc/out"
             mv -- "$rc/out" "$in/config-changes"
+        elif added="$(config_keys_added "$rc/err")" && config_without_keys "$rc" "$base" "$sha" "$added"; then
+            # Owner decision D20 of docs/epics/neutral-workflow.md: the head adds settings keys that the base's check does not
+            # know, and that is its only failure. One `key added: <key>` line per key (each escalates, tm-pr-review item 20),
+            # then what the base's check says of every other setting with those keys set aside.
+            mv -- "$rc/out" "$in/config-changes"
         else
+            cat "$rc/err" >&2
             echo "local-review-prepare: config-changes: the settings check of $base failed" >&2
         fi
         rm -rf -- "$rc"
@@ -155,6 +162,56 @@ $problems"
     for file in rule-changes config-changes; do
         [ -s "$in/$file" ] || echo "WARNING: $in/$file was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING $file" >&2
     done
+}
+
+# config_keys_added <stderr of the base's check>: the keys, one per line, when the base's check failed only because
+# config/workflow/project.json has top-level keys the base's reader does not know (every line of its stderr is that, and
+# nothing else); otherwise returns 1 (owner decision D20 of docs/epics/neutral-workflow.md).
+config_keys_added() {
+    python3 -I - "$1" <<'EOF'
+import re, sys
+lines = [line for line in open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines() if line.strip()]
+prefix = "check-workflow-config: config/workflow/project.json: "
+keys = []
+if not lines:
+    sys.exit(1)
+for line in lines:
+    if not line.startswith(prefix):
+        sys.exit(1)
+    for part in line[len(prefix):].split("; "):
+        found = re.fullmatch(r"([a-z][a-z0-9_]*) is an unknown key", part)
+        if not found:
+            sys.exit(1)
+        keys.append(found.group(1))
+print("\n".join(dict.fromkeys(keys)))
+EOF
+}
+
+# config_without_keys <dir of the base's check> <base> <sha> <keys>: runs the base's check again on a checkout of <sha>
+# whose config/workflow/project.json lacks <keys> (a clone that shares this repository's objects; the check also reads
+# other files of the tree, such as the CI file and the UI suites' scripts), and
+# writes <dir>/out: one `key added: <key>` line per key, then the base's WEAKER lines. Returns 1, writing nothing, when
+# that run fails too (D20: any other failure still gives no file).
+config_without_keys() {
+    local rc="$1" base="$2" sha="$3" keys="$4" copy="$1/head" key
+    git clone -q --shared --no-checkout "$(git rev-parse --show-toplevel)" "$copy" 2>/dev/null \
+        && git -C "$copy" checkout -q --detach "$sha" 2>/dev/null || return 1
+    python3 -I - "$copy/config/workflow/project.json" "$keys" <<'EOF' || return 1
+import json, sys
+path, keys = sys.argv[1], sys.argv[2].split()
+with open(path, encoding="utf-8") as f:
+    data = json.load(f)
+for key in keys:
+    data.pop(key, None)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+EOF
+    bash "$rc/scripts/check-workflow-config.sh" --root "$copy" --base "$base" > "$rc/rest" 2> "$rc/err2" || { cat "$rc/err2" >&2; return 1; }
+    cat "$rc/err2" >&2
+    : > "$rc/out"
+    while IFS= read -r key; do [ -z "$key" ] || echo "key added: $key" >> "$rc/out"; done <<< "$keys"
+    cat "$rc/rest" >> "$rc/out"
 }
 
 # review_tree <sha> <rules sha>: the repository <git common dir>/review-tree (header), on its branch local-review-tree at
@@ -344,6 +401,28 @@ self_test() {
     git -C "$repo" rm -q config/workflow/unknown.txt; commit "chore: remove it"
     check "prepared again" "prepared the review" 0 review_settings
     check "the reviewer's input check accepts what this script writes" "OK" 0 bash "$SCRIPT_DIR/review-input-check.sh" "$repo" "$in" "$(git -C "$repo" rev-parse HEAD)" "$(git -C "$repo" rev-parse feature/epic/settings)"
+    # D20 of docs/epics/neutral-workflow.md: a head that adds a settings key the base's check does not know. The base's reader
+    # forgets self_test_groups (its line in the reader and in the settings are taken out), the head brings both back.
+    git -C "$repo" switch -q -c feature/epic/keys feature/epic/settings
+    grep -v '("self_test_groups", ID,' "$repo/scripts/lib/project-config.sh" > "$tmp/reader" && cat "$tmp/reader" > "$repo/scripts/lib/project-config.sh"
+    grep -v '"self_test_groups":' "$settings_file" > "$tmp/settings" && cat "$tmp/settings" > "$settings_file"
+    commit "chore: a base whose check does not know self_test_groups"
+    git -C "$repo" switch -q -c chore/keys
+    cp "$SCRIPT_DIR/lib/project-config.sh" "$repo/scripts/lib/project-config.sh"
+    cp "$SCRIPT_DIR/check-workflow-config-fixtures/project/project.json" "$settings_file"
+    commit "chore: add self_test_groups"
+    review_keys() { run --base feature/epic/keys "$tmp/body.md"; }
+    check "D20 (1): a head that adds a key is prepared" "prepared the review" 0 review_keys
+    config_is "D20 (1): config-changes: the added key, one line" "key added: self_test_groups"
+    check "D20 (1): the reviewer's input check accepts it" "OK" 0 bash "$SCRIPT_DIR/review-input-check.sh" "$repo" "$in" "$(git -C "$repo" rev-parse HEAD)" "$(git -C "$repo" rev-parse feature/epic/keys)"
+    sed -i.bak 's/"demo-reviewer"/"other-reviewer"/' "$settings_file" && rm "$settings_file.bak"; commit "chore: another reviewer too"
+    check "D20 (2): an added key and a weaker setting are prepared" "prepared the review" 0 review_keys
+    config_is "D20 (2): config-changes: the added key and the weakening the base's check still judges" "key added: self_test_groups
+WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-reviewer"
+    echo x > "$repo/config/workflow/unknown.txt"; commit "chore: and a settings file nobody checks"
+    check "D20 (3): another failure of the base's check is a warning" "config-changes was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING config-changes" 0 review_keys
+    check "D20 (3): and leaves no file" "absent" 0 bash -c "[ -e '$in/config-changes' ] && echo present || echo absent"
+    git -C "$repo" switch -q chore/settings
     echo '{' > "$settings_file"; commit "chore: break the settings"
     check "settings that cannot be read are refused" "(config/workflow/project.json) cannot be used: malformed JSON" 1 review_settings
     if [ "$fails" = 0 ]; then echo "local-review-prepare.sh self-test: all passed"; else echo "local-review-prepare.sh self-test: $fails failed" >&2; fi

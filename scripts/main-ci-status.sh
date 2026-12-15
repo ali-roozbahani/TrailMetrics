@@ -26,7 +26,7 @@
 #                                          (a light run, below): nothing broke, and it verifies
 #                                          no earlier commit                                   exit 0
 #   MAIN_GREEN <sha> <id>-only             the run concluded success with the build job of one platform run (<id>: its
-#                                          id in the settings, so android-only or ios-only) and every other skipped (a
+#                                          id in the settings, so <platform id>-only) and every other skipped (a
 #                                          one-platform run, below)                            exit 0
 #   MAIN_GREEN <sha> partial               only with three or more platforms: the build jobs of more than one of them
 #                                          ran, not all (below)                                exit 0
