@@ -163,16 +163,20 @@ KEYS_A_BASE_MAY_LACK = ("not_yet_tracked_patterns", "classifier_checks", "worktr
 
 
 def read_base_project(path):
-    """read_project of a base's settings, and the KEYS_A_BASE_MAY_LACK that the base lacks."""
+    """read_project of a base's settings, and the KEYS_A_BASE_MAY_LACK that the base lacks. The base is read as it is first;
+    only when that fails and it lacks some of these keys is it read again with them empty (a reader that does not know a
+    key would refuse it)."""
+    try:
+        return read_project(path), ()
+    except Invalid as error:
+        first = error
     try:
         data = json.loads(decoded(Path(path)))
     except (ValueError, Invalid):
-        return read_project(path), ()
-    if not isinstance(data, dict):
-        return read_project(path), ()
-    lacking = tuple(key for key in KEYS_A_BASE_MAY_LACK if key not in data)
+        raise first
+    lacking = tuple(key for key in KEYS_A_BASE_MAY_LACK if key not in data) if isinstance(data, dict) else ()
     if not lacking:
-        return read_project(path), ()
+        raise first
     with tempfile.TemporaryDirectory(prefix="workflow-config-base-") as tmp:
         copy = Path(tmp) / "project.json"
         copy.write_text(json.dumps(dict(data, **{key: [] for key in lacking})), encoding="utf-8")
@@ -215,14 +219,14 @@ def project_weaker(old_path, new_path):
     for key, what in SHORTER_IS_WEAKER:
         if key in lacking:
             continue
-        for entry in old[key]:
-            if entry not in new[key]:
+        for entry in old.get(key, []):  # a list the reader does not give counts as empty
+            if entry not in new.get(key, []):
                 yield what, entry[0], NONE
     for key, what in LONGER_IS_WEAKER_PROJECT:
         if key in lacking:
             continue
-        for entry in new[key]:
-            if entry not in old[key]:
+        for entry in new.get(key, []):
+            if entry not in old.get(key, []):
                 yield what, NONE, entry[0]
 
 
