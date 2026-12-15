@@ -14,5 +14,10 @@
     { "path": "web/keys.local", "worktree_flag": "--web" }
   ],
   "shared_daemons": [],
+  "not_yet_tracked_patterns": [],
+  "classifier_checks": [],
+  "worktree_leftover_dirs": [".cache"],
+  "kept_processes": ["(^|/)lamp-sim( |$)"],
+  "self_test_groups": [],
   "open_skill_folders": []
 }
