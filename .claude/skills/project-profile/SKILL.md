@@ -59,10 +59,20 @@ cd ~/agent-workspace/TrailMetrics
 
 ## The method skills as this project described them
 
+The method's names before and after the epic neutral-workflow (its subtask S10). Plans under `docs/epics/` keep the old names.
+
+| Old name | New name |
+|---|---|
+| `tm-agent-loop` | `agent-loop` |
+| `tm-pr-workflow` | `pr-workflow` |
+| `tm-pr-review` | `pr-review` |
+| `tm-design` | `design-folder` |
+| `TM_<NAME>` of a method script | `WF_<NAME>` (the `TM_` variables of the app's tests and of this project's own scripts stay) |
+
 The front matter of `pr-workflow` as it was, word for word (the skill's description now names no app):
 
 ```yaml
-name: pr-workflow
+name: tm-pr-workflow
 description: Use for every TrailMetrics task that will end in a commit, push or PR — creating the branch, running the Tier 1 local gate (scripts/pre-push-check.sh), the 2-attempt retry budget, commit message and PR title format, what the PR description must contain, Tier 2 (the automated test for each user-visible behavior, or a human check with its reason), and the standing boundaries (files not to touch as a side effect, no new dependencies, no module-boundary crossing, stating assumptions, following the task's reference pattern). Not for how to write the code itself (see tm-android, tm-ios, tm-kmp-shared, tm-testing) or for planning multi-agent epics.
 ```
 
