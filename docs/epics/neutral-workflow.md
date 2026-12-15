@@ -85,6 +85,13 @@ The owner changed the plan; the edits these subtasks name to `scripts/pre-push-c
   keys on S9's branch.
 - **D19. The platform list stays** at `scripts/checks/self-tests.list`; nothing moves, `check-heavy-scripts` and `ci.yml` are not touched.
   Only the platform groups of `checks/self-tests.sh` go to the key `self_test_groups`. (This replaces the move of D16.)
+- **D20. config-changes for added keys.** When the base's copy of the settings check fails only because the head adds keys the base
+  does not know, `scripts/local-review-prepare.sh` writes one line `key added: <key>` per added key, and each escalates under item 20
+  of the review. The fallback applies only when the unknown keys are the sole failure; any other failure still gives NO_VERDICT. Only
+  the unknown keys are set aside: the base's check still runs on every other setting, so a changed value of an existing key is still
+  judged. Planted cases in the script's self-test: an added key escalates; an added key with a weakened existing value is still
+  caught; a failure of the base's check for another reason still gives NO_VERDICT. S9b's allowed paths gain
+  `scripts/local-review-prepare.sh`.
 - The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
   continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
   owner named the two others).
@@ -481,6 +488,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - scripts/wait-for-checks.sh
     - scripts/check-workflow-config.py
     - scripts/lib/project-config.sh
+    - scripts/local-review-prepare.sh
     - scripts/check-workflow-config-fixtures/cases.txt
     - scripts/check-workflow-config-fixtures/project/project.json
     - scripts/check-workflow-config-fixtures/reader-cases.tsv
