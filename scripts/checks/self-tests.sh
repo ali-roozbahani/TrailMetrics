@@ -13,7 +13,10 @@
 #                                                    `tooling` (a group that only the iOS job runs belongs in
 #                                                    self-tests.list: the classifier treats the tooling list as light)
 #   scripts/checks/self-tests.sh --self-test         the cases in scripts/checks/self-tests-fixtures/
-#   --root <dir>   (first) the repository to read (default: this script's checkout; the fixtures)
+#   --root <dir>   (first) the repository to read (default: the git work tree of the current directory, owner
+#                  decision D12 of docs/epics/neutral-workflow.md; the fixtures give theirs). Without --root and outside a
+#                  git work tree --list, --run and --check fail closed: exit 2 with the reason. Its fixtures are found from
+#                  this script's own folder.
 #
 # A script "has a self-test" when it is an executable `*.sh` file under scripts/ (not in a
 # `*-fixtures/` directory) whose header documents `scripts/<its own path> --self-test`, or whose
@@ -25,7 +28,7 @@
 set -u
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$SELF_DIR/../.." && pwd)"
+ROOT=""   # the repository to read: --root, or the git work tree of the current directory (below)
 USAGE="usage: scripts/checks/self-tests.sh [--root <dir>] (--list <group>... | --run <group>... | --check) | --self-test"
 GROUPS_ALLOWED="tooling macos ios-swiftlint"
 
@@ -127,6 +130,33 @@ run_groups() {
     echo "self-tests: all $total passed ($*)"
 }
 
+# self_test_here: without --root the repository is the git work tree of the current directory (D12), from any folder in it, and
+# outside one every mode but --self-test fails closed. In a scratch folder; GIT_CEILING_DIRECTORIES keeps git from looking above it.
+self_test_here() {
+    local tmp out code bad=0 mode
+    tmp="$(cd "$(mktemp -d)" && pwd -P)" || { echo "FAIL no temporary folder"; return 1; }
+    mkdir -p "$tmp/repo/scripts/checks" "$tmp/repo/sub" "$tmp/plain"
+    printf 'tooling\tcurrent tree self-test\tscripts/here.sh\n' > "$tmp/repo/$MAIN_LIST"
+    printf '#!/bin/bash\n# scripts/here.sh --self-test   a case\n[ "${1:-}" = --self-test ] && echo "here ran"\n' > "$tmp/repo/scripts/here.sh"
+    chmod +x "$tmp/repo/scripts/here.sh"
+    if ! git init -q "$tmp/repo"; then echo "FAIL no scratch repository"; rm -rf -- "$tmp"; return 1; fi
+    out="$(cd "$tmp/repo/sub" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF_DIR/self-tests.sh" --list tooling 2>&1)"; code=$?
+    if [ "$code" = 0 ] && [ "$out" = "current tree self-test"$'\t'"scripts/here.sh" ]; then echo "ok   no --root: --list reads the current directory's git work tree (exit 0)"
+    else echo "FAIL no --root, --list in a git work tree: exit $code: $out"; bad=1; fi
+    out="$(cd "$tmp/repo/sub" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF_DIR/self-tests.sh" --run tooling 2>&1)"; code=$?
+    if [ "$code" = 0 ] && [[ "$out" == *"here ran"* ]]; then echo "ok   no --root: --run runs the listed script of the current directory's git work tree (exit 0)"
+    else echo "FAIL no --root, --run in a git work tree: exit $code: $out"; bad=1; fi
+    for mode in "--list tooling" "--run tooling" "--check"; do
+        # shellcheck disable=SC2086 # the mode and its group
+        out="$(cd "$tmp/plain" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF_DIR/self-tests.sh" $mode 2>&1)"; code=$?
+        if [ "$code" = 2 ] && [[ "$out" == *"is in no git work tree"* ]] && [[ "$out" != *"here ran"* ]]; then
+            echo "ok   no --root, outside a git work tree: $mode fails closed (exit 2)"
+        else echo "FAIL no --root, outside a git work tree, $mode: exit $code: $out"; bad=1; fi
+    done
+    rm -rf -- "$tmp"
+    return "$bad"
+}
+
 self_test() {
     local fixtures dir name args expect_exit expect out code failed=0
     fixtures="$SELF_DIR/self-tests-fixtures"
@@ -150,6 +180,7 @@ self_test() {
         echo "ok   $name (exit $code)"
     done
     bash "$SELF_DIR/self-tests.sh" --bogus > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a usage error does not exit 2"; failed=1; }
+    self_test_here || failed=1
     if [ "$failed" = 0 ]; then echo "self-tests: self-test passed"; else echo "self-tests: self-test FAILED"; fi
     exit "$failed"
 }
@@ -163,6 +194,13 @@ if [ "${1:-}" = "--root" ]; then
     ROOT="$(cd "$2" 2>/dev/null && pwd)" || die "no such directory: $2"
     shift 2
 fi
+case "${1:-}" in
+    --list | --run | --check)
+        if [ -z "$ROOT" ]; then
+            ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -n "$ROOT" ] \
+                || die "$PWD is in no git work tree: the repository read is the current directory's (or --root <dir>)"
+        fi ;;
+esac
 case "${1:-}" in
     --list)
         shift; [ "$#" -ge 1 ] || { echo "$USAGE" >&2; exit 2; }
