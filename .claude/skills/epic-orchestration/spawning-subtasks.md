@@ -26,15 +26,15 @@ integrates its commits. For each subtask of a wave, from the main clone with a c
 
 1. `git switch -c <the subtask's branch> feature/epic/<slug>`. The branch is the plan's `branch`; it is local and is never pushed, and it stays checked out in the main clone
    until the worker's commits are taken.
-2. `scripts/subagent/worktree.sh create <name> --from <the subtask's branch> --allow <path>... [--ios] [--android]`, with `<name>` the subtask id in lower case
-   (`s2`) and one `--allow` per `allowed_paths` entry: a file path as it is, `dir/**` as `dir/` (the trailing slash keeps a directory that does not exist yet a directory). `--ios` and `--android` as the subtask's tests need them (the links
-   to the git-ignored iOS secrets config and `local.properties`, never read or copied; `worktree.sh` header). It prints the task file's path.
+2. `scripts/subagent/worktree.sh create <name> --from <the subtask's branch> --allow <path>... [<secrets file option>...]`, with `<name>` the subtask id in lower case
+   (`s2`) and one `--allow` per `allowed_paths` entry: a file path as it is, `dir/**` as `dir/` (the trailing slash keeps a directory that does not exist yet a directory). A secrets file option (the `worktree_flag` of an entry of `secret_files` in `config/workflow/project.json`) as the subtask's tests need it (the link
+   to that git-ignored file, never read or copied; `worktree.sh` header; this project's options: `project-profile`, "Git-ignored files"). It prints the task file's path.
 3. Write the task file there with the Write tool (`subtask-prompt.md`), start the worker (Agent tool, `subagent_type: implementer`, prompt `TASK_FILE: <path>`),
    in the background when the wave has a second worker or other work waits. Its completion notice is handled as `running-an-epic.md`, step 3.7 says (a report
    "not delivered", or a worker "waiting on its own background work": read its output file at once; a scheduled fallback check before a turn ends).
 4. On `STATUS: DONE`: `scripts/subagent/worktree.sh take <name>` (one at a time, in its own tool call, with the subtask's branch checked out and clean:
    to take the second worker's commits, `git switch` to its branch first). It also ends the worker's leftover processes (never the heavy-run lock holder, an emulator or a simulator, or a
-   shared build daemon: the Gradle or Kotlin daemon) and prints a `processes:` line for each, which goes in the subtask's close note (`running-an-epic.md`, step 3.8). Read the diff of what came in against the plan's acceptance. Then run
+   shared build daemon: `shared_daemons` in `config/workflow/project.json`) and prints a `processes:` line for each, which goes in the subtask's close note (`running-an-epic.md`, step 3.8). Read the diff of what came in against the plan's acceptance. Then run
    `scripts/pre-push-check.sh --static` on the subtask's branch, before the review: a finding goes back to the worker or is fixed as a commit before
    the review. The worker's test results are its claim; the gate reruns everything.
 5. On `BLOCKED` or `NEEDS_CONTRACT_CHANGE`: the orchestrator decides within the plan. A file outside `allowed_paths`, or a change of the contract the plan
@@ -60,15 +60,13 @@ the question of the pass marker per worktree (it is verified, see `worktree-isol
   review record, the gate, the local merge and the push all have to run there, so the run stops and asks the owner. It stopped #609 and the epic
   `theme-tokens`. The review tree is a repository of its own and gives no such instruction. If the session has entered a worktree anyway, it returns to the
   main clone, as a tool call of its own, before the next of those steps.
-- **Resource contention.** Every subtask runs the gate without the two UI suites, unless its plan marks it with a `ui_risk` (`plan-format.md`, "UI-risky subtasks"). The gate's heavy steps (Gradle
-  `detekt`, `lint`, `allTests test`, the Kover coverage report and `koverVerify`,
-  `assembleDebug`, plus SwiftLint, the XCFramework build and `xcodebuild` once the diff
-  touches `iosApp/` or the shared layer) run unless `scripts/classify-changes.sh` decides
+- **Resource contention.** Every subtask runs the gate without the UI suites, unless its plan marks it with a `ui_risk` (`plan-format.md`, "UI-risky subtasks"). The gate's heavy steps (the static checks, the unit tests, the coverage report and its verification, the builds, and a
+  platform's own steps once the diff touches that platform or the shared layer: this project's, `project-profile`, `gate.md`) run unless `scripts/classify-changes.sh` decides
   `light`; that script, not this skill, says which changes are `light`. Since the heavy-run lock (`scripts/heavy-run.sh`, which the gate starts itself under)
-  only one Gradle or `xcodebuild` run goes at a time on this machine, whoever starts it: the others wait and say who they wait for. Workers therefore
+  only one heavy run of a build tool goes at a time on this machine, whoever starts it: the others wait and say who they wait for. Workers therefore
   overlap their writing, not their gates or their test runs, and a wait is neither a failure nor a gate attempt. The cap is **2 concurrent workers**; the human
   can raise it.
-- **Untracked local files don't come along.** `--ios` and `--android` of `worktree.sh create` put symbolic links to the iOS secrets config and `local.properties` in
+- **Untracked local files don't come along.** The secrets file options of `worktree.sh create` (`worktree_flag` of `secret_files` in `config/workflow/project.json`) put symbolic links to those git-ignored files in
   the worktree. Never read, print, copy or commit them. A gate in the main clone has the real files.
 - **Sequential is still fine** when a wave has one subtask or the machine cannot take two. The ordering, scoping and local-merge rules (`subtask-merge.md`) are the same either way.
 - A worktree is removed after its commits are taken. The subtask's branch lives on until it is merged locally, then it is deleted.

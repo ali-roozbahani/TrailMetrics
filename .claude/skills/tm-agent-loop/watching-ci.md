@@ -15,15 +15,13 @@ foreground without `--max-seconds 540`: that prints `PENDING <names>` (exit 3) a
 run the same command again; 10 `PENDING` in a row are a `TIMEOUT`. Prefer the background run.
 While that command runs, you do not end your turn, do not send a report and do not stop.
 
-**What runs on a pull request.** The tooling job (`Repo tooling — policy checks and script self-tests`, about
-3 minutes). ci.yml's Android and iOS jobs do not run on a pull
-request and show as skipped (owner decision of 2026-11-30): they run on the push of `main` after the merge when that
-push is full (a light push skips them, as its files cannot affect either build, and an android-only or ios-only push
-skips the other platform's job), and the
-local gate on the exact head is their check before it (`merge.md`, condition 6). The exception is an epic PR (head
-`feature/epic/**` of this repository; owner decision of 2026-12-03): it gets the CI of a full push of `main`, `plan`
-(decision `full`, whatever the diff), the Android and iOS build jobs and the checks `Android — all stages` and `iOS — all stages`, 15 to
-40 minutes in all (`epic-orchestration`, `merging-the-epic.md`, condition 3).
+**What runs on a pull request** is the project's CI (this project's jobs, their names and times: `project-profile`, `github.md`): the
+required checks (`required_checks` in `config/workflow/project.json`), and the platforms' build jobs where they run on a pull request.
+Where they do not, they run on the push of `main` after the merge when that push is full (a light push skips them, as its files cannot
+affect any build, and a one-platform push skips the other platforms' jobs), and the local gate on the exact head is their check before
+it (`merge.md`, condition 6). The exception is an epic PR (head `feature/epic/**` of this repository; owner decision of 2026-12-03): it
+gets the CI of a full push of `main`, every platform's build job included, whatever the diff (`epic-orchestration`,
+`merging-the-epic.md`, condition 3).
 
 **The wait.** Right after a push, run this in the background:
 
@@ -52,8 +50,8 @@ It exits with one line per check run (name, status, conclusion) and a last line:
   compare `git ls-remote origin <branch>` with the PR's head and report it; it is not a CI failure.
 
 A check run that does not exist yet counts as not finished: `ALL_GREEN` needs the required
-check of section 8, the tooling check, to exist (the list is `REQUIRED_CHECKS` in the
-script) as well as every run completed, so a `TIMEOUT` can end with `missing:` the names that
+checks of section 8 to exist (the list is `required_checks` in `config/workflow/project.json`,
+which the script reads) as well as every run completed, so a `TIMEOUT` can end with `missing:` the names that
 never appeared.
 
 `ALL_GREEN`: continue (section 8). `FAILED` names a failed job for every conclusion other
@@ -80,7 +78,7 @@ than `success` or `skipped`. For a failed job:
 4. A second failure of the same SHA, or a refusal of the script: stop and report the run URL,
    the failing step and test, and the class; never re-run again.
 
-**A job not acquired by a runner on an epic PR.** A macOS job of an epic PR that fails with "The job was not acquired
+**A job not acquired by a runner on an epic PR.** A job of an epic PR that fails with "The job was not acquired
 by Runner of type hosted" (it ran no step) is class (c): re-run the failed jobs once, as step 3 says
 (`scripts/rerun-failed-once.sh <run id>`, which runs `gh run rerun <run id> --failed`), the same rule as for a flake.
 A second one for the same SHA is reported to the owner as step 4 says, not retried. It is not a CI-fix round.

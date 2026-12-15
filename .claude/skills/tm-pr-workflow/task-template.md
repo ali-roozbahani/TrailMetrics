@@ -6,8 +6,8 @@ Read from `SKILL.md`, "Before starting". The rules are there; this file holds th
 Task: <one-line description of the feature, fix, or chore>
 
 Context:
-- Reference implementation (if porting a feature): <path to the Android or
-  iOS equivalent>
+- Reference implementation (if porting a feature): <path to the equivalent on
+  the other platform>
 - Module(s) this task touches: <list>
 - Anything else specific to this task the agent wouldn't otherwise know
 

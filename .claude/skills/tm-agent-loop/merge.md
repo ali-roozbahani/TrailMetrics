@@ -7,13 +7,13 @@ Moved word for word from `SKILL.md`, section 8 and the sections "Auto-merge" and
 Once the checks are done, check each one, in order, for the PR's current head SHA. All must
 hold:
 
-1. The required CI check is green on the head SHA: `Repo tooling — policy checks and script self-tests` (name
-   exactly). The Android and iOS builds do not
-   run on a pull request other than an epic PR, which the agent never merges (ci.yml, owner decisions of 2026-11-30
-   and 2026-12-03); their proof before the merge is condition 6, and `main`'s push run is their first CI run when it is full (a light
-   push run, for a diff no build can depend on, skips them, and a one-platform push run skips the other platform's).
+1. The required CI checks are green on the head SHA: `required_checks` of `config/workflow/project.json` (names
+   exactly; this project's: `project-profile`, `github.md`). Where the platforms' builds do not
+   run on a pull request other than an epic PR, which the agent never merges (this project's CI), their proof before the merge is
+   condition 6, and `main`'s push run is their first CI run when it is full (a light
+   push run, for a diff no build can depend on, skips them, and a one-platform push run skips the other platforms').
 2. The PR head is a branch of this repository (`isCrossRepository` is `false`).
-3. The author is `peter-christofer-bot`.
+3. The author is the bot account (`bot_login` in `config/workflow/project.json`).
 4. The local reviewer's recorded verdict for that SHA is `APPROVE`, and each `[important]`
    finding of the local report has a disposition in the PR description.
 5. The PR touches no protected path.
@@ -34,7 +34,7 @@ The commands that read each condition, for the head SHA `$SHA` of PR `$N`:
 
 ```bash
 gh api "repos/{owner}/{repo}/commits/$SHA/check-runs?filter=latest" \
-  --jq '.check_runs[] | select(.name == "Repo tooling — policy checks and script self-tests") | [.name, .status, .conclusion] | @tsv'
+  --jq '.check_runs[] | select(.name == "<a name of required_checks>") | [.name, .status, .conclusion] | @tsv'
 gh pr view "$N" --json isCrossRepository,author,headRefOid,baseRefName,state
 cat "$(git rev-parse --path-format=absolute --git-path .review-verdict)"   # "<SHA> APPROVE"
 git fetch origin
@@ -84,7 +84,7 @@ Merge check
 
 1. Required check green on <SHA>: yes|no
 2. Head is a branch of this repository: yes|no
-3. Author is peter-christofer-bot: yes|no
+3. Author is <bot_login>: yes|no
 4. Local verdict APPROVE for <SHA>, each [important] disposed: yes|no
 5. No protected path, or allowed_paths cover every changed path: yes|no
 6. Local gate passed on <SHA>, quoted in Tier 1: yes|no

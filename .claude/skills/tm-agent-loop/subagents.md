@@ -30,15 +30,16 @@ report):
   allowed paths** (no file can match both lists; check the globs as `epic-orchestration`, "Spawning
   subtask agents" (`spawning-subtasks.md`) says, hotspots included: one owner each) and **a contract that you wrote first**:
   the interfaces, signatures and file ownership, committed to the task branch as its own commit before
-  any worktree is created, so both start from it. The usual shape is a Kotlin or Swift side and a
+  any worktree is created, so both start from it. The usual shape is a code side and a
   test or UI side that only use the contract. A piece that needs the other's result is not a split:
   take the first, then start the second from the new tip.
 
 The procedure, for each implementer, all from the main clone with the task branch checked out and clean:
 
-1. `scripts/subagent/worktree.sh create <name> --from <task branch> --allow <path>... [--ios]
-   [--android]` (the worktree starts from the committed tip; `--ios` and `--android` link the
-   git-ignored secrets configs without reading them). It prints the task file's path.
+1. `scripts/subagent/worktree.sh create <name> --from <task branch> --allow <path>... [<secrets file option>...]`
+   (the worktree starts from the committed tip; each secrets file option is the `worktree_flag` of one entry of `secret_files` in
+   `config/workflow/project.json`, and links that git-ignored file without reading it; this project's options: `project-profile`,
+   "Git-ignored files"). It prints the task file's path.
 2. Write the task file there with the Write tool, with the headings `implementer.md` defines
    (`Goal`, `Worktree`, `Allowed paths`, `Contract`, `Read first`, `Tests to run`, `Commit trailer`).
    Under `Worktree` it carries, besides the path and the branch, the start SHA that `create` printed
@@ -62,8 +63,8 @@ The procedure, for each implementer, all from the main clone with the task branc
    drop it. Never widen the allowed paths of a running implementer.
 6. `scripts/subagent/worktree.sh remove <name>` once its commits are taken, before the review.
    `take` and `remove` end every process left in the worktree (by its current directory or the worktree
-   path in its command line; never the heavy-run lock holder, an emulator or a simulator, or a shared build daemon: the Gradle or Kotlin
-   daemon) and print a
+   path in its command line; never the heavy-run lock holder, an emulator or a simulator, or a shared build daemon: `shared_daemons` in
+   `config/workflow/project.json`) and print a
    `processes:` line for each; those lines go in the report's line for the subagent.
    Before it, and when a run was blocked or ran beside another heavy run, read what the mechanism
    recorded: `scripts/subagent/guard.sh --log` (every call the guard saw, with the subagent's id and
@@ -78,10 +79,9 @@ in. An implementer's failed test run or blocked call is not an attempt of the ga
 (`implementer.md`). Put every such block in the report to the owner. Do not read the file for the worker without the owner's answer,
 unless it is a file you would read for your own work anyway.
 
-**Heavy runs: one at a time on this Mac** (16 GB: two concurrent Gradle or `xcodebuild` runs took twice
-as long each and pushed swap up). Every Gradle or `xcodebuild` command goes through
-`scripts/heavy-run.sh <command>`; the gate starts itself under it, and an implementer runs its module's
-tests that way. A second caller waits for the first and says who it waits for, so a split speeds up the
+**Heavy runs: one at a time on the machine** (this project's measurement: `project-profile`, `gate.md`). Every build or test command
+of the project's build tools goes through `scripts/heavy-run.sh <command>`; the gate starts itself under it, and an implementer runs
+its module's tests that way. A second caller waits for the first and says who it waits for, so a split speeds up the
 writing, not the testing. Never start a heavy run around the lock, and do not wait for one with a
 foreground `sleep`.
 

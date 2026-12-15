@@ -1,12 +1,21 @@
 ---
 name: tm-design
-description: Use for any UI work in TrailMetrics (a screen, component, color, text or theme, on Android or iOS) and for any change to design/. Covers the design folder's format (tokens.json, a feature's spec.md and index.html, state ids), the reading order, who approves and who may edit a design, how to implement one on each platform, and the review rule. Not for how to write the code (see tm-android, tm-ios) or for tests (see tm-testing).
+description: Use for any UI work (a screen, component, color, text or theme, on any platform) and for any change to design/. Covers the design folder's format (tokens.json, a feature's spec.md and index.html, state ids), the reading order, who approves and who may edit a design, how to implement one on each platform, and the review rule. This project's tokens, features and platform rules are in project-profile (design.md). Not for how to write the code (see the project's code skills) or for tests (see the project's testing skill).
 ---
 
-# TrailMetrics design
+# Design folder
 
 `design/` holds the designs the owner approved. UI work follows them. This skill says how to read that folder, build from it
-and add to it.
+and add to it. What this project's folder holds (its tokens, its features, its worked example, the rules of its platforms) is in
+`project-profile`, `design.md`.
+
+## Requirements
+
+- macOS for the local gate, GitHub with `gh`, `jq` and `python3`, and a default branch named `main`, as for every PR
+  (`tm-pr-workflow`, "Requirements").
+- The settings in `config/workflow/` that decide how a change of `design/` is gated: `scope.json` (a feature's `spec.md` and
+  `index.html` are on its `allowlist`, so light; a token file that the code's colors come from is on its `heavy_files`, so full, with
+  every platform's UI suite).
 
 ## The folder
 
@@ -14,12 +23,12 @@ and add to it.
 |---|---|
 | `design/tokens.json` | The shared source of truth for colors (light and dark), type, spacing, radii and shadows. |
 | `design/<feature>/spec.md` | The goal, the owner decisions, the layout, the states, edge cases, platform notes and what is not in the design. |
-| `design/<feature>/index.html` | The interactive design: all states, Android and iOS, light and dark, a caption per state. Open it in a browser. |
+| `design/<feature>/index.html` | The interactive design: all states, on every platform the feature has, light and dark, a caption per state. Open it in a browser. |
 
-Each state is a `### <state-id>` heading in `spec.md`, with a stable id such as `route.empty-no-type`. Plans, PRs and reviews
+Each state is a `### <state-id>` heading in `spec.md`, with a stable id such as `<feature>.empty-no-type`. Plans, PRs and reviews
 refer to it as `design/<feature>/spec.md#<state-id>`.
 
-`design/route/` is the worked example: a new feature's folder has the same files and the same sections.
+A new feature's folder has the same files and the same sections as the project's worked example (`project-profile`, `design.md`).
 
 ## Reading order for UI work
 
@@ -43,11 +52,11 @@ An epic plan names, for every UI step, `design/<feature>/spec.md#<state-id>` or 
 ## Implementation rules
 
 - Use the tokens: no hardcoded colors, sizes or radii.
-- Android: Material 3 and its color roles.
-- iOS: the Human Interface Guidelines, with system text styles and SF Symbols.
-- Copy strings exactly as the spec writes them. Where they live in the code: `tm-android`, "Compose"; `tm-ios`, "Strings".
+- Each platform follows its own design system and guidelines, with their color roles, text styles and symbols (this project's:
+  `project-profile`, `design.md`).
+- Copy strings exactly as the spec writes them. Where they live in the code: the project's code skills.
 - Support both themes, light and dark.
-- Touch targets: at least 48 dp on Android and 44 pt on iOS.
+- Touch targets: at least the minimum of each platform's guidelines (this project's numbers: `project-profile`, `design.md`).
 
 ## Review rule
 

@@ -1,6 +1,6 @@
 # How the gate is enforced, and the shapes of the push and PR commands
 
-Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the part that starts at "How it is enforced"). The rules are unchanged; `SKILL.md` keeps their headline.
+Moved word for word from `SKILL.md`, "Tier 1: the local gate" (the part that starts at "How it is enforced"). The rules are unchanged; `SKILL.md` keeps their headline. The sentences that named this project's files and tools are in `project-profile`, `gate.md` and `github.md`.
 
 How it is enforced, and what that means for the order of operations:
 
@@ -14,18 +14,18 @@ How it is enforced, and what that means for the order of operations:
   has passed the cheap checks, a plain push of that branch and a PR opened with `--draft` are allowed, with the review of
   HEAD recorded. `gh pr ready` is blocked until the gate has passed. How it is used: `epic-orchestration`,
   `running-an-epic.md`, step 4.5; what the hook checks: its header. Every other branch waits for the gate's pass.
-- The gate decides whether to run the iOS steps from **committed** changes only
-  (`git diff --no-renames <merge-base with origin/main> HEAD`). Uncommitted iOS edits won't trigger
+- The gate decides its scopes (which platform's steps run) from **committed** changes only
+  (`git diff --no-renames <merge-base with origin/main> HEAD`). Uncommitted edits won't trigger
   them, which is one more reason to commit first.
 - The hook matches on command text. Any Bash call that merely *mentions* `git push` or `gh pr create` (a
   commit message or PR body passed inline) is blocked until the gate has passed. Pass long
   text through a file: `git commit -F <file>`, `gh pr create --title "<PR title>" --body-file <file>`.
 - **The deny rules match the whole command text too.** `.claude/settings.json` denies a Bash command whose
-  text matches a pattern such as `*local.properties*`, `*.env*` or `*Secrets.xcconfig*`, and the text is
-  everything in the command: a heredoc body, an `echo`, an inline commit message or PR body, not only a path
-  argument. A note or draft that merely names one of those files is denied the same way (the Maps key is read
-  from `local.properties`, so a board record or a PR text names it). Write such text with the Write or Edit tool
-  and give a command its path (`git commit -F <file>`, `--body-file <file>`, `queue.sh add --task <file>`). The
+  text matches a pattern that names a secrets file of the project (`secret_files` in `config/workflow/project.json`; this project's
+  patterns: `project-profile`, "Git-ignored files"), and the text is everything in the command: a heredoc body, an `echo`, an inline
+  commit message or PR body, not only a path argument. A note or draft that merely names one of those files is denied the same way.
+  Write such text with the Write or Edit tool and give a command its path (`git commit -F <file>`, `--body-file <file>`,
+  `queue.sh add --task <file>`). The
   rules are the guard against reading those files: never weaken them, never route a denied command around them
   (`tm-agent-loop`, "When the permission classifier denies a command", `denied-commands.md`).
 - **Shapes of the push and PR commands.** The hooks read the command text and the session
@@ -44,5 +44,5 @@ How it is enforced, and what that means for the order of operations:
     branch-create hook checks before the whole command runs, so `scripts/prune-merged-branches.sh &&
     git switch -c <branch>` in one command is blocked; the next command is `git switch -c <branch>`.
   Each hook's block message names the command to run instead.
-- `./gradlew test` on its own runs zero tests. KMP tests only run under `allTests`. Use
-  the gate script, not a hand-picked Gradle command, and read test counts from `allTests`.
+- A build tool's own test task can run fewer tests than it seems to (this project's case, a task that runs zero tests: `project-profile`,
+  `gate.md`). Use the gate script, not a hand-picked command, and read test counts as `test-counts.md` says.

@@ -1,6 +1,6 @@
 # Retry budget (2 fix attempts)
 
-Moved from `SKILL.md`, word for word except the references that now name this skill's files: the section "Retry budget (2 fix attempts)". It is still cited as `tm-pr-workflow`, "Retry budget". Since 2026-12-03 a stop in the gate's groups (a) and (b) does not count (first bullet).
+Moved from `SKILL.md`, word for word except the references that now name this skill's files: the section "Retry budget (2 fix attempts)". It is still cited as `tm-pr-workflow`, "Retry budget". Since 2026-12-03 a stop in the gate's groups (a) and (b) does not count (first bullet). The two bullets that named this project's tools, and the PRs that show the budget's limits, are in `project-profile` (`gate.md`, "The tools' rules of the retry budget and of the gate's environment"; `history.md`).
 
 ## Retry budget (2 fix attempts)
 
@@ -12,19 +12,21 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   `scripts/pre-push-check.sh`. The first run doesn't count. If the gate is still red after
   the second counted fix attempt, **stop**: don't push, and report which step fails,
   the relevant output, and what each attempt changed. Then wait.
+- What the engine's header says of the stops between (b) and (c): it exempts a stop in (a) or (b) and any `--static` run, and nothing
+  else. The checks before the long steps stop on a problem of the machine, which is an environment failure (below). Group (w), the diff
+  checks (`gate wiring` in this project), runs after them and before (c); the header does not name a stop in it either way, and a
+  `--static` run never reaches it. A stop in group (w) counts as one of the gate's two fix attempts (owner decision of 2026-12-15).
 - Every stop-and-report, and the final report of a run, has the shape in `tm-agent-loop`, "Report".
 - Environment failures are not attempts. Report them right away rather than working
-  around them: SwiftLint not installed, no Xcode/simulator, Gradle daemon or network
-  errors, a failure that reproduces on a clean `main`.
-- Never "fix" a gate failure by editing lint/Detekt/SwiftLint config, adding
-  `@Suppress`/`swiftlint:disable`, excluding a test or skipping a step. That trades a gate
+  around them: a tool that is not installed, no device or simulator, a build daemon or network
+  error, a failure that reproduces on a clean `main`.
+- Never "fix" a gate failure by editing a lint or static-analysis configuration, adding a suppression,
+  excluding a test or skipping a step. That trades a gate
   failure for a boundary violation (see "Boundaries", `SKILL.md`).
 - The budget covers only the local gate loop. It does **not** cover:
   - Review feedback on an open PR. Each requested change is a new commit on the same
-    branch, with its own gate run (#31 and #35 each got a second commit this way).
-  - Follow-up PRs. #33 → #34 → #35 and #36 → #37 were chains where a PR's findings or a
-    reviewer's correction led to a new, separately scoped task. None of them was a gate
-    failure: all of #30–#37 were green in CI on the first run.
+    branch, with its own gate run.
+  - Follow-up PRs: chains where a PR's findings or a reviewer's correction led to a new, separately scoped task.
   - CI going red after a green local gate. That shouldn't happen (see "Where enforcement and history differ from the rules",
     `SKILL.md`). If it does, follow `tm-agent-loop`, section 6 (`watching-ci.md`) (a fix is a new commit through the
     gate, at most 2 such CI-fix rounds per PR; a flake is re-run once through the script)

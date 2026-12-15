@@ -1,15 +1,27 @@
 ---
 name: tm-agent-loop
-description: Use for every TrailMetrics run that ends in a PR, a named task or a board pick ("take the next task", "work the board"). Covers one run from picking the record with scripts/check-board.sh --next (only a run without a named task) to its merged PR and the PRs of its follow-ups, worked through the local PR queue (scripts/queue/), with the PRs that need the human handed over and reported — implement, protected-path check, local review and its fix budget, gate, push, PR, watching CI (a failed job, its one re-run), the merge conditions, auto-merge, after-merge cleanup, the queue cycle (queue.sh next, watch-prs.sh, the read of main's recent runs before each merge, the owner wait), and when to stop and report. Not for the per-PR rules themselves (see tm-pr-workflow) or for epics (see epic-orchestration).
+description: Use for every run that ends in a PR, a named task or a board pick ("take the next task", "work the board"). Covers one run from picking the record with scripts/check-board.sh --next (only a run without a named task) to its merged PR and the PRs of its follow-ups, worked through the local PR queue (scripts/queue/), with the PRs that need the human handed over and reported — implement, protected-path check, local review and its fix budget, gate, push, PR, watching CI (a failed job, its one re-run), the merge conditions, auto-merge, after-merge cleanup, the queue cycle (queue.sh next, watch-prs.sh, the read of main's recent runs before each merge, the owner wait), and when to stop and report. Not for the per-PR rules themselves (see tm-pr-workflow) or for epics (see epic-orchestration).
 ---
 
-# TrailMetrics agent loop
+# Agent loop
 
 One run takes one task, named or a board record, to a PR, and every follow-up it finds that the
 agent can do to a PR of its own, through the local PR queue (section 9, `queue.md`). The rules for
 each step live in other skills; this skill gives the order, the decisions between steps and the
 merge conditions. The merge conditions are the plan's Decisions 5 and 7
 (`docs/epics/agentic-dev-loop.md`); among the skills they are written down only here.
+What is true for this project only (its accounts, required check, build jobs, platforms, secrets files, measurements and GitHub
+settings) is in `project-profile`; the sentences of this skill that named them are kept there word for word.
+
+## Requirements
+
+- macOS for the local gate, the heavy-run lock and the hooks.
+- GitHub as the host, with `gh` logged in as the bot account (`bot_login` in `config/workflow/project.json`), `jq` and `python3`.
+- A default branch named `main`.
+- The settings in `config/workflow/` that this skill's scripts read: `project.json` (`owner_login`, `bot_login`, `workspace`,
+  `state_dir`, `reviewer_agent`, `worker_agent`, `required_checks`, `platforms` with their build jobs and UI suites, `secret_files`,
+  `shared_daemons`), `scope.json` and `gate-steps.sh`. A setting that cannot be read never reads as green, merged or allowed: the
+  scripts stop (fail closed).
 
 ## Topic files
 
@@ -36,8 +48,8 @@ long queue session cleans as it goes; it deletes loose files of any name once th
 state and never what an open entry uses (`clean-agent-workspace.sh`, header). A file you want kept for good
 starts with `keep-`.
 
-A run whose gate will run the iOS steps needs the git-ignored iOS secrets config (README
-"iOS", step 2) in the clone. The gate checks that it exists and stops at once if it is
+A run whose gate will run a platform's steps needs that platform's git-ignored secrets file (`secret_files` in
+`config/workflow/project.json`; this project's: `project-profile`, "Git-ignored files") in the clone. The gate checks that it exists and stops at once if it is
 missing; the agent never reads or creates it, and stops and reports instead.
 
 ## One task per run
@@ -59,7 +71,7 @@ task is a new run; the human clears the session between runs.
 scripts/check-board.sh --next
 ```
 
-- `figma-design-system`, or an epic with no plan on `main` approved by the owner: don't code. Write the plan for
+- A record that the project plans like an epic (`project-profile`, "Board"), or an epic with no plan on `main` approved by the owner: don't code. Write the plan for
   the human to approve (`tm-pr-workflow`, "Board", rule 0) and stop.
 - An epic whose approved plan is on `main`: run it only on the owner's command "run the epic `<slug>`", by
   `epic-orchestration` (`running-an-epic.md`), which is a run of its own and does not use the queue. Without that
@@ -99,8 +111,8 @@ unrelated side effect.
 
 ## 4. Local review
 
-First `scripts/perf/measure-scope.sh --base "$(git merge-base HEAD origin/main)"`: when it calls for a measurement, make it now, as
-`docs/performance/README.md`, "When to measure" says, so that a slowdown is found before the review and the gate.
+First the project's measurement check, when it has one (`project-profile`, "Performance"): when it calls for a measurement, make it
+now, as the project's performance doc says, so that a slowdown is found before the review and the gate.
 
 Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
 Draft the PR description first (`tm-pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
@@ -131,7 +143,7 @@ section 8's reason rule) before the push. A new commit needs a new review. A blo
 
 **The order is `scripts/pre-push-check.sh --static`, then the local review (section 4), then the full gate**
 (owner decision of 2026-12-09). `--static` is the cheap check (the repo checks, the self-tests and the lint-type
-steps, 13 to 60 s in the gates of 2026-12-09); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`tm-pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
+steps, about a minute at most: `project-profile`, `gate.md`); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`tm-pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
 review finding costs a fix commit, and a fix commit makes every earlier full-gate run void, because a pass counts for
 its one commit only; a full gate run before the review is then paid twice. The expensive part is the UI suites: in the
 gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
@@ -160,7 +172,7 @@ owner removes it), and a diff that adds a reference to `secrets` in any workflow
 `scripts/check-workflow-guard.sh` is a gate step that fails on exactly these two, so the push hook, which
 allows a push only after a passing gate, keeps them from being pushed. When it fails, do not push and do
 not split the change to get around it: write the change as a patch file (`git format-patch` of the commit,
-or a `git diff` of the file) in `~/agent-workspace/`, and hand it to the owner with one line saying what it
+or a `git diff` of the file) in the workspace (`workspace` in `config/workflow/project.json`), and hand it to the owner with one line saying what it
 does and which file it touches. No GitHub Environments with required reviewers are used for this (a click
 for every push of every PR). A push
 authenticates through the `gh` credential helper only: the push hook blocks any `git push` unless the
