@@ -23,7 +23,8 @@
 #   before the long steps, gate_pre_long_checks: the iOS secrets config and the stray UI emulator
 #   (w) gate_diff_checks: scripts/checks/gate-wiring.sh plants one violation per step of (a) and (b) in a scratch copy and
 #       fails when the gate does not stop on it. 1.5 to 2.5 minutes, so it runs only when the branch's own diff has a file
-#       that can disconnect a check (GATE_WIRING_PATHS), whatever the decision is
+#       that can disconnect a check (GATE_WIRING_PATHS), whatever the decision is. Then scripts/checks/second-project.sh
+#       runs the method's files in another project, only when the diff has a file of the method (SECOND_PROJECT_PATHS)
 #   (c) gate_unit_tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
 #       with coverage, and their logic coverage against config/ios-package-coverage-floors.properties
 #   (d) gate_builds: coverage verify, assembleDebug and the checks of its output, the production XCFramework and the iOS build
@@ -73,6 +74,36 @@ ui_test_limit() {
 gate_project_start() {
     ANDROID_UI_LIMIT="$(ui_test_limit ANDROID_UI_LIMIT)" || return 1
     IOS_UI_LIMIT="$(ui_test_limit IOS_UI_LIMIT)" || return 1
+    gate_read_method_list
+}
+
+# The files of the method, for the second project of group (w): the entries of config/workflow/neutral-files.txt (the list
+# scripts/check-neutral.sh reads, its comment has the forms) as patterns of a `case`, a file as itself and a folder with `*`,
+# and with them the workflow's settings and the second project's own files. Not a skill's text: an entry under
+# .claude/skills/ and a Markdown file other than an agent's are left out, as no step of the second project reads them.
+# Fail safe: a list that cannot be read or has no file sets SECOND_PROJECT_PROBLEM, and then both steps of (w) run. Until
+# the list is read (gate_project_start) the patterns are the fixed ones.
+SECOND_PROJECT_LIST="config/workflow/neutral-files.txt"
+SECOND_PROJECT_PATHS=('config/workflow/*' 'scripts/checks/second-project.sh' 'scripts/checks/second-project-fixtures/*')
+SECOND_PROJECT_PROBLEM=""
+# gate_read_method_list [<list file>]: the patterns from the list (default: the project's own).
+gate_read_method_list() {
+    local file="${1:-$REPO_ROOT/$SECOND_PROJECT_LIST}" line files=0
+    SECOND_PROJECT_PATHS=('config/workflow/*' 'scripts/checks/second-project.sh' 'scripts/checks/second-project-fixtures/*')
+    SECOND_PROJECT_PROBLEM=""
+    if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+        SECOND_PROJECT_PROBLEM="the list of method files cannot be read: $SECOND_PROJECT_LIST"
+        return 0
+    fi
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        case "$line" in '' | '#'* | *' '*) continue ;; esac
+        files=$((files + 1))
+        case "$line" in .claude/skills/*) continue ;; .claude/agents/*) ;; *.md) continue ;; esac
+        case "$line" in */) SECOND_PROJECT_PATHS+=("$line*") ;; *) SECOND_PROJECT_PATHS+=("$line") ;; esac
+    done < "$file"
+    [ "$files" -gt 0 ] || SECOND_PROJECT_PROBLEM="the list of method files cannot be read: $SECOND_PROJECT_LIST names no file"
 }
 
 # >>> iOS scope: IOS_PATHS, gate_project_scope, TOUCHES_IOS_OR_SHARED (begin) >>>
@@ -347,6 +378,10 @@ gate_repo_checks() {
     run_step "ios coverage floors" check_ios_coverage_floors
     run_step "room schema" check_room_schema
 
+    # No term of this project in a method file, and no method script that config/workflow/neutral-files.txt lacks
+    # (docs/epics/neutral-workflow.md, V9). About 2.5 s. CI's tooling job runs its --self-test.
+    run_step "neutral check" scripts/check-neutral.sh
+
     # Script self-tests: the lists scripts/checks/self-tests-tooling.list and scripts/checks/self-tests.list, which
     # CI runs too. Their check fails when a script with a --self-test is on neither. Last in (a): together they take
     # minutes, every other check of (a) about a second.
@@ -461,13 +496,34 @@ GATE_WIRING_PATHS=(
     'gradle/libs.versions.toml'
 )
 
-# Another check of this kind: its own list of patterns, and the same five lines with its name.
+# gate_second_project_due: 0 when the second project runs: the branch's own diff has a file of the method
+# (SECOND_PROJECT_PATHS, gate_read_method_list), the diff cannot be read, or the list cannot be read; GATE_DIFF_WHY says why.
+gate_second_project_due() {
+    if [ -n "$SECOND_PROJECT_PROBLEM" ]; then
+        GATE_DIFF_WHY="$SECOND_PROJECT_PROBLEM"
+        return 0
+    fi
+    gate_diff_has "is a file of the method" "${SECOND_PROJECT_PATHS[@]}"
+}
+
+# Another check of this kind: its own list of patterns, and the same five lines with its name. When the list of method files
+# cannot be read, both run.
 gate_diff_checks() {
-    if gate_diff_has "can disconnect a check" "${GATE_WIRING_PATHS[@]}"; then
+    if [ -n "$SECOND_PROJECT_PROBLEM" ] || gate_diff_has "can disconnect a check" "${GATE_WIRING_PATHS[@]}"; then
+        [ -z "$SECOND_PROJECT_PROBLEM" ] || GATE_DIFF_WHY="$SECOND_PROJECT_PROBLEM"
         echo "==> gate wiring: $GATE_DIFF_WHY"
         run_step "gate wiring" scripts/checks/gate-wiring.sh
     else
         gate_skip "gate wiring" "$GATE_DIFF_WHY"
+    fi
+    # scripts/checks/second-project.sh: the method's files, copied out of this repository, run a small project of another
+    # kind in a temporary folder (docs/epics/neutral-workflow.md, "The second project stays on this machine"). 0.5 to 1.5
+    # minutes, so only for a change of the method; never in --static, and not in CI.
+    if gate_second_project_due; then
+        echo "==> second project: $GATE_DIFF_WHY"
+        run_step "second project" scripts/checks/second-project.sh
+    else
+        gate_skip "second project" "$GATE_DIFF_WHY"
     fi
 }
 
@@ -752,12 +808,14 @@ gate_ui_tests() {
 GATE_SELF_TEST_OWN_WORDS='trailmetrics|android|ios|iosApp|gradle|gradlew|xcode|xcodebuild|xcframework|kotlin|swift|swiftlint|detekt|kover|room|emulator|simulator'
 
 # gate_expected_steps <part>: the decided order (owner decision, chore/gate-stop-at-first-failure), each step followed by
-# `|`, when everything is due: `repo` (a), `static` (b), `machine` the checks before the long steps, `long` (c) to (e). (w)
-# is not due in the scratch repository of the self-test, and has cases of its own. A change of the order changes this list
-# in the same diff. The self-tests are the self-test's own: `fake <groups> self-test <n>`.
+# `|`, when everything is due: `repo` (a), `static` (b), `machine` the checks before the long steps, `long` (c) to (e), and
+# `diff` (w) when its every check is due. (w) is not due in the scratch repository of the self-test unless a case says so,
+# and the triggers have cases of their own. A change of the order changes this list in the same diff. The self-tests are
+# the self-test's own: `fake <groups> self-test <n>`.
 gate_expected_steps() {
     case "$1" in
-        repo) echo 'board check|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|self-test list check|fake tooling+macos self-test 1|fake tooling+macos self-test 2|' ;;
+        repo) echo 'board check|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|neutral check|self-test list check|fake tooling+macos self-test 1|fake tooling+macos self-test 2|' ;;
+        diff) echo 'gate wiring|second project|' ;;
         static) echo 'swiftlint version|swiftlint|fake ios-swiftlint self-test 1|fake ios-swiftlint self-test 2|android lint|detekt|' ;;
         machine) echo 'iOS secrets config|ui emulator free|' ;;
         long) echo 'unit tests|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|' ;;
@@ -1104,6 +1162,57 @@ CASES
         gw_expect "an epic subtask that changes a script runs it" "due|scripts/own.sh changed $gw_tip" chore/wired-script
         gw_expect "an ordinary branch with the same commits runs it" "due|scripts/sibling.sh changed $gw_main" chore/unwired
         gw_expect "the integration branch is judged by the diff to main" "due|scripts/sibling.sh changed $gw_main" feature/epic/wired
+
+        # P9. When the second project runs (gate_second_project_due, with a list of method files of its own), on the same
+        # repository: each kind of file, an app-only diff, a diff or a list that cannot be read, an epic subtask by its own diff.
+        local sp_list="$ST_ROOT/method-list.txt" sp_n=0 sp_path sp_got sp_why="is a file of the method"
+        printf '%s\n' '# the method' 'scripts/claude-hooks/' 'scripts/heavy-run.sh' '.claude/agents/' '.claude/skills/agent-loop/' \
+            'scripts/notes.md' 'project scripts/app-check.sh' 'term-i gradle' 'excuse scripts/heavy-run.sh | gradle | a reason' > "$sp_list"
+        # sp_due <branch> [<base>] [<list file>]: `due|<why>` or `skip|<why>`
+        sp_due() {
+            sc_git switch -q "$1" || return 1
+            (
+                REPO_ROOT="$sc"; BASE_REF="${2:-$sc_base}"
+                gate_read_method_list "${3:-$sp_list}"
+                if gate_second_project_due; then echo "due|$GATE_DIFF_WHY"; else echo "skip|$GATE_DIFF_WHY"; fi
+            )
+        }
+        sp_expect() { # sp_expect <why> <want> <sp_due arguments>
+            local why="$1" want="$2"; shift 2
+            sp_got="$(sp_due "$@")"
+            if [ "$sp_got" = "$want" ]; then st_ok "second project: $why"; else st_bad "second project: $why: got $sp_got, want $want"; fi
+        }
+        for sp_path in scripts/claude-hooks/new-hook.sh scripts/claude-hooks/deep/fixture.txt scripts/heavy-run.sh .claude/agents/worker.md \
+            config/workflow/scope.json scripts/checks/second-project.sh scripts/checks/second-project-fixtures/web/app.js; do
+            sp_n=$((sp_n + 1))
+            gw_branch "chore/method-$sp_n" main androidApp/app/First.kt "$sp_path" || st_bad "no scratch branch for $sp_path"
+            sp_expect "a change of $sp_path runs it" "due|$sp_path changed $gw_main" "chore/method-$sp_n"
+        done
+        gw_branch chore/app-only-method main androidApp/app/A.kt scripts/app-check.sh scripts/other.sh .claude/skills/agent-loop/SKILL.md \
+            .claude/skills/agent-loop/topic.md scripts/notes.md scripts/claude-hooks.sh docs/a.md config/kover-floors.properties \
+            || st_bad "no scratch branch for an app-only diff"
+        sp_expect "an app-only diff, a project script and a skill's text skip it" "skip|no changed file $gw_main $sp_why" chore/app-only-method
+        sp_expect "a base that cannot be read runs it" "due|the diff cannot be read: git diff from no-such-ref failed" chore/app-only-method no-such-ref
+        sp_expect "no merge-base runs it" "due|the diff cannot be read: no merge-base with origin/main" chore/app-only-method HEAD~1
+        sp_expect "a list of method files that cannot be read runs it" "due|the list of method files cannot be read: $SECOND_PROJECT_LIST" \
+            chore/app-only-method "" "$ST_ROOT/no-such-list.txt"
+        printf '%s\n' '# nothing' 'project scripts/app-check.sh' 'term-i gradle' > "$ST_ROOT/empty-list.txt"
+        sp_expect "a list without a file runs it" "due|the list of method files cannot be read: $SECOND_PROJECT_LIST names no file" \
+            chore/app-only-method "" "$ST_ROOT/empty-list.txt"
+        gw_branch feature/epic/proof main scripts/heavy-run.sh && gw_branch chore/proof-app feature/epic/proof androidApp/app/P.kt \
+            && gw_branch chore/proof-hook feature/epic/proof scripts/claude-hooks/own.sh || st_bad "no scratch epic for the second project"
+        sp_expect "an epic subtask that changes the app only skips it" "skip|no changed file since the tip of feature/epic/proof $sp_why" chore/proof-app
+        sp_expect "an epic subtask that changes a hook runs it" "due|scripts/claude-hooks/own.sh changed since the tip of feature/epic/proof" chore/proof-hook
+        sp_expect "the integration branch is judged by the diff to main" "due|scripts/heavy-run.sh changed $gw_main" feature/epic/proof
+        # Both steps of (w), with the gate's own lines: an app-only diff skips both with a reason, a list that cannot be read
+        # runs both.
+        sp_got="$(sc_git switch -q chore/app-only-method && (
+            REPO_ROOT="$sc"; BASE_REF="$sc_base"; gate_read_method_list "$sp_list"
+            run_step() { echo "run $1"; }; gate_skip() { echo "skip $1: $2"; }
+            gate_diff_checks; SECOND_PROJECT_PROBLEM="the list of method files cannot be read: x"; gate_diff_checks) | tr '\n' '/')"
+        if [ "$sp_got" = "skip gate wiring: no changed file $gw_main can disconnect a check/skip second project: no changed file $gw_main $sp_why/==> gate wiring: the list of method files cannot be read: x/run gate wiring/==> second project: the list of method files cannot be read: x/run second project/" ]; then
+            st_ok "(w): an app-only diff skips both steps with a reason; a list of method files that cannot be read runs both"
+        else st_bad "(w) with both steps: $sp_got"; fi
     else
         st_bad "no scratch repository for the subtask scope"
     fi

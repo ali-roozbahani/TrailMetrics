@@ -63,6 +63,8 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/check-workflow-config.sh           @ali-roozbahani
 /scripts/check-workflow-config.py           @ali-roozbahani
 /scripts/check-workflow-config-fixtures/    @ali-roozbahani
+# The check that keeps the method neutral (its list is config/workflow/neutral-files.txt; the second project is in /scripts/checks/).
+/scripts/check-neutral.sh                   @ali-roozbahani
 /scripts/check-full-clone.sh                @ali-roozbahani
 /scripts/check-ci-triggers.sh               @ali-roozbahani
 /scripts/check-ci-triggers.py               @ali-roozbahani
