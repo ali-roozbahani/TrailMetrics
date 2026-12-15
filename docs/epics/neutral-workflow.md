@@ -41,6 +41,29 @@
 
   Anything else stops the run as before. The final report lists every run that used O8.
 
+## Owner decisions during the run (2026-12-15)
+
+S9's worker found that the gate cannot run a second project, and that 26 method files still name this app (`NEEDS_CONTRACT_CHANGE`).
+The owner changed the plan; the edits these subtasks name to `scripts/pre-push-check.sh`, `scripts/claude-hooks/*`,
+`config/workflow/**`, `scripts/lib/**` and the six sibling scripts below are approved.
+
+- **D12. S9a, before S9.** The gate takes the project from the current directory's git tree, and its sibling scripts from the
+  script's own folder: `scripts/pre-push-check.sh`, `scripts/check-full-clone.sh`, `scripts/checks/self-tests.sh`,
+  `scripts/checks/scripts-index.sh`, `scripts/review-input-check.sh`, `scripts/rerun-failed-once.sh`, `scripts/cancel-head-ci.sh`.
+  Conditions: outside a git tree it fails closed; the gate record still binds to the exact repository and HEAD, and a record from
+  another checkout is still refused (shown); in this repository old and new decisions have 0 differences; `gate-wiring.sh` passes
+  without any change (O7); the second-project cases pass 30 of 30. Its own review and gate. Then S9's commits are taken in.
+- **D13. S9b, after S9a, and the excuse rule.** The method files with an app term (26 on S9's branch, one excuse line each) are
+  listed, each with its term and class: (a) it affects behavior (a path, name or command used at run time), or (b) prose or an
+  example only. Every (a) is fixed by moving the term to `config/workflow/` or `project-profile`. A (b) may stay as an excuse only
+  with a written reason; the excuses are one explicit list, named in the final report, and `check-neutral.sh` still fails on any
+  term outside it, shown with a planted case. This replaces "the check fails on any term" for class (b) only. S9b shares files with
+  S9a, so it runs after it. O7 still holds for `scripts/checks/gate-wiring.sh`: an (a) term there that can only be moved by
+  changing an existing line stops the run for the owner.
+- **D14. Four deviations of S9 accepted**, on two conditions: `neutral-files.txt` may hold more kinds of lines than paths, but an
+  unknown kind of line fails the check; fixtures are not scanned; a history sentence is excused only when it records a source or
+  a date, never when it carries an instruction; emulator and simulator are not counted as app terms.
+
 ## The three layers
 
 | Layer | What is in it | Where |
@@ -370,11 +393,81 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "Each method skill states its requirements: macOS, GitHub with gh, jq, python3, a main branch."
   tier2: none - no user-visible behavior
 
+- id: S9a
+  title: Let the gate take the project from git (D12)
+  branch: chore/neutral-workflow-project-from-git
+  skills: [tm-pr-workflow, tm-testing]
+  depends_on: [S4, S5, S6, S7, S8]
+  gate_with: []
+  duties:
+    - "the gate's record binds to the exact repository and HEAD; a record from another checkout is refused"
+  allowed_paths:
+    - scripts/pre-push-check.sh
+    - scripts/check-full-clone.sh
+    - scripts/checks/self-tests.sh
+    - scripts/checks/scripts-index.sh
+    - scripts/review-input-check.sh
+    - scripts/rerun-failed-once.sh
+    - scripts/cancel-head-ci.sh
+  design: no design
+  ui_risk: none
+  acceptance:
+    - "D12: each script takes the project from the current directory's git tree and its sibling scripts from its own folder; outside a git tree it fails closed."
+    - "D12: the gate record binds to the exact repository and HEAD; a record from another checkout is refused (a self-test case)."
+    - "D12: in this repository old and new decisions have 0 differences (parity); gate-wiring.sh passes without any change (O7)."
+    - "D12: the second-project cases of S9's scripts/checks/second-project.sh pass 30 of 30 on this subtask's tree."
+  tier2: none - no user-visible behavior
+
+- id: S9b
+  title: Take this app's terms out of the method files, or excuse them with a reason (D13)
+  branch: chore/neutral-workflow-app-terms
+  skills: [tm-pr-workflow, tm-testing]
+  depends_on: [S9a]
+  gate_with: []
+  duties: []
+  allowed_paths:
+    - .claude/skills/epic-orchestration/decisions-history.md
+    - .claude/skills/epic-orchestration/running-an-epic.md
+    - .claude/skills/tm-pr-workflow/gate-steps.md
+    - .claude/skills/tm-pr-workflow/SKILL.md
+    - .claude/skills/project-profile/**
+    - config/workflow/**
+    - scripts/check-board.py
+    - scripts/check-full-clone.sh
+    - scripts/check-ci-triggers.py
+    - scripts/check-protected-paths.py
+    - scripts/check-skill-rule-changes.py
+    - scripts/checks/gate-wiring.sh
+    - scripts/checks/self-tests.sh
+    - scripts/ci/pr-base.sh
+    - scripts/classify-changes.sh
+    - scripts/epic/keep-device-log.sh
+    - scripts/heavy-run.sh
+    - scripts/main-ci-status.sh
+    - scripts/main-ui-run.sh
+    - scripts/pre-push-check.sh
+    - scripts/queue/watch-prs.sh
+    - scripts/run-limited.sh
+    - scripts/scrub-env.sh
+    - scripts/skill-changes-digest.sh
+    - scripts/subagent/guard.sh
+    - scripts/subagent/worktree.sh
+    - scripts/ui-flake.sh
+    - scripts/wait-for-checks.sh
+  design: no design
+  ui_risk: none
+  acceptance:
+    - "D13: a list of the 26 files, each with its terms and class (a) or (b). Every (a) is fixed: the term moves to config/workflow/ or project-profile."
+    - "D13: every remaining (b) term is one excuse with a written reason; the excuses are one explicit list."
+    - "D13: S9's check-neutral.sh, run on this subtask's tree with that list, passes, and fails on a planted term outside the list."
+    - "O7: scripts/checks/gate-wiring.sh only gets new table lines; an (a) term there that needs an existing line changed stops the run for the owner."
+  tier2: none - no user-visible behavior
+
 - id: S9
   title: Prove it with a second project and keep it neutral
   branch: chore/neutral-workflow-proof
   skills: [tm-pr-workflow, tm-testing]
-  depends_on: [S4, S5, S6, S7, S8]
+  depends_on: [S4, S5, S6, S7, S8, S9a, S9b]
   gate_with: []
   duties: []
   allowed_paths:
@@ -525,7 +618,10 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
 - Wave 3: S3 ∥ S5   (the classifier vs the hooks, review and worker scripts)
 - Wave 4: S4 ∥ S6   (the gate and its readers vs the queue, CI and epic scripts)
 - Wave 5: S7 ∥ S8   (the review skill and the agents vs the other method skills)
-- Wave 6: S9
+- Wave 6: S9 (stopped 2026-12-15, NEEDS_CONTRACT_CHANGE; D12 to D14)
+- Wave 6a: S9a
+- Wave 6b: S9b (shares files with S9a)
+- Wave 6c: S9 again (its commits brought up to the tip; its excuse list as S9b leaves it, D13 and D14)
 - Wave 7: S10
 
 ## Responsibilities moved
