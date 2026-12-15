@@ -98,6 +98,15 @@ The owner changed the plan; the edits these subtasks name to `scripts/pre-push-c
   name) adds to the review skill: the reviewer names every added key with its value, compares it with the behavior it replaced, and
   says whether it loosens anything. That text is a commit of its own, which S10's rename proof sets aside. Then the queue entry
   `pr-review-names-key-added-lines` is dropped.
+- **D22. S9b's parity differences accepted**: the 80 differences of the guard area, all from the reworded block message at
+  `scripts/subagent/guard.sh:348`, with every allow or block decision unchanged and no ERROR line. Any other parity difference stops
+  the run.
+- **D23. S9's review finding is fixed in S10**: `.claude/skills/tm-pr-workflow/gate-steps.md` and `.claude/skills/project-profile/gate.md`
+  list the neutral check and the second-project step, and S10 checks every skill page that lists or describes the gate's steps against
+  the real gate. The disposition is the queue entry `gate-steps-pages-list-new-steps`, which S10 closes.
+- **D24. S10's mechanical rename may use tools**: `git mv` and one substitution command per name pair, each quoted with its file list
+  in the hand-back; the byte-for-byte reverse proof must pass. Every other edit stays Write and Edit only; any other use of `sed -i`,
+  heredocs or low-level git is a deviation to report.
 - The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
   continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
   owner named the two others).
@@ -666,6 +675,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "ci.yml changes in comments only. Plans under docs/epics/ keep the old names; project-profile has the table of old and new names. BOARD.md gets the new names in the orchestrator's board commit, since a subtask never edits it."
     - "The last parity run, before the harness is removed: 0 differences apart from the names and the added checks."
     - "D21: the review skill says how the reviewer handles each `key added` line of config-changes: it names the key and its value, compares it with the behavior it replaced, and says whether it loosens anything; in a commit of its own, set aside by the rename proof. Then the queue entry pr-review-names-key-added-lines is dropped."
+    - "D23: .claude/skills/tm-pr-workflow/gate-steps.md and .claude/skills/project-profile/gate.md list the gate's steps `neutral check` (repo checks) and `second project` (group w); every skill page that lists or describes the gate's steps agrees with the real gate (config/workflow/gate-steps.sh, scripts/pre-push-check.sh); in a commit of its own, set aside by the rename proof. Then the queue entry gate-steps-pages-list-new-steps is dropped."
   tier2: none - no user-visible behavior
 ```
 
