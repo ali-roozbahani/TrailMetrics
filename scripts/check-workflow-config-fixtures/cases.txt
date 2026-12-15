@@ -122,9 +122,40 @@ stderr: open skill folder /skills/opened/ does not exist
 
 case: validate: a project without a platform
 args: --validate
-head: write config/workflow/project.json {"name":"n","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"/s","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[],"secret_files":[],"shared_daemons":[],"open_skill_folders":[]}
+head: write config/workflow/project.json {"name":"n","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"/s","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[],"secret_files":[],"shared_daemons":[],"open_skill_folders":[],"not_yet_tracked_patterns":[],"classifier_checks":[],"worktree_leftover_dirs":[],"kept_processes":[],"self_test_groups":[]}
 head: delete .github/workflows/ci.yml
 stdout: check-workflow-config: OK, project.json in config/workflow/
+
+# --- --validate: a required key removed (owner decision D16 of docs/epics/neutral-workflow.md: the gate stays red) ---
+case: validate: not_yet_tracked_patterns removed
+args: --validate
+head: replace config/workflow/project.json   "not_yet_tracked_patterns": ["/later/", "*.draft"],\n =>
+exit: 1
+stderr: config/workflow/project.json: not_yet_tracked_patterns is missing
+
+case: validate: classifier_checks removed
+args: --validate
+head: replace config/workflow/project.json   "classifier_checks": ["scripts/demo-check.sh"],\n =>
+exit: 1
+stderr: config/workflow/project.json: classifier_checks is missing
+
+case: validate: worktree_leftover_dirs removed
+args: --validate
+head: replace config/workflow/project.json   "worktree_leftover_dirs": [".cache", ".gradle"],\n =>
+exit: 1
+stderr: config/workflow/project.json: worktree_leftover_dirs is missing
+
+case: validate: kept_processes removed
+args: --validate
+head: replace config/workflow/project.json   "kept_processes": ["qemu-system", "(^|/)demo-sim( |$)"],\n =>
+exit: 1
+stderr: config/workflow/project.json: kept_processes is missing
+
+case: validate: self_test_groups removed
+args: --validate
+head: replace config/workflow/project.json   "self_test_groups": ["web", "desk"],\n =>
+exit: 1
+stderr: config/workflow/project.json: self_test_groups is missing
 
 # --- --base: neutral edits ---
 case: base: nothing changed
@@ -198,6 +229,26 @@ weaker: config/workflow/project.json: shared daemon added: (none) -> prefix org.
 case: base: an open skill folder more
 head: replace config/workflow/project.json ["/skills/open/"] => ["/skills/open/", "/skills/"]
 weaker: config/workflow/project.json: open skill folder added: (none) -> /skills/
+
+case: base: a classifier check gone
+head: replace config/workflow/project.json ["scripts/demo-check.sh"] => []
+weaker: config/workflow/project.json: classifier check removed: scripts/demo-check.sh -> (none)
+
+case: base: a kept process gone
+head: replace config/workflow/project.json "qemu-system", =>
+weaker: config/workflow/project.json: kept process removed: qemu-system -> (none)
+
+case: base: a pattern not yet tracked more
+head: replace config/workflow/project.json "*.draft"] => "*.draft", "*.tmp"]
+weaker: config/workflow/project.json: pattern not yet tracked added: (none) -> *.tmp
+
+case: base: a worktree leftover folder more
+head: replace config/workflow/project.json ".gradle"] => ".gradle", "node_modules"]
+weaker: config/workflow/project.json: worktree leftover folder added: (none) -> node_modules
+
+case: base: a self-test group more
+head: replace config/workflow/project.json "desk"], => "desk", "tv"],
+weaker: config/workflow/project.json: self-test group added: (none) -> tv
 
 # --- --base: scope.json ---
 case: base: scope.json is new

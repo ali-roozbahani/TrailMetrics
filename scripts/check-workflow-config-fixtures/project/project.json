@@ -24,5 +24,10 @@
     {"match": "exact", "main_class": "org.example.build.Daemon"},
     {"match": "prefix", "main_class": "org.example.cache."}
   ],
+  "not_yet_tracked_patterns": ["/later/", "*.draft"],
+  "classifier_checks": ["scripts/demo-check.sh"],
+  "worktree_leftover_dirs": [".cache", ".gradle"],
+  "kept_processes": ["qemu-system", "(^|/)demo-sim( |$)"],
+  "self_test_groups": ["web", "desk"],
   "open_skill_folders": ["/skills/open/"]
 }

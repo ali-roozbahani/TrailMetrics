@@ -20,8 +20,11 @@ What --base calls weaker:
 
   project.json        another owner_login, bot_login, reviewer_agent or worker_agent; a required check, platform, UI suite or
                       secret file that is gone; another build job of a platform; another command of a suite; a shared
-                      daemon or an open skill folder that was added. Not: order and layout, additions to the other lists, a
-                      label, a limit key, a log suffix, a worktree flag, the name, the two folders.
+                      daemon or an open skill folder that was added; a classifier check or a kept process that is gone;
+                      a pattern not yet tracked, a worktree leftover folder or a self-test group that was added
+                      (SHORTER_IS_WEAKER, LONGER_IS_WEAKER_PROJECT). Not: order and layout, additions to the other lists, a
+                      label, a limit key, a log suffix, a worktree flag, the name, the two folders. A key that is gone is
+                      no weakening but invalid settings: every key is required.
   scope.json          by the name of the list an entry is in, at any depth (LONGER_IS_WEAKER, LONGER_IS_STRICTER): an entry
                       added to `allowlist`; an entry gone from `heavy_scripts`, `gate_only_heavy_scripts` or `heavy_files` (a
                       gate-only script that moves to heavy_scripts is stricter). For every other rule this check cannot know
@@ -185,6 +188,23 @@ def project_weaker(old_path, new_path):
     for (folder,) in new["open_skill_folders"]:
         if (folder,) not in old["open_skill_folders"]:
             yield "open skill folder added", NONE, folder
+    for key, what in SHORTER_IS_WEAKER:
+        for entry in old[key]:
+            if entry not in new[key]:
+                yield what, entry[0], NONE
+    for key, what in LONGER_IS_WEAKER_PROJECT:
+        for entry in new[key]:
+            if entry not in old[key]:
+                yield what, NONE, entry[0]
+
+
+# The lists of strings of project.json whose removed entry is weaker (a check the classifier no longer runs first, a process
+# a worktree's removal no longer keeps), and those whose added entry is (a pattern that may match nothing, a folder that a
+# worktree's creation clears, a group of the self-test lists that --check accepts).
+SHORTER_IS_WEAKER = (("classifier_checks", "classifier check removed"), ("kept_processes", "kept process removed"))
+LONGER_IS_WEAKER_PROJECT = (("not_yet_tracked_patterns", "pattern not yet tracked added"),
+                            ("worktree_leftover_dirs", "worktree leftover folder added"),
+                            ("self_test_groups", "self-test group added"))
 
 
 # --- scope.json -------------------------------------------------------------------------------------------------------

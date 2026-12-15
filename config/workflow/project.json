@@ -51,6 +51,11 @@
     { "match": "exact", "main_class": "org.gradle.launcher.daemon.bootstrap.GradleDaemon" },
     { "match": "prefix", "main_class": "org.jetbrains.kotlin.daemon." }
   ],
+  "not_yet_tracked_patterns": ["CLAUDE.local.md", ".mcp.json", "lint.xml", "*.gradle", "/buildSrc/"],
+  "classifier_checks": ["scripts/check-heavy-scripts.sh"],
+  "worktree_leftover_dirs": [".gradle"],
+  "kept_processes": ["qemu-system", "(^|/)emulator( |$)", "Simulator\\.app", "CoreSimulator", "launchd_sim", "simctl", "(^|/)adb( |$)"],
+  "self_test_groups": ["macos", "ios-swiftlint"],
   "open_skill_folders": [
     "/.claude/skills/tm-ios/",
     "/.claude/skills/tm-android/",

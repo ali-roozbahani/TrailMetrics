@@ -37,8 +37,8 @@
 # that made it full as `<file>  (not on the allowlist)`, `<file>  (heavy script: <entry>)` or
 # `<file>  (heavy file: <entry>)`, or one line `(no file list: <reason>)`.
 # Exit 0 for both; exit 2 for a usage error, for a --github run that could not write its output, and
-# for a --github run in which scripts/check-heavy-scripts.sh failed (stdout still starts with `full`,
-# the decision written is `full`, and the CI step fails).
+# for a --github run in which a check of the settings' `classifier_checks` failed or is missing (stdout still starts with
+# `full`, the decision written is `full`, and the CI step fails).
 #
 # Fail safe: `light` only when the rules and the file list were read without an error, the list is not empty, every
 # file in it matches an allowlist entry and none matches a heavy-script or heavy-file entry. Anything else is
@@ -76,8 +76,11 @@
 # `values` give: a list of names, or "*" for any name of A-Z, a-z, 0-9, `_` and `-`. Everything else is literal.
 #
 # Heavy wins. A heavy entry wins over the allowlist, so a folder of tooling scripts can be light while the ones a build step
-# starts are not. `scripts/check-heavy-scripts.sh` fails when something that those steps start is not on the
-# list, so a script added later is not missed silently; `--github` runs it first (below).
+# starts are not. A check of the project (in this one `scripts/check-heavy-scripts.sh`) fails when something that those
+# steps start is not on the list, so a script added later is not missed silently; `--github` runs first, in their order,
+# the checks that `classifier_checks` of config/workflow/project.json names (repository paths, each run as
+# `<root>/<path> --root <root>`), and none when the list is empty. Settings that cannot be read run none: the answer is then
+# full anyway ("Rules that cannot be used").
 #
 # Gate or CI. A script can be one that only the local gate runs (gate_only_heavy_scripts):
 # full for the gate (`--base`, `--files`: the default, the stricter reading) and light for CI (`--github`, or `--ci` with
@@ -656,12 +659,14 @@ default_root() {
 }
 
 # load_settings: finds the project of $ROOT and reads its platforms (PLATFORMS: one line `<id> <label> <build job>` each,
-# separated by tabs; PLATFORM_IDS: the ids in one line), once per process. Returns 1 with SETTINGS_REASON set when the
-# settings cannot be used; every answer is then the fail-safe one.
+# separated by tabs; PLATFORM_IDS: the ids in one line) and its classifier checks (CLASSIFIER_CHECKS: one repository path
+# per line), once per process. Returns 1 with SETTINGS_REASON set when the settings cannot be used; every answer is then
+# the fail-safe one.
 SETTINGS_STATE=""
 SETTINGS_REASON=""
 PLATFORMS=""
 PLATFORM_IDS=""
+CLASSIFIER_CHECKS=""
 load_settings() {
     local reader="$SCRIPT_DIR/lib/project-config.sh" id rest
     case "$SETTINGS_STATE" in ok) return 0 ;; failed) return 1 ;; esac
@@ -675,7 +680,8 @@ load_settings() {
         SETTINGS_REASON="scripts/lib/project-config.sh cannot be used"
         return 1
     fi
-    if ! project_config_load "$ROOT" 2>/dev/null || ! PLATFORMS="$(project_config_platforms 2>/dev/null)"; then
+    if ! project_config_load "$ROOT" 2>/dev/null || ! PLATFORMS="$(project_config_platforms 2>/dev/null)" \
+        || ! CLASSIFIER_CHECKS="$(project_config_list classifier_checks 2>/dev/null)"; then
         SETTINGS_REASON="${PROJECT_CONFIG_REASON:-the settings of the project cannot be read}"
         return 1
     fi
@@ -806,18 +812,23 @@ platform_label() {
 # that platform's build job is needed, `full` otherwise. Only a diff classified from its base gets one;
 # every "always full" answer above stays `full`.
 github_mode() {
-    local result decision=full event="${EVENT_NAME:-}" base rc heavy_report="" heavy_failed=0
+    local result decision=full event="${EVENT_NAME:-}" base rc heavy_report="" heavy_failed=0 check check_out
     local platform_base="" platform_result="" platform_first tmp="" id labels
     local -a second=()
     CLASSIFY_FOR=ci
-    load_settings || true    # here and not only in a subshell: the platforms are needed below
-    # The list of heavy scripts must be complete before any decision is trusted (see the header).
-    if [ -x "$SCRIPT_DIR/check-heavy-scripts.sh" ]; then
-        heavy_report="$("$SCRIPT_DIR/check-heavy-scripts.sh" --root "$ROOT" 2>&1)" || heavy_failed=1
-    else
-        heavy_report="scripts/check-heavy-scripts.sh is missing or not executable"
-        heavy_failed=1
-    fi
+    load_settings || true    # here and not only in a subshell: the platforms and the checks are needed below
+    # The project's classifier checks (in this project the completeness of the list of heavy scripts) must pass before any
+    # decision is trusted (see the header). Settings that cannot be read name none, and the answer is full without them.
+    while IFS= read -r check; do
+        [ -n "$check" ] || continue
+        if [ -f "$ROOT/$check" ] && [ -x "$ROOT/$check" ]; then
+            check_out="$("$ROOT/$check" --root "$ROOT" 2>&1 </dev/null)" || heavy_failed=1
+        else
+            check_out="$check is missing or not executable"
+            heavy_failed=1
+        fi
+        heavy_report="$heavy_report${heavy_report:+$'\n'}$check_out"
+    done <<<"$CLASSIFIER_CHECKS"
     local base_name=PR_BASE_SHA
     [ "$event" = push ] && base_name=PUSH_BEFORE_SHA
     base="$("$SCRIPT_DIR/ci/pr-base.sh" --root "$ROOT" 2>/dev/null)"
@@ -964,11 +975,25 @@ put_class_files() {
     done <"$list"
 }
 
+# put_classifier_checks <repo>: for each check of the repository's classifier_checks, a script at its path that runs this
+# project's copy of it (which finds its own files next to it), so that --github runs the same checks as in this project.
+put_classifier_checks() {
+    local repo="$1" checks check
+    checks="$(bash "$SCRIPT_DIR/lib/project-config.sh" --root "$repo" --list classifier_checks)" || return 1
+    while IFS= read -r check; do
+        [ -n "$check" ] || continue
+        mkdir -p "$repo/$(dirname "$check")" \
+            && printf '#!/usr/bin/env bash\nexec bash %q "$@"\n' "$SCRIPT_DIR/../$check" >"$repo/$check" \
+            && chmod +x "$repo/$check" || return 1
+    done <<<"$checks"
+}
+
 make_fixture_repo() {
     local repo="$1" changes="$2" setup="${3:-}" op a b
     git init -q "$repo" || return 1
     echo seed >"$repo/seed.txt"
     put_settings "$repo" "$SCRIPT_DIR/../$SETTINGS_FOLDER" || return 1
+    put_classifier_checks "$repo" || return 1
     if [ "$setup" = ui-test-classes ]; then
         put_class_files "$repo" "$SCRIPT_DIR/classify-changes-fixtures/ui-test-classes-not-selected" || return 1
     fi
@@ -1397,6 +1422,25 @@ rule_cases() {
     rules_replace "$one/project.json" "$repo/$SETTINGS_FOLDER/project.json" '"id": "web"' '"id": "full"'
     rules_run "$repo" "--files docs/a.md"
     rules_check "a platform whose id is a word of the answers" "$repo" full "has the id full" unread
+
+    # Another project's classifier checks (one-platform names none): --github runs them first, in their order; a failing
+    # one and a missing one each fail the run, which is full.
+    repo="$RULES_TMP/checks"
+    if ! { rules_repo "$repo" "$one" \
+        && rules_replace "$one/project.json" "$repo/$SETTINGS_FOLDER/project.json" '"classifier_checks": []' \
+            '"classifier_checks": ["tools/check.sh", "tools/none.sh"]' \
+        && mkdir -p "$repo/tools" && printf '#!/bin/sh\necho "the planted check failed"\nexit 1\n' >"$repo/tools/check.sh" \
+        && chmod +x "$repo/tools/check.sh" && commit_rules_repo "$repo"; }; then
+        rules_result "classifier checks" "could not build the repository"
+    fi
+    rules_run "$repo" "--github docs/a.md"
+    text=""
+    [ "$RULES_RC" = 2 ] || text="exit $RULES_RC, expected 2"
+    [ "${RULES_OUT%%$'\n'*}" = full ] || text="$text; first line '${RULES_OUT%%$'\n'*}'"
+    [ "$(cat "$repo.out")" = decision=full ] || text="$text; wrote '$(cat "$repo.out")'"
+    grep -qF 'the planted check failed' "$repo.err" && grep -qF 'tools/none.sh is missing or not executable' "$repo.err" \
+        || text="$text; stderr: $(cat "$repo.err")"
+    rules_result "the settings' classifier checks run first, and a failing or missing one fails --github" "${text#; }"
 
     rules_lookup_cases "$RULES_TMP/one-platform"
     rules_tool_cases "$RULES_TMP/one-platform"
