@@ -11,7 +11,7 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   the tooling scripts under `scripts/`), except the scripts on its `heavy_scripts` list (the ones a CI build or test step starts, the
   classifier, CI's helpers) and, for the gate only, its `gate_only_heavy_scripts` list (the gate and the scripts only it runs, so CI
   calls them light and the gate calls them full), and except the files of `heavy_files`; each entry's reason is its `reason`.
-  `scripts/check-heavy-scripts.sh` (a gate step, and run first by the CI classification) fails when a script that a build or test step
+  The project's heavy-scripts check (a gate step, and run first by the CI classification; its name is in `project-profile`, `gate.md`) fails when a script that a build or test step
   runs is not on the list (and when a CI step runs a gate-only one): add it to `heavy_scripts`. On `light` the gate skips the build and
   test steps of every platform; the checks that need no build, among them the coverage floor checks, still run. A full run adds a
   platform's own steps when the committed diff touches that platform's or the shared code, or when the gate cannot read the diff.
@@ -25,7 +25,7 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   (`scripts/checks/self-tests.sh` reads both): group `tooling` (CI's tooling job) on
   `scripts/checks/self-tests-tooling.list`, which `scripts/classify-changes.sh` treats as light, so
   a PR of tooling scripts and their registration stays light; a platform's group on
-  `scripts/checks/self-tests.list`, a heavy file, when the script tests things of that platform only. Never into a
+  the other list, the platform list (a heavy file; its path is in `project-profile`, `gate.md`), when the script tests things of that platform only. Never into a
   build job that does not run what the script tests; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
 - **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once

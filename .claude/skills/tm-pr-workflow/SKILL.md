@@ -79,7 +79,7 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   - A push run of `main` is classified like a pull request (owner decision of 2026-12-07): a merge whose files cannot
     affect any platform's build (docs, skills, tooling) gets a **light** run, which skips every build job.
     `success light` says nothing broke; it verifies nothing else. A merge whose files can affect one platform only
-    (owner decision of 2026-12-08) gets a one-platform run, `success android-only` or `success ios-only`, which skips
+    (owner decision of 2026-12-08) gets a one-platform run, `success <platform id>-only`, which skips
     the other platform's build job. Wherever a rule below needs "a later green run of `main`", it means a full one
     (`success full`): a light or one-platform run does not verify a cancelled run and does not meet condition 3 of the
     self-acknowledgement. A flake count counts a run for a platform's job when that job ran and was green
