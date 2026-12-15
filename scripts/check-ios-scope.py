@@ -4,21 +4,28 @@
 Run through scripts/check-ios-scope.sh (the entry point). Standard library only, so it runs on
 the stock python3 of macOS and ubuntu-latest without installing anything.
 
-  check-ios-scope.sh --self-test                  test the committed scripts/pre-push-check.sh
-                                                  against the committed
-                                                  scripts/build-kmp-framework.sh
+  check-ios-scope.sh --self-test                  test the committed scripts/pre-push-check.sh and
+                                                  config/workflow/gate-steps.sh against the
+                                                  committed scripts/build-kmp-framework.sh
   check-ios-scope.sh --self-test --script <file>  test another copy of the gate script (used
                                                   to show the test going red on a broken
                                                   version)
+  check-ios-scope.sh --self-test --steps <file>   test another copy of the gate's steps file
+                                                  (same use)
   check-ios-scope.sh --self-test --build-script <file>
                                                   take BUILD_FILES from another copy of the
                                                   framework build script (same use)
 
 What it does, per run:
-  1. Extracts, from the script itself, the lines from `# >>> iOS scope: ... (begin) >>>` to
-     `# <<< iOS scope: ... (end) <<<`. It fails when a marker is missing, appears more than
+  1. Extracts, from the files themselves, the two parts of the block under test: from the gate
+     script, which reads the base and the changed files, the lines from `# >>> changed files: ...
+     (begin) >>>` to `# <<< changed files: ... (end) <<<`, and from the steps file, which decides
+     the iOS scope from them, the lines from `# >>> iOS scope: ... (begin) >>>` to `# <<< iOS
+     scope: ... (end) <<<`. It fails when a marker is missing, appears more than
      once, or the end marker comes before the begin marker; the fixtures in
-     fixtures/extractor/ show each of these failing. The block is never retyped here.
+     fixtures/extractor/ show each of these failing. The block is never retyped here. It also
+     fails when the steps file has no step at all (fixtures/steps/): then the gate runs nothing,
+     and a right scope decides nothing.
   2. Extracts the entries of BUILD_FILES, the framework inputs that the build script hashes,
      from the build script itself (never a retyped list). It fails when the assignment is
      missing, appears more than once, is not one line `BUILD_FILES="<paths>"`, contains `$`, a
@@ -28,7 +35,8 @@ What it does, per run:
      show each of these failing.
   3. Runs every case in fixtures/cases/ in its own scratch git repository: a base commit, the
      ref origin/main pointing at it, and a branch commit with the case's changes. The block
-     runs as the gate runs it (`set -uo pipefail`, bash from PATH) in a separate bash process
+     (both parts, then the calls of their functions, CALLS) runs as the gate runs it
+     (`set -uo pipefail`, bash from PATH) in a separate bash process
      whose working directory is the repository root, and prints its variables to a file
      outside the repository.
   4. Checks TOUCHES_IOS_OR_SHARED, BASE_REF (the merge-base, or HEAD~1 with the merge-base
@@ -55,8 +63,9 @@ Fixture format, fixtures/cases/<name>/:
                       mktemp-fails (a stub `mktemp` that exits 1 comes first on PATH)
   Paths in `changes` and `files` may use the escapes \\n (newline), \\t (tab) and \\\\.
 
-Fixture format, fixtures/extractor/<name>/ and fixtures/build-files-extractor/<name>/: the
-input (`script.sh`, a gate script, or `build-kmp-framework.sh`, a framework build script) and
+Fixture format, fixtures/extractor/<name>/, fixtures/steps/<name>/ and
+fixtures/build-files-extractor/<name>/: the input (`script.sh`, a file with the markers,
+`gate-steps.sh`, a steps file, or `build-kmp-framework.sh`, a framework build script) and
 `expect`, one line `error: none` or `error: <text the error must contain>`.
 
 The groups of checks are listed in GROUPS; a later check of the filter is a new group that
@@ -76,6 +85,11 @@ from pathlib import Path
 
 BEGIN_RE = re.compile(r"^# >>> iOS scope: .+ \(begin\) >>>$")
 END_RE = re.compile(r"^# <<< iOS scope: .+ \(end\) <<<$")
+CHANGES_BEGIN_RE = re.compile(r"^# >>> changed files: .+ \(begin\) >>>$")
+CHANGES_END_RE = re.compile(r"^# <<< changed files: .+ \(end\) <<<$")
+# What the gate calls, in its order: the function of the gate script, then the one of the steps file.
+CALLS = "gate_read_changes\ngate_project_scope\n"
+STEP_RE = re.compile(r"""(?<![\w-])(?:run_step|pre_long_check|gate_run_self_tests)[ \t]+["']""")
 BUILD_FILES_ASSIGN_RE = re.compile(r"(?<![A-Za-z0-9_])BUILD_FILES\+?=")
 BUILD_FILES_LINE_RE = re.compile(r'^BUILD_FILES="([^"]*)"[ \t]*$')
 WARNING_PREFIX = "Warning: the changed-file list for the iOS scope is not exact: "
@@ -100,14 +114,14 @@ class FixtureError(Exception):
     pass
 
 
-def extract(path):
+def extract(path, begin_re=BEGIN_RE, end_re=END_RE):
     """Returns (block text, first line number, last line number) of the marked block."""
     try:
         lines = path.read_text(encoding="utf-8").split("\n")
     except OSError as e:
         raise ExtractError(f"cannot read {path}: {e.strerror}")
-    begins = [i for i, line in enumerate(lines) if BEGIN_RE.match(line)]
-    ends = [i for i, line in enumerate(lines) if END_RE.match(line)]
+    begins = [i for i, line in enumerate(lines) if begin_re.match(line)]
+    ends = [i for i, line in enumerate(lines) if end_re.match(line)]
     for name, found in (("begin", begins), ("end", ends)):
         if not found:
             raise ExtractError(f"{name} marker not found")
@@ -118,6 +132,18 @@ def extract(path):
         raise ExtractError(f"end marker (line {ends[0] + 1}) comes before the begin marker "
                            f"(line {begins[0] + 1})")
     return "\n".join(lines[begins[0]:ends[0] + 1]) + "\n", begins[0] + 1, ends[0] + 1
+
+
+def count_steps(path):
+    """The number of lines of a steps file that call a step; none is an error."""
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n")
+    except OSError as e:
+        raise ExtractError(f"cannot read {path}: {e.strerror}")
+    found = [line for line in lines if not line.lstrip().startswith("#") and STEP_RE.search(line)]
+    if not found:
+        raise ExtractError("no step found (a call of run_step, pre_long_check or gate_run_self_tests)")
+    return len(found)
 
 
 def extract_build_files(path):
@@ -255,7 +281,7 @@ def run_block(block, bash, repo, env, tmp, setup=""):
     """Runs the block in repo; returns (exit code, stdout, stderr, variables or None)."""
     out = tmp / "vars"
     runner = tmp / "runner.sh"
-    runner.write_text("set -uo pipefail\n" + block + REPORT, encoding="utf-8")
+    runner.write_text("set -uo pipefail\n" + block + CALLS + REPORT, encoding="utf-8")
     env = dict(env, IOS_SCOPE_SELFTEST_OUT=str(out))
     if setup == "mktemp-fails":
         stub_dir = tmp / "stub-bin"
@@ -396,6 +422,8 @@ def run_extractor_fixture(fixture, extractor=extract, input_name="script.sh"):
             return [f"extraction failed: {got}"], "", []
         if extractor is extract_build_files:
             return [], f"extracted {len(result[0])} entries", []
+        if extractor is count_steps:
+            return [], f"{result} step(s)", []
         return [], "extracted", []
     if got is None:
         return [f"extraction succeeded, expected an error containing '{want}'"], "", []
@@ -420,6 +448,12 @@ def group_extractor(fixtures, block, bash, build):
         yield f"extractor/{fixture.name}", lambda f=fixture: run_extractor_fixture(f)
 
 
+def group_steps(fixtures, block, bash, build):
+    for fixture in sorted(p for p in (fixtures / "steps").iterdir() if p.is_dir()):
+        yield (f"steps/{fixture.name}",
+               lambda f=fixture: run_extractor_fixture(f, count_steps, "gate-steps.sh"))
+
+
 def group_build_files_extractor(fixtures, block, bash, build):
     for fixture in sorted(p for p in (fixtures / "build-files-extractor").iterdir() if p.is_dir()):
         yield (f"build-files-extractor/{fixture.name}",
@@ -438,7 +472,7 @@ def group_build_files(fixtures, block, bash, build):
         yield f"build-files/{entry}", lambda e=entry: run_build_file(e, block, bash, build_script)
 
 
-GROUPS = (group_extractor, group_build_files_extractor, group_cases, group_build_files)
+GROUPS = (group_extractor, group_steps, group_build_files_extractor, group_cases, group_build_files)
 
 
 def _report(label, errors, desc, output):
@@ -553,7 +587,7 @@ REMOVE_SCRATCH_CASES = [
 ]
 
 
-def self_test(script_dir, script, build_script):
+def self_test(script_dir, script, steps, build_script):
     fixtures = script_dir / "check-ios-scope-fixtures"
     missing = [tool for tool in ("bash", "git") if shutil.which(tool) is None]
     if missing:
@@ -566,16 +600,28 @@ def self_test(script_dir, script, build_script):
     git_version = subprocess.run(["git", "--version"], capture_output=True,
                                  text=True).stdout.strip()
     try:
-        block, first, last = extract(script)
+        changes, changes_first, changes_last = extract(script, CHANGES_BEGIN_RE, CHANGES_END_RE)
     except ExtractError as e:
-        print(f"check-ios-scope: FAILED, cannot extract the iOS scope block from {script}: {e}")
+        print(f"check-ios-scope: FAILED, cannot extract the changed files block from {script}: {e}")
         return 1
+    try:
+        count_steps(steps)
+    except ExtractError as e:
+        print(f"check-ios-scope: FAILED, {steps}: {e}")
+        return 1
+    try:
+        scope, first, last = extract(steps)
+    except ExtractError as e:
+        print(f"check-ios-scope: FAILED, cannot extract the iOS scope block from {steps}: {e}")
+        return 1
+    block = changes + scope
     try:
         build_files, build_files_line = extract_build_files(build_script)
     except ExtractError as e:
         print(f"check-ios-scope: FAILED, cannot extract BUILD_FILES from {build_script}: {e}")
         return 1
     shown = _shown(script, script_dir)
+    shown_steps = _shown(steps, script_dir)
     shown_build = _shown(build_script, script_dir)
     t = tempfile.mkdtemp(prefix="ios-scope-")
     try:
@@ -589,7 +635,8 @@ def self_test(script_dir, script, build_script):
     finally:
         remove_scratch(t)
     probe = probe or {"ios_paths": "<block failed>", "ios_paths_excluded": "<block failed>"}
-    print(f"--- iOS scope block extracted from {shown} (lines {first}-{last}): "
+    print(f"--- changed files block extracted from {shown} (lines {changes_first}-{changes_last}), iOS scope "
+          f"block from {shown_steps} (lines {first}-{last}): "
           f"IOS_PATHS={probe['ios_paths']} IOS_PATHS_EXCLUDED={probe['ios_paths_excluded']}; "
           f"{len(build_files)} BUILD_FILES entries from {shown_build} (line {build_files_line}); "
           f"run with {bash} (bash {bash_version}), {git_version}")
@@ -616,8 +663,10 @@ def self_test(script_dir, script, build_script):
 def main(argv):
     script_dir = Path(__file__).resolve().parent
     script = script_dir / "pre-push-check.sh"
+    steps = script_dir.parent / "config/workflow/gate-steps.sh"
     build_script = script_dir / "build-kmp-framework.sh"
-    usage = "usage: check-ios-scope.sh --self-test [--script <file>] [--build-script <file>]"
+    usage = ("usage: check-ios-scope.sh --self-test [--script <file>] [--steps <file>] "
+             "[--build-script <file>]")
     want_self_test = False
     args = list(argv)
     while args:
@@ -626,6 +675,8 @@ def main(argv):
             want_self_test = True
         elif arg == "--script" and args:
             script = Path(args.pop(0)).resolve()
+        elif arg == "--steps" and args:
+            steps = Path(args.pop(0)).resolve()
         elif arg == "--build-script" and args:
             build_script = Path(args.pop(0)).resolve()
         else:
@@ -634,7 +685,7 @@ def main(argv):
     if not want_self_test:
         print(usage, file=sys.stderr)
         return 2
-    return self_test(script_dir, script, build_script)
+    return self_test(script_dir, script, steps, build_script)
 
 
 if __name__ == "__main__":
