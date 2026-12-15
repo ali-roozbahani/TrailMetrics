@@ -1,0 +1,149 @@
+# The files of the method: the part of the workflow that works in any project (docs/epics/neutral-workflow.md, "The three
+# layers"). scripts/check-neutral.sh reads this file in every gate and fails on a term of this project in one of them, and
+# on a method script that this file lacks. scripts/checks/second-project.sh copies these files into another project.
+# scripts/check-workflow-config.sh lists a line that is gone as weaker.
+#
+# One entry per line; `#` starts a comment line. The forms:
+#   <path>                    a method file.
+#   <folder>/                 every file under that folder, at any depth, the ones added later included.
+#   project <path or folder/> a script in a method folder, or one that a method script starts, that is this project's own:
+#                             it may name this project, and check-neutral.sh does not read it.
+#   term <text>               a term of this project that the settings do not hold (a build tool, a language, a module),
+#   term-i <text>             matched as a whole word with its case (term) or in any case (term-i).
+#   excuse <path> | <term> | <reason>
+#                             the term may stand in that method file, for the reason given. An excuse that matches nothing
+#                             fails the check.
+# A method folder is a folder written here with its `/`, and the folder of every method file written here: each script in
+# it (`.sh`, `.py`, `.jq`, `.awk`, outside a `*-fixtures/` folder) is a method file or a `project` line.
+
+# --- the method skills and the agents -----------------------------------------------------------------------------------
+.claude/skills/tm-agent-loop/
+.claude/skills/tm-pr-workflow/
+.claude/skills/tm-pr-review/
+.claude/skills/epic-orchestration/
+.claude/skills/tm-design/
+.claude/agents/
+
+# --- the hooks, the worker's guard and worktrees, the queue, the epic tools -----------------------------------------------
+scripts/claude-hooks/
+scripts/subagent/
+scripts/queue/
+scripts/epic/
+scripts/prune-merged-branches.sh
+scripts/dev/clean-agent-workspace.sh
+
+# --- the review ------------------------------------------------------------------------------------------------------------
+scripts/local-review-gate.sh
+scripts/local-review-gate-fixtures/
+scripts/local-review-prepare.sh
+scripts/local-review-record-verdict.sh
+scripts/review-task.sh
+scripts/review-input-check.sh
+scripts/check-pr-description.sh
+scripts/set-pr-body.sh
+scripts/set-pr-body-fixtures/
+scripts/post-pr-comment.sh
+
+# --- the CI readers --------------------------------------------------------------------------------------------------------
+scripts/wait-for-checks.sh
+scripts/wait-for-checks-fixtures/
+scripts/main-ci-status.sh
+scripts/main-ci-status-fixtures/
+scripts/ci/
+scripts/gate-result.sh
+scripts/rerun-failed-once.sh
+scripts/rerun-failed-once-fixtures/
+scripts/cancel-head-ci.sh
+scripts/cancel-head-ci-fixtures/
+
+# --- the gate's engine, the classifier's engine, the settings, the lock ----------------------------------------------------
+scripts/pre-push-check.sh
+scripts/classify-changes.sh
+scripts/lib/
+scripts/check-workflow-config.sh
+scripts/check-workflow-config.py
+scripts/check-workflow-config-fixtures/
+scripts/heavy-run.sh
+scripts/scrub-env.sh
+scripts/check-full-clone.sh
+scripts/run-limited.sh
+scripts/ui-flake.sh
+scripts/main-ui-run.sh
+scripts/checks/self-tests.sh
+scripts/checks/self-tests-fixtures/
+scripts/checks/scripts-index.sh
+scripts/checks/gate-wiring.sh
+scripts/checks/second-project.sh
+scripts/checks/second-project-fixtures/
+scripts/check-neutral.sh
+
+# --- the protected paths, the rule changes, the board, the GitHub policy checks --------------------------------------------
+scripts/check-protected-paths.sh
+scripts/check-protected-paths.py
+scripts/check-skill-rule-changes.sh
+scripts/check-skill-rule-changes.py
+scripts/skill-changes-digest.sh
+scripts/check-board.sh
+scripts/check-board.py
+scripts/check-board-fixtures/
+scripts/check-workflow-guard.sh
+scripts/check-ci-triggers.sh
+scripts/check-ci-triggers.py
+
+# --- this project's scripts in the method folders, or started by a method script ------------------------------------------
+project scripts/checks/parity/
+project scripts/android-ui-tests.sh
+project scripts/ios-ui-tests.sh
+project scripts/build-kmp-framework.sh
+project scripts/check-design-tokens.sh
+project scripts/check-design-tokens.py
+project scripts/check-heavy-scripts.sh
+project scripts/check-heavy-scripts.py
+project scripts/check-ios-coverage.sh
+project scripts/check-ios-coverage.py
+project scripts/check-ios-scope.sh
+project scripts/check-ios-scope.py
+project scripts/check-ios-version-settings.sh
+project scripts/check-kover-floors.sh
+project scripts/check-kover-floors.py
+project scripts/check-localized-strings.sh
+project scripts/check-no-analytics-linked.sh
+project scripts/check-no-println.sh
+project scripts/check-optional-try.sh
+project scripts/check-production-framework.sh
+project scripts/check-room-schema.sh
+project scripts/check-room-schema.py
+project scripts/check-swift-api.sh
+project scripts/check-swiftlint-disable-reason.sh
+project scripts/check-ui-emulator-free.sh
+project scripts/check-variant-api.sh
+project scripts/filter-xcode-log.sh
+project scripts/simulate-route.sh
+project scripts/swiftlint-pin.sh
+
+# --- this project's terms that the settings do not hold: build tools, languages, modules ------------------------------------
+term-i gradle
+term-i gradlew
+term .gradle
+term-i xcode
+term-i xcodebuild
+term-i xcframework
+term-i swiftlint
+term-i detekt
+term-i kover
+term Room
+term-i kotlin
+term-i swift
+term-i swiftui
+term-i avd
+term-i logcat
+term-i adb
+term-i simctl
+term androidApp
+term iosApp
+term shared-uitest
+term domain/
+term data/
+term core/
+term shared/
+
