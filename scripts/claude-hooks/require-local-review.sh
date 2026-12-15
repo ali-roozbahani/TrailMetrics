@@ -87,13 +87,15 @@ PUSH_OR_PR_RE='(^|[^[:alnum:]_-])(git[[:space:]]([^|]*[[:space:]])?push|gh[[:spa
 READER="$SCRIPT_DIR/../lib/project-config.sh"
 REVIEWER="" STATE_DIR="" PROJECT="" SETTINGS_PROBLEM=""
 
-# read_settings <dir>: the settings of the project <dir> is in: sets REVIEWER and STATE_DIR, and the records folder for this
-# process and the scripts it starts. Returns 1 with SETTINGS_PROBLEM, which names the file, when they cannot be used.
+# read_settings <dir>: the settings of the project <dir> is in: sets REVIEWER and STATE_DIR, and the records folder and the
+# queue file for this process and the scripts it starts, so that a push reads the settings once. Returns 1 with
+# SETTINGS_PROBLEM, which names the file, when they cannot be used.
 read_settings() {
     # shellcheck source=/dev/null
     if { [ -f "$READER" ] && . "$READER" && project_config_load "$1" && REVIEWER="$(project_config_get reviewer_agent)" \
         && STATE_DIR="$(project_config_get state_dir)"; } 2>/dev/null; then
         export LOCAL_REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-$STATE_DIR/local-reviews}"
+        export QUEUE_FILE="${QUEUE_FILE:-$STATE_DIR/queue/queue.tsv}"
         return 0
     fi
     SETTINGS_PROBLEM="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
@@ -717,6 +719,11 @@ self_test() {
     rm -f "$QUEUE_FILE"
     expect "queue: no queue file, nothing is in the queue" 0 "git push"
     unset QUEUE_FILE
+    # Without QUEUE_FILE the queue is the one in the settings' state folder, which this hook has read already.
+    mkdir -p "$tmp/demo-state/queue"
+    printf '1\tm\tmain\t-\tagent\tplanned\t-\n' > "$tmp/demo-state/queue/queue.tsv"
+    expect "queue: the queue of the settings' state folder decides" 2 "git push"
+    rm -r "$tmp/demo-state/queue"
     expect "calling record from the shell blocks" 2 "scripts/local-review-gate.sh record $sha"
     expect "touching the records directory blocks" 2 "echo x > $tmp/reviews/$sha/report"
     expect "a path into the records named by its folder blocks" 2 "cat ~/some-state/local-reviews/$sha/report"
