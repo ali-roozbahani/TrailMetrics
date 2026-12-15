@@ -14,11 +14,12 @@ format). It is not protected, and a PR that touches only that file is not a boar
   `scripts/main-ui-run.sh` (commit, platform, result, the failure's signature) and detects the flake by itself:
   a pass whose previous run on the same platform failed, on the same commit or on a later one whose changes
   since then are not in that platform's UI scope (`classify-changes.sh --ui-scope`). A pass after a change in
-  that scope is a fix, not a flake. A pass of an epic subtask's iOS UI selection (`--selected`) is recorded but
+  that scope is a fix, not a flake. A pass of an epic subtask's UI selection (`--selected`) is recorded but
   not counted as the pass of a flake, and a full pass looks past it. A detected flake is printed by that run,
   listed in the gate's report-only step "local UI flakes not yet logged" and counted by `scripts/main-ui-run.sh --status` until it is logged.
-  Logging it is the CI flake rule with these differences: the **job** is `local gate: <Android|iOS> UI tests`
-  or `local main run: <Android|iOS> UI tests` (the run where it failed), the step and test and first error line
+  Logging it is the CI flake rule with these differences: the **job** is `local gate: <the suite's label>`
+  or `local main run: <the suite's label>` (the run where it failed; the label of each platform's UI suite is in `ui_suites` of
+  `config/workflow/project.json`), the step and test and first error line
   are the signature the script printed, "re-run: no" (the next run that passed was not a re-run), the run id
   is the commit and the time. One entry per signature, the count, the escalation at count 3 to a `BOARD.md`
   record and the `fixed (unverified)` / `fixed` rules are unchanged. After adding the occurrence run
@@ -36,15 +37,14 @@ format). It is not protected, and a PR that touches only that file is not a boar
   `escalated: flake-<slug>`. At most one record per entry. The exception: a failure of the kind
   "job not acquired by a runner" (the runner never started the job, so no test and no code is involved: infra)
   is counted and never escalates, at count 3 or any other: no record and no `escalated:` line. The owner
-  decides on pinning the runner label when the count shows a pattern (the entry `ios-2a-job-not-acquired` of
-  `CI_FLAKES.md` is the one for the macOS jobs).
+  decides on pinning the runner label when the count shows a pattern (this project's entry for it: `project-profile`, `github.md`).
 - The PR that fixes a flake sets the entry to `fixed (unverified)`, the status of a board record
   until its Done when is shown, with `Fix: #<PR number>` (the number once the PR exists, never the
   branch name) and one line of what was learned, deletes the `BOARD.md` record, and adds an entry
   to `LEARNINGS.md` (why it flaked, what fixed it). The entry becomes `fixed` once 5 consecutive
   runs of its job on `main` after the fix's merge commit are green (`scripts/main-ci-status.sh
   --recent 10`). A run counts for the job of a platform when that job ran and was green: a `success full` run, and the
-  one-platform run of that platform (`success android-only` for an Android job, `success ios-only` for the iOS job;
+  one-platform run of that platform (`success <platform id>-only` for that platform's job;
   owner decision of 2026-12-08). A run that skipped the job (`success light`, or the other platform's one-platform
   run) neither counts nor breaks the streak; a failure with the entry's signature in any run reopens it (below). The first later PR that touches
   `CI_FLAKES.md` makes that change. A failure with the signature of a `fixed (unverified)` or

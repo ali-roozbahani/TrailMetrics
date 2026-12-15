@@ -1,6 +1,6 @@
 # Commits, push and PR, the PR description
 
-Moved from `SKILL.md`, word for word except the references that now name this skill's files: the sections "Commits", "Push and PR" and "PR description". Rules have been added to them since the move; the sections are still cited as `tm-pr-workflow`, "Commits", "Push and PR" and "PR description".
+Moved from `SKILL.md`, word for word except the references that now name this skill's files: the sections "Commits", "Push and PR" and "PR description". Rules have been added to them since the move; the sections are still cited as `tm-pr-workflow`, "Commits", "Push and PR" and "PR description". The sentences that named this project's scopes, account, repository and test tools are in `project-profile` ("Commits and PRs of this project", `test-counts.md`).
 
 ## Commits
 
@@ -9,8 +9,8 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - Types in use: `feat`, `fix`, `refactor`, `build`, `docs`, `test` (the set the retired docs listed),
   plus `chore`, which is the most common type in recent history. Use `chore` for work that fits the `chore/` branch prefix but isn't a
   better fit for `docs`, `build` or `test`.
-- Scopes in use: a module or platform (`android`, `ios`, `domain`, `data`, `shared`,
-  `core`, `route`) or an area (`ci`, `hooks`, `skills`, `learnings`). Omit the scope
+- Scopes in use: a module or platform of the project, or an area (`ci`, `hooks`, `skills`, `learnings`); this project's list is in
+  `project-profile`, "Commits and PRs of this project". Omit the scope
   only when the change really spans everything.
 - One type per message. Don't combine them (`docs+chore:` in #7 is not the pattern).
 - End every commit message with the attribution trailer the session specifies. The one exception
@@ -19,7 +19,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - **A bugfix's red evidence goes in a commit message**: the commit that adds the reproducing test, or
   the fix commit when they are one, states the test's name and its failure message on the unfixed
   code. The local reviewer enforces exactly that (`tm-pr-review`, item 4; a missing test or
-  missing evidence is blocking), and `tm-testing`, "Bugfixes: red test first", says the same. The PR
+  missing evidence is blocking), and the project's testing skill says the same (`project-profile`, "Skills"). The PR
   description may repeat it, but the commit message is what the reviewer checks.
 
 ## Push and PR
@@ -33,7 +33,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   blocks, never work around it (no `git -c`, no alias, no editing the settings).
 - Push the branch you created (`git push -u origin <branch>`), then open the PR against
   `main` with `gh pr create --base main --title "<PR title>" --body-file <file>`. `gh` must be logged in as an account with write
-  access to `ali-roozbahani/TrailMetrics`; check `gh auth status` if `gh` fails.
+  access to the repository (`project-profile`, "Accounts and repository"); check `gh auth status` if `gh` fails.
 - A failed PR create is retried only after a lookup. GitHub can answer the create with a server error (a 502, #380)
   after it has created the PR. Before every retry, run `gh pr list --head <branch> --base main --state open --json number,url`;
   when it lists a PR, that PR is the task's PR: record its number and go on, with no second create. An answer
@@ -56,7 +56,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 Required. It is final before the push (an epic PR: before it leaves draft, `epic-orchestration`, `running-an-epic.md`, step 4.5): it is the local reviewer's `TASK`, and the local review reads the draft.
 Write the gate result and the local review's dispositions into it before the push, and give the PR that body at
 creation.
-Draft it at `~/agent-workspace/pr-body-<slug>.md` before the local review, without
+Draft it at `<workspace>/pr-body-<slug>.md` (`workspace` in `config/workflow/project.json`) before the local review, without
 `Reviewer findings`: it is the local reviewer's `TASK` (`scripts/review-task.sh <draft>`). The PR is created from it with `--title "<PR title>"` and `--body-file`: an optional `Title:`
 first line and the blank line below it are not part of the body, so when the draft has one, write the
 body file first with `scripts/set-pr-body.sh --print-body <draft> > <body file>` and give `gh` that
@@ -67,15 +67,14 @@ added after the reviews. Use these headings, and keep all four even when one is
 
 1. **What changed**: the diff in reviewer terms, including what was deliberately *not*
    changed if the Scope named it.
-2. **Skills/docs followed**: e.g. `tm-kmp-shared`, `tm-robustness`, `tm-testing`, `tm-pr-workflow`.
-3. **Tier 1**: the gate result on the pushed HEAD, which steps ran, and why the iOS steps
+2. **Skills/docs followed**: e.g. the code skills of the modules touched, `tm-pr-workflow`.
+3. **Tier 1**: the gate result on the pushed HEAD, which steps ran, and why a platform's steps
    were skipped if they were. It quotes the gate's last line as printed, `GATE_EXIT 0 HEAD <full sha>`, for the commit
    that is pushed: that line is what merge condition 6 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
-   `merge.md`). For test changes, include test counts before and after
-   (Gradle: from `allTests` JUnit XML, not `./gradlew test`; iOS: from the gate's `xcodebuild` step logs),
-   counted as `test-counts.md` says:
-   - Report before and after for each module and iOS package the PR touches, and for the iOS UI tests when
-     the PR changes them. No repo-wide total.
+   `merge.md`). For test changes, include test counts before and after, from the test results the gate's run left
+   (never from a task that runs fewer tests than it seems to), counted as `test-counts.md` says:
+   - Report before and after for each module and package the PR touches, and for a UI suite when
+     the PR changes it. No repo-wide total.
 4. **Tier 2**: for each user-visible behavior the change alters, the automated test that
    covers it (by name), or a human check with its reason and steps (see "Tier 2: what
    automated tests cannot show", `SKILL.md`); or, for a docs-, test-, CI- or skill-only change, an
@@ -90,4 +89,4 @@ End the description with the attribution line the session specifies.
 text (`scripts/check-pr-description.sh --final --head "$(git rev-parse HEAD)" <draft>` passes: the four headings, the `Board:` line, the gate's `GATE_EXIT 0 HEAD <sha>` line in Tier 1 for that head, an ending on every Follow-ups and Drift
 bullet, no placeholder, the attribution line). If the description must change after the push, edit it with `scripts/set-pr-body.sh`.
 
-The description of an open PR (the `Reviewer findings` added after the reviews, any later change) is set from the draft with `scripts/set-pr-body.sh <PR number> <draft>`: `gh pr edit` needs the `read:org` scope, which the machine token lacks.
+The description of an open PR (the `Reviewer findings` added after the reviews, any later change) is set from the draft with `scripts/set-pr-body.sh <PR number> <draft>`: `gh pr edit` needs the `read:org` scope, which the bot's token may lack (this project's does: `project-profile`, "Accounts and repository").

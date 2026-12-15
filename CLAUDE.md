@@ -35,6 +35,12 @@ edit.
 - `epic-orchestration`  a change big enough to split into parallel subtasks across layers/platforms
 - `tm-agent-loop`       every task that ends in a PR, named or picked from the board ("take the next
                         task"); with `tm-pr-workflow`
+- `project-profile`     this project's facts that the four workflow skills above point to (accounts, modules,
+                        the gate's steps, coverage ratchets, CI jobs and GitHub settings, design tokens); with them
+- `project-review`      this app's review items, which the reviewer reads with `tm-pr-review`
+
+The workflow skills (`tm-pr-workflow`, `tm-agent-loop`, `epic-orchestration`, `tm-design`) are written for any project;
+what they read of this one is in `config/workflow/` (the settings) and `project-profile`.
 
 Subagents are part of the loop: `explorer` for open-ended or large searches, `implementer` for a piece of
 code in its own worktree; the main agent orchestrates and alone integrates, gates, pushes and merges

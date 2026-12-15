@@ -11,8 +11,8 @@ be gone from the board first). `scripts/check-board.sh` enforces the format; it 
 step of the gate and of CI's `tooling` job.
 
 0. **Picking work.** An agent started without a named task takes the record that
-   `scripts/check-board.sh --next` prints. If that record is an epic (or
-   `figma-design-system`), it starts with the plan under `docs/epics/` for the human to
+   `scripts/check-board.sh --next` prints. If that record is an epic (or a
+   record that the project plans like one: `project-profile`, "Board"), it starts with the plan under `docs/epics/` for the human to
    approve, not with code. An epic whose approved plan is on `main` is run only on the owner's
    command "run the epic `<slug>`" (`epic-orchestration`, "The command").
 1. **Add.** Everything this PR leaves for later that the sweep ("Docs follow the code you

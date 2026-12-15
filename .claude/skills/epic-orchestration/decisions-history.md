@@ -1,8 +1,9 @@
 # Calls this skill made that the retired workflow doc didn't
 
-Read from `SKILL.md`, "Where this skill made calls the retired workflow doc didn't". The rules are there; this file holds the list.
+Read from `SKILL.md`, "Where this skill made calls the retired workflow doc didn't". The rules are there; this file holds the list,
+and, at its end, what the epics that have run confirmed or corrected ("What the runs confirmed").
 
-Recorded so the first real epic can confirm or correct them:
+Recorded so that the epics that run can confirm or correct them:
 
 - Branch naming `feature/epic/<slug>` and sibling subtask branches: the retired workflow doc
   named no convention. It was first thought that `ci.yml`'s `feature/**` trigger forces the prefix; that trigger filters the base branch of a pull request, so it forces nothing, and the prefix is the branch-type rule of `tm-pr-workflow`, "Branching" (corrected 2026-11-19).
@@ -34,7 +35,7 @@ Added on 2026-11-19, when the skill was read against the first epic's plan (`run
   and the owner changes his mind if the evidence says he is wrong.
 - The ruleset for `feature/epic/*` is not used and may not be active: it requires a pull request and passing checks for every update of the branch, so a fix pushed to the open epic PR after a red CI would be refused. The owner
   deletes it himself; the pre-flight stops the run if one applies; the orchestrator never touches a ruleset. (The first version of the owner's ruleset had also been created with a check name that no job has.)
-- The state of a run is the integration branch (a merge commit per subtask, with its trailer) and a run record outside the repository (`~/agent-workspace/epics/<slug>/keep-run.log` and `keep-notes.md`), so the same sentence resumes a stopped run in a
+- The state of a run is the integration branch (a merge commit per subtask, with its trailer) and a run record outside the repository (`<state_dir>/epics/<slug>/keep-run.log` and `keep-notes.md`), so the same sentence resumes a stopped run in a
   new session on the same machine. The integration branch is local until the one push, which is not made as a backup, and a lost clone loses the unpushed work.
 - The epic's board changes and the plan's `Status` are the last commit of the integration branch and travel in the epic PR; there is no final board PR and no extra human merge.
 - The local review's base was the merge-base with `origin/main`, which made a subtask's review see the whole epic diff so far (resolved on 2026-11-21 after the first run: `scripts/local-review-prepare.sh --base feature/epic/<slug>`, `subtask-merge.md`, "Review base").
@@ -52,4 +53,32 @@ Added on 2026-11-19, from the check of whether an epic push and its PR start two
 
 - `ci.yml` had `push` on `main` and `feature/epic/**` and `pull_request` on `main` and `feature/**`. An epic branch that is pushed and then has a PR opened, or is pushed again with a PR open, starts a push run and a pull-request run for the same head commit, and their
   concurrency groups differ (`ci-CI-<sha>` against `ci-CI-<PR number>`), so nothing dedupes them. The push trigger for epic branches existed for subtask PRs that merged into an integration branch; with local merges it has no use. It is removed, so an epic PR has one set of required checks per push. The first run's Evidence counts the CI runs on the PR head.
+
+## What the runs confirmed
+
+Five epics have run, each with its plan under `docs/epics/` (`Status: done`) and its integration branch:
+`route-completion-to-domain.md` (the first, 2026-11-20, PR #364), `session-ended-by-itself-notification.md`,
+`gate-speed-and-live-activity-flake.md`, `locale-formatted-metrics.md` and `theme-tokens.md` (PR #615, merged with a merge commit
+on 2026-12-12). Their run records (`keep-run.log`, `keep-notes.md`) are outside the repository; the findings that changed this skill
+are in the plans, in `LEARNINGS.md` and in the sections above. What they showed of the assumptions above:
+
+- **Confirmed: a subtask is not a PR.** The runs built each subtask with a worker, reviewed and gated it locally and merged it locally
+  with its `Epic-Subtask: <id>` trailer (`git log --grep='^Epic-Subtask: '` lists them), and the epic went to `main` as one PR. The
+  decision stands; it is the flow of `running-an-epic.md`.
+- **Confirmed: an integration branch with a merge commit at its head is pushed and merged into `main` with a merge commit**
+  (the merge of #615 keeps the subtask merges in `main`'s history).
+- **Corrected by the first run:** the gate's result read from a wrapper's exit code (now the gate's own `GATE_EXIT <n> HEAD <sha>`
+  line, `scripts/gate-result.sh` and `scripts/epic/merge-subtask.sh`), the review base of a subtask (`--base`), the protected files a
+  report did not name (`scripts/epic/check-report.sh`) and a device log that the next run cleared (`scripts/epic/keep-device-log.sh`):
+  `LEARNINGS.md`, "The first epic run: a gate result read from a wrapper, a review that could not judge, a log that was cleared". Its
+  two defects that passed every review and test gave the plan's "Responsibilities moved" (`plan-format.md`), and its two subtasks that
+  were red alone gave "Subtasks with an interim state" (`gate_with`).
+- **Corrected by `session-ended-by-itself-notification`:** the later subtask of a `gate_with` pair needed a full gate of its own for a
+  tree the gate had already passed; it is now merged on the combination's gate pass (`--gated-at`, `subtask-merge.md`, step 7).
+- **Corrected by `theme-tokens`:** a session that entered a linked worktree was told not to `cd` back to the clone, which stopped the run;
+  the orchestrator's session now stays in the main clone, and the review tree is a repository of its own (`spawning-subtasks.md`,
+  "Isolation"; `LEARNINGS.md`, "A linked worktree keeps the session").
+- **Parallel workers in worktrees:** the workers ran in the worktrees of `scripts/subagent/worktree.sh`, and `take` brought their commits
+  into the subtask branches; the gate ran in the main clone only, as "Isolation" says. The open points of `worktree-isolation.md` that
+  this did not touch stay open there.
 

@@ -131,7 +131,8 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   `git fetch origin` and `git merge origin/main --no-edit` (its own tool call), then `--static`, the local review and the gate
   of the new head, the Tier 1 line for it (`set-pr-body.sh`), and the push; watch it as section 6 says. Never GitHub's branch update: the head it makes has no local gate, so merge
   condition 6 is "no" for
-  it, and the Android and iOS builds do not run on a queue PR (owner decision of 2026-11-30; only an epic PR gets them).
+  it, and where the platforms' builds do not run on a queue PR (this project's CI, owner decision of 2026-11-30; only an epic PR gets
+  them: `project-profile`, `github.md`) nothing else checks that head.
 - `HEAD_MOVED #<N>`: someone else changed the branch. The new head has no local gate and no local review: stop
   for that PR and report.
 - `TIMEOUT`: the owner wait ran out (below). `NONE_OPEN`: nothing to watch; run `next` again.
@@ -167,10 +168,10 @@ Events of `watch-prs.sh --wait` that do not change the status are acted on:
   check comment.
 - **The read of `main` right before each merge.** The queue does not wait for the push run of a
   merge commit, the agent's or the owner's: `main` requires branches to be up to date, so the tree
-  that lands is the tree the local gate tested on the PR's head (merge condition 6). A full push run of `main` is the
-  first CI build of the Android and iOS code (they do not run on a queue PR), so a red run there is a
-  regression or the runner shortage; a light push run (a merge of docs, skills or tooling) builds neither, a
-  one-platform run (`android-only`, `ios-only`) builds one, and neither verifies anything older (`tm-pr-workflow`, "Before starting"). Each merge has its own push run (never cancelled), so a red run names its
+  that lands is the tree the local gate tested on the PR's head (merge condition 6). Where the platforms' builds do not run on a queue PR, a full push run of `main` is the
+  first CI build of the platforms' code, so a red run there is a
+  regression or the runner shortage; a light push run (a merge of docs, skills or tooling) builds none, a
+  one-platform run (`<platform id>-only`) builds one, and neither verifies anything older (`tm-pr-workflow`, "Before starting"). Each merge has its own push run (never cancelled), so a red run names its
   commit, and the next entry merges `origin/main` and runs the full gate before it is pushed, which builds the
   previous merge again. Before every merge (and before the start of a task, as
   `tm-pr-workflow`, "Before starting" says) take one instant, non-blocking read:
