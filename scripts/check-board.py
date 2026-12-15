@@ -19,6 +19,8 @@ the stock python3 of macOS and ubuntu-latest without installing anything.
 The record format is described in BOARD.md's header; the rules in tm-pr-workflow → "Board".
 """
 
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -234,7 +236,7 @@ def check_mentions(root, records, problems, notices):
                         problems.append(message)
 
 
-SKIP_DIRS = {".git", "build", ".gradle", ".build", "node_modules", "DerivedData", "Pods"}
+SKIP_DIRS = {".git", "build", ".build", "node_modules", "DerivedData", "Pods"}
 
 
 def candidate_files(root):
@@ -413,7 +415,52 @@ def self_test(script_dir):
             print("".join(f"    SELF-TEST FAIL: {e}\n" for e in errors), end="")
     print(f"check-board self-test: {len(fixtures) - failed}/{len(fixtures)} fixtures passed")
     fetch_failed = fetch_self_test()
-    return 1 if failed or fetch_failed else 0
+    tree_failed = git_tree_self_test()
+    return 1 if failed or fetch_failed or tree_failed else 0
+
+
+def git_tree_self_test():
+    """Inside a git work tree the files to search are git's list, so an untracked build folder (here `.gradle`, which
+    SKIP_DIRS no longer names) changes nothing: the same files, and the same result of a deleted-slug check. Returns the
+    number of failures."""
+    def git(cwd, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                               "-c", "core.hooksPath=/dev/null", "-C", str(cwd), *args], capture_output=True, text=True)
+    errors = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve() / "tree"
+        root.mkdir()
+        git(root, "init", "-q")
+        (root / "BOARD.md").write_text("# Board\n", encoding="utf-8")
+        # A tracked mention, so that the check really searches: it fails the same way with and without the folder.
+        (root / "notes.md").write_text("see gone-record\n", encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "tree")
+        base = Path(tmp) / "base-BOARD.md"
+        base.write_text("# Board\n\n## Tasks\n\n### gone-record\n- Type: task\n", encoding="utf-8")
+
+        def look():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_check(root, False, base_board=str(base))
+            return sorted(str(p.relative_to(root)) for p in candidate_files(root)), code, out.getvalue()
+
+        without = look()
+        (root / ".gradle" / "caches").mkdir(parents=True)
+        (root / ".gradle" / "caches" / "notes.txt").write_text("gone-record\n", encoding="utf-8")
+        with_folder = look()
+        if with_folder[0] != without[0]:
+            errors.append(f"the files differ: {without[0]} -> {with_folder[0]}")
+        if with_folder[1:] != without[1:]:
+            errors.append(f"the result differs: exit {without[1]} -> {with_folder[1]}")
+        if "notes.md:1: names `gone-record`" not in without[2]:
+            errors.append("the tracked mention was not found, so the case proves nothing")
+        if ".gradle" in with_folder[2]:
+            errors.append("the untracked .gradle folder was searched")
+    print(f"--- a .gradle folder inside a git work tree changes nothing: {'FAIL' if errors else 'ok'}")
+    print("".join(f"    SELF-TEST FAIL: {e}\n" for e in errors), end="")
+    print(f"check-board git-tree self-test: {1 - bool(errors)}/1 cases passed")
+    return int(bool(errors))
 
 
 def fetch_self_test():
