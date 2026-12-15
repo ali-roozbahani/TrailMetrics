@@ -1,0 +1,14 @@
+{
+  "name": "demo",
+  "owner_login": "demo-owner",
+  "bot_login": "demo-bot",
+  "workspace": "/srv/demo",
+  "state_dir": "/srv/demo-state",
+  "reviewer_agent": "demo-reviewer",
+  "worker_agent": "demo-worker",
+  "required_checks": ["Policy — lint, types", "Second check"],
+  "platforms": [],
+  "secret_files": [],
+  "shared_daemons": [],
+  "open_skill_folders": []
+}

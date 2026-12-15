@@ -12,9 +12,12 @@
 #   scripts/queue/queue.sh may-push <branch>
 #   scripts/queue/queue.sh --self-test
 #
-# The queue file: ${QUEUE_FILE:-$HOME/agent-workspace/queue/queue.tsv}, outside the repository
+# The queue file: ${QUEUE_FILE:-<state_dir>/queue/queue.tsv}, outside the repository
 # (scripts/dev/clean-agent-workspace.sh keeps this file and the `queue/` folder, and cleans inside the
-# folder only what its header lists). One tab-separated line per
+# folder only what its header lists). `state_dir` is in the settings of the project of the current directory
+# (config/workflow/project.json, read with scripts/lib/project-config.sh), so each project has a queue of its own. When
+# they are needed and cannot be read, every command exits 2 with the reason on stderr and nothing on stdout: `next`
+# names no action and `may-push` allows nothing. One tab-separated line per
 # entry, lines starting with `#` ignored:
 #   order  slug  branch  after  kind  status  pr
 #   order   integer given by `add` (insertion order; below every other with --first)    after   a slug, or `-`
@@ -67,7 +70,8 @@
 # set also runs the workspace cleaner (scripts/dev/clean-agent-workspace.sh) when an entry becomes `merged`
 # or `dropped`, and prints its summary line before the `next:` line: the workspace is cleaned as a long
 # queue session goes. The cleaner keeps everything an open entry uses and refuses a directory that is not
-# the agent workspace, so it does nothing for a queue file outside it; its failure never fails the `set`.
+# the agent workspace, so it does nothing for a queue file outside it; its failure never fails the `set`. A queue file
+# from the settings means the project's own folders; with QUEUE_FILE it is the folder above that file's `queue/`.
 #
 # may-push <branch> says whether a push of <branch> (or a PR from it) is allowed, from the file alone
 # (owner decision of 2026-11-26: a PR of the queue is pushed only when the queue says PUSH for it). The
@@ -78,7 +82,8 @@
 #   ALLOW <slug> pushed #N  exit 0   the entry is pushed: a new commit for its open PR (a CI fix, a merge)
 #   REFUSE <slug> ...       exit 1   any other state: planned, building, ready behind another entry,
 #                                    merged or dropped
-# A missing queue file is OUTSIDE for every branch; an unreadable one exits 2 (the hook then blocks).
+# A missing queue file is OUTSIDE for every branch; an unreadable one, or settings that cannot be read, exits 2 (the hook
+# then blocks).
 #
 # show prints the entries in queue order as aligned columns (awk only, no `column`).
 #
@@ -90,12 +95,14 @@
 # leaves nothing to clean up. `show` and `next` take no lock: the file is replaced atomically, so they
 # read either the old or the new state. The lock is per machine, like the file. Needs perl.
 #
-# Exit: 0 ok, 1 refused (reason on stderr), 2 usage error or unreadable queue file.
+# Exit: 0 ok, 1 refused (reason on stderr), 2 usage error, unreadable queue file or unreadable settings.
 # Bash 3.2 compatible.
 set -u -o pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-QUEUE_FILE="${QUEUE_FILE:-$HOME/agent-workspace/queue/queue.tsv}"
+READER="$(dirname "$SELF")/../lib/project-config.sh"
+QUEUE_FILE="${QUEUE_FILE:-}"
+QUEUE_FROM_SETTINGS=0
 TAB="$(printf '\t')"
 USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]
        scripts/queue/queue.sh task <slug>
@@ -106,6 +113,20 @@ USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-
 usage() { echo "$USAGE" >&2; exit 2; }
 refuse() { echo "queue: refused: $*" >&2; exit 1; }
 die() { echo "queue: $*" >&2; exit 2; }
+
+# need_queue_file: sets QUEUE_FILE from the project's settings unless the caller's environment named one. Not exported:
+# the second start under the lock (`locked`) reads them again, so it still knows where the file came from.
+need_queue_file() {
+    local why state
+    [ -z "$QUEUE_FILE" ] || return 0
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && state="$(project_config_get state_dir)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        die "the project's settings (config/workflow/project.json) cannot be used, so the queue is not known: ${why#config/workflow/project.json: }"
+    fi
+    QUEUE_FILE="$state/queue/queue.tsv"
+    QUEUE_FROM_SETTINGS=1
+}
 
 # entries: the valid entry lines of the queue file (no comments, no blank lines); exits 2 on a bad line.
 entries() {
@@ -240,8 +261,8 @@ cmd_task() {
     cat -- "$(task_file "$slug")"
 }
 
-# clean_workspace: runs scripts/dev/clean-agent-workspace.sh on the workspace the queue file lives in
-# (<workspace>/queue/queue.tsv), best effort, so a long queue session cleans the workspace as entries
+# clean_workspace: runs scripts/dev/clean-agent-workspace.sh on the folders of the settings, or, for a queue file that
+# QUEUE_FILE named, on the folder it lives in (<folder>/queue/queue.tsv), best effort, so a long queue session cleans the workspace as entries
 # finish and not only at the start of a task. The cleaner never deletes what an open entry uses, and
 # refuses a directory that is not the agent workspace (a test's temporary queue), so this is safe to
 # run here; its failure never fails the `set`, but it is not silent: a cleaner that exits with a status
@@ -251,7 +272,11 @@ clean_workspace() {
     local cleaner all rc=0 summary problem
     cleaner="$(dirname "$SELF")/../dev/clean-agent-workspace.sh"
     [ -f "$cleaner" ] || return 0
-    all="$(bash "$cleaner" "$(dirname "$(dirname "$QUEUE_FILE")")" 2>&1)" || rc=$?
+    if [ "$QUEUE_FROM_SETTINGS" = 1 ]; then
+        all="$(bash "$cleaner" 2>&1)" || rc=$?
+    else
+        all="$(bash "$cleaner" "$(dirname "$(dirname "$QUEUE_FILE")")" 2>&1)" || rc=$?
+    fi
     summary="$(printf '%s\n' "$all" | grep -E '^clean-agent-workspace: (removed|would remove) ' | tail -n 1)"
     [ -z "$summary" ] || echo "$summary"
     if [ "$rc" != 0 ] && [ "$rc" != 2 ]; then
@@ -393,6 +418,94 @@ cmd_next() {
             if (st[first] == "building") { print "FINISH_BUILD " slug[first]; exit 0 }
             print "BUILD " slug[first]
         }'
+}
+
+# The self-test's cases without QUEUE_FILE, the queue file from the settings. They use self_test's `tmp`, `check`, `fails`
+# and `project`.
+settings_cases() {
+    local home="$tmp/home-s" clone="$tmp/home-s/shop-work/shop-clone" broken args
+    mkdir -p "$home"
+    project "$clone" shop "~/shop-state"
+    git -C "$clone" add -A && git -C "$clone" commit -q -m one
+    # in_clone <args>: this script in the clone, with nothing from the caller's environment
+    in_clone() { (cd "$clone" && env -u QUEUE_FILE -u TM_QUEUE_LOCKED HOME="$home" bash "$SELF" "$@"); }
+    check "settings: add" "added a (agent, order 1)" 0 in_clone add a --branch chore/a --task "$tmp/task.txt"
+    check "settings: the queue file is in the settings' state folder" "here" 0 sh -c "[ -f '$home/shop-state/queue/queue.tsv' ] && [ -f '$home/shop-state/queue/tasks/a.md' ] && echo here"
+    check "settings: nothing else was made in the home folder" "shop-state shop-work" 0 sh -c "ls '$home' | tr '\n' ' ' | sed 's/ \$//'"
+    check "settings: set runs under the lock of that file" "next: PUSH a" 0 in_clone set a status=ready
+    check "settings: QUEUE_FILE wins" "DONE" 0 sh -c "cd '$clone' && HOME='$home' QUEUE_FILE='$tmp/elsewhere.tsv' bash '$SELF' next"
+    check "settings: a linked worktree has the project's queue" "PUSH a" 0 sh -c "git -C '$clone' worktree add -q '$tmp/wt-s' -b chore/wt && cd '$tmp/wt-s' && env -u QUEUE_FILE HOME='$home' bash '$SELF' next"
+    # The cleaner with the project's two folders: the loose files of the workspace, the task texts of the state folder.
+    echo '#!/bin/sh' >"$home/shop-work/start-agent.sh"
+    echo old >"$home/shop-work/scratch.md"; echo old >"$home/shop-state/loose.md"
+    touch -t 200001010000 "$home/shop-work/scratch.md" "$home/shop-state/loose.md" "$home/shop-state/queue/tasks/a.md"
+    check "settings: the cleaner runs on the settings' folders" "clean-agent-workspace: removed 2 files, 0 review records; kept 0 fresh or in use, 0 unknown" 0 in_clone set a status=dropped
+    check "settings: the workspace's scratch file and the finished text are gone, the state folder's own file stays" "right" 0 \
+        sh -c "[ ! -e '$home/shop-work/scratch.md' ] && [ ! -e '$home/shop-state/queue/tasks/a.md' ] && [ -e '$home/shop-state/loose.md' ] && echo right"
+    # Settings that cannot be read: exit 2, the file's name in the reason, nothing on stdout, nothing written.
+    printf '1\ta\tchore/a\t-\tagent\tready\t-\n' >"$home/shop-state/queue/queue.tsv"
+    cp "$home/shop-state/queue/queue.tsv" "$tmp/queue-before"
+    for broken in missing empty malformed; do
+        case "$broken" in missing) rm -f "$clone/config/workflow/project.json" ;; empty) : >"$clone/config/workflow/project.json" ;;
+            malformed) echo '{' >"$clone/config/workflow/project.json" ;; esac
+        for args in "next" "show" "task a" "may-push chore/a" "may-push chore/outside" "set a status=building" "add b --branch chore/b --task $tmp/task.txt"; do
+            # shellcheck disable=SC2086 # the words of one command
+            out="$(in_clone $args 2>"$tmp/err")" && rc=0 || rc=$?
+            if [ "$rc" = 2 ] && [ -z "$out" ] && grep -qF "config/workflow/project.json" "$tmp/err"; then echo "ok   settings $broken: '${args%% --task*}' answers nothing"
+            else echo "FAIL settings $broken: '$args': exit $rc, '$out', $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        done
+    done
+    check "settings: the broken ones changed no file" "same" 0 sh -c "cmp -s '$tmp/queue-before' '$home/shop-state/queue/queue.tsv' && echo same"
+    check "settings: a folder that is no project has no queue" "2" 0 sh -c "cd '$tmp' && env -u QUEUE_FILE HOME='$home' bash '$SELF' next >/dev/null 2>&1; echo \$?"
+}
+
+# Two projects of one owner on one machine (one home folder): each has its own queue, acknowledged CI run and review
+# records, and they share the lock of the heavy runs.
+two_projects_cases() {
+    local home="$tmp/home-2" a="$tmp/home-2/atlas-work/atlas" b="$tmp/home-2/boreas-work/boreas" dir sha sha2 holder waiter i
+    dir="$(dirname "$SELF")"
+    mkdir -p "$home"
+    git init -q -b main "$tmp/seed"; git -C "$tmp/seed" config user.email t@example.com; git -C "$tmp/seed" config user.name t
+    git -C "$tmp/seed" commit -q --allow-empty -m one
+    sha="$(git -C "$tmp/seed" rev-parse HEAD)"; sha2="$(printf '%.12s' "$sha")"
+    # Both hold the same commit, so a record of it in one could be taken for the other's.
+    git clone -q "$tmp/seed" "$a" 2>/dev/null; git clone -q "$tmp/seed" "$b" 2>/dev/null
+    project "$a" atlas "~/atlas-state"; project "$b" boreas "~/boreas-state"
+    # in_project <clone> <script> <args>: with the home folder of the two and no variable that names a file or a folder
+    in_project() {
+        local where="$1" script="$2"
+        shift 2
+        (cd "$where" && env -u QUEUE_FILE -u TM_QUEUE_LOCKED -u MAIN_CI_ACK_FILE -u LOCAL_REVIEWS_DIR -u TM_LOCK_DIR -u TM_HEAVY_RUN_HELD \
+            HOME="$home" bash "$dir/$script" "$@")
+    }
+    check "two projects: an entry in the first" "added one (agent, order 1)" 0 in_project "$a" queue.sh add one --branch chore/one --task "$tmp/task.txt"
+    check "two projects: the second's queue is empty" "DONE" 0 in_project "$b" queue.sh next
+    check "two projects: the same branch is outside the second's queue" "OUTSIDE chore/one" 0 in_project "$b" queue.sh may-push chore/one
+    check "two projects: an entry in the second" "added two (owner, order 1)" 0 in_project "$b" queue.sh add two --branch chore/two --kind owner --task "$tmp/task.txt"
+    check "two projects: the first still has its own" "BUILD one" 0 in_project "$a" queue.sh next
+    check "two projects: the first acknowledges a run" "ACK 50" 0 in_project "$a" ../main-ci-status.sh --ack 50
+    check "two projects: the second's acknowledged run is its own" "ACK 10" 0 in_project "$b" ../main-ci-status.sh --ack 10
+    check "two projects: two acknowledged runs are stored" "50 10" 0 sh -c "echo \$(cat '$home/atlas-state/main-ci-ack' '$home/boreas-state/main-ci-ack')"
+    mkdir -p "$home/atlas-state/local-reviews/$sha"
+    printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\n\nNo findings.\n' "$sha" >"$home/atlas-state/local-reviews/$sha/report"
+    check "two projects: the first has a review of the commit" "APPROVE $sha (0 updates)" 0 in_project "$a" local-verdict-for-head.sh "$sha"
+    check "two projects: the second has none of the same commit" "NONE $sha2 has no recorded review and is not a merge-only update: has 0 parent(s), not 2" 1 in_project "$b" local-verdict-for-head.sh "$sha"
+
+    # The lock: the first project holds it until the test lets go (at most 30 s); the second's run waits meanwhile.
+    in_project "$a" ../heavy-run.sh bash -c "echo first-start >>'$tmp/order'; i=0; while [ ! -e '$tmp/let-go' ] && [ \$i -lt 150 ]; do sleep 0.2; i=\$((i + 1)); done; echo first-end >>'$tmp/order'" 2>/dev/null &
+    holder=$!
+    for i in $(seq 1 50); do [ ! -e "$home/agent-workspace/queue/locks/heavy-run.info" ] || break; sleep 0.2; done
+    check "two projects: a run in the second does not start while the first's is going" "75" 0 sh -c "cd '$b' && env -u TM_LOCK_DIR -u TM_HEAVY_RUN_HELD HOME='$home' bash '$dir/../heavy-run.sh' --max-wait 1 true 2>/dev/null; echo \$?"
+    out="$(in_project "$b" ../heavy-run.sh --status)"
+    case "$out" in *"in $a: "*) echo "ok   two projects: the second sees who holds the lock" ;; *) echo "FAIL two projects: the holder is not named: $out" >&2; fails=$((fails + 1)) ;; esac
+    in_project "$b" ../heavy-run.sh --max-wait 60 bash -c "echo second-start >>'$tmp/order'" 2>/dev/null &
+    waiter=$!
+    sleep 1
+    : >"$tmp/let-go"
+    wait "$holder"; wait "$waiter"
+    check "two projects: the second's run starts when the first's has ended" "first-start first-end second-start" 0 sh -c "echo \$(cat '$tmp/order')"
+    check "two projects: each has its own folders, and the machine's lock folder is the only shared one" "agent-workspace atlas-state atlas-work boreas-state boreas-work" 0 sh -c "echo \$(ls '$home')"
+    check "two projects: the shared folder holds the lock and nothing else" "agent-workspace/queue agent-workspace/queue/locks" 0 sh -c "cd '$home' && echo \$(find agent-workspace -mindepth 1 -type d | sort)"
 }
 
 self_test() {
@@ -592,10 +705,21 @@ self_test() {
     check "add without --branch exits 2" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q add x
 
     # `set` runs the workspace cleaner when an entry becomes merged or dropped (and only then), on the
-    # workspace the queue file lives in; the cleaner's own guard refuses a directory without TrailMetrics/.
+    # workspace the queue file lives in; the cleaner's own guard refuses a directory that does not hold the clone it is
+    # run in, so these cases run in one (its folder has another name than this project's).
     fresh wsq
-    local wsd="$tmp/wsq" mout mrc
-    mkdir -p "$wsd/TrailMetrics" "$wsd/queue"; echo '#!/bin/sh' >"$wsd/start-agent.sh"
+    local wsd="$tmp/wsq" mout mrc back="$PWD"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    unset GIT_DIR GIT_WORK_TREE
+    # project <clone folder> <name> <state folder>: a project with the settings of no real one
+    project() {
+        mkdir -p "$1/config/workflow" && git init -q -b main "$1" || return 1
+        git -C "$1" config user.email t@example.com; git -C "$1" config user.name t
+        sed -e "s#\"demo\"#\"$2\"#" -e "s#\"demo-owner\"#\"$2-owner\"#" -e "s#\"demo-bot\"#\"$2-bot\"#" -e "s#\"~/work\"#\"~/$2-work\"#" \
+            -e "s#\"/srv/demo-state\"#\"$3\"#" "$(dirname "$SELF")/../check-workflow-config-fixtures/project/project.json" >"$1/config/workflow/project.json"
+    }
+    project "$wsd/shop-clone" shop "~/shop-state"; mkdir -p "$wsd/queue"; echo '#!/bin/sh' >"$wsd/start-agent.sh"
+    cd "$wsd/shop-clone" || return 1
     QF="$wsd/queue/queue.tsv"
     printf 'Task.\n' >"$tmp/wsq-task.txt"
     q add a --branch chore/a --task "$tmp/wsq-task.txt" >/dev/null
@@ -628,6 +752,7 @@ self_test() {
     check "cleaner: a failing cleaner leaves a warning" "queue: warning: the workspace cleaner exited with status 1 (clean-agent-workspace: could not read queue/subagent/guard.log; it is not trimmed); run scripts/dev/clean-agent-workspace.sh to see it" 0 printf '%s\n' "$mout"
     check "cleaner: the set still prints its summary and next lines after a failing cleaner" "2" 0 sh -c "printf '%s\n' '$mout' | grep -c '^clean-agent-workspace: removed\|^next: '"
     check "cleaner: a set that is refused runs no cleaner" "quiet" 0 sh -c "QUEUE_FILE='$tmp/nowhere/queue.tsv' bash '$SELF' set zz status=merged pr=1 2>&1 | grep -q clean-agent || echo quiet"
+    cd "$back" || return 1
 
     # The task text: required, copied next to the queue file, printed by `task`.
     fresh txt
@@ -670,6 +795,9 @@ self_test() {
     check "may-push: an unreadable queue file exits 2" "queue: $QF:1 is not <order> <slug> <branch> <after> <kind> <status> <pr>" 2 q may-push chore/a
     check "may-push without a branch is a usage error" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q may-push
 
+    settings_cases
+    two_projects_cases
+
     if [ "$fails" = 0 ]; then echo "queue.sh self-test: all passed"; else echo "queue.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?
@@ -677,11 +805,11 @@ self_test() {
 
 case "${1:-}" in
     --self-test) [ "$#" = 1 ] || usage; self_test ;;
-    add) shift; locked add "$@" ;;
-    set) shift; locked set "$@" ;;
-    show) [ "$#" = 1 ] || usage; cmd_show ;;
-    task) [ "$#" = 2 ] || usage; cmd_task "$2" ;;
-    next) [ "$#" = 1 ] || usage; cmd_next ;;
-    may-push) [ "$#" = 2 ] || usage; cmd_may_push "$2" ;;
+    add) shift; need_queue_file; locked add "$@" ;;
+    set) shift; need_queue_file; locked set "$@" ;;
+    show) [ "$#" = 1 ] || usage; need_queue_file; cmd_show ;;
+    task) [ "$#" = 2 ] || usage; need_queue_file; cmd_task "$2" ;;
+    next) [ "$#" = 1 ] || usage; need_queue_file; cmd_next ;;
+    may-push) [ "$#" = 2 ] || usage; need_queue_file; cmd_may_push "$2" ;;
     *) usage ;;
 esac
