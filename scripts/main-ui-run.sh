@@ -32,7 +32,7 @@
 # fetches first, runs every suite of the settings in their order (a suite can be one that runs here and not in the per-PR
 # gate: the Release-configuration smoke test of an app, owner decision of 2026-12-08)
 # under heavy-run and the gate's time limits (config/ui-test-limits.properties, the line of the suite's limit key), runs all of them even when one is red, and has no retry: red is red
-# (tm-testing). A platform's result is pass only when all its suites passed. A red run
+# (the project's testing skill, project-profile). A platform's result is pass only when all its suites passed. A red run
 # keeps its logs (<workspace>/keep-main-ui-<sha>-<log suffix>.log) and adds the entry
 # `main-ui-red-<sha>` (bugfix/ branch, agent) to the queue, where it is the first entry because the queue is empty
 # when the run happens; it says what failed and that a flake is logged in CI_FLAKES.md, not retried.
@@ -159,7 +159,7 @@ add_red_entry() { # <sha> <failed suites, joined with ", "> <every suite with it
         echo "Logs of the failed suites (kept):$logs."
         echo "Find the cause with the logs and the commits since the previous full run, then fix it, or, when no change of"
         echo "ours explains it, log the failure in CI_FLAKES.md (tm-pr-workflow, \"Flake log\"). No retry of the run to make"
-        echo "it green: the rule is tm-testing's, red is red. A fix is a bugfix/ PR through the gate like any other; its"
+        echo "it green: the rule is the project's testing skill's (project-profile), red is red. A fix is a bugfix/ PR through the gate like any other; its"
         echo "gate runs the UI tests of the platform it touches."
     } > "$task"
     if "$SCRIPT_DIR/queue/queue.sh" add "$slug" --branch "bugfix/$slug" --kind agent --task "$task" >&2; then

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Removes secret-looking variables from the environment of the shell that sources this file, so
 # that nothing it starts afterwards inherits them. scripts/pre-push-check.sh sources it at its
-# start: xcodebuild logs the environment of the scheme pre-action and of the Run Script phase,
-# and the gate needs no token, so the gate does not keep any.
+# start: a build tool can log the environment of the scripts it starts (this project's case:
+# project-profile, gate.md), and the gate needs no token, so the gate does not keep any.
 #
 #   source scripts/scrub-env.sh      defines scrub_secret_env and runs nothing
 #   scripts/scrub-env.sh --self-test runs the self-test below (fake values only); exit 0 = all ok
@@ -220,7 +220,7 @@ EOF
 
     # Tool locations and near misses stay. The patterns are case-sensitive and the prefix
     # patterns (ANTHROPIC_*, GH_*, GITHUB_*) are anchored at the start of the name.
-    st_run once JAVA_HOME=/fake/jdk ANDROID_HOME=/fake/sdk DEVELOPER_DIR=/fake/xcode \
+    st_run once JAVA_HOME=/fake/jdk ANDROID_HOME=/fake/sdk DEVELOPER_DIR=/fake/devtools \
         TMPDIR=/fake/tmp LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 USER=tm-fake-user SHELL=/bin/bash \
         TM_KEEP_ME=keep-value-1 MONKEY=keep-value-2 MY_ANTHROPIC_URL=keep-value-3 \
         XGH_HOST=keep-value-4 GITHUBX=keep-value-5 tm_fake_token_lowercase=keep-value-6

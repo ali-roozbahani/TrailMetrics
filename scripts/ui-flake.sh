@@ -13,7 +13,7 @@
 # What is recorded. Every run is one line of the history (time, commit, platform, result, context, signature). The
 # signature of a failure is `Class.test: first error message` read from the run's log, in one of the two formats of test
 # tools it knows, tried in this order for every platform (XCTest's
-# `error: -[<test target>.Class test] : message`, the Android runner's `Class > test[...] FAILED` and the
+# `error: -[<test target>.Class test] : message`, the JUnit device runner's `Class > test[...] FAILED` and the
 # assertion under it); a failure before any test ran (a build, the emulator, the simulator), or one that another test tool
 # reports, has the last line of the log.
 #
@@ -86,7 +86,7 @@ signature() { # <log>
     clean="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g; s/\r//g' "$log" 2>/dev/null)"
     # XCTest, whatever the test target is called.
     sig="$(printf '%s\n' "$clean" | sed -n 's/.*error: -\[[A-Za-z0-9_]*\.\([A-Za-z0-9_]*\) \([A-Za-z0-9_]*\)\] : \(.*\)$/\1.\2: \3/p' | head -n 1)"
-    # The Android test runner.
+    # The JUnit device runner (`Class > test[...] FAILED`).
     if [ -z "$sig" ]; then
         sig="$(printf '%s\n' "$clean" | awk '
             /^[A-Za-z0-9_.]+ > [A-Za-z0-9_]+\[.*FAILED/ { n = $0; sub(/^.*\.([A-Za-z0-9_]+) > /, "&", n); split($0, a, " > "); cls = a[1]; sub(/^.*\./, "", cls); t = a[2]; sub(/\[.*$/, "", t); name = cls "." t; want = 1; next }

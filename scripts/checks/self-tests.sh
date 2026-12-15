@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs and checks the list of script self-tests: scripts/checks/self-tests-tooling.list (group `tooling`
-# only) and scripts/checks/self-tests.list (the groups the iOS job runs; format and groups in its header).
+# only) and scripts/checks/self-tests.list (the groups a platform's job runs; format and groups in its header).
 # The gate reads the lists through --list; CI runs a job's groups through --run in one step.
 #
 #   scripts/checks/self-tests.sh --list <group>...   print `<step name><TAB><script>` per line
@@ -10,7 +10,7 @@
 #   scripts/checks/self-tests.sh --check             every script with a self-test is listed (in either list),
 #                                                    every line is well-formed and names an executable script
 #                                                    that has one, and the tooling list holds only the group
-#                                                    `tooling` (a group that only the iOS job runs belongs in
+#                                                    `tooling` (a group that only a platform's job runs belongs in
 #                                                    self-tests.list: the classifier treats the tooling list as light)
 #   scripts/checks/self-tests.sh --self-test         the cases in scripts/checks/self-tests-fixtures/
 #   --root <dir>   (first) the repository to read (default: the git work tree of the current directory, owner
@@ -83,7 +83,7 @@ check() {
                 echo "$fname:$n: unknown group '$group' (allowed: $GROUPS_ALLOWED)"; problems=$((problems + 1)) ;;
             esac
             if [ "$fname" = "$(basename "$TOOLING_LIST")" ] && [ "$group" != tooling ]; then
-                echo "$fname:$n: group '$group' does not belong here: this file holds the group tooling only; a group that only the iOS job runs goes in self-tests.list (the classifier treats this file as light)"
+                echo "$fname:$n: group '$group' does not belong here: this file holds the group tooling only; a group that only a platform's job runs goes in self-tests.list (the classifier treats this file as light)"
                 problems=$((problems + 1))
             fi
             case "$seen" in *"|$script|"*)
