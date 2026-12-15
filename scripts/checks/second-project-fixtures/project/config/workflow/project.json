@@ -1,0 +1,23 @@
+{
+  "name": "Lantern",
+  "owner_login": "lantern-owner",
+  "bot_login": "lantern-bot",
+  "workspace": "~/lantern-work",
+  "state_dir": "~/lantern-state",
+  "reviewer_agent": "lantern-reviewer",
+  "worker_agent": "lantern-worker",
+  "required_checks": ["Lantern checks"],
+  "platforms": [
+    { "id": "web", "label": "Web", "ci_build_job": "Web build", "ui_suites": [] }
+  ],
+  "secret_files": [
+    { "path": "web/keys.local", "worktree_flag": "--web" }
+  ],
+  "shared_daemons": [],
+  "not_yet_tracked_patterns": [],
+  "classifier_checks": [],
+  "worktree_leftover_dirs": [".cache"],
+  "kept_processes": ["(^|/)lamp-sim( |$)"],
+  "self_test_groups": [],
+  "open_skill_folders": []
+}

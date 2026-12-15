@@ -57,6 +57,7 @@ heavy scripts check	fast	append	settings.gradle.kts	\nval planted = "scripts/che
 kover floors	fast	replace	config/kover-floors.properties	(?m)(?<==)\d+$=>1	floor lowered
 ios coverage floors	fast	replace	config/ios-package-coverage-floors.properties	(?m)(?<==)\d+$=>1	floor lowered
 room schema	fast	create	data/src/commonMain/kotlin/Planted.kt	fun planted() = "fallbackToDestructiveMigration"\n	fallbackToDestructiveMigration
+neutral check	fast	append	.claude/agents/explorer.md	\nPlanted: the TrailMetrics app.\n	explorer\.md:[0-9]+: app name 'TrailMetrics'
 self-test list check	fast	script	scripts/planted.sh	#!/bin/bash\nif [ "${1:-}" = "--self-test" ]; then exit 0; fi\n	scripts/planted\.sh has a --self-test
 @group tooling	fast	stub	-	-	planted self-test failure
 @group macos	fast	stub	-	-	planted self-test failure

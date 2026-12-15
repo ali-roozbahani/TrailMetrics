@@ -83,3 +83,5 @@ tooling	rule ledger self-test	scripts/checks/parity/rule-ledger.sh
 tooling	review seeds self-test	scripts/checks/parity/check-review-seeds.sh
 tooling	workflow config self-test	scripts/check-workflow-config.sh
 tooling	project config reader self-test	scripts/lib/project-config.sh
+tooling	neutral check self-test	scripts/check-neutral.sh
+tooling	second project self-test	scripts/checks/second-project.sh

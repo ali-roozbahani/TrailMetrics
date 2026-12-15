@@ -1,0 +1,14 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  checks:
+    name: Lantern checks
+    runs-on: ubuntu-latest
+    steps:
+      - run: tests/run.sh
+  build:
+    name: Web build
+    runs-on: ubuntu-latest
+    steps:
+      - run: scripts/check-lantern.sh lint

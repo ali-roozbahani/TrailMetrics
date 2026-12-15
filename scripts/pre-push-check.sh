@@ -1634,9 +1634,11 @@ gate_self_test() {
 
     # Group (w), the gate wiring step: after the static checks and the checks of the machine, before every long step; in a
     # light gate and after a noted --static pass too; never in --static; a skip line when the diff does not call for it.
-    local gw_full gw_got
+    # Every step of (w) is due with ST_WIRING: the step file's list of them is its `diff` part.
+    local gw_full gw_got gw_steps
     rm -f "$st_repo/.git/.static-passed" # of the --static runs above
-    gw_full="$a$b${machine}gate wiring|$long"
+    gw_steps="$(gate_expected_steps diff)" || gw_steps="gate wiring|"
+    gw_full="$a$b$machine$gw_steps$long"
     ST_WIRING=scripts/x.sh st_run full full true true true - wiring
     if [ "$(st_steps wiring)" = "$gw_full" ] && grep -qxF 'gate wiring: scripts/checks/gate-wiring.sh' "$ST_ROOT/wiring.args" \
         && grep -qxF '==> gate wiring: scripts/x.sh changed since the start' "$ST_ROOT/wiring.out" && [ "$(st_last wiring)" = "GATE_EXIT 0 HEAD $st_sha" ]; then
@@ -1646,7 +1648,7 @@ gate_self_test() {
         st_ok "a gate that does not need gate wiring prints a skip line with the reason"
     else st_bad "no skip line for gate wiring: $(grep 'gate wiring' "$ST_ROOT/order.out")"; fi
     ST_WIRING=scripts/x.sh st_run full light false false false - wiring-light
-    if [ "$(st_steps wiring-light)" = "${a}gate wiring|" ]; then st_ok "gate wiring runs in a light gate too"
+    if [ "$(st_steps wiring-light)" = "$a$gw_steps" ]; then st_ok "gate wiring runs in a light gate too"
     else st_bad "gate wiring in a light gate: $(st_steps wiring-light)"; fi
     ST_WIRING=scripts/x.sh st_run static full true true true - wiring-static
     if [ "$(st_steps wiring-static)" = "$a$b" ] && ! grep -q 'gate wiring' "$ST_ROOT/wiring-static.out"; then st_ok "--static never runs gate wiring and says nothing about it"

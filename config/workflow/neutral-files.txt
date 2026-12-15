@@ -1,0 +1,164 @@
+# The files of the method: the part of the workflow that works in any project (docs/epics/neutral-workflow.md, "The three
+# layers"). scripts/check-neutral.sh reads this file in every gate and fails on a term of this project in one of them, and
+# on a method script that this file lacks. scripts/checks/second-project.sh copies these files into another project.
+# scripts/check-workflow-config.sh lists a line that is gone as weaker.
+#
+# One entry per line; `#` starts a comment line. The forms:
+#   <path>                    a method file.
+#   <folder>/                 every file under that folder, at any depth, the ones added later included.
+#   project <path or folder/> a script in a method folder, or one that a method script starts, that is this project's own:
+#                             it may name this project, and check-neutral.sh does not read it.
+#   term <text>               a term of this project that the settings do not hold (a build tool, a language, a module),
+#   term-i <text>             matched as a whole word with its case (term) or in any case (term-i).
+#   excuse <path> | <term> | <reason>
+#                             the term may stand in that method file, for the reason given. An excuse that matches nothing
+#                             fails the check.
+# A method folder is a folder written here with its `/`, and the folder of every method file written here: each script in
+# it (`.sh`, `.py`, `.jq`, `.awk`, outside a `*-fixtures/` folder) is a method file or a `project` line.
+
+# --- the method skills and the agents -----------------------------------------------------------------------------------
+.claude/skills/tm-agent-loop/
+.claude/skills/tm-pr-workflow/
+.claude/skills/tm-pr-review/
+.claude/skills/epic-orchestration/
+.claude/skills/tm-design/
+.claude/agents/
+
+# --- the hooks, the worker's guard and worktrees, the queue, the epic tools -----------------------------------------------
+scripts/claude-hooks/
+scripts/subagent/
+scripts/queue/
+scripts/epic/merge-subtask.sh
+scripts/epic/check-report.sh
+scripts/prune-merged-branches.sh
+scripts/dev/clean-agent-workspace.sh
+
+# --- the review ------------------------------------------------------------------------------------------------------------
+scripts/local-review-gate.sh
+scripts/local-review-gate-fixtures/
+scripts/local-review-prepare.sh
+scripts/local-review-record-verdict.sh
+scripts/review-task.sh
+scripts/review-input-check.sh
+scripts/check-pr-description.sh
+scripts/set-pr-body.sh
+scripts/set-pr-body-fixtures/
+scripts/post-pr-comment.sh
+
+# --- the CI readers --------------------------------------------------------------------------------------------------------
+scripts/wait-for-checks.sh
+scripts/wait-for-checks-fixtures/
+scripts/main-ci-status.sh
+scripts/main-ci-status-fixtures/
+scripts/ci/
+scripts/gate-result.sh
+scripts/rerun-failed-once.sh
+scripts/rerun-failed-once-fixtures/
+scripts/cancel-head-ci.sh
+scripts/cancel-head-ci-fixtures/
+
+# --- the gate's engine, the classifier's engine, the settings, the lock ----------------------------------------------------
+scripts/pre-push-check.sh
+scripts/classify-changes.sh
+scripts/lib/
+scripts/check-workflow-config.sh
+scripts/check-workflow-config.py
+scripts/check-workflow-config-fixtures/
+scripts/heavy-run.sh
+scripts/scrub-env.sh
+scripts/check-full-clone.sh
+scripts/run-limited.sh
+scripts/ui-flake.sh
+scripts/main-ui-run.sh
+scripts/checks/self-tests.sh
+scripts/checks/self-tests-fixtures/
+scripts/checks/scripts-index.sh
+scripts/checks/second-project.sh
+scripts/checks/second-project-fixtures/
+scripts/check-neutral.sh
+
+# --- the protected paths, the rule changes, the board, the GitHub policy checks --------------------------------------------
+scripts/check-protected-paths.sh
+scripts/check-protected-paths.py
+scripts/check-skill-rule-changes.sh
+scripts/check-skill-rule-changes.py
+scripts/skill-changes-digest.sh
+scripts/check-board.sh
+scripts/check-board.py
+scripts/check-board-fixtures/
+scripts/check-workflow-guard.sh
+scripts/check-ci-triggers.sh
+scripts/check-ci-triggers.py
+
+# --- this project's scripts in the method folders, or started by a method script ------------------------------------------
+project scripts/checks/parity/
+project scripts/epic/keep-device-log.sh
+project scripts/checks/gate-wiring.sh
+project scripts/android-ui-tests.sh
+project scripts/ios-ui-tests.sh
+project scripts/build-kmp-framework.sh
+project scripts/check-design-tokens.sh
+project scripts/check-design-tokens.py
+project scripts/check-heavy-scripts.sh
+project scripts/check-heavy-scripts.py
+project scripts/check-ios-coverage.sh
+project scripts/check-ios-coverage.py
+project scripts/check-ios-scope.sh
+project scripts/check-ios-scope.py
+project scripts/check-ios-version-settings.sh
+project scripts/check-kover-floors.sh
+project scripts/check-kover-floors.py
+project scripts/check-localized-strings.sh
+project scripts/check-no-analytics-linked.sh
+project scripts/check-no-println.sh
+project scripts/check-optional-try.sh
+project scripts/check-production-framework.sh
+project scripts/check-room-schema.sh
+project scripts/check-room-schema.py
+project scripts/check-swift-api.sh
+project scripts/check-swiftlint-disable-reason.sh
+project scripts/check-ui-emulator-free.sh
+project scripts/check-variant-api.sh
+project scripts/filter-xcode-log.sh
+project scripts/simulate-route.sh
+project scripts/swiftlint-pin.sh
+
+# --- this project's terms that the settings do not hold: build tools, languages, modules ------------------------------------
+term-i gradle
+term-i gradlew
+term .gradle
+term-i xcode
+term-i xcodebuild
+term-i xcframework
+term-i swiftlint
+term-i detekt
+term-i kover
+term Room
+term-i kotlin
+term-i swift
+term-i swiftui
+term-i avd
+term-i logcat
+term-i adb
+term-i simctl
+term androidApp
+term iosApp
+term shared-uitest
+term domain/
+term data/
+term core/
+term shared/
+
+# --- excuses -------------------------------------------------------------------------------------------------------------
+# Each one is a finding of epic neutral-workflow, S9: the method file names this project where it should not. The excuse
+# goes when the file is fixed (the check then fails on it: an excuse that matches nothing).
+excuse scripts/check-skill-rule-changes.py | android, Android, ios, iOS, tm-android, tm-ios, tm-kmp-shared, tm-robustness, tm-testing | S9b (b), D15: self-test data only (MATCH_CASES and SPLIT_CASES, FIXTURE_FOLDERS, FRONT_MATTER_FILES), which must match scripts/check-skill-rule-changes-fixtures/
+excuse scripts/skill-changes-digest.sh | android, androidApp | S9b (b), D15: self-test data (a file of the scratch repository) whose expected output is in scripts/skill-changes-digest-fixtures/
+excuse scripts/main-ui-run.sh | android, Android, Android UI tests, ANDROID_UI_LIMIT, androidApp, ios, iOS, iOS Release smoke test, iOS UI tests, IOS_UI_LIMIT | S9b (b), D15: self-test data only: the self-test runs this project's suites and limits in a scratch clone
+excuse scripts/ui-flake.sh | android, Android, androidApp, avd, DetailsDeleteTwiceUITests, ios, iOS, iosApp, swift, TrailMetrics, TrailMetricsUITests, xcode | S9b (b), D15: self-test data only: real failure logs of this project's two UI runners and its settings in a scratch repository
+excuse scripts/queue/watch-prs.sh | android, Android, gradle, ios, iOS, Repo tooling — policy checks and script self-tests | S9b (b), D15: self-test data only: the fake check runs of a pull request and of GitHub's dependency submission job as this repository's CI names them
+excuse scripts/check-board.py | .gradle, gradle | S9b (b), D13: self-test data only: the case D16 asked for, that an untracked .gradle folder inside a git work tree changes nothing
+excuse scripts/check-protected-paths.py | .gradle, ali-roozbahani, android, Android, androidApp, config/kover-floors.properties, data/, data/src/commonTest, detekt, domain/, gradle, gradlew, ios, iosApp, iosApp/Packages, iosApp/Packages/History, iosApp/Packages/Route, kotlin, kover, scripts/check-room-schema.py, scripts/check-room-schema.sh, shared-uitest, shared/, swift, swiftlint, tm-android, tm-ios, tm-kmp-shared, tm-robustness, tm-testing, TrailMetrics | S9b (b), D13: self-test data only (the pattern cases, the CODEOWNERS fixture, the cases of this repository's own CODEOWNERS, CASE_NOT_YET_TRACKED); the patterns that run come from not_yet_tracked_patterns (D16)
+excuse scripts/lib/project-config.sh | .gradle, gradle | S9b (b), D13: self-test data only: a demo value of worktree_leftover_dirs in the reader's case
+excuse scripts/subagent/worktree.sh | .gradle, adb, gradle, ios | S9b (b), D13: self-test data only: the leftover-folder and kept-process cases and an option of the test settings; the values that run come from worktree_leftover_dirs and kept_processes (D16)
+excuse scripts/checks/self-tests.sh | scripts/checks/self-tests.list | D19 (owner): the platform list stays at this path; the groups come from self_test_groups (D16)
