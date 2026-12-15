@@ -52,12 +52,17 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
 - **The settings check and the diff checks.** A step of (a) checks the project's settings in `config/workflow/`
   (`scripts/check-workflow-config.sh --validate`, then `--base <merge-base>`, in every gate and every `--static`; in this project the
   step `workflow config`): invalid settings or no merge-base fail it, and a setting that became weaker prints a `WEAKER ...` line, which
-  does not fail the step and is for the reviewer (`config-changes` in the review input). Group (w) holds the checks that only a change of
-  certain files calls for (`gate_diff_has` in the engine): `gate wiring` (`scripts/checks/gate-wiring.sh`, which plants one violation per
-  repo check and static check in a scratch copy and fails when the gate does not stop on it) runs when the branch's own diff has a file
-  that can disconnect a check (`GATE_WIRING_PATHS` in `config/workflow/gate-steps.sh`), whatever the decision is, a light gate included;
-  otherwise a `skip` line says why. A diff that cannot be read runs it, an epic subtask is judged by its own diff since its integration
-  tip, and it never runs in `--static`.
+  does not fail the step and is for the reviewer (`config-changes` in the review input). Another step of (a), in every gate and every
+  `--static` too, keeps the method neutral (`scripts/check-neutral.sh`; in this project the step `neutral check`): it fails on a term of
+  this project in a method file, and on a method script that the list of method files (`config/workflow/neutral-files.txt`) lacks.
+  Group (w) holds the checks that only a change of certain files calls for (`gate_diff_has` in the engine): `gate wiring`
+  (`scripts/checks/gate-wiring.sh`, which plants one violation per repo check and static check in a scratch copy and fails when the gate
+  does not stop on it) runs when the branch's own diff has a file that can disconnect a check (`GATE_WIRING_PATHS` in
+  `config/workflow/gate-steps.sh`), and then `second project` (`scripts/checks/second-project.sh`, which runs the method's files in a
+  small project of another kind in a temporary folder) runs when that diff has a file of the method (`SECOND_PROJECT_PATHS`, read from
+  the list of method files without the skills' text), each whatever the decision is, a light gate included; otherwise a `skip` line
+  says why. A diff that cannot be read runs them, and a list of method files that cannot be read runs both; an epic subtask is judged
+  by its own diff since its integration tip, and they never run in `--static` (nor in CI).
 - **No UI suite on an epic subtask.** An epic subtask's gate (found as for `test-only`) runs no UI suite when its plan says
   `ui_risk: none` (`epic-orchestration`, `plan-format.md`, "UI-risky subtasks"). A marked subtask, a missing line or an unreadable plan
   runs the suites the UI scope names. It is a narrowed pass: no push marker. The integration branch and every ordinary branch are not affected.

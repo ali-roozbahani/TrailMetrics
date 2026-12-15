@@ -68,21 +68,31 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   stop in a test, build or later step is. A step after it did not run, so it is neither passed nor failed.
 - **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
   groups, `config/workflow/gate-steps.sh` the steps of each, and its `gate_expected_steps` the exact list the gate's self-test pins): the repo checks and script self-tests, the static checks of both
-  platforms (SwiftLint, Android lint, detekt), the unit tests of both, coverage verify and the builds, then
+  platforms (SwiftLint, Android lint, detekt), the checks before the long steps, the diff checks of group (w)
+  (`gate wiring`, then `second project`), the unit tests of both, coverage verify and the builds, then
   the Android UI tests and the iOS UI tests. A step never runs before one it depends on. Before the long
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
   UI-test emulator (`emulator-5560`) already attached (`scripts/check-ui-emulator-free.sh`; it never ends an
   emulator, the developer's own one does not trip it).
-- **`workflow config` and `gate wiring`.** `workflow config` is a step of the repo checks, in every gate and every `--static`, light
-  ones too: `scripts/check-workflow-config.sh --validate` (the settings in `config/workflow/` are valid and fit the repository), then
-  `--base <merge-base>`, which prints a `WEAKER ...` line for each setting that became weaker; such a line does not fail the step, it is
-  shown again at the gate's end and is for the reviewer (`config-changes` in the review input). No merge-base with `origin/main` fails
-  it. `gate wiring` (`scripts/checks/gate-wiring.sh`) plants one violation per repo check and static check in a scratch copy and fails
-  when the gate does not stop on it, 1.5 to 2.5 minutes. It is group (w) of the engine, after the checks before the long steps and before
-  the unit tests, and it runs only when the branch's own diff has a file that can disconnect a check (`GATE_WIRING_PATHS` in
-  `config/workflow/gate-steps.sh`: every script, `config/workflow/`, detekt's and SwiftLint's settings, SwiftLint's pin, the Gradle
-  build files and the version catalog), whatever the decision is, in a light gate too; otherwise a `skip` line says why. A diff that
-  cannot be read runs it, and an epic subtask is judged by its own diff since the integration tip. It never runs in `--static`.
+- **`workflow config`, `neutral check`, `gate wiring` and `second project`.** `workflow config` is a step of the repo checks, in every
+  gate and every `--static`, light ones too: `scripts/check-workflow-config.sh --validate` (the settings in `config/workflow/` are valid
+  and fit the repository), then `--base <merge-base>`, which prints a `WEAKER ...` line for each setting that became weaker; such a line
+  does not fail the step, it is shown again at the gate's end and is for the reviewer (`config-changes` in the review input). No
+  merge-base with `origin/main` fails it. `neutral check` (`scripts/check-neutral.sh`, about 2.5 s) is a step of the repo checks too,
+  in every gate and every `--static`, light ones too, right before `self-test list check`: it fails on a term of this project in a
+  method file and on a method script that `config/workflow/neutral-files.txt` lacks (`docs/epics/neutral-workflow.md`, V9); CI's
+  tooling job runs its self-test. `gate wiring` (`scripts/checks/gate-wiring.sh`) plants one violation per repo check and static check
+  in a scratch copy and fails when the gate does not stop on it, 1.5 to 2.5 minutes. It is group (w) of the engine, after the checks
+  before the long steps and before the unit tests, and it runs only when the branch's own diff has a file that can disconnect a check
+  (`GATE_WIRING_PATHS` in `config/workflow/gate-steps.sh`: every script, `config/workflow/`, detekt's and SwiftLint's settings,
+  SwiftLint's pin, the Gradle build files and the version catalog), whatever the decision is, in a light gate too; otherwise a `skip`
+  line says why. `second project` (`scripts/checks/second-project.sh`, 0.5 to 1.5 minutes) comes after it in group (w): it runs the
+  method's files in a small project of another kind in a temporary folder on this machine, and runs only when the branch's own diff
+  has a file of the method (`SECOND_PROJECT_PATHS` in `config/workflow/gate-steps.sh`: the entries of `config/workflow/neutral-files.txt`
+  without the skills' text and the Markdown files other than the agents', with `config/workflow/` and the second project's own
+  files), whatever the decision is; otherwise a `skip` line says why. A diff that cannot be read runs both, a list of method files
+  that cannot be read runs both, and an epic subtask is judged by its own diff since the integration tip. Neither runs in `--static`,
+  and `second project` is not a step of CI.
 - **No UI suite on an epic subtask.** An epic subtask's gate (found as for `test-only`) runs no UI suite when its plan says
   `ui_risk: none` (`epic-orchestration`, `plan-format.md`, "UI-risky subtasks"). A marked subtask, a missing line or an unreadable plan
   runs the suites the UI scope names. It is a narrowed pass: no push marker. The integration branch and every ordinary branch are not affected.
