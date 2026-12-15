@@ -1154,7 +1154,7 @@ gate_other_project_self_test() {
         printf '%s\n' '#!/bin/bash' 'exit 0' | tee "$ot/scripts/check-protected-paths.sh" > "$ot/scripts/ui-flake.sh"
     }
     chmod +x "$ot"/scripts/*.sh "$ot"/scripts/checks/*.sh
-    printf '%s\n' '{"name":"other","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"'"$root"'/other-state","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[{"id":"web","label":"Web","ci_build_job":"Web build","ui_suites":[]}],"secret_files":[],"shared_daemons":[],"open_skill_folders":[]}' > "$root/other-config/project.json"
+    printf '%s\n' '{"name":"other","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"'"$root"'/other-state","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[{"id":"web","label":"Web","ci_build_job":"Web build","ui_suites":[]}],"secret_files":[],"shared_daemons":[],"open_skill_folders":[],"not_yet_tracked_patterns":[],"classifier_checks":[],"worktree_leftover_dirs":[],"kept_processes":[],"self_test_groups":[]}' > "$root/other-config/project.json"
     cat > "$root/other-config/gate-steps.sh" <<'STEPS'
 GATE_EMPTY_GROUPS="gate_builds"
 gate_project_start() { :; }
