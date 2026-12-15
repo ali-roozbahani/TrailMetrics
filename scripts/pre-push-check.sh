@@ -16,7 +16,9 @@
 #                                           the stop at the first failure, --static, when group (w) runs, the review
 #                                           precondition, the epic-subtask detection, the UI risk, the narrowed pass, the
 #                                           step file's own cases (gate_project_self_test), and the engine with the step
-#                                           file of another project, whole and broken (no real step runs; exit 0 = all ok)
+#                                           file of another project, whole and broken, also started from a method folder
+#                                           outside it, outside any git work tree and in a second checkout of it (no real
+#                                           step runs; exit 0 = all ok)
 #
 # Exit codes: 0 = all required checks passed. Non-zero = do not push (2: usage).
 #
@@ -108,8 +110,24 @@
 # the step file's expected list (gate_expected_steps) in the same diff.
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$REPO_ROOT"
+# The project and the method (owner decision D12 of docs/epics/neutral-workflow.md): the project is the git work tree of the
+# current directory (REPO_ROOT: its step file, its settings, its records), and the method's scripts are the ones in this
+# file's own folder (GATE_SCRIPTS_DIR: the lock, the classifier, the settings reader and the other sibling scripts). So a
+# method folder outside the project gates the project it is started in; in a clone that holds both they are the same. The
+# records stay in the git dir of the project's checkout, so a record of another checkout is never read. Fail closed: outside
+# a git work tree the gate stops before any step, takes no lock and writes nothing.
+GATE_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || GATE_SCRIPTS_DIR=""
+if [ -z "$GATE_SCRIPTS_DIR" ] || ! REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || [ -z "$REPO_ROOT" ] \
+    || ! cd "$REPO_ROOT" 2>/dev/null; then
+    echo "!!  $PWD is in no git work tree: the gate checks the project of the current directory; start it in that project."
+    echo "Gate stopped before any step. Do not push."
+    case "$#:${1:-}" in
+        1:--static) echo "STATIC_EXIT 1 HEAD unknown" ;;
+        1:--self-test) ;;
+        *) echo "GATE_EXIT 1 HEAD unknown" ;;
+    esac
+    exit 1
+fi
 
 # The step file and what it must have (header, "The step file"). The order of the groups is the order they run in
 # (gate_run_sequence); the project's checks that read the gate as text take it from here.
@@ -228,7 +246,7 @@ gate_skip() {
 # gate_self_test_list <group>...: the self-tests of the groups, one `<name>\t<script>` line each
 # (scripts/checks/self-tests.sh). Its own function so the self-test of this script can give a fixed list.
 gate_self_test_list() {
-    scripts/checks/self-tests.sh --list "$@"
+    "$GATE_SCRIPTS_DIR/checks/self-tests.sh" --list "$@"
 }
 
 # gate_run_self_tests <summary label> <group>...: one quiet gate step per self-test of the groups, each with its own
@@ -519,12 +537,18 @@ gate_platform_label() {
     return 1
 }
 
+# gate_settings_reader: the path of the settings reader, a script of the method: in this file's own folder (GATE_SCRIPTS_DIR),
+# under the name GATE_SETTINGS_READER has below scripts/. The settings it reads are the project's (REPO_ROOT).
+gate_settings_reader() {
+    echo "$GATE_SCRIPTS_DIR/${GATE_SETTINGS_READER#scripts/}"
+}
+
 # gate_settings_probe: in a subshell of its own (the caller's $( )), sources the settings reader with its output thrown
 # away and reads what the engine needs. Prints `ok`, the state folder and the platform rows; `bad` and the reader's reason;
 # `fails` when sourcing it returns non-zero; nothing when the reader ends the subshell while it is sourced (an `exit`).
 gate_settings_probe() {
     # shellcheck disable=SC1090 # the settings reader
-    . "$REPO_ROOT/$GATE_SETTINGS_READER" </dev/null >/dev/null 2>&1 || { echo fails; return 0; }
+    . "$(gate_settings_reader)" </dev/null >/dev/null 2>&1 || { echo fails; return 0; }
     local state rows
     if project_config_load "$REPO_ROOT" </dev/null >/dev/null 2>&1 && state="$(project_config_get state_dir 2>/dev/null)" \
         && rows="$(project_config_platforms 2>/dev/null)"; then
@@ -544,7 +568,7 @@ gate_load_settings() {
     GATE_STATE_DIR=""
     GATE_PLATFORM_ROWS=""
     GATE_PLATFORMS=""
-    if [ ! -f "$REPO_ROOT/$GATE_SETTINGS_READER" ] || [ ! -r "$REPO_ROOT/$GATE_SETTINGS_READER" ]; then
+    if [ ! -f "$(gate_settings_reader)" ] || [ ! -r "$(gate_settings_reader)" ]; then
         GATE_SETTINGS_PROBLEM="$GATE_SETTINGS_READER: cannot be read"
     else
         out="$(gate_settings_probe)"
@@ -657,7 +681,7 @@ report_review_verdict() {
 # gate_review_allowed <sha>: does the local review of exactly <sha> allow a push (scripts/local-review-gate.sh check)?
 # Its own function so the self-test can give fixed answers.
 gate_review_allowed() {
-    scripts/local-review-gate.sh check "$1" >/dev/null 2>&1
+    "$GATE_SCRIPTS_DIR/local-review-gate.sh" check "$1" >/dev/null 2>&1
 }
 
 # gate_combination_reviewed: the one gate run with no review of its own commit by design, the combination of an epic's
@@ -722,7 +746,7 @@ gate_review_precondition() {
 # and are not yet in CI_FLAKES.md, and the review verdict. Never stops the gate.
 gate_end_reports() {
     echo "==> local UI flakes not yet logged (report only, never fails the gate)"
-    scripts/ui-flake.sh --pending 2>&1 | sed 's/^/    /' || true
+    "$GATE_SCRIPTS_DIR/ui-flake.sh" --pending 2>&1 | sed 's/^/    /' || true
     echo
     echo "==> review verdict (report only, never fails the gate)"
     report_review_verdict || true
@@ -1045,7 +1069,7 @@ gate_conditions_then_ui_risk() {
 # gate_classify_ui_select <base>: the classifier's --ui-select answer for the diff from <base> to HEAD. Its own function
 # so the self-test can give a fixed answer.
 gate_classify_ui_select() {
-    scripts/classify-changes.sh --ui-select --base "$1" 2>&1
+    "$GATE_SCRIPTS_DIR/classify-changes.sh" --ui-select --base "$1" 2>&1
 }
 
 # gate_ui_select: the UI selection of an epic subtask (D7). Only when the UI suite of GATE_UI_SELECT_PLATFORM runs and the
@@ -1120,7 +1144,7 @@ gate_other_project_self_test() {
     ot="$root/other"
     ot_git="$ot/.git"
     mkdir -p "$ot/scripts/lib" "$ot/scripts/checks" "$ot/src" "$root/other-config"
-    cp "$REPO_ROOT/scripts/pre-push-check.sh" "$REPO_ROOT/scripts/scrub-env.sh" "$REPO_ROOT/scripts/check-full-clone.sh" "$ot/scripts/"
+    cp "$GATE_SCRIPTS_DIR/pre-push-check.sh" "$GATE_SCRIPTS_DIR/scrub-env.sh" "$GATE_SCRIPTS_DIR/check-full-clone.sh" "$ot/scripts/"
     # shellcheck disable=SC2016 # the fake scripts' own variables
     {
         printf '%s\n' '#!/bin/bash' 'echo asked >> "$OT_LOCK"' 'exit 99' > "$ot/scripts/heavy-run.sh"
@@ -1173,7 +1197,7 @@ STEPS
     ot_restore() {
         chmod -R u+rw "$ot/config" 2>/dev/null
         rm -rf "$ot/config" && mkdir -p "$ot/config" && cp -R "$root/other-config" "$ot/config/workflow" \
-            && cp "$REPO_ROOT/scripts/lib/project-config.sh" "$ot/scripts/lib/project-config.sh"
+            && cp "$GATE_SCRIPTS_DIR/lib/project-config.sh" "$ot/scripts/lib/project-config.sh"
     }
     ot_repo() { git -C "$ot" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
     if ! { ot_restore && git init -q "$ot" && ot_repo add -A && ot_repo commit -q -m base && ot_repo update-ref refs/remotes/origin/main HEAD \
@@ -1184,17 +1208,21 @@ STEPS
     ot_sha="$(ot_repo rev-parse HEAD)"
     echo "$ot_sha APPROVE" > "$ot_git/.review-verdict"
     # ot_run <name> [<argument>]: one run; output, steps and exit code as st_run's. OT_HELD: the holder of the lock it finds (empty: none,
-    # so it asks for the lock, which leaves $ST_ROOT/<name>.lock).
+    # so it asks for the lock, which leaves $ST_ROOT/<name>.lock). The gate is started in the project, the current directory it
+    # takes the project from (D12); OT_CWD: another directory to start it in, OT_GATE: another copy of the gate (a method folder).
+    # OT_KEEP=true: the records of earlier runs stay.
     ot_run() {
         local name="$1"
         shift
-        rm -f "$ot_git/.pre-push-check-passed" "$ot_git/.gate-passed-heads" "$ot_git/.static-passed" "$ot_git/.gate-running" "$ST_ROOT/$name.lock"
+        [ "${OT_KEEP:-false}" = true ] || rm -f "$ot_git/.pre-push-check-passed" "$ot_git/.gate-passed-heads" "$ot_git/.static-passed" "$ot_git/.gate-running"
+        rm -f "$ST_ROOT/$name.lock"
         : > "$ST_ROOT/$name.steps"
         (
             unset TM_GATE_LOG_DIR
             [ -z "${OT_LOG_DIR:-}" ] || export TM_GATE_LOG_DIR="$OT_LOG_DIR"
             export TM_HEAVY_RUN_HELD="${OT_HELD-$$}" OT_STEPS="$ST_ROOT/$name.steps" OT_LOCK="$ST_ROOT/$name.lock"
-            "$BASH" "$ot/scripts/pre-push-check.sh" "$@"
+            cd "${OT_CWD:-$ot}" || exit 97
+            "$BASH" "${OT_GATE:-$ot/scripts/pre-push-check.sh}" "$@"
         ) > "$ST_ROOT/$name.out" 2>&1 < /dev/null
         echo $? > "$ST_ROOT/$name.rc"
     }
@@ -1348,6 +1376,77 @@ a group that returns non-zero without a failed step=node tests=Gate stopped afte
 a group that ends the run with 0=node tests=!!  the run ended before the gate did. Do not push.=echo 'gate_builds() { exit 0; }' >> "$f"
 a decision of the project that fails==!!  config/workflow/gate-steps.sh: gate_project_conditions failed=echo 'gate_project_conditions() { return 1; }' >> "$f"
 CASES
+
+    # The project is the git work tree of the current directory, the method's scripts are the gate's own folder (D12 of
+    # docs/epics/neutral-workflow.md). A method folder outside the project ($me: the gate, its sibling scripts and the fakes),
+    # and a project that holds only its own files ($pj: its settings, its step file and the script of its steps).
+    local me="$root/method" pj="$root/project" sc="$root/second" pj_sha sc_git ot_dir
+    ot_restore
+    pj_repo() { git -C "$pj" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+    # pj_records <git dir>: the records a run left there, by name. pj_clear: none in either checkout.
+    pj_records() { (cd "$1" && for ot_name in .pre-push-check-passed .gate-passed-heads .static-passed .gate-running; do [ ! -e "$ot_name" ] || printf '%s ' "$ot_name"; done); }
+    pj_clear() { for ot_dir in "$pj/.git" "${sc_git:-$pj/.git}"; do rm -f "$ot_dir/.pre-push-check-passed" "$ot_dir/.gate-passed-heads" "$ot_dir/.static-passed" "$ot_dir/.gate-running"; done; }
+    if ! { mkdir -p "$me" "$pj/scripts" "$pj/src" && cp -R "$ot/scripts" "$me/scripts" && mv "$me/scripts/step.sh" "$pj/scripts/step.sh" \
+        && cp -R "$ot/config" "$pj/config" && git init -q "$pj" && pj_repo add -A && pj_repo commit -q -m base \
+        && pj_repo update-ref refs/remotes/origin/main HEAD && pj_repo checkout -q -b chore/change && echo x > "$pj/src/a.txt" \
+        && pj_repo add -A && pj_repo commit -q -m change; }; then
+        st_bad "no scratch project apart from its method folder"
+        return
+    fi
+    pj_sha="$(pj_repo rev-parse HEAD)"
+    echo "$pj_sha APPROVE" > "$pj/.git/.review-verdict"
+    for ot_dir in "$pj" "$pj/src"; do
+        OT_CWD="$ot_dir" OT_GATE="$me/scripts/pre-push-check.sh" ot_run method-green
+        if [ "$(st_steps method-green)" = "$ot_steps" ] && [ "$(cat "$ST_ROOT/method-green.rc")" = 0 ] \
+            && [ "$(st_last method-green)" = "GATE_EXIT 0 HEAD $pj_sha" ] && [ "$(pj_records "$pj/.git")" = '.pre-push-check-passed .gate-passed-heads ' ] \
+            && [ -z "$(ot_records)" ] && [ -z "$(find "$me" -name '.pre-push-check-passed' -o -name '.gate-passed-heads' -o -name '.static-passed' -o -name '.gate-running')" ]; then
+            st_ok "a method folder outside the project, started in ${ot_dir#"$root/"}: the project's steps run and the pass is recorded in the project only"
+        else st_bad "a method folder outside the project, started in ${ot_dir#"$root/"}: $(st_steps method-green), records $(pj_records "$pj/.git"), output $(tail -n 4 "$ST_ROOT/method-green.out" | tr '\n' '/')"; fi
+        pj_clear
+    done
+
+    # Fail closed outside a git work tree: the reason, the stop line, exit 1, no step, no lock and no record anywhere. The method
+    # folder is in no git work tree (GIT_CEILING_DIRECTORIES keeps git from looking above the scratch folder).
+    local nt_args nt_last
+    while IFS='=' read -r nt_args nt_last; do
+        # shellcheck disable=SC2086 # the arguments of the case, none or one
+        GIT_CEILING_DIRECTORIES="$root" OT_HELD="" OT_CWD="$me" OT_GATE="$me/scripts/pre-push-check.sh" ot_run method-no-tree $nt_args
+        if [ "$(cat "$ST_ROOT/method-no-tree.rc")" = 1 ] && grep -qF "!!  $me is in no git work tree: the gate checks the project of the current directory" "$ST_ROOT/method-no-tree.out" \
+            && grep -qxF 'Gate stopped before any step. Do not push.' "$ST_ROOT/method-no-tree.out" && [ "$(st_last method-no-tree)" = "$nt_last" ] \
+            && [ -z "$(st_steps method-no-tree)" ] && [ ! -e "$ST_ROOT/method-no-tree.lock" ] && [ -z "$(ot_records)" ] && [ -z "$(pj_records "$pj/.git")" ] \
+            && [ -z "$(find "$me" -name '.pre-push-check-passed' -o -name '.gate-passed-heads' -o -name '.static-passed' -o -name '.gate-running' -o -name 'gate-logs')" ]; then
+            st_ok "outside a git work tree the gate stops before any step and writes nothing: ${nt_args:-the full gate}"
+        else st_bad "outside a git work tree (${nt_args:-the full gate}): rc $(cat "$ST_ROOT/method-no-tree.rc"), steps $(st_steps method-no-tree), $(tr '\n' '/' < "$ST_ROOT/method-no-tree.out" | cut -c1-300)"; fi
+    done <<'CASES'
+=GATE_EXIT 1 HEAD unknown
+--static=STATIC_EXIT 1 HEAD unknown
+--self-test=Gate stopped before any step. Do not push.
+CASES
+
+    # The records bind to the checkout: a second checkout of the same project at the same commit ($sc, a linked worktree) reads
+    # its own git dir only. A --static pass noted in the first one is taken over there (the control), never in the second, which
+    # runs every check; and the pass of the second is recorded in the second only.
+    if ! { pj_repo worktree add -q -b chore/change-two "$sc" HEAD && sc_git="$(git -C "$sc" rev-parse --path-format=absolute --git-dir)" \
+        && [ "$sc_git" != "$pj/.git" ] && echo "$pj_sha APPROVE" > "$sc_git/.review-verdict"; }; then
+        st_bad "no second checkout of the scratch project"
+        return
+    fi
+    pj_clear
+    OT_CWD="$pj" OT_GATE="$me/scripts/pre-push-check.sh" ot_run method-static --static
+    OT_KEEP=true OT_CWD="$pj" OT_GATE="$me/scripts/pre-push-check.sh" ot_run method-reused
+    if [ "$(st_steps method-static)" = 'spelling|--self-test|types|' ] && [ "$(st_steps method-reused)" = 'disk space|node tests|browser tests|' ] \
+        && [ "$(st_last method-reused)" = "GATE_EXIT 0 HEAD $pj_sha" ]; then
+        st_ok "the records bind to the checkout: the --static pass of the same checkout is taken over (the control)"
+    else st_bad "the control of the records: static $(st_steps method-static), then $(st_steps method-reused), $(st_last method-reused)"; fi
+    pj_clear
+    OT_CWD="$pj" OT_GATE="$me/scripts/pre-push-check.sh" ot_run method-static --static
+    OT_KEEP=true OT_CWD="$sc" OT_GATE="$me/scripts/pre-push-check.sh" ot_run method-other-checkout
+    if [ "$(pj_records "$pj/.git")" = '.static-passed ' ] && [ "$(st_steps method-other-checkout)" = "$ot_steps" ] \
+        && ! grep -qF 'skipped: --static passed' "$ST_ROOT/method-other-checkout.out" && [ "$(st_last method-other-checkout)" = "GATE_EXIT 0 HEAD $pj_sha" ] \
+        && [ "$(pj_records "$sc_git")" = '.pre-push-check-passed .gate-passed-heads ' ]; then
+        st_ok "the records bind to the checkout: a --static pass noted in another checkout of the same commit is refused, and the pass is recorded in its own"
+    else st_bad "a record of another checkout: steps $(st_steps method-other-checkout), records here $(pj_records "$sc_git"), there $(pj_records "$pj/.git")"; fi
+    pj_clear
 }
 
 # The self-test, run before anything else (no heavy-run lock, no real step).
@@ -1375,7 +1474,7 @@ gate_self_test() {
         fi
     done
     if [ -z "${GATE_SELF_TEST_OWN_WORDS:-}" ]; then st_bad "$GATE_STEPS_FILE names no GATE_SELF_TEST_OWN_WORDS"
-    elif st_out="$(grep -nwiE "$GATE_SELF_TEST_OWN_WORDS" "$REPO_ROOT/scripts/pre-push-check.sh")"; then
+    elif st_out="$(grep -nwiE "$GATE_SELF_TEST_OWN_WORDS" "$GATE_SCRIPTS_DIR/pre-push-check.sh")"; then
         st_bad "the gate script names something of this project: $(head -n 5 <<< "$st_out" | cut -c1-120 | tr '\n' '/')"
     else st_ok "the gate script names no tool, path or platform of this project"; fi
 
@@ -1521,8 +1620,8 @@ gate_self_test() {
         && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && [ ! -e "$st_repo/.git/.gate-passed-heads" ]; then
         st_ok "a --static pass ends with STATIC_EXIT 0 and records no pass"
     else st_bad "a --static pass: rc $(cat "$ST_ROOT/static.rc"), last line '$(st_last static)', or a record was written"; fi
-    if [ ! -x "$REPO_ROOT/scripts/gate-result.sh" ]; then st_bad "scripts/gate-result.sh is missing or not executable"
-    elif "$REPO_ROOT/scripts/gate-result.sh" "$ST_ROOT/static.out" "$st_sha" >/dev/null 2>&1; then st_bad "gate-result.sh accepted a --static output"
+    if [ ! -x "$GATE_SCRIPTS_DIR/gate-result.sh" ]; then st_bad "scripts/gate-result.sh is missing or not executable"
+    elif "$GATE_SCRIPTS_DIR/gate-result.sh" "$ST_ROOT/static.out" "$st_sha" >/dev/null 2>&1; then st_bad "gate-result.sh accepted a --static output"
     else st_ok "gate-result.sh does not accept a --static output"; fi
     st_run static full true true true "$static_2" static-stop
     if [ "$(st_steps static-stop)" = "$a$(st_word "$b" 1)|$static_2|" ] && [ "$(cat "$ST_ROOT/static-stop.rc")" = 1 ] \
@@ -1981,7 +2080,7 @@ CASES
     local args rc
     for args in "--static --self-test" "--static extra" "--fast" "--self-test --static"; do
         # shellcheck disable=SC2086
-        bash "$REPO_ROOT/scripts/pre-push-check.sh" $args >/dev/null 2>&1; rc=$?
+        bash "$GATE_SCRIPTS_DIR/pre-push-check.sh" $args >/dev/null 2>&1; rc=$?
         if [ "$rc" = 2 ]; then st_ok "'$args' is a usage error"; else st_bad "'$args' exited $rc, not 2"; fi
     done
 
@@ -2024,14 +2123,14 @@ gate_load_project || exit 1
 # names the live holder and the gate goes on; the build steps below are covered by it.
 # --static goes through the same lock.
 if ! { [ -n "${TM_HEAVY_RUN_HELD:-}" ] && kill -0 "$TM_HEAVY_RUN_HELD" 2>/dev/null; }; then
-    exec "$REPO_ROOT/scripts/heavy-run.sh" "$REPO_ROOT/scripts/pre-push-check.sh" "$@"
+    exec "$GATE_SCRIPTS_DIR/heavy-run.sh" "$GATE_SCRIPTS_DIR/pre-push-check.sh" "$@"
 fi
 
 # Remove secret-looking variables (deny list in scripts/scrub-env.sh) from the gate's own
 # environment before any step runs: a build tool can log the environment of the scripts it starts,
 # and no step needs a token. Fail closed: if the file cannot be
 # sourced or a matching variable cannot be removed, the gate stops.
-if ! source "$REPO_ROOT/scripts/scrub-env.sh" || ! scrub_secret_env; then
+if ! source "$GATE_SCRIPTS_DIR/scrub-env.sh" || ! scrub_secret_env; then
     echo "!!  could not remove secret-looking variables from the environment (scripts/scrub-env.sh)"
     echo "Gate stopped before any step. Do not push."
     exit 1
@@ -2039,7 +2138,7 @@ fi
 
 # A shallow clone has no merge-base with origin/main and no history before its boundary, so every base-compared
 # step below would be wrong: stop before any of them. Passes in CI (GITHUB_ACTIONS=true), whose checkout is shallow.
-if ! scripts/check-full-clone.sh; then
+if ! "$GATE_SCRIPTS_DIR/check-full-clone.sh"; then
     echo "Gate stopped before any step. Do not push."
     exit 1
 fi
@@ -2069,7 +2168,7 @@ DECISION=full
 if [ "$BASE_REF" = HEAD~1 ]; then
     CLASSIFICATION="$(printf 'full\n(no file list: no merge-base with origin/main)')"
 else
-    CLASSIFICATION="$(scripts/classify-changes.sh --base "$BASE_REF" 2>&1)"
+    CLASSIFICATION="$("$GATE_SCRIPTS_DIR/classify-changes.sh" --base "$BASE_REF" 2>&1)"
     if [ $? -eq 0 ] && [ "${CLASSIFICATION%%$'\n'*}" = light ]; then
         DECISION=light
     fi
@@ -2087,7 +2186,7 @@ GATE_SUBTASK_NOTE=""
 GATE_NARROWED=false
 if [ "$DECISION" = full ] && [ "$BASE_REF" != HEAD~1 ]; then
     gate_test_scope_base
-    if TEST_SCOPE_OUT="$(scripts/classify-changes.sh --test-scope --base "$TEST_SCOPE_BASE" 2>&1)" \
+    if TEST_SCOPE_OUT="$("$GATE_SCRIPTS_DIR/classify-changes.sh" --test-scope --base "$TEST_SCOPE_BASE" 2>&1)" \
         && gate_read_test_scope "$TEST_SCOPE_OUT"; then
         DECISION=test-only
         if [ -n "$GATE_SUBTASK_LABEL" ]; then
@@ -2102,7 +2201,7 @@ fi
 # An epic subtask is compared with its integration tip, every other branch with the merge-base (gate_subtask_scope).
 gate_subtask_scope
 UI_SCOPE=both
-if [ "$BASE_REF" != HEAD~1 ] && [ -z "$GATE_SETTINGS_PROBLEM" ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$UI_SCOPE_BASE" 2>&1)"; then
+if [ "$BASE_REF" != HEAD~1 ] && [ -z "$GATE_SETTINGS_PROBLEM" ] && UI_SCOPE_OUT="$("$GATE_SCRIPTS_DIR/classify-changes.sh" --ui-scope --base "$UI_SCOPE_BASE" 2>&1)"; then
     for platform in $GATE_PLATFORMS none; do
         if [ "${UI_SCOPE_OUT%%$'\n'*}" = "ui-scope: $platform" ]; then UI_SCOPE="$platform"; fi
     done
@@ -2147,7 +2246,7 @@ echo
 
 # Report only: how the classifier sees this branch's diff. Never stops the gate.
 echo "==> protected-path classification of this branch (report only, never fails the gate)"
-scripts/check-protected-paths.sh --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
+"$GATE_SCRIPTS_DIR/check-protected-paths.sh" --base "$BASE_REF" 2>&1 | sed 's/^/    /' || true
 
 # Report only: the project's own reports on this branch.
 gate_decide gate_branch_reports
