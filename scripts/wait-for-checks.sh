@@ -59,8 +59,9 @@
 #
 # Steps: every 30 s for the first 5 minutes, then every 5 minutes, at most 90 minutes in all.
 # The check runs of a push appear one after another (jobs of ci.yml, a job that needs another one), so
-# "every run I see is completed" is not enough: the run is finished only when every check run in REQUIRED_CHECKS
-# (below) exists and all runs are completed (a failure ends it early, see the output below). A SHA with no check run yet (CI not started) is not finished; it waits until the timeout.
+# "every run I see is completed" is not enough: the run is finished only when every check run of the required checks
+# (`required_checks` in the settings of the project of the current directory, config/workflow/project.json, read with
+# scripts/lib/project-config.sh) exists and all runs are completed (a failure ends it early, see the output below). A SHA with no check run yet (CI not started) is not finished; it waits until the timeout.
 # A failed `gh` call is retried: up to 3 failed reads in a row (one step of sleep between them, the
 # count resets on a success); the 4th in a row exits 2.
 #
@@ -84,11 +85,11 @@
 #   HEAD_NOT_ON_PR <PR head>; expected <sha>
 #                                   --expect-head only: the PR did not show the expected SHA
 #                                   within EXPECT_HEAD_READS reads                       exit 1
-# The tooling job of a pull request finishes in about 3 minutes (the Android and iOS jobs, on a push of main or
+# The tooling job of a pull request finishes in about 3 minutes (the platforms' build jobs, on a push of main or
 # workflow_dispatch, in 15 to 40); a failed job is read by its log. With --until-complete no failure ends the wait
 # early.
-# Names are joined with "; ". Exit 2 is a usage error, a missing tool, unreadable data, or a `gh`
-# call that failed 4 times in a row.
+# Names are joined with "; ". Exit 2 is a usage error, a missing tool, settings that cannot be read (before any call of
+# `gh`; the reason on stderr names the file), unreadable data, or a `gh` call that failed 4 times in a row.
 #
 # Environment (whole seconds), to shorten the wait for the self-test:
 #   WAIT_FOR_CHECKS_MAX_SECONDS (5400)  WAIT_FOR_CHECKS_FAST_SECONDS (300, length of the fast phase)
@@ -98,7 +99,8 @@
 # a case directory holds `arg` (the argument), check-runs-N.json (the N-th read of the check runs;
 # the last file repeats), pr-N.json (the N-th read of the PR, for a PR number), `expected` (the
 # output), `expected-exit`, optionally `expected-stderr` (text the error output must contain), and
-# `gh-fail` for a `gh` that always fails or `gh-fail-calls` (numbers of the `gh` calls that fail).
+# `gh-fail` for a `gh` that always fails or `gh-fail-calls` (numbers of the `gh` calls that fail). Each case runs in a
+# scratch project with the settings `project.json` of the case, or else those of the fixtures folder.
 # The self-test replaces every `sleep` (the step between reads, the retry of a failed `gh` read) by scripts/wait-for-checks-fixtures/sleep-stub, which returns at once,
 # through WAIT_FOR_CHECKS_SLEEP_CMD together with WAIT_FOR_CHECKS_SELF_TEST; either alone is ignored, so a
 # real wait always sleeps. The elapsed time is a counter that advances by the step after each sleep, not
@@ -106,14 +108,16 @@
 # Bash 3.2 compatible.
 set -u
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FIXTURES="$ROOT/scripts/wait-for-checks-fixtures"
-# The check runs that must exist, by exact name, for ALL_GREEN: the required check of a pull request
-# (tm-agent-loop section 8, merge.md, condition 1; branch protection): the tooling job of ci.yml. The Android and iOS checks do not run on a pull request
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
+FIXTURES="$SCRIPT_DIR/wait-for-checks-fixtures"
+READER="$SCRIPT_DIR/lib/project-config.sh"
+# The check runs that must exist, by exact name, for ALL_GREEN: the required checks of a pull request
+# (tm-agent-loop section 8, merge.md, condition 1; branch protection), `required_checks` of the settings. The platforms' build jobs do not run on a pull request
 # other than an epic PR (ci.yml, owner decisions of 2026-11-30 and 2026-12-03); where they run (a push of main,
 # workflow_dispatch, an epic PR) every run that exists is still waited for. One name per line (names contain commas). If a check is renamed, the run waits until the timeout
-# and names it as missing instead of turning green: update this list with the rename.
-REQUIRED_CHECKS="Repo tooling — policy checks and script self-tests"
+# and names it as missing instead of turning green: update the settings with the rename. Set by read_required_checks.
+REQUIRED_CHECKS=""
 USAGE="usage: scripts/wait-for-checks.sh [--until-complete] [--max-seconds <n>] [--expect-head <sha>] <PR number | head SHA> | --self-test"
 # --expect-head: how many reads of the PR, in all, may show another head before the expected one (see the header).
 EXPECT_HEAD_READS=4
@@ -121,6 +125,16 @@ EXPECT_HEAD_READS=4
 die() {
     echo "wait-for-checks: $1" >&2
     exit 2
+}
+
+read_required_checks() {
+    local why
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && REQUIRED_CHECKS="$(project_config_list required_checks)" \
+        && [ -n "$REQUIRED_CHECKS" ]; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        die "the project's settings (config/workflow/project.json) cannot be used, so the required checks are not known: ${why#config/workflow/project.json: }"
+    fi
 }
 
 elapsed=0
@@ -279,8 +293,17 @@ print_rows() {
 
 self_test() {
     local failed=0 dir name expected expected_exit actual code state err
+    # Every case runs in this scratch project, with the settings of the case or of the fixtures folder.
+    local project settings
+    project="$(mktemp -d)"
+    # shellcheck disable=SC2064 # expanded now: project is local
+    trap "rm -rf -- '$project'" EXIT
+    unset GIT_DIR GIT_WORK_TREE
+    settings="$project/config/workflow/project.json"
+    mkdir -p "$(dirname "$settings")" && git init -q "$project" && cd "$project" || exit 1
     for dir in "$FIXTURES"/*/; do
         name="$(basename "$dir")"
+        if [ -e "$dir/project.json" ]; then cp "$dir/project.json" "$settings"; else cp "$FIXTURES/project.json" "$settings"; fi
         expected="$(cat "$dir/expected")"
         expected_exit="$(cat "$dir/expected-exit")"
         state="$(mktemp -d)"
@@ -288,7 +311,7 @@ self_test() {
         actual="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$dir" FAKE_GH_STATE="$state" \
             WAIT_FOR_CHECKS_SELF_TEST=1 WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" \
             WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
-            WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$0" $(cat "$dir/arg") 2>"$err")"
+            WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$SELF" $(cat "$dir/arg") 2>"$err")"
         code=$?
         if [ -e "$dir/expected-stderr" ] && ! grep -qF -- "$(cat "$dir/expected-stderr")" "$err"; then
             code="$code (stderr lacks '$(cat "$dir/expected-stderr")')"
@@ -304,16 +327,26 @@ self_test() {
             failed=1
         fi
     done
+    # No settings file at all, next to check runs that are all green: no answer, and `gh` is not even called.
+    rm -f "$settings"
+    state="$(mktemp -d)"
+    out="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/all-green-sha" FAKE_GH_STATE="$state" WAIT_FOR_CHECKS_MAX_SECONDS=0 \
+        "$SELF" "$(cat "$FIXTURES/all-green-sha/arg")" 2>"$state/stderr")"; code=$?
+    if [ "$code" = 2 ] && [ -z "$out" ] && grep -qF 'config/workflow/project.json' "$state/stderr" && [ "$(ls "$state")" = stderr ]; then
+        echo "ok   without settings there is no answer"; else
+        echo "FAIL without settings: exit $code, '$out', $(cat "$state/stderr"), $(ls "$state")"; failed=1; fi
+    rm -rf "$state"
+    cp "$FIXTURES/project.json" "$settings"
     # usage errors exit 2
-    "$0" > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL no argument does not exit 2"; failed=1; }
-    "$0" abc > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric, non-SHA argument does not exit 2"; failed=1; }
+    "$SELF" > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL no argument does not exit 2"; failed=1; }
+    "$SELF" abc > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric, non-SHA argument does not exit 2"; failed=1; }
     # The sleep stub records each call in $FAKE_GH_STATE/slept. Under the self-test it replaces the sleep: this case
     # sleeps once between its two reads, so the record exists.
     state="$(mktemp -d)"
     out="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/not-started-then-green" FAKE_GH_STATE="$state" \
         WAIT_FOR_CHECKS_SELF_TEST=1 WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" \
         WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
-        WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$0" "$(cat "$FIXTURES/not-started-then-green/arg")" 2>/dev/null)"; code=$?
+        WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$SELF" "$(cat "$FIXTURES/not-started-then-green/arg")" 2>/dev/null)"; code=$?
     if [ "$code" = 0 ] && [ -s "$state/slept" ]; then echo "ok   the self-test replaces the sleep"; else
         echo "FAIL the sleep stub was not used under the self-test (exit $code, record: $(cat "$state/slept" 2>/dev/null)): $out"; failed=1; fi
     rm -rf "$state"
@@ -322,20 +355,20 @@ self_test() {
     state="$(mktemp -d)"
     out="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/not-started-timeout" FAKE_GH_STATE="$state" \
         WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" WAIT_FOR_CHECKS_MAX_SECONDS=1 WAIT_FOR_CHECKS_FAST_SECONDS=1 \
-        WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$0" "$(cat "$FIXTURES/not-started-timeout/arg")" 2>/dev/null)"; code=$?
+        WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$SELF" "$(cat "$FIXTURES/not-started-timeout/arg")" 2>/dev/null)"; code=$?
     if [ "$code" = 1 ] && printf '%s' "$out" | grep -q '^TIMEOUT' && [ ! -e "$state/slept" ]; then
         echo "ok   the sleep cannot be replaced outside the self-test"; else
         echo "FAIL a leaked WAIT_FOR_CHECKS_SLEEP_CMD was honored (exit $code, record: $(cat "$state/slept" 2>/dev/null)): $out"; failed=1; fi
     rm -rf "$state"
-    "$0" --review-first 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL the removed --review-first is not a usage error"; failed=1; }
-    "$0" --max-seconds > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --max-seconds without a value does not exit 2"; failed=1; }
-    "$0" --max-seconds x 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric --max-seconds does not exit 2"; failed=1; }
-    "$0" 12 13 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL two arguments do not exit 2"; failed=1; }
-    "$0" --expect-head abc 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --expect-head with a short SHA does not exit 2"; failed=1; }
-    "$0" --expect-head 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --expect-head without a SHA does not exit 2"; failed=1; }
-    "$0" --expect-head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > /dev/null 2>&1; [ $? = 2 ] \
+    "$SELF" --review-first 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL the removed --review-first is not a usage error"; failed=1; }
+    "$SELF" --max-seconds > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --max-seconds without a value does not exit 2"; failed=1; }
+    "$SELF" --max-seconds x 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric --max-seconds does not exit 2"; failed=1; }
+    "$SELF" 12 13 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL two arguments do not exit 2"; failed=1; }
+    "$SELF" --expect-head abc 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --expect-head with a short SHA does not exit 2"; failed=1; }
+    "$SELF" --expect-head 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --expect-head without a SHA does not exit 2"; failed=1; }
+    "$SELF" --expect-head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > /dev/null 2>&1; [ $? = 2 ] \
         || { echo "FAIL --expect-head with a SHA argument does not exit 2"; failed=1; }
-    WAIT_FOR_CHECKS_MAX_SECONDS=x "$0" 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric time does not exit 2"; failed=1; }
+    WAIT_FOR_CHECKS_MAX_SECONDS=x "$SELF" 12 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric time does not exit 2"; failed=1; }
     if [ "$failed" = 0 ]; then echo "wait-for-checks: self-test passed"; else echo "wait-for-checks: self-test FAILED"; fi
     exit "$failed"
 }
@@ -395,4 +428,5 @@ fi
 for tool in gh jq; do
     command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed"
 done
+read_required_checks
 wait_for_checks

@@ -7,12 +7,17 @@
 # any time; only the rewrite of the two logs under queue/ is not (see below).
 #
 # Usage:
-#   scripts/dev/clean-agent-workspace.sh [--dry-run] [<workspace dir>]   (default ~/agent-workspace)
+#   scripts/dev/clean-agent-workspace.sh [--dry-run] [<workspace dir>]
 #   scripts/dev/clean-agent-workspace.sh --self-test
 #
-# Guard: refuses (exit 2) unless <workspace dir> holds the directory `TrailMetrics/` and the file
-# `start-agent.sh`. Only the entries directly inside the dir are looked at, symlinks are never
-# followed or deleted, and `TrailMetrics/` is never entered.
+# Run it in the project: in its main clone or a linked worktree of it. The settings of the project
+# (config/workflow/project.json, read with scripts/lib/project-config.sh) give the two folders: `workspace` holds the clone
+# and the loose files, `state_dir` holds `queue/` and `local-reviews/`. Both may be one folder. With <workspace dir> that
+# folder is used for both. Settings that cannot be read: refused (exit 2), nothing is deleted, also with <workspace dir>.
+#
+# Guard: refuses (exit 2) unless <workspace dir> directly holds the project's main clone (the folder that has the git
+# directory, `<clone>/` below; its name comes from git) and the file `start-agent.sh`. Only the entries directly inside the
+# dir are looked at, symlinks are never followed or deleted, and `<clone>/` is never entered.
 #
 # A loose file (a regular file directly in the dir) is deleted when ALL of these hold:
 #   - it is not state: never `start-agent.sh`, `main-ci-ack` (state of scripts/main-ci-status.sh
@@ -32,8 +37,8 @@
 # the drafts, commit messages and gate logs are all loose files. A hidden entry, a symlink and a
 # directory other than the ones named below are never deleted and are printed as unknown.
 #
-# Always kept: TrailMetrics/, hook-debug/ (kept to its newest 10 files by
-#   scripts/claude-hooks/require-local-review.sh), queue/ itself, its queue file (queue.tsv, which
+# Always kept: <clone>/, hook-debug/ (kept to its newest 10 files by
+#   scripts/claude-hooks/require-local-review.sh), the state folder when it lies in the workspace, queue/ itself, its queue file (queue.tsv, which
 #   `add` and `set` use for the slugs and the order), its lock files and the folder structure; what is
 #   cleaned inside it is listed next, and the review records below.
 #
@@ -48,12 +53,13 @@
 #     lines whose leading timestamp (local time, `YYYY-MM-DDTHH:MM:SS`) is older than 3 days are removed;
 #     a line without such a timestamp is kept; a log with nothing old is not touched. The rewrite is not
 #     safe against a writer at the same moment: a line appended while it runs may be lost, and a log
-#     is not a decision input.
+#     is not a decision input. The heavy-run lock and its log are one per machine (scripts/heavy-run.sh), so only the
+#     project whose state folder holds that `queue/` trims the log.
 #
 # local-reviews/ (the records of scripts/local-review-gate.sh, one directory per SHA): a record is
 # deleted only when it is older than 3 days (its directory and every file directly in it) AND its
-# SHA is neither the head of an open PR (`gh pr list --state open`, run in TrailMetrics/) nor the
-# HEAD of a local branch of TrailMetrics/ that is not merged into origin/main. If `gh` or `git`
+# SHA is neither the head of an open PR (`gh pr list --state open`, run in <clone>/) nor the
+# HEAD of a local branch of <clone>/ that is not merged into origin/main. If `gh` or `git`
 # fails, or gh returns 200 heads (the list may be cut), no record is deleted. The one known file there,
 # `not-recorded-last` (the SubagentStop hook's last reason for not recording a review, which
 # `local-review-gate.sh not-recorded` replaces on every refusal; a reason for a SHA lives in that SHA's directory and
@@ -67,9 +73,11 @@
 #   clean-agent-workspace: removed <n> files, <m> review records; kept <f> fresh or in use, <u> unknown
 # (`would remove` with --dry-run). --dry-run deletes nothing.
 #
-# Exit codes: 0 done; 1 a deletion failed; 2 usage error or the guard refused the dir.
+# Exit codes: 0 done; 1 a deletion failed; 2 usage error, unreadable settings, or the guard refused the dir.
 
 set -euo pipefail
+
+READER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/project-config.sh"
 
 MAX_AGE_SECONDS=$((3 * 86400))
 SHA_RE='^([0-9a-f]{40}|[0-9a-f]{64})$'
@@ -216,7 +224,7 @@ clean_queue() { # the queue/ folder: task texts of finished entries, old lines o
 clean_records() {
     local dir="$1" keep e name
     [ -d "$dir" ] && [ ! -L "$dir" ] || return 0
-    if ! keep="$(kept_shas "$WS/TrailMetrics")"; then
+    if ! keep="$(kept_shas "$WS/$CLONE")"; then
         echo "clean-agent-workspace: the open PR heads or unmerged branch heads could not be read; no review record deleted" >&2
         return 0
     fi
@@ -245,7 +253,7 @@ clean_records() {
 # entry has no task text, so what is in use cannot be known). OPEN_FLOOR is the modification time of the
 # oldest open entry's task text; OPEN_SLUGS and OPEN_PRS list the open entries' slugs and PR numbers.
 load_queue_state() {
-    local q="$WS/queue" qf="$WS/queue/queue.tsv" slug pr st m
+    local q="$STATE/queue" qf="$STATE/queue/queue.tsv" slug pr st m
     QUEUE_STATE=none OPEN_FLOOR=99999999999 OPEN_SLUGS="" OPEN_PRS=""
     { [ -d "$q" ] && [ ! -L "$q" ]; } || return 0
     QUEUE_STATE=bad
@@ -280,10 +288,31 @@ clean_loose_file() { # clean_loose_file <path> <name>: a loose regular file of t
     if is_old "$1" && ! file_in_use "$2" "$1"; then remove "$1" "$2" file; else FRESH=$((FRESH + 1)); fi
 }
 
+# find_folders [<workspace dir>]: sets WS, STATE (the folder of queue/ and local-reviews/) and CLONE (the name of the main
+# clone's folder), CLONE_DIR its real path; returns 2 with the reason when they cannot be known.
+find_folders() {
+    local why common
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && WS="$(project_config_get workspace)" \
+        && STATE="$(project_config_get state_dir)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        echo "clean-agent-workspace: refused: the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }" >&2
+        return 2
+    fi
+    if [ -n "${1:-}" ]; then WS="${1%/}"; STATE="$WS"; fi
+    common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
+    if [ "${common##*/}" != .git ] || ! CLONE_DIR="$(cd "$common/.." 2>/dev/null && pwd -P)"; then
+        echo "clean-agent-workspace: refused: the project's main clone cannot be found from $PWD" >&2
+        return 2
+    fi
+    CLONE="${CLONE_DIR##*/}"
+}
+
 clean() {
     local e name
-    if [ ! -d "$WS/TrailMetrics" ] || [ -L "$WS/TrailMetrics" ] || [ ! -f "$WS/start-agent.sh" ] || [ -L "$WS/start-agent.sh" ]; then
-        echo "clean-agent-workspace: refused: $WS does not hold TrailMetrics/ and start-agent.sh" >&2
+    if [ -z "$CLONE" ] || [ ! -d "$WS/$CLONE" ] || [ -L "$WS/$CLONE" ] || [ ! -f "$WS/start-agent.sh" ] || [ -L "$WS/start-agent.sh" ] \
+        || [ "$(cd "$WS/$CLONE" && pwd -P)" != "$CLONE_DIR" ]; then
+        echo "clean-agent-workspace: refused: $WS does not hold $CLONE/ and start-agent.sh" >&2
         return 2
     fi
     NOW="$(date +%s)" FILES=0 RECORDS=0 FRESH=0 UNKNOWN=0 FAILED=0
@@ -296,10 +325,13 @@ clean() {
         [ -e "$e" ] || [ -L "$e" ] || continue
         name="${e##*/}"
         if [ ! -L "$e" ]; then
+            # The state folder of its own, when it lies in the workspace: cleaned below.
+            [ "$e" != "$STATE" ] || continue
+            [ "$name" != "$CLONE" ] || continue
             case "$name" in
-                TrailMetrics | hook-debug) continue ;;
-                queue) clean_queue "$e"; continue ;;
-                local-reviews) if [ -d "$e" ]; then clean_records "$e"; continue; fi ;;
+                hook-debug) continue ;;
+                queue) if [ "$STATE" = "$WS" ]; then clean_queue "$e"; continue; fi ;;
+                local-reviews) if [ "$STATE" = "$WS" ] && [ -d "$e" ]; then clean_records "$e"; continue; fi ;;
                 start-agent.sh | main-ci-ack | auto-mode-defaults.json | keep-*) continue ;;
                 .* | *.json | *.plist | *.xcconfig | *.properties | *.env | *.pem | *.key) ;;
                 *) if [ -f "$e" ]; then clean_loose_file "$e" "$name"; continue; fi ;;
@@ -308,6 +340,10 @@ clean() {
         echo "kept, unknown: $name"
         UNKNOWN=$((UNKNOWN + 1))
     done
+    if [ "$STATE" != "$WS" ] && [ -d "$STATE" ] && [ ! -L "$STATE" ]; then
+        clean_queue "$STATE/queue"
+        clean_records "$STATE/local-reviews"
+    fi
     local verb=removed
     [ "$DRY_RUN" = 1 ] && verb="would remove"
     echo "clean-agent-workspace: $verb $FILES files, $RECORDS review records; kept $FRESH fresh or in use, $UNKNOWN unknown"
@@ -315,11 +351,19 @@ clean() {
 }
 
 self_test() {
-    local script tmp ws stub repo fails=0 out rc sha_open sha_branch sha_merged sha_old OLD=200001010000
+    local script tmp ws stub repo back="$PWD" fails=0 out rc sha_open sha_branch sha_merged sha_old OLD=200001010000
     script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
     tmp="$(mktemp -d)"
     trap 'rm -rf -- "$tmp"' RETURN
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    unset GIT_DIR GIT_WORK_TREE
+    # The folder name of the clone in every case: not this project's, so that a name left in the code is found.
+    local cl="plant clone" demo
+    demo="$(dirname "$script")/../check-workflow-config-fixtures/project/project.json"
+    put_settings() { # put_settings <clone> [<workspace> <state_dir>]: the settings of a project that is not this one
+        mkdir -p "$1/config/workflow"
+        sed -e "s#\"~/work\"#\"${2:-~/work}\"#" -e "s#\"/srv/demo-state\"#\"${3:-/srv/demo-state}\"#" "$demo" >"$1/config/workflow/project.json"
+    }
 
     # A stub `gh` that prints the open PR heads from $STUB_GH_HEADS; STUB_GH_FAIL makes it fail.
     stub="$tmp/bin"
@@ -342,10 +386,11 @@ STUB
     # names, an unknown file, a symlink and four old review records.
     make_ws() {
         local w="$1" p r
-        mkdir -p "$w/TrailMetrics" "$w/hook-debug" "$w/local-reviews" "$w/queue"
+        mkdir -p "$w/$cl" "$w/hook-debug" "$w/local-reviews" "$w/queue"
         : >"$w/queue/queue.tsv"; touch -t "$OLD" "$w/queue/queue.tsv" "$w/queue"   # a well-formed queue with no entry
-        repo="$w/TrailMetrics"
+        repo="$w/$cl"
         git init -q -b main "$repo"
+        put_settings "$repo"
         git -C "$repo" config user.email t@example.com
         git -C "$repo" config user.name t
         git -C "$repo" commit -q --allow-empty -m init
@@ -381,7 +426,8 @@ STUB
         echo new >"$w/local-reviews/$(printf 'b%.0s' $(seq 40))/report"
         touch -t "$OLD" "$w/local-reviews/$(printf 'b%.0s' $(seq 40))"
     }
-    run() { PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" "$@"; }
+    # run [--dry-run] <workspace dir>: in that workspace's clone
+    run() { (cd "${!#}/$cl" && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" "$@"); }
 
     # 1. A real run.
     ws="$tmp/ws1"; make_ws "$ws"
@@ -393,8 +439,9 @@ STUB
     for f in pr-body-fresh.md commit-fresh.txt merge-check-fresh.md review-msg-fresh.txt gate-fresh.log; do
         check "fresh $f kept" there "$ws/$f"
     done
-    for f in TrailMetrics start-agent.sh main-ci-ack hook-debug queue/queue.tsv; do check "protected $f kept" there "$ws/$f"; done
-    check "the repo inside is untouched" [ -d "$ws/TrailMetrics/.git" ]
+    for f in "$cl" start-agent.sh main-ci-ack hook-debug queue/queue.tsv; do check "protected $f kept" there "$ws/$f"; done
+    check "the repo inside is untouched" [ -d "$ws/$cl/.git" ]
+    check "the clone is not printed" bash -c "! grep -qF '$cl' <<<\"\$1\"" _ "$out"
     check "any name: the old notes.md is deleted" gone "$ws/notes.md"
     check "any name: the old gate-x.txt (not .log) is deleted" gone "$ws/gate-x.txt"
     check "symlink untouched" [ -L "$ws/pr-body-link.md" ]
@@ -436,7 +483,7 @@ STUB
 
     # 4b. A git failure (no origin/main) keeps every record too.
     ws="$tmp/ws4b"; make_ws "$ws"
-    git -C "$ws/TrailMetrics" update-ref -d refs/remotes/origin/main
+    git -C "$ws/$cl" update-ref -d refs/remotes/origin/main
     out="$(run "$ws" 2>&1)" && rc=0 || rc=$?
     check "no origin/main: exits 0" [ "$rc" = 0 ]
     check "no origin/main: old record kept" there "$ws/local-reviews/$sha_old"
@@ -535,6 +582,7 @@ STUB
     if [ -f "$qsh" ]; then
         make_ws "$tmp/ws7"; ws="$tmp/ws7"; rq="$ws/queue/queue.tsv"
         rm -f "$rq"; printf 'Task text.\n' >"$tmp/t.txt"
+        cd "$ws/$cl" || return 1   # the queue script runs this one, which wants to be in the workspace's clone
         for f in one two three; do QUEUE_FILE="$rq" bash "$qsh" add "$f" --branch "chore/$f" --task "$tmp/t.txt" >/dev/null; done
         touch -t "$OLD" "$ws/queue/tasks/one.md" "$ws/queue/tasks/two.md" "$ws/queue/tasks/three.md"
         run "$ws" >/dev/null 2>&1
@@ -544,6 +592,7 @@ STUB
         check "queue.sh: the text of the entry dropped since is deleted" gone "$ws/queue/tasks/one.md"
         check "queue.sh: the texts of the entries still open are kept" bash -c "[ -e '$ws/queue/tasks/two.md' ] && [ -e '$ws/queue/tasks/three.md' ]"
         QUEUE_FILE="$rq" bash "$qsh" task two >/dev/null && echo "ok   queue.sh: task prints the text that is kept" || { echo "FAIL queue.sh: task of a kept text" >&2; fails=$((fails + 1)); }
+        cd "$back" || return 1
     fi
 
     # 7. A loose file of any name is cleaned; state and what an open entry uses are not.
@@ -555,7 +604,7 @@ STUB
     scratch_names="mc-264.md t-push-1.txt t-merge-1.txt edit-x.py make-x.py a.diff ios3-270.log ui-full-local.log spike-gate-a.log spike-t0 close-277.md scratch"
     make_loose_ws() { # make_loose_ws <dir> [no-queue]: scratch files 5 days and 1 day old, state files 40 days old
         local w="$1" n
-        mkdir -p "$w/TrailMetrics"
+        mkdir -p "$w/$cl"; git init -q -b main "$w/$cl"; put_settings "$w/$cl"
         echo '#!/bin/sh' >"$w/start-agent.sh"; echo 1 >"$w/main-ci-ack"; echo '{}' >"$w/auto-mode-defaults.json"
         echo k >"$w/keep-notes.txt"; echo '{}' >"$w/other.json"; echo h >"$w/.hidden"; mkdir "$w/somedir"
         echo x >"$tmp/loose-target"; ln -s "$tmp/loose-target" "$w/linked.md"
@@ -647,15 +696,67 @@ STUB
     check "not-recorded-last: a fresh one is fresh, not unknown" grep -qxF "clean-agent-workspace: removed 0 files, 0 review records; kept 9 fresh or in use, 1 unknown" <<<"$out"
 
     # 5. The guard refuses a wrong dir.
-    mkdir -p "$tmp/wrong/TrailMetrics"
+    mkdir -p "$tmp/wrong/$cl"; git init -q -b main "$tmp/wrong/$cl"; put_settings "$tmp/wrong/$cl"
     echo old >"$tmp/wrong/pr-body-x.md"; touch -t "$OLD" "$tmp/wrong/pr-body-x.md"
     out="$(run "$tmp/wrong" 2>&1)" && rc=0 || rc=$?
     check "guard: no start-agent.sh exits 2" [ "$rc" = 2 ]
     check "guard: nothing deleted" there "$tmp/wrong/pr-body-x.md"
-    rm -rf "$tmp/wrong/TrailMetrics"; echo x >"$tmp/wrong/start-agent.sh"
-    run "$tmp/wrong" >/dev/null 2>&1 && rc=0 || rc=$?
-    check "guard: no TrailMetrics/ exits 2" [ "$rc" = 2 ]
-    run --bogus >/dev/null 2>&1 && rc=0 || rc=$?
+    # from_clone <clone> <args>: the script in a clone, for a workspace that clone is not in
+    from_clone() { (cd "$1" && shift && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" "$@"); }
+    echo x >"$tmp/wrong/start-agent.sh"
+    out="$(from_clone "$ws/$cl" "$tmp/wrong" 2>&1)" && rc=0 || rc=$?
+    check "guard: another clone of the same name exits 2" [ "$rc" = 2 ]
+    check "guard: the reason names the clone's folder" grep -qxF "clean-agent-workspace: refused: $tmp/wrong does not hold $cl/ and start-agent.sh" <<<"$out"
+    rm -rf "${tmp:?}/wrong/$cl"
+    out="$(from_clone "$ws/$cl" "$tmp/wrong" 2>&1)" && rc=0 || rc=$?
+    check "guard: no clone exits 2" [ "$rc" = 2 ]
+    ln -s "$ws/$cl" "$tmp/wrong/$cl"
+    from_clone "$ws/$cl" "$tmp/wrong" >/dev/null 2>&1 && rc=0 || rc=$?
+    check "guard: a link to the clone exits 2" [ "$rc" = 2 ]
+    mkdir -p "$tmp/nogit"
+    out="$(from_clone "$tmp/nogit" "$ws" 2>&1)" && rc=0 || rc=$?
+    check "guard: outside a project exits 2" [ "$rc" = 2 ]
+    check "guard: still nothing deleted" there "$tmp/wrong/pr-body-x.md"
+
+    # 9. The two folders from the settings: the loose files of the workspace, the queue and the records of the state folder.
+    local home="$tmp/home" st
+    make_ws "$home/plant-work"; ws="$home/plant-work"; st="$ws/state"
+    put_settings "$repo" "~/plant-work" "~/plant-work/state"
+    # What is in the state folder is used; folders of the same name in the workspace are not its queue and records.
+    mkdir -p "$st/queue/tasks" "$st/local-reviews"
+    cp -Rp "$ws/local-reviews/$sha_old" "$ws/local-reviews/$sha_open" "$st/local-reviews/"
+    printf '1\topen-one\tchore/open-one\t-\tagent\tplanned\t-\n2\tdone-one\tchore/done-one\t-\tagent\tmerged\t3\n' >"$st/queue/queue.tsv"
+    echo t >"$st/queue/tasks/open-one.md"; echo t >"$st/queue/tasks/done-one.md"; echo old >"$ws/for-open-one.log"; echo old >"$st/loose.txt"
+    touch -t "$OLD" "$st/queue/tasks/done-one.md" "$ws/for-open-one.log" "$st/loose.txt"
+    out="$(HOME="$home" from_clone "$repo" 2>&1)" && rc=0 || rc=$?
+    check "settings: a run without a folder exits 0" [ "$rc" = 0 ]
+    check "settings: an old loose file of the workspace is deleted" gone "$ws/pr-body-x.md"
+    check "settings: a file an open entry of the state folder's queue uses is kept" there "$ws/for-open-one.log"
+    check "settings: the finished text is deleted" gone "$st/queue/tasks/done-one.md"
+    check "settings: the open text is kept" there "$st/queue/tasks/open-one.md"
+    check "settings: an old record is deleted" gone "$st/local-reviews/$sha_old"
+    check "settings: the record of an open PR is kept" there "$st/local-reviews/$sha_open"
+    check "settings: a file directly in the state folder is not touched" there "$st/loose.txt"
+    check "settings: the workspace's own queue/ and local-reviews/ are unknown folders" bash -c "grep -qxF 'kept, unknown: queue' <<<\"\$1\" && grep -qxF 'kept, unknown: local-reviews' <<<\"\$1\"" _ "$out"
+    check "settings: the state folder is not printed" bash -c "! grep -qx 'kept, unknown: state' <<<\"\$1\"" _ "$out"
+    # A linked worktree belongs to the same clone.
+    git -C "$repo" add -A && git -C "$repo" commit -q -m settings && git -C "$repo" worktree add -q -b chore/wt "$tmp/wt" main
+    echo old >"$ws/again.md"; touch -t "$OLD" "$ws/again.md"
+    HOME="$home" from_clone "$tmp/wt" >/dev/null 2>&1 && rc=0 || rc=$?
+    check "settings: from a linked worktree the same workspace is cleaned" bash -c "[ '$rc' = 0 ] && [ ! -e '$ws/again.md' ]"
+    # Settings that cannot be read: refused, nothing deleted, whether the folder is given or not.
+    local how
+    for bad in missing empty malformed; do
+        echo old >"$ws/again.md"; touch -t "$OLD" "$ws/again.md"
+        case "$bad" in missing) rm -f "$repo/config/workflow/project.json" ;; empty) : >"$repo/config/workflow/project.json" ;;
+            malformed) echo '{' >"$repo/config/workflow/project.json" ;; esac
+        for how in "" "$ws"; do
+            out="$(HOME="$home" from_clone "$repo" ${how:+"$how"} 2>&1)" && rc=0 || rc=$?
+            check "settings $bad${how:+, folder given}: exits 2, names the file, deletes nothing" bash -c '[ "$1" = 2 ] && grep -qF "config/workflow/project.json" <<<"$2" && [ -e "$3" ]' _ "$rc" "$out" "$ws/again.md"
+        done
+    done
+
+    bash "$script" --bogus >/dev/null 2>&1 && rc=0 || rc=$?
     check "unknown option exits 2" [ "$rc" = 2 ]
 
     if [ "$fails" -ne 0 ]; then
@@ -676,8 +777,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-WS="${WS:-$HOME/agent-workspace}"
-WS="${WS%/}"
-rc=0
+STATE="" CLONE="" CLONE_DIR="" rc=0
+find_folders "$WS" || exit $?
 clean || rc=$?
 exit "$rc"

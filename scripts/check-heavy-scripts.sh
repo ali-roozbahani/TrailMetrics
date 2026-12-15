@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # Keeps the list of heavy scripts complete. scripts/classify-changes.sh calls a change to a tooling
 # script light (CI's Android and iOS jobs and the gate skip their build and test steps), except for the
-# scripts on its HEAVY_SCRIPTS list. This check fails when something that a heavy step runs would
+# scripts on the lists heavy_scripts and gate_only_heavy_scripts of config/workflow/scope.json. This check
+# fails when something that a heavy step runs would
 # classify light: the Xcode project's build phases and scheme pre-actions, Gradle, the steps of
-# .github/workflows/ci.yml that a light decision skips, the gate's DECISION and RUN_IOS_STEPS blocks,
-# the self-tests only the iOS job runs, and what those scripts start themselves. A script added later
+# .github/workflows/ci.yml that a light decision skips, the gate's steps in config/workflow/gate-steps.sh that a
+# light gate skips, the self-tests only the iOS job runs, and what those scripts start themselves. A script added later
 # that one of them runs therefore fails here, with the file that runs it, instead of being missed
-# silently. The reading rules are in check-heavy-scripts.py's header.
+# silently. It also fails when the repository has a gate and no such step is found. The reading rules are in
+# check-heavy-scripts.py's header.
 #
 #   scripts/check-heavy-scripts.sh [--root <dir>]   the repository this script is in, or <dir>
 #   scripts/check-heavy-scripts.sh --self-test      inline cases, each a small repository
 #
 # Run by the gate (every classification) and first by `classify-changes.sh --github`, which fails its
-# CI step on a failure. Exit 0 ok, 1 a script is missing from the list, 2 usage or environment error.
+# CI step on a failure. Exit 0 ok, 1 a script is missing from the list or no step was found, 2 usage or environment error.
 # python3 standard library only (present on macOS and ubuntu-latest). Bash 3.2 compatible.
 set -uo pipefail
 
@@ -105,25 +107,72 @@ jobs:
 EOF
     expect "an always-run step, and a comment, are not heavy references" 0 "OK"
 
-    fresh
-    put scripts/pre-push-check.sh <<'EOF'
-#!/usr/bin/env bash
-scripts/new-tool.sh
-if [ "$DECISION" = full ]; then
-    # scripts/new-tool.sh in a comment
-    run_step "build" scripts/build-kmp-framework.sh
-fi
+    # The gate: the engine, and its steps in config/workflow/gate-steps.sh.
+    engine() { printf '#!/usr/bin/env bash\n. config/workflow/gate-steps.sh\n' | put scripts/pre-push-check.sh; }
+    fresh; engine
+    put config/workflow/gate-steps.sh <<'EOF'
+gate_repo_checks() {
+    run_step "tool" scripts/new-tool.sh
+}
+gate_builds() {
+    if [ "$DECISION" = full ]; then
+        # scripts/new-tool.sh in a comment
+        run_step "build" scripts/build-kmp-framework.sh
+    fi
+    echo scripts/new-tool.sh
+}
 EOF
     expect "the gate runs an unlisted script outside its heavy blocks and a listed one inside: ok" 0 "OK"
-    put scripts/pre-push-check.sh <<'EOF'
-#!/usr/bin/env bash
-if [ "$RUN_IOS_STEPS" = true ]; then
-    if command -v swiftlint; then
+    put config/workflow/gate-steps.sh <<'EOF'
+gate_static_checks() {
+    if [ "$RUN_IOS_STEPS" = true ]; then
+        if command -v swiftlint; then
+            run_step "x" scripts/new-tool.sh
+        fi
+    fi
+}
+EOF
+    expect "the gate runs an unlisted script inside a heavy block" 1 "scripts/new-tool.sh is started by config/workflow/gate-steps.sh"
+    put config/workflow/gate-steps.sh <<'EOF'
+gate_unit_tests() {
+    if [ "$DECISION" = full ]; then
+        run_step "build" scripts/build-kmp-framework.sh
+    elif [ "$DECISION" = test-only ]; then
         run_step "x" scripts/new-tool.sh
     fi
-fi
+}
 EOF
-    expect "the gate runs an unlisted script inside a heavy block" 1 "scripts/new-tool.sh is started by scripts/pre-push-check.sh"
+    expect "an unlisted script in the test-only half of a block" 1 "scripts/new-tool.sh is started by config/workflow/gate-steps.sh"
+    put config/workflow/gate-steps.sh <<'EOF'
+gate_ui_tests() {
+    if gate_ui_due web; then run_step "ui" scripts/new-tool.sh; fi
+}
+EOF
+    expect "an unlisted script in a block of one line, for a UI suite" 1 "scripts/new-tool.sh is started by config/workflow/gate-steps.sh"
+    put config/workflow/gate-steps.sh <<'EOF'
+limited() { scripts/new-tool.sh "$@"; }
+ui_step() {
+    limited 5 "$@"
+}
+gate_ui_tests() {
+    if gate_ui_due web; then
+        run_step "ui" ui_step scripts/build-kmp-framework.sh
+    fi
+}
+EOF
+    expect "an unlisted script in a function that a heavy block calls" 1 "scripts/new-tool.sh is started by config/workflow/gate-steps.sh"
+
+    # V6: a gate in which no step is found is a failure, never "nothing to check".
+    fresh; engine
+    expect "a gate without a steps file" 1 "there is a gate, scripts/pre-push-check.sh, but no config/workflow/gate-steps.sh"
+    printf 'gate_builds() {\n    # run_step "build" in a comment\n    :\n}\n' | put config/workflow/gate-steps.sh
+    expect "a gate with no steps" 1 "config/workflow/gate-steps.sh has no step, so nothing in it was checked"
+    : | put config/workflow/gate-steps.sh
+    expect "an empty steps file" 1 "config/workflow/gate-steps.sh has no step, so nothing in it was checked"
+    printf 'gate_builds() {\n    run_step "build" scripts/build-kmp-framework.sh\n}\n' | put config/workflow/gate-steps.sh
+    expect "a gate with no step that a light gate skips" 1 "has no step in a block that a light gate skips"
+    fresh; echo "a line of text" | put scripts/pre-push-check.sh
+    expect "a file with the gate's name that is no script is no gate" 0 "OK"
 
     fresh
     printf '#!/bin/sh\n' > "$repo/scripts/heavy-run.sh"
@@ -162,11 +211,13 @@ EOF
 
     fresh
     printf '#!/bin/sh\n' > "$repo/scripts/scrub-env.sh"
-    put scripts/pre-push-check.sh <<'EOF'
-#!/usr/bin/env bash
-if [ "$RUN_IOS_STEPS" = true ]; then
-    run_step "x" scripts/scrub-env.sh
-fi
+    engine
+    put config/workflow/gate-steps.sh <<'EOF'
+gate_builds() {
+    if [ "$RUN_IOS_STEPS" = true ]; then
+        run_step "x" scripts/scrub-env.sh
+    fi
+}
 EOF
     expect "the gate's heavy block runs a gate-only script: full for the gate, ok" 0 "OK"
 

@@ -1,0 +1,7 @@
+{
+  "total_count": 2,
+  "check_runs": [
+    { "name": "Policy — lint, types", "status": "completed", "conclusion": "success" },
+    { "name": "Repo tooling — policy checks and script self-tests", "status": "completed", "conclusion": "success" }
+  ]
+}
