@@ -15,7 +15,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - What the engine's header says of the stops between (b) and (c): it exempts a stop in (a) or (b) and any `--static` run, and nothing
   else. The checks before the long steps stop on a problem of the machine, which is an environment failure (below). Group (w), the diff
   checks (`gate wiring` in this project), runs after them and before (c); the header does not name a stop in it either way, and a
-  `--static` run never reaches it.
+  `--static` run never reaches it. A stop in group (w) counts as one of the gate's two fix attempts (owner decision of 2026-12-15).
 - Every stop-and-report, and the final report of a run, has the shape in `tm-agent-loop`, "Report".
 - Environment failures are not attempts. Report them right away rather than working
   around them: a tool that is not installed, no device or simulator, a build daemon or network
