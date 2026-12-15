@@ -63,6 +63,23 @@ The owner changed the plan; the edits these subtasks name to `scripts/pre-push-c
 - **D14. Four deviations of S9 accepted**, on two conditions: `neutral-files.txt` may hold more kinds of lines than paths, but an
   unknown kind of line fails the check; fixtures are not scanned; a history sentence is excused only when it records a source or
   a date, never when it carries an instruction; emulator and simulator are not counted as app terms.
+- **D15. The five (b) excuses of S9b accepted** under D13: `scripts/check-skill-rule-changes.py`, `scripts/skill-changes-digest.sh`,
+  `scripts/main-ui-run.sh`, `scripts/ui-flake.sh`, `scripts/queue/watch-prs.sh`, all self-test data, each with its written reason, in
+  one explicit list; `check-neutral.sh` still fails on any term outside it.
+- **D16. The (a) files of S9b.** `scripts/check-board.py` drops the `.gradle` skip folder, with no key (a test shows nothing changes
+  inside a git tree). Five keys are added to `config/workflow/`, to the schema in `scripts/check-workflow-config.py` and to the reader
+  `scripts/lib/project-config.sh`: `not_yet_tracked_patterns` (check-protected-paths.py), `classifier_checks` (classify-changes.sh),
+  `worktree_leftover_dirs` and `kept_processes` (subagent/worktree.sh), `self_test_groups` (checks/self-tests.sh). Each is required in
+  the schema (an empty list is allowed): a missing key is an unreadable setting and the gate stays red. The platform list of
+  `checks/self-tests.sh` moves to a fixed method path under `config/workflow/`, no key. This project's values reproduce today's
+  behavior exactly (parity 0 differences); the second project gets its own values and passes; a planted case shows that removing a
+  key turns the gate red. `scripts/epic/keep-device-log.sh` leaves the method list and goes into the one explicit list of this
+  project's files, with its reason.
+- **D17. `scripts/checks/gate-wiring.sh`**: no existing line changes (O7 stands). It goes into the same list of this project's files:
+  its violation table is this project's data. A queue entry, on hold, `gate-wiring-table-as-project-data`, for the plugin split.
+- The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
+  continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
+  owner named the two others).
 
 ## The three layers
 
@@ -454,6 +471,9 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - scripts/subagent/worktree.sh
     - scripts/ui-flake.sh
     - scripts/wait-for-checks.sh
+    - scripts/check-workflow-config.py
+    - scripts/lib/project-config.sh
+    - scripts/checks/self-tests.list
   design: no design
   ui_risk: none
   acceptance:
@@ -461,6 +481,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "D13: every remaining (b) term is one excuse with a written reason; the excuses are one explicit list."
     - "D13: S9's check-neutral.sh, run on this subtask's tree with that list, passes, and fails on a planted term outside the list."
     - "O7: scripts/checks/gate-wiring.sh only gets new table lines; an (a) term there that needs an existing line changed stops the run for the owner."
+    - "D16: the five keys in config/workflow, required in the schema (empty list allowed) and read by the reader; this project's values give parity 0 differences; removing a key turns the gate red (a planted case); check-board.py without .gradle changes nothing inside a git tree (a test); the platform list at a fixed path under config/workflow/."
   tier2: none - no user-visible behavior
 
 - id: S9
