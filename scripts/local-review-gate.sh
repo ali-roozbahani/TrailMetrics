@@ -255,7 +255,7 @@ cmd_check() {
     report="$dir/report"
     if [ ! -f "$report" ]; then
         why="$(not_recorded_reason "$sha")"
-        block "no local review is recorded for ${sha:0:12}. Run the $(reviewer_name) on this exact commit (tm-pr-review, \"Orchestrator's part\"); a review of another commit does not count.${why:+
+        block "no local review is recorded for ${sha:0:12}. Run the $(reviewer_name) on this exact commit (pr-review, \"Orchestrator's part\"); a review of another commit does not count.${why:+
 $why}"
     fi
     # Re-validate the stored report: a hand-placed or altered file must not pass.
@@ -271,7 +271,7 @@ $why}"
     imp="$(count_tag "$report" important)"
     unparsed="$(count_unparsed "$report")"
     [ "$unparsed" -eq 0 ] \
-        || block "the local review of ${sha:0:12} has a finding line the gate cannot parse: $unparsed line(s) mention [blocking] or [important] without being a numbered finding line ('<n>. [blocking]', '<n>. [important]' or '<n>. [note]'). Ask the reviewer again, in the report format of tm-pr-review."
+        || block "the local review of ${sha:0:12} has a finding line the gate cannot parse: $unparsed line(s) mention [blocking] or [important] without being a numbered finding line ('<n>. [blocking]', '<n>. [important]' or '<n>. [note]'). Ask the reviewer again, in the report format of pr-review."
     [ "$blocking" -eq 0 ] || block "the local review of ${sha:0:12} has $blocking [blocking] finding(s). Fix them as a new commit and review the new HEAD."
     if [ "$imp" -gt 0 ]; then
         [ -f "$dir/dispositions" ] || block "the local review of ${sha:0:12} has $imp [important] finding(s) and no dispositions are recorded. Run: scripts/local-review-gate.sh disposition ${sha} '<fixed in <sha> | board record <slug> | queued <slug> | rejected: <reason>>' ... ($imp arguments, in report order)."

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes `.review-verdict` (tm-pr-review, "Orchestrator's part", step 3) from the reviewer's report,
+# Writes `.review-verdict` (pr-review, "Orchestrator's part", step 3) from the reviewer's report,
 # after checking its format, so the session does not copy the verdict by hand.
 #
 #   scripts/local-review-record-verdict.sh            the report the SubagentStop hook recorded for HEAD

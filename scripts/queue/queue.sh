@@ -27,7 +27,7 @@
 # owner entries, then by `order`. There is no limit on open entries (owner decision of 2026-11-27): a
 # new entry gets the next `order`, so it comes after every entry of its kind. `add --first` gives it an order one below
 # the lowest in the file (0 at most, so an order can be negative), so it comes before every entry of its kind: the
-# fix or revert of a red push run of `main`, `main-ci-red-<run id>` (tm-agent-loop, queue.md). --first takes no --after
+# fix or revert of a red push run of `main`, `main-ci-red-<run id>` (agent-loop, queue.md). --first takes no --after
 # (a parent always sorts ahead of its child).
 #
 # The task text. Every entry carries the text of its task, so a session that did not queue it can build
@@ -47,7 +47,7 @@
 #   kind other than `agent`, kind for an entry that is already `agent`, is merged or dropped, or whose parent is an
 #   open owner entry (an agent entry never comes after one). `kind=agent` turns an owner entry into an ordinary
 #   entry once the owner has answered the question that was its only reason to be `owner`, or once its pushed diff
-#   touches no protected path and no reviewer escalated it (`tm-agent-loop`, `queue.md`); it keeps the entry's order,
+#   touches no protected path and no reviewer escalated it (`agent-loop`, `queue.md`); it keeps the entry's order,
 #   status, PR and branch.
 #
 # next prints exactly one line, from the file alone (no network, no git):
@@ -91,7 +91,7 @@
 # time would lose one update (and could both take the same `order`). Each runs under an exclusive
 # flock(2) on `<queue file>.lock`, held from before the read until the process ends; a second one
 # waits, and refuses (exit 1, "the queue file is locked by another add or set") after
-# ${TM_QUEUE_LOCK_WAIT:-30} seconds. The kernel drops the lock when its holder dies, so a killed `add`
+# ${WF_QUEUE_LOCK_WAIT:-30} seconds. The kernel drops the lock when its holder dies, so a killed `add`
 # leaves nothing to clean up. `show` and `next` take no lock: the file is replaced atomically, so they
 # read either the old or the new state. The lock is per machine, like the file. Needs perl.
 #
@@ -152,7 +152,7 @@ field() { # field <slug> <column number>
 
 is_open() { case "$1" in merged | dropped) return 1 ;; *) return 0 ;; esac; }
 
-LOCK_WAIT="${TM_QUEUE_LOCK_WAIT:-30}"
+LOCK_WAIT="${WF_QUEUE_LOCK_WAIT:-30}"
 # Holds <queue file>.lock (flock) and then execs `bash <this script> <args>`; the descriptor stays open
 # across the exec ($^F), so the lock lives exactly as long as that process.
 PERL_LOCK='
@@ -169,7 +169,7 @@ until (flock($fh, LOCK_EX | LOCK_NB)) {
     }
     select(undef, undef, undef, 0.1);
 }
-$ENV{TM_QUEUE_LOCKED} = $qf;
+$ENV{WF_QUEUE_LOCKED} = $qf;
 exec { $cmd[0] } @cmd;
 print STDERR "queue: cannot run $cmd[0]: $!\n";
 exit 127;
@@ -179,7 +179,7 @@ exit 127;
 locked() {
     local sub="$1"
     shift
-    if [ "${TM_QUEUE_LOCKED:-}" = "$QUEUE_FILE" ]; then "cmd_$sub" "$@"; return; fi
+    if [ "${WF_QUEUE_LOCKED:-}" = "$QUEUE_FILE" ]; then "cmd_$sub" "$@"; return; fi
     mkdir -p "$(dirname "$QUEUE_FILE")" || die "cannot create $(dirname "$QUEUE_FILE")"
     exec perl -e "$PERL_LOCK" "$QUEUE_FILE.lock" "$LOCK_WAIT" "$QUEUE_FILE" bash "$SELF" "$sub" "$@"
 }
@@ -428,7 +428,7 @@ settings_cases() {
     project "$clone" shop "~/shop-state"
     git -C "$clone" add -A && git -C "$clone" commit -q -m one
     # in_clone <args>: this script in the clone, with nothing from the caller's environment
-    in_clone() { (cd "$clone" && env -u QUEUE_FILE -u TM_QUEUE_LOCKED HOME="$home" bash "$SELF" "$@"); }
+    in_clone() { (cd "$clone" && env -u QUEUE_FILE -u WF_QUEUE_LOCKED HOME="$home" bash "$SELF" "$@"); }
     check "settings: add" "added a (agent, order 1)" 0 in_clone add a --branch chore/a --task "$tmp/task.txt"
     check "settings: the queue file is in the settings' state folder" "here" 0 sh -c "[ -f '$home/shop-state/queue/queue.tsv' ] && [ -f '$home/shop-state/queue/tasks/a.md' ] && echo here"
     check "settings: nothing else was made in the home folder" "shop-state shop-work" 0 sh -c "ls '$home' | tr '\n' ' ' | sed 's/ \$//'"
@@ -475,7 +475,7 @@ two_projects_cases() {
     in_project() {
         local where="$1" script="$2"
         shift 2
-        (cd "$where" && env -u QUEUE_FILE -u TM_QUEUE_LOCKED -u MAIN_CI_ACK_FILE -u LOCAL_REVIEWS_DIR -u TM_LOCK_DIR -u TM_HEAVY_RUN_HELD \
+        (cd "$where" && env -u QUEUE_FILE -u WF_QUEUE_LOCKED -u MAIN_CI_ACK_FILE -u LOCAL_REVIEWS_DIR -u WF_LOCK_DIR -u WF_HEAVY_RUN_HELD \
             HOME="$home" bash "$dir/$script" "$@")
     }
     check "two projects: an entry in the first" "added one (agent, order 1)" 0 in_project "$a" queue.sh add one --branch chore/one --task "$tmp/task.txt"
@@ -495,7 +495,7 @@ two_projects_cases() {
     in_project "$a" ../heavy-run.sh bash -c "echo first-start >>'$tmp/order'; i=0; while [ ! -e '$tmp/let-go' ] && [ \$i -lt 150 ]; do sleep 0.2; i=\$((i + 1)); done; echo first-end >>'$tmp/order'" 2>/dev/null &
     holder=$!
     for i in $(seq 1 50); do [ ! -e "$home/agent-workspace/queue/locks/heavy-run.info" ] || break; sleep 0.2; done
-    check "two projects: a run in the second does not start while the first's is going" "75" 0 sh -c "cd '$b' && env -u TM_LOCK_DIR -u TM_HEAVY_RUN_HELD HOME='$home' bash '$dir/../heavy-run.sh' --max-wait 1 true 2>/dev/null; echo \$?"
+    check "two projects: a run in the second does not start while the first's is going" "75" 0 sh -c "cd '$b' && env -u WF_LOCK_DIR -u WF_HEAVY_RUN_HELD HOME='$home' bash '$dir/../heavy-run.sh' --max-wait 1 true 2>/dev/null; echo \$?"
     out="$(in_project "$b" ../heavy-run.sh --status)"
     case "$out" in *"in $a: "*) echo "ok   two projects: the second sees who holds the lock" ;; *) echo "FAIL two projects: the holder is not named: $out" >&2; fails=$((fails + 1)) ;; esac
     in_project "$b" ../heavy-run.sh --max-wait 60 bash -c "echo second-start >>'$tmp/order'" 2>/dev/null &
@@ -694,7 +694,7 @@ self_test() {
     perl -e 'use Fcntl qw(:flock); open(my $f, ">>", $ARGV[0]) or exit 2; flock($f, LOCK_EX) or exit 2; sleep 4' "$QF.lock" &
     local holder=$!
     sleep 1
-    out="$(TM_QUEUE_LOCK_WAIT=1 q add a --branch chore/a 2>&1)" && rc=0 || rc=$?
+    out="$(WF_QUEUE_LOCK_WAIT=1 q add a --branch chore/a 2>&1)" && rc=0 || rc=$?
     if [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'the queue file is locked by another add or set'; then echo "ok   an add that cannot get the lock refuses"; else
         echo "FAIL locked add: expected exit 1 and the refusal, got exit $rc: $out" >&2; fails=$((fails + 1)); fi
     if [ ! -e "$QF" ]; then echo "ok   the refused add wrote nothing"; else echo "FAIL the refused add wrote the file" >&2; fails=$((fails + 1)); fi

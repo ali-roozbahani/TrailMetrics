@@ -43,7 +43,7 @@
 # repository. The log grows by a few lines per run; scripts/dev/clean-agent-workspace.sh removes the
 # lines older than 3 days at the start of every task of the project whose state folder holds it, so nobody has to delete it.
 #
-# Re-entry: the command runs with TM_HEAVY_RUN_HELD=<holder pid>. A heavy command that starts
+# Re-entry: the command runs with WF_HEAVY_RUN_HELD=<holder pid>. A heavy command that starts
 # another one (the gate runs the build tools; a build tool's build phase can run another one) calls this
 # script again; it sees the variable and a live holder pid and runs the command directly instead of
 # waiting for itself.
@@ -132,7 +132,7 @@ if (open(my $out, ">", $info)) {
     print $out join("\t", $$, strftime("%Y-%m-%dT%H:%M:%S", localtime), $cwd, $c), "\n";
     close $out;
 }
-$ENV{TM_HEAVY_RUN_HELD} = $$;
+$ENV{WF_HEAVY_RUN_HELD} = $$;
 my $pid = fork();
 die "heavy-run: fork failed: $!\n" unless defined $pid;
 if (!$pid) {
@@ -168,7 +168,7 @@ run() {
         esac
     done
     [ $# -ge 1 ] || usage
-    if [ -n "${TM_HEAVY_RUN_HELD:-}" ] && [[ "$TM_HEAVY_RUN_HELD" =~ ^[0-9]+$ ]] && kill -0 "$TM_HEAVY_RUN_HELD" 2>/dev/null; then
+    if [ -n "${WF_HEAVY_RUN_HELD:-}" ] && [[ "$WF_HEAVY_RUN_HELD" =~ ^[0-9]+$ ]] && kill -0 "$WF_HEAVY_RUN_HELD" 2>/dev/null; then
         exec "$@"
     fi
     holder "$maxwait" "$@"
@@ -180,7 +180,7 @@ self_test() {
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
     export WF_LOCK_DIR="$tmp/locks"
-    unset TM_HEAVY_RUN_HELD
+    unset WF_HEAVY_RUN_HELD
     ok() { echo "ok   $1"; }
     bad() { echo "FAIL $1" >&2; shift; [ $# -eq 0 ] || printf '%s\n' "$@" | sed 's/^/       /' >&2; fails=$((fails + 1)); }
     expect_rc() { # expect_rc <description> <exit> <command...>

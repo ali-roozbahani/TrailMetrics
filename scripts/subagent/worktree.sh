@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The orchestrator's tool for an implementer subagent's git worktree (tm-agent-loop, "Subagents"):
+# The orchestrator's tool for an implementer subagent's git worktree (agent-loop, "Subagents"):
 # create the worktree from a local branch, take the implementer's commits back into the task branch,
 # remove it. Run it from the main clone, never from inside a worktree, and never as the implementer
 # (the implementer's guard, scripts/subagent/guard.sh, refuses this script to it).
@@ -77,7 +77,7 @@ set -u
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 NAME_RE='^[a-z0-9][a-z0-9-]{0,40}$'
-HEAVY_INFO="${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.info" # scripts/heavy-run.sh: holder pid, first field
+HEAVY_INFO="${WF_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.info" # scripts/heavy-run.sh: holder pid, first field
 READER="$(dirname "$SELF")/../lib/project-config.sh"
 MAIN=""
 WORKER=worker
@@ -128,7 +128,7 @@ main_root() { # the main clone's top directory, from the current directory (a wo
 }
 
 wt_root_dir() { # the worktree folder, canonical (git lists canonical paths), created when missing
-    local d="${TM_WORKTREE_DIR:-$MAIN/.claude/worktrees}"
+    local d="${WF_WORKTREE_DIR:-$MAIN/.claude/worktrees}"
     mkdir -p "$d" 2>/dev/null && (cd "$d" && pwd -P) || echo "$d"
 }
 
@@ -280,13 +280,13 @@ worktree_pids() {
                 case "$c" in "$dir" | "$dir"/*) echo "${p#/proc/}" ;; esac
             done
         else
-            lsof -n -P -w -d cwd -Fpn 2>/dev/null | TM_WT_DIR="$dir" awk '
-                BEGIN { d = ENVIRON["TM_WT_DIR"] }
+            lsof -n -P -w -d cwd -Fpn 2>/dev/null | WF_WT_DIR="$dir" awk '
+                BEGIN { d = ENVIRON["WF_WT_DIR"] }
                 /^p/ { pid = substr($0, 2) }
                 /^n/ { c = substr($0, 2); if (c == d || index(c, d "/") == 1) print pid }'
         fi
-        ps -A -ww -o pid= -o command= 2>/dev/null | TM_WT_DIR="$dir" awk '
-            BEGIN { d = ENVIRON["TM_WT_DIR"]; n = length(d) }
+        ps -A -ww -o pid= -o command= 2>/dev/null | WF_WT_DIR="$dir" awk '
+            BEGIN { d = ENVIRON["WF_WT_DIR"]; n = length(d) }
             { line = $0; sub(/^ *[0-9]+ /, "", line)
               while ((i = index(line, d)) > 0) {
                   nx = substr(line, i + n, 1)
@@ -302,8 +302,8 @@ worktree_pids() {
 # on the program and a whole word, so the client of a build tool with another main class
 # and a shell loop that only names a daemon (`pgrep -f <daemon>`) are not daemons.
 daemon_pids() {
-    ps -A -ww -o pid= -o command= 2>/dev/null | TM_DAEMONS="$DAEMONS" awk '
-        BEGIN { count = split(ENVIRON["TM_DAEMONS"], row, "\n")
+    ps -A -ww -o pid= -o command= 2>/dev/null | WF_DAEMONS="$DAEMONS" awk '
+        BEGIN { count = split(ENVIRON["WF_DAEMONS"], row, "\n")
                 for (k = 1; k <= count; k++) { split(row[k], field, "\t"); match_kind[k] = field[1]; class[k] = field[2] } }
         { line = $0; sub(/^ *[0-9]+ +/, "", line); n = split(line, w, " "); b = w[1]; sub(/.*\//, "", b)
           if (b != "java") next
@@ -502,7 +502,7 @@ self_test() {
     tmp="$(cd "$(mktemp -d)" && pwd -P)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TM_WORKTREE_DIR="$tmp/wts"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts"
     check() { # check <description> <expected substring> <expected exit> <command...>
         local d="$1" want="$2" wantrc="$3"
         shift 3
@@ -657,7 +657,7 @@ self_test() {
     # listed; the same shape in a sibling worktree (`loops-2`), the lock holder, an emulator and a shared
     # build daemon are not, while a leaked client of the build tool is.
     local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt pd pf pw pn px pk k take_out remove_out
-    export TM_LOCK_DIR="$tmp/locks"; mkdir -p "$TM_LOCK_DIR"; HEAVY_INFO="$TM_LOCK_DIR/heavy-run.info"
+    export WF_LOCK_DIR="$tmp/locks"; mkdir -p "$WF_LOCK_DIR"; HEAVY_INFO="$WF_LOCK_DIR/heavy-run.info"
     TEST_PIDS=""
     trap 'for k in $TEST_PIDS; do pkill -KILL -P "$k" 2>/dev/null; done; kill -KILL $TEST_PIDS 2>/dev/null; rm -rf -- "$TMP_ROOT"' EXIT
     w create loops --from chore/task --allow src >/dev/null 2>&1
