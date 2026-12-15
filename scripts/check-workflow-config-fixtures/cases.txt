@@ -183,6 +183,15 @@ case: base: shorter lists that make nothing weaker
 head: replace config/workflow/project.json ["/skills/open/"] => []
 head: replace config/workflow/project.json ,\n    {"match": "prefix", "main_class": "org.example.cache."} =>
 
+case: base: a base that predates the five keys of D16 (they are new, not weaker)
+base: replace config/workflow/project.json   "not_yet_tracked_patterns": ["/later/", "*.draft"],\n =>
+base: replace config/workflow/project.json   "classifier_checks": ["scripts/demo-check.sh"],\n =>
+base: replace config/workflow/project.json   "worktree_leftover_dirs": [".cache", ".gradle"],\n =>
+base: replace config/workflow/project.json   "kept_processes": ["qemu-system", "(^|/)demo-sim( |$)"],\n =>
+base: replace config/workflow/project.json   "self_test_groups": ["web", "desk"],\n =>
+head: restore
+stderr: nothing is weaker than at
+
 # --- --base: project.json ---
 case: base: other accounts and agents
 head: replace config/workflow/project.json "demo-owner" => "someone"
