@@ -147,3 +147,32 @@ term data/
 term core/
 term shared/
 
+# --- excuses -------------------------------------------------------------------------------------------------------------
+# Each one is a finding of epic neutral-workflow, S9: the method file names this project where it should not. The excuse
+# goes when the file is fixed (the check then fails on it: an excuse that matches nothing).
+excuse .claude/skills/epic-orchestration/decisions-history.md | android, swift, tm-android | S9 finding: an example names this project's language and code skill ("what Swift sees", a `tm-android` sentence); to be said neutrally or moved to project-profile
+excuse .claude/skills/epic-orchestration/running-an-epic.md | logcat | S9 finding: the device log of keep-device-log.sh is named by this project's tool; to be named neutrally
+excuse .claude/skills/tm-pr-workflow/gate-steps.md | scripts/check-heavy-scripts.sh, scripts/checks/self-tests.list | S9 finding: names this project's heavy-scripts check and its list of platform self-tests; to point to project-profile
+excuse .claude/skills/tm-pr-workflow/SKILL.md | android, ios | S9 finding: the example `success android-only` or `success ios-only` uses this project's platform ids; to read `<platform id>-only`
+excuse scripts/check-board.py | .gradle, gradle | S9 finding: skips this project's build folder `.gradle` by name; the folders to skip to come from the project, or every git-ignored one
+excuse scripts/check-full-clone.sh | Room | S9 finding: its header lists this project's Room schema check among the base-compared checks; to say it neutrally
+excuse scripts/check-ci-triggers.py | ios, iOS | S9 finding: the reason in its header names this project's iOS job; to say "a platform's job"
+excuse scripts/check-protected-paths.py | .gradle, ali-roozbahani, android, Android, androidApp, config/kover-floors.properties, data/, data/src/commonTest, detekt, domain/, gradle, gradlew, ios, iosApp, iosApp/Packages, iosApp/Packages/History, iosApp/Packages/Route, kotlin, kover, scripts/check-room-schema.py, scripts/check-room-schema.sh, shared/, shared-uitest, swift, swiftlint, tm-android, tm-ios, tm-kmp-shared, tm-robustness, tm-testing, TrailMetrics | S9 finding: the patterns that may protect a file before it exists and the cases of its checks are this project's paths, owner and skills; to come from the project (its CODEOWNERS and settings) or a demo project's fixtures
+excuse scripts/check-skill-rule-changes.py | android, Android, ios, iOS, tm-android, tm-ios, tm-kmp-shared, tm-robustness, tm-testing | S9 finding: its cases and examples name this project's platforms and code skills; to use a demo project's
+excuse scripts/checks/gate-wiring.sh | .gradle, android, androidApp, config/ios-package-coverage-floors.properties, config/kover-floors.properties, data/, detekt, domain/, gradle, ios, iosApp, kotlin, kover, local.properties, swift, swiftlint, TrailMetrics | S9 finding: its table of planted violations, the files that make every check due and the linked secrets file are this project's (the script calls them "the project's data"); to come from the project (a file of config/workflow/ or the step file)
+excuse scripts/checks/self-tests.sh | ios, iOS, scripts/checks/self-tests.list, swiftlint | S9 finding: knows this project's platform groups and the path of its list; to take them from the project
+excuse scripts/ci/pr-base.sh | kover, Room | S9 finding: its header names this project's CI steps (the Kover floors and Room schema checks); to say "the base-compared steps"
+excuse scripts/classify-changes.sh | scripts/check-heavy-scripts.sh | S9 finding: runs and names this project's heavy-scripts check; the check to be named by the settings or to become a method file
+excuse scripts/epic/keep-device-log.sh | adb, logcat | S9 finding: an Android device log tool (adb, logcat) in the method's epic folder; its commands to come from the settings, or the script to be the project's
+excuse scripts/heavy-run.sh | gradle, gradlew, scripts/build-kmp-framework.sh, xcode, xcodebuild | S9 finding: its header lists this project's heavy commands; to say "a build tool's run" and leave the list to project-profile
+excuse scripts/main-ci-status.sh | android, ios | S9 finding: a comment gives `android-only or ios-only`; to read `<platform id>-only`
+excuse scripts/main-ui-run.sh | android, Android, Android UI tests, ANDROID_UI_LIMIT, androidApp, ios, iOS, iOS Release smoke test, iOS UI tests, IOS_UI_LIMIT, tm-testing | S9 finding: its header and self-test use this project's platforms, suites, limits and paths; the self-test to use a demo project's settings
+excuse scripts/pre-push-check.sh | scripts/check-heavy-scripts.sh | S9 finding: a comment of the engine names this project's heavy-scripts check; to say "the project's checks that read the gate"
+excuse scripts/queue/watch-prs.sh | android, Android, gradle, ios, iOS, Repo tooling — policy checks and script self-tests | S9 finding: names this project's CI jobs, platforms and required check; to take them from the settings or a demo project's fixtures
+excuse scripts/run-limited.sh | gradle, ios, iOS, xcodebuild | S9 finding: its header names this project's tools and CI step; to say it neutrally
+excuse scripts/scrub-env.sh | xcode, xcodebuild | S9 finding: its header and self-test name this project's build tool; to say "a build tool"
+excuse scripts/skill-changes-digest.sh | android, androidApp | S9 finding: its self-test uses this project's module folder; to use a demo folder
+excuse scripts/subagent/guard.sh | gradlew | S9 finding (known before S9): the block message names `./gradlew`; to say "the module's tests through scripts/heavy-run.sh"
+excuse scripts/subagent/worktree.sh | .gradle, adb, gradle, ios, simctl | S9 finding (known before S9): names Gradle's folder and the emulator and simulator tools; to take them from the settings (shared_daemons) or say them neutrally
+excuse scripts/ui-flake.sh | android, Android, androidApp, avd, DetailsDeleteTwiceUITests, ios, iOS, iosApp, swift, TrailMetrics, TrailMetricsUITests, xcode | S9 finding: its header and self-test use this project's platforms, classes, paths and tools; the self-test to use a demo project's settings
+excuse scripts/wait-for-checks.sh | gradle | S9 finding: a comment names the `submit-gradle` job of GitHub's dependency submission for this project's build tool; to say it neutrally
