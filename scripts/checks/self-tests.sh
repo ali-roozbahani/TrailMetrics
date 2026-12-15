@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs and checks the list of script self-tests: scripts/checks/self-tests-tooling.list (group `tooling`
-# only) and scripts/checks/self-tests.list (the groups the iOS job runs; format and groups in its header).
+# only) and scripts/checks/self-tests.list (the groups a platform's job runs; format and groups in its header).
 # The gate reads the lists through --list; CI runs a job's groups through --run in one step.
 #
 #   scripts/checks/self-tests.sh --list <group>...   print `<step name><TAB><script>` per line
@@ -10,8 +10,11 @@
 #   scripts/checks/self-tests.sh --check             every script with a self-test is listed (in either list),
 #                                                    every line is well-formed and names an executable script
 #                                                    that has one, and the tooling list holds only the group
-#                                                    `tooling` (a group that only the iOS job runs belongs in
-#                                                    self-tests.list: the classifier treats the tooling list as light)
+#                                                    `tooling` (a group that only a platform's job runs belongs in
+#                                                    self-tests.list: the classifier treats the tooling list as light).
+#                                                    The groups a line may name: `tooling`, the method's own, and the
+#                                                    project's `self_test_groups` (config/workflow/project.json, read with
+#                                                    scripts/lib/project-config.sh); settings that cannot be read: exit 2
 #   scripts/checks/self-tests.sh --self-test         the cases in scripts/checks/self-tests-fixtures/
 #   --root <dir>   (first) the repository to read (default: the git work tree of the current directory, owner
 #                  decision D12 of docs/epics/neutral-workflow.md; the fixtures give theirs). Without --root and outside a
@@ -30,9 +33,25 @@ set -u
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT=""   # the repository to read: --root, or the git work tree of the current directory (below)
 USAGE="usage: scripts/checks/self-tests.sh [--root <dir>] (--list <group>... | --run <group>... | --check) | --self-test"
-GROUPS_ALLOWED="tooling macos ios-swiftlint"
+GROUPS_ALLOWED=""   # `tooling` and the project's self_test_groups, in one line (allowed_groups)
+READER="$SELF_DIR/../lib/project-config.sh"
 
 die() { echo "self-tests: $1" >&2; exit 2; }
+
+# allowed_groups: sets GROUPS_ALLOWED from the settings of $ROOT's project, or ends with exit 2 and the reason.
+allowed_groups() {
+    local groups group
+    [ -f "$READER" ] || die "scripts/lib/project-config.sh is missing, so the groups of the project cannot be read"
+    # shellcheck source=scripts/lib/project-config.sh
+    . "$READER" || die "scripts/lib/project-config.sh cannot be used, so the groups of the project cannot be read"
+    if ! project_config_load "$ROOT" 2>/dev/null || ! groups="$(project_config_list self_test_groups 2>/dev/null)"; then
+        die "the project's settings cannot be used: ${PROJECT_CONFIG_REASON:-self_test_groups cannot be read}"
+    fi
+    GROUPS_ALLOWED=tooling
+    while IFS= read -r group; do
+        [ -z "$group" ] || GROUPS_ALLOWED="$GROUPS_ALLOWED $group"
+    done <<< "$groups"
+}
 
 TOOLING_LIST=scripts/checks/self-tests-tooling.list
 MAIN_LIST=scripts/checks/self-tests.list
@@ -69,6 +88,7 @@ has_self_test() { # <repo-relative path>
 check() {
     local f fname problems=0 line n group name script rest seen="" p
     [ -f "$ROOT/$MAIN_LIST" ] || die "no list at $ROOT/$MAIN_LIST"
+    allowed_groups
     while IFS= read -r f; do
         fname="$(basename "$f")"
         n=0
@@ -83,7 +103,7 @@ check() {
                 echo "$fname:$n: unknown group '$group' (allowed: $GROUPS_ALLOWED)"; problems=$((problems + 1)) ;;
             esac
             if [ "$fname" = "$(basename "$TOOLING_LIST")" ] && [ "$group" != tooling ]; then
-                echo "$fname:$n: group '$group' does not belong here: this file holds the group tooling only; a group that only the iOS job runs goes in self-tests.list (the classifier treats this file as light)"
+                echo "$fname:$n: group '$group' does not belong here: this file holds the group tooling only; a group that only a platform's job runs goes in self-tests.list (the classifier treats this file as light)"
                 problems=$((problems + 1))
             fi
             case "$seen" in *"|$script|"*)
@@ -157,6 +177,29 @@ self_test_here() {
     return "$bad"
 }
 
+# self_test_groups_case: the groups come from the project's settings. A project whose self_test_groups is ["web"] accepts a
+# line of the group web and refuses one of this project's group macos.
+self_test_groups_case() {
+    local tmp out code bad=0 s
+    tmp="$(cd "$(mktemp -d)" && pwd -P)" || { echo "FAIL no temporary folder"; return 1; }
+    mkdir -p "$tmp/repo/scripts/checks" "$tmp/repo/config/workflow"
+    printf '%s\n' '{"name":"n","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"/s","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[],"secret_files":[],"shared_daemons":[],"open_skill_folders":[],"not_yet_tracked_patterns":[],"classifier_checks":[],"worktree_leftover_dirs":[],"kept_processes":[],"self_test_groups":["web"]}' \
+        > "$tmp/repo/config/workflow/project.json"
+    printf 'web\tweb self-test\tscripts/web.sh\nmacos\tmac self-test\tscripts/mac.sh\n' > "$tmp/repo/$MAIN_LIST"
+    for s in web mac; do
+        printf '#!/bin/bash\n# scripts/%s.sh --self-test   a case\n' "$s" > "$tmp/repo/scripts/$s.sh"
+        chmod +x "$tmp/repo/scripts/$s.sh"
+    done
+    if ! git init -q "$tmp/repo"; then echo "FAIL no scratch repository"; rm -rf -- "$tmp"; return 1; fi
+    out="$(GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF_DIR/self-tests.sh" --root "$tmp/repo" --check 2>&1)"; code=$?
+    if [ "$code" = 1 ] && [[ "$out" == *"self-tests.list:2: unknown group 'macos' (allowed: tooling web)"* ]] && [[ "$out" != *"'web'"* ]] \
+        && [[ "$out" == *"check FAILED, 1 problem(s)"* ]]; then
+        echo "ok   the groups are tooling and the settings' self_test_groups: another project's web is allowed, this one's macos is not"
+    else echo "FAIL the groups of the settings: exit $code: $out"; bad=1; fi
+    rm -rf -- "$tmp"
+    return "$bad"
+}
+
 self_test() {
     local fixtures dir name args expect_exit expect out code failed=0
     fixtures="$SELF_DIR/self-tests-fixtures"
@@ -181,6 +224,7 @@ self_test() {
     done
     bash "$SELF_DIR/self-tests.sh" --bogus > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a usage error does not exit 2"; failed=1; }
     self_test_here || failed=1
+    self_test_groups_case || failed=1
     if [ "$failed" = 0 ]; then echo "self-tests: self-test passed"; else echo "self-tests: self-test FAILED"; fi
     exit "$failed"
 }

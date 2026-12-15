@@ -543,7 +543,8 @@ def settings_text(folders):
         "name": "scratch", "owner_login": "scratch-owner", "bot_login": "scratch-bot", "workspace": "/srv/scratch",
         "state_dir": "/srv/scratch-state", "reviewer_agent": "reviewer", "worker_agent": "worker",
         "required_checks": ["Checks"], "platforms": [], "secret_files": [], "shared_daemons": [],
-        "open_skill_folders": list(folders)}, indent=2) + "\n"
+        "open_skill_folders": list(folders), "not_yet_tracked_patterns": [], "classifier_checks": [],
+        "worktree_leftover_dirs": [], "kept_processes": [], "self_test_groups": []}, indent=2) + "\n"
 
 
 def commit_tree(repo, tree, message):

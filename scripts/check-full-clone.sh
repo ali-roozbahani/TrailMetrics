@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The clone is not shallow. A shallow clone has no history before its boundary commit, so the gate's
-# merge-base with origin/main, the base of every diff check (classifier, protected paths, Room schema,
-# board) and the IDE's log are wrong or missing. First step of pre-push-check.sh.
+# merge-base with origin/main, the base of every diff check (classifier, protected paths, the project's
+# base-compared checks, board) and the IDE's log are wrong or missing. First step of pre-push-check.sh.
 #
 #   scripts/check-full-clone.sh [--root <dir>]  exit 0 = full clone (or CI), 1 = shallow, 2 = usage or not a repository
 #   scripts/check-full-clone.sh --self-test     the cases below, in scratch clones

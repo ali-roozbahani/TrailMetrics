@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The base commit a CI step compares the pull request, or a push to main, with: the one place that validates
 # PR_BASE_SHA and PUSH_BEFORE_SHA and fetches the base when the checkout lacks it. scripts/classify-changes.sh --github
-# and the "Kover floors check" and "Room schema check" steps of .github/workflows/ci.yml call it; only the classifier's
-# step passes PUSH_BEFORE_SHA (`github.event.before`), so those two steps still have no base on a push (exit 3).
+# and the project's base-compared steps of .github/workflows/ci.yml call it (this project's: project-profile, github.md);
+# only the classifier's step passes PUSH_BEFORE_SHA (`github.event.before`), so those steps still have no base on a push
+# (exit 3).
 #
 #   scripts/ci/pr-base.sh [--root <dir>]   EVENT_NAME and PR_BASE_SHA from the workflow's env
 #   scripts/ci/pr-base.sh --self-test      the cases in scripts/ci/pr-base-fixtures/

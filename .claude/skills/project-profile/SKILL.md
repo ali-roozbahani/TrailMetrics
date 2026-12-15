@@ -12,7 +12,8 @@ sentence of a method skill say the same rule, they say it with the same force: t
 
 What is data is in `config/workflow/` and is not repeated here as a list: `project.json` (`name`, `owner_login`, `bot_login`,
 `workspace`, `state_dir`, `reviewer_agent`, `worker_agent`, `required_checks`, `platforms` with each one's `ci_build_job` and
-`ui_suites`, `secret_files` with each one's `worktree_flag`, `shared_daemons`, `open_skill_folders`), `scope.json` (the classifier's
+`ui_suites`, `secret_files` with each one's `worktree_flag`, `shared_daemons`, `open_skill_folders`, `not_yet_tracked_patterns`, `classifier_checks`,
+`worktree_leftover_dirs`, `kept_processes`, `self_test_groups`), `scope.json` (the classifier's
 `allowlist`, `heavy_scripts`, `gate_only_heavy_scripts`, `heavy_files`, `ui_scope`, `ci_platform`, `test_scope`, `ui_selection`, each
 entry with its `reason`) and `gate-steps.sh` (the gate's steps, one function per group).
 

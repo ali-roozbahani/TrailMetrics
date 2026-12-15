@@ -21,7 +21,12 @@
 #       ui_suites                   <platform id> <label> <limit key> <log suffix> <command word>...
 #       secret_files                <path> <worktree flag>
 #       shared_daemons              <exact|prefix> <main class, or its prefix>
-#   project_config_platforms        the same as `project_config_list platforms`
+#       not_yet_tracked_patterns    <CODEOWNERS pattern that may match no tracked file yet>   (check-protected-paths.py)
+#       classifier_checks           <repository path of a check that classify-changes.sh --github runs first>
+#       worktree_leftover_dirs      <folder name>: an empty one alone in a removed worktree's path is cleared (subagent/worktree.sh)
+#       kept_processes              <extended regex>: a worktree's process that matches one is kept (subagent/worktree.sh)
+#       self_test_groups            <group of the self-test lists besides tooling> (checks/self-tests.sh)
+#   project_config_platforms       the same as `project_config_list platforms`
 #   project_config_suites <id>      the suites of one platform, without the platform id; an unknown id is an error
 #
 # Which project: the git repository of the current directory, or of the directory the caller names. Never this file's own
@@ -31,7 +36,9 @@
 # repository, a missing tool, a missing, empty, unreadable or malformed file (or one that is a link), a duplicate key, an
 # unknown or missing key, a wrong type, an empty string, a value of another form, an item listed twice, an empty
 # `required_checks` or an empty command. An empty answer with exit 0 therefore means one thing: a list that is allowed to
-# be empty (platforms, a platform's ui_suites, secret_files, shared_daemons, open_skill_folders) is empty. After a failed
+# be empty (platforms, a platform's ui_suites, secret_files, shared_daemons, open_skill_folders and the five lists of strings
+# not_yet_tracked_patterns, classifier_checks, worktree_leftover_dirs, kept_processes, self_test_groups; each of these keys is
+# required all the same) is empty. After a failed
 # project_config_load every other function fails too, so a caller that missed the failure never gets another project's value.
 #
 # Environment variables that some scripts accept today (QUEUE_FILE, LOCAL_REVIEWS_DIR, TM_GATE_LOG_DIR, ...) keep winning
@@ -149,13 +156,22 @@ STRINGS = (
     ("reviewer_agent", AGENT, "the name of an agent"),
     ("worker_agent", AGENT, "the name of an agent"),
 )
-LISTS = ("required_checks", "platforms", "secret_files", "shared_daemons", "open_skill_folders")
+STRING_LISTS = (
+    ("not_yet_tracked_patterns", None, ""),
+    ("classifier_checks", plain, "a path in the repository"),
+    ("worktree_leftover_dirs", lambda value: "/" not in value and plain(value), "a folder name"),
+    ("kept_processes", None, ""),
+    ("self_test_groups", ID, "an id (a-z, 0-9, -)"),
+)
+LISTS = ("required_checks", "platforms", "secret_files", "shared_daemons", "open_skill_folders") \
+    + tuple(key for key, _, _ in STRING_LISTS)
 
 def check(data):
     """The output lines of valid settings; with a problem the answer is not used."""
     out = []
     lists = {"required_checks": [], "platforms": [], "ui_suites": [], "secret_files": [], "shared_daemons": [],
              "open_skill_folders": []}
+    lists.update((key, []) for key, _, _ in STRING_LISTS)
     if not record(data, "the file", [s[0] for s in STRINGS] + list(LISTS)):
         return out
     for key, form, what in STRINGS:
@@ -232,6 +248,13 @@ def check(data):
         if text(item, where, skill_folder, "a folder of the repository in the form /folder/"):
             once(seen, item, where)
             lists["open_skill_folders"].append((item,))
+
+    for key, form, what in STRING_LISTS:
+        seen = set()
+        for where, item in items(data[key], key, True) if key in data else []:
+            if text(item, where, form, what):
+                once(seen, item, where)
+                lists[key].append((item,))
 
     for key, rows in lists.items():
         out.append(("N", key, str(len(rows))))
@@ -454,6 +477,11 @@ project_config_self_test() {
     gives "the secret files" "app/secret.conf	--web" reader --root "$repo" --list secret_files
     gives "the shared daemons say exact or prefix" "exact	org.example.build.Daemon${PROJECT_CONFIG_NL}prefix	org.example.cache." reader --root "$repo" --list shared_daemons
     gives "the open skill folders" "/skills/open/" reader --root "$repo" --list open_skill_folders
+    gives "the patterns not yet tracked" "/later/${PROJECT_CONFIG_NL}*.draft" reader --root "$repo" --list not_yet_tracked_patterns
+    gives "the classifier's checks" "scripts/demo-check.sh" reader --root "$repo" --list classifier_checks
+    gives "the leftover folders of a worktree" ".cache${PROJECT_CONFIG_NL}.gradle" reader --root "$repo" --list worktree_leftover_dirs
+    gives "the kept processes, each as it is written" "qemu-system${PROJECT_CONFIG_NL}(^|/)demo-sim( |\$)" reader --root "$repo" --list kept_processes
+    gives "the self-test groups" "web${PROJECT_CONFIG_NL}desk" reader --root "$repo" --list self_test_groups
     mkdir -p "$tmp/method/lib" && cp "$self" "$tmp/method/lib/project-config.sh"
     gives "found from a folder below, by a reader outside the project" "demo" bash -c 'cd "$1" && bash "$2" --get name' _ "$repo/deep/er" "$tmp/method/lib/project-config.sh"
     refused "a folder that is no repository has no project, wherever the reader lies" "is not in a git working tree" bash -c 'cd "$1" && bash "$2" --get name' _ "$tmp/nowhere" "$self"
@@ -464,7 +492,7 @@ project_config_self_test() {
     refused "a name with a pattern in it is no match" "is not the name of a string" reader --root "$repo" --get 'n*'
 
     # A list that may be empty: exit 0 and nothing.
-    printf '%s\n' '{"name":"n","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"/s","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[],"secret_files":[],"shared_daemons":[],"open_skill_folders":[]}' > "$file"
+    printf '%s\n' '{"name":"n","owner_login":"o","bot_login":"b","workspace":"/w","state_dir":"/s","reviewer_agent":"r","worker_agent":"w","required_checks":["c"],"platforms":[],"secret_files":[],"shared_daemons":[],"open_skill_folders":[],"not_yet_tracked_patterns":[],"classifier_checks":[],"worktree_leftover_dirs":[],"kept_processes":[],"self_test_groups":[]}' > "$file"
     for name in platforms ui_suites secret_files shared_daemons open_skill_folders; do
         gives "$name may be empty" "" reader --root "$repo" --list "$name"
     done

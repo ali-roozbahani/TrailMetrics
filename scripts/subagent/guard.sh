@@ -345,7 +345,7 @@ guard() { # guard [--session-hook]
                 deny "gh, claude, curl, wget, ssh, scp and rsync are not allowed here: opening, reviewing or merging a PR and anything that leaves the machine is the orchestrator's"
             fi
             if [ "$static_gate" = 0 ] && printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|pre-push-check\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
-                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests with scripts/heavy-run.sh ./gradlew ... instead, and the static checks exactly as scripts/heavy-run.sh scripts/pre-push-check.sh --static"
+                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests through scripts/heavy-run.sh instead, and the static checks exactly as scripts/heavy-run.sh scripts/pre-push-check.sh --static"
             fi
             # cd / pushd must stay inside the worktree.
             while IFS= read -r seg; do
