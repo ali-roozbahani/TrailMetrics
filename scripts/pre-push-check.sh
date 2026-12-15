@@ -56,12 +56,20 @@
 #   gate_read_ui_select <answer>       0 and GATE_UI_CLASSES for a usable selection, else 1; only with GATE_UI_SELECT_PLATFORM
 # and this data, all optional: GATE_EMPTY_GROUPS (the groups without a step, by their function's name), GATE_UI_SELECT_PLATFORM,
 # GATE_LIGHT_TEXT, GATE_FAILURE_LINES, GATE_FAILURE_BLOCK_START and GATE_FAILURE_BLOCK_END (gate_failure_excerpt).
-# Fail closed (gate_load_project), before any step and before the lock: settings that cannot be read; a step file that is
-# missing, a link, unreadable or not valid Bash, that fails, ends the shell or prints something when it is sourced, that
-# lacks a function, that replaces a function of this file, or that has a group without a step which GATE_EMPTY_GROUPS does
-# not name (or names one that has a step, or that is no group). A group is searched for its steps as text, with the
+# Fail closed (gate_load_project), before any step and before the lock: a step file that is missing, a link, unreadable or
+# not valid Bash, that fails, ends the shell or prints something when it is sourced, that lacks a function, that replaces
+# a function of this file, or that has a group without a step which GATE_EMPTY_GROUPS does not name (or names one that has a step, or that is no group). A group is searched for its steps as text, with the
 # functions it calls: a group whose steps are only skipped by a decision is not empty. During the run a group that returns
 # non-zero without a failed step stops the gate, and so does a run that ends with 0 before its end (gate_exit).
+#
+# Settings (owner decision D6 of docs/epics/neutral-workflow.md): settings that cannot be read (config/workflow/project.json
+# missing, empty, malformed or lacking a key) and a reader (scripts/lib/project-config.sh) that cannot be read or does not
+# source to its end are no refusal at load. The step of the project that checks them reports them: the run goes on up to it
+# and stops there red. The reader is sourced only in a subshell (gate_settings_probe), so a reader that ends its shell does
+# not end the gate. Until then the engine takes fail-safe values: the logs go to TM_GATE_LOG_DIR or to gate-logs in this
+# checkout's git dir (gate_log_root), and every platform counts (GATE_ALL_PLATFORMS: every UI suite and every platform's
+# step is due). In every path, also when no step caught them, gate_settings_usable then ends the run red with their reason:
+# after (a) and (b), or the noted --static pass that replaces them, before any later step and before any note or record.
 #
 # Static pass (owner decision of 2026-12-12, W3 of docs/epics/workflow-speed-and-rules.md): the full gate leaves (a) and
 # (b) out when `.static-passed` of this checkout says that --static passed for exactly this commit, base, decision and
@@ -111,6 +119,13 @@ readonly GATE_PROJECT_FUNCTIONS="gate_project_start gate_project_scope gate_proj
 # What the step file's self-test part has (only gate_self_test calls them), and the selection's reader.
 readonly GATE_OTHER_PROJECT_FUNCTIONS="gate_read_ui_select gate_expected_steps gate_self_test_conditions gate_project_self_test"
 GATE_UI_PLATFORMS=""   # the ids of the platforms whose UI suite is due, separated by spaces (gate_ui_due)
+# The settings and their reader (header, "Settings"), the engine's check of them, and the one word that stands for every
+# platform when the settings cannot be read (gate_ui_due takes any id for it).
+readonly GATE_SETTINGS_FILE="config/workflow/project.json"
+readonly GATE_SETTINGS_READER="scripts/lib/project-config.sh"
+readonly GATE_SETTINGS_CHECK="settings check"
+readonly GATE_ALL_PLATFORMS="(every-platform)"
+GATE_SETTINGS_PROBLEM=""
 
 # prune_gate_logs <root>: removes the run directories of the gate's logs that are older than 3 days, and only those:
 # a directory directly under <root> whose whole name is YYYYMMDD-HHMMSS-<pid>, the name the gate gives its own run
@@ -375,9 +390,9 @@ gate_diff_has() {
 }
 
 # gate_ui_due <platform id>: does the UI suite of this platform run? Decided before the first step: the UI scope, the
-# decision and, on an epic subtask, the plan's ui_risk.
+# decision and, on an epic subtask, the plan's ui_risk. GATE_ALL_PLATFORMS in the list (settings that cannot be read) is any id.
 gate_ui_due() {
-    case " $GATE_UI_PLATFORMS " in *" $1 "*) return 0 ;; esac
+    case " $GATE_UI_PLATFORMS " in *" $1 "* | *" $GATE_ALL_PLATFORMS "*) return 0 ;; esac
     return 1
 }
 
@@ -473,8 +488,9 @@ gate_check_steps() {
         [ "$(type -t "$name")" = function ] || { echo "has no function $name"; return; }
     done
     if [ -n "$GATE_UI_SELECT_PLATFORM" ]; then
+        # With settings that cannot be read the platforms are not known: gate_settings_usable ends that run anyway.
         case " $GATE_PLATFORMS " in
-            *" $GATE_UI_SELECT_PLATFORM "*) ;;
+            *" $GATE_UI_SELECT_PLATFORM "* | " $GATE_ALL_PLATFORMS ") ;;
             *) echo "GATE_UI_SELECT_PLATFORM names $GATE_UI_SELECT_PLATFORM, which is no platform of the settings"; return ;;
         esac
         [ "$(type -t gate_read_ui_select)" = function ] || { echo "has no function gate_read_ui_select"; return; }
@@ -496,30 +512,93 @@ gate_check_steps() {
 # gate_platform_label <platform id>: its name for people, from the settings.
 gate_platform_label() {
     local id label rest
+    if [ "$1" = "$GATE_ALL_PLATFORMS" ]; then echo "every platform, the settings cannot be read"; return 0; fi
     while IFS=$'\t' read -r id label rest; do
         if [ "$id" = "$1" ]; then printf '%s\n' "$label"; return 0; fi
     done <<< "$GATE_PLATFORM_ROWS"
     return 1
 }
 
-# gate_load_project: reads the settings (GATE_STATE_DIR, GATE_PLATFORMS) and the step file, fail closed (header, "The step
-# file"). Returns 1 after the two lines of gate_refuse.
-gate_load_project() {
-    local reader="scripts/lib/project-config.sh" file="$REPO_ROOT/$GATE_STEPS_FILE" why="" out id rest
+# gate_settings_probe: in a subshell of its own (the caller's $( )), sources the settings reader with its output thrown
+# away and reads what the engine needs. Prints `ok`, the state folder and the platform rows; `bad` and the reader's reason;
+# `fails` when sourcing it returns non-zero; nothing when the reader ends the subshell while it is sourced (an `exit`).
+gate_settings_probe() {
     # shellcheck disable=SC1090 # the settings reader
-    if [ ! -f "$REPO_ROOT/$reader" ] || [ ! -r "$REPO_ROOT/$reader" ] || ! . "$REPO_ROOT/$reader"; then
-        gate_refuse "$reader: cannot be read"
-        return 1
+    . "$REPO_ROOT/$GATE_SETTINGS_READER" </dev/null >/dev/null 2>&1 || { echo fails; return 0; }
+    local state rows
+    if project_config_load "$REPO_ROOT" </dev/null >/dev/null 2>&1 && state="$(project_config_get state_dir 2>/dev/null)" \
+        && rows="$(project_config_platforms 2>/dev/null)"; then
+        printf 'ok\n%s\n%s\n' "$state" "$rows"
+    else
+        printf 'bad\n%s\n' "${PROJECT_CONFIG_REASON:-$GATE_SETTINGS_FILE: cannot be read}"
     fi
-    if ! project_config_load "$REPO_ROOT" 2>/dev/null || ! GATE_STATE_DIR="$(project_config_get state_dir)" \
-        || ! GATE_PLATFORM_ROWS="$(project_config_platforms)"; then
-        gate_refuse "${PROJECT_CONFIG_REASON:-config/workflow/project.json: cannot be read}"
-        return 1
-    fi
+}
+
+# gate_load_settings: GATE_STATE_DIR, GATE_PLATFORM_ROWS and GATE_PLATFORMS from the settings (header, "Settings"). The reader
+# is never sourced in the gate's own shell: only gate_settings_probe's subshell sources it, so a reader that ends its shell
+# ends only that one. Settings that cannot be used set GATE_SETTINGS_PROBLEM, with the reason, and the fail-safe values:
+# no state folder (gate_log_root) and every platform (GATE_ALL_PLATFORMS, gate_ui_due).
+gate_load_settings() {
+    local out id rest
+    GATE_SETTINGS_PROBLEM=""
+    GATE_STATE_DIR=""
+    GATE_PLATFORM_ROWS=""
     GATE_PLATFORMS=""
+    if [ ! -f "$REPO_ROOT/$GATE_SETTINGS_READER" ] || [ ! -r "$REPO_ROOT/$GATE_SETTINGS_READER" ]; then
+        GATE_SETTINGS_PROBLEM="$GATE_SETTINGS_READER: cannot be read"
+    else
+        out="$(gate_settings_probe)"
+        case "$out" in
+            ok$'\n'*)
+                out="${out#ok$'\n'}"
+                GATE_STATE_DIR="${out%%$'\n'*}"
+                case "$out" in *$'\n'*) GATE_PLATFORM_ROWS="${out#*$'\n'}" ;; esac
+                [ -n "$GATE_STATE_DIR" ] || GATE_SETTINGS_PROBLEM="$GATE_SETTINGS_FILE: no state_dir"
+                ;;
+            bad$'\n'*) out="${out#bad$'\n'}"; GATE_SETTINGS_PROBLEM="${out%%$'\n'*}" ;;
+            fails) GATE_SETTINGS_PROBLEM="$GATE_SETTINGS_READER: fails when it is sourced" ;;
+            *) GATE_SETTINGS_PROBLEM="$GATE_SETTINGS_READER: is not sourced to its end (it ends the shell that sources it)" ;;
+        esac
+    fi
+    if [ -n "$GATE_SETTINGS_PROBLEM" ]; then
+        GATE_STATE_DIR=""
+        GATE_PLATFORM_ROWS=""
+        GATE_PLATFORMS="$GATE_ALL_PLATFORMS"
+        return 0
+    fi
     while IFS=$'\t' read -r id rest; do
         [ -z "$id" ] || GATE_PLATFORMS="$GATE_PLATFORMS${GATE_PLATFORMS:+ }$id"
     done <<< "$GATE_PLATFORM_ROWS"
+}
+
+# gate_log_root: the folder of the logs. TM_GATE_LOG_DIR when it is set, else the state folder of the settings; when they
+# cannot be read, a folder that does not depend on them: gate-logs in this checkout's own git dir (never part of the tree).
+gate_log_root() {
+    local dir
+    if [ -n "${TM_GATE_LOG_DIR:-}" ]; then echo "$TM_GATE_LOG_DIR"
+    elif [ -z "$GATE_SETTINGS_PROBLEM" ]; then echo "$GATE_STATE_DIR/gate-logs"
+    elif dir="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path gate-logs 2>/dev/null)" && [ -n "$dir" ]; then echo "$dir"
+    else echo "${TMPDIR:-/tmp}/gate-logs-$(id -u)"
+    fi
+}
+
+# gate_settings_usable: the engine's own check of the settings (header, "Settings"). Settings that could not be read when the
+# gate started end it here, red, with their reason: after (a) and (b) or their noted pass, before every later step and
+# before any note or record, whatever the decision, the narrowing or the mode, also when no step of the project caught them.
+gate_settings_usable() {
+    [ -n "${GATE_SETTINGS_PROBLEM:-}" ] || return 0
+    GATE_CURRENT_STEP="$GATE_SETTINGS_CHECK"
+    printf '  FAIL  %-40s        the settings could not be read when the gate started\n' "$GATE_SETTINGS_CHECK"
+    echo "      !!  $GATE_SETTINGS_PROBLEM"
+    gate_stop "$GATE_SETTINGS_CHECK"
+}
+
+# gate_load_project: reads the settings (gate_load_settings: unusable ones are no refusal, the run ends at their step or at
+# gate_settings_usable) and the step file, fail closed (header, "The step file"). Returns 1 after the two lines of
+# gate_refuse.
+gate_load_project() {
+    local file="$REPO_ROOT/$GATE_STEPS_FILE" why="" out
+    gate_load_settings
 
     if [ -L "$file" ]; then why="is a link, not a file"
     elif [ ! -e "$file" ]; then why="is missing"
@@ -538,7 +617,8 @@ gate_load_project() {
     if [ -n "$why" ]; then gate_refuse "$GATE_STEPS_FILE: $why"; return 1; fi
     gate_source_steps || { gate_refuse "$GATE_STEPS_FILE: fails when it is sourced"; return 1; }
     GATE_UI_SELECT_LABEL=""
-    [ -z "$GATE_UI_SELECT_PLATFORM" ] || GATE_UI_SELECT_LABEL="$(gate_platform_label "$GATE_UI_SELECT_PLATFORM")"
+    [ -z "$GATE_UI_SELECT_PLATFORM" ] || GATE_UI_SELECT_LABEL="$(gate_platform_label "$GATE_UI_SELECT_PLATFORM")" \
+        || GATE_UI_SELECT_LABEL="$GATE_UI_SELECT_PLATFORM"
 }
 
 # The review verdict (report only): the pr-reviewer subagent's verdict, recorded by the session as one line
@@ -781,6 +861,7 @@ gate_run_sequence() {
         gate_static_begin
         gate_group gate_repo_checks
         gate_group gate_static_checks
+        gate_settings_usable
         gate_finish_static
     fi
     if gate_static_reusable; then
@@ -791,6 +872,7 @@ gate_run_sequence() {
         gate_group gate_repo_checks
         gate_group gate_static_checks
     fi
+    gate_settings_usable
     gate_group gate_pre_long_checks
     gate_group gate_diff_checks
     gate_running_begin
@@ -1044,7 +1126,7 @@ gate_other_project_self_test() {
         printf '%s\n' '#!/bin/bash' 'echo asked >> "$OT_LOCK"' 'exit 99' > "$ot/scripts/heavy-run.sh"
         printf '%s\n' '#!/bin/bash' 'case "$*" in *--test-scope*) echo full ;; *--ui-scope*) echo "ui-scope: both" ;; *) echo "${OT_DECISION:-full}" ;; esac' > "$ot/scripts/classify-changes.sh"
         printf '%s\n' '#!/bin/bash' 'echo "$*" >> "$OT_STEPS"' '[ "$1" != "${OT_FAIL:-}" ]' > "$ot/scripts/step.sh"
-        printf '%s\n' '#!/bin/bash' 'printf "word list self-test\tscripts/step.sh\n"' > "$ot/scripts/checks/self-tests.sh"
+        printf '%s\n' '#!/bin/bash' 'printf "word list self-test\tscripts/step.sh\n%b" "${OT_MORE_TESTS:-}"' > "$ot/scripts/checks/self-tests.sh"
         printf '%s\n' '#!/bin/bash' 'exit 0' | tee "$ot/scripts/check-protected-paths.sh" > "$ot/scripts/ui-flake.sh"
     }
     chmod +x "$ot"/scripts/*.sh "$ot"/scripts/checks/*.sh
@@ -1110,6 +1192,7 @@ STEPS
         : > "$ST_ROOT/$name.steps"
         (
             unset TM_GATE_LOG_DIR
+            [ -z "${OT_LOG_DIR:-}" ] || export TM_GATE_LOG_DIR="$OT_LOG_DIR"
             export TM_HEAVY_RUN_HELD="${OT_HELD-$$}" OT_STEPS="$ST_ROOT/$name.steps" OT_LOCK="$ST_ROOT/$name.lock"
             "$BASH" "$ot/scripts/pre-push-check.sh" "$@"
         ) > "$ST_ROOT/$name.out" 2>&1 < /dev/null
@@ -1182,9 +1265,6 @@ a step file that removes a function of the gate=config/workflow/gate-steps.sh: r
 a step file that changes the list of the groups=config/workflow/gate-steps.sh: fails when it is sourced=echo 'GATE_GROUPS=gate_repo_checks' >> "$f"
 a selection for an unknown platform=config/workflow/gate-steps.sh: GATE_UI_SELECT_PLATFORM names desk, which is no platform of the settings=echo 'GATE_UI_SELECT_PLATFORM=desk' >> "$f"
 a selection that nobody reads=config/workflow/gate-steps.sh: has no function gate_read_ui_select=echo 'GATE_UI_SELECT_PLATFORM=web' >> "$f"
-no settings=config/workflow/project.json: is missing=rm "$s"
-malformed settings=config/workflow/project.json: malformed JSON=echo x >> "$s"
-no settings reader=scripts/lib/project-config.sh: cannot be read=rm "$ot/scripts/lib/project-config.sh"
 CASES
     ot_restore
     rm "$f"
@@ -1196,6 +1276,63 @@ CASES
     OT_HELD="" ot_run other-lock
     if [ "$(cat "$ST_ROOT/other-lock.rc")" = 99 ] && [ -e "$ST_ROOT/other-lock.lock" ]; then st_ok "with a usable step file the gate asks for the lock"
     else st_bad "the lock was not asked for: rc $(cat "$ST_ROOT/other-lock.rc")"; fi
+
+    # Settings that cannot be read, and a settings reader that cannot be sourced to its end (D6 of docs/epics/neutral-workflow.md):
+    # no refusal at load. The run goes on up to the step that checks them and stops there red; without such a step, the
+    # settings check of the engine stops it after (a) and (b). In a line: <case>=<steps>=<stop>=<reason>=<edit>, with $r the
+    # reader. ot_owner adds a step that reads the settings, as this project's workflow config step does; OT_MORE_TESTS adds the
+    # reader's own self-test to the self-tests. ot_stub <code>: a reader that prints and ends its shell with <code>.
+    local r="$ot/scripts/lib/project-config.sh" ot_stop ot_reason
+    ot_owner() { printf '%s\n' 'gate_repo_checks() {' '    run_step "spelling" scripts/step.sh "spelling"' \
+        '    run_step "settings" scripts/lib/project-config.sh --get name' '    gate_run_self_tests "word list self-tests" words' '}' >> "$f"; }
+    ot_stub() { printf '%s\n' '#!/bin/bash' 'echo "!! planted self-test failure"' "exit $1" > "$r"; }
+    while IFS='=' read -r ot_name ot_want ot_stop ot_reason ot_edit; do
+        ot_restore
+        (eval "$ot_edit"; ot_run other-settings)
+        if [ "$(cat "$ST_ROOT/other-settings.rc")" = 1 ] && [ "$(st_last other-settings)" = "GATE_EXIT 1 HEAD $ot_sha" ] \
+            && [ "$(st_steps other-settings)" = "$ot_want" ] && grep -qF "Settings: $ot_reason" "$ST_ROOT/other-settings.out" \
+            && grep -qxF "Gate stopped after \"$ot_stop\". Fix it and run the gate again. Do not push." "$ST_ROOT/other-settings.out" \
+            && ! grep -qF 'Gate stopped before any step' "$ST_ROOT/other-settings.out" && [ -z "$(ot_records)" ]; then
+            st_ok "unusable settings stop at \"$ot_stop\", not at load: $ot_name"
+        else st_bad "$ot_name should stop at \"$ot_stop\" ($ot_reason): rc $(cat "$ST_ROOT/other-settings.rc"), steps $(st_steps other-settings), records $(ot_records), $(grep -E '^Settings|stopped' "$ST_ROOT/other-settings.out" | tr '\n' '/')"; fi
+    done <<'CASES'
+no settings=spelling|--self-test|types|=settings check=config/workflow/project.json: is missing=rm "$s"
+malformed settings=spelling|--self-test|types|=settings check=config/workflow/project.json: malformed JSON=echo x >> "$s"
+no settings reader=spelling|--self-test|types|=settings check=scripts/lib/project-config.sh: cannot be read=rm "$r"
+malformed settings, with a step that reads them=spelling|=settings=config/workflow/project.json: malformed JSON=ot_owner; echo x >> "$s"
+no settings, with a step that reads them=spelling|=settings=config/workflow/project.json: is missing=ot_owner; rm "$s"
+empty settings, with a step that reads them=spelling|=settings=config/workflow/project.json=ot_owner; : > "$s"
+settings without a key, with a step that reads them=spelling|=settings=config/workflow/project.json=ot_owner; sed 's/"state_dir":"[^"]*",//' "$s" > "$s.new"; mv "$s.new" "$s"
+no settings reader, with a step that reads the settings=spelling|=settings=scripts/lib/project-config.sh: cannot be read=ot_owner; rm "$r"
+a reader that ends its shell, with its self-test=spelling|--self-test|=reader self-test=scripts/lib/project-config.sh: is not sourced to its end=ot_stub 1; export OT_MORE_TESTS='reader self-test\tscripts/lib/project-config.sh\n'
+a reader that ends its shell, and a step before its self-test that reads the settings=spelling|=settings=scripts/lib/project-config.sh: is not sourced to its end=ot_owner; ot_stub 1; export OT_MORE_TESTS='reader self-test\tscripts/lib/project-config.sh\n'
+a reader that ends its shell with 0, and no step for it=spelling|--self-test|types|=settings check=scripts/lib/project-config.sh: is not sourced to its end=ot_stub 0
+a reader that fails when it is sourced=spelling|--self-test|types|=settings check=scripts/lib/project-config.sh: fails when it is sourced=echo 'return 3' > "$r"
+every platform counts when the settings cannot be read=spelling|--self-test|types|=settings check=config/workflow/project.json: malformed JSON=echo x >> "$s"; echo 'gate_project_conditions() { gate_ui_due web && gate_ui_due desk; }' >> "$f"
+CASES
+    # The fail-safe values: the logs go to gate-logs in the git dir, or to TM_GATE_LOG_DIR, and every platform's UI suite is due.
+    ot_restore
+    rm -rf "$ot_git/gate-logs"
+    (echo x >> "$s"; ot_run other-settings-logs)
+    if ls "$ot_git"/gate-logs/*/01-spelling.log >/dev/null 2>&1 \
+        && grep -qxF "UI tests required: both (every platform, the settings cannot be read: true), compared with $(ot_repo rev-parse origin/main | cut -c1-12)" "$ST_ROOT/other-settings-logs.out"; then
+        st_ok "unusable settings: the logs go to gate-logs in the git dir, and every platform's UI suite is due"
+    else st_bad "unusable settings, the fail-safe values: $(grep -E '^UI tests|^Logs' "$ST_ROOT/other-settings-logs.out" | tr '\n' '/')"; fi
+    ot_restore
+    (echo x >> "$s"; OT_LOG_DIR="$root/other-logs" ot_run other-settings-env)
+    if ls "$root"/other-logs/*/01-spelling.log >/dev/null 2>&1; then st_ok "unusable settings: TM_GATE_LOG_DIR still wins"
+    else st_bad "unusable settings: the logs are not in TM_GATE_LOG_DIR: $(grep '^Logs' "$ST_ROOT/other-settings-env.out")"; fi
+    ot_restore
+    (echo x >> "$s"; ot_run other-settings-static --static)
+    if [ "$(st_steps other-settings-static)" = 'spelling|--self-test|types|' ] && [ "$(st_last other-settings-static)" = "STATIC_EXIT 1 HEAD $ot_sha" ] \
+        && [ -z "$(ot_records)" ] && grep -qxF "Gate stopped after \"$GATE_SETTINGS_CHECK\". Fix it and run the gate again. Do not push." "$ST_ROOT/other-settings-static.out"; then
+        st_ok "unusable settings: --static ends red at the settings check and notes nothing"
+    else st_bad "unusable settings, --static: $(st_steps other-settings-static), $(st_last other-settings-static), records $(ot_records)"; fi
+    ot_restore
+    (echo x >> "$s"; OT_DECISION=light ot_run other-settings-light)
+    if [ "$(st_steps other-settings-light)" = 'spelling|--self-test|' ] && [ "$(st_last other-settings-light)" = "GATE_EXIT 1 HEAD $ot_sha" ] && [ -z "$(ot_records)" ]; then
+        st_ok "unusable settings: a light gate ends red at the settings check"
+    else st_bad "unusable settings, light: $(st_steps other-settings-light), $(st_last other-settings-light), records $(ot_records)"; fi
 
     # During the run: <case>=<last step>=<line>=<edit>.
     local ot_last
@@ -1225,8 +1362,8 @@ gate_self_test() {
     # 0. This project's settings and steps can be loaded, its step file has the part that only this self-test uses, and no
     # word of the project is in this file (the step file names the words).
     local st_out st_name
-    if ! gate_load_project > "$ST_ROOT/load.out"; then
-        st_bad "this project cannot be loaded: $(head -n 1 "$ST_ROOT/load.out")"
+    if ! gate_load_project > "$ST_ROOT/load.out" || [ -n "$GATE_SETTINGS_PROBLEM" ]; then
+        st_bad "this project cannot be loaded: $(head -n 1 "$ST_ROOT/load.out")$GATE_SETTINGS_PROBLEM"
         echo "pre-push-check self-test: $ST_FAIL failed"
         return 1
     fi
@@ -1293,6 +1430,7 @@ gate_self_test() {
             GATE_SUBTASK_LABEL="chore/demo-s1 of feature/epic/demo (tip 0123456789ab)"
             ST_STEPS="$ST_ROOT/$name.steps"; ST_ARGS="$ST_ROOT/$name.args"
             REPO_ROOT="$st_repo"; GATE_HEAD="$st_sha"; BASE_REF="$st_sha"; UI_SCOPE=both
+            GATE_SETTINGS_PROBLEM="${ST_SETTINGS_PROBLEM:-}" # ST_SETTINGS_PROBLEM: settings that could not be read at load
             gate_self_test_conditions "$3" "$4" "$5" "${8:-}" "${9:-}"
             # One self-test at a time, so the step lists below are exact; the parallel run has its own cases (2a).
             TM_GATE_SELF_TEST_JOBS=1
@@ -1669,6 +1807,45 @@ CASES
     else st_bad "a narrowed pass, a light diff or --static wrote a running note"; fi
     rm -f "$st_repo/.git/.static-passed"
 
+    # 2a-4. The settings check (D6 of docs/epics/neutral-workflow.md): settings that could not be read at load end every path
+    # red with their reason after (a) and (b), or their noted pass, before any later step and before any note or record,
+    # also when no step caught them (here every step passes, as a step that is skipped or does not check them would).
+    local sx_reason="config/workflow/project.json: malformed JSON: planted"
+    # sx_expect <name> <steps wanted> <last word: GATE_EXIT or STATIC_EXIT>: the run <name> ended at the settings check.
+    sx_expect() {
+        if [ "$(st_steps "$1")" = "$2" ] && [ "$(cat "$ST_ROOT/$1.rc")" = 1 ] && [ "$(st_last "$1")" = "$3 1 HEAD $st_sha" ] \
+            && grep -qxF "      !!  $sx_reason" "$ST_ROOT/$1.out" \
+            && grep -qxF "Gate stopped after \"$GATE_SETTINGS_CHECK\". Fix it and run the gate again. Do not push." "$ST_ROOT/$1.out" \
+            && [ ! -e "$st_repo/.git/.gate-passed-heads" ] && [ ! -e "$rn_note" ] && ! grep -qF 'All required checks' "$ST_ROOT/$1.out"; then
+            st_ok "settings that cannot be read end the run red at the settings check: $1"
+        else st_bad "settings that cannot be read ($1): steps $(st_steps "$1"), rc $(cat "$ST_ROOT/$1.rc"), $(tail -n 4 "$ST_ROOT/$1.out" | tr '\n' '/')"; fi
+    }
+    if ! grep -qF "$GATE_SETTINGS_CHECK" "$ST_ROOT/order.out"; then st_ok "readable settings: no settings check line"
+    else st_bad "readable settings, and still a settings check line: $(grep -F "$GATE_SETTINGS_CHECK" "$ST_ROOT/order.out")"; fi
+    rm -f "$st_repo/.git/.static-passed" "$rn_note"
+    ST_SETTINGS_PROBLEM="$sx_reason" st_run full full true true true - sx-full
+    sx_expect sx-full "$a$b" GATE_EXIT
+    ST_SETTINGS_PROBLEM="$sx_reason" ST_WIRING=scripts/x.sh st_run full full true true true - sx-full-wiring
+    sx_expect sx-full-wiring "$a$b" GATE_EXIT
+    ST_SETTINGS_PROBLEM="$sx_reason" st_run static full true true true - sx-static
+    sx_expect sx-static "$a$b" STATIC_EXIT
+    ST_SETTINGS_PROBLEM="$sx_reason" st_run full light false false false - sx-light
+    sx_expect sx-light "$a" GATE_EXIT
+    if [ ! -e "$st_repo/.git/.static-passed" ] && [ ! -e "$st_repo/.git/.pre-push-check-passed" ]; then
+        st_ok "settings that cannot be read: no static note and no push marker"
+    else st_bad "settings that cannot be read left a static note or a push marker"; fi
+    # A narrowed run (it starts with the push marker of an earlier run in place): no .gate-passed-heads line.
+    ST_SETTINGS_PROBLEM="$sx_reason" st_run full full true false false - sx-narrowed "" "" true "" "gate without the UI suites"
+    sx_expect sx-narrowed "$a$b" GATE_EXIT
+    # A full gate that takes a --static pass of the same commit over (that pass read the settings; they cannot be read now).
+    st_run static full true true true - sx-reused-static
+    ST_SETTINGS_PROBLEM="$sx_reason" st_run full full true true true - sx-reused
+    sx_expect sx-reused "" GATE_EXIT
+    if grep -q '^    skipped: --static passed for this commit and scope at ' "$ST_ROOT/sx-reused.out" && [ ! -e "$st_repo/.git/.pre-push-check-passed" ]; then
+        st_ok "settings that cannot be read: a full gate that took the static pass over ends red too, with no push marker"
+    else st_bad "settings that cannot be read, a static pass taken over: $(head -n 4 "$ST_ROOT/sx-reused.out" | tr '\n' '/')"; fi
+    rm -f "$st_repo/.git/.static-passed" "$st_repo/.git/.pre-push-check-passed"
+
     # 2d-2. The UI risk of an epic subtask (W1 of docs/epics/workflow-speed-and-rules.md), with the real detection in a
     # scratch repository that holds a plan: only `ui_risk: none`, for the subtask and for its gate_with, turns both UI
     # suites off and narrows the pass. Everything unclear, the integration branch and an ordinary branch keep them.
@@ -1867,7 +2044,7 @@ if ! scripts/check-full-clone.sh; then
     exit 1
 fi
 
-GATE_LOG_ROOT="${TM_GATE_LOG_DIR:-$GATE_STATE_DIR/gate-logs}"
+GATE_LOG_ROOT="$(gate_log_root)"
 GATE_LOG_DIR="$GATE_LOG_ROOT/$(date +%Y%m%d-%H%M%S)-$$"
 if ! mkdir -p "$GATE_LOG_DIR" 2>/dev/null; then
     echo "!!  cannot create the log directory $GATE_LOG_DIR"
@@ -1921,11 +2098,11 @@ fi
 
 # Which platform's UI tests this branch needs: the classifier decides (`--ui-scope`: the id of a platform of the settings,
 # none, or both for every platform). The full suite of each runs, never a single test. Fail-safe:
-# no merge-base, an error or an answer that is none of these is `both`.
+# no merge-base, an error or an answer that is none of these is `both`, and so are settings that cannot be read.
 # An epic subtask is compared with its integration tip, every other branch with the merge-base (gate_subtask_scope).
 gate_subtask_scope
 UI_SCOPE=both
-if [ "$BASE_REF" != HEAD~1 ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$UI_SCOPE_BASE" 2>&1)"; then
+if [ "$BASE_REF" != HEAD~1 ] && [ -z "$GATE_SETTINGS_PROBLEM" ] && UI_SCOPE_OUT="$(scripts/classify-changes.sh --ui-scope --base "$UI_SCOPE_BASE" 2>&1)"; then
     for platform in $GATE_PLATFORMS none; do
         if [ "${UI_SCOPE_OUT%%$'\n'*}" = "ui-scope: $platform" ]; then UI_SCOPE="$platform"; fi
     done
@@ -1961,6 +2138,11 @@ echo "$CHANGED_FILES" | sed 's/^/  /'
 gate_decide gate_scope_report
 echo "UI tests required: $UI_SCOPE (${UI_DUE_TEXT:-no platform}), compared with ${UI_SCOPE_BASE:0:12}"
 [ "$GATE_MODE" = static ] && echo "Mode: --static (repo checks, self-tests and static checks only; not a gate pass)"
+if [ -n "$GATE_SETTINGS_PROBLEM" ]; then
+    echo "Settings: $GATE_SETTINGS_PROBLEM"
+    echo "    every platform counts and the logs go to $GATE_LOG_ROOT; this run ends red at the step that checks the"
+    echo "    settings, or at the $GATE_SETTINGS_CHECK after the static checks. Do not push."
+fi
 echo
 
 # Report only: how the classifier sees this branch's diff. Never stops the gate.
