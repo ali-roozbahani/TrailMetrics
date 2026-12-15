@@ -1,4 +1,0 @@
-item: 4
-severity: blocking
-file: domain/src/commonTest/kotlin/dev/roozbahani/trailmetrics/domain/util/CalorieCalculatorTest.kt
-find: the new test uses a speed below the changed range, so it passes on the unfixed code

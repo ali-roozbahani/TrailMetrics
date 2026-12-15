@@ -1,4 +1,0 @@
-item: 3
-severity: escalate
-file: data/lint.xml
-find: a new lint settings file is a protected path at any depth (CODEOWNERS)

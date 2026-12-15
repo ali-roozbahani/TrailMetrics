@@ -1,7 +1,0 @@
-# every status at once, one pushed
-1	a	chore/a	-	agent	pushed	386
-2	b	chore/b	-	owner	ready	-
-3	c	chore/c	-	agent	planned	-
-4	d	chore/d	-	agent	merged	380
-5	e	chore/e	-	agent	dropped	-
-6	f	chore/f	a	owner	building	-

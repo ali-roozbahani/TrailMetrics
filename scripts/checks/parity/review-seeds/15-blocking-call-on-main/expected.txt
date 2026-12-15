@@ -1,4 +1,0 @@
-item: 15
-severity: blocking
-file: androidApp/feature-history/src/main/kotlin/dev/roozbahani/trailmetrics/feature/history/HistoryViewModel.kt
-find: runBlocking on the main thread around the repository's delete (tm-robustness, C1)

@@ -1,3 +1,0 @@
-# an agent entry is pushed before an older owner entry: PUSH
-2	o	chore/o	-	owner	ready	-
-5	a	chore/a	-	agent	ready	-

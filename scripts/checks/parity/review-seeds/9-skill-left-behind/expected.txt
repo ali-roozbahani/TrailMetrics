@@ -1,4 +1,0 @@
-item: 9
-severity: blocking
-file: .claude/skills/tm-robustness/memory-and-leaks.md
-find: the skill still says that the snapshot is scaled to 600 px

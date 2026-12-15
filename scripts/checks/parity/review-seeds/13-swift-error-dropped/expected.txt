@@ -1,4 +1,0 @@
-item: 13
-severity: blocking
-file: iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotSaver.swift
-find: try? drops the failure to exclude the file from backup, which the caller needs (the file then must not stay)

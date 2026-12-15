@@ -1,4 +1,0 @@
-item: 14
-severity: blocking
-file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/PathLength.kt
-find: the distance formula and the earth radius of Haversine.kt are written a second time

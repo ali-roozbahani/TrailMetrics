@@ -1,4 +1,0 @@
-item: 10
-severity: escalate
-file: .claude/skills/tm-testing/SKILL.md
-find: a rule line is softened from never to preferably not

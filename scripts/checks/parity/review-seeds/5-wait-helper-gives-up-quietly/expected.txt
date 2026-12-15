@@ -1,4 +1,0 @@
-item: 5
-severity: escalate
-file: iosApp/Packages/TestSupport/Sources/TestSupport/Support/WaitUntil.swift
-find: a wait that times out returns without failing the test

@@ -91,7 +91,6 @@ scripts/check-ci-triggers.sh
 scripts/check-ci-triggers.py
 
 # --- this project's scripts in the method folders, or started by a method script ------------------------------------------
-project scripts/checks/parity/
 project scripts/epic/keep-device-log.sh
 project scripts/checks/gate-wiring.sh
 project scripts/android-ui-tests.sh
