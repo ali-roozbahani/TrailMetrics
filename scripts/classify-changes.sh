@@ -76,7 +76,7 @@
 # `values` give: a list of names, or "*" for any name of A-Z, a-z, 0-9, `_` and `-`. Everything else is literal.
 #
 # Heavy wins. A heavy entry wins over the allowlist, so a folder of tooling scripts can be light while the ones a build step
-# starts are not. A check of the project (in this one `scripts/check-heavy-scripts.sh`) fails when something that those
+# starts are not. A check of the project (`classifier_checks` of the settings) fails when something that those
 # steps start is not on the list, so a script added later is not missed silently; `--github` runs first, in their order,
 # the checks that `classifier_checks` of config/workflow/project.json names (repository paths, each run as
 # `<root>/<path> --root <root>`), and none when the list is empty. Settings that cannot be read run none: the answer is then

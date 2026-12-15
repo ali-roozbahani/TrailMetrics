@@ -220,8 +220,8 @@ cmd_create() {
     branch="chore/wt-$name"
     dir="$(wt_root_dir)/$name"
     git show-ref --verify --quiet "refs/heads/$branch" && refuse "the branch $branch already exists"
-    # A removed worktree's path can come back holding only an empty directory of the settings' worktree_leftover_dirs (in
-    # this project `.gradle`: seen after `remove` in 2026-11 and 2026-12, written later by something outside this script,
+    # A removed worktree's path can come back holding only an empty directory of the settings' worktree_leftover_dirs (a
+    # build tool's folder, seen after `remove` in 2026-11 and 2026-12, written later by something outside this script,
     # not by the worktree's own processes). It holds nothing, so it is cleared; `rmdir` removes only empty directories, so
     # anything else still refuses.
     if [ -d "$dir" ]; then
