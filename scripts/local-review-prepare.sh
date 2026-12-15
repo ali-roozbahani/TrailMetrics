@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Prepares the local pr-reviewer run (tm-pr-review, "Orchestrator's part", steps 1 and 2) in one
+# Prepares the local reviewer's run (tm-pr-review, "Orchestrator's part", steps 1 and 2) in one
 # command: fills the review input directory from git and writes the reviewer's whole message to a
 # file in it, so the session pastes neither the input block nor the ~7 KB message by hand.
 #
 #   scripts/local-review-prepare.sh [--base <ref>] <body file>     <body file> = the draft PR description,
-#                                                   ~/agent-workspace/pr-body-<slug>.md
+#                                                   <workspace>/pr-body-<slug>.md
 #   scripts/local-review-prepare.sh --self-test
+#
+# The reviewer's name (`reviewer_agent`) comes from the project's settings (config/workflow/project.json, read with
+# scripts/lib/project-config.sh; `workspace` is a key of it too). It refuses while they cannot be read: the hook would not
+# record the review.
 #
 # BASE is the merge-base of HEAD and origin/main, or, with `--base <ref>`, the merge-base of HEAD and <ref>. The
 # option is for the review of an epic's subtask branch (epic-orchestration, subtask-merge.md): its reviewer must see
@@ -16,7 +20,7 @@
 # whole integration branch before the one push (and of any ordinary branch) uses no option: its base is origin/main.
 #
 # Run it from the repository root (`git rev-parse --show-toplevel`) after the last commit (the working tree must be
-# clean). Anywhere else it refuses and names the root, so the paths it computes are the clone's. The pr-reviewer
+# clean). Anywhere else it refuses and names the root, so the paths it computes are the clone's. The reviewer
 # started next runs from the session's working directory and reads the repository's files from there: that is the
 # review tree below, which the session enters with `cd` before the reviewer and leaves after it. A review started
 # anywhere else (the root, a subdirectory, or inside the git directory as .git/review-input was in the first epic run)
@@ -37,25 +41,31 @@
 # version left (its registration and the clone's branch `local-review-tree`) is removed.
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
-# commits, diff, protected, rule-changes (the files the reviewer's Inputs list) and `message`, the
+# commits, diff, protected, rule-changes, config-changes (the files the reviewer's Inputs list) and `message`, the
 # output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK; BASE is the one written to `base`, also with --base <ref>). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
-# pr-reviewer): `SHA:` (the SubagentStop hook reads the commit from that line) and `MESSAGE_FILE:`
+# `reviewer_agent`): `SHA:` (the SubagentStop hook reads the commit from that line) and `MESSAGE_FILE:`
 # (the reviewer reads the file; tm-pr-review, "Inputs"). Exit 0 prepared, 1 refused (reason on
 # stderr), 2 usage error.
+#
+# rule-changes and config-changes are what the BASE commit's copies of their scripts say about this commit, so that a diff
+# cannot weaken the check that judges it. config-changes: the `WEAKER ...` lines of scripts/check-workflow-config.sh --base,
+# or `none`. When the base has no such script the file says so after `none`; when the copy fails, no file is written, a
+# warning says it, and the reviewer answers NO_VERDICT (scripts/review-input-check.sh).
 #
 # Bash 3.2 compatible.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
+READER="$SCRIPT_DIR/lib/project-config.sh"
 USAGE="usage: scripts/local-review-prepare.sh [--base <ref>] <body file> | --self-test"
 
 refuse() { echo "local-review-prepare: refused: $*" >&2; exit 1; }
 
 prepare() {
-    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc status problems tree
+    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc_reader rc status problems tree
     [ -f "$body" ] || refuse "the PR description draft '$body' does not exist"
-    local root here gd
+    local root here gd reviewer why config_check file
     if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
         gd="$(git rev-parse --absolute-git-dir 2>/dev/null)" || refuse "not inside a git work tree"
         # Inside the git directory (.git/review-input, say) there is no work tree: name the clone's root when it is the
@@ -66,7 +76,12 @@ prepare() {
         refuse "the working directory $PWD is inside the git directory $gd, not in the work tree: run it from the repository root"
     fi
     here="$(pwd -P)"
-    [ "$here" = "$root" ] || refuse "run it from the repository root (cd $root), not from $PWD: the pr-reviewer runs from the session's working directory and reads the repository's files from there"
+    [ "$here" = "$root" ] || refuse "run it from the repository root (cd $root), not from $PWD: the reviewer runs from the session's working directory and reads the repository's files from there"
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load "$root" && reviewer="$(project_config_get reviewer_agent)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        refuse "the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }"
+    fi
     # The description is the reviewer's TASK and final before the first push: its structure is checked here, before the
     # local review and long before the push (scripts/check-pr-description.sh).
     problems="$("$SCRIPT_DIR/check-pr-description.sh" "$body" 2>&1)" || refuse "the PR description draft is not in the form the reviewer reads it by:
@@ -80,7 +95,7 @@ $problems"
     in="$(git rev-parse --path-format=absolute --git-path review-input)"
     mkdir -p "$in"
     rm -f -- "${in:?}/head" "${in:?}/base" "${in:?}/branch" "${in:?}/status" "${in:?}/commits" \
-        "${in:?}/diff" "${in:?}/protected" "${in:?}/rule-changes" "${in:?}/message"
+        "${in:?}/diff" "${in:?}/protected" "${in:?}/rule-changes" "${in:?}/config-changes" "${in:?}/message"
     echo "$sha" > "$in/head"
     echo "$base" > "$in/base"
     git rev-parse --abbrev-ref HEAD > "$in/branch"
@@ -96,11 +111,30 @@ $problems"
         echo 'none (script not on the base)' > "$in/rule-changes"
     else
         rc="$(mktemp -d)"
-        if git archive "$base" -- scripts/check-skill-rule-changes.sh scripts/check-skill-rule-changes.py \
+        # The reader of the settings goes with it when the base has one: the script may take its lists through it.
+        rc_reader="$(git ls-tree --name-only "$base" scripts/lib/project-config.sh)" || rc_reader=""
+        # shellcheck disable=SC2086 # one path or nothing
+        if git archive "$base" -- scripts/check-skill-rule-changes.sh scripts/check-skill-rule-changes.py $rc_reader \
             | tar -x -C "$rc" && bash "$rc/scripts/check-skill-rule-changes.sh" "$base" "$sha" > "$rc/out"; then
             mv -- "$rc/out" "$in/rule-changes"
         else
             echo "local-review-prepare: rule-changes: the script failed on $base" >&2
+        fi
+        rm -rf -- "$rc"
+    fi
+    # config-changes: the same with the settings check of BASE, which reads its own parts next to itself.
+    if ! config_check="$(git ls-tree --name-only "$base" scripts/check-workflow-config.sh)"; then
+        echo "local-review-prepare: config-changes: cannot read $base" >&2
+    elif [ -z "$config_check" ]; then
+        echo 'none (the base has no settings check)' > "$in/config-changes"
+    else
+        rc="$(mktemp -d)"
+        if git archive "$base" -- scripts/check-workflow-config.sh scripts/check-workflow-config.py scripts/lib/project-config.sh \
+            | tar -x -C "$rc" && bash "$rc/scripts/check-workflow-config.sh" --root "$root" --base "$base" > "$rc/out"; then
+            [ -s "$rc/out" ] || echo none > "$rc/out"
+            mv -- "$rc/out" "$in/config-changes"
+        else
+            echo "local-review-prepare: config-changes: the settings check of $base failed" >&2
         fi
         rm -rf -- "$rc"
     fi
@@ -112,13 +146,15 @@ $problems"
     echo "message file: $in/message ($(wc -c < "$in/message" | tr -d ' ') bytes)"
     echo "review tree: $tree (HEAD's files, with the instruction files of $against)"
     echo "Start the reviewer from the review tree, in three turns: run 'cd $tree' as a tool call of its own (and pwd); then,"
-    echo "in a later message and alone, start the reviewer (Agent tool, subagent_type pr-reviewer) with exactly this prompt and"
+    echo "in a later message and alone, start the reviewer (Agent tool, subagent_type $reviewer) with exactly this prompt and"
     echo "nothing else; then run 'cd $root' as a tool call of its own. A cd sent in the same message as the Agent call does not"
     echo "move the reviewer, and the hook then records nothing (scripts/local-review-gate.sh check <sha> prints its reason):"
     echo "---"
     printf 'SHA: %s\nMESSAGE_FILE: %s\n' "$sha" "$in/message"
     echo "---"
-    [ -s "$in/rule-changes" ] || echo "WARNING: $in/rule-changes was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING rule-changes" >&2
+    for file in rule-changes config-changes; do
+        [ -s "$in/$file" ] || echo "WARNING: $in/$file was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING $file" >&2
+    done
 }
 
 # review_tree <sha> <rules sha>: the repository <git common dir>/review-tree (header), on its branch local-review-tree at
@@ -173,10 +209,13 @@ self_test() {
     git init -q -b main "$repo"
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
-    mkdir -p "$repo/scripts" "$repo/.github"
-    for f in local-review-prepare.sh review-task.sh set-pr-body.sh check-protected-paths.sh check-protected-paths.py check-pr-description.sh; do
+    mkdir -p "$repo/scripts/lib" "$repo/.github" "$repo/config/workflow"
+    for f in local-review-prepare.sh review-task.sh set-pr-body.sh check-protected-paths.sh check-protected-paths.py check-pr-description.sh lib/project-config.sh; do
         cp "$SCRIPT_DIR/$f" "$repo/scripts/$f"
     done
+    # The settings of another project (reviewer demo-reviewer), so that a name left in the code is found.
+    local settings_file="$repo/config/workflow/project.json"
+    cp "$SCRIPT_DIR/check-workflow-config-fixtures/project/project.json" "$settings_file"
     printf '/scripts/ @owner\n' > "$repo/.github/CODEOWNERS"
     mkdir -p "$repo/.claude/skills/s" "$repo/sub"
     printf 'base rule\n' > "$repo/.claude/skills/s/SKILL.md"
@@ -202,6 +241,8 @@ self_test() {
     check "diff file holds the change" "+hello" 0 cat "$in/diff"
     check "protected file says unprotected" "unprotected" 0 cat "$in/protected"
     check "rule-changes file is written" "none (script not on the base)" 0 cat "$in/rule-changes"
+    check "config-changes file: a base without the check" "none (the base has no settings check)" 0 cat "$in/config-changes"
+    check "the prompt names the settings' reviewer" "subagent_type demo-reviewer)" 0 run "$tmp/body.md"
     check "message file starts with SHA" "SHA: $sha" 0 cat "$in/message"
     check "message file carries the description" "Board: -gone-task" 0 cat "$in/message"
     check "message file carries the board record" "### gone-task" 0 cat "$in/message"
@@ -271,6 +312,40 @@ self_test() {
     check "a run from a subdirectory is refused and names the root" "run it from the repository root (cd $(cd "$repo" && pwd -P))" 1 bash -c "cd '$repo/sub' && bash ../scripts/local-review-prepare.sh '$tmp/body.md'"
     check "a run from inside the git directory is refused and names the root" "inside the git directory, not in the work tree: run it from the repository root (cd $(cd "$repo" && pwd -P))" 1 bash -c "cd '$repo/.git/review-input' && bash '$repo/scripts/local-review-prepare.sh' '$tmp/body.md'"
     check "the prompt says to come back to the root" "then run 'cd $(cd "$repo" && pwd -P)' as a tool call of its own" 0 run "$tmp/body.md"
+
+    # config-changes with a base that has the settings check.
+    commit() { git -C "$repo" add -A && git -C "$repo" commit -q -m "$1"; }
+    config_is() { # config_is <description> <the whole file>
+        check "$1" "equal" 0 bash -c '[ "$(cat "$1")" = "$2" ] && echo equal || { echo "the file holds:"; cat "$1"; }' _ "$in/config-changes" "$2"
+    }
+    git -C "$repo" switch -q -c feature/epic/settings
+    cp "$SCRIPT_DIR/check-workflow-config.sh" "$SCRIPT_DIR/check-workflow-config.py" "$repo/scripts/"
+    # A stand-in for the base's rule script: it says whether the reader of the settings lies next to it.
+    printf '#!/bin/bash\n[ -f "$(dirname "$0")/lib/project-config.sh" ] && echo "reader there" || echo "no reader"\n' > "$repo/scripts/check-skill-rule-changes.sh"
+    : > "$repo/scripts/check-skill-rule-changes.py"
+    commit "chore: add the settings check"
+    git -C "$repo" switch -q -c chore/settings
+    echo four > "$repo/four.txt"; commit "chore: no settings change"
+    review_settings() { run --base feature/epic/settings "$tmp/body.md"; }
+    check "a change without settings is prepared" "prepared the review" 0 review_settings
+    config_is "config-changes: nothing is weaker" "none"
+    check "rule-changes: the base's script has the base's reader next to it" "reader there" 0 cat "$in/rule-changes"
+    sed -i.bak 's/"demo-reviewer"/"other-reviewer"/' "$settings_file" && rm "$settings_file.bak"; commit "chore: another reviewer"
+    check "a weaker setting is prepared" "prepared the review" 0 review_settings
+    config_is "config-changes: the weakening" "WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-reviewer"
+    printf '#!/bin/bash\nexit 0\n' > "$repo/scripts/check-workflow-config.sh"; commit "chore: empty the check"
+    check "a change that empties its own check is prepared" "prepared the review" 0 review_settings
+    config_is "config-changes: the base's copy judges, not the changed one" "WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-reviewer"
+    # The check fails on a file it does not know: no file, not even the one of the run before, and a warning.
+    echo x > "$repo/config/workflow/unknown.txt"; commit "chore: a settings file nobody checks"
+    check "a failing settings check is a warning" "config-changes was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING config-changes" 0 review_settings
+    check "a failing settings check leaves no file" "absent" 0 bash -c "[ -e '$in/config-changes' ] && echo present || echo absent"
+    check "the reviewer's input check then says NO_VERDICT" "NO_VERDICT: INPUT_MISSING config-changes" 1 bash "$SCRIPT_DIR/review-input-check.sh" "$repo" "$in" "$(git -C "$repo" rev-parse HEAD)" "$(git -C "$repo" rev-parse feature/epic/settings)"
+    git -C "$repo" rm -q config/workflow/unknown.txt; commit "chore: remove it"
+    check "prepared again" "prepared the review" 0 review_settings
+    check "the reviewer's input check accepts what this script writes" "OK" 0 bash "$SCRIPT_DIR/review-input-check.sh" "$repo" "$in" "$(git -C "$repo" rev-parse HEAD)" "$(git -C "$repo" rev-parse feature/epic/settings)"
+    echo '{' > "$settings_file"; commit "chore: break the settings"
+    check "settings that cannot be read are refused" "(config/workflow/project.json) cannot be used: malformed JSON" 1 review_settings
     if [ "$fails" = 0 ]; then echo "local-review-prepare.sh self-test: all passed"; else echo "local-review-prepare.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?
