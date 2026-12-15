@@ -77,6 +77,14 @@ The owner changed the plan; the edits these subtasks name to `scripts/pre-push-c
   project's files, with its reason.
 - **D17. `scripts/checks/gate-wiring.sh`**: no existing line changes (O7 stands). It goes into the same list of this project's files:
   its violation table is this project's data. A queue entry, on hold, `gate-wiring-table-as-project-data`, for the plugin split.
+- **D18. The fixtures get the five keys.** S9b's allowed paths gain the 15 fixture files of the check-workflow-config,
+  classify-changes, main-ci-status and wait-for-checks self-tests (not `wait-for-checks-fixtures/settings-malformed/project.json`, which
+  is malformed on purpose); the inline settings of the self-tests are in its paths already. They get the five keys (empty lists, except
+  where a test needs values); D16 stands: the keys are required. No other line of any fixture changes; every self-test keeps its cases
+  and passes; the "key removed" planted cases go only into the check-workflow-config fixtures. S9's second-project fixture gets the
+  keys on S9's branch.
+- **D19. The platform list stays** at `scripts/checks/self-tests.list`; nothing moves, `check-heavy-scripts` and `ci.yml` are not touched.
+  Only the platform groups of `checks/self-tests.sh` go to the key `self_test_groups`. (This replaces the move of D16.)
 - The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
   continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
   owner named the two others).
@@ -473,7 +481,21 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - scripts/wait-for-checks.sh
     - scripts/check-workflow-config.py
     - scripts/lib/project-config.sh
-    - scripts/checks/self-tests.list
+    - scripts/check-workflow-config-fixtures/cases.txt
+    - scripts/check-workflow-config-fixtures/project/project.json
+    - scripts/check-workflow-config-fixtures/reader-cases.tsv
+    - scripts/classify-changes-fixtures/rules/no-platform/project.json
+    - scripts/classify-changes-fixtures/rules/one-platform/project.json
+    - scripts/classify-changes-fixtures/rules/three-platforms/project.json
+    - scripts/main-ci-status-fixtures/project.json
+    - scripts/main-ci-status-fixtures/head-green-one-platform-project/project.json
+    - scripts/main-ci-status-fixtures/head-green-other-job-name-is-unknown/project.json
+    - scripts/main-ci-status-fixtures/recent-no-platforms/project.json
+    - scripts/main-ci-status-fixtures/recent-three-platforms/project.json
+    - scripts/wait-for-checks-fixtures/project.json
+    - scripts/wait-for-checks-fixtures/two-required-checks-green/project.json
+    - scripts/wait-for-checks-fixtures/two-required-checks-second-missing/project.json
+    - scripts/wait-for-checks-fixtures/two-required-checks-second-red/project.json
   design: no design
   ui_risk: none
   acceptance:
@@ -481,7 +503,7 @@ checks, in the full gate and not in `--static`, so a commit pays for them once a
     - "D13: every remaining (b) term is one excuse with a written reason; the excuses are one explicit list."
     - "D13: S9's check-neutral.sh, run on this subtask's tree with that list, passes, and fails on a planted term outside the list."
     - "O7: scripts/checks/gate-wiring.sh only gets new table lines; an (a) term there that needs an existing line changed stops the run for the owner."
-    - "D16: the five keys in config/workflow, required in the schema (empty list allowed) and read by the reader; this project's values give parity 0 differences; removing a key turns the gate red (a planted case); check-board.py without .gradle changes nothing inside a git tree (a test); the platform list at a fixed path under config/workflow/."
+    - "D16: the five keys in config/workflow, required in the schema (empty list allowed) and read by the reader; this project's values give parity 0 differences; removing a key turns the gate red (a planted case); check-board.py without .gradle changes nothing inside a git tree (a test); the platform list stays at scripts/checks/self-tests.list (D19); the 15 fixtures get the five keys and nothing else (D18)."
   tier2: none - no user-visible behavior
 
 - id: S9
