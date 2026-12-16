@@ -78,7 +78,7 @@ scripts/check-board.sh --next
   command, report that the epic waits for it and do not start it.
 - A record that is unclear, or whose Done when contradicts the code: stop and report.
 - A record of a roadmap step (its step id is in `docs/roadmap.md`): only once the owner has named that step to start
-  (`docs/roadmap.md`, "How a step starts"); until then report that it waits for the owner. The step's start is described
+  (`docs/roadmap.md`, "How a step starts"; the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming); until then report that it waits for the owner. The step's start is described
   in `design-folder`, "A delivery for a roadmap step", and its end in `pr-workflow`, `board.md`, rule 2.
 - Otherwise the record is the task. Its Problem and Done when are what the PR description
   must cover; the reviewer's `TASK` is that description (section 4), and the `Board: -slug`
@@ -196,7 +196,8 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   from browsing for work.
   A follow-up that needs the owner is an entry too (`--kind owner`, its question in the report); once the owner
   has answered a question that was its only reason, it becomes an agent entry (`queue.sh set <slug> kind=agent`).
-  Board instead: an owner-opened decision or design, an epic, an owner-opened sweep finding, a flake at count 3.
+  Board instead: an owner-opened decision or design, an epic, an owner-opened sweep finding, a flake at count 3, the
+  records of a roadmap step.
 - Do what `scripts/queue/queue.sh next` prints (`add` and `set` end with a `next:` line that is the
   same answer: follow it, not your own plan, so a second entry is built only while the first is
   pushed), and record every change of an entry's state with

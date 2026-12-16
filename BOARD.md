@@ -1,7 +1,8 @@
 # Board
 
 The backlog of what the agent does not do on its own: open epics, owner decisions or designs the
-owner opened, findings of an owner-opened sweep and flakes at count 3. A follow-up found while a
+owner opened, findings of an owner-opened sweep, flakes at count 3 and the records of a roadmap step. A follow-up
+found while a
 task is done is an entry of the local queue, not a record, also when it needs the owner
 (`pr-workflow`, "Board", rule 1). It is not a plan or a status tracker: if a record exists, the
 item is open. Records are only added,

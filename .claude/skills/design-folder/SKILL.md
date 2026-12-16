@@ -54,7 +54,7 @@ An epic plan names, for every UI step, `design/<feature>/spec.md#<state-id>` or 
 The order of a step's start is the project's roadmap file, `docs/roadmap.md`, "How a step starts" (owner decision of
 2026-12-16). Who does what:
 
-1. The owner names the step to start. Nothing of the step starts before that.
+1. The owner names the step to start: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming. Nothing of the step starts before that.
 2. The designer writes the design and `design/<feature>/spec.md`. The spec's first lines name `design_id` (the folder name),
    `roadmap_step` (the step's id in `docs/roadmap.md`) and `board_records`: the names of the step's board records, which
    the designer chooses, because the agent never edits a file of `design/`.
@@ -64,10 +64,11 @@ The order of a step's start is the project's roadmap file, `docs/roadmap.md`, "H
    naming the step and the design (`pr-workflow`, `board.md`, rule 1), and fills the step's `Board:` line in
    `docs/roadmap.md` with those names. It never chooses a record name of its own.
 5. Then each record is a task, or an epic whose plan names the step and the record (`epic-orchestration`, "The plan").
-6. When the step's definition of done is met, the step is ticked and its records are deleted (`pr-workflow`, `board.md`,
-   rule 2).
+6. Each record is deleted by the PR that does its work. When the step's definition of done is met, the step is ticked,
+   and that PR deletes the step's records still left (`pr-workflow`, `board.md`, rule 2).
 
-A step with no design skips items 2 and 3; its records come in the PR the owner names for its start. Who this project's
+A step with no design skips items 2 and 3. Its record names are in the owner's task text for its start (written by the
+designer and approved by the owner), its records come in that PR, and the agent uses exactly those names. Who this project's
 designer is, and how a delivery reaches the agent: `project-profile`, `design.md`.
 
 ## Implementation rules

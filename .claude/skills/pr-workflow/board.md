@@ -3,7 +3,8 @@
 Moved word for word from `SKILL.md`, "Board". The rules are unchanged; they are still cited as `pr-workflow`, "Board", rule N.
 
 `BOARD.md` at the repo root is the backlog of what the agent does not do on its own: epics, owner
-decisions or designs the owner opened, findings of an owner-opened sweep and flakes at count 3 (rule 1).
+decisions or designs the owner opened, findings of an owner-opened sweep, flakes at count 3 and the records of a
+roadmap step (rule 1).
 A follow-up found while a task is done is a PR of the local queue (`agent-loop`, section 9), not a
 record, also when it needs the owner. A record exists only while its item is open. Its header gives the record format, including `Order` (unique
 integer, ascending = do first, across all sections) and the optional `After` (slugs that must
@@ -15,7 +16,7 @@ step of the gate and of CI's `tooling` job.
    record that the project plans like one: `project-profile`, "Board"), it starts with the plan under `docs/epics/` for the human to
    approve, not with code. An epic whose approved plan is on `main` is run only on the owner's
    command "run the epic `<slug>`" (`epic-orchestration`, "The command"). A record of a roadmap step is taken only once
-   the owner has named the step to start (`agent-loop`, section 1).
+   the owner has named the step to start (`agent-loop`, section 1: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming).
 1. **Add.** Everything this PR leaves for later that the sweep ("Docs follow the code you
    changed") does not fix goes somewhere, in every run, whether or not the task came from the
    board. A same-subject item within the bound is fixed, never left. Of the rest:
@@ -30,7 +31,8 @@ step of the gate and of CI's `tooling` job.
      opened; an epic; a finding of an owner-opened sweep (rule 4); a flake escalated
      at count 3 ("Flake log"; a runner-not-acquired failure never is); and the records of a roadmap step, added in the
      PR that brings the step's design into `design/` (or, for a step with no design, the PR the owner names for its
-     start), with exactly the names of the spec's `board_records` (`design-folder`, "A delivery for a roadmap step").
+     start), with exactly the names of the spec's `board_records`, or, for a step with no design, of the owner's task
+     text for its start (`design-folder`, "A delivery for a roadmap step").
      An `[important]` reviewer finding not fixed in the PR is deferred as
      `queued <slug>` (a queue entry and a PR of its own, the push hook checks that the entry exists)
      or, when it is one of the items above, as `board record <slug>`.
@@ -43,9 +45,9 @@ step of the gate and of CI's `tooling` job.
    `Order` and, only if it truly can't start before another record is done, an `After`.
 2. **Delete.** When the task starts from a board record, delete that record in the PR that
    does the work, as its own commit (`chore(board): remove <slug>`).
-   A PR closed unmerged never deletes it from `main`. The records of a roadmap step are deleted in the PR that
-   ticks the step in `docs/roadmap.md` (`- [x]`, with the merge commit or PR next to it) once its definition of done
-   is met; a record of a step that is not ticked stays. If the work only partly resolves
+   A PR closed unmerged never deletes it from `main`. A record of a roadmap step is deleted the same way, by the PR
+   that does its work. The PR that ticks the step in `docs/roadmap.md` (`- [x]`, with the merge commit or PR next to
+   it), once its definition of done is met, deletes only the step's records that are still on the board. If the work only partly resolves
    the record, narrow its Problem/Done when instead. If the record is obsolete, delete it
    and say why in the PR. The same commit removes the slug from every other record's
    `After` and from every board mention in the skills and docs, or `check-board.sh` fails. It also
