@@ -77,6 +77,9 @@ scripts/check-board.sh --next
   `epic-orchestration` (`running-an-epic.md`), which is a run of its own and does not use the queue. Without that
   command, report that the epic waits for it and do not start it.
 - A record that is unclear, or whose Done when contradicts the code: stop and report.
+- A record of a roadmap step (its step id is in `docs/roadmap.md`): only once the owner has named that step to start
+  (`docs/roadmap.md`, "How a step starts"); until then report that it waits for the owner. The step's start is described
+  in `design-folder`, "A delivery for a roadmap step", and its end in `pr-workflow`, `board.md`, rule 2.
 - Otherwise the record is the task. Its Problem and Done when are what the PR description
   must cover; the reviewer's `TASK` is that description (section 4), and the `Board: -slug`
   line brings the record to it.
