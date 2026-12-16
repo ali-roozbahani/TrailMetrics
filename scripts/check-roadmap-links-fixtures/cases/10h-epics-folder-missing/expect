@@ -1,0 +1,3 @@
+exit: 1
+delete: docs/epics
+contains: check-roadmap-links: FAILED: cannot read docs/epics/: not found

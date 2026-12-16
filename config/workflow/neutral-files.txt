@@ -86,6 +86,9 @@ scripts/skill-changes-digest.sh
 scripts/check-board.sh
 scripts/check-board.py
 scripts/check-board-fixtures/
+scripts/check-roadmap-links.sh
+scripts/check-roadmap-links.py
+scripts/check-roadmap-links-fixtures/
 scripts/check-workflow-guard.sh
 scripts/check-ci-triggers.sh
 scripts/check-ci-triggers.py

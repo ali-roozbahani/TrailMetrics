@@ -26,6 +26,8 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/check-heavy-scripts.py`: the logic of `check-heavy-scripts.sh`.
 - `scripts/check-board.sh`: `BOARD.md`'s record format, Order/After, dangling mentions, and (`--base`) a deleted record's slug still named elsewhere; `--next` prints the record to take.
 - `scripts/check-board.py`: the implementation behind `check-board.sh`.
+- `scripts/check-roadmap-links.sh`: the links between `docs/roadmap.md`, `design/`, `BOARD.md` and `docs/epics/`, both ways; an unreadable source fails it.
+- `scripts/check-roadmap-links.py`: the implementation behind `check-roadmap-links.sh`.
 - `scripts/check-protected-paths.sh`: classifies a diff or files as protected from `.github/CODEOWNERS`; `--validate` checks the file.
 - `scripts/check-protected-paths.py`: the implementation behind `check-protected-paths.sh`.
 - `scripts/lib/project-config.sh`: the only reader of the project's settings, `config/workflow/project.json` (accounts, agents, required checks, platforms and their UI suites, secret files, shared daemons, open skill folders): sourced by the Bash scripts, or run with `--get <key>` and `--list <key>`; it finds the project from git and fails closed (non-zero, one line on stderr, nothing on stdout); `--self-test`.

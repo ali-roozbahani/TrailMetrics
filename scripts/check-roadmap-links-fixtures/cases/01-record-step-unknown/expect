@@ -1,0 +1,3 @@
+exit: 1
+sub: BOARD.md | - Roadmap step: P2 | - Roadmap step: P7
+contains: 'directions-mode': Roadmap step 'P7' is not a step of docs/roadmap.md

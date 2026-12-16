@@ -1,0 +1,3 @@
+exit: 1
+delete: docs/roadmap.md
+contains: check-roadmap-links: FAILED: cannot read docs/roadmap.md: not found

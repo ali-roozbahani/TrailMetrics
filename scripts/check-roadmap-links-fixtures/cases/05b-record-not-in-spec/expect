@@ -1,0 +1,3 @@
+exit: 1
+sub: design/route/spec.md | board_records: route-panel, route-sheet | board_records: route-sheet
+contains: 'route-panel': names design 'route', but design/route/spec.md's board_records does not list it

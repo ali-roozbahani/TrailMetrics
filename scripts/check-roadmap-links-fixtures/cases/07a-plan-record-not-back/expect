@@ -1,0 +1,3 @@
+exit: 1
+sub: docs/epics/route-redesign.md | - **Board records:** route-panel | - **Board records:** route-panel, directions-mode
+contains: docs/epics/route-redesign.md: Board records lists 'directions-mode', whose Epic is 'none'

@@ -1,0 +1,5 @@
+exit: 1
+sub: design/route/spec.md | Route is the main screen. | Route is the main screen.\nboard_records: route-panel
+sub: design/route/spec.md | design_id: route | Design-ID: route
+contains: design/route/spec.md:1: a link line not in the form
+contains: 'board_records' after the first `## ` heading, where it is not read

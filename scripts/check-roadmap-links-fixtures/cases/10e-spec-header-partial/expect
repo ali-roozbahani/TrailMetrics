@@ -1,0 +1,3 @@
+exit: 1
+sub: design/route/spec.md | board_records: route-panel, route-sheet\n | 
+contains: design/route/spec.md: the header has design_id, roadmap_step but not 'board_records'
