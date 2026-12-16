@@ -55,8 +55,11 @@
 #   Also refused: a git command whose subcommand is push, remote, config, credential, update-ref, worktree, fetch or
 #   pull (`git_rule`). The text is read with its quotes and backslashes removed, so a name written in pieces
 #   (`g"i"t`, `'git'`, `gi\t`, `git "pu"sh`) or inside `bash -c '...'`, behind env or xargs, by its path, after global
-#   options or run by `git rebase -x` is judged as the command it runs. The subcommand decides, not a word anywhere:
-#   `git grep x -- config`, `git log --grep push` are reads and pass. Refused as well: an unknown git global
+#   options or run by `git rebase -x` is judged as the command it runs. For a read-only subcommand (GIT_READ_ONLY:
+#   grep, log, show, diff, ls-files, status, blame, cat-file, rev-parse, rev-list, shortlog, describe) the subcommand
+#   decides, so `git grep x -- config` and `git log --grep push` pass; any other git command whose arguments hold one
+#   of the eight words as a word is refused, as before (`git commit -m 'fix the remote word'`; owner decision of
+#   2026-12-16, option (b)). Refused as well: an unknown git global
 #   option, a subcommand built from a variable, a glob or a substitution, a dashed helper (`git-push`,
 #   `git-remote-https`), `git grep -O` (it starts a program), `git -c`, `--config-env`, `--exec-path` or an
 #   `alias.` (an alias can be a push), and any command whose command word is a variable or a substitution
@@ -236,15 +239,19 @@ unsplit() { local t="${1//\\$'\n'/ }"; printf '%s' "$t" | tr -d "\"'\\\\"; }
 # GIT_REFUSED: the git subcommands the worker may not run (push, remotes, config, credentials, refs, worktrees, fetching).
 GIT_REFUSED=' push remote config credential update-ref worktree fetch pull '
 GIT_REFUSED_MSG="a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here"
+# GIT_READ_ONLY: the read-only subcommands whose arguments may spell a refused word (`git grep x -- config`).
+GIT_READ_ONLY_LIST="grep, log, show, diff, ls-files, status, blame, cat-file, rev-parse, rev-list, shortlog, describe"
+GIT_READ_ONLY=" ${GIT_READ_ONLY_LIST//, / } "
 
 # git_rule <command>: refuses a git command by its subcommand, not by a word anywhere in it. Every word `git` or `*/git` of
 # every simple command is judged (also behind env, xargs, bash -c and inside git rebase -x), its global options skipped;
 # the first other word is the subcommand. An unknown global option, a subcommand that is a variable, a glob or a
 # substitution, `-c`, `--config-env`, `--exec-path`, a dashed helper (`git-push`, `git-remote-https`) and
-# `git grep -O` (it starts a program) are refused too. A read-only subcommand whose arguments only spell a refused word
-# (`git grep x -- config`, `git log --grep push`) is allowed.
+# `git grep -O` (it starts a program) are refused too. A read-only subcommand (GIT_READ_ONLY) whose arguments spell a
+# refused word (`git grep x -- config`, `git log --grep push`) is allowed; any other subcommand with such a word among
+# its arguments is refused, after every git word of the command has been judged.
 git_rule() {
-    local seg w base j n sub o
+    local seg w base j n sub o later=""
     local -a ws
     while IFS= read -r seg; do
         read -r -a ws <<< "$seg"
@@ -279,6 +286,14 @@ git_rule() {
                 *'$'* | *'*'* | *'?'* | *'['* | *'{'*) deny "git '$sub': the git command is built from a variable, a glob or a substitution, so the guard cannot tell which one runs" ;;
             esac
             case "$GIT_REFUSED" in *" $sub "*) deny "$GIT_REFUSED_MSG (git $sub); commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
+            # Only a read-only subcommand may carry a refused word among its arguments (owner decision of 2026-12-16,
+            # option (b)); any other git command with such a word is refused, as the old word rule did.
+            case "$GIT_READ_ONLY" in
+                *" $sub "*) ;;
+                *) for o in "${ws[@]:$j}"; do
+                       case "$GIT_REFUSED" in *" $o "*) [ -n "$later" ] || later="$GIT_REFUSED_MSG: 'git $sub' has the word '$o' among its arguments, and only a read-only git command ($GIT_READ_ONLY_LIST) may; commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
+                   done ;;
+            esac
             if [ "$sub" = grep ]; then
                 for o in "${ws[@]:$j}"; do
                     case "$o" in -O* | --open-files-in-pager*) deny "git grep $o starts a program: not allowed here" ;; esac
@@ -286,6 +301,8 @@ git_rule() {
             fi
         done
     done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
+    # The argument rule is judged after every git word, so that a refused subcommand is named first.
+    [ -z "$later" ] || deny "$later"
 }
 
 # command_word_rule <command>: refuses a simple command whose command word is a variable or a substitution (`$G push`,
@@ -886,6 +903,20 @@ self_test() {
     expect "git diff of a config path" 0 "$wt" Bash "$(bash_in 'git diff -- config/workflow/project.json')"
     expect "git show of a file under config" 0 "$wt" Bash "$(bash_in 'git show HEAD:config/workflow/project.json')"
     expect "git ls-files of the words remote and fetch" 0 "$wt" Bash "$(bash_in 'git ls-files remote fetch')"
+    # Option (b): only the read-only subcommands may carry a refused word among their arguments.
+    local ro words8=(push remote config credential update-ref worktree fetch pull) k=0
+    for ro in grep log show diff ls-files status blame cat-file rev-parse rev-list shortlog describe; do
+        expect "read-only git $ro with '${words8[$((k % 8))]}' among its arguments" 0 "$wt" Bash "$(bash_in "git $ro x ${words8[$((k % 8))]}")"
+        k=$((k + 1))
+    done
+    for ro in commit add restore checkout stash; do
+        for sub in "${words8[@]}"; do
+            expect "git $ro with '$sub' among its arguments" 2 "$wt" Bash "$(bash_in "git $ro -m 'fix the $sub word'")" "has the word '$sub' among its arguments"
+        done
+    done
+    expect "git commit -m with a refused word in single quotes" 2 "$wt" Bash "$(bash_in "git commit -q -m 'fix the remote word'")" "has the word 'remote'"
+    expect "git commit with a refused word as part of a path is no word" 0 "$wt" Bash "$(bash_in 'git add config/x.json && git commit -q -m x')"
+    expect "a refused subcommand is named before an argument word" 2 "$wt" Bash "$(bash_in "git rebase -x 'git fetch origin' HEAD~1")" "(git fetch)"
 
     # After a block (the S6 case): the worker reads only its own allowed paths, build/worker-logs/ and its task file.
     rm -rf "$tmp/blocked"
