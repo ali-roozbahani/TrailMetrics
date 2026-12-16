@@ -171,8 +171,8 @@ $problems"
 # reading_sections <sha> <base> <input dir>: the two sections appended to the reviewer's message (owner decision of
 # 2026-12-16, queue entry reviewer-reads-code-before-cannot-judge). "Files to read line by line": the list of
 # scripts/local-review-gate.sh must-read, the one that `record` writes with the report and `check` holds the report to.
-# "Try to get around the rule": only when the diff changes a guard, a hook or a rule (a file under scripts/subagent/,
-# scripts/claude-hooks/ or config/workflow/, .claude/settings.json, or a rule line that rule-changes lists).
+# "Try to get around the rule": only when the diff changes a script, a guard, a hook, the settings or a rule (a file
+# under scripts/ or config/workflow/, .claude/settings.json, or a rule line that rule-changes lists).
 reading_sections() {
     local sha="$1" base="$2" in="$3" list rules
     list="$("$SCRIPT_DIR/local-review-gate.sh" must-read "$sha" "$base")" || return 1
@@ -180,15 +180,15 @@ reading_sections() {
     printf '(Added by scripts/local-review-prepare.sh.) Read each file below in full, line by line, with its diff, before the\n'
     printf 'report. A protected path, an escalation or the size of the diff is no reason to skip one.\n\n'
     if [ -n "$list" ]; then printf '%s\n' "$list" | sed 's/^/- /'; else echo "none"; fi
-    rules="$(git diff --name-only --no-renames "$base" "$sha" \
-        | grep -E '^(scripts/subagent/|scripts/claude-hooks/|config/workflow/|\.claude/settings\.json$)' || true)"
+    rules="$(git -c core.quotepath=off diff --name-only --no-renames "$base" "$sha" \
+        | grep -E '^(scripts/|config/workflow/|\.claude/settings\.json$)' || true)"
     if [ -s "$in/rule-changes" ] && ! sed -n 1p "$in/rule-changes" | grep -q '^none'; then
         rules="${rules:+$rules
 }(the rule lines that rule-changes lists)"
     fi
     [ -n "$rules" ] || return 0
     printf '\n## Try to get around the rule\n\n'
-    printf '(Added by scripts/local-review-prepare.sh.) The diff changes a guard, a hook or a rule:\n\n'
+    printf '(Added by scripts/local-review-prepare.sh.) The diff changes a script, a guard, a hook, the settings or a rule:\n\n'
     printf '%s\n' "$rules" | sed 's/^/- /'
     printf '\nFor each rule it adds or changes, try to get around it. The read side: can a call it allows read what it\n'
     printf 'should not? The write side: can a call it allows write or run what it should not? Each way found is a finding.\n'
@@ -465,10 +465,10 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     mkdir -p "$repo/.claude/agents"; printf '#!/bin/bash\n' > "$repo/scripts/new-tool.sh"; printf 'agent\n' > "$repo/.claude/agents/y.md"
     mkdir -p "$repo/docs"; printf 'doc\n' > "$repo/docs/x.md"; commit "chore: a script, an agent, a doc, a deleted skill page"
     run "$tmp/body.md" >/dev/null 2>&1 || true
-    check "must-read: the section lists the script and the .claude file" "- .claude/agents/y.md
-- scripts/new-tool.sh" 0 sed -n '/^## Files to read line by line$/,$p' "$in/message"
+    check "must-read: the section lists the .claude file" "- .claude/agents/y.md" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
+    check "must-read: the section lists the script" "- scripts/new-tool.sh" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
     check "must-read: not a deleted file, not a doc" "absent" 0 bash -c "sed -n '/^## Files to read line by line\$/,\$p' '$in/message' | grep -qE 'OLD.md|docs/x.md' && echo present || echo absent"
-    check "must-read: a diff with no guard, hook or rule file gets no section to get around the rule" "absent" 0 bash -c "grep -q '^## Try to get around the rule' '$in/message' && echo present || echo absent"
+    check "must-read: a script in the diff gets the section to get around the rule" "- scripts/new-tool.sh" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
     git -C "$repo" switch -q -c chore/hook main
     mkdir -p "$repo/scripts/claude-hooks"; printf '#!/bin/bash\n' > "$repo/scripts/claude-hooks/h.sh"; commit "chore: a hook"
     run "$tmp/body.md" >/dev/null 2>&1 || true

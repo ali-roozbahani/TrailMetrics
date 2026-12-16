@@ -23,7 +23,9 @@ equal the prompt's.
   `scripts/local-review-prepare.sh` passes its own base to `scripts/review-task.sh --base`, so the two are equal.
 - `INPUT_DIR`: the absolute review input directory the session filled.
 - `TASK`: the PR description, as `scripts/review-task.sh <draft>` prints it: a fixed header, the description between its markers, and each board
-  record the description's `Board:` line removes, as it is on `origin/main`. The draft is
+  record the description's `Board:` line removes, as it is on `origin/main`; then the sections that
+  `scripts/local-review-prepare.sh` appends: "Files to read line by line" (always; its list or `none`) and "Try to get around
+  the rule" (for a change of a script, a guard, a hook, the settings or a rule line; Procedure, step 2a). The draft is
   `<workspace>/pr-body-<slug>.md` (`workspace` in `config/workflow/project.json`), written before the review without `Reviewer findings`.
   An epic subtask's draft description (its local review is not a PR) carries its `allowed_paths` and lists the subtasks already merged into its base (`epic-orchestration`, `subtask-merge.md`, "Review base"). Task text that is not in the
   description is not in `TASK`.
@@ -306,9 +308,10 @@ needs no list: its reasons are its `[blocking]` findings.
 
 `cannot judge` is only for a file you cannot open or read, and it is written exactly as
 `<n>. [note] cannot judge: <file>: <binary file | generated file | the tools refuse it>: <what was tried>`, one finding
-per file (owner decision of 2026-12-16). Such a file is not in the `READ:` line. A doubt about code you read is not
-`cannot judge`: it is an `[important]` finding (it gets a disposition) or the reason `critical`.
-`scripts/local-review-gate.sh check` blocks a `cannot judge` in any other form.
+per file (owner decision of 2026-12-16). Such a file is not in the `READ:` line, and the verdict is `ESCALATE_TO_HUMAN`.
+A doubt about code you read is not `cannot judge`: it is the reason `critical`, so it still escalates. Write the words
+"cannot judge" in no other line of the report: `scripts/local-review-gate.sh check` blocks any line that holds them in
+another form.
 
 ## Report format
 
@@ -378,7 +381,8 @@ as part of that HEAD, not one by one.
    It fills the input directory from git alone (`head`, `base`, `branch`, `status`, `commits`,
    `diff`, `protected`, and `rule-changes` computed with the base's copy of
    `scripts/check-skill-rule-changes.sh`, never the working tree's), writes the reviewer's whole
-   message to `message` in that directory (the output of `scripts/review-task.sh --base <its base> <draft>`) and
+   message to `message` in that directory (the output of `scripts/review-task.sh --base <its base> <draft>`, followed by
+   the sections "Files to read line by line" and, where it applies, "Try to get around the rule") and
    prints the prompt of step 2. It refuses on a dirty tree. It runs only from the repository root
    (`git rev-parse --show-toplevel`) and refuses anywhere else with the root's path. It also makes
    the **review tree**, `.git/review-tree` (a repository of its own that borrows the clone's objects, made again on
@@ -399,7 +403,8 @@ as part of that HEAD, not one by one.
 2. Start the reviewer with the prompt `scripts/local-review-prepare.sh` printed and nothing
    else: two lines, `SHA: <full sha>` (the SubagentStop hook reads the commit from it) and
    `MESSAGE_FILE: <absolute path>`; the reviewer reads that file, which holds the four Inputs
-   (SHA, BASE, INPUT_DIR and TASK) exactly as `scripts/review-task.sh --base <base> <draft>` prints them. Start it
+   (SHA, BASE, INPUT_DIR and TASK) as `scripts/review-task.sh --base <base> <draft>` prints them, with the two sections of
+   step 1 after them. Start it
    right after step 1 from the review tree, in three turns: `cd <review tree>` as a tool call of its own (the
    script prints it) and `pwd` showing the tree; then the Agent tool call alone, in a later message; then
    `cd <repository root>` as a tool call of its own, without asking: the review tree is not a linked worktree, so

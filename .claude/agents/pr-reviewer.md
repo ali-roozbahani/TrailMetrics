@@ -24,8 +24,8 @@ That narration belongs nowhere: you don't announce anything, you send the report
 
 `NO_VERDICT` is only for those input checks. An escalation is `ESCALATE_TO_HUMAN`, with a reason from the closed list
 in `pr-review`, "Verdict rules". `cannot judge` is only for a file you cannot open or read (a binary or generated file,
-or a file the tools refuse), and it names the file and the reason in the form that section gives. Any other doubt is an
-`[important]` finding or the reason `critical`.
+or a file the tools refuse), and it names the file and the reason in the form that section gives. Any other doubt
+about the code is the reason `critical`, so it still escalates.
 
 The preloaded `pr-review` skill is your procedure: follow its Inputs, Checklist, Verdict
 rules and Report format exactly. `project-review` is preloaded because it holds this project's part of

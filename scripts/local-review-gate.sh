@@ -42,10 +42,12 @@
 #   - a report whose fourth line is not `READ: none` or `READ: <file>, <file>, ...`;
 #   - a line that says `cannot judge` and is not `<n>. [note] cannot judge: <file>: <binary file | generated file |
 #     the tools refuse it>: <what was tried>`;
-#   - a file named both in READ and in a `cannot judge` finding;
+#   - a file named both in READ and in a `cannot judge` finding, and a `cannot judge` under another verdict than
+#     ESCALATE_TO_HUMAN;
 #   - a file of the list that is neither in READ nor in a `cannot judge` finding.
 # It also blocks a review recorded without a list, once the rule binds. Its limit: it checks what the report says it read, not that the
-# reviewer read it.
+# reviewer read it. A known limit (queue entry review-gate-epic-base-bound): a made-up local feature/epic/* branch is taken
+# as an epic base, which can shorten the list; the epic's final review against main reads every file. When origin/main cannot be read, `record` records nothing and `check` blocks a review without a list.
 #
 # Records: ${LOCAL_REVIEWS_DIR:-<state_dir>/local-reviews}/<sha>/report (latest report),
 # report.<n> (earlier reports of the same sha, kept), dispositions (first line `report <sha256>`,
@@ -117,7 +119,7 @@ count_tag() {
 must_read_files() {
     local files f prot
     local -a list
-    files="$(git diff --name-only --no-renames --diff-filter=d "$2" "$1")" || return 1
+    files="$(git -c core.quotepath=off diff --name-only --no-renames --diff-filter=d "$2" "$1")" || return 1
     [ -n "$files" ] || return 0
     list=()
     while IFS= read -r f; do [ -z "$f" ] || list+=("$f"); done <<<"$files"
@@ -129,13 +131,23 @@ must_read_files() {
     } | { grep -v '^$' || true; } | sort -u
 }
 
-# read_rule_on_main: 0 when origin/main's review skill has the READ line in its report format (the rule binds).
-read_rule_on_main() { git show origin/main:.claude/skills/pr-review/SKILL.md 2>/dev/null | grep -q '^READ: '; }
+# read_rule_on_main: 0 when origin/main's review skill has the READ line in its report format (the rule binds), 1 when
+# it has none, 2 when origin/main cannot be read (no answer: `record` records nothing and `check` blocks). The skill is
+# read whole first: a pipe into `grep -q` could end `git show` early and read as "no rule".
+read_rule_on_main() {
+    local skill
+    git rev-parse --verify --quiet origin/main >/dev/null 2>&1 || return 2
+    if ! git cat-file -e origin/main:.claude/skills/pr-review/SKILL.md 2>/dev/null; then return 1; fi
+    skill="$(git show origin/main:.claude/skills/pr-review/SKILL.md 2>/dev/null)" || return 2
+    grep -q '^READ: ' <<<"$skill"
+}
 
 # must_read_record <sha>: the content of <sha>/must-read (header), or 1 when it cannot be computed.
 must_read_record() {
-    local sha="$1" in mb base b
-    if ! read_rule_on_main; then
+    local sha="$1" in mb base b rc=0
+    read_rule_on_main || rc=$?
+    [ "$rc" != 2 ] || return 1
+    if [ "$rc" = 1 ]; then
         echo "# not required: origin/main's .claude/skills/pr-review/SKILL.md has no READ line yet (a change is not judged by a rule it adds itself)"
         return 0
     fi
@@ -279,7 +291,7 @@ block() { echo "Blocked: $*" >&2; exit 1; }
 
 # read_check <report> <must-read file> <sha>: the reading rule (header). Blocks, or returns 0.
 read_check() {
-    local report="$1" list="$2" sha="$3" l4 read_s cj line f
+    local report="$1" list="$2" sha="$3" verdict="${4:-}" l4 read_s cj line f
     l4="$(sed -n 4p "$report")"
     [[ "$l4" =~ ^READ:\ (.+)$ ]] || block "the local review of ${sha:0:12} has no 'READ: <file>, <file>, ...' line as its fourth line: the report names the files it read line by line (pr-review, \"Report format\"). Ask the reviewer again."
     read_s=" ${BASH_REMATCH[1]//, / } "
@@ -291,6 +303,7 @@ read_check() {
             || block "the local review of ${sha:0:12} says 'cannot judge' in another form than '<n>. [note] cannot judge: <file>: <binary file | generated file | the tools refuse it>: <what was tried>' (cannot judge is only for a file the reviewer cannot open): $line"
         f="${BASH_REMATCH[1]}"
         case "$read_s" in *" $f "*) block "the local review of ${sha:0:12} names $f both in its READ line and as cannot judge." ;; esac
+        [ "$verdict" = ESCALATE_TO_HUMAN ] || block "the local review of ${sha:0:12} says cannot judge for $f but its verdict is $verdict: cannot judge is an escalation (pr-review, \"Verdict rules\")."
         cj="$cj$f "
     done < <(grep -i 'cannot judge' "$report" || true)
     while IFS= read -r f; do
@@ -339,7 +352,7 @@ reviewer_name() {
 }
 
 cmd_check() {
-    local sha="${1:-}" dir report verdict reviewed blocking imp unparsed lines want got line n=0 why
+    local sha="${1:-}" dir report verdict reviewed blocking imp unparsed lines want got line n=0 why rr
     [[ "$sha" =~ $SHA_RE ]] || die "check: usage: check <full sha>"
     need_reviews_dir || block "$SETTINGS_PROBLEM. So it is not known whether a review of ${sha:0:12} is recorded."
     dir="$REVIEWS_DIR/$sha"
@@ -366,11 +379,13 @@ $why}"
     [ "$blocking" -eq 0 ] || block "the local review of ${sha:0:12} has $blocking [blocking] finding(s). Fix them as a new commit and review the new HEAD."
     if [ ! -f "$dir/must-read" ]; then
         # A record without a list blocks once the rule binds; before that (the PR that adds it) it is not required.
-        read_rule_on_main && block "no list of the files to read is recorded with the review of ${sha:0:12} (record writes it). Run the $(reviewer_name) again on this commit."
+        rr=0; read_rule_on_main || rr=$?
+        [ "$rr" != 2 ] || block "origin/main cannot be read, so it is not known whether the review of ${sha:0:12} had to name the files it read. Run git fetch origin."
+        [ "$rr" != 0 ] || block "no list of the files to read is recorded with the review of ${sha:0:12} (record writes it). Run the $(reviewer_name) again on this commit."
     fi
     case "$(sed -n 1p "$dir/must-read" 2>/dev/null || echo '# not required')" in
         "# not required"*) ;;
-        "# required"*) read_check "$report" "$dir/must-read" "$sha" ;;
+        "# required"*) read_check "$report" "$dir/must-read" "$sha" "$verdict" ;;
         *) block "the list of the files to read of ${sha:0:12} is not in its form. Run the $(reviewer_name) again on this commit." ;;
     esac
     if [ "$imp" -gt 0 ]; then
@@ -614,6 +629,21 @@ self_test() {
         *) echo "FAIL read rule: the recorded base is: $(sed -n 1p "$LOCAL_REVIEWS_DIR/$s2/must-read")" >&2; fails=$((fails + 1)) ;; esac
     reset; rd "READ: none"
     run "read rule: READ none with files to read: blocked" 1 chk "$s2"
+    # The local review of dd97bb13: cannot judge escalates; a path git would quote; an origin/main that cannot be read.
+    reset; { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: .claude/skills/s.md, scripts/new.sh\n' "$s2"
+             printf '1. [note] cannot judge: config/workflow/x.json: binary file: Read returned no text\n'; } \
+        | bash "$SCRIPT_DIR/local-review-gate.sh" record "$s2" >/dev/null
+    run "read rule: cannot judge under APPROVE: blocked" 1 chk "$s2"; says "read rule: the reason names the verdict" "cannot judge is an escalation"
+    printf 'x\n' >"$r2/scripts/ünï.sh"; git -C "$r2" add -A && git -C "$r2" commit -q -m "a name git would quote"
+    case "$(bash "$SCRIPT_DIR/local-review-gate.sh" must-read "$(git -C "$r2" rev-parse HEAD)" "$(git -C "$r2" rev-parse origin/main)")" in
+        *"scripts/ünï.sh"*) echo "ok   read rule: a path with non-ASCII characters stays in the list" ;;
+        *) echo "FAIL read rule: the non-ASCII path fell out of the list" >&2; fails=$((fails + 1)) ;; esac
+    git -C "$r2" reset -q --hard "$s2"
+    git -C "$r2" update-ref -d refs/remotes/origin/main
+    reset; run "read rule: origin/main cannot be read: nothing is recorded" 1 rd "READ: $all"
+    mkdir -p "$LOCAL_REVIEWS_DIR/$s2"; printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: none\nNo findings.\n' "$s2" >"$LOCAL_REVIEWS_DIR/$s2/report"
+    run "read rule: origin/main cannot be read: a review without a list blocks" 1 chk "$s2"; says "read rule: the reason names origin/main" "origin/main cannot be read"
+    git -C "$r2" update-ref refs/remotes/origin/main "$(git -C "$r2" rev-parse HEAD~1)"
     # Without the rule on origin/main (the PR that adds it, or a project without it): not required.
     git -C "$r2" update-ref refs/remotes/origin/main "$(git -C "$r2" rev-parse HEAD~1)"
     printf '# Review\n' >"$r2/.claude/skills/pr-review/SKILL.md"; git -C "$r2" commit -q -am "no rule"
