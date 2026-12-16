@@ -107,6 +107,11 @@ The owner changed the plan; the edits these subtasks name to `scripts/pre-push-c
 - **D24. S10's mechanical rename may use tools**: `git mv` and one substitution command per name pair, each quoted with its file list
   in the hand-back; the byte-for-byte reverse proof must pass. Every other edit stays Write and Edit only; any other use of `sed -i`,
   heredocs or low-level git is a deviation to report.
+- **D25. S10 accepted; the two remaining `TM_` names rejected**: the five settings lines of S10's review are accepted (in
+  `config/workflow/neutral-files.txt`, the four old method folder lines, listed again under the new names, and the line
+  `project scripts/checks/parity/`, removed with the harness). The [important] finding on the two remaining `TM_` names is rejected:
+  `scripts/checks/gate-wiring.sh:257` works because line 199 exports both names, and O7 forbids changing the file;
+  `CI_FLAKES.md:105` is a history line.
 - The list of this project's files and the excuses are lines of S9's `config/workflow/neutral-files.txt` (S9's file), set when S9
   continues. The move of the platform list removes `scripts/checks/self-tests.list`, so S9b's allowed paths name that file too (the
   owner named the two others).
