@@ -44,7 +44,7 @@
 #     the tools refuse it>: <what was tried>`;
 #   - a file named both in READ and in a `cannot judge` finding;
 #   - a file of the list that is neither in READ nor in a `cannot judge` finding.
-# It also blocks a review recorded without a list. Its limit: it checks what the report says it read, not that the
+# It also blocks a review recorded without a list, once the rule binds. Its limit: it checks what the report says it read, not that the
 # reviewer read it.
 #
 # Records: ${LOCAL_REVIEWS_DIR:-<state_dir>/local-reviews}/<sha>/report (latest report),
@@ -129,10 +129,13 @@ must_read_files() {
     } | { grep -v '^$' || true; } | sort -u
 }
 
+# read_rule_on_main: 0 when origin/main's review skill has the READ line in its report format (the rule binds).
+read_rule_on_main() { git show origin/main:.claude/skills/pr-review/SKILL.md 2>/dev/null | grep -q '^READ: '; }
+
 # must_read_record <sha>: the content of <sha>/must-read (header), or 1 when it cannot be computed.
 must_read_record() {
     local sha="$1" in mb base b
-    if ! git show origin/main:.claude/skills/pr-review/SKILL.md 2>/dev/null | grep -q '^READ: '; then
+    if ! read_rule_on_main; then
         echo "# not required: origin/main's .claude/skills/pr-review/SKILL.md has no READ line yet (a change is not judged by a rule it adds itself)"
         return 0
     fi
@@ -361,8 +364,11 @@ $why}"
     [ "$unparsed" -eq 0 ] \
         || block "the local review of ${sha:0:12} has a finding line the gate cannot parse: $unparsed line(s) mention [blocking] or [important] without being a numbered finding line ('<n>. [blocking]', '<n>. [important]' or '<n>. [note]'). Ask the reviewer again, in the report format of pr-review."
     [ "$blocking" -eq 0 ] || block "the local review of ${sha:0:12} has $blocking [blocking] finding(s). Fix them as a new commit and review the new HEAD."
-    [ -f "$dir/must-read" ] || block "no list of the files to read is recorded with the review of ${sha:0:12} (record writes it). Run the $(reviewer_name) again on this commit."
-    case "$(sed -n 1p "$dir/must-read")" in
+    if [ ! -f "$dir/must-read" ]; then
+        # A record without a list blocks once the rule binds; before that (the PR that adds it) it is not required.
+        read_rule_on_main && block "no list of the files to read is recorded with the review of ${sha:0:12} (record writes it). Run the $(reviewer_name) again on this commit."
+    fi
+    case "$(sed -n 1p "$dir/must-read" 2>/dev/null || echo '# not required')" in
         "# not required"*) ;;
         "# required"*) read_check "$report" "$dir/must-read" "$sha" ;;
         *) block "the list of the files to read of ${sha:0:12} is not in its form. Run the $(reviewer_name) again on this commit." ;;
