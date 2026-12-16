@@ -206,7 +206,9 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
     against the diff and say in the finding whether it really weakens a rule (removed,
     softened, a limit loosened) or not (moved, reworded with the same force, a count
     corrected); the verdict escalates either way. The list is the input as given: a line the
-    script missed is still judged under items 1 and 2.
+    script missed is still judged under items 1 and 2. Quote each line whole as `("<listed text>")`, also when it holds
+    the words "cannot judge": the gate leaves that quote out of its `cannot judge` check, and only that quote ("Verdict
+    rules").
 11. **Tier 2: automated tests for user-visible behavior** (`pr-workflow`, "Tier 2: what
     automated tests cannot show"; the text is in `.claude/skills/pr-workflow/tier2.md`, which you
     Read). If the diff changes user-visible behavior (a screen, the state
@@ -310,8 +312,9 @@ needs no list: its reasons are its `[blocking]` findings.
 `<n>. [note] cannot judge: <file>: <binary file | generated file | the tools refuse it>: <what was tried>`, one finding
 per file (owner decision of 2026-12-16). Such a file is not in the `READ:` line, and the verdict is `ESCALATE_TO_HUMAN`.
 A doubt about code you read is not `cannot judge`: it is the reason `critical`, so it still escalates. Write the words
-"cannot judge" in no other line of the report: `scripts/local-review-gate.sh check` blocks any line that holds them in
-another form.
+"cannot judge", in any spelling ("can not judge", "can't judge"), in no other line of the report:
+`scripts/local-review-gate.sh check` blocks any line that holds them in another form. The one exception is the quoted
+rule line of a `rule-weakened` note (item 10): that quote is a copy of a skill line and may hold them.
 
 ## Report format
 
