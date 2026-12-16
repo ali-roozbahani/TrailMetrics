@@ -86,7 +86,9 @@
 # --name-only forms, and `git log` without a patch), mkdir, ls and the plain readers (cat, head, tail, wc, grep,
 # sort, ...) of its own paths, echo and printf, through scripts/heavy-run.sh exactly a command that the section
 # "Tests to run" of its task file names in backquotes, and the static-checks command; no variable but `$?`, no
-# substitution, subshell, heredoc or second line.
+# substitution, brace, subshell, heredoc or second line. `git log`, `diff` and `show` take only the options of
+# GIT_VIEW_OPTS (none prints a patch or writes a file); a recursive grep, `sort -o` and a second `uniq` file are
+# refused, and every folder `mkdir` makes must be its own.
 # So the worker can still finish its own files, test, commit and report, and can read nothing else, whether a
 # command names the blocked file or not. Another worker, and a worker that was never blocked, are not affected. A
 # record of blocks that cannot be written blocks every call (the guard could not tell). The mode needs python3
@@ -418,7 +420,7 @@ if len(words) >= 3 and words[0] == "cd" and words[2] == "&&":
 cmd = cmd.strip()
 if "\n" in cmd:
     refuse("a command of more than one line")
-for bad in ("`", "$(", "${", "<<", "<(", ">("):
+for bad in ("`", "$(", "${", "<<", "<(", ">(", "{", "}"):
     if bad in cmd:
         refuse(f"'{bad}' in the command")
 if "$" in cmd.replace("$?", ""):
@@ -493,14 +495,26 @@ def paths_of(args):
         if "/" in a or any(c in a for c in "*?[") or os.path.lexists(os.path.join(base, a)):
             need(a, base, "the path")
 
+# The options git log, diff and show may carry after a block: none prints a patch or file content, or writes a file.
+# Any other option is refused (a list of what is allowed, not of what is not).
+GIT_VIEW_OPTS = {"--stat", "--name-only", "--name-status", "--numstat", "--shortstat", "--summary", "--dirstat",
+                 "--oneline", "--no-patch", "-s", "--no-color", "--decorate", "--no-decorate", "--graph",
+                 "--abbrev-commit", "--reverse", "--cached", "--staged", "--quiet", "--exit-code", "--first-parent",
+                 "--no-merges", "--merges", "-n"}
+GIT_VIEW_PREFIXES = ("--max-count=", "--format=", "--pretty=", "--since=", "--until=", "--author=", "--color=never",
+                     "--stat=", "--abbrev=", "--date=")
+
 def git(args):
     if not args:
         refuse("git without a command")
     sub, rest = args[0], args[1:]
-    bad = {"-p", "--patch", "-u", "--full-diff", "--output", "--ext-diff", "--textconv", "--no-index"}
-    for a in rest:
-        if a in bad or a.startswith(("-U", "--word-diff", "-L", "--output=", "--unified")):
-            refuse(f"git {sub} {a} prints file contents")
+    if sub in ("log", "diff", "show"):
+        for a in rest:
+            if a == "--":
+                break
+            if a.startswith("-") and not (a in GIT_VIEW_OPTS or a.startswith(GIT_VIEW_PREFIXES)
+                                          or (len(a) > 1 and a[1:].isdigit())):
+                refuse(f"git {sub} {a}: after a block git {sub} takes only options that print no patch or file")
     if sub in ("status", "rev-parse"):
         return
     if sub == "branch" and rest == ["--show-current"]:
@@ -528,7 +542,7 @@ def git(args):
         for a in before:
             if ":" in a and not a.startswith("-"):
                 need(a.split(":", 1)[1], base, "the file")
-        if sub == "log" or "--" in rest or STAT & set(rest):
+        if sub == "log" or "--" in rest or STAT & set(rest) or {"-s", "--no-patch"} & set(rest):
             return
         refuse(f"git {sub} without -- <its own paths> or a --stat or --name-only form prints other files")
     refuse(f"git {sub}")
@@ -550,10 +564,20 @@ for c in commands:
         if not rest or " ".join(rest) not in task_tests():
             refuse("scripts/heavy-run.sh with a command that the section 'Tests to run' of its task file does not name")
     elif name == "mkdir":
-        paths_of(args)
+        for a in args:  # every name it makes, whether it exists or not
+            if not a.startswith("-"):
+                need(a, base, "the folder")
     elif name in QUIET:
         continue
     elif name == "ls" or name in READERS:
+        for a in args:
+            # A recursive grep reads a whole folder (the current one when no path is given); an output option writes.
+            recursive = name == "grep" and (a in ("--recursive", "--dereference-recursive") or a.startswith(("--directories", "-d"))
+                                            or (a.startswith("-") and not a.startswith("--") and ("r" in a or "R" in a)))
+            if recursive or (name == "sort" and a.startswith(("-o", "--output"))):
+                refuse(f"{name} {a}: after a block a reader neither reads a folder nor writes a file")
+        if name == "uniq" and len([a for a in args if not a.startswith("-")]) > 1:
+            refuse("uniq with a second file writes it")
         paths_of(args)
     else:
         refuse(f"the command '{name}'")
@@ -944,6 +968,30 @@ self_test() {
     expect_as "after-block: Read of the main clone" 2 w1 Read "$(file_in "$repo/src/a.txt")" "after a block"
     expect_as "after-block: Grep of the main clone" 2 w1 Grep "$(jq -n --arg p "$repo/src" '{pattern: "x", path: $p}')" "after a block"
     expect_as "after-block: Grep without a path" 2 w1 Grep "$(jq -n '{pattern: "x"}')" "after a block"
+    # The local review of daa8dc60: patch options of git log, diff and show; brace expansion; a pathless recursive grep;
+    # a reader that writes.
+    local opt
+    expect_as "after-block: git log -c (the older -c rule refuses it first)" 2 w1 Bash "$(bash_in "${w1}git log -c")" "under git's name"
+    for opt in --cc --patch-with-stat --patch -p -u -U3 --word-diff --color-words --full-diff --output=x --ext-diff --textconv -L1,2:src/a.txt; do
+        expect_as "after-block: git log $opt prints or writes more than names" 2 w1 Bash "$(bash_in "${w1}git log $opt")" "after a block"
+    done
+    expect_as "after-block: git diff --stat with a patch option" 2 w1 Bash "$(bash_in "${w1}git diff --stat --patch-with-stat -- src")" "after a block"
+    expect_as "after-block: git diff --output of its own path" 2 w1 Bash "$(bash_in "${w1}git diff --output=src/x.txt -- src")" "after a block"
+    expect_as "after-block: git show without --no-patch" 2 w1 Bash "$(bash_in "${w1}git show HEAD")" "after a block"
+    expect_as "after-block: git show --stat" 0 w1 Bash "$(bash_in "${w1}git show --stat HEAD")"
+    expect_as "after-block: git log with a format and a count" 0 w1 Bash "$(bash_in "${w1}git log --format=%s -n 3 -- src")"
+    expect_as "after-block: brace expansion to another file" 2 w1 Bash "$(bash_in "${w1}cat CLAUDE{,x}.md")" "after a block"
+    expect_as "after-block: brace expansion of a name" 2 w1 Bash "$(bash_in "${w1}cat {docs,src}/b.txt")" "after a block"
+    expect_as "after-block: a recursive grep without a path" 2 w1 Bash "$(bash_in "${w1}grep -r x")" "after a block"
+    expect_as "after-block: grep -rl without a path" 2 w1 Bash "$(bash_in "${w1}grep -rl x")" "after a block"
+    expect_as "after-block: grep -R of its own folder" 2 w1 Bash "$(bash_in "${w1}grep -R x src")" "after a block"
+    expect_as "after-block: grep --recursive" 2 w1 Bash "$(bash_in "${w1}grep --recursive x src")" "after a block"
+    expect_as "after-block: grep -d recurse" 2 w1 Bash "$(bash_in "${w1}grep -d recurse x src")" "after a block"
+    expect_as "after-block: grep -o of its own file" 0 w1 Bash "$(bash_in "${w1}grep -on x src/a.txt")"
+    expect_as "after-block: sort -o writes a file" 2 w1 Bash "$(bash_in "${w1}sort -o newfile src/a.txt")" "after a block"
+    expect_as "after-block: sort --output writes a file" 2 w1 Bash "$(bash_in "${w1}sort --output=newfile src/a.txt")" "after a block"
+    expect_as "after-block: uniq with a second file writes it" 2 w1 Bash "$(bash_in "${w1}uniq src/a.txt newfile")" "after a block"
+    expect_as "after-block: mkdir outside its own paths" 2 w1 Bash "$(bash_in "${w1}mkdir newdir")" "after a block"
     # What the worker still does after a block: its own files, its commit, its tests and logs, and its report.
     expect_as "after-block: Read of its own file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
     expect_as "after-block: Read of its task file" 0 w1 Read "$(file_in "$tmp/wts/impl.task.md")"
