@@ -13,7 +13,13 @@ Sections are by type: **Epics** (multi-PR, plan under `docs/epics/`), **Tasks** 
 **Drift** (docs/skills/comments that disagree with the code, found but not fixed). Each
 record is a `### <slug>` heading (kebab-case, unique, descriptive, never a counter) followed by
 these fields, in order: Type (epic | task | drift), Area, Order, After (optional), Source,
-Problem, Done when, Refs.
+Problem, Done when, Refs, and, for a record of a roadmap step, the optional link fields Roadmap step, Design ids and
+Epic.
+
+- **Roadmap step** is the step id of `docs/roadmap.md` (`P<n>` or `W<n>`); **Design ids** the folder names under
+  `design/`, separated by commas; **Epic** the plan's file name under `docs/epics/`, without `.md`, once the step is
+  planned. Design ids and Epic need Roadmap step. `scripts/check-board.sh` checks their form; that each one exists is
+  the link check's.
 
 - **Order** is an integer, unique across the whole file. Ascending Order is the execution
   order across all three sections (lowest first). New values use gaps of 10 so a record can

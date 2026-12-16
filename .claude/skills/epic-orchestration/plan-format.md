@@ -11,6 +11,9 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
 - **Goal:** <one paragraph: what the user can do when this lands>
 - **Out of scope:** <explicit list>
 - **Approved by:** <human> on <YYYY-MM-DD>
+- **Roadmap step:** <the step id of `docs/roadmap.md`, `P<n>` or `W<n>`, or "none">
+- **Design ids:** <the folder names under `design/` it implements, or "none">
+- **Board records:** <the records it is planned from, or "none">
 
 ## Subtasks
 
