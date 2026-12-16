@@ -55,8 +55,9 @@
 #     safe against a writer at the same moment: a line appended while it runs may be lost, and a log
 #     is not a decision input. The heavy-run lock and its log are one per machine (scripts/heavy-run.sh), so only the
 #     project whose state folder holds that `queue/` trims the log.
-#   - subagent/blocked/<agent id> (scripts/subagent/guard.sh, the record of blocks): a marker older than 3 days is
-#     deleted; a fresh one, a link or anything that is not a plain file is kept.
+#   - subagent/blocked/<agent id>: reserved for the record of blocks of the guard's after-block mode, the queued owner
+#     entry guard-after-block-mode-allowlist (scripts/subagent/guard.sh does not write it yet). A marker older than
+#     3 days is deleted; a fresh one, a link or anything that is not a plain file is kept.
 #
 # local-reviews/ (the records of scripts/local-review-gate.sh, one directory per SHA): a record is
 # deleted only when it is older than 3 days (its directory and every file directly in it) AND its
@@ -215,8 +216,9 @@ trim_log() {
     fi
 }
 
-# clean_blocked <dir>: the guard's record of blocks (scripts/subagent/guard.sh, "After a block"): a marker file older than
-# 3 days is deleted (its worker has long ended); a fresh one, a link or anything that is not a plain file is kept.
+# clean_blocked <dir>: the record of blocks reserved for the queued after-block mode (guard-after-block-mode-allowlist;
+# the guard does not write it yet): a marker file older than 3 days is deleted (its worker has long ended); a fresh
+# one, a link or anything that is not a plain file is kept.
 clean_blocked() {
     local dir="$1" e name
     [ -d "$dir" ] && [ ! -L "$dir" ] || return 0

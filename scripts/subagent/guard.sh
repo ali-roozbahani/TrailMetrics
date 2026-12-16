@@ -52,23 +52,9 @@
 #   the linked file without spelling its name (`grep -R KEY .`, `cat *`, a glob) is not seen: the
 #   orchestrator links the files (the `worktree_flag` options of worktree.sh) only for an implementer that needs the build, and
 #   the settings deny rules for the worktree's paths (given to the owner as text) are the second lock.
-#   Also refused: a git command whose subcommand is push, remote, config, credential, update-ref, worktree, fetch or
-#   pull (`git_rule`). The text is read with its quotes and backslashes removed, so a name written in pieces
-#   (`g"i"t`, `'git'`, `gi\t`, `git "pu"sh`) or inside `bash -c '...'`, behind env or xargs, by its path, after global
-#   options or run by `git rebase -x` is judged as the command it runs. For a read-only subcommand (GIT_READ_ONLY:
-#   grep, log, show, diff, ls-files, status, blame, cat-file, rev-parse, rev-list, shortlog, describe) the subcommand
-#   decides, so `git grep x -- config` and `git log --grep push` pass; any other git command whose arguments hold one
-#   of the eight words as a word is refused, as before (`git commit -m 'fix the remote word'`; owner decision of
-#   2026-12-16, option (b)). A read-only subcommand takes only the options on its own list (RO_SHORT_<sub> and the
-#   like, `ro_option_ok`; none starts a program or writes a file, so `-O` in every form, `--output`, `--ext-diff`,
-#   `--textconv` and `--contents` are refused), no -C, --git-dir, --work-tree, --namespace, --super-prefix or -p, and
-#   keeps its exemption only when git is the command itself (no variable or wrapper before it; else every word of the
-#   simple command counts). Not seen, as on main: a name split by a variable, a glob or a substitution inside the
-#   word (`gi$(true)t`, `g${x}it`, `git${IFS}push`, `/usr/bin/g[i]t`; a queued owner entry). Refused as well: an unknown git global
-#   option, a subcommand built from a variable, a glob or a substitution, a dashed helper (`git-push`,
-#   `git-remote-https`), `git grep -O` (it starts a program), `git -c`, `--config-env`, `--exec-path` or an
-#   `alias.` (an alias can be a push), and any command whose command word is a variable or a substitution
-#   (`$G push`, `$(echo git) push`: the program cannot be told; `command_word_rule`); `gh`
+#   Also refused, as a word of a simple command: `git push`, `git remote`,
+#   `git config`, `git credential`, `git update-ref`, `git worktree`, `git fetch`, `git pull`, and
+#   `git -c`, `--config-env`, `--exec-path` or an `alias.` (an alias can be a push); `gh`
 #   (pull requests, merges, the API); `claude`; `curl`, `wget`, `ssh`, `scp`, `rsync`; the orchestrator's
 #   scripts (`scripts/subagent/worktree.sh`, `scripts/queue/`, `scripts/local-review`,
 #   `scripts/set-pr-body.sh`, `scripts/pre-push-check.sh`, the gate); or a `cd`/`pushd` whose target
@@ -76,21 +62,24 @@
 #   One exception to the gate: the command (after its leading `cd <worktree> && `) is exactly
 #   `scripts/heavy-run.sh scripts/pre-push-check.sh --static`, the static checks, which record no pass. The full gate,
 #   `--static` with any other argument or any other command next to it, and `--static` outside the lock stay refused.
-#   Other rules still match a word of the text (the orchestrator's scripts, gh, curl and the like), so a harmless
-#   command that spells one of them is refused too.
+#   The word match is on the text, so a harmless command that spells one of these (`git log --grep
+#   push`) is refused too.
 #
-# Every block message ends with STOP_SENTENCE: the worker does not run the call again in other words, in pieces or
-# with another command or tool, but stops that step and reports it. No message invites a rewording.
+# Every block message ends with STOP_SENTENCE (owner decision of 2026-12-15): the worker does not run the call again in
+# other words, in pieces or with another command or tool, but stops that step and reports it. No message invites a
+# rewording. Not done here, and queued as owner entries with a plan first: the git rule by subcommand with a list of
+# options per read-only subcommand (guard-git-rule-option-allowlist), names split by a variable, a glob or a
+# substitution (guard-sees-names-split-by-variables), and the after-block mode of the S6 case
+# (guard-after-block-mode-allowlist).
 #
 # What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
-# script the implementer wrote and runs, a program that builds a command inside itself (`python -c` with string
-# pieces, `perl`, `awk system()`), or a path built from a variable is not seen, and a Bash call
-# that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the rules
+# script the implementer wrote and runs, or a path built from a variable is not seen, and a Bash call
+# that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the words
 # above. `worktree.sh take` refuses afterwards any commit outside the allowed paths, and the
 # orchestrator reviews the diff, which is the check that does not depend on this hook. Three real
 # implementer runs showed that this hook fires for a subagent's tool calls, that its message reaches the
-# subagent, and that `.cwd` is the main clone on every call (see the paragraph above). The hook input carries
-# `agent_id` (all 973 logged calls of the 10 workers of epic neutral-workflow had one).
+# subagent, and that `.cwd` is the main clone on every call (see the paragraph above). Whether `agent_id`
+# (it would tell two implementers apart) is in the hook input is what the log below records.
 #
 # What it records. Every call it judges, allowed or blocked, appends one tab-separated line to the guard log,
 # ${WF_GUARD_LOG:-<state_dir>/queue/subagent/guard.log} (outside the repository, in the
@@ -163,11 +152,7 @@ log_call() { # log_call <exit status of the guard> [<reason>]
 # Every block message ends with this sentence and never invites a rewording (owner decision of 2026-12-15).
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
 DENY_REASON=""
-deny() {
-    DENY_REASON="$* $STOP_SENTENCE"
-    echo "$WORKER guard: $DENY_REASON" >&2
-    exit 2
-}
+deny() { DENY_REASON="$* $STOP_SENTENCE"; echo "$WORKER guard: $DENY_REASON" >&2; exit 2; }
 
 # main_clone <dir>: the top directory of the main clone <dir> belongs to (of a worktree: the clone it was made from).
 main_clone() {
@@ -211,198 +196,6 @@ names_secret() {
     printf '%s' "$1" | grep -Eq "$2"
 }
 
-# unsplit <text>: the command text with line continuations joined and every quote and backslash removed, so that a word
-# written in pieces (`g"i"t`, `'git'`, `gi\t`, `bash -c 'git push'`) reads as the word the shell runs. Used by the rules
-# below; quotes do not change which command runs (scripts/claude-hooks/require-local-review.sh does the same).
-unsplit() { local t="${1//\\$'\n'/ }"; printf '%s' "$t" | tr -d "\"'\\\\"; }
-
-# GIT_REFUSED: the git subcommands the worker may not run (push, remotes, config, credentials, refs, worktrees, fetching).
-GIT_REFUSED=' push remote config credential update-ref worktree fetch pull '
-GIT_REFUSED_MSG="a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here"
-# GIT_READ_ONLY: the read-only subcommands whose arguments may spell a refused word (`git grep x -- config`).
-GIT_READ_ONLY_LIST="grep, log, show, diff, ls-files, status, blame, cat-file, rev-parse, rev-list, shortlog, describe"
-GIT_READ_ONLY=" ${GIT_READ_ONLY_LIST//, / } "
-# The options each read-only subcommand may take (owner decision of 2026-12-16: a list of what is allowed, never a list
-# of what is not). None starts a program or writes a file: no -O/--open-files-in-pager, --output, --ext-diff,
-# --textconv, --filters, --contents, --exec, --show-signature, -S <file> of blame. Per subcommand: RO_SHORT_<sub> the
-# single-letter flags, RO_SHORTARG_<sub> the letters whose value is the rest of the word or the next word, RO_LONG_<sub>
-# the long options (a value, if any, as the next word), RO_LONGEQ_<sub> the long options written `--name=value`.
-# RO_DIGITS: the subcommands that take a number as an option (`-5`). A git command named by a ro_name (`ls_files` for
-# ls-files) is looked up with `-` replaced by `_`.
-RO_DIGITS=" grep log show rev-list shortlog "
-RO_SHORT_grep="aiIvwnlLchHEFGPqzorpW"; RO_SHORTARG_grep="eABCm"
-RO_LONG_grep=" --cached --untracked --ignore-case --word-regexp --invert-match --line-number --column --files-with-matches
- --name-only --files-without-match --count --full-name --heading --break --and --or --not --all-match --quiet
- --extended-regexp --fixed-strings --basic-regexp --perl-regexp --text --null --only-matching --recursive
- --show-function --function-context --no-color "
-RO_LONGEQ_grep=" --max-count= --context= --after-context= --before-context= --color= --max-depth= "
-RO_SHORT_log="psiz"; RO_SHORTARG_log="nSGU"
-RO_LONG_log=" --oneline --stat --name-only --name-status --numstat --shortstat --summary --patch --no-patch --all
- --reverse --graph --decorate --no-decorate --abbrev-commit --first-parent --merges --no-merges --follow --left-right
- --topo-order --date-order --no-color --word-diff --full-diff --grep --author --committer --since --until --after
- --before --format --pretty --max-count --skip --date --diff-filter --relative --cherry-pick --no-renames --boundary
- --source --branches --tags "
-RO_LONGEQ_log=" --format= --pretty= --grep= --author= --committer= --since= --until= --after= --before= --max-count=
- --skip= --date= --diff-filter= --color= --stat= --unified= --abbrev= --branches= --tags= --word-diff= --relative= "
-RO_SHORT_show="$RO_SHORT_log"; RO_SHORTARG_show="$RO_SHORTARG_log"; RO_LONG_show="$RO_LONG_log"; RO_LONGEQ_show="$RO_LONGEQ_log"
-RO_SHORT_diff="puwbRz"; RO_SHORTARG_diff="UM"
-RO_LONG_diff=" --stat --name-only --name-status --numstat --shortstat --summary --dirstat --cached --staged --patch
- --no-patch --no-color --word-diff --exit-code --quiet --ignore-all-space --ignore-space-change --ignore-blank-lines
- --relative --no-renames --diff-filter --minimal --histogram --patience "
-RO_LONGEQ_diff=" --stat= --unified= --color= --diff-filter= --word-diff= --dirstat= --relative= --abbrev= "
-RO_SHORT_ls_files="scmdoiutvz"; RO_SHORTARG_ls_files=""
-RO_LONG_ls_files=" --stage --cached --modified --others --deleted --unmerged --ignored --exclude-standard --full-name
- --directory --error-unmatch --killed --abbrev --eol "
-RO_LONGEQ_ls_files=" --abbrev= "
-RO_SHORT_status="sbvz"; RO_SHORTARG_status="u"
-RO_LONG_status=" --short --branch --long --porcelain --ignored --no-renames --verbose --ahead-behind --no-ahead-behind
- --untracked-files "
-RO_LONGEQ_status=" --porcelain= --untracked-files= --ignored= "
-RO_SHORT_blame="lstwnfp"; RO_SHORTARG_blame="L"
-RO_LONG_blame=" --porcelain --line-porcelain --show-email --show-name --show-number --root "
-RO_LONGEQ_blame=" "
-RO_SHORT_cat_file="tspe"; RO_SHORTARG_cat_file=""
-RO_LONG_cat_file=" --batch --batch-check "
-RO_LONGEQ_cat_file=" "
-RO_SHORT_rev_parse="q"; RO_SHORTARG_rev_parse=""
-RO_LONG_rev_parse=" --verify --short --abbrev-ref --show-toplevel --is-inside-work-tree --is-inside-git-dir --show-prefix
- --show-cdup --symbolic-full-name --symbolic --quiet --all --branches --tags "
-RO_LONGEQ_rev_parse=" --short= --abbrev-ref= "
-RO_SHORT_rev_list=""; RO_SHORTARG_rev_list="n"
-RO_LONG_rev_list=" --count --all --reverse --first-parent --merges --no-merges --left-right --objects --topo-order
- --max-count --since --until --author "
-RO_LONGEQ_rev_list=" --max-count= --since= --until= --author= --skip= "
-RO_SHORT_shortlog="snec"; RO_SHORTARG_shortlog=""
-RO_LONG_shortlog=" --summary --numbered --email --committer --all "
-RO_LONGEQ_shortlog=" --format= --group= "
-RO_SHORT_describe=""; RO_SHORTARG_describe=""
-RO_LONG_describe=" --tags --always --long --dirty --exact-match --all --contains "
-RO_LONGEQ_describe=" --abbrev= --dirty= --match= --exclude= --candidates= "
-
-# ro_option_ok <subcommand> <option>: 0 when the option is on that read-only subcommand's list.
-ro_option_ok() {
-    local key="${1//-/_}" o="$2" short shortarg long longeq rest c
-    eval "short=\${RO_SHORT_$key-}; shortarg=\${RO_SHORTARG_$key-}; long=\${RO_LONG_$key-}; longeq=\${RO_LONGEQ_$key-}"
-    long="$(printf '%s' "$long" | tr '\n' ' ')"; longeq="$(printf '%s' "$longeq" | tr '\n' ' ')"
-    case "$o" in
-        --*=*) case " $longeq " in *" ${o%%=*}= "*) return 0 ;; esac; return 1 ;;
-        --*) case " $long " in *" $o "*) return 0 ;; esac; return 1 ;;
-        -*) rest="${o#-}"
-            [ -n "$rest" ] || return 1
-            while [ -n "$rest" ]; do
-                c="${rest:0:1}"; rest="${rest:1}"
-                case "$c" in
-                    [0-9]) case "$RO_DIGITS" in *" $1 "*) continue ;; esac; return 1 ;;
-                esac
-                case "$shortarg" in *"$c"*) return 0 ;; esac  # the rest of the word is its value
-                case "$short" in *"$c"*) continue ;; esac
-                return 1
-            done
-            return 0 ;;
-    esac
-    return 0
-}
-
-# git_rule <command>: refuses a git command by its subcommand, not by a word anywhere in it. Every word `git` or `*/git` of
-# every simple command is judged (also behind env, xargs, bash -c and inside git rebase -x), its global options skipped;
-# the first other word is the subcommand. An unknown global option, a subcommand that is a variable, a glob or a
-# substitution, `-c`, `--config-env`, `--exec-path`, a dashed helper (`git-push`, `git-remote-https`) and
-# `git grep -O` (it starts a program) are refused too. A read-only subcommand (GIT_READ_ONLY) takes only the options on
-# its list (`ro_option_ok`) and none of -C, --git-dir, --work-tree, --namespace, --super-prefix or -p; run as the command
-# itself, its arguments may spell a refused word (`git grep x -- config`, `git log --grep push`). Any other subcommand,
-# or a read-only one behind a variable or a wrapper, with such a word among the words of its simple command is refused,
-# after every git word of the command has been judged.
-git_rule() {
-    local seg w base j n sub o later="" gi unsafe
-    local -a ws
-    while IFS= read -r seg; do
-        read -r -a ws <<< "$seg"
-        n=${#ws[@]}
-        j=0
-        while [ "$j" -lt "$n" ]; do
-            w="${ws[$j]}"; base="${w##*/}"; j=$((j + 1))
-            case "$base" in
-                git-push | git-pull | git-fetch | git-fetch-pack | git-send-pack | git-remote | git-remote-* | git-config \
-                    | git-credential | git-credential-* | git-update-ref | git-worktree)
-                    deny "$GIT_REFUSED_MSG ($base); commit in this worktree and stop (the orchestrator takes the commits)" ;;
-                git) ;;
-                *) continue ;;
-            esac
-            sub=""; gi=$((j - 1)); unsafe=""
-            while [ "$j" -lt "$n" ]; do
-                o="${ws[$j]}"
-                case "$o" in
-                    -c | -c* | --config-env | --config-env=* | --exec-path | --exec-path=*)
-                        deny "git -c, --config-env, --exec-path and aliases can run another command under git's name: not allowed here" ;;
-                    -C | --git-dir | --work-tree | --namespace | --super-prefix) unsafe="$o"; j=$((j + 2)) ;;
-                    --git-dir=* | --work-tree=* | --namespace=* | --super-prefix=* | -p | --paginate) unsafe="$o"; j=$((j + 1)) ;;
-                    --no-pager | -P | --bare \
-                        | --literal-pathspecs | --glob-pathspecs | --noglob-pathspecs | --icase-pathspecs | --no-replace-objects \
-                        | --no-optional-locks | --no-lazy-fetch | --no-advice) j=$((j + 1)) ;;
-                    --version | --help | -h | --html-path | --man-path | --info-path) j=$n; break ;;
-                    -*) deny "git $o: the guard does not know this git option, so it cannot tell which git command runs" ;;
-                    *) sub="$o"; j=$((j + 1)); break ;;
-                esac
-            done
-            [ -n "$sub" ] || continue
-            case "$sub" in
-                *'$'* | *'*'* | *'?'* | *'['* | *'{'*) deny "git '$sub': the git command is built from a variable, a glob or a substitution, so the guard cannot tell which one runs" ;;
-            esac
-            case "$GIT_REFUSED" in *" $sub "*) deny "$GIT_REFUSED_MSG (git $sub); commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
-            # Only a read-only subcommand may carry a refused word among its arguments (owner decision of 2026-12-16,
-            # option (b)); any other git command with such a word is refused, as the old word rule did.
-            case "$GIT_READ_ONLY" in
-                *" $sub "*)
-                    # A read-only command takes only the options on its list (none starts a program or writes a file), and
-                    # no global option that points git at another repository or forces a pager.
-                    [ -z "$unsafe" ] || deny "git $unsafe $sub: a read-only git command takes no -C, --git-dir, --work-tree, --namespace, --super-prefix or -p here"
-                    for o in "${ws[@]:$j}"; do
-                        [ "$o" != "--" ] || break
-                        case "$o" in
-                            -O* | --open*) deny "git $sub $o starts a program: not allowed here" ;;
-                            -?*) ro_option_ok "$sub" "$o" || deny "git $sub $o: the option is not on the list of options a read-only git $sub may take here (none of them starts a program or writes a file)" ;;
-                        esac
-                    done
-                    # The refused words may stand among its arguments only when git is the command itself, with nothing
-                    # before it (an environment variable such as GIT_EXTERNAL_DIFF or a wrapper could run them).
-                    [ "$gi" = 0 ] && continue ;;
-            esac
-            # Every word of the simple command counts, also one before git (`GIT_EXTERNAL_DIFF='git push' git diff`).
-            for o in "${ws[@]}"; do
-                case "$GIT_REFUSED" in *" $o "*) [ -n "$later" ] || later="$GIT_REFUSED_MSG: 'git $sub' has the word '$o' among its arguments, and only a read-only git command ($GIT_READ_ONLY_LIST) run as the command itself may; commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
-            done
-        done
-    done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
-    # The argument rule is judged after every git word, so that a refused subcommand is named first.
-    [ -z "$later" ] || deny "$later"
-}
-
-# command_word_rule <command>: refuses a simple command whose command word is a variable or a substitution (`$G push`,
-# `$(echo git) push`, `` `x` ``), also behind env, command, exec, nohup, time, nice, sudo, xargs and `bash -c`: the guard
-# cannot tell which program it runs.
-command_word_rule() {
-    local seg w i n
-    local -a ws
-    while IFS= read -r seg; do
-        read -r -a ws <<< "$seg"
-        n=${#ws[@]}; i=0
-        while [ "$i" -lt "$n" ]; do
-            w="${ws[$i]}"
-            case "$w" in
-                [A-Za-z_]*=*) case "${w%%=*}" in *[!A-Za-z0-9_]*) break ;; esac; i=$((i + 1)) ;;
-                env | command | exec | nohup | time | nice | sudo | xargs | builtin) i=$((i + 1))
-                    while [ "$i" -lt "$n" ]; do case "${ws[$i]}" in -*) i=$((i + 1)) ;; *) break ;; esac; done ;;
-                bash | sh | zsh | dash | ksh | */bash | */sh | */zsh | */dash | */ksh)
-                    case "${ws[$((i + 1))]:-}" in -*c) i=$((i + 2)) ;; *) break ;; esac ;;
-                *) break ;;
-            esac
-        done
-        case "${ws[$i]:-}" in
-            '$'* | '`'*) deny "the command word '${ws[$i]}' is a variable or a substitution, so the guard cannot tell which program runs" ;;
-        esac
-    done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&)/\n/g')"
-}
-
 # judged_in_session <input>: --session-hook only. 0: the call is the worker's, or a caller that cannot be placed, then with
 # the reason to block it in CALLER_PROBLEM; 1: another caller, which passes.
 CALLER_PROBLEM=""
@@ -431,7 +224,7 @@ judged_in_session() {
 guard() { # guard [--session-hook]
     local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
-    local wts="" mainmsg first target check_record
+    local wts mainmsg first target check_record
     input="$(cat)"
     if [ "${1:-}" = --session-hook ]; then judged_in_session "$input" || exit 0; fi
     trap 'log_call $? "$DENY_REASON"' EXIT
@@ -548,8 +341,9 @@ guard() { # guard [--session-hook]
             rest="$cmd"
             if [[ "$cmd" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; fi
             [ "$rest" = 'scripts/heavy-run.sh scripts/pre-push-check.sh --static' ] && static_gate=1
-            git_rule "$cmd"
-            command_word_rule "$cmd"
+            if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](push|remote|config|credential|update-ref|worktree|fetch|pull)([[:space:]]|$)'; then
+                deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits)."
+            fi
             if names_secret "$cmd" "$DOTENV_WORD_RE"; then
                 deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
             fi
@@ -616,12 +410,8 @@ self_test() {
     expect() { # expect <description> <exit> <cwd> <tool> <json tool input> [<substring of the reason>]
         local d="$1" want="$2" cwd="$3" tool="$4" ti="$5" sub="${6:-}"
         run "$cwd" "$ti" "$tool"; rc=$?
-        judge "$d" "$want" "$sub"
-    }
-    # judge <description> <exit> [<substring>]: the last call's result. Every block also ends with the stop sentence and
-    # never invites a rewording.
-    judge() {
-        local d="$1" want="$2" sub="${3:-}" words_ok=1
+        # Every block also ends with the stop sentence and never invites a rewording.
+        local words_ok=1
         if [ "$want" = 2 ]; then
             grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0
             ! grep -Eqi 'rephrase|reword|differently' "$tmp/err" || words_ok=0
@@ -685,73 +475,6 @@ self_test() {
     expect "a command in a subdirectory of the worktree" 0 "$wt/src" Bash "$(bash_in 'ls')"
     expect "an empty Bash command" 0 "$wt" Bash '{}'
     expect "a tool the guard does not judge" 0 "$wt" WebSearch '{}'
-
-    # The eight refused git commands: the old spelling is still refused, and so is every new one (387).
-    local sub
-    for sub in push remote config credential update-ref worktree fetch pull; do
-        expect "git $sub: the old spelling" 2 "$wt" Bash "$(bash_in "git $sub x")" "(git $sub)"
-        expect "git $sub: quotes inside the word git" 2 "$wt" Bash "$(bash_in "g\"i\"t $sub x")" "(git $sub)"
-        expect "git $sub: git in single quotes" 2 "$wt" Bash "$(bash_in "'git' $sub x")" "(git $sub)"
-        expect "git $sub: the subcommand split by quotes" 2 "$wt" Bash "$(bash_in "git \"${sub:0:2}\"${sub:2} x")" "(git $sub)"
-        expect "git $sub: a backslash inside git" 2 "$wt" Bash "$(bash_in "gi\\t $sub x")" "(git $sub)"
-        expect "git $sub: inside bash -c" 2 "$wt" Bash "$(bash_in "bash -c 'git $sub x'")" "(git $sub)"
-        expect "git $sub: behind env" 2 "$wt" Bash "$(bash_in "env A=1 git $sub x")" "(git $sub)"
-        expect "git $sub: behind xargs" 2 "$wt" Bash "$(bash_in "echo x | xargs git $sub")" "(git $sub)"
-        expect "git $sub: by its path" 2 "$wt" Bash "$(bash_in "/usr/bin/git $sub x")" "(git $sub)"
-        expect "git $sub: after global options" 2 "$wt" Bash "$(bash_in "git --no-pager -C . $sub x")" "(git $sub)"
-        expect "git $sub: run by git rebase -x" 2 "$wt" Bash "$(bash_in "git rebase -x 'git $sub x' HEAD~1")" "(git $sub)"
-        expect "git $sub: a variable as the command word" 2 "$wt" Bash "$(bash_in "G=git; \$G $sub x")" "variable or a substitution"
-        expect "git $sub: a substitution as the command word" 2 "$wt" Bash "$(bash_in "\$(echo git) $sub x")" "variable or a substitution"
-        expect "git $sub: a backquote substitution as the command word" 2 "$wt" Bash "$(bash_in "\`echo git\` $sub x")" "variable or a substitution"
-        expect "git $sub: started by git grep -O" 2 "$wt" Bash "$(bash_in "git grep -O'git $sub' x")" "starts a program"
-    done
-    expect "git grep -O starts a program" 2 "$wt" Bash "$(bash_in 'git grep -Ocurl x')" "starts a program"
-    expect "git grep --open-files-in-pager" 2 "$wt" Bash "$(bash_in 'git grep --open-files-in-pager=less x')" "starts a program"
-    expect "a dashed helper: git-push" 2 "$wt" Bash "$(bash_in '/usr/libexec/git/git-push origin HEAD')" "(git-push)"
-    expect "a dashed helper: git-remote-https" 2 "$wt" Bash "$(bash_in 'git-remote-https origin https://example.com')" "(git-remote-https)"
-    expect "an unknown git option" 2 "$wt" Bash "$(bash_in 'git --frobnicate push')" "does not know this git option"
-    expect "a git subcommand from a variable" 2 "$wt" Bash "$(bash_in 'git $X origin')" "built from a variable"
-    expect "git -c split by quotes" 2 "$wt" Bash "$(bash_in "git \"-c\" core.x=y status")" "under git's name"
-    # The one loosening: a read-only git command whose arguments spell a refused word (the old word rule refused it).
-    expect "git grep with config as a pathspec" 0 "$wt" Bash "$(bash_in "git grep -ln 'required_checks' -- scripts config .github")"
-    expect "git log --grep push" 0 "$wt" Bash "$(bash_in 'git log --grep push --oneline')"
-    expect "git diff of a config path" 0 "$wt" Bash "$(bash_in 'git diff -- config/workflow/project.json')"
-    expect "git show of a file under config" 0 "$wt" Bash "$(bash_in 'git show HEAD:config/workflow/project.json')"
-    expect "git ls-files of the words remote and fetch" 0 "$wt" Bash "$(bash_in 'git ls-files remote fetch')"
-    # Option (b): only the read-only subcommands may carry a refused word among their arguments.
-    local ro words8=(push remote config credential update-ref worktree fetch pull) k=0
-    for ro in grep log show diff ls-files status blame cat-file rev-parse rev-list shortlog describe; do
-        expect "read-only git $ro with '${words8[$((k % 8))]}' among its arguments" 0 "$wt" Bash "$(bash_in "git $ro x ${words8[$((k % 8))]}")"
-        k=$((k + 1))
-    done
-    for ro in commit add restore checkout stash; do
-        for sub in "${words8[@]}"; do
-            expect "git $ro with '$sub' among its arguments" 2 "$wt" Bash "$(bash_in "git $ro -m 'fix the $sub word'")" "has the word '$sub' among its arguments"
-        done
-    done
-    expect "git commit -m with a refused word in single quotes" 2 "$wt" Bash "$(bash_in "git commit -q -m 'fix the remote word'")" "has the word 'remote'"
-    expect "git commit with a refused word as part of a path is no word" 0 "$wt" Bash "$(bash_in 'git add config/x.json && git commit -q -m x')"
-    expect "a refused subcommand is named before an argument word" 2 "$wt" Bash "$(bash_in "git rebase -x 'git fetch origin' HEAD~1")" "(git fetch)"
-    # A read-only subcommand takes only the options on its list (the local review of 81eddd5c: git grep -lO<program>).
-    expect "git grep -lO with a refused word in the program" 2 "$wt" Bash "$(bash_in "git grep -lO'git push origin; #' x")" "not on the list"
-    expect "git grep -nOsh" 2 "$wt" Bash "$(bash_in 'git grep -nOsh x')" "not on the list"
-    expect "git grep -nOcurl" 2 "$wt" Bash "$(bash_in 'git grep -nOcurl x')" "not on the list"
-    expect "git grep --open=" 2 "$wt" Bash "$(bash_in 'git grep --open=less x')" "starts a program"
-    expect "git grep --open-files=" 2 "$wt" Bash "$(bash_in 'git grep --open-files=less x')" "starts a program"
-    local pair
-    for pair in "log --output=x" "log --ext-diff" "log --textconv" "log --show-signature" "show --output=x" "show --ext-diff" \
-        "show --textconv" "diff --output=x" "diff --ext-diff" "diff --textconv" "diff --no-index" "blame --contents" "blame -S" \
-        "cat-file --textconv" "cat-file --filters" "grep --ext-grep" "rev-parse --git-path" "rev-list --exec" \
-        "shortlog --exec" "describe --exec" "status --exec" "ls-files --exec" "log --exec" "grep -f"; do
-        expect "read-only git ${pair%% *} ${pair#* } is not on its list" 2 "$wt" Bash "$(bash_in "git $pair x")" "not on the list"
-    done
-    expect "a read-only git command with -C" 2 "$wt" Bash "$(bash_in 'git -C . grep x config')" "takes no -C"
-    expect "a read-only git command with --git-dir=" 2 "$wt" Bash "$(bash_in 'git --git-dir=.git log --oneline')" "takes no -C"
-    expect "a read-only git command with -p (a forced pager)" 2 "$wt" Bash "$(bash_in 'git -p log --oneline')" "takes no -C"
-    expect "a read-only git command behind a variable with a refused word" 2 "$wt" Bash "$(bash_in "GIT_EXTERNAL_DIFF='git push' git diff")" "has the word 'push'"
-    expect "a read-only git command behind env with a refused word" 2 "$wt" Bash "$(bash_in 'env A=1 git log --grep push')" "has the word 'push'"
-    expect "a read-only git command with listed options" 0 "$wt" Bash "$(bash_in 'git log --oneline -5 --stat -- src && git diff --cached --name-only && git grep -nwi x -- src && git status -sb')"
-    expect "a read-only git command with a listed long option and a refused word" 0 "$wt" Bash "$(bash_in 'git log --format=%s --grep remote -- src')"
 
     # From the main clone (a subagent's cwd, always): by what the call names.
     expect "main clone: Read of any file is allowed" 0 "$repo" Read "$(file_in "$repo/src/a.txt")"
