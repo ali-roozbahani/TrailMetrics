@@ -1,0 +1,3 @@
+exit: 1
+unreadable: BOARD.md
+contains: check-roadmap-links: FAILED: cannot read BOARD.md: PermissionError

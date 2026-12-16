@@ -1,0 +1,3 @@
+exit: 1
+sub: BOARD.md | - Design ids: route | - Design ids: route, tracking
+contains: 'route-panel': Design ids 'tracking' has no design/tracking/spec.md

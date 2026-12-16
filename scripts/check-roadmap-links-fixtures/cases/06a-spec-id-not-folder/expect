@@ -1,0 +1,3 @@
+exit: 1
+sub: design/route/spec.md | design_id: route | design_id: routes
+contains: design/route/spec.md: design_id 'routes' is not its folder name 'route'

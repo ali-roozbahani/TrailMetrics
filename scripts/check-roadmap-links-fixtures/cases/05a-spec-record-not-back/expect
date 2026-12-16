@@ -1,0 +1,3 @@
+exit: 1
+sub: BOARD.md | - Design ids: route\n | 
+contains: design/route/spec.md: board_records lists 'route-panel', which does not name design 'route'

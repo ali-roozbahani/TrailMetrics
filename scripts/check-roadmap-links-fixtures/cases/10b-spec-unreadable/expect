@@ -1,0 +1,3 @@
+exit: 1
+unreadable: design/route/spec.md
+contains: check-roadmap-links: FAILED: cannot read design/route/spec.md: PermissionError

@@ -1,0 +1,5 @@
+exit: 1
+contains: 'indented-step': link-field text that is not a link field ('- Roadmap step: P2')
+contains: 'star-bullet': link-field text that is not a link field ('* Epic: route-redesign')
+contains: 'inline-field': link-field text that is not a link field ('- Refs: x. Design ids: route')
+contains: 'digit-name': link-field text that is not a link field ('- Roadmap step2: P2')

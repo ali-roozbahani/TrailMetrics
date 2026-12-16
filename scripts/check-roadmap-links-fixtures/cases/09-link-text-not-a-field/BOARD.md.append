@@ -1,0 +1,39 @@
+
+### indented-step
+- Type: task
+- Area: domain
+- Order: 40
+- Source: fixture
+- Problem: x.
+- Done when: x.
+- Refs: x.
+  - Roadmap step: P2
+
+### star-bullet
+- Type: task
+- Area: domain
+- Order: 50
+- Source: fixture
+- Problem: x.
+- Done when: x.
+- Refs: x.
+* Epic: route-redesign
+
+### inline-field
+- Type: task
+- Area: domain
+- Order: 60
+- Source: fixture
+- Problem: x.
+- Done when: x.
+- Refs: x. Design ids: route
+
+### digit-name
+- Type: task
+- Area: domain
+- Order: 70
+- Source: fixture
+- Problem: x.
+- Done when: x.
+- Refs: x.
+- Roadmap step2: P2

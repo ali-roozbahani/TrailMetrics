@@ -44,6 +44,7 @@ USAGE="usage: scripts/checks/gate-wiring.sh [--root <dir>] [--table <file>] | --
 #   evidence   an extended regular expression that the step's log has to match
 VIOLATIONS="$(cat <<'TABLE'
 board check	fast	append	BOARD.md	\n### Planted Slug\n	Planted Slug
+roadmap links	fast	append	BOARD.md	\n### planted-link\n- Roadmap step: P99\n	'planted-link': Roadmap step 'P99' is not a step
 protected paths	fast	append	.github/CODEOWNERS	!/planted/ @nobody\n	problem\(s\)
 workflow config	fast	append	config/workflow/project.json	planted\n	project\.json: malformed JSON
 workflow guard	fast	append	.github/workflows/ci.yml	# ${{ secrets.PLANTED }}\n	adds a reference to secrets
