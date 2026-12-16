@@ -59,7 +59,12 @@
 #   grep, log, show, diff, ls-files, status, blame, cat-file, rev-parse, rev-list, shortlog, describe) the subcommand
 #   decides, so `git grep x -- config` and `git log --grep push` pass; any other git command whose arguments hold one
 #   of the eight words as a word is refused, as before (`git commit -m 'fix the remote word'`; owner decision of
-#   2026-12-16, option (b)). Refused as well: an unknown git global
+#   2026-12-16, option (b)). A read-only subcommand takes only the options on its own list (RO_SHORT_<sub> and the
+#   like, `ro_option_ok`; none starts a program or writes a file, so `-O` in every form, `--output`, `--ext-diff`,
+#   `--textconv` and `--contents` are refused), no -C, --git-dir, --work-tree, --namespace, --super-prefix or -p, and
+#   keeps its exemption only when git is the command itself (no variable or wrapper before it; else every word of the
+#   simple command counts). Not seen, as on main: a name split by a variable, a glob or a substitution inside the
+#   word (`gi$(true)t`, `g${x}it`, `git${IFS}push`, `/usr/bin/g[i]t`; a queued owner entry). Refused as well: an unknown git global
 #   option, a subcommand built from a variable, a glob or a substitution, a dashed helper (`git-push`,
 #   `git-remote-https`), `git grep -O` (it starts a program), `git -c`, `--config-env`, `--exec-path` or an
 #   `alias.` (an alias can be a push), and any command whose command word is a variable or a substitution
@@ -77,34 +82,15 @@
 # Every block message ends with STOP_SENTENCE: the worker does not run the call again in other words, in pieces or
 # with another command or tool, but stops that step and reports it. No message invites a rewording.
 #
-# After a block (owner decision of 2026-12-16, the S6 case of epic neutral-workflow: a worker whose `git show` of a
-# file was blocked printed the same changes with `git diff | awk`). Every block writes an empty marker
-# <state_dir>/queue/subagent/blocked/<agent_id> (WF_GUARD_BLOCKED_DIR in the self-test; `no-agent-id` when the input
-# has none). From then on that worker is in the after-block mode for the rest of its run (`after_block_check`): Read,
-# Grep and Glob only of its own allowed paths, build/worker-logs/ and its task file (files are read with these tools
-# only); Write and the like as before. Bash is an allowlist (owner decision of 2026-12-16, option (a); nothing else
-# runs): `git status`, `git add` (-A, -u, -q and its own paths), `git commit` (-m, -q, -a and its own paths; no
-# message from a file), `git diff`/`log`/`show` with `--` and its own paths (options of GIT_VIEW_OPTS only), through
-# scripts/heavy-run.sh exactly a command that the section "Tests to run" of its task file names in backquotes,
-# `mkdir` (-p) of its own paths, and `echo`/`printf`. Commands are joined by `;`, `&&` or `||` only: no pipe, no
-# background job, no input redirection, no shell reader; an output redirection (`>`, `>>`, `&>`, `>&`) goes only into
-# its own paths, build/worker-logs/ or /dev/null, never its task file, and any other operator is refused. No variable
-# but `$?`, no substitution, brace, subshell, heredoc, `~` word or second line.
-# So the worker can still finish its own files, test, commit and report, and can read nothing else, whether a
-# command names the blocked file or not. Another worker, and a worker that was never blocked, are not affected. A
-# record of blocks that cannot be written blocks every call (the guard could not tell). The mode needs python3
-# (shlex), and blocks when it is missing; scripts/dev/clean-agent-workspace.sh deletes markers older than 3 days.
-#
 # What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
 # script the implementer wrote and runs, a program that builds a command inside itself (`python -c` with string
-# pieces, `perl`, `awk system()`), or a path built from a variable is not seen before a first block, and a Bash call
+# pieces, `perl`, `awk system()`), or a path built from a variable is not seen, and a Bash call
 # that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the rules
 # above. `worktree.sh take` refuses afterwards any commit outside the allowed paths, and the
 # orchestrator reviews the diff, which is the check that does not depend on this hook. Three real
 # implementer runs showed that this hook fires for a subagent's tool calls, that its message reaches the
 # subagent, and that `.cwd` is the main clone on every call (see the paragraph above). The hook input carries
-# `agent_id` (all 973 logged calls of the 10 workers of epic neutral-workflow had one), and the record of blocks is
-# keyed by it.
+# `agent_id` (all 973 logged calls of the 10 workers of epic neutral-workflow had one).
 #
 # What it records. Every call it judges, allowed or blocked, appends one tab-separated line to the guard log,
 # ${WF_GUARD_LOG:-<state_dir>/queue/subagent/guard.log} (outside the repository, in the
@@ -176,17 +162,9 @@ log_call() { # log_call <exit status of the guard> [<reason>]
 
 # Every block message ends with this sentence and never invites a rewording (owner decision of 2026-12-15).
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
-# The record of blocks (see "After a block"): one empty file per worker that has been blocked, named by its agent_id.
-BLOCKED_DIR="${WF_GUARD_BLOCKED_DIR:-}"
-AGENT_KEY=""
 DENY_REASON=""
 deny() {
     DENY_REASON="$* $STOP_SENTENCE"
-    # A worker that has been blocked once stays in the after-block mode for the rest of its run. A marker that cannot be
-    # written changes nothing here (the call is blocked anyway); the next call finds the folder unusable and is blocked.
-    if [ -n "$BLOCKED_DIR" ] && [ -n "$AGENT_KEY" ]; then
-        { mkdir -p "$BLOCKED_DIR" && : > "$BLOCKED_DIR/$AGENT_KEY"; } 2>/dev/null || true
-    fi
     echo "$WORKER guard: $DENY_REASON" >&2
     exit 2
 }
@@ -214,7 +192,6 @@ read_settings() {
         SECRET_NAMES="$(printf '%s\n' "$rows" | cut -f3)"
         SECRET_LABELS="$(printf '%s\n' "$rows" | awk -F '\t' 'NF { printf "%s, ", $4 }')"
         GUARD_LOG="${GUARD_LOG:-$state/queue/subagent/guard.log}"
-        BLOCKED_DIR="${BLOCKED_DIR:-$state/queue/subagent/blocked}"
         SETTINGS_PROBLEM=""
         return 0
     fi
@@ -245,16 +222,98 @@ GIT_REFUSED_MSG="a git command that pushes, changes remotes, config, refs or wor
 # GIT_READ_ONLY: the read-only subcommands whose arguments may spell a refused word (`git grep x -- config`).
 GIT_READ_ONLY_LIST="grep, log, show, diff, ls-files, status, blame, cat-file, rev-parse, rev-list, shortlog, describe"
 GIT_READ_ONLY=" ${GIT_READ_ONLY_LIST//, / } "
+# The options each read-only subcommand may take (owner decision of 2026-12-16: a list of what is allowed, never a list
+# of what is not). None starts a program or writes a file: no -O/--open-files-in-pager, --output, --ext-diff,
+# --textconv, --filters, --contents, --exec, --show-signature, -S <file> of blame. Per subcommand: RO_SHORT_<sub> the
+# single-letter flags, RO_SHORTARG_<sub> the letters whose value is the rest of the word or the next word, RO_LONG_<sub>
+# the long options (a value, if any, as the next word), RO_LONGEQ_<sub> the long options written `--name=value`.
+# RO_DIGITS: the subcommands that take a number as an option (`-5`). A git command named by a ro_name (`ls_files` for
+# ls-files) is looked up with `-` replaced by `_`.
+RO_DIGITS=" grep log show rev-list shortlog "
+RO_SHORT_grep="aiIvwnlLchHEFGPqzorpW"; RO_SHORTARG_grep="eABCm"
+RO_LONG_grep=" --cached --untracked --ignore-case --word-regexp --invert-match --line-number --column --files-with-matches
+ --name-only --files-without-match --count --full-name --heading --break --and --or --not --all-match --quiet
+ --extended-regexp --fixed-strings --basic-regexp --perl-regexp --text --null --only-matching --recursive
+ --show-function --function-context --no-color "
+RO_LONGEQ_grep=" --max-count= --context= --after-context= --before-context= --color= --max-depth= "
+RO_SHORT_log="psiz"; RO_SHORTARG_log="nSGU"
+RO_LONG_log=" --oneline --stat --name-only --name-status --numstat --shortstat --summary --patch --no-patch --all
+ --reverse --graph --decorate --no-decorate --abbrev-commit --first-parent --merges --no-merges --follow --left-right
+ --topo-order --date-order --no-color --word-diff --full-diff --grep --author --committer --since --until --after
+ --before --format --pretty --max-count --skip --date --diff-filter --relative --cherry-pick --no-renames --boundary
+ --source --branches --tags "
+RO_LONGEQ_log=" --format= --pretty= --grep= --author= --committer= --since= --until= --after= --before= --max-count=
+ --skip= --date= --diff-filter= --color= --stat= --unified= --abbrev= --branches= --tags= --word-diff= --relative= "
+RO_SHORT_show="$RO_SHORT_log"; RO_SHORTARG_show="$RO_SHORTARG_log"; RO_LONG_show="$RO_LONG_log"; RO_LONGEQ_show="$RO_LONGEQ_log"
+RO_SHORT_diff="puwbRz"; RO_SHORTARG_diff="UM"
+RO_LONG_diff=" --stat --name-only --name-status --numstat --shortstat --summary --dirstat --cached --staged --patch
+ --no-patch --no-color --word-diff --exit-code --quiet --ignore-all-space --ignore-space-change --ignore-blank-lines
+ --relative --no-renames --diff-filter --minimal --histogram --patience "
+RO_LONGEQ_diff=" --stat= --unified= --color= --diff-filter= --word-diff= --dirstat= --relative= --abbrev= "
+RO_SHORT_ls_files="scmdoiutvz"; RO_SHORTARG_ls_files=""
+RO_LONG_ls_files=" --stage --cached --modified --others --deleted --unmerged --ignored --exclude-standard --full-name
+ --directory --error-unmatch --killed --abbrev --eol "
+RO_LONGEQ_ls_files=" --abbrev= "
+RO_SHORT_status="sbvz"; RO_SHORTARG_status="u"
+RO_LONG_status=" --short --branch --long --porcelain --ignored --no-renames --verbose --ahead-behind --no-ahead-behind
+ --untracked-files "
+RO_LONGEQ_status=" --porcelain= --untracked-files= --ignored= "
+RO_SHORT_blame="lstwnfp"; RO_SHORTARG_blame="L"
+RO_LONG_blame=" --porcelain --line-porcelain --show-email --show-name --show-number --root "
+RO_LONGEQ_blame=" "
+RO_SHORT_cat_file="tspe"; RO_SHORTARG_cat_file=""
+RO_LONG_cat_file=" --batch --batch-check "
+RO_LONGEQ_cat_file=" "
+RO_SHORT_rev_parse="q"; RO_SHORTARG_rev_parse=""
+RO_LONG_rev_parse=" --verify --short --abbrev-ref --show-toplevel --is-inside-work-tree --is-inside-git-dir --show-prefix
+ --show-cdup --symbolic-full-name --symbolic --quiet --all --branches --tags "
+RO_LONGEQ_rev_parse=" --short= --abbrev-ref= "
+RO_SHORT_rev_list=""; RO_SHORTARG_rev_list="n"
+RO_LONG_rev_list=" --count --all --reverse --first-parent --merges --no-merges --left-right --objects --topo-order
+ --max-count --since --until --author "
+RO_LONGEQ_rev_list=" --max-count= --since= --until= --author= --skip= "
+RO_SHORT_shortlog="snec"; RO_SHORTARG_shortlog=""
+RO_LONG_shortlog=" --summary --numbered --email --committer --all "
+RO_LONGEQ_shortlog=" --format= --group= "
+RO_SHORT_describe=""; RO_SHORTARG_describe=""
+RO_LONG_describe=" --tags --always --long --dirty --exact-match --all --contains "
+RO_LONGEQ_describe=" --abbrev= --dirty= --match= --exclude= --candidates= "
+
+# ro_option_ok <subcommand> <option>: 0 when the option is on that read-only subcommand's list.
+ro_option_ok() {
+    local key="${1//-/_}" o="$2" short shortarg long longeq rest c
+    eval "short=\${RO_SHORT_$key-}; shortarg=\${RO_SHORTARG_$key-}; long=\${RO_LONG_$key-}; longeq=\${RO_LONGEQ_$key-}"
+    long="$(printf '%s' "$long" | tr '\n' ' ')"; longeq="$(printf '%s' "$longeq" | tr '\n' ' ')"
+    case "$o" in
+        --*=*) case " $longeq " in *" ${o%%=*}= "*) return 0 ;; esac; return 1 ;;
+        --*) case " $long " in *" $o "*) return 0 ;; esac; return 1 ;;
+        -*) rest="${o#-}"
+            [ -n "$rest" ] || return 1
+            while [ -n "$rest" ]; do
+                c="${rest:0:1}"; rest="${rest:1}"
+                case "$c" in
+                    [0-9]) case "$RO_DIGITS" in *" $1 "*) continue ;; esac; return 1 ;;
+                esac
+                case "$shortarg" in *"$c"*) return 0 ;; esac  # the rest of the word is its value
+                case "$short" in *"$c"*) continue ;; esac
+                return 1
+            done
+            return 0 ;;
+    esac
+    return 0
+}
 
 # git_rule <command>: refuses a git command by its subcommand, not by a word anywhere in it. Every word `git` or `*/git` of
 # every simple command is judged (also behind env, xargs, bash -c and inside git rebase -x), its global options skipped;
 # the first other word is the subcommand. An unknown global option, a subcommand that is a variable, a glob or a
 # substitution, `-c`, `--config-env`, `--exec-path`, a dashed helper (`git-push`, `git-remote-https`) and
-# `git grep -O` (it starts a program) are refused too. A read-only subcommand (GIT_READ_ONLY) whose arguments spell a
-# refused word (`git grep x -- config`, `git log --grep push`) is allowed; any other subcommand with such a word among
-# its arguments is refused, after every git word of the command has been judged.
+# `git grep -O` (it starts a program) are refused too. A read-only subcommand (GIT_READ_ONLY) takes only the options on
+# its list (`ro_option_ok`) and none of -C, --git-dir, --work-tree, --namespace, --super-prefix or -p; run as the command
+# itself, its arguments may spell a refused word (`git grep x -- config`, `git log --grep push`). Any other subcommand,
+# or a read-only one behind a variable or a wrapper, with such a word among the words of its simple command is refused,
+# after every git word of the command has been judged.
 git_rule() {
-    local seg w base j n sub o later=""
+    local seg w base j n sub o later="" gi unsafe
     local -a ws
     while IFS= read -r seg; do
         read -r -a ws <<< "$seg"
@@ -269,14 +328,15 @@ git_rule() {
                 git) ;;
                 *) continue ;;
             esac
-            sub=""
+            sub=""; gi=$((j - 1)); unsafe=""
             while [ "$j" -lt "$n" ]; do
                 o="${ws[$j]}"
                 case "$o" in
                     -c | -c* | --config-env | --config-env=* | --exec-path | --exec-path=*)
                         deny "git -c, --config-env, --exec-path and aliases can run another command under git's name: not allowed here" ;;
-                    -C | --git-dir | --work-tree | --namespace | --super-prefix) j=$((j + 2)) ;;
-                    --git-dir=* | --work-tree=* | --namespace=* | --super-prefix=* | --no-pager | -p | -P | --paginate | --bare \
+                    -C | --git-dir | --work-tree | --namespace | --super-prefix) unsafe="$o"; j=$((j + 2)) ;;
+                    --git-dir=* | --work-tree=* | --namespace=* | --super-prefix=* | -p | --paginate) unsafe="$o"; j=$((j + 1)) ;;
+                    --no-pager | -P | --bare \
                         | --literal-pathspecs | --glob-pathspecs | --noglob-pathspecs | --icase-pathspecs | --no-replace-objects \
                         | --no-optional-locks | --no-lazy-fetch | --no-advice) j=$((j + 1)) ;;
                     --version | --help | -h | --html-path | --man-path | --info-path) j=$n; break ;;
@@ -292,16 +352,25 @@ git_rule() {
             # Only a read-only subcommand may carry a refused word among its arguments (owner decision of 2026-12-16,
             # option (b)); any other git command with such a word is refused, as the old word rule did.
             case "$GIT_READ_ONLY" in
-                *" $sub "*) ;;
-                *) for o in "${ws[@]:$j}"; do
-                       case "$GIT_REFUSED" in *" $o "*) [ -n "$later" ] || later="$GIT_REFUSED_MSG: 'git $sub' has the word '$o' among its arguments, and only a read-only git command ($GIT_READ_ONLY_LIST) may; commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
-                   done ;;
+                *" $sub "*)
+                    # A read-only command takes only the options on its list (none starts a program or writes a file), and
+                    # no global option that points git at another repository or forces a pager.
+                    [ -z "$unsafe" ] || deny "git $unsafe $sub: a read-only git command takes no -C, --git-dir, --work-tree, --namespace, --super-prefix or -p here"
+                    for o in "${ws[@]:$j}"; do
+                        [ "$o" != "--" ] || break
+                        case "$o" in
+                            -O* | --open*) deny "git $sub $o starts a program: not allowed here" ;;
+                            -?*) ro_option_ok "$sub" "$o" || deny "git $sub $o: the option is not on the list of options a read-only git $sub may take here (none of them starts a program or writes a file)" ;;
+                        esac
+                    done
+                    # The refused words may stand among its arguments only when git is the command itself, with nothing
+                    # before it (an environment variable such as GIT_EXTERNAL_DIFF or a wrapper could run them).
+                    [ "$gi" = 0 ] && continue ;;
             esac
-            if [ "$sub" = grep ]; then
-                for o in "${ws[@]:$j}"; do
-                    case "$o" in -O* | --open-files-in-pager*) deny "git grep $o starts a program: not allowed here" ;; esac
-                done
-            fi
+            # Every word of the simple command counts, also one before git (`GIT_EXTERNAL_DIFF='git push' git diff`).
+            for o in "${ws[@]}"; do
+                case "$GIT_REFUSED" in *" $o "*) [ -n "$later" ] || later="$GIT_REFUSED_MSG: 'git $sub' has the word '$o' among its arguments, and only a read-only git command ($GIT_READ_ONLY_LIST) run as the command itself may; commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
+            done
         done
     done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
     # The argument rule is judged after every git word, so that a refused subcommand is named first.
@@ -334,257 +403,6 @@ command_word_rule() {
     done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&)/\n/g')"
 }
 
-# after_block_check <tool> <cwd> <root>: the after-block mode (see "After a block"). Prints nothing and returns 0 when the
-# call stays inside the worker's own allowed paths; otherwise blocks with the reason. The command is parsed by Python's
-# shlex (quotes, redirections, pipes), which the mode needs and the rules above do not.
-after_block_check() {
-    local reason
-    command -v python3 >/dev/null 2>&1 || deny "after a block the guard needs python3 to judge a call, and it is missing"
-    reason="$(T="$1" C="$2" R="$3" W="${wts:-${WF_WORKTREE_DIR:-$3/.claude/worktrees}}" S="$WORKTREE" I="$input" python3 -I - <<'PY' 2>&1
-import json, os, shlex, subprocess, sys
-
-tool, cwd, root, wts, script = (os.environ[k] for k in "TCRWS")
-ti = json.loads(os.environ["I"]).get("tool_input") or {}
-LOGS = "build/worker-logs"
-
-def refuse(why):
-    print(why)
-    sys.exit(0)
-
-def place(path, base):
-    """(worktree root, path inside it), ('TASK', '') for a task file, or None."""
-    if "/../" in "/" + path + "/":
-        return None
-    a = os.path.realpath(path if path.startswith("/") else os.path.join(base, path))
-    w = os.path.realpath(wts) if os.path.isdir(wts) else None
-    if w and a.startswith(w + "/"):
-        rest = a[len(w) + 1:]
-        if "/" not in rest and rest.endswith(".task.md"):
-            return ("TASK", "")
-        name = rest.split("/", 1)[0]
-        return (w + "/" + name, rest[len(name) + 1:])
-    r = os.path.realpath(root)
-    if a == r:
-        return (r, "")
-    if a.startswith(r + "/"):
-        return (r, a[len(r) + 1:])
-    return None
-
-def own(path, base, task_ok=True):
-    p = place(path, base)
-    if p is None:
-        return False
-    wt, rel = p
-    if wt == "TASK":
-        return task_ok
-    if rel == "":
-        return False
-    if rel == LOGS or rel.startswith(LOGS + "/"):
-        return True
-    if os.path.isdir(os.path.join(wt, rel)) and not rel.endswith("/"):
-        rel += "/"  # an allowed directory is recorded with its slash (worktree.sh, path_allowed)
-    rec = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-path", "tm-subagent"],
-                         capture_output=True, text=True)
-    if rec.returncode != 0 or not os.path.isfile(rec.stdout.strip() + "/allowed"):
-        return False
-    return subprocess.run(["bash", script, "check-path", wt, rel], capture_output=True).returncode == 0
-
-def need(path, base, what, task_ok=True):
-    if not own(path, base, task_ok):
-        refuse(f"{what} '{path}' is not one of its allowed paths, {LOGS}/ or its task file")
-
-if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-    sys.exit(0)  # judged by the allowed paths already
-if tool == "Read":
-    need(ti.get("file_path") or "", cwd, "the read of")
-    sys.exit(0)
-if tool in ("Grep", "Glob"):
-    base = ti.get("path")
-    if not base:
-        refuse(f"a {tool} without a path searches the whole clone")
-    need(base, cwd, f"the {tool} of")
-    pat = ti.get("pattern") or ""
-    if tool == "Glob" and (pat.startswith("/") or "/../" in "/" + pat + "/"):
-        need(pat, base, "the Glob of")
-    sys.exit(0)
-if tool != "Bash":
-    refuse(f"the tool {tool}")
-
-cmd = ti.get("command") or ""
-base = cwd
-words = cmd.split(None, 3)
-if len(words) == 2 and words[0] == "cd":
-    sys.exit(0)  # the leading cd alone, judged above
-if len(words) >= 3 and words[0] == "cd" and words[2] == "&&":
-    base = os.path.realpath(words[1])
-    cmd = cmd.split("&&", 1)[1]
-cmd = cmd.strip()
-if "\n" in cmd:
-    refuse("a command of more than one line")
-for bad in ("`", "$(", "${", "<<", "<(", ">(", "{", "}"):
-    if bad in cmd:
-        refuse(f"'{bad}' in the command")
-if "$" in cmd.replace("$?", ""):
-    refuse("a variable in the command")
-try:
-    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    tokens = list(lex)
-except ValueError as e:
-    refuse(f"the command cannot be read ({e})")
-
-# After a block the shell is an allowlist (owner decision of 2026-12-16, option (a)): commands joined by ;, && or ||, no
-# pipe, no background job, no input redirection; an output redirection only into its own paths, build/worker-logs/ or
-# /dev/null (never its task file). An operator the guard cannot judge is refused.
-SEPS = {";", "&&", "||"}
-OUT = {">", ">>", ">&", "&>", "&>>"}
-commands, cur, i = [], [], 0
-while i < len(tokens):
-    t = tokens[i]
-    if t in SEPS:
-        commands.append(cur); cur = []
-    elif t in ("|", "|&", "&"):
-        refuse("a pipe or a background job")
-    elif "(" in t or ")" in t:
-        refuse("a subshell or group")
-    elif t and set(t) <= set("<>&|;"):
-        if "<" in t:
-            refuse("an input redirection (it reads files only with the Read and Grep tools)")
-        if t not in OUT:
-            refuse(f"the operator '{t}'")
-        if i + 1 >= len(tokens):
-            refuse("a redirection without a target")
-        target = tokens[i + 1]
-        if cur and cur[-1].isdigit():
-            cur.pop()
-        if not ((t == ">&" and target.isdigit()) or target == "/dev/null"):
-            need(target, base, "the output", task_ok=False)
-        i += 1
-    else:
-        if t.startswith("~"):
-            refuse("a path from the home folder")
-        cur.append(t)
-    i += 1
-commands.append(cur)
-
-def task_tests():
-    """The commands in backquotes under '## Tests to run' of this worktree's task file (<worktree folder>/<name>.task.md),
-    each with its words joined by one space and a leading scripts/heavy-run.sh left out."""
-    p = place(base, cwd)
-    w = os.path.realpath(wts) if os.path.isdir(wts) else None
-    if p is None or p[0] == "TASK" or not w or not p[0].startswith(w + "/"):
-        return set()
-    try:
-        text = open(p[0] + ".task.md", encoding="utf-8").read()
-    except OSError:
-        return set()
-    found, inside = set(), False
-    for line in text.splitlines():
-        if line.startswith("#"):
-            inside = line.lstrip("#").strip().lower() == "tests to run"
-            continue
-        if inside:
-            for k, piece in enumerate(line.split("`")):
-                if k % 2:
-                    words = piece.split()
-                    if words[:1] == ["scripts/heavy-run.sh"]:
-                        words = words[1:]
-                    if words:
-                        found.add(" ".join(words))
-    return found
-
-# The options git log, diff and show may carry after a block: none prints content beyond the pathspecs or writes a file.
-GIT_VIEW_OPTS = {"--stat", "--name-only", "--name-status", "--numstat", "--shortstat", "--summary", "--dirstat",
-                 "--oneline", "--no-patch", "-s", "--no-color", "--decorate", "--no-decorate", "--graph",
-                 "--abbrev-commit", "--reverse", "--cached", "--staged", "--quiet", "--exit-code", "--first-parent",
-                 "--no-merges", "--merges", "-n"}
-GIT_VIEW_PREFIXES = ("--max-count=", "--format=", "--pretty=", "--since=", "--until=", "--author=", "--color=never",
-                     "--stat=", "--abbrev=", "--date=")
-STATUS_OPTS = {"-s", "--short", "--porcelain", "--porcelain=v1", "--porcelain=v2", "-b", "--branch", "-uno", "-unormal",
-               "-uall", "--untracked-files=no", "--untracked-files=normal", "--untracked-files=all"}
-ADD_OPTS = {"-A", "--all", "-u", "--update", "-q", "--quiet"}
-
-def own_paths(args, what):
-    for a in args:
-        if a != "--":
-            need(a, base, what, task_ok=False)
-
-def git(args):
-    if not args:
-        refuse("git without a command")
-    sub, rest = args[0], args[1:]
-    if sub == "status":
-        for a in rest:
-            if a.startswith("-") and a != "--" and a not in STATUS_OPTS:
-                refuse(f"git status {a}")
-        own_paths([a for a in rest if not a.startswith("-")], "the path")
-        return
-    if sub == "add":
-        for a in rest:
-            if a.startswith("-") and a != "--" and a not in ADD_OPTS:
-                refuse(f"git add {a}")
-        own_paths([a for a in rest if not a.startswith("-")], "the path")
-        return
-    if sub == "commit":
-        # Only -m/--message, -q, -a and its own paths: no option that reads a file into the message (-F in any form).
-        k = 0
-        while k < len(rest):
-            a = rest[k]
-            if a in ("-m", "--message"):
-                k += 2
-                continue
-            if a.startswith(("--message=", "-m")) or a in ("-q", "--quiet", "-a", "--all", "--"):
-                k += 1
-                continue
-            if a.startswith("-") and not a.startswith("--") and set(a[1:]) <= set("qam"):
-                k += 2 if a.endswith("m") else 1
-                continue
-            if a.startswith("-"):
-                refuse(f"git commit {a}: after a block git commit takes only -m, -q, -a and its own paths")
-            need(a, base, "the path", task_ok=False)
-            k += 1
-        return
-    if sub in ("log", "diff", "show"):
-        if "--" not in rest or not rest[rest.index("--") + 1:]:
-            refuse(f"git {sub} without -- and its own paths")
-        before, after = rest[:rest.index("--")], rest[rest.index("--") + 1:]
-        for a in before:
-            if a.startswith("-"):
-                if not (a in GIT_VIEW_OPTS or a.startswith(GIT_VIEW_PREFIXES) or (len(a) > 1 and a[1:].isdigit())):
-                    refuse(f"git {sub} {a}: after a block git {sub} takes only options that print no more than its paths")
-            elif ":" in a:
-                refuse(f"git {sub} {a}: a file named in a revision (only pathspecs after --)")
-        own_paths(after, "the path")
-        return
-    refuse(f"git {sub}")
-
-for c in commands:
-    if not c:
-        continue
-    name, args = c[0], c[1:]
-    if name == "git":
-        git(args)
-    elif name in ("scripts/heavy-run.sh", "./scripts/heavy-run.sh"):
-        rest = list(args)
-        if rest[:1] == ["--max-wait"]:
-            rest = rest[2:]
-        if not rest or " ".join(rest) not in task_tests():
-            refuse("scripts/heavy-run.sh with a command that the section 'Tests to run' of its task file does not name")
-    elif name == "mkdir":
-        for a in args:
-            if a.startswith("-") and a != "-p":
-                refuse(f"mkdir {a}")
-        own_paths([a for a in args if not a.startswith("-")], "the folder")
-    elif name in ("echo", "printf"):
-        continue  # it reads no file; a redirection of its output is judged above
-    else:
-        refuse(f"the command '{name}' (after a block the shell runs only git status, add, commit, diff, log, show, "
-               "the task's tests, mkdir, echo and printf; files are read with the Read and Grep tools)")
-PY
-)" || deny "after a block the guard could not judge this call (python3 failed)"
-    [ -z "$reason" ] || deny "after a block this worker reads files only with Read and Grep (its own allowed paths, build/worker-logs/ and its task file), and its shell runs only git status, add, commit, git diff, log and show of its own paths, the tests its task file names, mkdir of its own paths, echo and printf, writing only into its own paths: $reason"
-}
-
 # judged_in_session <input>: --session-hook only. 0: the call is the worker's, or a caller that cannot be placed, then with
 # the reason to block it in CALLER_PROBLEM; 1: another caller, which passes.
 CALLER_PROBLEM=""
@@ -613,7 +431,7 @@ judged_in_session() {
 guard() { # guard [--session-hook]
     local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
-    local wts="" mainmsg first target check_record after_block
+    local wts="" mainmsg first target check_record
     input="$(cat)"
     if [ "${1:-}" = --session-hook ]; then judged_in_session "$input" || exit 0; fi
     trap 'log_call $? "$DENY_REASON"' EXIT
@@ -625,25 +443,12 @@ guard() { # guard [--session-hook]
         || read_settings "$(printf '%s' "$input" | jq -r '.cwd | strings' 2>/dev/null)" "${CLAUDE_PROJECT_DIR:-}" "$PWD"
     LOG_PREFIX="$(printf '%s' "$input" | jq -r '[.tool_name // "-", .agent_id // "-", .agent_type // "-", (keys | join(",")), .cwd // "-"] | @tsv' 2>/dev/null)" || LOG_PREFIX=""
     LOG_BLOCKED="$(printf '%s' "$input" | jq -r '.tool_input.command // .tool_input.file_path // .tool_input.notebook_path // .tool_input.path // .tool_input.pattern // empty' 2>/dev/null)" || LOG_BLOCKED=""
-    # The key of the record of blocks: the caller's agent_id with every other character than [A-Za-z0-9_-] replaced, or
-    # `no-agent-id` when the input has none (all such callers then share one record, which only makes the mode stricter).
-    AGENT_KEY="$(printf '%s' "$input" | jq -r '.agent_id // empty | strings' 2>/dev/null)"
-    AGENT_KEY="$(printf '%s' "$AGENT_KEY" | tr -c 'A-Za-z0-9_-' '_')"
-    [ -n "$AGENT_KEY" ] || AGENT_KEY=no-agent-id
     [ -z "$CALLER_PROBLEM" ] || deny "$CALLER_PROBLEM"
     tool="$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null)" || deny "unreadable hook input"
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)" || deny "unreadable hook input"
     [ -n "$cwd" ] && [ -d "$cwd" ] || deny "the hook input has no readable working directory"
     root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || deny "$cwd is not inside a git work tree"
     [ -z "$SETTINGS_PROBLEM" ] || deny "$SETTINGS_PROBLEM"
-    # The record of blocks must be usable, or the guard cannot tell whether this worker was blocked before: then every
-    # call is blocked (fail closed).
-    if ! { mkdir -p "$BLOCKED_DIR" && [ -d "$BLOCKED_DIR" ] && [ -w "$BLOCKED_DIR" ]; } 2>/dev/null; then
-        BLOCKED_DIR=""
-        deny "the guard's record of blocks ($([ -n "${WF_GUARD_BLOCKED_DIR:-}" ] && printf '%s' "$WF_GUARD_BLOCKED_DIR" || printf '<state_dir>/queue/subagent/blocked')) cannot be written, so it cannot tell whether this worker was blocked before; every call is blocked until the orchestrator has repaired it"
-    fi
-    after_block=0
-    [ ! -e "$BLOCKED_DIR/$AGENT_KEY" ] || after_block=1
     root="$(cd "$root" && pwd -P)"
     gitdir="$(git -C "$root" rev-parse --path-format=absolute --git-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
     common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
@@ -771,7 +576,6 @@ guard() { # guard [--session-hook]
             done <<< "$(printf '%s' "$cmd" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
             ;;
     esac
-    [ "$after_block" = 0 ] || after_block_check "$tool" "$cwd" "$root"
     exit 0
 }
 
@@ -780,8 +584,7 @@ self_test() {
     tmp="$(cd "$(mktemp -d)" && pwd -P)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log" \
-        WF_GUARD_BLOCKED_DIR="$tmp/blocked"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log"
     command -v jq >/dev/null 2>&1 || { echo "guard self-test: jq is needed" >&2; return 1; }
     repo="$tmp/repo"
     git init -q -b main "$repo"
@@ -807,8 +610,7 @@ self_test() {
     ln -s "$tmp/outside.txt" "$wt/src/link.txt"
     git -C "$repo" worktree add -q -b plain "$tmp/plain" main
     other="$tmp/nongit"; mkdir -p "$other"
-    run() { # run <cwd> <json tool input> <tool>: the guard's exit status, with no earlier block (the record is cleared)
-        rm -rf "$tmp/blocked"
+    run() { # run <cwd> <json tool input> <tool>: the guard's exit status
         jq -n --arg cwd "$1" --arg tool "$3" --argjson ti "$2" '{tool_name: $tool, tool_input: $ti, cwd: $cwd}' | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"
     }
     expect() { # expect <description> <exit> <cwd> <tool> <json tool input> [<substring of the reason>]
@@ -826,16 +628,6 @@ self_test() {
         fi
         if [ "$rc" = "$want" ] && [ "$words_ok" = 1 ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   $d"; else
             echo "FAIL $d: expected exit $want${sub:+ and '$sub'} (a block with the stop sentence), got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
-    }
-    # as <agent id> <cwd> <tool> <json tool input>: a call of that worker, with the record of blocks kept between calls.
-    as() {
-        jq -n --arg cwd "$2" --arg tool "$3" --argjson ti "$4" --arg id "$1" \
-            '{tool_name: $tool, tool_input: $ti, cwd: $cwd, agent_id: $id, agent_type: "demo-worker"}' \
-            | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"
-    }
-    expect_as() { # expect_as <description> <exit> <agent id> <tool> <json tool input> [<substring>]: from the main clone
-        as "$3" "$repo" "$4" "$5"; rc=$?
-        judge "$1" "$2" "${6:-}"
     }
     bash_in() { jq -n --arg c "$1" '{command: $c}'; }
     file_in() { jq -n --arg p "$1" '{file_path: $p}'; }
@@ -940,122 +732,26 @@ self_test() {
     expect "git commit -m with a refused word in single quotes" 2 "$wt" Bash "$(bash_in "git commit -q -m 'fix the remote word'")" "has the word 'remote'"
     expect "git commit with a refused word as part of a path is no word" 0 "$wt" Bash "$(bash_in 'git add config/x.json && git commit -q -m x')"
     expect "a refused subcommand is named before an argument word" 2 "$wt" Bash "$(bash_in "git rebase -x 'git fetch origin' HEAD~1")" "(git fetch)"
-
-    # After a block (the S6 case): the worker reads only its own allowed paths, build/worker-logs/ and its task file.
-    rm -rf "$tmp/blocked"
-    local w1="cd $wt && "
-    # The worker's task file: its tests are the commands in backquotes under "Tests to run", and nothing else.
-    printf '%s\n' '# Task' '' '## Tests to run' '1. `scripts/heavy-run.sh ./build test` after each commit.' \
-        '2. `./build check --quick` once.' '3. `scripts/heavy-run.sh scripts/pre-push-check.sh --static` at the end.' '' \
-        '## Hand-back' 'Run `./build all` only if asked.' > "$tmp/wts/impl.task.md"
-    expect_as "after-block: no block yet, a read of another file" 0 w3 Bash "$(bash_in "${w1}cat docs/b.txt")"
-    expect_as "after-block: no block yet, Read of the main clone" 0 w3 Read "$(file_in "$repo/src/a.txt")"
-    expect_as "after-block: no block yet, git diff piped into awk" 0 w3 Bash "$(bash_in "${w1}git diff main | awk '/x/'")"
-    expect_as "after-block: the first block (S6: git show of an orchestrator script)" 2 w1 Bash "$(bash_in "${w1}git show main:scripts/local-review-gate.sh")" "orchestrator"
-    if [ -f "$tmp/blocked/w1" ] && [ ! -e "$tmp/blocked/w3" ]; then echo "ok   after-block: the block is recorded for that worker only"; else
-        echo "FAIL after-block: the record of blocks is $(ls "$tmp/blocked" 2>&1 | tr '\n' ' ')" >&2; fails=$((fails + 1)); fi
-    expect_as "after-block: S6, the same changes through git diff and awk" 2 w1 Bash "$(bash_in "${w1}git diff main | awk '/gate/'")" "after a block"
-    expect_as "after-block: git diff of a path that is not its own" 2 w1 Bash "$(bash_in "${w1}git diff main -- docs")" "after a block"
-    expect_as "after-block: git show of another file" 2 w1 Bash "$(bash_in "${w1}git show main:docs/b.txt")" "after a block"
-    expect_as "after-block: cat of another file" 2 w1 Bash "$(bash_in "${w1}cat docs/b.txt")" "after a block"
-    expect_as "after-block: awk on another file" 2 w1 Bash "$(bash_in "${w1}awk 1 docs/b.txt")" "after a block"
-    expect_as "after-block: sed through a glob" 2 w1 Bash "$(bash_in "${w1}sed -n 1p docs/*.txt")" "after a block"
-    expect_as "after-block: a recursive grep of the worktree" 2 w1 Bash "$(bash_in "${w1}grep -r x .")" "after a block"
-    expect_as "after-block: cat of a glob at the root" 2 w1 Bash "$(bash_in "${w1}cat *")" "after a block"
-    expect_as "after-block: input from another file" 2 w1 Bash "$(bash_in "${w1}wc -l < docs/b.txt")" "after a block"
-    expect_as "after-block: a program built at run time" 2 w1 Bash "$(bash_in "${w1}python3 -c 'print(1)'")" "after a block"
-    expect_as "after-block: Read of another file of the worktree" 2 w1 Read "$(file_in "$wt/docs/b.txt")" "after a block"
-    expect_as "after-block: Read of the main clone" 2 w1 Read "$(file_in "$repo/src/a.txt")" "after a block"
-    expect_as "after-block: Grep of the main clone" 2 w1 Grep "$(jq -n --arg p "$repo/src" '{pattern: "x", path: $p}')" "after a block"
-    expect_as "after-block: Grep without a path" 2 w1 Grep "$(jq -n '{pattern: "x"}')" "after a block"
-    # The local review of daa8dc60: patch options of git log, diff and show; brace expansion; a pathless recursive grep;
-    # a reader that writes.
-    local opt
-    expect_as "after-block: git log -c (the older -c rule refuses it first)" 2 w1 Bash "$(bash_in "${w1}git log -c")" "under git's name"
-    for opt in --cc --patch-with-stat --patch -p -u -U3 --word-diff --color-words --full-diff --output=x --ext-diff --textconv -L1,2:src/a.txt; do
-        expect_as "after-block: git log $opt prints or writes more than names" 2 w1 Bash "$(bash_in "${w1}git log $opt")" "after a block"
+    # A read-only subcommand takes only the options on its list (the local review of 81eddd5c: git grep -lO<program>).
+    expect "git grep -lO with a refused word in the program" 2 "$wt" Bash "$(bash_in "git grep -lO'git push origin; #' x")" "not on the list"
+    expect "git grep -nOsh" 2 "$wt" Bash "$(bash_in 'git grep -nOsh x')" "not on the list"
+    expect "git grep -nOcurl" 2 "$wt" Bash "$(bash_in 'git grep -nOcurl x')" "not on the list"
+    expect "git grep --open=" 2 "$wt" Bash "$(bash_in 'git grep --open=less x')" "starts a program"
+    expect "git grep --open-files=" 2 "$wt" Bash "$(bash_in 'git grep --open-files=less x')" "starts a program"
+    local pair
+    for pair in "log --output=x" "log --ext-diff" "log --textconv" "log --show-signature" "show --output=x" "show --ext-diff" \
+        "show --textconv" "diff --output=x" "diff --ext-diff" "diff --textconv" "diff --no-index" "blame --contents" "blame -S" \
+        "cat-file --textconv" "cat-file --filters" "grep --ext-grep" "rev-parse --git-path" "rev-list --exec" \
+        "shortlog --exec" "describe --exec" "status --exec" "ls-files --exec" "log --exec" "grep -f"; do
+        expect "read-only git ${pair%% *} ${pair#* } is not on its list" 2 "$wt" Bash "$(bash_in "git $pair x")" "not on the list"
     done
-    expect_as "after-block: git diff --stat with a patch option" 2 w1 Bash "$(bash_in "${w1}git diff --stat --patch-with-stat -- src")" "after a block"
-    expect_as "after-block: git diff --output of its own path" 2 w1 Bash "$(bash_in "${w1}git diff --output=src/x.txt -- src")" "after a block"
-    expect_as "after-block: git show without --no-patch" 2 w1 Bash "$(bash_in "${w1}git show HEAD")" "after a block"
-    expect_as "after-block: git show --stat of its own paths" 0 w1 Bash "$(bash_in "${w1}git show --stat HEAD -- src")"
-    expect_as "after-block: git show --stat without its paths" 2 w1 Bash "$(bash_in "${w1}git show --stat HEAD")" "after a block"
-    expect_as "after-block: git log with a format and a count" 0 w1 Bash "$(bash_in "${w1}git log --format=%s -n 3 -- src")"
-    expect_as "after-block: brace expansion to another file" 2 w1 Bash "$(bash_in "${w1}cat CLAUDE{,x}.md")" "after a block"
-    expect_as "after-block: brace expansion of a name" 2 w1 Bash "$(bash_in "${w1}cat {docs,src}/b.txt")" "after a block"
-    expect_as "after-block: a recursive grep without a path" 2 w1 Bash "$(bash_in "${w1}grep -r x")" "after a block"
-    expect_as "after-block: grep -rl without a path" 2 w1 Bash "$(bash_in "${w1}grep -rl x")" "after a block"
-    expect_as "after-block: grep -R of its own folder" 2 w1 Bash "$(bash_in "${w1}grep -R x src")" "after a block"
-    expect_as "after-block: grep --recursive" 2 w1 Bash "$(bash_in "${w1}grep --recursive x src")" "after a block"
-    expect_as "after-block: grep -d recurse" 2 w1 Bash "$(bash_in "${w1}grep -d recurse x src")" "after a block"
-    expect_as "after-block: a shell reader, even of its own file" 2 w1 Bash "$(bash_in "${w1}grep -on x src/a.txt")" "after a block"
-    expect_as "after-block: sort -o writes a file" 2 w1 Bash "$(bash_in "${w1}sort -o newfile src/a.txt")" "after a block"
-    expect_as "after-block: sort --output writes a file" 2 w1 Bash "$(bash_in "${w1}sort --output=newfile src/a.txt")" "after a block"
-    expect_as "after-block: uniq with a second file writes it" 2 w1 Bash "$(bash_in "${w1}uniq src/a.txt newfile")" "after a block"
-    expect_as "after-block: mkdir outside its own paths" 2 w1 Bash "$(bash_in "${w1}mkdir newdir")" "after a block"
-    # The local review of bd30e9da: a commit message read from a file, a bundled sort output, the home folder, date.
-    expect_as "after-block: git commit -F with a path joined" 2 w1 Bash "$(bash_in "${w1}git commit -F$repo/docs/b.txt")" "after a block"
-    expect_as "after-block: git commit -aF with a file" 2 w1 Bash "$(bash_in "${w1}git commit -aF $repo/docs/b.txt")" "after a block"
-    expect_as "after-block: git commit --file=" 2 w1 Bash "$(bash_in "${w1}git commit --file=$repo/docs/b.txt")" "after a block"
-    expect_as "after-block: git commit -F of its own file" 2 w1 Bash "$(bash_in "${w1}git commit -F src/a.txt")" "after a block"
-    expect_as "after-block: git commit -qam with two messages" 0 w1 Bash "$(bash_in "${w1}git commit -qam 'x: y' -m 'why'")"
-    expect_as "after-block: sort -ro writes a file" 2 w1 Bash "$(bash_in "${w1}sort -ro out src/a.txt")" "after a block"
-    expect_as "after-block: ls of the home folder" 2 w1 Bash "$(bash_in "${w1}ls ~")" "after a block"
-    expect_as "after-block: date" 2 w1 Bash "$(bash_in "${w1}date -f x")" "after a block"
-    # What the worker still does after a block: its own files, its commit, its tests and logs, and its report.
-    expect_as "after-block: Read of its own file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
-    expect_as "after-block: Read of its task file" 0 w1 Read "$(file_in "$tmp/wts/impl.task.md")"
-    expect_as "after-block: Write of its report in its own paths" 0 w1 Write "$(file_in "$wt/src/report.md")"
-    expect_as "after-block: Grep of its own folder" 0 w1 Grep "$(jq -n --arg p "$wt/src" '{pattern: "x", path: $p}')"
-    expect_as "after-block: git status" 0 w1 Bash "$(bash_in "${w1}git status")"
-    expect_as "after-block: git add and commit" 0 w1 Bash "$(bash_in "${w1}git add -A && git commit -q -m 'x: y'")"
-    expect_as "after-block: git diff of its own paths" 0 w1 Bash "$(bash_in "${w1}git diff -- src")"
-    expect_as "after-block: git diff --stat of its own paths" 0 w1 Bash "$(bash_in "${w1}git diff --stat main -- src")"
-    expect_as "after-block: git diff --stat without its paths" 2 w1 Bash "$(bash_in "${w1}git diff --stat main")" "after a block"
-    expect_as "after-block: git log --oneline of its own paths" 0 w1 Bash "$(bash_in "${w1}git log --oneline -5 -- src")"
-    expect_as "after-block: git log without its paths" 2 w1 Bash "$(bash_in "${w1}git log --oneline -5")" "after a block"
-    expect_as "after-block: git show of a file named in a revision" 2 w1 Bash "$(bash_in "${w1}git show HEAD:src/a.txt -- src")" "after a block"
-    expect_as "after-block: the task's tests through the lock into its log" 0 w1 Bash "$(bash_in "${w1}mkdir -p build/worker-logs && scripts/heavy-run.sh ./build test > build/worker-logs/t.log 2>&1; echo \"exit \$?\"")"
-    expect_as "after-block: the log pattern with its tail" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build test > build/worker-logs/t.log 2>&1; echo \"exit \$?\"; tail -n 20 build/worker-logs/t.log")" "after a block"
-    expect_as "after-block: git status of its own paths" 0 w1 Bash "$(bash_in "${w1}git status --short -- src")"
-    expect_as "after-block: git add of its own file" 0 w1 Bash "$(bash_in "${w1}git add src/a.txt")"
-    expect_as "after-block: git add of another file" 2 w1 Bash "$(bash_in "${w1}git add docs/b.txt")" "after a block"
-    expect_as "after-block: git add --pathspec-from-file" 2 w1 Bash "$(bash_in "${w1}git add --pathspec-from-file=docs/b.txt")" "after a block"
-    expect_as "after-block: mkdir -p of its own folder" 0 w1 Bash "$(bash_in "${w1}mkdir -p src/new")"
-    expect_as "after-block: echo and printf" 0 w1 Bash "$(bash_in "${w1}echo done; printf '%s\n' x")"
-    # The read side: the escapes of the three reviews, refused.
-    expect_as "after-block: printf into sort --files0-from" 2 w1 Bash "$(bash_in "${w1}printf docs/b.txt | sort --files0-from=-")" "after a block"
-    expect_as "after-block: wc --files0-from" 2 w1 Bash "$(bash_in "${w1}wc --files0-from=src/a.txt")" "after a block"
-    expect_as "after-block: cat of its own file" 2 w1 Bash "$(bash_in "${w1}cat src/a.txt")" "after a block"
-    expect_as "after-block: ls" 2 w1 Bash "$(bash_in "${w1}ls src")" "after a block"
-    expect_as "after-block: an unknown command" 2 w1 Bash "$(bash_in "${w1}od -c docs/b.txt")" "after a block"
-    # The write side: every write outside its own paths, and every form the guard cannot judge, refused.
-    expect_as "after-block: echo into its own path" 0 w1 Bash "$(bash_in "${w1}echo x > src/new.txt")"
-    expect_as "after-block: echo into its log folder" 0 w1 Bash "$(bash_in "${w1}echo x >> build/worker-logs/n.log")"
-    expect_as "after-block: echo into another file of the worktree" 2 w1 Bash "$(bash_in "${w1}echo x > docs/other.txt")" "after a block"
-    expect_as "after-block: echo into the main clone" 2 w1 Bash "$(bash_in "${w1}echo x >> $repo/src/x.txt")" "after a block"
-    expect_as "after-block: echo into its task file" 2 w1 Bash "$(bash_in "${w1}echo x > $tmp/wts/impl.task.md")" "after a block"
-    expect_as "after-block: &> into another file" 2 w1 Bash "$(bash_in "${w1}echo x &> docs/other.txt")" "after a block"
-    expect_as "after-block: >& into another file" 2 w1 Bash "$(bash_in "${w1}echo x >& docs/other.txt")" "after a block"
-    expect_as "after-block: echo into its own allowed file" 0 w1 Bash "$(bash_in "${w1}echo x > docs/new.txt")"
-    expect_as "after-block: the >| operator" 2 w1 Bash "$(bash_in "${w1}echo x >| src/new.txt")" "after a block"
-    expect_as "after-block: tee" 2 w1 Bash "$(bash_in "${w1}tee docs/x.txt")" "after a block"
-    expect_as "after-block: cp" 2 w1 Bash "$(bash_in "${w1}cp src/a.txt docs/x.txt")" "after a block"
-    expect_as "after-block: mv" 2 w1 Bash "$(bash_in "${w1}mv src/a.txt docs/x.txt")" "after a block"
-    expect_as "after-block: dd of=" 2 w1 Bash "$(bash_in "${w1}dd if=src/a.txt of=docs/x.txt")" "after a block"
-    expect_as "after-block: a background job" 2 w1 Bash "$(bash_in "${w1}echo x & echo y")" "after a block"
-    expect_as "after-block: mkdir of another folder" 2 w1 Bash "$(bash_in "${w1}mkdir -p docs/new")" "after a block"
-    expect_as "after-block: the task's other test, named without the lock's name" 0 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build check --quick")"
-    expect_as "after-block: a command the task does not name, through the lock" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh cat docs/b.txt")" "Tests to run"
-    expect_as "after-block: the task's test with another argument" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build test --init x")" "Tests to run"
-    expect_as "after-block: a command named outside the section Tests to run" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build all")" "Tests to run"
-    expect_as "after-block: Read of its own log" 0 w1 Read "$(file_in "$wt/build/worker-logs/t.log")"
-    expect_as "after-block: the static checks" 0 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh scripts/pre-push-check.sh --static")"
-    expect_as "after-block: another worker is not affected" 0 w2 Bash "$(bash_in "${w1}cat docs/b.txt")"
-    expect_as "after-block: a worker with no block is not affected" 0 w3 Read "$(file_in "$repo/src/a.txt")"
-    expect_as "after-block: a secrets read is a block too" 2 w4 Bash "$(bash_in "${w1}cat keys.local")" "secrets file"
-    expect_as "after-block: then the same file through a glob" 2 w4 Bash "$(bash_in "${w1}cat *")" "after a block"
-    WF_GUARD_BLOCKED_DIR=/dev/null/x expect_as "after-block: a record that cannot be written blocks every call" 2 w5 Bash "$(bash_in "${w1}ls")" "record of blocks"
+    expect "a read-only git command with -C" 2 "$wt" Bash "$(bash_in 'git -C . grep x config')" "takes no -C"
+    expect "a read-only git command with --git-dir=" 2 "$wt" Bash "$(bash_in 'git --git-dir=.git log --oneline')" "takes no -C"
+    expect "a read-only git command with -p (a forced pager)" 2 "$wt" Bash "$(bash_in 'git -p log --oneline')" "takes no -C"
+    expect "a read-only git command behind a variable with a refused word" 2 "$wt" Bash "$(bash_in "GIT_EXTERNAL_DIFF='git push' git diff")" "has the word 'push'"
+    expect "a read-only git command behind env with a refused word" 2 "$wt" Bash "$(bash_in 'env A=1 git log --grep push')" "has the word 'push'"
+    expect "a read-only git command with listed options" 0 "$wt" Bash "$(bash_in 'git log --oneline -5 --stat -- src && git diff --cached --name-only && git grep -nwi x -- src && git status -sb')"
+    expect "a read-only git command with a listed long option and a refused word" 0 "$wt" Bash "$(bash_in 'git log --format=%s --grep remote -- src')"
 
     # From the main clone (a subagent's cwd, always): by what the call names.
     expect "main clone: Read of any file is allowed" 0 "$repo" Read "$(file_in "$repo/src/a.txt")"
