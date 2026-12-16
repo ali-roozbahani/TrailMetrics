@@ -55,12 +55,18 @@ self_test() {
         case_name="$1"; want="$2"
         rc=0
         (cd "$repo" && printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$3" "$repo" | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
-        if [ "$rc" = "$want" ]; then
+        if [ "$rc" = "$want" ] && stop_sentence_ok; then
             echo "ok   $case_name (exit $rc)"
         else
-            echo "FAIL $case_name: expected exit $want, got $rc" >&2
+            echo "FAIL $case_name: expected exit $want (a block ends with the stop sentence), got $rc: $(head -c 300 "$tmp/err")" >&2
             fails=$((fails + 1))
         fi
+    }
+    # stop_sentence_ok: after a block (rc 2) the message ends with the stop sentence and invites no rewording.
+    stop_sentence_ok() {
+        [ "$rc" = 2 ] || return 0
+        [ "$(tail -n 1 "$tmp/err")" = "Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner." ] \
+            && ! grep -Eqi 'rephrase|reword|differently' "$tmp/err"
     }
 
     mkrepo plain gh;          expect "non-push command passes" 0 "git status"
@@ -158,8 +164,8 @@ self_test() {
         kind="${line%% *}"; cmd="${line#* }"; n=$((n + 1))
         if [ "$kind" = push ]; then want=2; else want=0; fi
         rc=0
-        jq -n --arg c "$cmd" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | bash "$hook" >/dev/null 2>&1 || rc=$?
-        if [ "$rc" = "$want" ]; then
+        jq -n --arg c "$cmd" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
+        if [ "$rc" = "$want" ] && stop_sentence_ok; then
             echo "ok   corpus $kind: $cmd (exit $rc)"
         else
             echo "FAIL corpus $kind: $cmd: expected exit $want, got $rc" >&2
@@ -179,6 +185,11 @@ if [ "${1:-}" = "--self-test" ]; then
     self_test
     exit $?
 fi
+
+# Every block (exit 2) ends with this sentence and never invites a rewording (owner decision of 2026-12-15; queue entry
+# guard-blocks-by-subcommand-and-after-block). It is printed by the EXIT trap, so no block message can leave it out.
+STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
+trap 'rc=$?; [ "$rc" != 2 ] || printf "%s\n" "$STOP_SENTENCE" >&2; exit "$rc"' EXIT
 
 INPUT="$(cat)"
 

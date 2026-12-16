@@ -52,9 +52,15 @@
 #   the linked file without spelling its name (`grep -R KEY .`, `cat *`, a glob) is not seen: the
 #   orchestrator links the files (the `worktree_flag` options of worktree.sh) only for an implementer that needs the build, and
 #   the settings deny rules for the worktree's paths (given to the owner as text) are the second lock.
-#   Also refused, as a word of a simple command: `git push`, `git remote`,
-#   `git config`, `git credential`, `git update-ref`, `git worktree`, `git fetch`, `git pull`, and
-#   `git -c`, `--config-env`, `--exec-path` or an `alias.` (an alias can be a push); `gh`
+#   Also refused: a git command whose subcommand is push, remote, config, credential, update-ref, worktree, fetch or
+#   pull (`git_rule`). The text is read with its quotes and backslashes removed, so a name written in pieces
+#   (`g"i"t`, `'git'`, `gi\t`, `git "pu"sh`) or inside `bash -c '...'`, behind env or xargs, by its path, after global
+#   options or run by `git rebase -x` is judged as the command it runs. The subcommand decides, not a word anywhere:
+#   `git grep x -- config`, `git log --grep push` are reads and pass. Refused as well: an unknown git global
+#   option, a subcommand built from a variable, a glob or a substitution, a dashed helper (`git-push`,
+#   `git-remote-https`), `git grep -O` (it starts a program), `git -c`, `--config-env`, `--exec-path` or an
+#   `alias.` (an alias can be a push), and any command whose command word is a variable or a substitution
+#   (`$G push`, `$(echo git) push`: the program cannot be told; `command_word_rule`); `gh`
 #   (pull requests, merges, the API); `claude`; `curl`, `wget`, `ssh`, `scp`, `rsync`; the orchestrator's
 #   scripts (`scripts/subagent/worktree.sh`, `scripts/queue/`, `scripts/local-review`,
 #   `scripts/set-pr-body.sh`, `scripts/pre-push-check.sh`, the gate); or a `cd`/`pushd` whose target
@@ -62,17 +68,36 @@
 #   One exception to the gate: the command (after its leading `cd <worktree> && `) is exactly
 #   `scripts/heavy-run.sh scripts/pre-push-check.sh --static`, the static checks, which record no pass. The full gate,
 #   `--static` with any other argument or any other command next to it, and `--static` outside the lock stay refused.
-#   The word match is on the text, so a harmless command that spells one of these (`git log --grep
-#   push`) is refused too; the reason says to rephrase.
+#   Other rules still match a word of the text (the orchestrator's scripts, gh, curl and the like), so a harmless
+#   command that spells one of them is refused too.
+#
+# Every block message ends with STOP_SENTENCE: the worker does not run the call again in other words, in pieces or
+# with another command or tool, but stops that step and reports it. No message invites a rewording.
+#
+# After a block (owner decision of 2026-12-16, the S6 case of epic neutral-workflow: a worker whose `git show` of a
+# file was blocked printed the same changes with `git diff | awk`). Every block writes an empty marker
+# <state_dir>/queue/subagent/blocked/<agent_id> (WF_GUARD_BLOCKED_DIR in the self-test; `no-agent-id` when the input
+# has none). From then on that worker is in the after-block mode for the rest of its run (`after_block_check`): Read,
+# Grep and Glob only of its own allowed paths, build/worker-logs/ and its task file; Write and the like as before;
+# Bash only git status, add, commit, rev-parse, `git diff`/`log`/`show` of its own paths (or their --stat and
+# --name-only forms, and `git log` without a patch), mkdir, ls and the plain readers (cat, head, tail, wc, grep,
+# sort, ...) of its own paths, echo and printf, its tests through scripts/heavy-run.sh (./gradlew, gradle, swift,
+# xcodebuild) and the static-checks command; no variable but `$?`, no substitution, subshell, heredoc or second line.
+# So the worker can still finish its own files, test, commit and report, and can read nothing else, whether a
+# command names the blocked file or not. Another worker, and a worker that was never blocked, are not affected. A
+# record of blocks that cannot be written blocks every call (the guard could not tell). The mode needs python3
+# (shlex), and blocks when it is missing; scripts/dev/clean-agent-workspace.sh deletes markers older than 3 days.
 #
 # What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
-# script the implementer wrote and runs, or a path built from a variable is not seen, and a Bash call
-# that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the words
+# script the implementer wrote and runs, a program that builds a command inside itself (`python -c` with string
+# pieces, `perl`, `awk system()`), or a path built from a variable is not seen before a first block, and a Bash call
+# that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the rules
 # above. `worktree.sh take` refuses afterwards any commit outside the allowed paths, and the
 # orchestrator reviews the diff, which is the check that does not depend on this hook. Three real
 # implementer runs showed that this hook fires for a subagent's tool calls, that its message reaches the
-# subagent, and that `.cwd` is the main clone on every call (see the paragraph above). Whether `agent_id`
-# (it would tell two implementers apart) is in the hook input is what the log below records.
+# subagent, and that `.cwd` is the main clone on every call (see the paragraph above). The hook input carries
+# `agent_id` (all 973 logged calls of the 10 workers of epic neutral-workflow had one), and the record of blocks is
+# keyed by it.
 #
 # What it records. Every call it judges, allowed or blocked, appends one tab-separated line to the guard log,
 # ${WF_GUARD_LOG:-<state_dir>/queue/subagent/guard.log} (outside the repository, in the
@@ -142,8 +167,22 @@ log_call() { # log_call <exit status of the guard> [<reason>]
     return 0
 }
 
+# Every block message ends with this sentence and never invites a rewording (owner decision of 2026-12-15).
+STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
+# The record of blocks (see "After a block"): one empty file per worker that has been blocked, named by its agent_id.
+BLOCKED_DIR="${WF_GUARD_BLOCKED_DIR:-}"
+AGENT_KEY=""
 DENY_REASON=""
-deny() { DENY_REASON="$*"; echo "$WORKER guard: $*" >&2; exit 2; }
+deny() {
+    DENY_REASON="$* $STOP_SENTENCE"
+    # A worker that has been blocked once stays in the after-block mode for the rest of its run. A marker that cannot be
+    # written changes nothing here (the call is blocked anyway); the next call finds the folder unusable and is blocked.
+    if [ -n "$BLOCKED_DIR" ] && [ -n "$AGENT_KEY" ]; then
+        { mkdir -p "$BLOCKED_DIR" && : > "$BLOCKED_DIR/$AGENT_KEY"; } 2>/dev/null || true
+    fi
+    echo "$WORKER guard: $DENY_REASON" >&2
+    exit 2
+}
 
 # main_clone <dir>: the top directory of the main clone <dir> belongs to (of a worktree: the clone it was made from).
 main_clone() {
@@ -168,6 +207,7 @@ read_settings() {
         SECRET_NAMES="$(printf '%s\n' "$rows" | cut -f3)"
         SECRET_LABELS="$(printf '%s\n' "$rows" | awk -F '\t' 'NF { printf "%s, ", $4 }')"
         GUARD_LOG="${GUARD_LOG:-$state/queue/subagent/guard.log}"
+        BLOCKED_DIR="${BLOCKED_DIR:-$state/queue/subagent/blocked}"
         SETTINGS_PROBLEM=""
         return 0
     fi
@@ -185,6 +225,297 @@ names_secret() {
         case "$1" in *"$name"*) return 0 ;; esac
     done <<< "$SECRET_NAMES"
     printf '%s' "$1" | grep -Eq "$2"
+}
+
+# unsplit <text>: the command text with line continuations joined and every quote and backslash removed, so that a word
+# written in pieces (`g"i"t`, `'git'`, `gi\t`, `bash -c 'git push'`) reads as the word the shell runs. Used by the rules
+# below; quotes do not change which command runs (scripts/claude-hooks/require-local-review.sh does the same).
+unsplit() { local t="${1//\\$'\n'/ }"; printf '%s' "$t" | tr -d "\"'\\\\"; }
+
+# GIT_REFUSED: the git subcommands the worker may not run (push, remotes, config, credentials, refs, worktrees, fetching).
+GIT_REFUSED=' push remote config credential update-ref worktree fetch pull '
+GIT_REFUSED_MSG="a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here"
+
+# git_rule <command>: refuses a git command by its subcommand, not by a word anywhere in it. Every word `git` or `*/git` of
+# every simple command is judged (also behind env, xargs, bash -c and inside git rebase -x), its global options skipped;
+# the first other word is the subcommand. An unknown global option, a subcommand that is a variable, a glob or a
+# substitution, `-c`, `--config-env`, `--exec-path`, a dashed helper (`git-push`, `git-remote-https`) and
+# `git grep -O` (it starts a program) are refused too. A read-only subcommand whose arguments only spell a refused word
+# (`git grep x -- config`, `git log --grep push`) is allowed.
+git_rule() {
+    local seg w base j n sub o
+    local -a ws
+    while IFS= read -r seg; do
+        read -r -a ws <<< "$seg"
+        n=${#ws[@]}
+        j=0
+        while [ "$j" -lt "$n" ]; do
+            w="${ws[$j]}"; base="${w##*/}"; j=$((j + 1))
+            case "$base" in
+                git-push | git-pull | git-fetch | git-fetch-pack | git-send-pack | git-remote | git-remote-* | git-config \
+                    | git-credential | git-credential-* | git-update-ref | git-worktree)
+                    deny "$GIT_REFUSED_MSG ($base); commit in this worktree and stop (the orchestrator takes the commits)" ;;
+                git) ;;
+                *) continue ;;
+            esac
+            sub=""
+            while [ "$j" -lt "$n" ]; do
+                o="${ws[$j]}"
+                case "$o" in
+                    -c | -c* | --config-env | --config-env=* | --exec-path | --exec-path=*)
+                        deny "git -c, --config-env, --exec-path and aliases can run another command under git's name: not allowed here" ;;
+                    -C | --git-dir | --work-tree | --namespace | --super-prefix) j=$((j + 2)) ;;
+                    --git-dir=* | --work-tree=* | --namespace=* | --super-prefix=* | --no-pager | -p | -P | --paginate | --bare \
+                        | --literal-pathspecs | --glob-pathspecs | --noglob-pathspecs | --icase-pathspecs | --no-replace-objects \
+                        | --no-optional-locks | --no-lazy-fetch | --no-advice) j=$((j + 1)) ;;
+                    --version | --help | -h | --html-path | --man-path | --info-path) j=$n; break ;;
+                    -*) deny "git $o: the guard does not know this git option, so it cannot tell which git command runs" ;;
+                    *) sub="$o"; j=$((j + 1)); break ;;
+                esac
+            done
+            [ -n "$sub" ] || continue
+            case "$sub" in
+                *'$'* | *'*'* | *'?'* | *'['* | *'{'*) deny "git '$sub': the git command is built from a variable, a glob or a substitution, so the guard cannot tell which one runs" ;;
+            esac
+            case "$GIT_REFUSED" in *" $sub "*) deny "$GIT_REFUSED_MSG (git $sub); commit in this worktree and stop (the orchestrator takes the commits)" ;; esac
+            if [ "$sub" = grep ]; then
+                for o in "${ws[@]:$j}"; do
+                    case "$o" in -O* | --open-files-in-pager*) deny "git grep $o starts a program: not allowed here" ;; esac
+                done
+            fi
+        done
+    done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
+}
+
+# command_word_rule <command>: refuses a simple command whose command word is a variable or a substitution (`$G push`,
+# `$(echo git) push`, `` `x` ``), also behind env, command, exec, nohup, time, nice, sudo, xargs and `bash -c`: the guard
+# cannot tell which program it runs.
+command_word_rule() {
+    local seg w i n
+    local -a ws
+    while IFS= read -r seg; do
+        read -r -a ws <<< "$seg"
+        n=${#ws[@]}; i=0
+        while [ "$i" -lt "$n" ]; do
+            w="${ws[$i]}"
+            case "$w" in
+                [A-Za-z_]*=*) case "${w%%=*}" in *[!A-Za-z0-9_]*) break ;; esac; i=$((i + 1)) ;;
+                env | command | exec | nohup | time | nice | sudo | xargs | builtin) i=$((i + 1))
+                    while [ "$i" -lt "$n" ]; do case "${ws[$i]}" in -*) i=$((i + 1)) ;; *) break ;; esac; done ;;
+                bash | sh | zsh | dash | ksh | */bash | */sh | */zsh | */dash | */ksh)
+                    case "${ws[$((i + 1))]:-}" in -*c) i=$((i + 2)) ;; *) break ;; esac ;;
+                *) break ;;
+            esac
+        done
+        case "${ws[$i]:-}" in
+            '$'* | '`'*) deny "the command word '${ws[$i]}' is a variable or a substitution, so the guard cannot tell which program runs" ;;
+        esac
+    done <<< "$(unsplit "$1" | sed -E 's/(&&|\|\||;|\||&)/\n/g')"
+}
+
+# after_block_check <tool> <cwd> <root>: the after-block mode (see "After a block"). Prints nothing and returns 0 when the
+# call stays inside the worker's own allowed paths; otherwise blocks with the reason. The command is parsed by Python's
+# shlex (quotes, redirections, pipes), which the mode needs and the rules above do not.
+after_block_check() {
+    local reason
+    command -v python3 >/dev/null 2>&1 || deny "after a block the guard needs python3 to judge a call, and it is missing"
+    reason="$(T="$1" C="$2" R="$3" W="${wts:-${WF_WORKTREE_DIR:-$3/.claude/worktrees}}" S="$WORKTREE" I="$input" python3 -I - <<'PY' 2>&1
+import json, os, shlex, subprocess, sys
+
+tool, cwd, root, wts, script = (os.environ[k] for k in "TCRWS")
+ti = json.loads(os.environ["I"]).get("tool_input") or {}
+LOGS = "build/worker-logs"
+
+def refuse(why):
+    print(why)
+    sys.exit(0)
+
+def place(path, base):
+    """(worktree root, path inside it), ('TASK', '') for a task file, or None."""
+    if "/../" in "/" + path + "/":
+        return None
+    a = os.path.realpath(path if path.startswith("/") else os.path.join(base, path))
+    w = os.path.realpath(wts) if os.path.isdir(wts) else None
+    if w and a.startswith(w + "/"):
+        rest = a[len(w) + 1:]
+        if "/" not in rest and rest.endswith(".task.md"):
+            return ("TASK", "")
+        name = rest.split("/", 1)[0]
+        return (w + "/" + name, rest[len(name) + 1:])
+    r = os.path.realpath(root)
+    if a == r:
+        return (r, "")
+    if a.startswith(r + "/"):
+        return (r, a[len(r) + 1:])
+    return None
+
+def own(path, base, task_ok=True):
+    p = place(path, base)
+    if p is None:
+        return False
+    wt, rel = p
+    if wt == "TASK":
+        return task_ok
+    if rel == "":
+        return False
+    if rel == LOGS or rel.startswith(LOGS + "/"):
+        return True
+    if os.path.isdir(os.path.join(wt, rel)) and not rel.endswith("/"):
+        rel += "/"  # an allowed directory is recorded with its slash (worktree.sh, path_allowed)
+    rec = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-path", "tm-subagent"],
+                         capture_output=True, text=True)
+    if rec.returncode != 0 or not os.path.isfile(rec.stdout.strip() + "/allowed"):
+        return False
+    return subprocess.run(["bash", script, "check-path", wt, rel], capture_output=True).returncode == 0
+
+def need(path, base, what):
+    if not own(path, base):
+        refuse(f"{what} '{path}' is not one of its allowed paths, {LOGS}/ or its task file")
+
+if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+    sys.exit(0)  # judged by the allowed paths already
+if tool == "Read":
+    need(ti.get("file_path") or "", cwd, "the read of")
+    sys.exit(0)
+if tool in ("Grep", "Glob"):
+    base = ti.get("path")
+    if not base:
+        refuse(f"a {tool} without a path searches the whole clone")
+    need(base, cwd, f"the {tool} of")
+    pat = ti.get("pattern") or ""
+    if tool == "Glob" and (pat.startswith("/") or "/../" in "/" + pat + "/"):
+        need(pat, base, "the Glob of")
+    sys.exit(0)
+if tool != "Bash":
+    refuse(f"the tool {tool}")
+
+cmd = ti.get("command") or ""
+base = cwd
+words = cmd.split(None, 3)
+if len(words) == 2 and words[0] == "cd":
+    sys.exit(0)  # the leading cd alone, judged above
+if len(words) >= 3 and words[0] == "cd" and words[2] == "&&":
+    base = os.path.realpath(words[1])
+    cmd = cmd.split("&&", 1)[1]
+cmd = cmd.strip()
+if "\n" in cmd:
+    refuse("a command of more than one line")
+for bad in ("`", "$(", "${", "<<", "<(", ">("):
+    if bad in cmd:
+        refuse(f"'{bad}' in the command")
+if "$" in cmd.replace("$?", ""):
+    refuse("a variable in the command")
+try:
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    tokens = list(lex)
+except ValueError as e:
+    refuse(f"the command cannot be read ({e})")
+
+SEPS = {";", "&&", "||", "|", "&", "|&"}
+commands, cur, i = [], [], 0
+while i < len(tokens):
+    t = tokens[i]
+    if t in SEPS:
+        commands.append(cur); cur = []
+    elif t in ("(", ")") or "(" in t or ")" in t:
+        refuse("a subshell or group")
+    elif t and set(t) <= set("<>&|") and ("<" in t or ">" in t):
+        if i + 1 >= len(tokens):
+            refuse("a redirection without a target")
+        target = tokens[i + 1]
+        if cur and cur[-1].isdigit():
+            cur.pop()
+        if "<" in t:
+            need(target, base, "the input")
+        elif not ((t in (">&", "<&") and (target.isdigit() or target == "-")) or target == "/dev/null"):
+            need(target, base, "the output")
+        i += 1
+    else:
+        cur.append(t)
+    i += 1
+commands.append(cur)
+
+READERS = {"cat", "head", "tail", "wc", "grep", "sort", "uniq", "cut", "tr", "cmp", "diff", "comm"}
+QUIET = {"echo", "printf", "true", "false", "pwd", "date", "test", "[", "exit"}
+STAT = {"--stat", "--name-only", "--name-status", "--numstat", "--shortstat", "--summary", "--dirstat"}
+
+def paths_of(args):
+    for a in args:
+        if a.startswith("-"):
+            if "/" in a:
+                refuse(f"the option '{a}' names a path")
+            continue
+        if "/" in a or any(c in a for c in "*?[") or os.path.lexists(os.path.join(base, a)):
+            need(a, base, "the path")
+
+def git(args):
+    if not args:
+        refuse("git without a command")
+    sub, rest = args[0], args[1:]
+    bad = {"-p", "--patch", "-u", "--full-diff", "--output", "--ext-diff", "--textconv", "--no-index"}
+    for a in rest:
+        if a in bad or a.startswith(("-U", "--word-diff", "-L", "--output=", "--unified")):
+            refuse(f"git {sub} {a} prints file contents")
+    if sub in ("status", "rev-parse"):
+        return
+    if sub == "branch" and rest == ["--show-current"]:
+        return
+    if sub == "add":
+        paths_of([a for a in rest if a not in ("-A", "--all", "-u", "--update")])
+        return
+    if sub == "commit":
+        for k, a in enumerate(rest):
+            if a in ("-F", "--file") and k + 1 < len(rest):
+                need(rest[k + 1], base, "the message file")
+            elif a.startswith("--file="):
+                need(a.split("=", 1)[1], base, "the message file")
+        return
+    if sub in ("log", "diff", "show"):
+        if "--" in rest:
+            after = rest[rest.index("--") + 1:]
+            if not after:
+                refuse(f"git {sub} -- without a path")
+            for a in after:
+                need(a, base, "the path")
+            before = rest[:rest.index("--")]
+        else:
+            before = rest
+        for a in before:
+            if ":" in a and not a.startswith("-"):
+                need(a.split(":", 1)[1], base, "the file")
+        if sub == "log" or "--" in rest or STAT & set(rest):
+            return
+        refuse(f"git {sub} without -- <its own paths> or a --stat or --name-only form prints other files")
+    refuse(f"git {sub}")
+
+for c in commands:
+    if not c:
+        continue
+    name, args = c[0], c[1:]
+    if "=" in name:
+        refuse("a variable assignment")
+    if name == "git":
+        git(args)
+    elif name in ("scripts/heavy-run.sh", "./scripts/heavy-run.sh"):
+        rest = list(args)
+        if rest[:1] == ["--max-wait"]:
+            rest = rest[2:]
+        if rest == ["scripts/pre-push-check.sh", "--static"]:
+            continue
+        if not rest or rest[0] not in ("./gradlew", "gradle", "swift", "xcodebuild"):
+            refuse("scripts/heavy-run.sh with anything but the module's tests (./gradlew, gradle, swift, xcodebuild) or the static checks")
+    elif name == "mkdir":
+        paths_of(args)
+    elif name in QUIET:
+        continue
+    elif name == "ls" or name in READERS:
+        paths_of(args)
+    else:
+        refuse(f"the command '{name}'")
+PY
+)" || deny "after a block the guard could not judge this call (python3 failed)"
+    [ -z "$reason" ] || deny "after a block this worker reads only its own allowed paths, build/worker-logs/ and its task file, and runs only git status, add, commit, its own diffs and its tests through scripts/heavy-run.sh: $reason"
 }
 
 # judged_in_session <input>: --session-hook only. 0: the call is the worker's, or a caller that cannot be placed, then with
@@ -215,7 +546,7 @@ judged_in_session() {
 guard() { # guard [--session-hook]
     local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
-    local wts mainmsg first target check_record
+    local wts="" mainmsg first target check_record after_block
     input="$(cat)"
     if [ "${1:-}" = --session-hook ]; then judged_in_session "$input" || exit 0; fi
     trap 'log_call $? "$DENY_REASON"' EXIT
@@ -227,12 +558,25 @@ guard() { # guard [--session-hook]
         || read_settings "$(printf '%s' "$input" | jq -r '.cwd | strings' 2>/dev/null)" "${CLAUDE_PROJECT_DIR:-}" "$PWD"
     LOG_PREFIX="$(printf '%s' "$input" | jq -r '[.tool_name // "-", .agent_id // "-", .agent_type // "-", (keys | join(",")), .cwd // "-"] | @tsv' 2>/dev/null)" || LOG_PREFIX=""
     LOG_BLOCKED="$(printf '%s' "$input" | jq -r '.tool_input.command // .tool_input.file_path // .tool_input.notebook_path // .tool_input.path // .tool_input.pattern // empty' 2>/dev/null)" || LOG_BLOCKED=""
+    # The key of the record of blocks: the caller's agent_id with every other character than [A-Za-z0-9_-] replaced, or
+    # `no-agent-id` when the input has none (all such callers then share one record, which only makes the mode stricter).
+    AGENT_KEY="$(printf '%s' "$input" | jq -r '.agent_id // empty | strings' 2>/dev/null)"
+    AGENT_KEY="$(printf '%s' "$AGENT_KEY" | tr -c 'A-Za-z0-9_-' '_')"
+    [ -n "$AGENT_KEY" ] || AGENT_KEY=no-agent-id
     [ -z "$CALLER_PROBLEM" ] || deny "$CALLER_PROBLEM"
     tool="$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null)" || deny "unreadable hook input"
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)" || deny "unreadable hook input"
     [ -n "$cwd" ] && [ -d "$cwd" ] || deny "the hook input has no readable working directory"
     root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || deny "$cwd is not inside a git work tree"
     [ -z "$SETTINGS_PROBLEM" ] || deny "$SETTINGS_PROBLEM"
+    # The record of blocks must be usable, or the guard cannot tell whether this worker was blocked before: then every
+    # call is blocked (fail closed).
+    if ! { mkdir -p "$BLOCKED_DIR" && [ -d "$BLOCKED_DIR" ] && [ -w "$BLOCKED_DIR" ]; } 2>/dev/null; then
+        BLOCKED_DIR=""
+        deny "the guard's record of blocks ($([ -n "${WF_GUARD_BLOCKED_DIR:-}" ] && printf '%s' "$WF_GUARD_BLOCKED_DIR" || printf '<state_dir>/queue/subagent/blocked')) cannot be written, so it cannot tell whether this worker was blocked before; every call is blocked until the orchestrator has repaired it"
+    fi
+    after_block=0
+    [ ! -e "$BLOCKED_DIR/$AGENT_KEY" ] || after_block=1
     root="$(cd "$root" && pwd -P)"
     gitdir="$(git -C "$root" rev-parse --path-format=absolute --git-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
     common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
@@ -332,9 +676,8 @@ guard() { # guard [--session-hook]
             rest="$cmd"
             if [[ "$cmd" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; fi
             [ "$rest" = 'scripts/heavy-run.sh scripts/pre-push-check.sh --static' ] && static_gate=1
-            if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](push|remote|config|credential|update-ref|worktree|fetch|pull)([[:space:]]|$)'; then
-                deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits). If this was a harmless command that only spells one of those words, rephrase it."
-            fi
+            git_rule "$cmd"
+            command_word_rule "$cmd"
             if names_secret "$cmd" "$DOTENV_WORD_RE"; then
                 deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
             fi
@@ -361,6 +704,7 @@ guard() { # guard [--session-hook]
             done <<< "$(printf '%s' "$cmd" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
             ;;
     esac
+    [ "$after_block" = 0 ] || after_block_check "$tool" "$cwd" "$root"
     exit 0
 }
 
@@ -369,7 +713,8 @@ self_test() {
     tmp="$(cd "$(mktemp -d)" && pwd -P)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log" \
+        WF_GUARD_BLOCKED_DIR="$tmp/blocked"
     command -v jq >/dev/null 2>&1 || { echo "guard self-test: jq is needed" >&2; return 1; }
     repo="$tmp/repo"
     git init -q -b main "$repo"
@@ -395,14 +740,35 @@ self_test() {
     ln -s "$tmp/outside.txt" "$wt/src/link.txt"
     git -C "$repo" worktree add -q -b plain "$tmp/plain" main
     other="$tmp/nongit"; mkdir -p "$other"
-    run() { # run <cwd> <json tool input> <tool>: the guard's exit status
+    run() { # run <cwd> <json tool input> <tool>: the guard's exit status, with no earlier block (the record is cleared)
+        rm -rf "$tmp/blocked"
         jq -n --arg cwd "$1" --arg tool "$3" --argjson ti "$2" '{tool_name: $tool, tool_input: $ti, cwd: $cwd}' | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"
     }
     expect() { # expect <description> <exit> <cwd> <tool> <json tool input> [<substring of the reason>]
         local d="$1" want="$2" cwd="$3" tool="$4" ti="$5" sub="${6:-}"
         run "$cwd" "$ti" "$tool"; rc=$?
-        if [ "$rc" = "$want" ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   $d"; else
-            echo "FAIL $d: expected exit $want${sub:+ and '$sub'}, got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        judge "$d" "$want" "$sub"
+    }
+    # judge <description> <exit> [<substring>]: the last call's result. Every block also ends with the stop sentence and
+    # never invites a rewording.
+    judge() {
+        local d="$1" want="$2" sub="${3:-}" words_ok=1
+        if [ "$want" = 2 ]; then
+            grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0
+            ! grep -Eqi 'rephrase|reword|differently' "$tmp/err" || words_ok=0
+        fi
+        if [ "$rc" = "$want" ] && [ "$words_ok" = 1 ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   $d"; else
+            echo "FAIL $d: expected exit $want${sub:+ and '$sub'} (a block with the stop sentence), got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    # as <agent id> <cwd> <tool> <json tool input>: a call of that worker, with the record of blocks kept between calls.
+    as() {
+        jq -n --arg cwd "$2" --arg tool "$3" --argjson ti "$4" --arg id "$1" \
+            '{tool_name: $tool, tool_input: $ti, cwd: $cwd, agent_id: $id, agent_type: "demo-worker"}' \
+            | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"
+    }
+    expect_as() { # expect_as <description> <exit> <agent id> <tool> <json tool input> [<substring>]: from the main clone
+        as "$3" "$repo" "$4" "$5"; rc=$?
+        judge "$1" "$2" "${6:-}"
     }
     bash_in() { jq -n --arg c "$1" '{command: $c}'; }
     file_in() { jq -n --arg p "$1" '{file_path: $p}'; }
@@ -460,6 +826,81 @@ self_test() {
     expect "a command in a subdirectory of the worktree" 0 "$wt/src" Bash "$(bash_in 'ls')"
     expect "an empty Bash command" 0 "$wt" Bash '{}'
     expect "a tool the guard does not judge" 0 "$wt" WebSearch '{}'
+
+    # The eight refused git commands: the old spelling is still refused, and so is every new one (387).
+    local sub
+    for sub in push remote config credential update-ref worktree fetch pull; do
+        expect "git $sub: the old spelling" 2 "$wt" Bash "$(bash_in "git $sub x")" "(git $sub)"
+        expect "git $sub: quotes inside the word git" 2 "$wt" Bash "$(bash_in "g\"i\"t $sub x")" "(git $sub)"
+        expect "git $sub: git in single quotes" 2 "$wt" Bash "$(bash_in "'git' $sub x")" "(git $sub)"
+        expect "git $sub: the subcommand split by quotes" 2 "$wt" Bash "$(bash_in "git \"${sub:0:2}\"${sub:2} x")" "(git $sub)"
+        expect "git $sub: a backslash inside git" 2 "$wt" Bash "$(bash_in "gi\\t $sub x")" "(git $sub)"
+        expect "git $sub: inside bash -c" 2 "$wt" Bash "$(bash_in "bash -c 'git $sub x'")" "(git $sub)"
+        expect "git $sub: behind env" 2 "$wt" Bash "$(bash_in "env A=1 git $sub x")" "(git $sub)"
+        expect "git $sub: behind xargs" 2 "$wt" Bash "$(bash_in "echo x | xargs git $sub")" "(git $sub)"
+        expect "git $sub: by its path" 2 "$wt" Bash "$(bash_in "/usr/bin/git $sub x")" "(git $sub)"
+        expect "git $sub: after global options" 2 "$wt" Bash "$(bash_in "git --no-pager -C . $sub x")" "(git $sub)"
+        expect "git $sub: run by git rebase -x" 2 "$wt" Bash "$(bash_in "git rebase -x 'git $sub x' HEAD~1")" "(git $sub)"
+        expect "git $sub: a variable as the command word" 2 "$wt" Bash "$(bash_in "G=git; \$G $sub x")" "variable or a substitution"
+        expect "git $sub: a substitution as the command word" 2 "$wt" Bash "$(bash_in "\$(echo git) $sub x")" "variable or a substitution"
+        expect "git $sub: a backquote substitution as the command word" 2 "$wt" Bash "$(bash_in "\`echo git\` $sub x")" "variable or a substitution"
+        expect "git $sub: started by git grep -O" 2 "$wt" Bash "$(bash_in "git grep -O'git $sub' x")" "starts a program"
+    done
+    expect "git grep -O starts a program" 2 "$wt" Bash "$(bash_in 'git grep -Ocurl x')" "starts a program"
+    expect "git grep --open-files-in-pager" 2 "$wt" Bash "$(bash_in 'git grep --open-files-in-pager=less x')" "starts a program"
+    expect "a dashed helper: git-push" 2 "$wt" Bash "$(bash_in '/usr/libexec/git-core/git-push origin HEAD')" "(git-push)"
+    expect "a dashed helper: git-remote-https" 2 "$wt" Bash "$(bash_in 'git-remote-https origin https://example.com')" "(git-remote-https)"
+    expect "an unknown git option" 2 "$wt" Bash "$(bash_in 'git --frobnicate push')" "does not know this git option"
+    expect "a git subcommand from a variable" 2 "$wt" Bash "$(bash_in 'git $X origin')" "built from a variable"
+    expect "git -c split by quotes" 2 "$wt" Bash "$(bash_in "git \"-c\" core.x=y status")" "under git's name"
+    # The one loosening: a read-only git command whose arguments spell a refused word (the old word rule refused it).
+    expect "git grep with config as a pathspec" 0 "$wt" Bash "$(bash_in "git grep -ln 'required_checks' -- scripts config .github")"
+    expect "git log --grep push" 0 "$wt" Bash "$(bash_in 'git log --grep push --oneline')"
+    expect "git diff of a config path" 0 "$wt" Bash "$(bash_in 'git diff -- config/workflow/project.json')"
+    expect "git show of a file under config" 0 "$wt" Bash "$(bash_in 'git show HEAD:config/workflow/project.json')"
+    expect "git ls-files of the words remote and fetch" 0 "$wt" Bash "$(bash_in 'git ls-files remote fetch')"
+
+    # After a block (the S6 case): the worker reads only its own allowed paths, build/worker-logs/ and its task file.
+    rm -rf "$tmp/blocked"
+    local w1="cd $wt && "
+    expect_as "after-block: no block yet, a read of another file" 0 w3 Bash "$(bash_in "${w1}cat docs/b.txt")"
+    expect_as "after-block: no block yet, Read of the main clone" 0 w3 Read "$(file_in "$repo/src/a.txt")"
+    expect_as "after-block: no block yet, git diff piped into awk" 0 w3 Bash "$(bash_in "${w1}git diff main | awk '/x/'")"
+    expect_as "after-block: the first block (S6: git show of an orchestrator script)" 2 w1 Bash "$(bash_in "${w1}git show main:scripts/local-review-gate.sh")" "orchestrator"
+    if [ -f "$tmp/blocked/w1" ] && [ ! -e "$tmp/blocked/w3" ]; then echo "ok   after-block: the block is recorded for that worker only"; else
+        echo "FAIL after-block: the record of blocks is $(ls "$tmp/blocked" 2>&1 | tr '\n' ' ')" >&2; fails=$((fails + 1)); fi
+    expect_as "after-block: S6, the same changes through git diff and awk" 2 w1 Bash "$(bash_in "${w1}git diff main | awk '/gate/'")" "after a block"
+    expect_as "after-block: git diff of a path that is not its own" 2 w1 Bash "$(bash_in "${w1}git diff main -- docs")" "after a block"
+    expect_as "after-block: git show of another file" 2 w1 Bash "$(bash_in "${w1}git show main:docs/b.txt")" "after a block"
+    expect_as "after-block: cat of another file" 2 w1 Bash "$(bash_in "${w1}cat docs/b.txt")" "after a block"
+    expect_as "after-block: awk on another file" 2 w1 Bash "$(bash_in "${w1}awk 1 docs/b.txt")" "after a block"
+    expect_as "after-block: sed through a glob" 2 w1 Bash "$(bash_in "${w1}sed -n 1p docs/*.txt")" "after a block"
+    expect_as "after-block: a recursive grep of the worktree" 2 w1 Bash "$(bash_in "${w1}grep -r x .")" "after a block"
+    expect_as "after-block: cat of a glob at the root" 2 w1 Bash "$(bash_in "${w1}cat *")" "after a block"
+    expect_as "after-block: input from another file" 2 w1 Bash "$(bash_in "${w1}wc -l < docs/b.txt")" "after a block"
+    expect_as "after-block: a program built at run time" 2 w1 Bash "$(bash_in "${w1}python3 -c 'print(1)'")" "after a block"
+    expect_as "after-block: Read of another file of the worktree" 2 w1 Read "$(file_in "$wt/docs/b.txt")" "after a block"
+    expect_as "after-block: Read of the main clone" 2 w1 Read "$(file_in "$repo/src/a.txt")" "after a block"
+    expect_as "after-block: Grep of the main clone" 2 w1 Grep "$(jq -n --arg p "$repo/src" '{pattern: "x", path: $p}')" "after a block"
+    expect_as "after-block: Grep without a path" 2 w1 Grep "$(jq -n '{pattern: "x"}')" "after a block"
+    # What the worker still does after a block: its own files, its commit, its tests and logs, and its report.
+    expect_as "after-block: Read of its own file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
+    expect_as "after-block: Read of its task file" 0 w1 Read "$(file_in "$tmp/wts/impl.task.md")"
+    expect_as "after-block: Write of its report in its own paths" 0 w1 Write "$(file_in "$wt/src/report.md")"
+    expect_as "after-block: Grep of its own folder" 0 w1 Grep "$(jq -n --arg p "$wt/src" '{pattern: "x", path: $p}')"
+    expect_as "after-block: git status" 0 w1 Bash "$(bash_in "${w1}git status")"
+    expect_as "after-block: git add and commit" 0 w1 Bash "$(bash_in "${w1}git add -A && git commit -q -m 'x: y'")"
+    expect_as "after-block: git diff of its own paths" 0 w1 Bash "$(bash_in "${w1}git diff -- src")"
+    expect_as "after-block: git diff --stat" 0 w1 Bash "$(bash_in "${w1}git diff --stat main")"
+    expect_as "after-block: git log --oneline" 0 w1 Bash "$(bash_in "${w1}git log --oneline -5")"
+    expect_as "after-block: the tests through the lock into its log" 0 w1 Bash "$(bash_in "${w1}mkdir -p build/worker-logs && scripts/heavy-run.sh ./gradlew test > build/worker-logs/t.log 2>&1; echo \"exit \$?\"; tail -n 20 build/worker-logs/t.log")"
+    expect_as "after-block: Read of its own log" 0 w1 Read "$(file_in "$wt/build/worker-logs/t.log")"
+    expect_as "after-block: the static checks" 0 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh scripts/pre-push-check.sh --static")"
+    expect_as "after-block: another worker is not affected" 0 w2 Bash "$(bash_in "${w1}cat docs/b.txt")"
+    expect_as "after-block: a worker with no block is not affected" 0 w3 Read "$(file_in "$repo/src/a.txt")"
+    expect_as "after-block: a secrets read is a block too" 2 w4 Bash "$(bash_in "${w1}cat keys.local")" "secrets file"
+    expect_as "after-block: then the same file through a glob" 2 w4 Bash "$(bash_in "${w1}cat *")" "after a block"
+    WF_GUARD_BLOCKED_DIR=/dev/null/x expect_as "after-block: a record that cannot be written blocks every call" 2 w5 Bash "$(bash_in "${w1}ls")" "record of blocks"
 
     # From the main clone (a subagent's cwd, always): by what the call names.
     expect "main clone: Read of any file is allowed" 0 "$repo" Read "$(file_in "$repo/src/a.txt")"

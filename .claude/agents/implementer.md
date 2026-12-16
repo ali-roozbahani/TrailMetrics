@@ -27,6 +27,11 @@ yourself ("Tests", below). When you cannot go on without the file, stop with `ST
 asks the owner. Why: a worker once read the output files of its own background runs through the shell after the hook had blocked
 them for Read. They were harmless, but a guard that is walked around guards nothing.
 
+The hook enforces it (owner decision of 2026-12-16): after your first block, for the rest of your run, you read only your own
+allowed paths, `build/worker-logs/` and your task file, and run only `git status`, `add`, `commit`, the diffs of your own paths,
+your tests through `scripts/heavy-run.sh` and the static checks; everything else is refused. You can still finish your files,
+test, commit and write your report.
+
 ## Your input
 
 Your prompt is one line, `TASK_FILE: <absolute path>`. Read that file first and only then do anything
