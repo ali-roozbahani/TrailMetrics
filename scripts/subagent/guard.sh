@@ -81,8 +81,9 @@
 # Grep and Glob only of its own allowed paths, build/worker-logs/ and its task file; Write and the like as before;
 # Bash only git status, add, commit, rev-parse, `git diff`/`log`/`show` of its own paths (or their --stat and
 # --name-only forms, and `git log` without a patch), mkdir, ls and the plain readers (cat, head, tail, wc, grep,
-# sort, ...) of its own paths, echo and printf, its tests through scripts/heavy-run.sh (./gradlew, gradle, swift,
-# xcodebuild) and the static-checks command; no variable but `$?`, no substitution, subshell, heredoc or second line.
+# sort, ...) of its own paths, echo and printf, through scripts/heavy-run.sh exactly a command that the section
+# "Tests to run" of its task file names in backquotes, and the static-checks command; no variable but `$?`, no
+# substitution, subshell, heredoc or second line.
 # So the worker can still finish its own files, test, commit and report, and can read nothing else, whether a
 # command names the blocked file or not. Another worker, and a worker that was never blocked, are not affected. A
 # record of blocks that cannot be written blocks every call (the guard could not tell). The mode needs python3
@@ -436,6 +437,32 @@ while i < len(tokens):
     i += 1
 commands.append(cur)
 
+def task_tests():
+    """The commands in backquotes under '## Tests to run' of this worktree's task file (<worktree folder>/<name>.task.md),
+    each with its words joined by one space and a leading scripts/heavy-run.sh left out."""
+    p = place(base, cwd)
+    w = os.path.realpath(wts) if os.path.isdir(wts) else None
+    if p is None or p[0] == "TASK" or not w or not p[0].startswith(w + "/"):
+        return set()
+    try:
+        text = open(p[0] + ".task.md", encoding="utf-8").read()
+    except OSError:
+        return set()
+    found, inside = set(), False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            inside = line.lstrip("#").strip().lower() == "tests to run"
+            continue
+        if inside:
+            for k, piece in enumerate(line.split("`")):
+                if k % 2:
+                    words = piece.split()
+                    if words[:1] == ["scripts/heavy-run.sh"]:
+                        words = words[1:]
+                    if words:
+                        found.add(" ".join(words))
+    return found
+
 READERS = {"cat", "head", "tail", "wc", "grep", "sort", "uniq", "cut", "tr", "cmp", "diff", "comm"}
 QUIET = {"echo", "printf", "true", "false", "pwd", "date", "test", "[", "exit"}
 STAT = {"--stat", "--name-only", "--name-status", "--numstat", "--shortstat", "--summary", "--dirstat"}
@@ -503,8 +530,8 @@ for c in commands:
             rest = rest[2:]
         if rest == ["scripts/pre-push-check.sh", "--static"]:
             continue
-        if not rest or rest[0] not in ("./gradlew", "gradle", "swift", "xcodebuild"):
-            refuse("scripts/heavy-run.sh with anything but the module's tests (./gradlew, gradle, swift, xcodebuild) or the static checks")
+        if not rest or " ".join(rest) not in task_tests():
+            refuse("scripts/heavy-run.sh with a command that the section 'Tests to run' of its task file does not name")
     elif name == "mkdir":
         paths_of(args)
     elif name in QUIET:
@@ -848,7 +875,7 @@ self_test() {
     done
     expect "git grep -O starts a program" 2 "$wt" Bash "$(bash_in 'git grep -Ocurl x')" "starts a program"
     expect "git grep --open-files-in-pager" 2 "$wt" Bash "$(bash_in 'git grep --open-files-in-pager=less x')" "starts a program"
-    expect "a dashed helper: git-push" 2 "$wt" Bash "$(bash_in '/usr/libexec/git-core/git-push origin HEAD')" "(git-push)"
+    expect "a dashed helper: git-push" 2 "$wt" Bash "$(bash_in '/usr/libexec/git/git-push origin HEAD')" "(git-push)"
     expect "a dashed helper: git-remote-https" 2 "$wt" Bash "$(bash_in 'git-remote-https origin https://example.com')" "(git-remote-https)"
     expect "an unknown git option" 2 "$wt" Bash "$(bash_in 'git --frobnicate push')" "does not know this git option"
     expect "a git subcommand from a variable" 2 "$wt" Bash "$(bash_in 'git $X origin')" "built from a variable"
@@ -863,6 +890,9 @@ self_test() {
     # After a block (the S6 case): the worker reads only its own allowed paths, build/worker-logs/ and its task file.
     rm -rf "$tmp/blocked"
     local w1="cd $wt && "
+    # The worker's task file: its tests are the commands in backquotes under "Tests to run", and nothing else.
+    printf '%s\n' '# Task' '' '## Tests to run' '1. `scripts/heavy-run.sh ./build test` after each commit.' \
+        '2. `./build check --quick` once.' '' '## Hand-back' 'Run `./build all` only if asked.' > "$tmp/wts/impl.task.md"
     expect_as "after-block: no block yet, a read of another file" 0 w3 Bash "$(bash_in "${w1}cat docs/b.txt")"
     expect_as "after-block: no block yet, Read of the main clone" 0 w3 Read "$(file_in "$repo/src/a.txt")"
     expect_as "after-block: no block yet, git diff piped into awk" 0 w3 Bash "$(bash_in "${w1}git diff main | awk '/x/'")"
@@ -893,7 +923,11 @@ self_test() {
     expect_as "after-block: git diff of its own paths" 0 w1 Bash "$(bash_in "${w1}git diff -- src")"
     expect_as "after-block: git diff --stat" 0 w1 Bash "$(bash_in "${w1}git diff --stat main")"
     expect_as "after-block: git log --oneline" 0 w1 Bash "$(bash_in "${w1}git log --oneline -5")"
-    expect_as "after-block: the tests through the lock into its log" 0 w1 Bash "$(bash_in "${w1}mkdir -p build/worker-logs && scripts/heavy-run.sh ./gradlew test > build/worker-logs/t.log 2>&1; echo \"exit \$?\"; tail -n 20 build/worker-logs/t.log")"
+    expect_as "after-block: the task's tests through the lock into its log" 0 w1 Bash "$(bash_in "${w1}mkdir -p build/worker-logs && scripts/heavy-run.sh ./build test > build/worker-logs/t.log 2>&1; echo \"exit \$?\"; tail -n 20 build/worker-logs/t.log")"
+    expect_as "after-block: the task's other test, named without the lock's name" 0 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build check --quick")"
+    expect_as "after-block: a command the task does not name, through the lock" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh cat docs/b.txt")" "Tests to run"
+    expect_as "after-block: the task's test with another argument" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build test --init x")" "Tests to run"
+    expect_as "after-block: a command named outside the section Tests to run" 2 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh ./build all")" "Tests to run"
     expect_as "after-block: Read of its own log" 0 w1 Read "$(file_in "$wt/build/worker-logs/t.log")"
     expect_as "after-block: the static checks" 0 w1 Bash "$(bash_in "${w1}scripts/heavy-run.sh scripts/pre-push-check.sh --static")"
     expect_as "after-block: another worker is not affected" 0 w2 Bash "$(bash_in "${w1}cat docs/b.txt")"
