@@ -92,7 +92,7 @@ run; a cold run (a fresh DerivedData) was not measured separately, and the first
    the file, reviewed like a floor. Rejected alternative: whole-package floors (13 to 52 % today), which fall when a view
    grows and rise when one is deleted, whatever the tests do.
 3. **A floors file in the Kover style**, `config/ios-package-coverage-floors.properties`: one `<Package>=<integer>` per package
-   with a `Tests/` directory. Floors only go up, and a floor is set as `tm-pr-workflow`, "Coverage ratchet" sets a Kover
+   with a `Tests/` directory. Floors only go up, and a floor is set as `pr-workflow`, "Coverage ratchet" sets a Kover
    floor: the measured value minus 1 to 2 points, rounded down, so never above what is measured. Proposed first floors
    from the numbers above, for the owner to decide: DesignSystem 94, History 98, Route 89, Tracking 83.
    `scripts/check-ios-coverage.sh` fails when a package's logic coverage is under its floor, when a package with
@@ -109,7 +109,7 @@ run; a cold run (a fresh DerivedData) was not measured separately, and the first
    their coverage would change with the selection. View coverage through them was not measured here; it could be a
    report-only number later, never a floor.
 6. **Rollout:** one PR, protected (the gate, CI and a new script): the step change, the script and its self-test, the
-   floors file with the owner's floors, the CODEOWNERS line for the new files, `tm-pr-workflow`'s "Coverage ratchet"
+   floors file with the owner's floors, the CODEOWNERS line for the new files, `pr-workflow`'s "Coverage ratchet"
    extended to Swift, `tm-testing` and `tm-ios` naming the floors. Proof as for Kover: set one floor 1 point above the
    measured value and show the gate fail for that package, then restore.
 

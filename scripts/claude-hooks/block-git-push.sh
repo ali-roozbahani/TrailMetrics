@@ -231,7 +231,7 @@ if ! { [ -f "$READER" ] && . "$READER" && project_config_load "$REPO_ROOT" && RE
     exit 2
 fi
 
-# Pushes must authenticate with the machine token through `gh` only (tm-agent-loop section 5,
+# Pushes must authenticate with the machine token through `gh` only (agent-loop section 5,
 # Decision 1 of the agentic-dev-loop plan). git asks credential helpers in config order
 # (system, global, local), and an empty value resets the list so far, so the keychain helper
 # of the system config would otherwise answer first with the human's login. Compute the
@@ -333,7 +333,7 @@ if [ "$EPIC_RUNNING" = false ] && [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; th
 fi
 
 # The local reviewer's verdict for HEAD must be recorded and be APPROVE or ESCALATE_TO_HUMAN
-# (tm-pr-review, "Orchestrator's part"). Same file and format the gate reads
+# (pr-review, "Orchestrator's part"). Same file and format the gate reads
 # (report_review_verdict in pre-push-check.sh): one line `<full sha> <VERDICT>` in the git dir.
 # The session records it before the full gate, which refuses to start without it, so this reads only that record and
 # nothing the gate writes later.
@@ -356,6 +356,6 @@ fi
     echo "Blocked: no local $REVIEWER verdict of APPROVE or ESCALATE_TO_HUMAN is recorded for HEAD ${HEAD_SHA:0:12}."
     echo "A missing or malformed record, a verdict for another commit, and CHANGES all block."
     echo "Run: scripts/local-review-prepare.sh <pr body draft>, start the $REVIEWER from the review tree it names,"
-    echo "then record the reply with scripts/local-review-record-verdict.sh (tm-pr-review, \"Orchestrator's part\"), then push."
+    echo "then record the reply with scripts/local-review-record-verdict.sh (pr-review, \"Orchestrator's part\"), then push."
 } >&2
 exit 2

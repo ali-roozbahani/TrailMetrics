@@ -1,4 +1,0 @@
-item: 16
-severity: blocking
-file: domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/util/SpeedCalculator.kt
-find: the samples move from one calculator to a process-wide object, and nothing clears them when a new calculator starts

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares the local reviewer's run (tm-pr-review, "Orchestrator's part", steps 1 and 2) in one
+# Prepares the local reviewer's run (pr-review, "Orchestrator's part", steps 1 and 2) in one
 # command: fills the review input directory from git and writes the reviewer's whole message to a
 # file in it, so the session pastes neither the input block nor the ~7 KB message by hand.
 #
@@ -31,7 +31,7 @@
 # .github/CODEOWNERS are removed and the base's are extracted, from the tip of the base branch (origin/main, or <ref>
 # with --base). The reviewer runs from that tree (owner decision of 2026-12-07: a PR is not judged by rules it changes
 # itself); the SubagentStop
-# hook records only a review run there, at HEAD. Each run makes the tree again. A branch, not a detached HEAD: tm-pr-review's input check
+# hook records only a review run there, at HEAD. Each run makes the tree again. A branch, not a detached HEAD: pr-review's input check
 # GIT_HEAD_MISMATCH wants the checkout's HEAD to name a branch whose SHA is the reviewed one, and a detached tree failed it
 # (NO_VERDICT on the first review of the fix PR of 2026-12-07).
 # The tree is not a linked worktree of the clone: in one, Claude Code tells the session to stay there and not to `cd` back to the
@@ -44,7 +44,7 @@
 # commits, diff, protected, rule-changes, config-changes (the files the reviewer's Inputs list) and `message`, the
 # output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK; BASE is the one written to `base`, also with --base <ref>). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
 # `reviewer_agent`): `SHA:` (the SubagentStop hook reads the commit from that line) and `MESSAGE_FILE:`
-# (the reviewer reads the file; tm-pr-review, "Inputs"). Exit 0 prepared, 1 refused (reason on
+# (the reviewer reads the file; pr-review, "Inputs"). Exit 0 prepared, 1 refused (reason on
 # stderr), 2 usage error.
 #
 # rule-changes and config-changes are what the BASE commit's copies of their scripts say about this commit, so that a diff
@@ -136,7 +136,7 @@ $problems"
             mv -- "$rc/out" "$in/config-changes"
         elif added="$(config_keys_added "$rc/err")" && config_without_keys "$rc" "$base" "$sha" "$added"; then
             # Owner decision D20 of docs/epics/neutral-workflow.md: the head adds settings keys that the base's check does not
-            # know, and that is its only failure. One `key added: <key>` line per key (each escalates, tm-pr-review item 20),
+            # know, and that is its only failure. One `key added: <key>` line per key (each escalates, pr-review item 20),
             # then what the base's check says of every other setting with those keys set aside.
             mv -- "$rc/out" "$in/config-changes"
         else

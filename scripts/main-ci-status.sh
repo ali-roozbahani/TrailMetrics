@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prints the result of the CI runs that `push`es to `main` started (tm-pr-workflow, "Before starting").
+# Prints the result of the CI runs that `push`es to `main` started (pr-workflow, "Before starting").
 # Nobody else reads them: a PR is green before the merge, and `main` can still be red after it,
 # also after a merge the agent did not make.
 #
@@ -71,7 +71,7 @@
 # or one-platform run is green for "nothing broke" (exit 0 when it is the newest), but it is not a full green run: it
 # does not verify an older cancelled run and it is not the "later green push run" of the red-run acknowledgement
 # (below). In a flake count a run counts for a platform's job when that job ran and was green: a full run, or the
-# one-platform run of that platform; a light run counts for neither (tm-pr-workflow, flake-log.md). The exit code is that of the newest run (0 green, 1 red, 3 running, 5 unverified, 4 for another conclusion,
+# one-platform run of that platform; a light run counts for neither (pr-workflow, flake-log.md). The exit code is that of the newest run (0 green, 1 red, 3 running, 5 unverified, 4 for another conclusion,
 # no run, or any failed or unreadable `gh` read). A red run is unacknowledged when its id is above the stored
 # acknowledged id.
 #
@@ -79,7 +79,7 @@
 # missing, one per project; MAIN_CI_ACK_FILE replaces the path, for the self-test) and prints `ACK <stored id>`. It
 # never lowers the stored id. Every red run at or below the stored id counts as acknowledged, so one
 # --ack acknowledges all of them, not only <run id>. A reason to call it is the owner's "go on" after a red
-# run, or the one case the agent acknowledges itself (tm-pr-workflow, "Before starting"): the failed job's
+# run, or the one case the agent acknowledges itself (pr-workflow, "Before starting"): the failed job's
 # annotation says "The job was not acquired by Runner of type hosted", that job ran no step, and a later
 # green run of main or a green full UI run is on a commit that contains the red run's commit. That case
 # allows --ack <run id> only when every unacknowledged red run at or below <run id> is of this kind. "A later green run
@@ -200,7 +200,7 @@ self_test() {
     "$SELF" --ack x > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL --ack with a non-number does not exit 2"; failed=1; }
     # One stored id acknowledges every red run at or below it, not only that run (fixture
     # recent-ack-covers-every-lower-red: ack 44 leaves only run 45 unacknowledged). The agent's own --ack for a
-    # runner-not-acquired run (tm-pr-workflow, "Before starting") is therefore allowed only when every
+    # runner-not-acquired run (pr-workflow, "Before starting") is therefore allowed only when every
     # unacknowledged red run up to that id is of that kind.
     # --ack creates the file (and its directory), raises the id and never lowers it
     local ack="$T/sub/ack" out

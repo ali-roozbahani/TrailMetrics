@@ -75,7 +75,7 @@
 # (it would tell two implementers apart) is in the hook input is what the log below records.
 #
 # What it records. Every call it judges, allowed or blocked, appends one tab-separated line to the guard log,
-# ${TM_GUARD_LOG:-<state_dir>/queue/subagent/guard.log} (outside the repository, in the
+# ${WF_GUARD_LOG:-<state_dir>/queue/subagent/guard.log} (outside the repository, in the
 # queue folder, where scripts/dev/clean-agent-workspace.sh removes the lines older than 3 days at the
 # start of every task), and `scripts/subagent/guard.sh --log
 # [<n>]` prints its last n lines (default 40). Columns: time, ALLOW or BLOCK, tool, agent_id,
@@ -111,7 +111,7 @@ WORKER=worker
 SECRET_NAMES=""    # the secrets files' names, one per line
 SECRET_LABELS=""   # how a message names them: `<label>, <label>, `
 SETTINGS_PROBLEM="the project's settings were not read"
-GUARD_LOG="${TM_GUARD_LOG:-}"
+GUARD_LOG="${WF_GUARD_LOG:-}"
 LOG_PREFIX=""   # tool, agent_id, agent_type, input keys, cwd: set once the input is read
 LOG_BLOCKED=""  # the command or path of the call, for a BLOCK line
 
@@ -245,7 +245,7 @@ guard() { # guard [--session-hook]
         # Write-family call by its absolute target path, which must lie in a worktree under the worktree
         # folder; a Bash command must begin with `cd <that worktree>` (every call, so the implementer
         # writes `cd <worktree> && ...`), and the rest of it is judged as if the shell were there.
-        wts="${TM_WORKTREE_DIR:-$root/.claude/worktrees}"
+        wts="${WF_WORKTREE_DIR:-$root/.claude/worktrees}"
         wts="$(cd "$wts" 2>/dev/null && pwd -P)" || deny "$root is the main clone and has no worktree folder: the $WORKER works only in its own worktree (scripts/subagent/worktree.sh create)"
         mainmsg="the shell of a subagent starts in the main clone $root every call: begin every Bash command with cd <your worktree> && and give Write and Edit the absolute path inside your worktree"
         case "$tool" in
@@ -369,7 +369,7 @@ self_test() {
     tmp="$(cd "$(mktemp -d)" && pwd -P)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TM_WORKTREE_DIR="$tmp/wts" TM_GUARD_LOG="$tmp/guard.log"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log"
     command -v jq >/dev/null 2>&1 || { echo "guard self-test: jq is needed" >&2; return 1; }
     repo="$tmp/repo"
     git init -q -b main "$repo"
@@ -527,8 +527,8 @@ self_test() {
     if grep -q "BLOCK.*<value> names a git-ignored secrets file" "$tmp/guard.log" && ! grep -q 'pw789' "$tmp/guard.log"; then echo "ok   log: a value-like word in a reason is redacted"; else
         echo "FAIL log: the credential reached the log through the reason, or no line" >&2; tail -n 2 "$tmp/guard.log" >&2; fails=$((fails + 1)); fi
     # An unwritable log changes no decision.
-    TM_GUARD_LOG=/dev/null/x/guard.log expect "an unwritable log: a blocked call is still blocked" 2 "$wt" Bash "$(bash_in 'git remote add x y')" "remotes"
-    TM_GUARD_LOG=/dev/null/x/guard.log expect "an unwritable log: a normal read is still allowed" 0 "$wt" Read "$(file_in "$wt/src/a.txt")"
+    WF_GUARD_LOG=/dev/null/x/guard.log expect "an unwritable log: a blocked call is still blocked" 2 "$wt" Bash "$(bash_in 'git remote add x y')" "remotes"
+    WF_GUARD_LOG=/dev/null/x/guard.log expect "an unwritable log: a normal read is still allowed" 0 "$wt" Read "$(file_in "$wt/src/a.txt")"
 
     # The settings: the worker's name, the list of secrets files, and what happens when they cannot be read.
     expect "the messages name the settings' worker" 2 "$wt" Write "$(file_in "$wt/src/link.txt")" "demo-worker guard: '$wt/src/link.txt' is a symbolic link; the demo-worker does not write"
@@ -556,12 +556,12 @@ self_test() {
         expect "settings $mode: an allowed write is blocked" 2 "$wt" Write "$(file_in "$wt/src/x.kt")" "config/workflow/project.json"
         expect "settings $mode: an empty command is blocked" 2 "$wt" Bash '{}' "config/workflow/project.json"
     done
-    # The log's folder comes from the settings when TM_GUARD_LOG is not set.
+    # The log's folder comes from the settings when WF_GUARD_LOG is not set.
     settings "$two_secrets"
-    (unset TM_GUARD_LOG; HOME="$tmp" run "$wt" "$(file_in "$wt/src/a.txt")" Read)
+    (unset WF_GUARD_LOG; HOME="$tmp" run "$wt" "$(file_in "$wt/src/a.txt")" Read)
     if grep -q "ALLOW${tab}Read" "$tmp/demo-state/queue/subagent/guard.log" 2>/dev/null; then echo "ok   log: in the settings' state folder"; else
         echo "FAIL log: nothing in the settings' state folder" >&2; fails=$((fails + 1)); fi
-    out="$(unset TM_GUARD_LOG; cd "$repo" && HOME="$tmp" bash "$SCRIPT_DIR/guard.sh" --log 1 2>&1)"
+    out="$(unset WF_GUARD_LOG; cd "$repo" && HOME="$tmp" bash "$SCRIPT_DIR/guard.sh" --log 1 2>&1)"
     case "$out" in *"ALLOW${tab}Read"*) echo "ok   log: --log reads it there" ;; *) echo "FAIL log: --log in the state folder: $out" >&2; fails=$((fails + 1)) ;; esac
 
     # --session-hook: only the worker is judged. `git push` from the worktree is what the guard refuses to it.

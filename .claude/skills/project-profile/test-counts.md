@@ -1,13 +1,13 @@
 # Test counts of this project
 
-Read from `tm-pr-workflow`, `test-counts.md`. The rules are there; this file holds how this project's counts are taken, as it was
+Read from `pr-workflow`, `test-counts.md`. The rules are there; this file holds how this project's counts are taken, as it was
 written before the method was made neutral (word for word).
 
-From `tm-pr-workflow`, `commits-push-pr.md`, "PR description", item 3:
+From `pr-workflow`, `commits-push-pr.md`, "PR description", item 3:
 
 3. **Tier 1**: the gate result on the pushed HEAD, which steps ran, and why the iOS steps
    were skipped if they were. It quotes the gate's last line as printed, `GATE_EXIT 0 HEAD <full sha>`, for the commit
-   that is pushed: that line is what merge condition 6 reads (`scripts/queue/gate-evidence.sh`, `tm-agent-loop`,
+   that is pushed: that line is what merge condition 6 reads (`scripts/queue/gate-evidence.sh`, `agent-loop`,
    `merge.md`). For test changes, include test counts before and after
    (Gradle: from `allTests` JUnit XML, not `./gradlew test`; iOS: from the gate's `xcodebuild` step logs),
    counted as `test-counts.md` says:

@@ -40,5 +40,5 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   the fix or remove the guard) and write the red evidence in a commit message. A fix that spans modules is reverted
   across all of them (`MainActivity` and `TrackingService` for #301).
 - **No retries**: no `@Ignore`, no `assumeTrue` to skip, no Orchestrator or Gradle retry. Red is red; a failure
-  without a related change is logged in `CI_FLAKES.md` (`tm-pr-workflow`, "Flake log"): a run that fails and then
+  without a related change is logged in `CI_FLAKES.md` (`pr-workflow`, "Flake log"): a run that fails and then
   passes is detected and counted by `scripts/ui-flake.sh` ("Local UI flakes").

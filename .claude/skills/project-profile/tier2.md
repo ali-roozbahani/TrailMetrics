@@ -1,6 +1,6 @@
 # The reasons for a human check in this project
 
-Read from `tm-pr-workflow`, `tier2.md`. The rule (a human check only for one of three reasons) is there; this file holds what those
+Read from `pr-workflow`, `tier2.md`. The rule (a human check only for one of three reasons) is there; this file holds what those
 reasons are here, the ones that name a tool, a device or a test target, word for word as the method said them before it was made neutral.
 
 The user-visible behavior of a change (a screen, a ViewModel state, a navigation, a

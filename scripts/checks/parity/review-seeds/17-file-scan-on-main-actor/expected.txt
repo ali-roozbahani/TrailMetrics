@@ -1,4 +1,0 @@
-item: 17
-severity: blocking
-file: iosApp/Packages/Tracking/Sources/Tracking/MapSnapshotRequestHandler.swift
-find: cancel() is main-actor code and reaches contentsOfDirectory and removeItem through tidySnapshots()

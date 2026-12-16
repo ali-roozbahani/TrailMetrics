@@ -41,7 +41,7 @@
 # required all the same) is empty. After a failed
 # project_config_load every other function fails too, so a caller that missed the failure never gets another project's value.
 #
-# Environment variables that some scripts accept today (QUEUE_FILE, LOCAL_REVIEWS_DIR, TM_GATE_LOG_DIR, ...) keep winning
+# Environment variables that some scripts accept today (QUEUE_FILE, LOCAL_REVIEWS_DIR, WF_GATE_LOG_DIR, ...) keep winning
 # over the settings. That is each caller's business: this file does not know them.
 #
 # python3 and not jq: jq takes the last of two equal keys without a word, so a duplicate could not be refused.

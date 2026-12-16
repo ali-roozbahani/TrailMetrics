@@ -20,7 +20,7 @@
 # `scripts/heavy-run.sh <the build tool's test command>`.
 #
 # How the lock works. A small perl process holds an exclusive flock(2) on
-# ${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.lock for as long as the command runs;
+# ${WF_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.lock for as long as the command runs;
 # the command is its child and does not inherit the lock's file descriptor. The kernel drops the lock
 # when the holder exits for any reason, so there is no stale lock to clean up and nothing to time
 # out: a holder killed with SIGKILL frees it at once (its command, if still running, is then no
@@ -29,7 +29,7 @@
 # only; the lock is the flock, never that file. A waiter prints who it waits for and how long it has
 # waited at once and every 60 seconds, and when it gets the lock it says how long it waited.
 #
-# The event log, ${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.log, is appended by every
+# The event log, ${WF_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.log, is appended by every
 # run, so a later reader (the orchestrator, after a subagent's run, whose stderr it never saw) can tell
 # whether two runs really waited for each other. One tab-separated line per event: time, pid, event,
 # detail, command. Events: `wait` (the lock was held; detail: the holder), `gave-up` (--max-wait ran
@@ -43,7 +43,7 @@
 # repository. The log grows by a few lines per run; scripts/dev/clean-agent-workspace.sh removes the
 # lines older than 3 days at the start of every task of the project whose state folder holds it, so nobody has to delete it.
 #
-# Re-entry: the command runs with TM_HEAVY_RUN_HELD=<holder pid>. A heavy command that starts
+# Re-entry: the command runs with WF_HEAVY_RUN_HELD=<holder pid>. A heavy command that starts
 # another one (the gate runs the build tools; a build tool's build phase can run another one) calls this
 # script again; it sees the variable and a live holder pid and runs the command directly instead of
 # waiting for itself.
@@ -53,7 +53,7 @@
 # lock protects is the machine's memory and processors, so the heavy runs of two projects have to wait for each other, and
 # with a folder per project each would hold a lock of its own. It also has to work while a project's settings are broken:
 # the gate that reports them runs under it. The name of the folder is the one that this lock has always had; every copy of
-# this script has to use the same one. TM_LOCK_DIR is for the self-tests.
+# this script has to use the same one. WF_LOCK_DIR is for the self-tests.
 #
 # Limits: a guardrail for agents and scripts that follow it, not a wall: a build tool run
 # started from a terminal without this script is not counted. flock is per machine (a lock file on a
@@ -61,7 +61,7 @@
 set -u
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-LOCK_DIR="${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}"
+LOCK_DIR="${WF_LOCK_DIR:-$HOME/agent-workspace/queue/locks}"
 LOCK="$LOCK_DIR/heavy-run.lock"
 INFO="$LOCK_DIR/heavy-run.info"
 EVENT_LOG="$LOCK_DIR/heavy-run.log"
@@ -132,7 +132,7 @@ if (open(my $out, ">", $info)) {
     print $out join("\t", $$, strftime("%Y-%m-%dT%H:%M:%S", localtime), $cwd, $c), "\n";
     close $out;
 }
-$ENV{TM_HEAVY_RUN_HELD} = $$;
+$ENV{WF_HEAVY_RUN_HELD} = $$;
 my $pid = fork();
 die "heavy-run: fork failed: $!\n" unless defined $pid;
 if (!$pid) {
@@ -168,7 +168,7 @@ run() {
         esac
     done
     [ $# -ge 1 ] || usage
-    if [ -n "${TM_HEAVY_RUN_HELD:-}" ] && [[ "$TM_HEAVY_RUN_HELD" =~ ^[0-9]+$ ]] && kill -0 "$TM_HEAVY_RUN_HELD" 2>/dev/null; then
+    if [ -n "${WF_HEAVY_RUN_HELD:-}" ] && [[ "$WF_HEAVY_RUN_HELD" =~ ^[0-9]+$ ]] && kill -0 "$WF_HEAVY_RUN_HELD" 2>/dev/null; then
         exec "$@"
     fi
     holder "$maxwait" "$@"
@@ -179,8 +179,8 @@ self_test() {
     tmp="$(mktemp -d)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export TM_LOCK_DIR="$tmp/locks"
-    unset TM_HEAVY_RUN_HELD
+    export WF_LOCK_DIR="$tmp/locks"
+    unset WF_HEAVY_RUN_HELD
     ok() { echo "ok   $1"; }
     bad() { echo "FAIL $1" >&2; shift; [ $# -eq 0 ] || printf '%s\n' "$@" | sed 's/^/       /' >&2; fails=$((fails + 1)); }
     expect_rc() { # expect_rc <description> <exit> <command...>
@@ -251,7 +251,7 @@ self_test() {
     git init -q "$tmp/broken" 2>/dev/null; echo '{ "state_dir": "/srv/other"' > "$tmp/broken/config/workflow/project.json"
     for i in broken nogit; do
         rm -rf "${tmp:?}/home/agent-workspace"
-        out="$(cd "$tmp/$i" && env -u TM_LOCK_DIR HOME="$tmp/home" bash "$SELF" echo ran 2>&1)"; rc=$?
+        out="$(cd "$tmp/$i" && env -u WF_LOCK_DIR HOME="$tmp/home" bash "$SELF" echo ran 2>&1)"; rc=$?
         if [ "$rc" = 0 ] && [ "$out" = ran ] && [ -e "$tmp/home/agent-workspace/queue/locks/heavy-run.lock" ]; then ok "the machine's lock is used without any setting ($i)"; else
             bad "no setting ($i): exit $rc" "$out"; fi
     done

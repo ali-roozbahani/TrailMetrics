@@ -1,4 +1,0 @@
-item: 8
-severity: blocking
-file: BOARD.md
-find: the added record is work the agent could do itself: it belongs in the queue, not on the board

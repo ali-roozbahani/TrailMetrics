@@ -21,7 +21,7 @@ blocking, and every word that starts with escalat (escalate, escalates, escalate
 ESCALATE_TO_HUMAN); whole words, case-insensitive, the two-word ones with any whitespace between
 their words. Why the last two: a rule written as "... stay an escalation" or "is blocking" holds
 none of the others, and its weakening must not slip past (owner decision of 2026-12-06; an extra
-listed line costs only a note in a PR that tm-pr-review item 10 already escalates).
+listed line costs only a note in a PR that pr-review item 10 already escalates).
 A rewritten rule line is listed whatever changed in one of its rule sentences, a number included.
 
 What is not listed:
@@ -67,7 +67,7 @@ unsure case lists, it does not hide). Added, removed and edited front matter all
 deleted file and a rename into or out of those folders included (the side outside them has none).
 Why: an agent may edit the Markdown files of those folders without a human (their CODEOWNERS lines
 are ownerless, and check-protected-paths.py leaves only Markdown there open), and
-front matter can carry settings; tm-pr-review item 3 escalates each such item. These items are not
+front matter can carry settings; pr-review item 3 escalates each such item. These items are not
 rule-word items, and item 10 does not judge them.
 The folders are those of the settings in the <base> commit, read from git with the reader next to this script
 (lib/project-config.sh --file), never those of the working tree or of <head>: a diff that takes a folder off the list is
@@ -334,7 +334,7 @@ def front_matter_item(repo, head, folders, status, old, old_blob, new):
     else:
         how = "front matter edited"
     return (old if old_in else new, None,
-            f"(front matter changed) {how}; front matter can carry settings (tm-pr-review, item 3)")
+            f"(front matter changed) {how}; front matter can carry settings (pr-review, item 3)")
 
 
 def list_items(repo, base, head):
@@ -648,7 +648,7 @@ def run_settings_case(entry, base_settings, head_settings, exit_code, listed, st
                                 env=dict(os.environ, LC_ALL="C"))
     finally:
         remove_scratch(tmp)
-    want = "".join(f"{name}:-: (front matter changed) front matter edited; front matter can carry settings (tm-pr-review, item 3)\n"
+    want = "".join(f"{name}:-: (front matter changed) front matter edited; front matter can carry settings (pr-review, item 3)\n"
                    for name in listed) or ("" if exit_code else "none\n")
     if result.returncode != exit_code or result.stdout != want:
         return f"exit {result.returncode}, stdout {result.stdout!r}, stderr {result.stderr!r}; expected exit {exit_code}, {want!r}"

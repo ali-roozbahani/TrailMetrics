@@ -1,4 +1,0 @@
-item: 11
-severity: blocking
-file: iosApp/Packages/Route/Sources/Route/UserProfileInput.swift
-find: a user-visible rule (Save disabled above 500 kg) with no test that asserts it

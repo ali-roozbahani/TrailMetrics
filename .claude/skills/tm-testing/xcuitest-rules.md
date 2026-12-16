@@ -13,7 +13,7 @@ decisions D5 to D7 are in `docs/epics/ios-ui-tests.md`.
 - **Run.** Scheme `TrailMetricsUITests` (⌘U in Xcode, or the `xcodebuild test` command in `tm-ios`,
   "Build configurations and schemes", piped through `../scripts/filter-xcode-log.sh`). With an empty
   Maps key the Route UI tests that need the map fail.
-- **What the simulator cannot show.** Real GPS, a locked or screen-off device, the system suspending or terminating the app and the lock-screen rendering of a Live Activity are not reproduced by the simulator or by an XCUITest, so a change to them ends with a human check on a device (`tm-pr-workflow`, "Tier 2: what automated tests cannot show", full text in its `tier2.md`), with its steps and reason.
+- **What the simulator cannot show.** Real GPS, a locked or screen-off device, the system suspending or terminating the app and the lock-screen rendering of a Live Activity are not reproduced by the simulator or by an XCUITest, so a change to them ends with a human check on a device (`pr-workflow`, "Tier 2: what automated tests cannot show", full text in its `tier2.md`), with its steps and reason.
 - **Seam.** A test starts its scenario with `XCUIApplication.launched(scenario:)` (`Support/`); the
   name must be the Kotlin `name` of a `UiTestScenario` entry (an unknown name stops the app). Normal
   Debug and Release builds contain no seam.
@@ -38,7 +38,7 @@ decisions D5 to D7 are in `docs/epics/ios-ui-tests.md`.
   `scripts/ios-ui-tests.sh` run on one pinned simulator, and the script has no shard step. Look again when a full
   run takes over about 10 minutes. Why, in `xcuitest.md`, "Shards and CI timing".
 - **Flakes (D6).** No retries, no `-retry-tests-on-failure`, no `XCTSkip`: red is red, and a
-  failure without a related change is logged in `CI_FLAKES.md` (`tm-pr-workflow`, "Flake log").
+  failure without a related change is logged in `CI_FLAKES.md` (`pr-workflow`, "Flake log").
 - **Identifiers (D7).** Find elements by their text first; a View gets an
   `accessibilityIdentifier` (`<screen>.<element>`, e.g. `details.deleteButton`) only where text
   cannot find it (image-only buttons, rows, a label that changes).

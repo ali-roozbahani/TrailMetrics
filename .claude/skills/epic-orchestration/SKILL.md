@@ -1,6 +1,6 @@
 ---
 name: epic-orchestration
-description: Use when a change is big enough to split across layers or platforms (e.g. a shared layer change plus separate work on two user interfaces) and should run as a multi-agent epic, or an approved epic the owner starts with "run the epic <slug>". Covers deciding epic vs. single task, writing the human-reviewed plan (subtasks, depends_on, allowed_paths, acceptance criteria), allowed_paths conventions, integration branch naming, lifecycle and protection, spawning and scoping parallel subtask agents, integrating each subtask locally into the integration branch, the conditions for merging the epic PR into main, and the whole run of an approved epic from one command (running-an-epic.md). Not for per-PR mechanics (see tm-pr-workflow) or how to write the code (see the project's code skills, named in project-profile).
+description: Use when a change is big enough to split across layers or platforms (e.g. a shared layer change plus separate work on two user interfaces) and should run as a multi-agent epic, or an approved epic the owner starts with "run the epic <slug>". Covers deciding epic vs. single task, writing the human-reviewed plan (subtasks, depends_on, allowed_paths, acceptance criteria), allowed_paths conventions, integration branch naming, lifecycle and protection, spawning and scoping parallel subtask agents, integrating each subtask locally into the integration branch, the conditions for merging the epic PR into main, and the whole run of an approved epic from one command (running-an-epic.md). Not for per-PR mechanics (see pr-workflow) or how to write the code (see the project's code skills, named in project-profile).
 ---
 
 # Multi-agent epics
@@ -22,7 +22,7 @@ skill first made from the retired workflow doc, `ci.yml`, the gate script, the p
 confirmed and what they corrected, are in `decisions-history.md`. A run still reports under "Drift found" where reality differs from
 this skill (`running-an-epic.md`, "Evidence").
 
-Everything per-PR is in **`tm-pr-workflow`** and is not repeated here: branch prefixes,
+Everything per-PR is in **`pr-workflow`** and is not repeated here: branch prefixes,
 Tier 1 gate and hook, retry budget, the Tier 2 rule, commit/PR title format, the four
 required PR description headings, and boundaries. It applies to every subtask unchanged.
 This skill only states where an epic changes the base branch, the scope or the merge
@@ -62,7 +62,7 @@ by `running-an-epic.md` and asks for nothing else: it checks what has to be chec
 waves in the order the plan's `depends_on` gives, merges each subtask locally into the integration branch after its own local
 review and gate, pushes the branch once and opens the one epic PR, watches its CI, fixes what CI finds, and ends with the epic PR
 open, green and waiting for the owner, and a report. The same sentence resumes a run that stopped, and carries the owner's decision when the run stopped for one ("run the epic `<slug>`, S4: accept the escalation"): `running-an-epic.md`, "The owner's decisions at a stop". Without that command, an
-epic whose plan is approved stays as it is (`tm-agent-loop`, section 1).
+epic whose plan is approved stays as it is (`agent-loop`, section 1).
 
 **The owner's decision of 2026-11-19, and a hypothesis:** a subtask is **not** a PR. There is no per-subtask PR and no per-subtask CI.
 The local merge and the local gate are much faster than GitHub's CI, so a CI run per subtask mostly buys waiting; one CI run on the final PR is
@@ -73,16 +73,16 @@ enough and necessary; and the owner is asked to review and merge one PR, not sev
 
 - **Human**: approves the plan (by merging the PR that adds it to `main`) and every change to it, deletes the ruleset for `feature/epic/*`
   if there is one, says "run the epic `<slug>`", does the human part of Tier 2 (the epic's final smoke check and any human check the epic PR
-  lists with its reason, `tm-pr-workflow`, "Tier 2: what automated tests cannot show"), reviews the epic PR and merges it into `main` (only the
+  lists with its reason, `pr-workflow`, "Tier 2: what automated tests cannot show"), reviews the epic PR and merges it into `main` (only the
   human).
 - **Orchestrator**: the Claude Code session the human is talking to. It drafts the plan, and on the command "run the epic `<slug>`" it creates the
   integration branch, starts a worker for each subtask wave by wave, integrates every worker's commits (the local review, the gate, the local merge),
   checks that each subtask stayed inside its `allowed_paths`, keeps the run record, and at the end pushes the branch once, opens the epic PR and
   watches its CI. It writes no feature code itself.
-- **Subtask worker**: one `implementer` per subtask (`tm-agent-loop`, "Subagents"), in its own worktree made by `scripts/subagent/worktree.sh`, with the
+- **Subtask worker**: one `implementer` per subtask (`agent-loop`, "Subagents"), in its own worktree made by `scripts/subagent/worktree.sh`, with the
   subtask's `allowed_paths` as its allowed paths. It writes code and commits to the worktree's branch, and nothing else: it opens no PR, runs no gate and
   starts no subagent. The orchestrator integrates it, because the local review needs a subagent (the reviewer) and nothing below the orchestrator spawns
-  (`tm-agent-loop`, "Subagents", "Nesting"), and `tm-agent-loop`, "Never", forbids a subagent to push or open a PR.
+  (`agent-loop`, "Subagents", "Nesting"), and `agent-loop`, "Never", forbids a subagent to push or open a PR.
 
 The epic PR into `main` is the human's only, on the human's explicit command (`docs/epics/agentic-dev-loop.md`, Decision 5). The subtasks are not PRs, so
 no agent merges anything on GitHub in an epic: the orchestrator merges the subtask branches locally, and the human merges the one PR.
@@ -146,7 +146,7 @@ are in `project-profile`, `modules-and-epics.md`.
   them).
 - `allowed_paths` never overrides a boundary. The module boundaries of the project's code skills and
   the protected paths stay off-limits unless the epic's human-approved scope names them.
-  Which paths are protected is decided by `.github/CODEOWNERS` alone (`tm-pr-workflow`,
+  Which paths are protected is decided by `.github/CODEOWNERS` alone (`pr-workflow`,
   "Boundaries"); check a path with `scripts/check-protected-paths.sh --files <path>...`
   instead of relying on a list here.
 - **Disjoint means no file could match two concurrent subtasks' entries.** Check it on the
@@ -172,7 +172,7 @@ time**, usually the contract subtask or a final wiring subtask:
 - A project file that changes whenever a package or an app-target file is added and merges badly. Never give it to two subtasks at
   once.
 - The build files, the module list and the version catalog. These change only when adding a module, and dependencies need the
-  task to name them (`tm-pr-workflow` → Boundaries).
+  task to name them (`pr-workflow` → Boundaries).
 
 This project's hotspots, by path: `project-profile`, `modules-and-epics.md`, "Hotspots".
 
@@ -211,7 +211,7 @@ moves from one component or layer to another (state, a decision, a side effect, 
 the old owner did without anyone naming it (lifetime, ordering and timing, outside resources, threads and contexts, exit paths: one
 line each, with its proof or an open risk); which existing tests pin behavior the epic removes, found by what they assert; and which
 subtasks have an interim state that only works together and are therefore gated together from the start. A subtask's brief carries the
-duties of the old owner it must cover, and the local review asks whether the diff covers them (`tm-pr-review`, item 16).
+duties of the old owner it must cover, and the local review asks whether the diff covers them (`pr-review`, item 16).
 
 ## Integration branch
 
@@ -219,7 +219,7 @@ duties of the old owner it must cover, and the local review asks whether the dif
 
 **`feature/epic/<epic-slug>`**. Each part of the name is there for a reason:
 
-- **`feature/` prefix, the branch-type rule.** A branch is `feature/`, `bugfix/` or `chore/` (`tm-pr-workflow`,
+- **`feature/` prefix, the branch-type rule.** A branch is `feature/`, `bugfix/` or `chore/` (`pr-workflow`,
   "Branching"), and an integration branch is new functionality. The prefix does not decide whether CI runs: the
   epic PR is against `main`, `pull_request` filters on the PR's base branch, and `ci.yml` has no push trigger for
   an epic branch (it would start a second run for the same commit; `scripts/check-ci-triggers.sh` keeps it so).
@@ -260,7 +260,7 @@ requires a pull request or status checks (`epic-branch-protection.md`, "Pre-flig
 4. **Finish**: the board commit, the final local review and gate of the whole branch, one push, the one epic PR (`merging-the-epic.md`).
 5. **After merge**: GitHub deletes the remote epic branch on merge when the repository is set to delete head branches (this project's
    setting: `project-profile`, `github.md`). The local branch and the run record are the
-   agent's cleanup at the start of the next run (`tm-pr-workflow`, "Before starting").
+   agent's cleanup at the start of the next run (`pr-workflow`, "Before starting").
 
 **Abandoning an epic**: the human closes the epic PR if one is open, and the local branch is deleted. Nothing reached `main`, which is the point of having an
 integration branch.

@@ -16,7 +16,7 @@ the stock python3 of macOS and ubuntu-latest without installing anything.
                               fetched (depth 1), so CI needs no extra flag.
   --base-board <file>         the same with the old BOARD.md read from a file (the fixtures)
 
-The record format is described in BOARD.md's header; the rules in tm-pr-workflow → "Board".
+The record format is described in BOARD.md's header; the rules in pr-workflow → "Board".
 """
 
 import contextlib

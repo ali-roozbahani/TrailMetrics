@@ -22,7 +22,7 @@ Verified (self-tests of `worktree.sh` and `guard.sh`, a scratch repository, no r
 - The guard, fed hook-shaped JSON with the worktree as `cwd`, refuses writes outside the allowed paths, a
   push, `gh`, the orchestrator's scripts and a `cd` out of the worktree, and refuses a worktree without the
   record (from the main clone it judges by what the call names, see the runs below).
-- A linked worktree's git directory has the layout `tm-pr-review`'s `GIT_HEAD_MISMATCH` check reads
+- A linked worktree's git directory has the layout `pr-review`'s `GIT_HEAD_MISMATCH` check reads
   (`.git` file with `gitdir:`, `HEAD`, `commondir`, `refs/heads` or `packed-refs` in the common directory).
 
 Verified on 2026-11-13 by three real `implementer` runs in throwaway worktrees (and one `explorer` run):
@@ -42,4 +42,4 @@ Not yet verified:
   front-matter hook's input (the guard does not use it).
 - `worktree.sh take` and `remove` on a real implementer's commits: only the self-tests ran them.
 - That a reviewer started from a worktree can `Read` the common git directory (it may need
-  `--add-dir`, `tm-pr-review`, "Orchestrator's part", step 2).
+  `--add-dir`, `pr-review`, "Orchestrator's part", step 2).

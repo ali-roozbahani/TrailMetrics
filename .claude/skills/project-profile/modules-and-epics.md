@@ -1,7 +1,7 @@
 # This project's modules, and how its epics split
 
 Read from `epic-orchestration`, "Epic or single task?", "allowed_paths conventions for this repo", "Natural seams", "Hotspots" and
-`plan-format.md`, and from `tm-pr-workflow`, "Boundaries". The rules are there, in neutral words; this file holds this project's
+`plan-format.md`, and from `pr-workflow`, "Boundaries". The rules are there, in neutral words; this file holds this project's
 layers, paths and examples, word for word as the method said them before it was made neutral.
 
 ## The module map and its boundaries
@@ -64,7 +64,7 @@ time**, usually the contract subtask or a final wiring subtask:
   app-target file is added, and it merges badly. Never give it to two subtasks at once.
 - `settings.gradle.kts`, any `build.gradle.kts`, `gradle/libs.versions.toml`,
   `Package.swift`. These change only when adding a module, and dependencies need the
-  task to name them (`tm-pr-workflow` → Boundaries).
+  task to name them (`pr-workflow` → Boundaries).
 
 Because every subtask that touches the shared layer also triggers the iOS gate and needs an
 XCFramework rebuild, UI subtasks that need a new shared API always `depends_on` the
@@ -76,7 +76,7 @@ What another platform sees of the shared code is, in this app, what Swift sees o
 annotations and SKIE's output (`project-review`, item 6). The sentences of `epic-orchestration`, `subtask-merge.md` that named it, word for
 word:
 
-- The reviewer escalates a change that its `TASK` does not name: deleted or weakened tests (`tm-pr-review`, item 5), a change of what Swift sees or of an `@Throws` (item 6), and a removed or rewritten rule line in a skill or `CLAUDE.md` (item 10). The draft therefore has a part "Named by the plan" that lists, each with the plan's acceptance or contract line that authorises it: the tests the subtask deletes or changes (by name, and what changes in each); a raised Kover floor (never a lowered one); the Kotlin declarations visible to Swift that the plan's contract adds (class, flow, signature); and the exact change of every rule line that the check below lists.
+- The reviewer escalates a change that its `TASK` does not name: deleted or weakened tests (`pr-review`, item 5), a change of what Swift sees or of an `@Throws` (item 6), and a removed or rewritten rule line in a skill or `CLAUDE.md` (item 10). The draft therefore has a part "Named by the plan" that lists, each with the plan's acceptance or contract line that authorises it: the tests the subtask deletes or changes (by name, and what changes in each); a raised Kover floor (never a lowered one); the Kotlin declarations visible to Swift that the plan's contract adds (class, flow, signature); and the exact change of every rule line that the check below lists.
 - It is **a stop of this subtask** for any other reason: a destructive or unverified Room migration, an `@Throws` or SKIE change, a deleted or weakened test that the plan does not name, a rule-weakening line, a protected path outside the subtask's `allowed_paths`, a protected path that its `allowed_paths` reach only through a whole protected folder opened with `**` (for example `.claude/**` or `scripts/**`: the owner's approval of the plan does not cover a folder that large), `critical`, or `cannot judge`.
 - A subtask is scoped by its own diff (owner decision of 2026-12-12): the `test-only` class (`scripts/classify-changes.sh --test-scope`), the UI scope (`--ui-scope`) and whether the iOS steps run are taken from the integration tip the subtask was brought up to (step 2), not from `main`, so an Android-only subtask does not build iOS because a merged sibling changed it; the epic's final gate builds both: the gate finds that tip itself, from the subtask's branch name and the local `feature/epic/<slug>`, and a narrowed pass is recorded for step 7 but writes no push marker. The iOS UI selection (`scripts/classify-changes.sh --ui-select`) is taken from the same tip, in the same way.
 
@@ -112,7 +112,7 @@ account, secrets files, build tools and daemons.
 - **Untracked local files don't come along.** `--ios` and `--android` of `worktree.sh create` put symbolic links to the iOS secrets config and `local.properties` in
   the worktree. Never read, print, copy or commit them. A gate in the main clone has the real files.
 
-From `tm-agent-loop`, `subagents.md`, word for word:
+From `agent-loop`, `subagents.md`, word for word:
 
 - The usual shape is a Kotlin or Swift side and a
   test or UI side that only use the contract.
@@ -147,12 +147,12 @@ subtask template of `epic-orchestration`, `plan-format.md`, as it was with this 
   allowed_paths:
     - <a file path, or a directory as `dir/**`; no other wildcard: the start check (`running-an-epic.md`, step 1.4) stops the run on
       any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
-  design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`tm-design`)>
+  design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
     - <checkable statement>
   tier2: <the automated tests that cover the subtask's user-visible behavior, or the human
-    check with its reason (`tm-pr-workflow` Tier 2), or "none — <why>">
+    check with its reason (`pr-workflow` Tier 2), or "none — <why>">
 ```
 
 ## A worked example of a plan

@@ -1,13 +1,13 @@
 # This project's gate: its steps, its ratchets, its tool rules
 
-Read from `tm-pr-workflow`, "Tier 1: the local gate" and `gate-steps.md`. The method (the classes, the order of the groups, the stop at
+Read from `pr-workflow`, "Tier 1: the local gate" and `gate-steps.md`. The method (the classes, the order of the groups, the stop at
 the first failure, `--static`, the record) is there, in neutral words; this file holds what this project's gate runs and the rules that
 name its tools. The steps themselves are the functions of `config/workflow/gate-steps.sh` (one per group, the reasons in its comments);
 the engine that runs them is `scripts/pre-push-check.sh`. This file says the same in words.
 
 ## The headline, as this project says it
 
-The steps, one bullet each, are in `gate-steps.md`; read it before the first gate run. Headlines: `scripts/classify-changes.sh` decides `light` or full, and a skipped step is not a pass (the PR's Tier 1 says which steps ran and why the rest did not); a new script's `--self-test` goes on one of the two lists; the steps run cheapest first and a failing step stops the gate, which is then fixed within the retry budget; `--static` runs only the cheap checks and is not a gate pass; never pass a secret on an `xcodebuild` command line, and never read, print, create or commit the iOS secrets config; one heavy run at a time, through `scripts/heavy-run.sh`; `koverVerify`, the Room schema check and the shallow-clone check are gate steps; the local `pr-reviewer` verdict for HEAD must be recorded before the full gate, which refuses to start without it, and before every push, or the push hook refuses it (order `--static`, review, full gate: `tm-agent-loop`, section 5).
+The steps, one bullet each, are in `gate-steps.md`; read it before the first gate run. Headlines: `scripts/classify-changes.sh` decides `light` or full, and a skipped step is not a pass (the PR's Tier 1 says which steps ran and why the rest did not); a new script's `--self-test` goes on one of the two lists; the steps run cheapest first and a failing step stops the gate, which is then fixed within the retry budget; `--static` runs only the cheap checks and is not a gate pass; never pass a secret on an `xcodebuild` command line, and never read, print, create or commit the iOS secrets config; one heavy run at a time, through `scripts/heavy-run.sh`; `koverVerify`, the Room schema check and the shallow-clone check are gate steps; the local `pr-reviewer` verdict for HEAD must be recorded before the full gate, which refuses to start without it, and before every push, or the push hook refuses it (order `--static`, review, full gate: `agent-loop`, section 5).
 
 - `./gradlew test` on its own runs zero tests; use the gate script and read counts from `allTests`.
 - `./gradlew test` on its own runs zero tests. KMP tests only run under `allTests`. Use
@@ -18,7 +18,7 @@ The steps, one bullet each, are in `gate-steps.md`; read it before the first gat
 
 ## The steps, bullet by bullet
 
-Moved word for word from `tm-pr-workflow`, `gate-steps.md` (which was moved word for word from its `SKILL.md`, "Tier 1: the local gate").
+Moved word for word from `pr-workflow`, `gate-steps.md` (which was moved word for word from its `SKILL.md`, "Tier 1: the local gate").
 The lists and the reasons the first bullet names are in `config/workflow/scope.json`; the steps and their order in
 `config/workflow/gate-steps.sh`.
 
@@ -51,7 +51,7 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   Android build job; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
 - **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once
-  (`TM_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
+  (`WF_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
   group. After a failure it starts no further self-test, waits for the running ones, prints the failure block
   of each one that failed and stops on the first failed in list order. The classifier's self-test once failed
   in a parallel run: a `cat <files> | grep -q` check under `pipefail` turned false when grep exited at its match
@@ -68,21 +68,31 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   stop in a test, build or later step is. A step after it did not run, so it is neither passed nor failed.
 - **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
   groups, `config/workflow/gate-steps.sh` the steps of each, and its `gate_expected_steps` the exact list the gate's self-test pins): the repo checks and script self-tests, the static checks of both
-  platforms (SwiftLint, Android lint, detekt), the unit tests of both, coverage verify and the builds, then
+  platforms (SwiftLint, Android lint, detekt), the checks before the long steps, the diff checks of group (w)
+  (`gate wiring`, then `second project`), the unit tests of both, coverage verify and the builds, then
   the Android UI tests and the iOS UI tests. A step never runs before one it depends on. Before the long
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
   UI-test emulator (`emulator-5560`) already attached (`scripts/check-ui-emulator-free.sh`; it never ends an
   emulator, the developer's own one does not trip it).
-- **`workflow config` and `gate wiring`.** `workflow config` is a step of the repo checks, in every gate and every `--static`, light
-  ones too: `scripts/check-workflow-config.sh --validate` (the settings in `config/workflow/` are valid and fit the repository), then
-  `--base <merge-base>`, which prints a `WEAKER ...` line for each setting that became weaker; such a line does not fail the step, it is
-  shown again at the gate's end and is for the reviewer (`config-changes` in the review input). No merge-base with `origin/main` fails
-  it. `gate wiring` (`scripts/checks/gate-wiring.sh`) plants one violation per repo check and static check in a scratch copy and fails
-  when the gate does not stop on it, 1.5 to 2.5 minutes. It is group (w) of the engine, after the checks before the long steps and before
-  the unit tests, and it runs only when the branch's own diff has a file that can disconnect a check (`GATE_WIRING_PATHS` in
-  `config/workflow/gate-steps.sh`: every script, `config/workflow/`, detekt's and SwiftLint's settings, SwiftLint's pin, the Gradle
-  build files and the version catalog), whatever the decision is, in a light gate too; otherwise a `skip` line says why. A diff that
-  cannot be read runs it, and an epic subtask is judged by its own diff since the integration tip. It never runs in `--static`.
+- **`workflow config`, `neutral check`, `gate wiring` and `second project`.** `workflow config` is a step of the repo checks, in every
+  gate and every `--static`, light ones too: `scripts/check-workflow-config.sh --validate` (the settings in `config/workflow/` are valid
+  and fit the repository), then `--base <merge-base>`, which prints a `WEAKER ...` line for each setting that became weaker; such a line
+  does not fail the step, it is shown again at the gate's end and is for the reviewer (`config-changes` in the review input). No
+  merge-base with `origin/main` fails it. `neutral check` (`scripts/check-neutral.sh`, about 2.5 s) is a step of the repo checks too,
+  in every gate and every `--static`, light ones too, right before `self-test list check`: it fails on a term of this project in a
+  method file and on a method script that `config/workflow/neutral-files.txt` lacks (`docs/epics/neutral-workflow.md`, V9); CI's
+  tooling job runs its self-test. `gate wiring` (`scripts/checks/gate-wiring.sh`) plants one violation per repo check and static check
+  in a scratch copy and fails when the gate does not stop on it, 1.5 to 2.5 minutes. It is group (w) of the engine, after the checks
+  before the long steps and before the unit tests, and it runs only when the branch's own diff has a file that can disconnect a check
+  (`GATE_WIRING_PATHS` in `config/workflow/gate-steps.sh`: every script, `config/workflow/`, detekt's and SwiftLint's settings,
+  SwiftLint's pin, the Gradle build files and the version catalog), whatever the decision is, in a light gate too; otherwise a `skip`
+  line says why. `second project` (`scripts/checks/second-project.sh`, 0.5 to 1.5 minutes) comes after it in group (w): it runs the
+  method's files in a small project of another kind in a temporary folder on this machine, and runs only when the branch's own diff
+  has a file of the method (`SECOND_PROJECT_PATHS` in `config/workflow/gate-steps.sh`: the entries of `config/workflow/neutral-files.txt`
+  without the skills' text and the Markdown files other than the agents', with `config/workflow/` and the second project's own
+  files), whatever the decision is; otherwise a `skip` line says why. A diff that cannot be read runs both, a list of method files
+  that cannot be read runs both, and an epic subtask is judged by its own diff since the integration tip. Neither runs in `--static`,
+  and `second project` is not a step of CI.
 - **No UI suite on an epic subtask.** An epic subtask's gate (found as for `test-only`) runs no UI suite when its plan says
   `ui_risk: none` (`epic-orchestration`, `plan-format.md`, "UI-risky subtasks"). A marked subtask, a missing line or an unreadable plan
   runs the suites the UI scope names. It is a narrowed pass: no push marker. The integration branch and every ordinary branch are not affected.
@@ -140,10 +150,10 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   `git push` and `gh pr create` unless the reviewer's own report for the commit that would be
   pushed (the pushed ref resolved to a SHA: `git push origin other:branch` needs the review of
   `other`) allows it; "Push and PR" (`commits-push-pr.md`) says how to satisfy it. The same hook blocks
-  a push or PR of a queue entry's branch that `scripts/queue/queue.sh may-push` refuses (`tm-agent-loop`,
+  a push or PR of a queue entry's branch that `scripts/queue/queue.sh may-push` refuses (`agent-loop`,
   `queue.md`, "The push hook"). A terminal push by the human is not seen by the hook, unchanged. When to run it and record it (after the last commit and `--static`, before the full gate, again after
-  every new commit) is in `tm-pr-review`, "Orchestrator's part". The full gate itself refuses to start without an
-  `APPROVE` or `ESCALATE_TO_HUMAN` verdict for HEAD; the order and its reason are in `tm-agent-loop`, section 5.
+  every new commit) is in `pr-review`, "Orchestrator's part". The full gate itself refuses to start without an
+  `APPROVE` or `ESCALATE_TO_HUMAN` verdict for HEAD; the order and its reason are in `agent-loop`, section 5.
 
 ## The reviewer and the worker
 
@@ -160,7 +170,7 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 
 ## Coverage ratchet
 
-The method's rule ("a PR that adds tests raises the floor ...") is `tm-pr-workflow`, "Coverage ratchet". This project has two ratchets,
+The method's rule ("a PR that adds tests raises the floor ...") is `pr-workflow`, "Coverage ratchet". This project has two ratchets,
 Kover for the Gradle modules and one per iOS package:
 
 - **Coverage ratchet.** A PR that adds tests to a module with a Kover floor raises that floor

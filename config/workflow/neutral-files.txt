@@ -17,11 +17,11 @@
 # it (`.sh`, `.py`, `.jq`, `.awk`, outside a `*-fixtures/` folder) is a method file or a `project` line.
 
 # --- the method skills and the agents -----------------------------------------------------------------------------------
-.claude/skills/tm-agent-loop/
-.claude/skills/tm-pr-workflow/
-.claude/skills/tm-pr-review/
+.claude/skills/agent-loop/
+.claude/skills/pr-workflow/
+.claude/skills/pr-review/
 .claude/skills/epic-orchestration/
-.claude/skills/tm-design/
+.claude/skills/design-folder/
 .claude/agents/
 
 # --- the hooks, the worker's guard and worktrees, the queue, the epic tools -----------------------------------------------
@@ -91,7 +91,6 @@ scripts/check-ci-triggers.sh
 scripts/check-ci-triggers.py
 
 # --- this project's scripts in the method folders, or started by a method script ------------------------------------------
-project scripts/checks/parity/
 project scripts/epic/keep-device-log.sh
 project scripts/checks/gate-wiring.sh
 project scripts/android-ui-tests.sh

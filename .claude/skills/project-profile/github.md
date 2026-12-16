@@ -1,13 +1,13 @@
 # This project on GitHub: required checks, build jobs, settings, CI
 
-Read from `tm-pr-workflow`, `enforcement-and-history.md`, `tm-agent-loop`, `merge.md` and `watching-ci.md`, and `epic-orchestration`,
+Read from `pr-workflow`, `enforcement-and-history.md`, `agent-loop`, `merge.md` and `watching-ci.md`, and `epic-orchestration`,
 "Protection". The rules are there, in neutral words; this file holds this project's names and settings. The required checks, the build
 jobs and the platforms are data in `config/workflow/project.json` (`required_checks`, `platforms` with `ci_build_job`); the sentences
 below name them because they say something about them.
 
 ## Branch protection, CI and history, as recorded
 
-Word for word from `tm-pr-workflow`, `enforcement-and-history.md`, as it was before the method was made neutral.
+Word for word from `pr-workflow`, `enforcement-and-history.md`, as it was before the method was made neutral.
 
 - **Branch protection enforces CI and code owner review.** As read by the owner from the settings on 2026-11-30 (the
   machine token cannot read them): pull request required; approvals required: none; dismiss stale approvals: on;
@@ -50,7 +50,7 @@ Word for word from `tm-pr-workflow`, `enforcement-and-history.md`, as it was bef
 - **CI only runs on push for `main`.** `ci.yml`'s push trigger doesn't include `bugfix/**`, `chore/**`
   or `feature/**` (epic integration branches included), so those branches get CI only once the PR is open, and
   there only the tooling check, except an epic PR, which gets the full run (above). A full run of
-  any other such branch is `workflow_dispatch`, started by hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`tm-pr-workflow`, "Before starting").
+  any other such branch is `workflow_dispatch`, started by hand (`gh workflow run CI --ref <branch>`). A dispatch run is read by the owner, not by `scripts/main-ci-status.sh` (which reads push runs only), and does not count for the agent's self-acknowledgement of a runner-not-acquired red run (`pr-workflow`, "Before starting").
 - **Commit types have been used inconsistently.** The retired docs listed only
   `feat`/`fix`/`refactor`/`build`/`docs`/`test`. `chore` is the most-used type since #30,
   and the same kind of change has been typed differently (`chore(ci)` in #33,
@@ -73,7 +73,7 @@ Word for word from `tm-pr-workflow`, `enforcement-and-history.md`, as it was bef
   follow-up PRs count. The definition above is this skill's reading. GitHub doesn't record
   local gate failures, so recent PRs can't show how often the budget is actually hit.
 
-From `tm-pr-workflow`, "Before starting":
+From `pr-workflow`, "Before starting":
 
 - `scripts/prune-merged-branches.sh` deletes every local branch whose PR is `MERGED` and keeps
   the rest; the `OPEN #n` and `NO_PR` lines it prints go in the report. GitHub deletes the remote branch itself ("Automatically delete head
@@ -104,7 +104,7 @@ From `tm-pr-workflow`, "Before starting":
 - GitHub's Automatic Dependency Submission runs its job `submit-gradle` on every branch push of this repository;
   `scripts/wait-for-checks.sh` drops it by its workflow's `dynamic/` path (its header named the job before S9b).
 
-Word for word from `tm-agent-loop`, `merge.md` and `watching-ci.md` and `queue.md`:
+Word for word from `agent-loop`, `merge.md` and `watching-ci.md` and `queue.md`:
 
 1. The required CI check is green on the head SHA: `Repo tooling — policy checks and script self-tests` (name
    exactly). The Android and iOS builds do not
@@ -136,7 +136,7 @@ local gate on the exact head is their check before it (`merge.md`, condition 6).
 - A full push run of `main` is the
   first CI build of the Android and iOS code (they do not run on a queue PR), so a red run there is a
   regression or the runner shortage; a light push run (a merge of docs, skills or tooling) builds neither, a
-  one-platform run (`android-only`, `ios-only`) builds one, and neither verifies anything older (`tm-pr-workflow`, "Before starting").
+  one-platform run (`android-only`, `ios-only`) builds one, and neither verifies anything older (`pr-workflow`, "Before starting").
 
 ## The epic branches
 
@@ -153,10 +153,10 @@ Word for word from `epic-orchestration`, "Protection", "Naming" and `epic-branch
   full push of `main`, the Android and iOS jobs included, whatever its diff (a push of `main` itself can be light or one-platform) (owner decision of 2026-12-03).
 - (The earlier ruleset had also been created with an Android check name that no longer existed, `Android — Lint, Detekt, Tests, Build`, and without the tooling check: a required name that no
   job has blocks every PR for good. That risk is gone with the ruleset.
-- CI is green on the epic PR's current head for every check, `Android — all stages` and `iOS — all stages` included (`tm-agent-loop`, section 6).
+- CI is green on the epic PR's current head for every check, `Android — all stages` and `iOS — all stages` included (`agent-loop`, section 6).
 - **After merge**: GitHub deletes the remote epic branch on merge ("Automatically delete head branches" is on).
 
-From `tm-pr-workflow`, `flake-log.md`:
+From `pr-workflow`, `flake-log.md`:
 
 - The owner decides on pinning the runner label when the count shows a pattern (the entry `ios-2a-job-not-acquired` of
   `CI_FLAKES.md` is the one for the macOS jobs).

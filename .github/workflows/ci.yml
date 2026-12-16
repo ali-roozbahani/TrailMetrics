@@ -3,7 +3,7 @@ name: CI
 # Where the Android and iOS build and test jobs run (owner decision of 2026-11-30): on a push to main, after the merge,
 # and on workflow_dispatch, not on a pull request. A pull request gets the `tooling` job (below); the local gate
 # (scripts/pre-push-check.sh) has built and tested the PR's exact head before it was pushed, and merge condition 6
-# checks that it did (tm-agent-loop, merge.md).
+# checks that it did (agent-loop, merge.md).
 # The exception (owner decision of 2026-12-03): an epic PR, whose head branch is `feature/epic/**` of this repository
 # (never a fork), gets the same jobs as a push to main, all of them, full: its exact head is confirmed by CI too.
 # The condition is written once, on `plan`; the build jobs need `plan` and the aggregators `android` and `ios` run only
@@ -247,7 +247,7 @@ jobs:
   # required check that is skipped or never created blocks the PR or hides a break. No `needs`: it runs in
   # parallel with the other jobs. A new script's self-test goes on scripts/checks/self-tests-tooling.list
   # (group `tooling`, runs here; a change to that list is light), the iOS-only groups on
-  # scripts/checks/self-tests.list (run in ios-build; a heavy file) (tm-pr-workflow, "Tier 1").
+  # scripts/checks/self-tests.list (run in ios-build; a heavy file) (pr-workflow, "Tier 1").
   # The base-comparing checks every pull request needs, the light ones included, run here too: the Android
   # build job is skipped on a light decision, this one never is.
   tooling:

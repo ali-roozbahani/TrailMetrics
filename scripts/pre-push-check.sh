@@ -5,7 +5,7 @@
 #   scripts/pre-push-check.sh               the gate: every step its scope needs, last line `GATE_EXIT <n> HEAD <sha>`.
 #                                           It starts only after the local review: it refuses (exit 1, before any step)
 #                                           unless the verdict recorded for HEAD is APPROVE or ESCALATE_TO_HUMAN
-#                                           (gate_review_precondition; the order and why: tm-agent-loop, section 5)
+#                                           (gate_review_precondition; the order and why: agent-loop, section 5)
 #   scripts/pre-push-check.sh --static      only the repo checks, the self-tests and the static checks (groups a and b
 #                                           below), same commands, same lock; last line `STATIC_EXIT <n> HEAD <sha>`.
 #                                           NOT a gate pass: no push hook, gate-result.sh or merge-subtask.sh accepts
@@ -36,7 +36,7 @@
 # Order of the groups: by cost, cheapest first, a step never before one it depends on:
 #   (a) gate_repo_checks: the repo checks and the script self-tests (no build)
 #   (b) gate_static_checks: the static checks of every platform
-#   A stop in (a) or (b), and any --static run, is not a fix attempt of the retry budget (tm-pr-workflow, retry-budget.md).
+#   A stop in (a) or (b), and any --static run, is not a fix attempt of the retry budget (pr-workflow, retry-budget.md).
 #       -- end of --static; then gate_pre_long_checks, what would make the long steps fail for a reason of the machine --
 #   (w) gate_diff_checks: checks that only a change of certain files calls for (gate_diff_has), whatever the decision is: in
 #       a light gate too, and also when (a) and (b) were left out for a noted --static pass. Otherwise a `skip` line says
@@ -68,7 +68,7 @@
 # missing, empty, malformed or lacking a key) and a reader (scripts/lib/project-config.sh) that cannot be read or does not
 # source to its end are no refusal at load. The step of the project that checks them reports them: the run goes on up to it
 # and stops there red. The reader is sourced only in a subshell (gate_settings_probe), so a reader that ends its shell does
-# not end the gate. Until then the engine takes fail-safe values: the logs go to TM_GATE_LOG_DIR or to gate-logs in this
+# not end the gate. Until then the engine takes fail-safe values: the logs go to WF_GATE_LOG_DIR or to gate-logs in this
 # checkout's git dir (gate_log_root), and every platform counts (GATE_ALL_PLATFORMS: every UI suite and every platform's
 # step is due). In every path, also when no step caught them, gate_settings_usable then ends the run red with their reason:
 # after (a) and (b), or the noted --static pass that replaces them, before any later step and before any note or record.
@@ -148,7 +148,7 @@ GATE_SETTINGS_PROBLEM=""
 # prune_gate_logs <root>: removes the run directories of the gate's logs that are older than 3 days, and only those:
 # a directory directly under <root> whose whole name is YYYYMMDD-HHMMSS-<pid>, the name the gate gives its own run
 # (GATE_LOG_DIR below). Any other directory under <root> stays, whatever its age, because <root> may be set with
-# TM_GATE_LOG_DIR to a directory that holds other things.
+# WF_GATE_LOG_DIR to a directory that holds other things.
 prune_gate_logs() {
     local root="$1" dir name
     for dir in "$root"/*/; do
@@ -250,7 +250,7 @@ gate_self_test_list() {
 }
 
 # gate_run_self_tests <summary label> <group>...: one quiet gate step per self-test of the groups, each with its own
-# log (numbered like run_step's), up to TM_GATE_SELF_TEST_JOBS at once (default 8; 1 runs them one after another).
+# log (numbered like run_step's), up to WF_GATE_SELF_TEST_JOBS at once (default 8; 1 runs them one after another).
 # The split is fixed before any worker starts: worker w runs the self-tests at list positions w, w+jobs, w+2*jobs, ...,
 # in list order, so no worker claims anything another one could also claim (no shared claim at all). After a failure no
 # worker starts another, the running ones end, then each failed one prints its FAIL line and failure block and the gate
@@ -263,7 +263,7 @@ gate_self_test_list() {
 # once claimed the same index although mkdir is atomic, and the self-test ran twice (CI_FLAKES.md,
 # tooling-gate-parallel-self-test-double-start, run 47680419198). The owner decided not to look for the cause and to
 # remove the shared claim, at some cost of the balance between workers.
-# TM_GATE_SELF_TEST_RUNS=<file> (the self-test sets it): each worker appends one line per self-test it starts (index,
+# WF_GATE_SELF_TEST_RUNS=<file> (the self-test sets it): each worker appends one line per self-test it starts (index,
 # name, worker number, pid, time).
 gate_run_self_tests() {
     local label="$1" list name script jobs state n i w rc elapsed result first_failed="" not_started=0
@@ -282,7 +282,7 @@ gate_run_self_tests() {
             "$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-' | cut -c1-48)")")
     done 3<<< "$list"
     n=${#names[@]}
-    jobs="${TM_GATE_SELF_TEST_JOBS:-8}"
+    jobs="${WF_GATE_SELF_TEST_JOBS:-8}"
     case "$jobs" in '' | *[!0-9]* | 0) jobs=8 ;; esac
     if ! state="$(mktemp -d 2>/dev/null)"; then
         echo "  FAIL  self-tests ($label): no temp directory for the workers"
@@ -296,8 +296,8 @@ gate_run_self_tests() {
             i=$w
             while [ "$i" -lt "$n" ] && [ ! -e "$state/stop" ]; do
                 : >"$state/started-$i"
-                [ -z "${TM_GATE_SELF_TEST_RUNS:-}" ] \
-                    || echo "run $i (${names[$i]}) worker $w pid ${BASHPID:-$$} at ${SECONDS}s" >>"$TM_GATE_SELF_TEST_RUNS"
+                [ -z "${WF_GATE_SELF_TEST_RUNS:-}" ] \
+                    || echo "run $i (${names[$i]}) worker $w pid ${BASHPID:-$$} at ${SECONDS}s" >>"$WF_GATE_SELF_TEST_RUNS"
                 GATE_CURRENT_STEP="${names[$i]}"
                 started=$SECONDS
                 gate_exec "${scripts[$i]}" --self-test >"${logs[$i]}" 2>&1 </dev/null
@@ -595,11 +595,11 @@ gate_load_settings() {
     done <<< "$GATE_PLATFORM_ROWS"
 }
 
-# gate_log_root: the folder of the logs. TM_GATE_LOG_DIR when it is set, else the state folder of the settings; when they
+# gate_log_root: the folder of the logs. WF_GATE_LOG_DIR when it is set, else the state folder of the settings; when they
 # cannot be read, a folder that does not depend on them: gate-logs in this checkout's own git dir (never part of the tree).
 gate_log_root() {
     local dir
-    if [ -n "${TM_GATE_LOG_DIR:-}" ]; then echo "$TM_GATE_LOG_DIR"
+    if [ -n "${WF_GATE_LOG_DIR:-}" ]; then echo "$WF_GATE_LOG_DIR"
     elif [ -z "$GATE_SETTINGS_PROBLEM" ]; then echo "$GATE_STATE_DIR/gate-logs"
     elif dir="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path gate-logs 2>/dev/null)" && [ -n "$dir" ]; then echo "$dir"
     else echo "${TMPDIR:-/tmp}/gate-logs-$(id -u)"
@@ -646,7 +646,7 @@ gate_load_project() {
 }
 
 # The review verdict (report only): the pr-reviewer subagent's verdict, recorded by the session as one line
-# `<full sha> <VERDICT>` (tm-pr-review skill), in the git dir like the pass marker. It never stops the gate, never
+# `<full sha> <VERDICT>` (pr-review skill), in the git dir like the pass marker. It never stops the gate, never
 # changes the exit code and never writes the pass marker.
 report_review_verdict() {
     local head short file content sha
@@ -677,7 +677,7 @@ report_review_verdict() {
 }
 
 # The full gate runs only after the local review (owner decision of 2026-12-09, queue 6): the order is
-# `scripts/pre-push-check.sh --static`, the local review, then the full gate; the reason is in tm-agent-loop, section 5.
+# `scripts/pre-push-check.sh --static`, the local review, then the full gate; the reason is in agent-loop, section 5.
 # gate_review_allowed <sha>: does the local review of exactly <sha> allow a push (scripts/local-review-gate.sh check)?
 # Its own function so the self-test can give fixed answers.
 gate_review_allowed() {
@@ -736,8 +736,8 @@ gate_review_precondition() {
         return 0
     fi
     echo "!!  The full gate runs after the local review, and $why."
-    echo "    Order: scripts/pre-push-check.sh --static, then the local review (tm-agent-loop, section 4; its verdict is"
-    echo "    recorded by scripts/local-review-record-verdict.sh), then this gate. Why: tm-agent-loop, section 5."
+    echo "    Order: scripts/pre-push-check.sh --static, then the local review (agent-loop, section 4; its verdict is"
+    echo "    recorded by scripts/local-review-record-verdict.sh), then this gate. Why: agent-loop, section 5."
     echo "Gate stopped before any step. Do not push."
     return 1
 }
@@ -1218,9 +1218,9 @@ STEPS
         rm -f "$ST_ROOT/$name.lock"
         : > "$ST_ROOT/$name.steps"
         (
-            unset TM_GATE_LOG_DIR
-            [ -z "${OT_LOG_DIR:-}" ] || export TM_GATE_LOG_DIR="$OT_LOG_DIR"
-            export TM_HEAVY_RUN_HELD="${OT_HELD-$$}" OT_STEPS="$ST_ROOT/$name.steps" OT_LOCK="$ST_ROOT/$name.lock"
+            unset WF_GATE_LOG_DIR
+            [ -z "${OT_LOG_DIR:-}" ] || export WF_GATE_LOG_DIR="$OT_LOG_DIR"
+            export WF_HEAVY_RUN_HELD="${OT_HELD-$$}" OT_STEPS="$ST_ROOT/$name.steps" OT_LOCK="$ST_ROOT/$name.lock"
             cd "${OT_CWD:-$ot}" || exit 97
             "$BASH" "${OT_GATE:-$ot/scripts/pre-push-check.sh}" "$@"
         ) > "$ST_ROOT/$name.out" 2>&1 < /dev/null
@@ -1338,7 +1338,7 @@ a reader that ends its shell with 0, and no step for it=spelling|--self-test|typ
 a reader that fails when it is sourced=spelling|--self-test|types|=settings check=scripts/lib/project-config.sh: fails when it is sourced=echo 'return 3' > "$r"
 every platform counts when the settings cannot be read=spelling|--self-test|types|=settings check=config/workflow/project.json: malformed JSON=echo x >> "$s"; echo 'gate_project_conditions() { gate_ui_due web && gate_ui_due desk; }' >> "$f"
 CASES
-    # The fail-safe values: the logs go to gate-logs in the git dir, or to TM_GATE_LOG_DIR, and every platform's UI suite is due.
+    # The fail-safe values: the logs go to gate-logs in the git dir, or to WF_GATE_LOG_DIR, and every platform's UI suite is due.
     ot_restore
     rm -rf "$ot_git/gate-logs"
     (echo x >> "$s"; ot_run other-settings-logs)
@@ -1348,8 +1348,8 @@ CASES
     else st_bad "unusable settings, the fail-safe values: $(grep -E '^UI tests|^Logs' "$ST_ROOT/other-settings-logs.out" | tr '\n' '/')"; fi
     ot_restore
     (echo x >> "$s"; OT_LOG_DIR="$root/other-logs" ot_run other-settings-env)
-    if ls "$root"/other-logs/*/01-spelling.log >/dev/null 2>&1; then st_ok "unusable settings: TM_GATE_LOG_DIR still wins"
-    else st_bad "unusable settings: the logs are not in TM_GATE_LOG_DIR: $(grep '^Logs' "$ST_ROOT/other-settings-env.out")"; fi
+    if ls "$root"/other-logs/*/01-spelling.log >/dev/null 2>&1; then st_ok "unusable settings: WF_GATE_LOG_DIR still wins"
+    else st_bad "unusable settings: the logs are not in WF_GATE_LOG_DIR: $(grep '^Logs' "$ST_ROOT/other-settings-env.out")"; fi
     ot_restore
     (echo x >> "$s"; ot_run other-settings-static --static)
     if [ "$(st_steps other-settings-static)" = 'spelling|--self-test|types|' ] && [ "$(st_last other-settings-static)" = "STATIC_EXIT 1 HEAD $ot_sha" ] \
@@ -1532,7 +1532,7 @@ gate_self_test() {
             GATE_SETTINGS_PROBLEM="${ST_SETTINGS_PROBLEM:-}" # ST_SETTINGS_PROBLEM: settings that could not be read at load
             gate_self_test_conditions "$3" "$4" "$5" "${8:-}" "${9:-}"
             # One self-test at a time, so the step lists below are exact; the parallel run has its own cases (2a).
-            TM_GATE_SELF_TEST_JOBS=1
+            WF_GATE_SELF_TEST_JOBS=1
             GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
             gate_exec() {
                 echo "$GATE_CURRENT_STEP" >> "$ST_STEPS"
@@ -1688,11 +1688,11 @@ gate_self_test() {
         : > "$ST_ROOT/$name.runs"
         (
             ST_EVENTS="$ST_ROOT/$name.events"
-            TM_GATE_SELF_TEST_RUNS="$ST_ROOT/$name.runs"
+            WF_GATE_SELF_TEST_RUNS="$ST_ROOT/$name.runs"
             ST_PAR_LIST="$(for st_n in "$@"; do printf '%s\tscripts/%s.sh\n' "$st_n" "$st_n"; done)"
             GATE_LOG_DIR="$ST_ROOT/$name.logs"; mkdir -p "$GATE_LOG_DIR"
             GATE_STEP_NO=0; GATE_QUIET_PASSED=0
-            if [ -n "$jobs" ]; then TM_GATE_SELF_TEST_JOBS="$jobs"; else unset TM_GATE_SELF_TEST_JOBS; fi
+            if [ -n "$jobs" ]; then WF_GATE_SELF_TEST_JOBS="$jobs"; else unset WF_GATE_SELF_TEST_JOBS; fi
             gate_self_test_list() { printf '%s\n' "$ST_PAR_LIST"; }
             gate_exec() {
                 echo "start $GATE_CURRENT_STEP: $*" >> "$ST_EVENTS"
@@ -1721,7 +1721,7 @@ gate_self_test() {
         && grep -qxF 'start pass-2: scripts/pass-2.sh --self-test' "$ST_ROOT/par-pass.events"; then
         st_ok "parallel self-tests: all three ran once and the group prints its one summary line"
     else st_bad "parallel self-tests, a passing group: rc $(cat "$ST_ROOT/par-pass.rc"), output $(tr '\n' '/' < "$ST_ROOT/par-pass.out"), events $(tr '\n' '/' < "$ST_ROOT/par-pass.events"), runs $(tr '\n' '/' < "$ST_ROOT/par-pass.runs")"; fi
-    # The run record (TM_GATE_SELF_TEST_RUNS): one line per self-test, each naming its self-test, its worker and a pid.
+    # The run record (WF_GATE_SELF_TEST_RUNS): one line per self-test, each naming its self-test, its worker and a pid.
     if [ "$(wc -l < "$ST_ROOT/par-pass.runs" | tr -d ' ')" = 3 ] \
         && grep -qE '^run 1 \(pass-2\) worker 1 pid [0-9]+ at [0-9]+s$' "$ST_ROOT/par-pass.runs" \
         && [ "$(cut -d' ' -f2 "$ST_ROOT/par-pass.runs" | sort -u | tr '\n' ' ')" = '0 1 2 ' ]; then
@@ -2121,10 +2121,10 @@ gate_review_precondition "$GATE_MODE" || exit 1
 gate_load_project || exit 1
 
 # One heavy run (a build tool, this gate) at a time on this machine: start again under
-# scripts/heavy-run.sh, which waits while another heavy run is going. Inside it TM_HEAVY_RUN_HELD
+# scripts/heavy-run.sh, which waits while another heavy run is going. Inside it WF_HEAVY_RUN_HELD
 # names the live holder and the gate goes on; the build steps below are covered by it.
 # --static goes through the same lock.
-if ! { [ -n "${TM_HEAVY_RUN_HELD:-}" ] && kill -0 "$TM_HEAVY_RUN_HELD" 2>/dev/null; }; then
+if ! { [ -n "${WF_HEAVY_RUN_HELD:-}" ] && kill -0 "$WF_HEAVY_RUN_HELD" 2>/dev/null; }; then
     exec "$GATE_SCRIPTS_DIR/heavy-run.sh" "$GATE_SCRIPTS_DIR/pre-push-check.sh" "$@"
 fi
 

@@ -139,7 +139,7 @@ just convention**:
 - iOS/Swift: SwiftLint (`iosApp/.swiftlint.yml`), run in CI (`ci.yml`, `ios-build` job).
 
 Any coding agent (human or AI) working on this project must read the Skill
-for every layer or platform it touches, plus `tm-pr-workflow`, before
+for every layer or platform it touches, plus `pr-workflow`, before
 writing code, and must not rely on lint/CI to catch violations
 after the fact — the rules exist to make correctness the path of least
 resistance, not a safety net.

@@ -1,11 +1,11 @@
 ---
 name: project-profile
-description: Use with tm-pr-workflow, tm-agent-loop, epic-orchestration and tm-design whenever one of them points here for a fact of this project (TrailMetrics) — its accounts and repository, its modules and their boundaries, the natural seams and hotspots of its epics, its gate's steps in words, its coverage ratchets and test counts, the reasons for a human check that name a tool or a device, its required checks, CI jobs and GitHub settings as the owner read them, its dependency bump, its design tokens and features, its git-ignored files. Holds no workflow rule of its own; the rules are in the method skills.
+description: Use with pr-workflow, agent-loop, epic-orchestration and design-folder whenever one of them points here for a fact of this project (TrailMetrics) — its accounts and repository, its modules and their boundaries, the natural seams and hotspots of its epics, its gate's steps in words, its coverage ratchets and test counts, the reasons for a human check that name a tool or a device, its required checks, CI jobs and GitHub settings as the owner read them, its dependency bump, its design tokens and features, its git-ignored files. Holds no workflow rule of its own; the rules are in the method skills.
 ---
 
 # This project's profile (TrailMetrics)
 
-The method skills (`tm-pr-workflow`, `tm-agent-loop`, `epic-orchestration`, `tm-design`) hold the rules in words that fit any project.
+The method skills (`pr-workflow`, `agent-loop`, `epic-orchestration`, `design-folder`) hold the rules in words that fit any project.
 This skill holds what is true for this project only, and the sentences of those skills that named it, word for word as they were
 before the method was made neutral (epic `docs/epics/neutral-workflow.md`, S8), so that no rule was lost. Where a sentence here and a
 sentence of a method skill say the same rule, they say it with the same force: this one names this project's tool or path.
@@ -59,7 +59,17 @@ cd ~/agent-workspace/TrailMetrics
 
 ## The method skills as this project described them
 
-The front matter of `tm-pr-workflow` as it was, word for word (the skill's description now names no app):
+The method's names before and after the epic neutral-workflow (its subtask S10). Plans under `docs/epics/` keep the old names.
+
+| Old name | New name |
+|---|---|
+| `tm-agent-loop` | `agent-loop` |
+| `tm-pr-workflow` | `pr-workflow` |
+| `tm-pr-review` | `pr-review` |
+| `tm-design` | `design-folder` |
+| `TM_<NAME>` of a method script | `WF_<NAME>` (the `TM_` variables of the app's tests and of this project's own scripts stay) |
+
+The front matter of `pr-workflow` as it was, word for word (the skill's description now names no app):
 
 ```yaml
 name: tm-pr-workflow
@@ -81,13 +91,13 @@ The epic PR's description, with this project's run record folder, as `epic-orche
 
 - The code skills: `tm-kmp-shared` (domain, data, core, shared, and changes that cross platforms; it lists the module boundaries),
   `tm-android`, `tm-ios`, `tm-testing` (the testing stack, "Bugfixes: red test first"), `tm-robustness` (any Kotlin or Swift change).
-  `project-review` holds this app's review items, which the reviewer reads with `tm-pr-review`.
+  `project-review` holds this app's review items, which the reviewer reads with `pr-review`.
 - The Markdown files of the five reference skills (`tm-ios`, `tm-android`, `tm-kmp-shared`, `tm-testing`,
   `tm-robustness`) are not protected (their folders have ownerless lines in CODEOWNERS; `scripts/check-protected-paths.py`
   leaves a file there open when its name ends in `.md` and protects any other file there, a script, a binary or a
   settings file), so an agent may edit them in a task that calls for it; the reviewer judges that diff like any other, and the
-  rule-change signal (`tm-pr-review` item 10) escalates any removed or rewritten rule line.
-- The local reviewer enforces exactly that (`tm-pr-review`, item 4; a missing test or
+  rule-change signal (`pr-review` item 10) escalates any removed or rewritten rule line.
+- The local reviewer enforces exactly that (`pr-review`, item 4; a missing test or
   missing evidence is blocking), and `tm-testing`, "Bugfixes: red test first", says the same.
 - Never add a third-party dependency (Gradle, SPM or otherwise) unless the task's Scope
   names it. If the task can't be done without one, stop and say so. #34 hit this and
@@ -100,7 +110,7 @@ The epic PR's description, with this project's run record folder, as `epic-orche
 - Scopes in use: a module or platform (`android`, `ios`, `domain`, `data`, `shared`,
   `core`, `route`) or an area (`ci`, `hooks`, `skills`, `learnings`). Omit the scope
   only when the change really spans everything.
-- **Skills/docs followed**: e.g. `tm-kmp-shared`, `tm-robustness`, `tm-testing`, `tm-pr-workflow`.
+- **Skills/docs followed**: e.g. `tm-kmp-shared`, `tm-robustness`, `tm-testing`, `pr-workflow`.
 
 ## Git-ignored files
 
@@ -124,7 +134,7 @@ The epic PR's description, with this project's run record folder, as `epic-orche
 
 - `figma-design-system` is a board record that is planned like an epic: it starts with a plan for the human to approve, not with code.
 - `figma-design-system`, or an epic with no plan on `main` approved by the owner: don't code. Write the plan for
-  the human to approve (`tm-pr-workflow`, "Board", rule 0) and stop.
+  the human to approve (`pr-workflow`, "Board", rule 0) and stop.
 - If that record is an epic (or
    `figma-design-system`), it starts with the plan under `docs/epics/` for the human to
    approve, not with code.
