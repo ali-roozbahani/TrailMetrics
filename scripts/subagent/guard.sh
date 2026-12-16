@@ -88,7 +88,8 @@
 # "Tests to run" of its task file names in backquotes, and the static-checks command; no variable but `$?`, no
 # substitution, brace, subshell, heredoc or second line. `git log`, `diff` and `show` take only the options of
 # GIT_VIEW_OPTS (none prints a patch or writes a file); a recursive grep, `sort -o` and a second `uniq` file are
-# refused, and every folder `mkdir` makes must be its own.
+# refused, and every folder `mkdir` makes must be its own. `git commit` takes only -m, -q, -a and its own paths (no
+# message read from a file); a word from the home folder (`~`) and `date` are refused.
 # So the worker can still finish its own files, test, commit and report, and can read nothing else, whether a
 # command names the blocked file or not. Another worker, and a worker that was never blocked, are not affected. A
 # record of blocks that cannot be written blocks every call (the guard could not tell). The mode needs python3
@@ -452,6 +453,8 @@ while i < len(tokens):
             need(target, base, "the output")
         i += 1
     else:
+        if t.startswith("~"):
+            refuse("a path from the home folder")
         cur.append(t)
     i += 1
 commands.append(cur)
@@ -483,7 +486,7 @@ def task_tests():
     return found
 
 READERS = {"cat", "head", "tail", "wc", "grep", "sort", "uniq", "cut", "tr", "cmp", "diff", "comm"}
-QUIET = {"echo", "printf", "true", "false", "pwd", "date", "test", "[", "exit"}
+QUIET = {"echo", "printf", "true", "false", "pwd", "test", "[", "exit"}
 STAT = {"--stat", "--name-only", "--name-status", "--numstat", "--shortstat", "--summary", "--dirstat"}
 
 def paths_of(args):
@@ -523,11 +526,23 @@ def git(args):
         paths_of([a for a in rest if a not in ("-A", "--all", "-u", "--update")])
         return
     if sub == "commit":
-        for k, a in enumerate(rest):
-            if a in ("-F", "--file") and k + 1 < len(rest):
-                need(rest[k + 1], base, "the message file")
-            elif a.startswith("--file="):
-                need(a.split("=", 1)[1], base, "the message file")
+        # Only -m/--message, -q, -a and its own paths: no option that reads a file into the message (-F in any form).
+        k = 0
+        while k < len(rest):
+            a = rest[k]
+            if a in ("-m", "--message"):
+                k += 2
+                continue
+            if a.startswith(("--message=", "-m")) or a in ("-q", "--quiet", "-a", "--all"):
+                k += 1
+                continue
+            if a.startswith("-") and not a.startswith("--") and set(a[1:]) <= set("qam"):
+                k += 2 if a.endswith("m") else 1
+                continue
+            if a.startswith("-"):
+                refuse(f"git commit {a}: after a block git commit takes only -m, -q, -a and its own paths")
+            need(a, base, "the path")
+            k += 1
         return
     if sub in ("log", "diff", "show"):
         if "--" in rest:
@@ -574,7 +589,8 @@ for c in commands:
             # A recursive grep reads a whole folder (the current one when no path is given); an output option writes.
             recursive = name == "grep" and (a in ("--recursive", "--dereference-recursive") or a.startswith(("--directories", "-d"))
                                             or (a.startswith("-") and not a.startswith("--") and ("r" in a or "R" in a)))
-            if recursive or (name == "sort" and a.startswith(("-o", "--output"))):
+            writes = name == "sort" and (a.startswith("--output") or (a.startswith("-") and not a.startswith("--") and "o" in a))
+            if recursive or writes:
                 refuse(f"{name} {a}: after a block a reader neither reads a folder nor writes a file")
         if name == "uniq" and len([a for a in args if not a.startswith("-")]) > 1:
             refuse("uniq with a second file writes it")
@@ -992,6 +1008,15 @@ self_test() {
     expect_as "after-block: sort --output writes a file" 2 w1 Bash "$(bash_in "${w1}sort --output=newfile src/a.txt")" "after a block"
     expect_as "after-block: uniq with a second file writes it" 2 w1 Bash "$(bash_in "${w1}uniq src/a.txt newfile")" "after a block"
     expect_as "after-block: mkdir outside its own paths" 2 w1 Bash "$(bash_in "${w1}mkdir newdir")" "after a block"
+    # The local review of bd30e9da: a commit message read from a file, a bundled sort output, the home folder, date.
+    expect_as "after-block: git commit -F with a path joined" 2 w1 Bash "$(bash_in "${w1}git commit -F$repo/docs/b.txt")" "after a block"
+    expect_as "after-block: git commit -aF with a file" 2 w1 Bash "$(bash_in "${w1}git commit -aF $repo/docs/b.txt")" "after a block"
+    expect_as "after-block: git commit --file=" 2 w1 Bash "$(bash_in "${w1}git commit --file=$repo/docs/b.txt")" "after a block"
+    expect_as "after-block: git commit -F of its own file" 2 w1 Bash "$(bash_in "${w1}git commit -F src/a.txt")" "after a block"
+    expect_as "after-block: git commit -qam with two messages" 0 w1 Bash "$(bash_in "${w1}git commit -qam 'x: y' -m 'why'")"
+    expect_as "after-block: sort -ro writes a file" 2 w1 Bash "$(bash_in "${w1}sort -ro out src/a.txt")" "after a block"
+    expect_as "after-block: ls of the home folder" 2 w1 Bash "$(bash_in "${w1}ls ~")" "after a block"
+    expect_as "after-block: date" 2 w1 Bash "$(bash_in "${w1}date -f x")" "after a block"
     # What the worker still does after a block: its own files, its commit, its tests and logs, and its report.
     expect_as "after-block: Read of its own file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
     expect_as "after-block: Read of its task file" 0 w1 Read "$(file_in "$tmp/wts/impl.task.md")"
