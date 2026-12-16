@@ -25,7 +25,8 @@ equal the prompt's.
 - `TASK`: the PR description, as `scripts/review-task.sh <draft>` prints it: a fixed header, the description between its markers, and each board
   record the description's `Board:` line removes, as it is on `origin/main`; then the sections that
   `scripts/local-review-prepare.sh` appends: "Files to read line by line" (always; its list or `none`) and "Try to get around
-  the rule" (for a change of a script, a guard, a hook, the settings or a rule line; Procedure, step 2a). The draft is
+  the rule" (for a change of a script, a guard, a hook, the settings, a skill, an agent file, a `CLAUDE.md` or a rule line,
+  also a rule that is only added; Procedure, step 2a). The draft is
   `<workspace>/pr-body-<slug>.md` (`workspace` in `config/workflow/project.json`), written before the review without `Reviewer findings`.
   An epic subtask's draft description (its local review is not a PR) carries its `allowed_paths` and lists the subtasks already merged into its base (`epic-orchestration`, `subtask-merge.md`, "Review base"). Task text that is not in the
   description is not in `TASK`.
@@ -86,7 +87,8 @@ preloaded skill seems to cover it.
    lists (`scripts/local-review-prepare.sh` writes it: the protected files of the diff and every changed file under
    `scripts/`, `.claude/` and `config/workflow/`), in full, line by line, with its diff. A protected path, an escalation,
    the size of the diff or the owner's later look is no reason to skip one. When the message also has the section "Try
-   to get around the rule", try each rule the diff adds or changes on the read side (can a call it allows read what it
+   to get around the rule" (a change under `scripts/`, `config/workflow/` or `.claude/`, any `CLAUDE.md`, or a rule line
+   that `rule-changes` lists), try each rule the diff adds or changes on the read side (can a call it allows read what it
    should not?) and the write side (can a call it allows write or run what it should not?); each way found is a finding.
    The report's `READ:` line names every file read this way ("Report format"); `scripts/local-review-gate.sh check`
    blocks a report that leaves one out.
