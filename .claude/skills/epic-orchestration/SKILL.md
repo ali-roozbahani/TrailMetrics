@@ -192,7 +192,9 @@ during a run except the orchestrator's board commit at the end, which sets its `
 
 An epic of a roadmap step is planned from the step's board record, after the owner has named the step to start
 (`design-folder`, "A delivery for a roadmap step"). The plan names the roadmap step and the board record, and links the
-design and its spec. The designer and the owner review the plan; the owner then gives the run command.
+design and its spec. The designer and the owner review the plan; the owner then gives the run command. Before the plan
+is written, the orchestrator reads that step in `docs/roadmap.md`, its definition of done, `Design:` and `Board:` lines;
+reading it never counts as the owner naming the step. An epic with no step is not affected.
 
 ### Workflow
 

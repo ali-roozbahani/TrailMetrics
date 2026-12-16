@@ -127,6 +127,10 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
   the owner removes the worktree.
 - Create the task's branch from this local `main` (see "Branching").
 
+- A task that belongs to a roadmap step (the owner named the step, or the task text or its board record names the step
+  id): read that step in `docs/roadmap.md` first, its definition of done, `Design:` and `Board:` lines. A task with no
+  step is not affected. Reading the roadmap never counts as the owner naming a step (`agent-loop`, section 1). When the
+  step's `Board:` line and the board's records disagree, report it; the task does not edit `docs/roadmap.md` for it.
 - Read the project's architecture overview, the README of every module the task touches and its learnings file
   (`project-profile`, "Before starting").
 - Load the code skills for the modules touched (`project-profile`, "Skills") as well as this one.
