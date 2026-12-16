@@ -65,6 +65,14 @@ def read(path, root):
         raise Unreadable(f"cannot read {path.relative_to(root)}: {error.__class__.__name__}: {error}")
 
 
+def list_dir(path, root):
+    """The entries of a folder; a folder that cannot be listed fails (Path.glob can swallow the error)."""
+    try:
+        return [path / name for name in os.listdir(path)]
+    except OSError as error:
+        raise Unreadable(f"cannot read {path.relative_to(root)}/: {error.__class__.__name__}: {error}")
+
+
 def split_list(value):
     """`a, b` or `none` -> list of names (backticks dropped); None for an empty item."""
     if value.strip().strip("`").strip().lower() == "none":
@@ -251,13 +259,13 @@ def run_check(root, script_dir):
         records = {r.slug: r for r in check_board.parse_board(board_text, [])}
 
         specs = {}
-        for folder in sorted(p for p in design_dir.iterdir() if p.is_dir()):
+        for folder in sorted(p for p in list_dir(design_dir, root) if p.is_dir()):
             spec_path = folder / "spec.md"
-            if spec_path.exists():
+            if spec_path.exists() or spec_path.is_symlink():
                 rel = str(spec_path.relative_to(root))
                 specs[folder.name] = parse_spec(folder.name, read(spec_path, root), rel, problems)
         plans = {}
-        for path in sorted(epics_dir.glob("*.md")):
+        for path in sorted(p for p in list_dir(epics_dir, root) if p.name.endswith(".md")):
             rel = str(path.relative_to(root))
             plans[path.stem] = parse_plan(path.stem, read(path, root), rel, problems)
     except Unreadable as error:
@@ -429,13 +437,13 @@ def self_test(script_dir):
     """`base/` is a valid tree. Each folder of `cases/` holds an `expect` file and the case's changes to a copy of base:
     a file there replaces base's file at the same path, `<path>.append` is appended to it; in `expect`, `sub: <path> | <old>
     | <new>` replaces text (`\\n` for a newline), `delete: <path>` removes a file or folder, `unreadable: <path>` takes its read
-    permission away, and `exit: N`, `contains: text`, `absent: text` are the expectations."""
+    permission away (a file or a folder), `symlink: <path> | <target>` makes a link, and `exit: N`, `contains: text`, `absent: text` are the expectations."""
     fixtures = script_dir / "check-roadmap-links-fixtures"
     cases = sorted(p for p in (fixtures / "cases").iterdir() if p.is_dir())
     entry = script_dir / "check-roadmap-links.sh"
     failed = 0
     for case in cases:
-        exit_code, contains, absent, subs, deletes, unreadable = 0, [], [], [], [], []
+        exit_code, contains, absent, subs, deletes, unreadable, links = 0, [], [], [], [], [], []
         for line in (case / "expect").read_text(encoding="utf-8").splitlines():
             key, _, value = line.partition(": ")
             if key == "exit":
@@ -451,6 +459,8 @@ def self_test(script_dir):
                 deletes.append(value)
             elif key == "unreadable":
                 unreadable.append(value)
+            elif key == "symlink":
+                links.append([part.strip() for part in value.split(" | ")])
         errors = []
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "tree"
@@ -474,11 +484,13 @@ def self_test(script_dir):
                     shutil.rmtree(tree / path)
                 else:
                     (tree / path).unlink()
+            for path, target in links:
+                os.symlink(target, tree / path)
             for path in unreadable:
                 os.chmod(tree / path, 0)
             result = subprocess.run(["bash", str(entry), "--root", str(tree)], capture_output=True, text=True)
             for path in unreadable:
-                os.chmod(tree / path, 0o644)
+                os.chmod(tree / path, 0o755 if (tree / path).is_dir() else 0o644)
         output = result.stdout + result.stderr
         if result.returncode != exit_code:
             errors.append(f"exit {result.returncode}, expected {exit_code}")

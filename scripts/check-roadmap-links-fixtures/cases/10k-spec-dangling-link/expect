@@ -1,0 +1,4 @@
+exit: 1
+delete: design/legacy/spec.md
+symlink: design/legacy/spec.md | missing.md
+contains: check-roadmap-links: FAILED: cannot read design/legacy/spec.md: FileNotFoundError
