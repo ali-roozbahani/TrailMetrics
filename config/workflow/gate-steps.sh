@@ -818,7 +818,7 @@ GATE_SELF_TEST_OWN_WORDS='trailmetrics|android|ios|iosApp|gradle|gradlew|xcode|x
 # the self-test's own: `fake <groups> self-test <n>`.
 gate_expected_steps() {
     case "$1" in
-        repo) echo 'board check|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|neutral check|self-test list check|fake tooling+macos self-test 1|fake tooling+macos self-test 2|' ;;
+        repo) echo 'board check|roadmap links|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|neutral check|self-test list check|fake tooling+macos self-test 1|fake tooling+macos self-test 2|' ;;
         diff) echo 'gate wiring|second project|' ;;
         static) echo 'swiftlint version|swiftlint|fake ios-swiftlint self-test 1|fake ios-swiftlint self-test 2|android lint|detekt|' ;;
         machine) echo 'iOS secrets config|ui emulator free|' ;;
