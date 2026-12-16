@@ -312,8 +312,9 @@ needs no list: its reasons are its `[blocking]` findings.
 `<n>. [note] cannot judge: <file>: <binary file | generated file | the tools refuse it>: <what was tried>`, one finding
 per file (owner decision of 2026-12-16). Such a file is not in the `READ:` line, and the verdict is `ESCALATE_TO_HUMAN`.
 A doubt about code you read is not `cannot judge`: it is the reason `critical`, so it still escalates. Write the words
-"cannot judge", in any spelling ("can not judge", "can't judge"), in no other line of the report:
-`scripts/local-review-gate.sh check` blocks any line that holds them in another form. The one exception is the quoted
+"cannot judge", in any spelling ("can not judge", "can't judge", "cannotjudge"), in no other line of the report:
+`scripts/local-review-gate.sh check` blocks a line that holds them in another form, in the spellings its pattern knows
+(`CJ_RE`; a paraphrase such as "unable to judge" is not seen, and is still not allowed). The one exception is the quoted
 rule line of a `rule-weakened` note (item 10): that quote is a copy of a skill line and may hold them.
 
 ## Report format

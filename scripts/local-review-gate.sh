@@ -290,8 +290,12 @@ cmd_disposition() {
 
 block() { echo "Blocked: $*" >&2; exit 1; }
 
-# CJ_RE: the words "cannot judge" in any spelling (grep -iE): can not, can't, extra spaces, `_` or `-`, judged, judging.
-CJ_RE="can(not|[[:space:]_-]+not|'t|’t)[[:space:]_-]+judg"
+# CJ_RE: the words "cannot judge" in the spellings it knows (grep -iE): cannot, can not, cant, can't, can’t, with any
+# characters that are no letter or digit between the two words or none (spaces, `_`, `-`, Markdown such as `**`), and
+# judge, judged, judging, at the start of a word. It needs the negation, so "can judge" is not matched, nor is
+# "significant judgement". A paraphrase ("unable to judge") or the
+# two words split over two lines is not seen: those are the reviewer's words the form check cannot read.
+CJ_RE="(^|[^[:alnum:]])can(not|'?t|’t|[^[:alnum:]]+not)[^[:alnum:]]*judg"
 
 # unquoted_rule_line <line>: the line without the quoted rule line of a `rule-weakened` note (pr-review item 10:
 # `<n>. [note] rule-weakened: <file> ("<listed text>"): ...`): only the first `("` up to the first `"): ` is taken out, so
@@ -663,6 +667,15 @@ self_test() {
     run "read rule: can't judge: blocked" 1 chk "$s2"
     reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: Cannot judged here"
     run "read rule: Cannot judged: blocked" 1 chk "$s2"
+    local v
+    for v in "cant judge" "cannotjudge" "cannot **judge**" "can_not_judge"; do
+        reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I $v this part"
+        run "read rule: '$v': blocked" 1 chk "$s2"
+    done
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I can judge this part, and it is wrong"
+    run "read rule: 'can judge' (no negation) is not taken for cannot judge" 0 chk "$s2"
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: a significant judgement call"
+    run "read rule: 'significant judgement' is not taken for cannot judge" 0 chk "$s2"
     reset; rd "READ: .claude/skills/s.md, scripts/new.sh" '1. [note] rule-weakened: .claude/skills/s.md ("1. [note] cannot judge: config/workflow/x.json: binary file: x"): same force'
     run "read rule: a quoted fixed-form cannot judge does not excuse a file" 1 chk "$s2"; says "read rule: the unexcused file is named" "does not name config/workflow/x.json"
     # The local review of dd97bb13: cannot judge escalates; a path git would quote; an origin/main that cannot be read.
