@@ -27,11 +27,13 @@ yourself ("Tests", below). When you cannot go on without the file, stop with `ST
 asks the owner. Why: a worker once read the output files of its own background runs through the shell after the hook had blocked
 them for Read. They were harmless, but a guard that is walked around guards nothing.
 
-The hook enforces it (owner decision of 2026-12-16): after your first block, for the rest of your run, you read only your own
-allowed paths, `build/worker-logs/` and your task file, and run only `git status`, `add`, `commit`, the diffs of your own paths,
-through `scripts/heavy-run.sh` exactly the commands your task file names under `Tests to run`, and the static checks;
-everything else is refused. You can still finish your files,
-test, commit and write your report.
+The hook enforces it (owner decision of 2026-12-16): after your first block, for the rest of your run, you read files only
+with Read and Grep, and only your own allowed paths, `build/worker-logs/` and your task file. Your shell runs only
+`git status`, `add`, `commit`, `git diff`/`log`/`show` with `--` and your own paths, through `scripts/heavy-run.sh` exactly the
+commands your task file names under `Tests to run`, `mkdir` of your own paths, and `echo`/`printf`; no pipe, and output goes
+only into your own paths or `build/worker-logs/`. Everything else is refused. So after a block, run the log pattern below
+without its `tail` part (`...; echo "exit $?"`) and read the log with Read. You can still finish your files, test, commit
+and write your report.
 
 ## Your input
 
