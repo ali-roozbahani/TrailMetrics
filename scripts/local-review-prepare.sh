@@ -42,7 +42,10 @@
 # It writes, in
 # the review input directory (`git rev-parse --git-path review-input`): head, base, branch, status,
 # commits, diff, protected, rule-changes, config-changes (the files the reviewer's Inputs list) and `message`, the
-# output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK; BASE is the one written to `base`, also with --base <ref>). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
+# output of scripts/review-task.sh --base <BASE> <body file> (SHA, BASE, INPUT_DIR and TASK; BASE is the one written to `base`, also with --base <ref>),
+# followed by the section "Files to read line by line" (the list of scripts/local-review-gate.sh must-read, which `record`
+# writes with the report and `check` holds it to) and, for a diff that changes a guard, a hook or a rule, the section "Try
+# to get around the rule" (`reading_sections`). It then prints the two-line prompt to give the reviewer (Agent tool, subagent_type
 # `reviewer_agent`): `SHA:` (the SubagentStop hook reads the commit from that line) and `MESSAGE_FILE:`
 # (the reviewer reads the file; pr-review, "Inputs"). Exit 0 prepared, 1 refused (reason on
 # stderr), 2 usage error.
@@ -146,6 +149,7 @@ $problems"
         rm -rf -- "$rc"
     fi
     "$SCRIPT_DIR/review-task.sh" --base "$base" "$body" > "$in/message.tmp"
+    reading_sections "$sha" "$base" "$in" >> "$in/message.tmp" || refuse "the files to read line by line cannot be listed (scripts/local-review-gate.sh must-read)"
     mv -- "$in/message.tmp" "$in/message"
     review_tree "$sha" "$(git rev-parse "$against^{commit}")"
     echo "prepared the review of $sha (base $base)"
@@ -162,6 +166,32 @@ $problems"
     for file in rule-changes config-changes; do
         [ -s "$in/$file" ] || echo "WARNING: $in/$file was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING $file" >&2
     done
+}
+
+# reading_sections <sha> <base> <input dir>: the two sections appended to the reviewer's message (owner decision of
+# 2026-12-16, queue entry reviewer-reads-code-before-cannot-judge). "Files to read line by line": the list of
+# scripts/local-review-gate.sh must-read, the one that `record` writes with the report and `check` holds the report to.
+# "Try to get around the rule": only when the diff changes a script, a guard, a hook, the settings or a rule (a file
+# under scripts/ or config/workflow/, .claude/settings.json, or a rule line that rule-changes lists).
+reading_sections() {
+    local sha="$1" base="$2" in="$3" list rules
+    list="$("$SCRIPT_DIR/local-review-gate.sh" must-read "$sha" "$base")" || return 1
+    printf '\n## Files to read line by line\n\n'
+    printf '(Added by scripts/local-review-prepare.sh.) Read each file below in full, line by line, with its diff, before the\n'
+    printf 'report. A protected path, an escalation or the size of the diff is no reason to skip one.\n\n'
+    if [ -n "$list" ]; then printf '%s\n' "$list" | sed 's/^/- /'; else echo "none"; fi
+    rules="$(git -c core.quotepath=off diff --name-only --no-renames "$base" "$sha" \
+        | grep -E '^(scripts/|config/workflow/|\.claude/settings\.json$)' || true)"
+    if [ -s "$in/rule-changes" ] && ! sed -n 1p "$in/rule-changes" | grep -q '^none'; then
+        rules="${rules:+$rules
+}(the rule lines that rule-changes lists)"
+    fi
+    [ -n "$rules" ] || return 0
+    printf '\n## Try to get around the rule\n\n'
+    printf '(Added by scripts/local-review-prepare.sh.) The diff changes a script, a guard, a hook, the settings or a rule:\n\n'
+    printf '%s\n' "$rules" | sed 's/^/- /'
+    printf '\nFor each rule it adds or changes, try to get around it. The read side: can a call it allows read what it\n'
+    printf 'should not? The write side: can a call it allows write or run what it should not? Each way found is a finding.\n'
 }
 
 # config_keys_added <stderr of the base's check>: the keys, one per line, when the base's check failed only because
@@ -267,7 +297,7 @@ self_test() {
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
     mkdir -p "$repo/scripts/lib" "$repo/.github" "$repo/config/workflow"
-    for f in local-review-prepare.sh review-task.sh set-pr-body.sh check-protected-paths.sh check-protected-paths.py check-pr-description.sh lib/project-config.sh; do
+    for f in local-review-prepare.sh local-review-gate.sh review-task.sh set-pr-body.sh check-protected-paths.sh check-protected-paths.py check-pr-description.sh lib/project-config.sh; do
         cp "$SCRIPT_DIR/$f" "$repo/scripts/$f"
     done
     # The settings of another project (reviewer demo-reviewer), so that a name left in the code is found.
@@ -425,6 +455,30 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     git -C "$repo" switch -q chore/settings
     echo '{' > "$settings_file"; commit "chore: break the settings"
     check "settings that cannot be read are refused" "(config/workflow/project.json) cannot be used: malformed JSON" 1 review_settings
+
+    # The files to read line by line (queue entry reviewer-reads-code-before-cannot-judge).
+    git -C "$repo" switch -q main
+    printf 'old rule\n' > "$repo/.claude/skills/s/OLD.md"; commit "chore: a skill page to delete later"
+    git -C "$repo" push -q origin main 2>/dev/null; git -C "$repo" fetch -q origin
+    git -C "$repo" switch -q -c chore/mr main
+    git -C "$repo" rm -q .claude/skills/s/OLD.md
+    mkdir -p "$repo/.claude/agents"; printf '#!/bin/bash\n' > "$repo/scripts/new-tool.sh"; printf 'agent\n' > "$repo/.claude/agents/y.md"
+    mkdir -p "$repo/docs"; printf 'doc\n' > "$repo/docs/x.md"; commit "chore: a script, an agent, a doc, a deleted skill page"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "must-read: the section lists the .claude file" "- .claude/agents/y.md" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
+    check "must-read: the section lists the script" "- scripts/new-tool.sh" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
+    check "must-read: not a deleted file, not a doc" "absent" 0 bash -c "sed -n '/^## Files to read line by line\$/,\$p' '$in/message' | grep -qE 'OLD.md|docs/x.md' && echo present || echo absent"
+    check "must-read: a script in the diff gets the section to get around the rule" "- scripts/new-tool.sh" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    git -C "$repo" switch -q -c chore/hook main
+    mkdir -p "$repo/scripts/claude-hooks"; printf '#!/bin/bash\n' > "$repo/scripts/claude-hooks/h.sh"; commit "chore: a hook"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "must-read: a diff with a hook file gets the section Try to get around the rule" "## Try to get around the rule" 0 cat "$in/message"
+    check "must-read: the section names the hook file" "- scripts/claude-hooks/h.sh" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    git -C "$repo" switch -q -c chore/docs main
+    printf 'doc\n' > "$repo/docs.md"; commit "docs: a doc only"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "must-read: a docs-only diff gets an empty list" "none" 0 bash -c "sed -n '/^## Files to read line by line\$/,\$p' '$in/message' | tail -n 1"
+    check "must-read: a docs-only diff gets no section to get around the rule" "absent" 0 bash -c "grep -q '^## Try to get around the rule' '$in/message' && echo present || echo absent"
     if [ "$fails" = 0 ]; then echo "local-review-prepare.sh self-test: all passed"; else echo "local-review-prepare.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?

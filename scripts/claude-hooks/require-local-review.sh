@@ -590,6 +590,7 @@ self_test() {
     settings "$repo2"
     git -C "$repo2" commit -q --allow-empty -m "other checkout"
     sha2="$(git -C "$repo2" rev-parse HEAD)"
+    for r in "$repo" "$repo2"; do git -C "$r" update-ref refs/remotes/origin/main "$(git -C "$r" rev-list --max-parents=0 HEAD)"; done # the gate's record needs a readable origin/main
 
     review() { # review <sha> <verdict> [extra report lines...]
         local s="$1" v="$2"
