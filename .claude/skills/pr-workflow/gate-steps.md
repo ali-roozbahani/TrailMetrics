@@ -28,6 +28,12 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   the other list, the platform list (a heavy file; its path is in `project-profile`, `gate.md`), when the script tests things of that platform only. Never into a
   build job that does not run what the script tests; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
+- **A new permanent gate step.** A task or epic that adds one states, in its plan and before any edit, when the step runs
+  (every gate, `--static`, or only for which diffs), its forecast time for one run, and what the forecast rests on (a
+  measurement with its date, or "forecast" when the step does not exist yet); the owner approves the plan with them
+  (owner decision of 2026-12-16). An epic plan has its section for it (`epic-orchestration`, `plan-format.md`, "New
+  permanent gate steps"); a single task's plan, the file the owner approves, carries the same table. The PR that adds
+  the step reports the measured time next to the forecast.
 - **The self-tests run in parallel.** The gate runs a group's script self-tests up to 8 at once
   (`WF_GATE_SELF_TEST_JOBS`, 1 for one after another), each with its own log, and prints one summary line per
   group. After a failure it starts no further self-test, waits for the running ones, prints the failure block

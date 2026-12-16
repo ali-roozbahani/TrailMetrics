@@ -91,6 +91,17 @@ on it. `ui_risk: <reason>` marks a subtask where that would cost most, and its g
 Otherwise write `ui_risk: none`. The gate reads the line from the plan on the integration branch, so a
 subtask cannot change its own mark. Without the line, or when it cannot read the plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
 
+## New permanent gate steps (required; "none" when no subtask adds one)
+
+| Step | Runs (every gate, `--static`, or only for which diffs) | Forecast for one run |
+|---|---|---|
+| <script or step name> | <its trigger> | <time range> |
+
+- Cost for an ordinary change and for a change that triggers it: <added minutes>.
+- What the forecast rests on: <a measurement with its date, or "forecast" when the step does not exist yet>.
+- When it does not run: <the skip line and its reason; a skipped step is not a pass>.
+- The PR that adds the step reports the measured time next to this forecast.
+
 ## Acceptance coverage (optional)
 
 | Goal criterion | Subtask | Check that proves it |
@@ -106,6 +117,10 @@ subtask cannot change its own mark. Without the line, or when it cannot read the
 - <end-to-end behavior across every platform and the automated test that covers it>
 - <human checks with their reasons, and the final smoke check>
 ````
+
+The section "New permanent gate steps" (owner decision of 2026-12-16) follows the worked example of
+`docs/epics/neutral-workflow.md`, "What the new permanent steps cost"; `pr-workflow`, `gate-steps.md`, says the same for a
+single task's plan.
 
 The two optional sections ("Acceptance coverage" and "Re-plan trigger") may be left out: a plan without
 them is valid. The table gives every criterion of the Goal a subtask and the check that proves it, so a
