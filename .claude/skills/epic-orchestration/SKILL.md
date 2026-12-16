@@ -190,6 +190,10 @@ filled, is the approval). The plan is also the record in history of how the epic
 the integration branch and the run record (`running-an-epic.md`), so that nothing edits the plan file
 during a run except the orchestrator's board commit at the end, which sets its `Status` to `done`.
 
+An epic of a roadmap step is planned from the step's board record, after the owner has named the step to start
+(`design-folder`, "A delivery for a roadmap step"). The plan names the roadmap step and the board record, and links the
+design and its spec. The designer and the owner review the plan; the owner then gives the run command.
+
 ### Workflow
 
 1. The orchestrator drafts the plan in chat or a scratch file and shows it to the human.

@@ -46,7 +46,8 @@ Subagents are part of the loop: `explorer` for open-ended or large searches, `im
 code in its own worktree; the main agent orchestrates and alone integrates, gates, pushes and merges
 (`agent-loop`, "Subagents").
 
-Open epics, owner-opened decisions, designs and sweeps, and flakes at count 3 live in `BOARD.md`; a follow-up
+Open epics, owner-opened decisions, designs and sweeps, flakes at count 3 and the records of a roadmap step live in
+`BOARD.md`; a follow-up
 found while a task is done becomes a PR of the local queue, also when it needs the owner (`agent-loop`). How to add and remove records: `pr-workflow` → "Board".
 
 ## Presentation layer: MVI

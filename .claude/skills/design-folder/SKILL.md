@@ -44,10 +44,32 @@ An epic plan names, for every UI step, `design/<feature>/spec.md#<state-id>` or 
 - **The designer** (the owner's chat session) interviews the owner on product-level questions only, decides the visual
   details itself, drafts, and runs a critique and accessibility pass.
 - **An agent** brings an approved design into the repository as the delivered files, byte for byte: check their md5 before the
-  copy and after the commit.
+  copy and after the commit. The designer checks the md5 values again on `main` after the merge.
 - An agent never edits, reformats or "fixes" a file under `design/`. A change to a design is a new delivery.
 - When the code needs something the design does not cover, or the design cannot be built as drawn, report it. Do not
   invent.
+
+## A delivery for a roadmap step
+
+The order of a step's start is the project's roadmap file, `docs/roadmap.md`, "How a step starts" (owner decision of
+2026-12-16). Who does what:
+
+1. The owner names the step to start: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming. Nothing of the step starts before that.
+2. The designer writes the design and `design/<feature>/spec.md`. The spec's first lines name `design_id` (the folder name),
+   `roadmap_step` (the step's id in `docs/roadmap.md`) and `board_records`: the names of the step's board records, which
+   the designer chooses, because the agent never edits a file of `design/`.
+3. The agent copies the delivery into `design/<feature>/` byte for byte, as "Roles" says, and the designer checks the md5
+   values on `main`.
+4. In that same PR, the agent adds one `BOARD.md` record for each name of `board_records`, with exactly that name, each
+   naming the step and the design (`pr-workflow`, `board.md`, rule 1), and fills the step's `Board:` line in
+   `docs/roadmap.md` with those names. It never chooses a record name of its own.
+5. Then each record is a task, or an epic whose plan names the step and the record (`epic-orchestration`, "The plan").
+6. Each record is deleted by the PR that does its work. When the step's definition of done is met, the step is ticked,
+   and that PR deletes the step's records still left (`pr-workflow`, `board.md`, rule 2).
+
+A step with no design skips items 2 and 3. Its record names are in the owner's task text for its start (written by the
+designer and approved by the owner), its records come in that PR, and the agent uses exactly those names. Who this project's
+designer is, and how a delivery reaches the agent: `project-profile`, `design.md`.
 
 ## Implementation rules
 

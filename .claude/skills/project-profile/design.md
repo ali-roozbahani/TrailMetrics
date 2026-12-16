@@ -18,6 +18,15 @@ folder holds and the rules of its two platforms, word for word as `design-folder
 - Each state is a `### <state-id>` heading in `spec.md`, with a stable id such as `route.empty-no-type`.
 - `design/<feature>/index.html` holds all states, Android and iOS, light and dark, a caption per state.
 
+## Deliveries and roadmap steps
+
+- The designer is the owner's chat Claude. It delivers a design as a zip with an md5 list; the agent checks the md5 values
+  before the copy and after the commit, and the chat checks them again on `main`.
+- The roadmap is `docs/roadmap.md`. Its step ids are `P1` to `P9` (the product track) and `W1` to `W7` (the workflow
+  track). A step's start and end follow `design-folder`, "A delivery for a roadmap step".
+- `design/route/` was delivered before the roadmap's link rules: its `spec.md` has no `design_id`, `roadmap_step` or
+  `board_records` lines. The next delivery for P1 brings them.
+
 ## Implementation rules of the two platforms
 
 - Android: Material 3 and its color roles.

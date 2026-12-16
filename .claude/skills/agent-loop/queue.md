@@ -50,7 +50,8 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   in its Merge check; both are handed to the owner as before. Why: #445 waited for the owner after the
   owner's answer, with all six conditions "yes", because its entry still said `owner`.
 - **Not in the queue:** an owner decision or design the owner opened, an epic, a finding of an
-  owner-opened sweep and a flake escalated at count 3. Those get a `BOARD.md` record instead. An epic run
+  owner-opened sweep, a flake escalated at count 3 and the records of a roadmap step. Those get a `BOARD.md` record
+  instead. An epic run
   does not use the queue either: its subtasks are not PRs (they merge locally into the integration branch) and its one PR
   is opened at the end of the run, so none is an entry, and an epic starts only when the queue is `DONE` or waits for the owner alone
   (`epic-orchestration`, `running-an-epic.md`, "The queue and the epic"). A
