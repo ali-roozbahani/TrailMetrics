@@ -17,6 +17,9 @@
 # passed for that commit); and the command is a plain `git push [-u] origin <that branch>`, or a plain `gh pr create`
 # with `--draft`. The review of HEAD is required as for every push. GitHub does not merge a draft, and `gh pr ready` is
 # blocked here until the gate has passed on HEAD, so a PR whose gate runs or is red cannot be merged.
+#
+# The project's settings (config/workflow/project.json, read with scripts/lib/project-config.sh) have to be readable for a
+# push, a PR creation and `gh pr ready`; they give the reviewer's name for the message.
 
 set -euo pipefail
 
@@ -38,6 +41,9 @@ self_test() {
         elif [ "$2" = other ]; then
             git -C "$repo" config --add credential.helper osxkeychain
         fi
+        # The settings of another project (reviewer demo-reviewer), so that a name left in the code is found.
+        mkdir -p "$repo/config/workflow"
+        cp "$(dirname "$hook")/../check-workflow-config-fixtures/project/project.json" "$repo/config/workflow/project.json"
         git -C "$repo" commit -q --allow-empty -m init
         sha="$(git -C "$repo" rev-parse HEAD)"
         other="$(printf '%040d' 1)"
@@ -48,7 +54,7 @@ self_test() {
     expect() {
         case_name="$1"; want="$2"
         rc=0
-        (cd "$repo" && printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$3" "$repo" | bash "$hook" >/dev/null 2>&1) || rc=$?
+        (cd "$repo" && printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$3" "$repo" | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
         if [ "$rc" = "$want" ]; then
             echo "ok   $case_name (exit $rc)"
         else
@@ -71,6 +77,39 @@ self_test() {
     mkrepo escalate gh;       marker; verdict "$sha ESCALATE_TO_HUMAN"; expect "ESCALATE_TO_HUMAN passes" 0 "git -C . push"
     # The verdict is recorded before the full gate (which refuses to start without it), so it is older than the marker.
     mkrepo order gh;          verdict "$sha APPROVE"; sleep 1; marker; expect "verdict older than marker passes" 0 "git push"
+
+    # The settings: the reviewer's name in the message; unreadable ones block what this hook checks and nothing else.
+    says() { # says <name> <text>: the last message holds it
+        if grep -qF -- "$2" "$tmp/err"; then echo "ok   $1"; else echo "FAIL $1: no '$2' in: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    local mode settings
+    mkrepo named gh;          marker; expect "no verdict blocks in another project" 2 "git push"
+                              says "the message names the settings' reviewer" "no local demo-reviewer verdict"
+    for mode in missing empty malformed; do
+        mkrepo "settings-$mode" gh; marker; verdict "$sha APPROVE"; settings="$repo/config/workflow/project.json"
+        case "$mode" in missing) rm "$settings" ;; empty) : > "$settings" ;; malformed) echo '{' > "$settings" ;; esac
+        for cmd in "git push" "gh pr create --base main --body-file b.md" "gh pr ready 12"; do
+            expect "settings $mode: $cmd blocks" 2 "$cmd"
+            says "settings $mode: the reason of $cmd names the file" "config/workflow/project.json"
+        done
+        expect "settings $mode: another command passes" 0 "ls"
+        expect "settings $mode: the repair of the file passes" 0 "git checkout -- config/workflow/project.json"
+        expect "settings $mode: gh pr ready --undo passes" 0 "gh pr ready 12 --undo"
+    done
+    # A command that is no push starts no reader.
+    mkrepo counted gh;        marker; verdict "$sha APPROVE"; mkdir -p "$tmp/count"
+    printf '#!/bin/bash\necho read >> "%s"\nexec "%s" "$@"\n' "$tmp/count/log" "$(command -v python3)" > "$tmp/count/python3"; chmod +x "$tmp/count/python3"; : > "$tmp/count/log"
+    PATH="$tmp/count:$PATH" expect "a harmless command with a counted reader" 0 "git status"
+    if [ ! -s "$tmp/count/log" ]; then echo "ok   a harmless command does not read the settings"; else echo "FAIL a harmless command read the settings" >&2; fails=$((fails + 1)); fi
+    PATH="$tmp/count:$PATH" expect "a push with a counted reader" 0 "git push"
+    if [ "$(grep -c read "$tmp/count/log")" = 1 ]; then echo "ok   a push reads the settings once"; else echo "FAIL a push did not read the settings once" >&2; fails=$((fails + 1)); fi
+    # A copy of the hook without the reader blocks the push, with the exit code that blocks.
+    local hook_here="$hook"
+    mkdir -p "$tmp/alone/claude-hooks"; cp "$hook" "$tmp/alone/claude-hooks/"; hook="$tmp/alone/claude-hooks/$(basename "$hook")"
+    expect "without the reader a push blocks" 2 "git push"
+    says "without the reader the reason names the file" "config/workflow/project.json"
+    expect "without the reader another command passes" 0 "git status"
+    hook="$hook_here"
 
     # The epic exception. A stand-in for the running gate: a script named pre-push-check.sh that sleeps.
     local gate_pid dead_pid epic=feature/epic/demo
@@ -182,7 +221,17 @@ HOOK_CWD="$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)"
 REPO_ROOT="$(git -C "${HOOK_CWD:-$PWD}" rev-parse --show-toplevel 2>/dev/null \
     || { cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd; })"
 
-# Pushes must authenticate with the machine token through `gh` only (tm-agent-loop section 5,
+# The project's settings, read only here, where a push, a PR creation or `gh pr ready` is decided: settings that cannot be
+# read block it, and every other command has passed above without them, the repair of that file included.
+READER="$(dirname "${BASH_SOURCE[0]}")/../lib/project-config.sh"
+# shellcheck source=/dev/null
+if ! { [ -f "$READER" ] && . "$READER" && project_config_load "$REPO_ROOT" && REVIEWER="$(project_config_get reviewer_agent)"; } 2>/dev/null; then
+    SETTINGS_PROBLEM="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+    echo "Blocked: the project's settings (config/workflow/project.json) in $REPO_ROOT cannot be used: ${SETTINGS_PROBLEM#config/workflow/project.json: }. Repair that file, then push." >&2
+    exit 2
+fi
+
+# Pushes must authenticate with the machine token through `gh` only (agent-loop section 5,
 # Decision 1 of the agentic-dev-loop plan). git asks credential helpers in config order
 # (system, global, local), and an empty value resets the list so far, so the keychain helper
 # of the system config would otherwise answer first with the human's login. Compute the
@@ -283,8 +332,8 @@ if [ "$EPIC_RUNNING" = false ] && [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; th
     exit 2
 fi
 
-# The local pr-reviewer verdict for HEAD must be recorded and be APPROVE or ESCALATE_TO_HUMAN
-# (tm-pr-review, "Orchestrator's part"). Same file and format the gate reads
+# The local reviewer's verdict for HEAD must be recorded and be APPROVE or ESCALATE_TO_HUMAN
+# (pr-review, "Orchestrator's part"). Same file and format the gate reads
 # (report_review_verdict in pre-push-check.sh): one line `<full sha> <VERDICT>` in the git dir.
 # The session records it before the full gate, which refuses to start without it, so this reads only that record and
 # nothing the gate writes later.
@@ -304,9 +353,9 @@ if [[ "$VERDICT_CONTENT" =~ ^([0-9a-f]{40}|[0-9a-f]{64})\ (APPROVE|CHANGES|ESCAL
     exit 0
 fi
 {
-    echo "Blocked: no local pr-reviewer verdict of APPROVE or ESCALATE_TO_HUMAN is recorded for HEAD ${HEAD_SHA:0:12}."
+    echo "Blocked: no local $REVIEWER verdict of APPROVE or ESCALATE_TO_HUMAN is recorded for HEAD ${HEAD_SHA:0:12}."
     echo "A missing or malformed record, a verdict for another commit, and CHANGES all block."
-    echo "Run: scripts/local-review-prepare.sh <pr body draft>, start the pr-reviewer from the review tree it names,"
-    echo "then record the reply with scripts/local-review-record-verdict.sh (tm-pr-review, \"Orchestrator's part\"), then push."
+    echo "Run: scripts/local-review-prepare.sh <pr body draft>, start the $REVIEWER from the review tree it names,"
+    echo "then record the reply with scripts/local-review-record-verdict.sh (pr-review, \"Orchestrator's part\"), then push."
 } >&2
 exit 2

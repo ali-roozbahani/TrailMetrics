@@ -3,12 +3,12 @@
 > **The two iOS UI-test jobs left CI** (`iOS 2a — build UI-test app` and `iOS 3 — run UI tests (after 2a)`, the
 > jobs `ios-build-ui` and `ios-ui`). The merge date is that of the commit that removed them from
 > `.github/workflows/ci.yml`: `git log -S ios-build-ui -- .github/workflows/ci.yml`. UI flakes are local from
-> then on: the gate and the full run on `main` record them (`scripts/ui-flake.sh`, `tm-pr-workflow`, "Flake log",
+> then on: the gate and the full run on `main` record them (`scripts/ui-flake.sh`, `pr-workflow`, "Flake log",
 > "Local UI flakes"), and they are logged here with the job `local gate: ...` or `local main run: ...`. The
 > entries below stay as they were; the CI jobs they name can no longer fail.
 
-One entry per flake signature (job, step, test, first error line). Rules: `tm-pr-workflow`,
-"Flake log"; watching and re-running: `tm-agent-loop`, section 6 (`watching-ci.md`).
+One entry per flake signature (job, step, test, first error line). Rules: `pr-workflow`,
+"Flake log"; watching and re-running: `agent-loop`, section 6 (`watching-ci.md`).
 
 Entry fields: Signature, Count, Status (`open` | `fixed (unverified)` | `fixed`), Occurrences (date,
 run id, PR, whether a re-run fixed it), Notes; `escalated: flake-<slug>` once the board record
@@ -18,9 +18,9 @@ until its Done when is shown (5 consecutive green runs of the job on `main` afte
 commit: a full run or the one-platform run of the job's platform counts; a run that skipped the job, light or of the
 other platform, neither counts nor breaks the streak); `fixed` only once they are. A failure with the signature of a `fixed (unverified)` or
 `fixed` entry reopens it to `open` and adds the occurrence. A failure of the kind "job not acquired by a
-runner" (infra: no test or code involved) is counted and never escalated to a board record (`tm-pr-workflow`,
+runner" (infra: no test or code involved) is counted and never escalated to a board record (`pr-workflow`,
 "Flake log"). UI flakes of the local gate and of the full run on `main` are logged here too, with the job
-`local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`tm-pr-workflow`, "Flake log",
+`local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`pr-workflow`, "Flake log",
 "Local UI flakes").
 
 ## ios-package-wait-until-cancel-expected-failure-recording-stall
@@ -383,13 +383,13 @@ run, and the jobs it hit are counted below.
     cancelled with no step run, and each check-run annotation says "The job was not acquired by Runner of type hosted even after
     multiple attempts"; `iOS — all stages` failed with "ios-build result is abandoned". Android and tooling passed; #450 deleted
     three unused Swift color constants, and the local gate's iOS build, package tests and UI tests passed on the same SHA. The
-    second failure of the SHA stopped the run for the owner (`tm-agent-loop`, section 6), and the third kept it stopped
+    second failure of the SHA stopped the run for the owner (`agent-loop`, section 6), and the third kept it stopped
   - 2026-12-01, run 46667099497 (push to `main`, merge of #465), job `iOS build — lint, app build, package tests`, re-run: no.
     The job waited 15 minutes (14:25:03Z to 14:40:03Z) and was cancelled with no step run and no runner; the check-run
     annotation says "The job was not acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages`
     failed with "ios-build result is abandoned". Android and tooling passed. The full UI run on `main` at the same commit
     3da24d49 was green (Android pass, iOS pass, 14:47:26Z), so the agent acknowledged the run itself
-    (`scripts/main-ci-status.sh --ack 46667099497`, `tm-pr-workflow`, "Before starting").
+    (`scripts/main-ci-status.sh --ack 46667099497`, `pr-workflow`, "Before starting").
   - 2026-12-03, run 47140364447 (push to `main`, merge of #475), job `iOS build — lint, app build, package tests`, re-run: no.
     The job waited 15 minutes (15:35:32Z to 15:50:32Z) and was cancelled with no step run; the check-run annotation says "The job
     was not acquired by Runner of type hosted even after multiple attempts"; `iOS — all stages` failed with "ios-build result is
@@ -401,7 +401,7 @@ run, and the jobs it hit are counted below.
     job was not acquired by Runner of type hosted even after multiple attempts", with the macOS arm64 capacity notice; `iOS — all
     stages` failed. Android and tooling passed. The next push run of `main`, 47841029038 (merge of #529, c2e3a905, which contains
     65db9450), was `success full` with its macOS job acquired, so the agent acknowledged the run itself
-    (`scripts/main-ci-status.sh --ack 47836510602`, `tm-pr-workflow`, "Before starting"; the owner's plan of 2026-12-07 named it).
+    (`scripts/main-ci-status.sh --ack 47836510602`, `pr-workflow`, "Before starting"; the owner's plan of 2026-12-07 named it).
   - 2026-12-07, run 47895825920 (push to `main`, merge of #535, 25887ad5), job `iOS build — lint, app build, package tests`, re-run:
     no. The job waited 15 minutes (18:53:00Z to 19:08:02Z) and was cancelled with no step run; the annotation says "The job was not acquired by Runner of type hosted even after
     multiple attempts", with the macOS arm64 capacity notice; `iOS — all stages` failed ("ios-build result is abandoned"). Android
@@ -531,7 +531,7 @@ run, and the jobs it hit are counted below.
   - 2026-11-14, run 43645412328 (PR #292, head `d4a887f8`; a change to two tooling scripts and a skill file, which no
     iOS step reads), re-run: yes, fixed it (attempt 2 green, `iOS 3` then ran)
 - Notes: infrastructure (class c): the runner could not resolve a GitHub endpoint; nothing in the diff runs in that
-  step. Kept as an entry so a second occurrence is counted (`tm-pr-workflow`, "Flake log").
+  step. Kept as an entry so a second occurrence is counted (`pr-workflow`, "Flake log").
 
 ## ios-history-failed-delete-wait
 

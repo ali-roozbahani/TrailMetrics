@@ -11,7 +11,7 @@
 # the report to a file first). Prints `PROTECTED_CHANGED <n>` and one line per file, `listed` or `MISSING`. Exit 0 when
 # every file is listed (or there are none), 1 when one is missing, 2 usage error or an unreadable file.
 # --final-report (the report text, not the PR description) also needs the `Workflow review` section that ends every report
-# (tm-agent-loop, "Report"; owner decision of 2026-12-14): its heading, and below it, before the next heading, the lines
+# (agent-loop, "Report"; owner decision of 2026-12-14): its heading, and below it, before the next heading, the lines
 # `Bottlenecks:`, `Time lost:`, `Done badly:` and `Proposals:`, each with a text (`none` counts; the text may be in the
 # lines below the label). It prints `WORKFLOW_REVIEW ok` or `WORKFLOW_REVIEW MISSING <what>` (exit 1). Run it again
 # after every commit that follows the report: the check reads the branch as it is now.
@@ -19,7 +19,7 @@
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
-CLASSIFIER="${TM_PROTECTED_CLASSIFIER:-$SCRIPT_DIR/../check-protected-paths.sh}"
+CLASSIFIER="${WF_PROTECTED_CLASSIFIER:-$SCRIPT_DIR/../check-protected-paths.sh}"
 USAGE="usage: scripts/epic/check-report.sh <report file> [--base <ref>] [--final-report] | --self-test"
 
 # names_path <path> <report file>: the path appears in the report as a whole path, not as a part of a longer one: not
@@ -95,7 +95,7 @@ self_test() {
     chmod +x "$tmp/classify" "$tmp/none"
     t() { # t <description> <expected substring> <expected exit> <classifier> <report text>
         printf '%s\n' "$5" > "$tmp/report"
-        out="$(TM_PROTECTED_CLASSIFIER="$4" bash "$SELF" "$tmp/report" 2>&1)" && rc=0 || rc=$?
+        out="$(WF_PROTECTED_CLASSIFIER="$4" bash "$SELF" "$tmp/report" 2>&1)" && rc=0 || rc=$?
         if [ "$rc" = "$3" ] && printf '%s' "$out" | grep -qF -- "$2"; then echo "ok   $1"
         else echo "FAIL $1: expected exit $3 and '$2', got exit $rc: $out" >&2; fails=$((fails + 1)); fi
     }
@@ -109,7 +109,7 @@ self_test() {
     t "a classifier that fails is an error" "the classifier failed" 2 "$tmp/missing-classifier" "x"
     r() { # r <description> <expected substring> <expected exit> <classifier> <report text>: with --final-report
         printf '%s\n' "$5" > "$tmp/report"
-        out="$(TM_PROTECTED_CLASSIFIER="$4" bash "$SELF" "$tmp/report" --final-report 2>&1)" && rc=0 || rc=$?
+        out="$(WF_PROTECTED_CLASSIFIER="$4" bash "$SELF" "$tmp/report" --final-report 2>&1)" && rc=0 || rc=$?
         if [ "$rc" = "$3" ] && printf '%s' "$out" | grep -qF -- "$2"; then echo "ok   $1"
         else echo "FAIL $1: expected exit $3 and '$2', got exit $rc: $out" >&2; fails=$((fails + 1)); fi
     }
@@ -124,7 +124,7 @@ self_test() {
     r "a missing review fails although every protected file is named" "WORKFLOW_REVIEW MISSING the section" 1 "$tmp/classify" ".claude/skills/x/SKILL.md and BOARD.md"
     r "a missing protected file fails although the review is complete" "MISSING  BOARD.md" 1 "$tmp/classify" ".claude/skills/x/SKILL.md"$'\n'"$full"
     t "without --final-report no review is asked for" "PROTECTED_CHANGED 0" 0 "$tmp/none" "nothing"
-    out="$(TM_PROTECTED_CLASSIFIER="$tmp/none" bash "$SELF" "$tmp/report" --final-report --base main 2>&1)"; rc=$?
+    out="$(WF_PROTECTED_CLASSIFIER="$tmp/none" bash "$SELF" "$tmp/report" --final-report --base main 2>&1)"; rc=$?
     if [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF "WORKFLOW_REVIEW MISSING"; then echo "ok   --final-report and --base in any order"
     else echo "FAIL option order: exit $rc: $out" >&2; fails=$((fails + 1)); fi
     out="$(bash "$SELF" "$tmp/report" --final 2>&1)"; rc=$?

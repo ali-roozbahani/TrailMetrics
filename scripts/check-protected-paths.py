@@ -9,12 +9,17 @@ runs on the stock python3 of macOS and ubuntu-latest without installing anything
   check-protected-paths.sh --files <path>…  classify the given paths instead of reading git
   check-protected-paths.sh --validate       check .github/CODEOWNERS (exit 0 OK, 1 problems)
   check-protected-paths.sh --self-test      run the table-driven and end-to-end cases below
-  --root <dir>                              use another tree (used by the self-test)
+  --root <dir>                              judge this tree (default: the git working tree of the current directory)
+
+Three settings of the project are used, from config/workflow/project.json of the tree it judges, read with
+scripts/lib/project-config.sh: `owner_login`, the one owner a line may have, `open_skill_folders`, the only patterns
+that may have none, and `not_yet_tracked_patterns` (below). Settings that cannot be read, or that lack one of them, are an
+error (exit 2), never `unprotected`.
 
 Classification output, parsed by other tools, so keep it stable: the first line is
 `protected` or `unprotected`, then one line per protected file as `<file>  (<pattern>)`,
 nothing else. Exit 0 in both cases, exit 2 with a message on stderr for errors (no
-CODEOWNERS, unsupported syntax in it, a git failure). The diff uses --no-renames so a file
+CODEOWNERS, unsupported syntax in it, unreadable settings, a git failure). The diff uses --no-renames so a file
 renamed out of a protected path still shows its old, protected path.
 
 Supported CODEOWNERS subset (what GitHub does for these is the same; anything else is
@@ -30,20 +35,21 @@ rejected rather than guessed):
   - `**` crosses directories. It must be a whole path segment: `**/x`, `a/**/x`, `a/**`.
   - Matching is case-sensitive.
   - Not supported: negation (`!`), escaped characters (`\\`), character classes (`[...]`).
-Every owner must be @ali-roozbahani. As on GitHub, the last matching line decides: a file is
+Every owner must be @<owner_login>. As on GitHub, the last matching line decides: a file is
 protected when its last matching line has an owner, and the line reported for it is that line's
 pattern. A line with no owner makes the files it matches not owned, so they are unprotected
-when it is their last matching line. Only the patterns in UNOWNED_PATTERNS (the five reference
-skill folders) may be ownerless, and only for Markdown: a file there whose name does not end in
+when it is their last matching line. Only the patterns in `open_skill_folders` (the folders of the reference
+skills, which an agent may edit) may be ownerless, and only for Markdown: a file there whose name does not end in
 `.md` is protected anyway and reported with the folder's pattern (the rule is in the script, not
 in CODEOWNERS, which has no negation); any other ownerless line is an error in classification too (exit
 2), so one stray line can't unprotect a directory. --validate also rejects an ownerless line
 that a later line matches as well (the later line overrides it, so it has no effect), and a
-pattern that matches no tracked file, unless it is in NOT_YET_TRACKED_PATTERNS (patterns that
+pattern that matches no tracked file, unless it is in the settings' `not_yet_tracked_patterns` (patterns that
 protect a file before it exists).
 """
 
 import errno
+import json
 import os
 import re
 import shutil
@@ -54,30 +60,23 @@ import time
 from pathlib import Path
 
 CODEOWNERS = Path(".github") / "CODEOWNERS"
-OWNER = "@ali-roozbahani"
-# The only lines that may have no owner: the folders of the reference skills, which an agent may
-# edit (docs/epics/protected-paths-review.md, Decisions 2 and 5; folders rather than SKILL.md
-# files so a reference file added later
-# is covered). Anchored, so a sibling skill folder stays protected by /.claude/. A CLAUDE.md or
-# .gitignore inside one of them stays protected because its line comes later in CODEOWNERS.
-UNOWNED_PATTERNS = (
-    "/.claude/skills/tm-ios/",
-    "/.claude/skills/tm-android/",
-    "/.claude/skills/tm-kmp-shared/",
-    "/.claude/skills/tm-testing/",
-    "/.claude/skills/tm-robustness/",
-)
-# The only patterns that may match no tracked file: they protect a file before it exists, because
-# a tool or an agent session reads it once someone adds it (docs/epics/protected-paths-review-2.md,
-# Decision 5). --validate reports every other pattern that matches nothing. Only patterns that
-# match no tracked file today belong here.
-NOT_YET_TRACKED_PATTERNS = (
-    "CLAUDE.local.md",  # agent instructions, read by local sessions
-    ".mcp.json",        # MCP servers a session starts
-    "lint.xml",         # Android lint configuration of a module
-    "*.gradle",         # Groovy build scripts, run by Gradle
-    "/buildSrc/",       # built and put on the build classpath by Gradle
-)
+SETTINGS = Path("config") / "workflow" / "project.json"
+READER = Path(__file__).resolve().parent / "lib" / "project-config.sh"
+
+
+class Settings:
+    """`owner`: the one owner a line may have. `open_folders`: the only lines that may have none, the folders of the
+    reference skills, which an agent may edit (docs/epics/protected-paths-review.md, Decisions 2 and 5; folders rather
+    than SKILL.md files so a reference file added later is covered). Anchored, so a sibling skill folder stays protected
+    by /.claude/. A CLAUDE.md or .gitignore inside one of them stays protected because its line comes later in
+    CODEOWNERS. `not_yet_tracked`: the only patterns that may match no tracked file, because they protect a file
+    before it exists (a tool or an agent session reads it once someone adds it; docs/epics/protected-paths-review-2.md,
+    Decision 5). --validate reports every other pattern that matches nothing."""
+
+    def __init__(self, owner, open_folders, not_yet_tracked):
+        self.owner, self.open_folders, self.not_yet_tracked = owner, tuple(open_folders), tuple(not_yet_tracked)
+
+
 # Only Markdown is open in an ownerless folder; the match is on the file name, case-sensitive.
 MARKDOWN_SUFFIX = ".md"
 DEFAULT_BASE = "origin/main"
@@ -86,16 +85,17 @@ USAGE = ("usage: check-protected-paths.sh [--base <ref> | --files <path>... | --
 
 
 class Rule:
-    def __init__(self, pattern, owners, line):
+    def __init__(self, pattern, owners, line, open_folders):
         self.pattern = pattern
         self.owners = owners
         self.line = line
         self.regex = None
         self.syntax_problem = syntax_problem(pattern)
+        self.is_open = pattern in open_folders
         self.ownerless_problem = None
-        if not owners and pattern not in UNOWNED_PATTERNS:
+        if not owners and not self.is_open:
             self.ownerless_problem = ("no owner (only these patterns may have none: "
-                                      + ", ".join(UNOWNED_PATTERNS) + ")")
+                                      + (", ".join(open_folders) or "none, open_skill_folders is empty") + ")")
 
 
 def syntax_problem(pattern):
@@ -144,7 +144,7 @@ def compile_pattern(pattern):
     return re.compile("^" + prefix + "".join(out) + suffix + "$")
 
 
-def parse_codeowners(text, where):
+def parse_codeowners(text, where, settings):
     """Returns (rules, problems); a problem is one readable line."""
     rules, problems, seen = [], [], {}
     for number, raw in enumerate(text.splitlines(), start=1):
@@ -152,7 +152,7 @@ def parse_codeowners(text, where):
         if not line or line.startswith("#"):
             continue
         parts = line.split()
-        rule = Rule(parts[0], parts[1:], number)
+        rule = Rule(parts[0], parts[1:], number, settings.open_folders)
         loc = f"{where}:{number}: '{rule.pattern}'"
         if rule.syntax_problem:
             problems.append(f"{loc}: {rule.syntax_problem}")
@@ -161,8 +161,8 @@ def parse_codeowners(text, where):
         if rule.ownerless_problem:
             problems.append(f"{loc}: {rule.ownerless_problem}")
         for owner in rule.owners:
-            if owner != OWNER:
-                problems.append(f"{loc}: owner '{owner}' is not {OWNER}")
+            if owner != settings.owner:
+                problems.append(f"{loc}: owner '{owner}' is not {settings.owner}")
         if rule.pattern in seen:
             problems.append(f"{loc}: duplicate pattern (also on line {seen[rule.pattern]})")
         else:
@@ -187,7 +187,7 @@ def protecting_pattern(rules, path):
     rule = matching_rule(rules, path)
     if rule is None:
         return None
-    if rule.owners or (rule.pattern in UNOWNED_PATTERNS and not path.endswith(MARKDOWN_SUFFIX)):
+    if rule.owners or (rule.is_open and not path.endswith(MARKDOWN_SUFFIX)):
         return rule.pattern
     return None
 
@@ -210,22 +210,57 @@ def git_lines(root, args):
     return [p for p in result.stdout.decode("utf-8").split("\0") if p]
 
 
+def load_settings(root):
+    """The settings of the tree `root`, or a RuntimeError that names the file."""
+    unusable = f"the project's settings ({SETTINGS}) cannot be used: "
+    if not READER.is_file():
+        raise RuntimeError(f"{unusable}{READER} is missing")
+    try:
+        result = subprocess.run(["bash", str(READER), "--file", str(root / SETTINGS), "--dump"], capture_output=True)
+    except OSError as error:
+        raise RuntimeError(f"{unusable}{error}")
+    if result.returncode != 0:
+        reason = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise RuntimeError(unusable + (reason[-1].replace(f"project-config: {SETTINGS}: ", "") if reason else "no reason given"))
+    rows = [line.split("\t") for line in result.stdout.decode("utf-8").splitlines()]
+    owners = [row[2] for row in rows if row[:2] == ["S", "owner_login"]]
+    lists = {}
+    for key in ("open_skill_folders", "not_yet_tracked_patterns"):
+        counts = [row[2] for row in rows if row[:2] == ["N", key]]
+        lists[key] = [row[2] for row in rows if row[:2] == ["L", key]]
+        if counts != [str(len(lists[key]))]:
+            raise RuntimeError(unusable + "the reader gave no complete answer")
+    if len(owners) != 1:
+        raise RuntimeError(unusable + "the reader gave no complete answer")
+    return Settings("@" + owners[0], lists["open_skill_folders"], lists["not_yet_tracked_patterns"])
+
+
 def load_rules(root):
+    """(rules, problems, settings) of the tree `root`."""
     path = root / CODEOWNERS
     if not path.is_file():
         raise RuntimeError(f"{path} not found")
-    return parse_codeowners(path.read_text(encoding="utf-8"), str(CODEOWNERS))
+    settings = load_settings(root)
+    return parse_codeowners(path.read_text(encoding="utf-8"), str(CODEOWNERS), settings) + (settings,)
+
+
+def current_root():
+    """The git working tree of the current directory."""
+    result = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True)
+    if result.returncode != 0 or not result.stdout.strip():
+        raise RuntimeError(f"{Path.cwd()} is not in a git working tree, so there is nothing to judge (--root names a tree)")
+    return Path(os.fsdecode(result.stdout.rstrip(b"\n")))
 
 
 def run_classify(root, base, files):
     try:
-        rules, _ = load_rules(root)
+        rules, _, _ = load_rules(root)
         unsupported = [f"{CODEOWNERS}:{r.line}: '{r.pattern}': {problem}"
                        for r in rules for problem in (r.syntax_problem, r.ownerless_problem)
                        if problem]
         if unsupported:
             # Fail closed: a pattern this script can't read could hide a protected path, and an
-            # ownerless line outside UNOWNED_PATTERNS could unprotect one.
+            # ownerless line outside `open_skill_folders` could unprotect one.
             raise RuntimeError("unsupported CODEOWNERS syntax, run --validate:\n  "
                                + "\n  ".join(unsupported))
         if files is None:
@@ -241,13 +276,13 @@ def run_classify(root, base, files):
 
 def run_validate(root):
     try:
-        rules, problems = load_rules(root)
+        rules, problems, settings = load_rules(root)
         tracked = git_lines(root, ["ls-files"])
     except RuntimeError as error:
         print(f"check-protected-paths: {error}", file=sys.stderr)
         return 2
     for rule in rules:
-        if (rule.regex is not None and rule.pattern not in NOT_YET_TRACKED_PATTERNS
+        if (rule.regex is not None and rule.pattern not in settings.not_yet_tracked
                 and not any(rule.regex.match(p) for p in tracked)):
             problems.append(f"{CODEOWNERS}:{rule.line}: '{rule.pattern}': matches no tracked file")
     for index, rule in enumerate(rules):
@@ -338,6 +373,38 @@ build.gradle.kts   @ali-roozbahani
 /docs/epics/       @ali-roozbahani
 """
 
+# The settings of the scratch repositories: the owner and the five folders that the cases below are written for.
+UNOWNED_PATTERNS = (
+    "/.claude/skills/tm-ios/",
+    "/.claude/skills/tm-android/",
+    "/.claude/skills/tm-kmp-shared/",
+    "/.claude/skills/tm-testing/",
+    "/.claude/skills/tm-robustness/",
+)
+
+
+# The patterns that may match no tracked file in the scratch repositories: those of this project's settings, each with
+# why it protects a file before it exists.
+CASE_NOT_YET_TRACKED = (
+    "CLAUDE.local.md",  # agent instructions, read by local sessions
+    ".mcp.json",        # MCP servers a session starts
+    "lint.xml",         # Android lint configuration of a module
+    "*.gradle",         # Groovy build scripts, run by Gradle
+    "/buildSrc/",       # built and put on the build classpath by Gradle
+)
+
+
+def settings_text(owner, folders, not_yet_tracked=()):
+    return json.dumps({
+        "name": "scratch", "owner_login": owner, "bot_login": "scratch-bot", "workspace": "/srv/scratch",
+        "state_dir": "/srv/scratch-state", "reviewer_agent": "reviewer", "worker_agent": "worker",
+        "required_checks": ["Checks"], "platforms": [], "secret_files": [], "shared_daemons": [],
+        "open_skill_folders": list(folders), "not_yet_tracked_patterns": list(not_yet_tracked), "classifier_checks": [],
+        "worktree_leftover_dirs": [], "kept_processes": [], "self_test_groups": []}, indent=2) + "\n"
+
+
+CASE_SETTINGS = settings_text("ali-roozbahani", UNOWNED_PATTERNS, CASE_NOT_YET_TRACKED)
+
 # GOOD_CODEOWNERS plus /.claude/ and, after it, the five ownerless reference skill folder lines.
 REF_CODEOWNERS = (GOOD_CODEOWNERS + "/.claude/ @ali-roozbahani\n"
                   + "".join(f"{pattern}\n" for pattern in UNOWNED_PATTERNS))
@@ -350,8 +417,8 @@ REF_FILES = [pattern.lstrip("/") + name for pattern in UNOWNED_PATTERNS
 REF_NON_MARKDOWN = [pattern.lstrip("/") + name for pattern, name in
                     zip(UNOWNED_PATTERNS * 2, ("run.sh", "scripts/x.py", "icon.png", "settings.json",
                                                "hooks/pre.sh", "x.json", "a.kts", "b.yaml"))]
-OTHER_CLAUDE = [".claude/skills/tm-pr-review/SKILL.md", ".claude/skills/tm-pr-workflow/SKILL.md",
-                ".claude/skills/tm-agent-loop/SKILL.md",
+OTHER_CLAUDE = [".claude/skills/pr-review/SKILL.md", ".claude/skills/pr-workflow/SKILL.md",
+                ".claude/skills/agent-loop/SKILL.md",
                 ".claude/skills/epic-orchestration/SKILL.md", ".claude/settings.json",
                 ".claude/agents/pr-reviewer.md", ".claude/skills/tm-ios-extra/SKILL.md",
                 ".claude/skills/tm-testing-extra/x.md"]
@@ -396,10 +463,10 @@ E2E_CASES = [
     ("validate: matches no tracked file", GOOD_CODEOWNERS + "/missing/ @ali-roozbahani\n",
      ["--validate"], 1, None, ["CODEOWNERS:6: '/missing/': matches no tracked file",
                                "FAILED, 1 problem(s)"]),
-    # Patterns that protect a file before it exists: only those in NOT_YET_TRACKED_PATTERNS.
+    # Patterns that protect a file before it exists: only those in the settings' not_yet_tracked_patterns.
     ("validate: a listed pattern may match no tracked file",
-     GOOD_CODEOWNERS + "".join(f"{p} @ali-roozbahani\n" for p in NOT_YET_TRACKED_PATTERNS),
-     ["--validate"], 0, None, [f"OK, {4 + len(NOT_YET_TRACKED_PATTERNS)} patterns"]),
+     GOOD_CODEOWNERS + "".join(f"{p} @ali-roozbahani\n" for p in CASE_NOT_YET_TRACKED),
+     ["--validate"], 0, None, [f"OK, {4 + len(CASE_NOT_YET_TRACKED)} patterns"]),
     ("validate: an unlisted pattern that matches no tracked file",
      GOOD_CODEOWNERS + "lint.xml @ali-roozbahani\ndetekt-baseline.xml @ali-roozbahani\n",
      ["--validate"], 1, None, ["CODEOWNERS:7: 'detekt-baseline.xml': matches no tracked file",
@@ -441,13 +508,13 @@ E2E_CASES = [
      ["--files", ".claude/skills/tm-robustness-extra/SKILL.md"], 0,
      "protected\n.claude/skills/tm-robustness-extra/SKILL.md  (/.claude/)\n", []),
     ("ownerless: a sixth ownerless skill folder is rejected by validate",
-     REF_CODEOWNERS + "/.claude/skills/tm-pr-workflow/\n", ["--validate"], 1, None,
-     ["CODEOWNERS:12: '/.claude/skills/tm-pr-workflow/': no owner (only these patterns may have none",
+     REF_CODEOWNERS + "/.claude/skills/pr-workflow/\n", ["--validate"], 1, None,
+     ["CODEOWNERS:12: '/.claude/skills/pr-workflow/': no owner (only these patterns may have none",
       "FAILED, 1 problem(s)"]),
     ("ownerless: a sixth ownerless skill folder is an error in classification",
-     REF_CODEOWNERS + "/.claude/skills/tm-pr-workflow/\n",
-     ["--files", ".claude/skills/tm-pr-workflow/SKILL.md"], 2, "",
-     ["unsupported CODEOWNERS syntax", "'/.claude/skills/tm-pr-workflow/': no owner"]),
+     REF_CODEOWNERS + "/.claude/skills/pr-workflow/\n",
+     ["--files", ".claude/skills/pr-workflow/SKILL.md"], 2, "",
+     ["unsupported CODEOWNERS syntax", "'/.claude/skills/pr-workflow/': no owner"]),
     ("ownerless: the unanchored form of a folder is rejected too",
      REF_CODEOWNERS + "tm-ios/\n", ["--validate"], 1, None,
      ["CODEOWNERS:12: 'tm-ios/': no owner", "FAILED, 2 problem(s)"]),
@@ -477,6 +544,39 @@ E2E_CASES = [
                                "not @ali-roozbahani", "FAILED, 1 problem(s)"]),
 ]
 
+# The same in projects with other settings: (name, settings text, or None for no settings file, CODEOWNERS text, args, exit
+# code, exact stdout or None, texts that must appear in stdout + stderr).
+OTHER_SETTINGS = settings_text("shop-owner", ["/.claude/skills/pr-workflow/"])
+OTHER_CODEOWNERS = ("/CLAUDE.md @shop-owner\n/.claude/ @shop-owner\n/.claude/skills/pr-workflow/\n")
+SETTINGS_CASES = [
+    ("settings: their own open folder is unprotected, this project's are not", OTHER_SETTINGS, OTHER_CODEOWNERS,
+     ["--files", ".claude/skills/pr-workflow/SKILL.md", REF_SKILLS[0]], 0,
+     f"protected\n{REF_SKILLS[0]}  (/.claude/)\n", []),
+    ("settings: an open folder is open for Markdown only", OTHER_SETTINGS, OTHER_CODEOWNERS,
+     ["--files", ".claude/skills/pr-workflow/x.sh"], 0,
+     "protected\n.claude/skills/pr-workflow/x.sh  (/.claude/skills/pr-workflow/)\n", []),
+    ("settings: validate OK with their owner", OTHER_SETTINGS, OTHER_CODEOWNERS, ["--validate"], 0, None, ["OK, 3 patterns"]),
+    ("settings: this project's owner is another one there", OTHER_SETTINGS, OTHER_CODEOWNERS + "/README.md @ali-roozbahani\n",
+     ["--validate"], 1, None, ["CODEOWNERS:4: '/README.md': owner '@ali-roozbahani' is not @shop-owner"]),
+    ("settings: a line of this project's folders may not be ownerless there", OTHER_SETTINGS,
+     OTHER_CODEOWNERS + UNOWNED_PATTERNS[0] + "\n", ["--files", REF_SKILLS[0]], 2, "",
+     ["unsupported CODEOWNERS syntax",
+      f"'{UNOWNED_PATTERNS[0]}': no owner (only these patterns may have none: /.claude/skills/pr-workflow/)"]),
+    ("settings: no open folder at all, so no ownerless line", settings_text("shop-owner", []), OTHER_CODEOWNERS,
+     ["--files", "README.md"], 2, "", ["'/.claude/skills/pr-workflow/': no owner (only these patterns may have none: none"]),
+    ("settings: their own pattern may match no tracked file, this project's may not",
+     settings_text("shop-owner", ["/.claude/skills/pr-workflow/"], ["/later/"]),
+     OTHER_CODEOWNERS + "/later/ @shop-owner\nlint.xml @shop-owner\n", ["--validate"], 1, None,
+     ["CODEOWNERS:5: 'lint.xml': matches no tracked file", "FAILED, 1 problem(s)"]),
+] + [
+    (f"settings {kind}: {args[0]} is an error, never unprotected", text, REF_CODEOWNERS, args, 2, "",
+     [f"the project's settings ({SETTINGS}) cannot be used: {reason}"])
+    for kind, text, reason in (("missing", None, "is missing"), ("empty", "", "is empty"), ("malformed", "{", "malformed JSON"),
+                               ("without the list", OTHER_SETTINGS.replace("open_skill_folders", "open_folders"),
+                                "open_folders is an unknown key; open_skill_folders is missing"))
+    for args in (["--files", "README.md"], ["--base", "main"], ["--validate"])
+]
+
 
 # Real paths classified against the committed .github/CODEOWNERS (the file of the repository this
 # script lives in, not a fixture): (path, winning pattern, or None for unprotected). The rows are
@@ -490,9 +590,9 @@ REAL_PATH_CASES = [
     (".github/CODEOWNERS", "/.github/"),
     (".claude/settings.json", "/.claude/"),
     (".claude/agents/pr-reviewer.md", "/.claude/"),
-    (".claude/skills/tm-pr-review/SKILL.md", "/.claude/"),
+    (".claude/skills/pr-review/SKILL.md", "/.claude/"),
     (".claude/skills/tm-ios-extra/SKILL.md", "/.claude/"),  # a sibling folder by name prefix
-    (".claude/skills/tm-pr-workflow/SKILL.md", "/.claude/"),
+    (".claude/skills/pr-workflow/SKILL.md", "/.claude/"),
     (".claude/skills/epic-orchestration/SKILL.md", "/.claude/"),
     (".claude/skills/tm-ios/CLAUDE.md", "CLAUDE.md"),  # an instruction file stays protected
     ("CLAUDE.md", "/CLAUDE.md"),
@@ -614,7 +714,10 @@ def real_path_problems(script_dir):
     path = script_dir.parent / CODEOWNERS
     if not path.is_file():
         return [f"    FAIL {path} not found"], len(REAL_PATH_CASES)
-    rules, problems = parse_codeowners(path.read_text(encoding="utf-8"), str(CODEOWNERS))
+    try:
+        rules, problems, _ = load_rules(script_dir.parent)
+    except RuntimeError as error:
+        return [f"    FAIL {error}"], len(REAL_PATH_CASES)
     lines = [f"    FAIL {problem}" for problem in problems]
     failed = 0
     for file, expected in REAL_PATH_CASES:
@@ -635,8 +738,8 @@ def git(repo, *args):
                    + list(args), check=True, capture_output=True)
 
 
-def make_repo(repo, codeowners):
-    """main holds TRACKED; branch `unprotected` edits README.md, `mixed` edits README.md and
+def make_repo(repo, codeowners, settings):
+    """main holds TRACKED and the settings; branch `unprotected` edits README.md, `mixed` edits README.md and
     CLAUDE.md, `skill` edits the first reference skill, `rename` moves docs/epics/plan.md to
     notes/plan.md."""
     git(repo, "init", "-q")
@@ -649,6 +752,9 @@ def make_repo(repo, codeowners):
         (repo / CODEOWNERS).write_text(codeowners, encoding="utf-8")
     else:
         (repo / CODEOWNERS).unlink()  # TRACKED created it as a placeholder
+    if settings is not None:
+        (repo / SETTINGS).parent.mkdir(parents=True)
+        (repo / SETTINGS).write_text(settings, encoding="utf-8")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "base")
     for branch, edits in [("mixed", ["README.md", "CLAUDE.md"]), ("skill", REF_SKILLS[:1]),
@@ -785,7 +891,8 @@ def self_test(script_dir):
 
     print("--- end to end (scripts/check-protected-paths.sh in a temporary git repo)")
     entry = script_dir / "check-protected-paths.sh"
-    for name, codeowners, args, exit_code, stdout, contains in E2E_CASES:
+    cases = [(case[0], CASE_SETTINGS) + case[1:] for case in E2E_CASES]
+    for name, settings, codeowners, args, exit_code, stdout, contains in cases + SETTINGS_CASES:
         total += 1
         args = list(args)
         branch = "unprotected"
@@ -796,10 +903,12 @@ def self_test(script_dir):
         tmp = tempfile.mkdtemp(prefix="tm-protected-paths-")
         try:
             repo = Path(tmp)
-            make_repo(repo, GOOD_CODEOWNERS if codeowners is None else codeowners)
+            make_repo(repo, GOOD_CODEOWNERS if codeowners is None else codeowners, settings)
             git(repo, "checkout", "-q", branch)
             env = dict(os.environ, LC_ALL="C")
-            result = subprocess.run(["bash", str(entry), "--root", str(repo)] + args,
+            # The settings cases name no tree: it is the one of the current directory.
+            where = [] if name.startswith("settings") else ["--root", str(repo)]
+            result = subprocess.run(["bash", str(entry)] + where + args, cwd=None if where else str(repo),
                                     capture_output=True, text=True, env=env)
         finally:
             remove_scratch(tmp)
@@ -827,7 +936,7 @@ def self_test(script_dir):
 
 def main(argv):
     script_dir = Path(__file__).resolve().parent
-    root = script_dir.parent
+    root = None
     mode, base, files = "classify", DEFAULT_BASE, None
     args = list(argv)
     while args:
@@ -852,6 +961,12 @@ def main(argv):
         return 2
     if mode == "self-test":
         return self_test(script_dir)
+    if root is None:
+        try:
+            root = current_root()
+        except (RuntimeError, OSError) as error:
+            print(f"check-protected-paths: {error}", file=sys.stderr)
+            return 2
     if mode == "validate":
         return run_validate(root)
     return run_classify(root, base, files)

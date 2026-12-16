@@ -3,7 +3,7 @@
 The backlog of what the agent does not do on its own: open epics, owner decisions or designs the
 owner opened, findings of an owner-opened sweep and flakes at count 3. A follow-up found while a
 task is done is an entry of the local queue, not a record, also when it needs the owner
-(`tm-pr-workflow`, "Board", rule 1). It is not a plan or a status tracker: if a record exists, the
+(`pr-workflow`, "Board", rule 1). It is not a plan or a status tracker: if a record exists, the
 item is open. Records are only added,
 deleted, narrowed when partly done, or given a new Order to make room for an insertion. They
 never move between sections.
@@ -24,7 +24,7 @@ Problem, Done when, Refs.
 
 `scripts/check-board.sh` checks this format (it runs first in `scripts/pre-push-check.sh` and
 in CI); `scripts/check-board.sh --next` prints the record to take next. Rules for adding and
-deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md`.
+deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ## Epics
 
@@ -172,7 +172,7 @@ deleting records: the "Board" section of `.claude/skills/tm-pr-workflow/SKILL.md
 - Source: owner queue of 2026-11-15, step 3
 - Problem: Needs the owner's decision and design: nothing in this repository releases yet (no tag, signing or store-build step; see `android-first-minified-release-build` and `docs/release/ios-release-build.md`), so nothing calls `scripts/main-ui-run.sh --release`, which exits 0 only when the full UI run of the current `main` is green (it runs that run first when it is due). Low priority.
 - Done when: a release step exists and its first action is `scripts/main-ui-run.sh --release`; the step stops when that exits non-zero, and a test or self-test of the step shows it.
-- Refs: `scripts/main-ui-run.sh`; `.claude/skills/tm-agent-loop/SKILL.md` (section 9).
+- Refs: `scripts/main-ui-run.sh`; `.claude/skills/agent-loop/SKILL.md` (section 9).
 
 ### ci-platform-scope-first-runs-check
 - Type: task

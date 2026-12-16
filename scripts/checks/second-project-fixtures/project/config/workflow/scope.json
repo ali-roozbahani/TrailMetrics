@@ -1,0 +1,25 @@
+{
+  "comment": "The classifier's rules of the second project (scripts/checks/second-project.sh): one platform, web, no build tool.",
+  "allowlist": [
+    { "path": "docs/**", "reason": "Text for people." },
+    { "path": "design/**", "reason": "The designs; the tokens are a heavy file." },
+    { "path": "*.md", "reason": "Markdown at any depth." },
+    { "path": ".claude/**", "reason": "Skills and agents." },
+    { "path": ".github/CODEOWNERS", "reason": "Who reviews, not what is built." }
+  ],
+  "heavy_scripts": [],
+  "gate_only_heavy_scripts": [],
+  "heavy_files": [
+    { "path": "design/tokens.json", "reason": "The page's colors come from it." }
+  ],
+  "ui_scope": {
+    "rules": [
+      { "when": "light", "scope": "none", "reason": "Text, designs and skills." }
+    ]
+  },
+  "ci_platform": {
+    "rules": [
+      { "when": "light", "scope": "none", "reason": "No build job reads them." }
+    ]
+  }
+}

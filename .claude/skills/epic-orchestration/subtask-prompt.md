@@ -32,15 +32,15 @@ Duties of the old owner, for a subtask that moves a responsibility (the plan's `
 covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHANGE`, and one you find that the list lacks is reported, not skipped.
 
 ## Read first
-- Skills: tm-pr-workflow (commits), <the code skills of the plan's `skills`>
+- Skills: pr-workflow (commits), <the code skills of the plan's `skills`>
 - Reference implementation: <path>
 - <anything else>
 
 ## Tests to run
-<for a subtask that changes Kotlin or Swift, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests, detekt, Android lint and SwiftLint; not a gate pass). Fix what it finds before you hand back.>
-<then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
-<and what the gate runs that a module's tests do not: for a Koin definition, `:shared:allTests` (the graph check, `KoinGraphAndroidTest`); for code in a module with a Kover floor, `:<module>:koverVerify`. In the session-ended epic, S3's list had neither (nor detekt) and its first full gate found all three.>
-<for a subtask that adds or changes a UI test: that class alone, e.g. `scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/<Class>`. Its gate may run no UI suite, so this is its only run before the epic's final gate. Say in the hand-back which class ran and its result.>
+<for a subtask that changes code, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests and static checks; not a gate pass). Fix what it finds before you hand back.>
+<then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh <the build tool's test task of the module>`>
+<and what the gate runs that a module's tests do not: the check of the dependency-injection graph for a new definition, the coverage verification for code in a module with a floor (this project's tasks, and the epic whose first full gate found all three: `project-profile`, `modules-and-epics.md`, "A worker's tests").>
+<for a subtask that adds or changes a UI test: that class alone, through `scripts/heavy-run.sh` and the platform's UI suite command (`ui_suites` in `config/workflow/project.json`) with a selection of the class. Its gate may run no UI suite, so this is its only run before the epic's final gate. Say in the hand-back which class ran and its result.>
 Red test first, where the plan says so: run the test on the unfixed code, see it fail for the right reason, and put the test's name and its failure message in the commit message.
 No wait loop without a deadline (`until` or `while` with `pgrep`, `ps`, `sleep`, `kill -0` or a file check, in any form), and no waiting for another process by
 polling: heavy commands run in the foreground through scripts/heavy-run.sh, which waits for the lock itself (implementer.md, "Waiting").

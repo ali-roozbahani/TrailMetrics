@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Posts a PR comment (the "Merge check" comment, tm-agent-loop, "Auto-merge") and makes sure it exists.
+# Posts a PR comment (the "Merge check" comment, agent-loop, "Auto-merge") and makes sure it exists.
 #
 #   scripts/post-pr-comment.sh <PR number> <body file>
 #   scripts/post-pr-comment.sh --self-test

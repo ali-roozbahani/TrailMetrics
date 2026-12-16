@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# The orchestrator's tool for an implementer subagent's git worktree (tm-agent-loop, "Subagents"):
+# The orchestrator's tool for an implementer subagent's git worktree (agent-loop, "Subagents"):
 # create the worktree from a local branch, take the implementer's commits back into the task branch,
 # remove it. Run it from the main clone, never from inside a worktree, and never as the implementer
 # (the implementer's guard, scripts/subagent/guard.sh, refuses this script to it).
 #
-#   scripts/subagent/worktree.sh create <name> --from <local branch> --allow <path>... [--ios] [--android]
+#   scripts/subagent/worktree.sh create <name> --from <local branch> --allow <path>... [<secrets file option>...]
 #   scripts/subagent/worktree.sh take <name>
 #   scripts/subagent/worktree.sh remove <name> [--force]
 #   scripts/subagent/worktree.sh list
 #   scripts/subagent/worktree.sh check-path <worktree dir> <repo-relative path>    (used by the guard)
 #   scripts/subagent/worktree.sh --self-test
 #
+# The secrets files with their options, the shared build daemons, the leftover folders, the kept processes and the worker's
+# name in the messages are `secret_files`, `shared_daemons`, `worktree_leftover_dirs`, `kept_processes` and `worker_agent` of
+# the main clone's settings (config/workflow/project.json, read with scripts/lib/project-config.sh). create, take and remove
+# refuse, and change nothing, when these cannot be read.
+#
 # create <name>: `<name>` is lowercase letters, digits and `-`. It makes the worktree
 #   `<main clone>/.claude/worktrees/<name>` (inside the clone, so the subagent's file tools work
 #   there without a prompt; the folder is git-ignored by the repository's .gitignore and is not part of
-#   any Gradle build) on a new local branch `chore/wt-<name>` that starts at the tip of `--from`
+#   any build) on a new local branch `chore/wt-<name>` that starts at the tip of `--from`
 #   (the committed state: uncommitted changes of the main clone are not in it). Each `--allow` is a
 #   repo-relative path the implementer may write: a directory (a prefix) or one file; no `..`, no
 #   absolute path, no glob, nothing under `.git`. A path written with a trailing `/` (`dir/`) is a
@@ -23,11 +28,11 @@
 #   the worktree's own git directory (`<git dir>/worktrees/<name>/tm-subagent/`: `allowed`, `from`,
 #   `base`, `branch`), which no file tool of the implementer is allowed to write, and is what the
 #   guard and `take` read.
-#   A path that already exists refuses, except one that holds only an empty `.gradle` directory (a
-#   leftover that reappears after `remove`), which `create` clears with `rmdir` and reports.
-#   `--ios` / `--android` put a symbolic link to the git-ignored iOS secrets config / `local.properties`
-#   of the main clone into the worktree, so the module's build works there. The files are never read,
-#   printed or copied by this script; a missing one refuses. The worktree path differs from the root
+#   A path that already exists refuses, except one that holds only an empty directory whose name is in the settings'
+#   `worktree_leftover_dirs` (a leftover that reappears after `remove`), which `create` clears with `rmdir` and reports.
+#   Each secrets file of the settings has an option (`worktree_flag`; a usage error lists them) that puts a symbolic link to
+#   that git-ignored file of the main clone into the worktree, at the same path, so the module's build works there. The files
+#   are never read, printed or copied by this script; a missing one refuses. The worktree path differs from the root
 #   the deny rules of .claude/settings.json name, so reading the link through the worktree needs its
 #   own deny rule (the guard also refuses it).
 #   The branch name has the `chore/` prefix, is local only and is never pushed (no queue entry, no PR).
@@ -56,9 +61,9 @@
 #   or `lsof`, and `ps`), never from a session's list of its shells, and the path reaches the matcher
 #   through the environment, so no matcher matches its own command line. Never ended: this script, its
 #   ancestors and its children; the heavy-run lock holder (its pid from the lock's info file) and every
-#   process below it; a shared build daemon (the Gradle daemon, also the one the wrapper's distribution
-#   starts, and the Kotlin compile daemon and its launcher; `daemon_pids`) and every process below it; an
-#   emulator, simulator or adb (each printed as `kept`). The Gradle wrapper client (`./gradlew` of a worker) is
+#   process below it; a shared build daemon of the settings (`daemon_pids`) and every process below it; a process whose
+#   command line matches one of the extended regular expressions of the settings' `kept_processes` (devices and their tools;
+#   each printed as `kept`). A build tool's client that a worker started is
 #   not a daemon and is ended. A process gets TERM, and KILL
 #   after 5 s if it is still the same one (same start time); a second and third pass end what the first
 #   one's processes started while they ended. The orchestrator copies these lines into its report (a
@@ -72,13 +77,49 @@ set -u
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 NAME_RE='^[a-z0-9][a-z0-9-]{0,40}$'
-HEAVY_INFO="${TM_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.info" # scripts/heavy-run.sh: holder pid, first field
-USAGE="usage: scripts/subagent/worktree.sh create <name> --from <local branch> --allow <path>... [--ios] [--android]
-       scripts/subagent/worktree.sh take <name> | remove <name> [--force] | list
-       scripts/subagent/worktree.sh check-path <worktree dir> <path> | --self-test"
+HEAVY_INFO="${WF_LOCK_DIR:-$HOME/agent-workspace/queue/locks}/heavy-run.info" # scripts/heavy-run.sh: holder pid, first field
+READER="$(dirname "$SELF")/../lib/project-config.sh"
+MAIN=""
+WORKER=worker
+SECRETS=""  # from the settings, one line per secrets file: <path> <option> <file name> <name in a message> (secret-files.awk)
+DAEMONS=""  # from the settings, one line per shared daemon: <exact|prefix> <main class, or its prefix>
+LEFTOVERS="" # from the settings, one folder name per line (worktree_leftover_dirs)
+KEPT=""     # from the settings, the kept_processes joined with '|' into one extended regex; empty: none is kept
+SETTINGS_PROBLEM=""
 
-usage() { echo "$USAGE" >&2; exit 2; }
+usage() {
+    local options=""
+    MAIN="${MAIN:-$(main_root)}"
+    if [ -n "$MAIN" ] && read_settings; then options="$(printf '%s\n' "$SECRETS" | awk -F '\t' 'NF && !seen[$2]++ { printf " [%s]", $2 }')"; fi
+    echo "usage: scripts/subagent/worktree.sh create <name> --from <local branch> --allow <path>...$options
+       scripts/subagent/worktree.sh take <name> | remove <name> [--force] | list
+       scripts/subagent/worktree.sh check-path <worktree dir> <path> | --self-test" >&2
+    exit 2
+}
 refuse() { echo "worktree: refused: $*" >&2; exit 1; }
+
+# read_settings: WORKER, SECRETS, DAEMONS, LEFTOVERS and KEPT of the main clone's settings, or 1 with SETTINGS_PROBLEM, which
+# names the file.
+read_settings() {
+    local platforms files kept line
+    # shellcheck source=/dev/null
+    if { [ -f "$READER" ] && . "$READER" && project_config_load "$MAIN" && WORKER="$(project_config_get worker_agent)" \
+        && platforms="$(project_config_list platforms)" \
+        && files="$(project_config_list secret_files)" && DAEMONS="$(project_config_list shared_daemons)" \
+        && LEFTOVERS="$(project_config_list worktree_leftover_dirs)" && kept="$(project_config_list kept_processes)" \
+        && SECRETS="$(printf '%s\n--\n%s\n' "$platforms" "$files" | awk -f "$(dirname "$SELF")/secret-files.awk")"; } 2>/dev/null; then
+        KEPT=""
+        while IFS= read -r line; do
+            [ -z "$line" ] || KEPT="$KEPT${KEPT:+|}$line"
+        done <<< "$kept"
+        return 0
+    fi
+    SETTINGS_PROBLEM="${PROJECT_CONFIG_REASON:-$READER or secret-files.awk cannot be used}"
+    SETTINGS_PROBLEM="the project's settings (config/workflow/project.json) cannot be used: ${SETTINGS_PROBLEM#config/workflow/project.json: }"
+    return 1
+}
+
+need_settings() { read_settings || refuse "$SETTINGS_PROBLEM; nothing was changed"; }
 
 main_root() { # the main clone's top directory, from the current directory (a worktree resolves to the main clone)
     local common
@@ -87,7 +128,7 @@ main_root() { # the main clone's top directory, from the current directory (a wo
 }
 
 wt_root_dir() { # the worktree folder, canonical (git lists canonical paths), created when missing
-    local d="${TM_WORKTREE_DIR:-$MAIN/.claude/worktrees}"
+    local d="${WF_WORKTREE_DIR:-$MAIN/.claude/worktrees}"
     mkdir -p "$d" 2>/dev/null && (cd "$d" && pwd -P) || echo "$d"
 }
 
@@ -147,7 +188,7 @@ require_main_clone() {
 }
 
 cmd_create() {
-    local name="${1:-}" from="" ios=0 android=0 n allowed="" branch dir sha e rec src
+    local name="${1:-}" from="" options="" links="" n allowed="" branch dir sha e rec option path label leftover
     [ -n "$name" ] || usage
     shift
     while [ $# -gt 0 ]; do
@@ -158,32 +199,42 @@ cmd_create() {
                 n="$(normalize_allow "$2")" || refuse "--allow '$2' is not a repo-relative path (no '..', no absolute path, no glob, nothing under .git)"
                 case "$2" in */) n="$n/" ;; esac
                 allowed="$allowed$n"$'\n'; shift 2 ;;
-            --ios) ios=1; shift ;;
-            --android) android=1; shift ;;
+            --?*) options="$options$1"$'\n'; shift ;; # a secrets file's option: checked below, once the settings are read
             *) usage ;;
         esac
     done
     [ -n "$from" ] && [ -n "$allowed" ] || usage
     [[ "$name" =~ $NAME_RE ]] || refuse "'$name' is not a worktree name (lowercase letters, digits, '-')"
     require_main_clone
+    need_settings
+    while IFS= read -r option; do
+        [ -n "$option" ] || continue
+        printf '%s\n' "$SECRETS" | cut -f2 | grep -qxF -- "$option" || usage
+    done <<< "$options"
+    # The secrets files asked for, in the order of the settings.
+    while IFS=$'\t' read -r path option e label; do
+        [ -n "$path" ] || continue
+        case $'\n'"$options" in *$'\n'"$option"$'\n'*) links="$links$path"$'\t'"$option"$'\t'"$label"$'\n' ;; esac
+    done <<< "$SECRETS"
     git show-ref --verify --quiet "refs/heads/$from" || refuse "--from '$from' is not a local branch"
     branch="chore/wt-$name"
     dir="$(wt_root_dir)/$name"
     git show-ref --verify --quiet "refs/heads/$branch" && refuse "the branch $branch already exists"
-    # A removed worktree's path can come back holding only an empty `.gradle` directory (seen after `remove` in
-    # 2026-11 and 2026-12, written later by something outside this script, not by the worktree's own processes). It
-    # holds nothing, so it is cleared; `rmdir` removes only empty directories, so anything else still refuses.
-    if [ -d "$dir" ] && [ -z "$(ls -A "$dir/.gradle" 2>/dev/null)" ] && [ "$(ls -A "$dir")" = ".gradle" ]; then
-        rmdir "$dir/.gradle" "$dir" 2>/dev/null && echo "cleared a leftover empty .gradle at $dir"
+    # A removed worktree's path can come back holding only an empty directory of the settings' worktree_leftover_dirs (a
+    # build tool's folder, seen after `remove` in 2026-11 and 2026-12, written later by something outside this script,
+    # not by the worktree's own processes). It holds nothing, so it is cleared; `rmdir` removes only empty directories, so
+    # anything else still refuses.
+    if [ -d "$dir" ]; then
+        leftover="$(ls -A "$dir")"
+        case "$leftover" in '' | *$'\n'*) leftover="" ;; esac
+        if [ -n "$leftover" ] && printf '%s\n' "$LEFTOVERS" | grep -qxF -- "$leftover" && [ -z "$(ls -A "$dir/$leftover" 2>/dev/null)" ]; then
+            rmdir "$dir/$leftover" "$dir" 2>/dev/null && echo "cleared a leftover empty $leftover at $dir"
+        fi
     fi
     [ ! -e "$dir" ] || refuse "$dir already exists"
-    if [ "$ios" = 1 ]; then
-        src="$MAIN/iosApp/TrailMetrics/Secrets.xcconfig"
-        [ -f "$src" ] || refuse "--ios: the iOS secrets config is missing in the clone (README, \"iOS\", step 2); not created, not read"
-    fi
-    if [ "$android" = 1 ]; then
-        [ -f "$MAIN/local.properties" ] || refuse "--android: local.properties is missing in the clone (README, \"Android\", step 2)"
-    fi
+    while IFS=$'\t' read -r path option label; do
+        [ -z "$path" ] || [ -f "$MAIN/$path" ] || refuse "$option: $label is missing in the clone (the README says how to make it); not created, not read"
+    done <<< "$links"
     sha="$(git rev-parse "refs/heads/$from")"
     mkdir -p "$(dirname "$dir")" || refuse "cannot create $(dirname "$dir")"
     git worktree add -q -b "$branch" "$dir" "$sha" || refuse "git worktree add failed"
@@ -200,16 +251,19 @@ cmd_create() {
     printf '%s\n' "$from" > "$rec/from"
     printf '%s\n' "$sha" > "$rec/base"
     printf '%s\n' "$branch" > "$rec/branch"
-    if [ "$ios" = 1 ]; then mkdir -p "$dir/iosApp/TrailMetrics" && ln -s "$src" "$dir/iosApp/TrailMetrics/Secrets.xcconfig" || refuse "cannot link the iOS secrets config"; fi
-    if [ "$android" = 1 ]; then ln -s "$MAIN/local.properties" "$dir/local.properties" || refuse "cannot link local.properties"; fi
+    while IFS=$'\t' read -r path option label; do
+        [ -n "$path" ] || continue
+        mkdir -p "$(dirname "$dir/$path")" && ln -s "$MAIN/$path" "$dir/$path" || refuse "cannot link $label"
+    done <<< "$links"
     echo "created worktree $dir"
     echo "branch: $branch (local only, from $from at $sha)"
     echo "allowed paths:"
     sed 's/^/  /' "$rec/allowed"
-    [ "$ios" = 0 ] || echo "iOS secrets config: linked, not read"
-    [ "$android" = 0 ] || echo "local.properties: linked, not read"
-    echo "task file for the implementer: $(wt_root_dir)/$name.task.md (write it before starting the implementer)"
-    echo "The implementer works in $dir; the orchestrator brings its commits back with: scripts/subagent/worktree.sh take $name"
+    while IFS=$'\t' read -r path option label; do
+        [ -z "$path" ] || echo "${label#the }: linked, not read"
+    done <<< "$links"
+    echo "task file for the $WORKER: $(wt_root_dir)/$name.task.md (write it before starting the $WORKER)"
+    echo "The $WORKER works in $dir; the orchestrator brings its commits back with: scripts/subagent/worktree.sh take $name"
 }
 
 # ---- The processes of a worktree (take and remove end them; header, "Processes") ----
@@ -226,13 +280,13 @@ worktree_pids() {
                 case "$c" in "$dir" | "$dir"/*) echo "${p#/proc/}" ;; esac
             done
         else
-            lsof -n -P -w -d cwd -Fpn 2>/dev/null | TM_WT_DIR="$dir" awk '
-                BEGIN { d = ENVIRON["TM_WT_DIR"] }
+            lsof -n -P -w -d cwd -Fpn 2>/dev/null | WF_WT_DIR="$dir" awk '
+                BEGIN { d = ENVIRON["WF_WT_DIR"] }
                 /^p/ { pid = substr($0, 2) }
                 /^n/ { c = substr($0, 2); if (c == d || index(c, d "/") == 1) print pid }'
         fi
-        ps -A -ww -o pid= -o command= 2>/dev/null | TM_WT_DIR="$dir" awk '
-            BEGIN { d = ENVIRON["TM_WT_DIR"]; n = length(d) }
+        ps -A -ww -o pid= -o command= 2>/dev/null | WF_WT_DIR="$dir" awk '
+            BEGIN { d = ENVIRON["WF_WT_DIR"]; n = length(d) }
             { line = $0; sub(/^ *[0-9]+ /, "", line)
               while ((i = index(line, d)) > 0) {
                   nx = substr(line, i + n, 1)
@@ -242,18 +296,20 @@ worktree_pids() {
     } | sort -un
 }
 
-# daemon_pids: the shared build daemons, one pid per line: a `java` process whose main class is the Gradle
-# daemon (`org.gradle.launcher.daemon.bootstrap.GradleDaemon`, also when the wrapper's distribution started
-# it) or one of the Kotlin daemon (`org.jetbrains.kotlin.daemon.*`: the compile daemon and its launcher).
+# daemon_pids: the shared build daemons, one pid per line: a `java` process with a word that is the main class of a
+# `shared_daemons` entry of the settings (`exact`) or starts with it (`prefix`), compared as literal text.
 # Other builds reuse them, and their current directory is that of the build that started them. The match is
-# on the program and a whole word, so the wrapper client (`org.gradle.wrapper.GradleWrapperMain`, a worker's
-# `./gradlew`) and a shell loop that only names a daemon (`pgrep -f GradleDaemon`) are not daemons.
+# on the program and a whole word, so the client of a build tool with another main class
+# and a shell loop that only names a daemon (`pgrep -f <daemon>`) are not daemons.
 daemon_pids() {
-    ps -A -ww -o pid= -o command= 2>/dev/null | awk '
+    ps -A -ww -o pid= -o command= 2>/dev/null | WF_DAEMONS="$DAEMONS" awk '
+        BEGIN { count = split(ENVIRON["WF_DAEMONS"], row, "\n")
+                for (k = 1; k <= count; k++) { split(row[k], field, "\t"); match_kind[k] = field[1]; class[k] = field[2] } }
         { line = $0; sub(/^ *[0-9]+ +/, "", line); n = split(line, w, " "); b = w[1]; sub(/.*\//, "", b)
           if (b != "java") next
           for (i = 2; i <= n; i++)
-              if (w[i] == "org.gradle.launcher.daemon.bootstrap.GradleDaemon" || w[i] ~ /^org\.jetbrains\.kotlin\.daemon\./) { print $1; next } }'
+              for (k = 1; k <= count; k++)
+                  if (class[k] != "" && (w[i] == class[k] || (match_kind[k] == "prefix" && index(w[i], class[k]) == 1))) { print $1; next } }'
 }
 
 # related_pids <ps pid/ppid table> <self pid> <holder pid or empty> <daemon pids>: the pids never to be
@@ -284,7 +340,7 @@ redact_cmd() { # the same rule as scripts/heavy-run.sh `redact`: a word with '='
 }
 
 # end_worktree_processes <dir>: ends (TERM, then KILL after 5 s) every process of the worktree except the
-# ones related_pids names (a shared build daemon among them) and an emulator, simulator or adb, and prints one
+# ones related_pids names (a shared build daemon among them) and those the settings keep (KEPT), and prints one
 # line per process it ended or kept.
 end_worktree_processes() {
     local dir="$1" table holder="" rel pids p cmd lst list="" round alive deadline sig
@@ -309,8 +365,8 @@ end_worktree_processes() {
             esac
             cmd="$(ps -ww -o command= -p "$p" 2>/dev/null)" || continue
             [ -n "$cmd" ] || continue
-            if printf '%s\n' "$cmd" | grep -Eq 'qemu-system|(^|/)emulator( |$)|Simulator\.app|CoreSimulator|launchd_sim|simctl|(^|/)adb( |$)'; then
-                [ "$round" = 1 ] && echo "processes: kept pid $p (an emulator, simulator or adb): $(redact_cmd "$cmd")"
+            if [ -n "$KEPT" ] && printf '%s\n' "$cmd" | grep -Eq -- "$KEPT"; then
+                [ "$round" = 1 ] && echo "processes: kept pid $p (a process the settings keep): $(redact_cmd "$cmd")"
                 continue
             fi
             lst="$(ps -o lstart= -p "$p" 2>/dev/null | sed 's/^ *//')"
@@ -340,8 +396,9 @@ cmd_take() {
     local name="${1:-}" head0 cur tip commits c parents f files n=0 picked
     [ -n "$name" ] && [ $# -eq 1 ] || usage
     require_main_clone
+    need_settings
     find_wt "$name"
-    [ -z "$(git -C "$WT" status --porcelain)" ] || refuse "the worktree has uncommitted changes; the implementer commits first: $(git -C "$WT" status --porcelain | head -3 | tr '\n' ';')"
+    [ -z "$(git -C "$WT" status --porcelain)" ] || refuse "the worktree has uncommitted changes; the $WORKER commits first: $(git -C "$WT" status --porcelain | head -3 | tr '\n' ';')"
     [ "$(git -C "$WT" symbolic-ref --short -q HEAD)" = "$BRANCH" ] || refuse "the worktree is not on its branch $BRANCH"
     cur="$(git symbolic-ref --short -q HEAD)" || cur=""
     [ "$cur" = "$FROM" ] || refuse "check out $FROM in the main clone first (it is on '${cur:-a detached HEAD}')"
@@ -383,13 +440,14 @@ cmd_take() {
 }
 
 cmd_remove() {
-    local name="${1:-}" force=0 tip
+    local name="${1:-}" force=0 tip path
     [ -n "$name" ] || usage
     shift
     while [ $# -gt 0 ]; do
         case "$1" in --force) force=1; shift ;; *) usage ;; esac
     done
     require_main_clone
+    need_settings
     find_wt "$name"
     tip="$(git rev-parse "refs/heads/$BRANCH" 2>/dev/null)" || tip=""
     if [ "$force" = 0 ]; then
@@ -398,8 +456,9 @@ cmd_remove() {
     fi
     end_worktree_processes "$WT"
     # The links are ours: remove them first so a worktree removal never follows them.
-    [ ! -L "$WT/iosApp/TrailMetrics/Secrets.xcconfig" ] || rm -f -- "$WT/iosApp/TrailMetrics/Secrets.xcconfig"
-    [ ! -L "$WT/local.properties" ] || rm -f -- "$WT/local.properties"
+    while IFS=$'\t' read -r path _; do
+        [ -z "$path" ] || [ ! -L "$WT/$path" ] || rm -f -- "$WT/$path"
+    done <<< "$SECRETS"
     if [ "$force" = 1 ]; then
         git worktree remove --force "$WT" || refuse "git worktree remove failed"
     else
@@ -443,7 +502,7 @@ self_test() {
     tmp="$(cd "$(mktemp -d)" && pwd -P)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null TM_WORKTREE_DIR="$tmp/wts"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts"
     check() { # check <description> <expected substring> <expected exit> <command...>
         local d="$1" want="$2" wantrc="$3"
         shift 3
@@ -456,9 +515,16 @@ self_test() {
     git init -q -b main "$repo"
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
-    mkdir -p "$repo/src" "$repo/docs" "$repo/iosApp/TrailMetrics"
+    mkdir -p "$repo/src" "$repo/docs" "$repo/app" "$repo/config/workflow"
     echo one > "$repo/src/a.txt"; echo two > "$repo/docs/b.txt"; echo three > "$repo/c.txt"
-    printf 'iosApp/TrailMetrics/Secrets.xcconfig\nlocal.properties\n' > "$repo/.gitignore"
+    printf 'app/secret.conf\nkeys.local\n' > "$repo/.gitignore"
+    # The settings of another project (secrets app/secret.conf and keys.local, two daemons), so that a name left in the code
+    # is found.
+    local settings_file="$repo/config/workflow/project.json"
+    settings() { # settings <sed edit>
+        sed "$1" "$(dirname "$SELF")/../check-workflow-config-fixtures/project/project.json" > "$settings_file"
+    }
+    settings 's#"--web"}\]#"--web"}, {"path": "keys.local", "worktree_flag": "--desk"}]#'
     git -C "$repo" add -A && git -C "$repo" commit -q -m base
     git -C "$repo" switch -q -c chore/task
     w() { (cd "$repo" && bash "$SELF" "$@"); }
@@ -476,14 +542,43 @@ self_test() {
     check "create refuses a glob" "is not a repo-relative path" 1 w create impl --from chore/task --allow 'src/*'
     check "create refuses .git" "is not a repo-relative path" 1 w create impl --from chore/task --allow .git/hooks
     check "create needs an allowed path" "usage:" 2 w create impl --from chore/task
-    check "create refuses --ios without the secrets config" "the iOS secrets config is missing" 1 w create impl --from chore/task --allow src --ios
-    check "create refuses --android without local.properties" "local.properties is missing" 1 w create impl --from chore/task --allow src --android
-    : > "$repo/iosApp/TrailMetrics/Secrets.xcconfig"; : > "$repo/local.properties"
-    check "create makes the worktree" "created worktree $wt" 0 w create impl --from chore/task --allow src --allow docs/new.txt --ios --android
+    check "the usage lists the options of the settings" "--allow <path>... [--web] [--desk]" 2 w create impl --from chore/task
+    check "create refuses --web without its file" "--web: the Web secrets config is missing" 1 w create impl --from chore/task --allow src --web
+    check "create refuses --desk without its file" "--desk: keys.local is missing" 1 w create impl --from chore/task --allow src --desk
+    check "create refuses an option the settings do not have" "usage:" 2 w create impl --from chore/task --allow src --ios
+    check "an option is literal text" "usage:" 2 w create impl --from chore/task --allow src --w.b
+    check "nothing was made by the refusals" "none" 0 bash -c "[ ! -e '$wt' ] && echo none"
+    : > "$repo/app/secret.conf"; : > "$repo/keys.local"
+    check "create makes the worktree" "created worktree $wt" 0 w create impl --from chore/task --allow src --allow docs/new.txt --desk --web
+    local create_out="$out"
+    check "create says what it linked, in the order of the settings" "Web secrets config: linked, not read|keys.local: linked, not read" 0 bash -c 'printf "%s" "$1" | tr "\n" "|"' _ "$create_out"
+    check "create names the settings' worker" "The demo-worker works in $wt;" 0 printf '%s' "$create_out"
+    out="$create_out"
     check "create named the task file next to the worktree" "$tmp/wts/impl.task.md" 0 printf '%s' "$out"
     check "the allowed paths are stored, a directory with a slash" "src/" 0 cat "$repo/.git/worktrees/impl/tm-subagent/allowed"
     check "a file entry is stored as given" "docs/new.txt" 0 cat "$repo/.git/worktrees/impl/tm-subagent/allowed"
-    check "the secrets link is a symbolic link" "link" 0 bash -c "[ -L '$wt/iosApp/TrailMetrics/Secrets.xcconfig' ] && [ -L '$wt/local.properties' ] && echo link"
+    check "each secrets link is a symbolic link to the clone's file" "link" 0 bash -c "[ \"\$(readlink '$wt/app/secret.conf')\" = '$repo/app/secret.conf' ] && [ \"\$(readlink '$wt/keys.local')\" = '$repo/keys.local' ] && echo link"
+    check "create with one option links only that file" "created worktree" 0 w create onelink --from chore/task --allow src --desk
+    check "the other file is not linked" "one" 0 bash -c "[ -L '$tmp/wts/onelink/keys.local' ] && [ ! -e '$tmp/wts/onelink/app/secret.conf' ] && echo one"
+    # Settings that cannot be read: create, take and remove refuse and change nothing.
+    local mode
+    for mode in missing empty malformed; do
+        case "$mode" in missing) rm -f "$settings_file" ;; empty) : > "$settings_file" ;; malformed) echo '{' > "$settings_file" ;; esac
+        check "settings $mode: create refuses and names the file" "(config/workflow/project.json) cannot be used" 1 w create later --from chore/task --allow src
+        check "settings $mode: take refuses and names the file" "(config/workflow/project.json) cannot be used" 1 w take onelink
+        check "settings $mode: remove refuses and names the file" "(config/workflow/project.json) cannot be used" 1 w remove onelink --force
+        check "settings $mode: nothing changed" "same" 0 bash -c "[ -L '$tmp/wts/onelink/keys.local' ] && [ ! -e '$tmp/wts/later' ] && echo same"
+        check "settings $mode: check-path needs none" "" 0 w check-path "$wt" src/deep/x.kt
+    done
+    git -C "$repo" checkout -q -- config/workflow/project.json
+    check "remove removes a worktree with one link" "removed worktree" 0 w remove onelink
+    # A project without secrets files.
+    settings 's#"secret_files": \[.*\]#"secret_files": []#'
+    check "no secrets files: the usage has no such option" "--allow <path>...|" 0 bash -c "cd '$repo' && bash '$SELF' create bare --from chore/task 2>&1 | tr '\n' '|'"
+    check "no secrets files: an option is a usage error" "usage:" 2 w create bare --from chore/task --allow src --web
+    check "no secrets files: create works" "created worktree" 0 w create bare --from chore/task --allow src
+    check "no secrets files: remove works" "removed worktree" 0 w remove bare
+    git -C "$repo" checkout -q -- config/workflow/project.json
     echo task > "$tmp/wts/impl.task.md"
     check "the branch is chore/wt-impl" "chore/wt-impl" 0 git -C "$wt" symbolic-ref --short HEAD
     check "create refuses a second worktree of the same name" "already exists" 1 w create impl --from chore/task --allow src
@@ -494,6 +589,10 @@ self_test() {
     check "create refuses a leftover whose .gradle holds a file" "already exists" 1 w create leftover2 --from chore/task --allow src
     mkdir -p "$tmp/wts/leftover3/.gradle" "$tmp/wts/leftover3/other"
     check "create refuses a leftover that holds more than .gradle" "already exists" 1 w create leftover3 --from chore/task --allow src
+    # The folders are those of the settings: the demo project's .cache too, which this project's settings do not name.
+    mkdir -p "$tmp/wts/leftover4/.cache"
+    check "create clears a leftover that holds only an empty folder of the settings, another one than .gradle" "cleared a leftover empty .cache" 0 w create leftover4 --from chore/task --allow src
+    w remove leftover4 --force >/dev/null 2>&1
     check "check-path: a file under an allowed directory" "" 0 w check-path "$wt" src/deep/x.kt
     check "check-path: the allowed file" "" 0 w check-path "$wt" docs/new.txt
     check "check-path: another file of that directory is not allowed" "" 1 w check-path "$wt" docs/b.txt
@@ -549,16 +648,16 @@ self_test() {
     check "remove deleted the task file" "gone" 0 bash -c "[ ! -e '$tmp/wts/impl.task.md' ] && echo gone"
     check "the directory is gone" "gone" 0 bash -c "[ ! -e '$wt' ] && echo gone"
     check "the branch is gone" "" 1 git -C "$repo" show-ref --verify --quiet refs/heads/chore/wt-impl
-    check "the clone's secrets config is untouched" "ok" 0 bash -c "[ -f '$repo/iosApp/TrailMetrics/Secrets.xcconfig' ] && [ -f '$repo/local.properties' ] && echo ok"
+    check "the clone's secrets config is untouched" "ok" 0 bash -c "[ -f '$repo/app/secret.conf' ] && [ -f '$repo/keys.local' ] && echo ok"
     check "remove of an unknown worktree is refused" "no worktree" 1 w remove impl
     check "take from inside a linked worktree is refused" "main clone" 1 bash -c "cd '$repo' && bash '$SELF' create other --from chore/task --allow src >/dev/null && cd '$tmp/wts/other' && bash '$SELF' take other"
     check "remove --force discards untaken work" "removed worktree" 0 bash -c "cd '$repo' && echo x > '$tmp/wts/other/src/x.txt' && bash '$SELF' remove other --force"
 
     # Processes: wait loops of the leaked shape, started in a worktree, are ended by take and remove and
     # listed; the same shape in a sibling worktree (`loops-2`), the lock holder, an emulator and a shared
-    # build daemon are not, while a leaked Gradle wrapper client is.
-    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt pd pw pn k take_out remove_out
-    export TM_LOCK_DIR="$tmp/locks"; mkdir -p "$TM_LOCK_DIR"; HEAVY_INFO="$TM_LOCK_DIR/heavy-run.info"
+    # build daemon are not, while a leaked client of the build tool is.
+    local lw="$tmp/wts/loops" lw2="$tmp/wts/loops-2" pa pb pc ph pe pt pd pf pw pn px pk k take_out remove_out
+    export WF_LOCK_DIR="$tmp/locks"; mkdir -p "$WF_LOCK_DIR"; HEAVY_INFO="$WF_LOCK_DIR/heavy-run.info"
     TEST_PIDS=""
     trap 'for k in $TEST_PIDS; do pkill -KILL -P "$k" 2>/dev/null; done; kill -KILL $TEST_PIDS 2>/dev/null; rm -rf -- "$TMP_ROOT"' EXIT
     w create loops --from chore/task --allow src >/dev/null 2>&1
@@ -577,12 +676,17 @@ self_test() {
     # The heavy-run lock holder and an emulator, both in the worktree.
     (cd "$lw" && exec bash -c 'while :; do sleep 1; done # holder') & ph=$!
     (cd "$lw" && exec -a qemu-system-x86_64 sleep 300) & pe=$!
-    # A Gradle daemon (a `java` program with the daemon's main class; its `sleep` child stands for its
-    # workers), a leaked wrapper client of a worker, and a loop that only names the daemon class.
-    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.11.1) 2>/dev/null & pd=$!
-    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.gradle.wrapper.GradleWrapperMain test) 2>/dev/null & pw=$!
-    (cd "$lw" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done # org.gradle.launcher.daemon.bootstrap.GradleDaemon') & pn=$!
-    TEST_PIDS="$pa $pb $pc $ph $pe $pd $pw $pn"
+    # adb, which this project's kept_processes keep and the demo project's settings of this test do not.
+    (cd "$lw" && exec -a adb sleep 300) & pk=$!
+    # The settings' daemon with an `exact` class (a `java` program with that main class; its `sleep` child stands for its
+    # workers), one of the `prefix` entry, a leaked build client of a worker, a loop that only names the daemon class, and a
+    # program whose words match only if an entry is read as a pattern, or an exact class as a prefix.
+    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.example.build.Daemon 8.11.1) 2>/dev/null & pd=$!
+    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.example.cache.Worker) 2>/dev/null & pf=$!
+    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.example.build.ClientMain test) 2>/dev/null & pw=$!
+    (cd "$lw" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done # org.example.build.Daemon') & pn=$!
+    (cd "$lw" && exec -a java bash -c 'sleep 300; :' org.example.build.DaemonTwo orgXexample.build.Daemon org.example.cacheX x.org.example.cache.W) 2>/dev/null & px=$!
+    TEST_PIDS="$pa $pb $pc $ph $pe $pd $pf $pw $pn $px $pk"
     printf '%s\t2026-01-01T00:00:00\t%s\tfake heavy command\n' "$ph" "$lw" > "$HEAVY_INFO"
     for k in $TEST_PIDS; do started "$k" || echo "FAIL the test process $k did not start" >&2; done
     sleep 1
@@ -592,7 +696,8 @@ self_test() {
     take_out="$out"
     check "take lists the loop that names the worktree in its command line" "ended pid $pb started " 0 printf '%s' "$out"
     check "take keeps the heavy-run lock holder, and says so" "kept pid $ph (the heavy-run lock holder" 0 printf '%s' "$out"
-    check "take keeps an emulator, and says so" "kept pid $pe (an emulator" 0 printf '%s' "$out"
+    check "take keeps an emulator, and says so" "kept pid $pe (a process the settings keep" 0 printf '%s' "$out"
+    check "take ends a process that only another project's settings keep" "ended pid $pk started " 0 printf '%s' "$out"
     check "take does not list the sibling worktree's loop" "" 1 grep -q "pid $pc " <<< "$out"
     check "the loop A is gone" "" 1 kill -0 "$pa"
     check "the loop B is gone" "" 1 kill -0 "$pb"
@@ -600,11 +705,13 @@ self_test() {
     check "the lock holder still runs" "" 0 kill -0 "$ph"
     check "the emulator still runs" "" 0 kill -0 "$pe"
     check "take keeps a shared build daemon, and says so" "kept pid $pd (a shared build daemon): java " 0 printf '%s' "$take_out"
-    check "take ends a leaked Gradle wrapper client, and lists it" "ended pid $pw started " 0 printf '%s' "$take_out"
+    check "take keeps a daemon of a prefix entry" "kept pid $pf (a shared build daemon): java " 0 printf '%s' "$take_out"
+    check "take ends a program that only resembles the daemons" "ended pid $px started " 0 printf '%s' "$take_out"
+    check "take ends a leaked build client, and lists it" "ended pid $pw started " 0 printf '%s' "$take_out"
     check "take ends a loop that only names the daemon class" "ended pid $pn started " 0 printf '%s' "$take_out"
     check "the daemon still runs after take" "" 0 kill -0 "$pd"
     check "the daemon's child still runs after take" "" 0 pgrep -P "$pd"
-    check "the wrapper client is gone" "" 1 kill -0 "$pw"
+    check "the build client is gone" "" 1 kill -0 "$pw"
     # remove: a new loop of the same shape, started after the take.
     (cd "$lw/src" && exec bash -c 'until pgrep -x tm-no-such-process-xyz >/dev/null; do sleep 1; done') & pt=$!
     TEST_PIDS="$TEST_PIDS $pt"
@@ -630,7 +737,7 @@ self_test() {
     guard_fn="$(grep -E '^redact_words\(\) \{' "$sdir/guard.sh")"
     check "heavy-run.sh still has its redact line" "sub redact" 0 printf '%s' "$heavy_sub"
     check "guard.sh still has its redact_words line" "redact_words()" 0 printf '%s' "$guard_fn"
-    for rin in 'gradle :app:test plainword' 'curl https://x.example/a TOKEN=abc user@host.example -p x' 'a=1 b c://d e@ f'; do
+    for rin in 'build :app:test plainword' 'curl https://x.example/a TOKEN=abc user@host.example -p x' 'a=1 b c://d e@ f'; do
         rh="$(perl -e "$heavy_sub"' print redact($ARGV[0]), "\n"' "$rin")"
         rg="$(eval "$guard_fn"; printf '%s' "$rin" | redact_words)"
         rw="$(redact_cmd "$rin")"

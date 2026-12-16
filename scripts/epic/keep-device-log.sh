@@ -7,21 +7,34 @@
 #   scripts/epic/keep-device-log.sh <epic slug> <label> [--serial <adb serial>]
 #   scripts/epic/keep-device-log.sh --self-test
 #
-# Writes `~/agent-workspace/epics/<slug>/keep-failed-<label>-<UTC time>.log` (the `keep-` prefix keeps the workspace
-# cleaner off it; ${TM_EPIC_DIR:-$HOME/agent-workspace/epics} moves the root): the whole of `adb logcat -d`, then
+# Writes `<state_dir>/epics/<slug>/keep-failed-<label>-<UTC time>.log` (the `keep-` prefix keeps the workspace
+# cleaner off it; `state_dir` is in the settings of the project of the current directory, config/workflow/project.json, read
+# with scripts/lib/project-config.sh; TM_EPIC_DIR replaces `<state_dir>/epics`): the whole of `adb logcat -d`, then
 # `dumpsys notification` and `dumpsys activity services` of the device, each under a header line. Run it as the first
 # command after the run that failed, before the next run, before `logcat -c`, before an app is force-stopped. It never
 # overwrites a file (the name has the time to the second; an existing name gets a numeric suffix), prints the path and the
-# size, and exits 1 when `adb` fails or the log is empty (an empty log is not a kept log).
+# size, and exits 1 when `adb` fails, the log is empty (an empty log is not a kept log) or the settings cannot be read.
 # <label> is lowercase letters, digits and `-`. Exit: 0 kept, 1 failed, 2 usage error. Bash 3.2 compatible.
 set -u
 ADB="${ADB:-adb}"
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+READER="$(dirname "$SELF")/../lib/project-config.sh"
 USAGE="usage: scripts/epic/keep-device-log.sh <epic slug> <label> [--serial <adb serial>] | --self-test"
 
 keep() {
-    local slug="$1" label="$2" serial="${3:-}" root dir file n=1 base tmp
+    local slug="$1" label="$2" serial="${3:-}" root dir file n=1 base tmp why
     [[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$label" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "$USAGE" >&2; return 2; }
-    root="${TM_EPIC_DIR:-$HOME/agent-workspace/epics}"; dir="$root/$slug"
+    root="${TM_EPIC_DIR:-}"
+    if [ -z "$root" ]; then
+        # shellcheck source=/dev/null
+        if ! { [ -f "$READER" ] && . "$READER" && project_config_load && root="$(project_config_get state_dir)"; } 2>/dev/null; then
+            why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+            echo "keep-device-log: the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }: nothing kept (TM_EPIC_DIR names the folder without them)" >&2
+            return 1
+        fi
+        root="$root/epics"
+    fi
+    dir="$root/$slug"
     [ -d "$dir" ] || { echo "keep-device-log: no run record at $dir" >&2; return 1; }
     base="$dir/keep-failed-$label-$(date -u +%Y%m%dT%H%M%SZ)"; file="$base.log"
     while [ -e "$file" ]; do n=$((n + 1)); file="$base-$n.log"; done
@@ -58,6 +71,20 @@ self_test() {
     t "an adb that fails keeps nothing" "nothing kept" 1 "$tmp/adb-fail" demo other
     t "a missing run record is refused" "no run record" 1 "$tmp/adb-ok" nodir x
     t "a bad label is a usage error" "usage:" 2 "$tmp/adb-ok" demo "Bad Label"
+    # Without TM_EPIC_DIR: the state folder of the settings (another project's), or nothing when they cannot be read.
+    local repo="$tmp/repo" settings
+    settings="$repo/config/workflow/project.json"
+    unset GIT_DIR GIT_WORK_TREE
+    git init -q "$repo" && mkdir -p "$(dirname "$settings")" "$tmp/home/demo-state/epics/demo"
+    sed 's#"/srv/demo-state"#"~/demo-state"#' "$(dirname "$SELF")/../check-workflow-config-fixtures/project/project.json" > "$settings"
+    s() { # s <description> <expected substring> <expected exit>
+        out="$(cd "$repo" && env -u TM_EPIC_DIR HOME="$tmp/home" ADB="$tmp/adb-ok" bash "$SELF" demo locked 2>&1)" && rc=0 || rc=$?
+        if [ "$rc" = "$3" ] && printf '%s' "$out" | grep -qF -- "$2"; then echo "ok   $1"
+        else echo "FAIL $1: expected exit $3 and '$2', got exit $rc: $out" >&2; fails=$((fails + 1)); fi
+    }
+    s "the run record is in the settings' state folder" "kept $tmp/home/demo-state/epics/demo/keep-failed-locked-" 0
+    echo '{' > "$settings"; s "settings that cannot be read keep nothing" "(config/workflow/project.json) cannot be used: malformed JSON" 1
+    rm "$settings"; s "missing settings keep nothing" "(config/workflow/project.json) cannot be used: is missing" 1
     if [ "$fails" = 0 ]; then echo "keep-device-log.sh self-test: all passed"; else echo "keep-device-log.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]; exit $?
 }

@@ -10,16 +10,16 @@ branch is pushed once, and the one epic PR into `main` is guarded by `main`'s ow
 refused, because the ruleset requires a pull request and passing checks for every update of the branch. So **no such ruleset may be active while an epic runs**. The owner deletes
 it himself; the orchestrator never creates, edits or deletes a ruleset or a branch protection rule.
 
-(The earlier ruleset had also been created with an Android check name that no longer existed, `Android — Lint, Detekt, Tests, Build`, and without the tooling check: a required name that no
-job has blocks every PR for good. That risk is gone with the ruleset. It returns if a ruleset is ever made again: compare its required names with `REQUIRED_CHECKS` of
-`scripts/wait-for-checks.sh` and with the job names in `ci.yml`.)
+(The earlier ruleset had also been created with a check name that no job had any more, and without the required check (`project-profile`, `github.md`): a required name that no
+job has blocks every PR for good. That risk is gone with the ruleset. It returns if a ruleset is ever made again: compare its required names with `required_checks` of
+`config/workflow/project.json`, which `scripts/wait-for-checks.sh` reads, and with the job names in `ci.yml`.)
 
 ## Pre-flight check
 
 Run by the orchestrator before it creates the integration branch (`running-an-epic.md`, step 1.5). It reads the rulesets and changes nothing.
 
 ```bash
-D="$(mktemp -d)"; REPO=ali-roozbahani/TrailMetrics; SLUG=<slug>
+D="$(mktemp -d)"; REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"; SLUG=<slug>
 gh api repos/$REPO/rulesets --jq '.[] | select(.enforcement=="active") | .id' > "$D/ids.txt"
 while IFS= read -r id; do gh api repos/$REPO/rulesets/$id > "$D/r-$id.json"; done < "$D/ids.txt"
 python3 -I - "$D" "refs/heads/feature/epic/$SLUG" <<'PY'

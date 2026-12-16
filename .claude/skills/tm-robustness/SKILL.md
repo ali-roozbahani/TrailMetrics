@@ -86,7 +86,7 @@ worker only; a wait of a frame or two. Leave out what the chain does not prove.
   `SwallowedException`, and the review reads it. Such a catch must still handle or surface its failure
   (E2). Severity: blocking.
 - **E2** Never swallow an exception: handle it, rethrow it, or turn it into state or an event; the
-  rules are `tm-pr-review` item 13 and `tm-kmp-shared` ("Cancellation"). Why: a swallowed failure
+  rules are `pr-review` item 13 and `tm-kmp-shared` ("Cancellation"). Why: a swallowed failure
   is invisible to the user and to the next developer. Example: `TrackingViewModel` Finish
   (`keepForRetry` plus `ShowError`). Enforced: detekt `SwallowedException` (on by default; it
   skips an exception whose name matches `_|(ignore|expected).*`, the same exemption as E1's

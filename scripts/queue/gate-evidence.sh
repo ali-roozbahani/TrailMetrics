@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Whether the local gate passed on a PR's current head: merge condition 6 (tm-agent-loop, section 8, merge.md). Read-only.
+# Whether the local gate passed on a PR's current head: merge condition 6 (agent-loop, section 8, merge.md). Read-only.
 #
 #   scripts/queue/gate-evidence.sh <PR number>     in the clone that ran the gate
 #   scripts/queue/gate-evidence.sh --self-test
@@ -9,7 +9,7 @@
 #      it passes on that very commit (GATE_PASSED_HEADS replaces the path, for the self-test);
 #   2. the PR description's Tier 1 section quotes the gate's last line for it, `GATE_EXIT 0 HEAD <that sha>`, the line
 #      scripts/check-pr-description.sh --final requires before the push.
-# A head that GitHub made (a branch update) or that was pushed after the gate passes neither. Why: the Android and iOS
+# A head that GitHub made (a branch update) or that was pushed after the gate passes neither. Why: the platforms'
 # builds do not run on pull requests, so the local gate on the exact head is their only check before the merge.
 #
 # Output, one line:

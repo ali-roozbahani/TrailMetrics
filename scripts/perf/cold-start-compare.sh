@@ -393,7 +393,7 @@ AFTER="$(git -C "$ROOT" rev-parse --verify --quiet "$AFTER^{commit}")" || { echo
 [ -n "$OUT" ] || OUT="$HOME/agent-workspace/perf/$METRIC-$PLATFORM-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT" || exit 2
 OUT="$(cd "$OUT" && pwd)"
-if [ -z "${TM_HEAVY_RUN_HELD:-}" ]; then
+if [ -z "${WF_HEAVY_RUN_HELD:-}" ]; then
     exec "$ROOT/scripts/heavy-run.sh" "$SELF" --before "$BEFORE" --after "$AFTER" --platform "$PLATFORM" --metric "$METRIC" --out "$OUT"
 fi
 compare

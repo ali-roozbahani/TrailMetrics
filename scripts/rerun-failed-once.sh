@@ -1,5 +1,5 @@
 #!/bin/bash
-# Re-runs the failed jobs of a finished GitHub Actions run, once (tm-agent-loop, section 6, watching-ci.md).
+# Re-runs the failed jobs of a finished GitHub Actions run, once (agent-loop, section 6, watching-ci.md).
 # The only way an agent re-runs a CI job: "once" is enforced here, not left to prose.
 #
 #   scripts/rerun-failed-once.sh <run id>
@@ -18,8 +18,12 @@
 # Bash 3.2 compatible.
 set -u
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FIXTURES="$ROOT/scripts/rerun-failed-once-fixtures"
+# Where things are (owner decision D12 of docs/epics/neutral-workflow.md): the repository of the run is the git work tree of
+# the current directory (`gh` reads its remote there); the fixtures are found from this script's own folder. Outside a git
+# work tree it fails closed: REFUSED, exit 1, nothing read and nothing re-run.
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || { echo "rerun-failed-once: cannot find its own folder" >&2; exit 2; }
+SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
+FIXTURES="$SELF_DIR/rerun-failed-once-fixtures"
 
 refuse() {
     echo "REFUSED $ID: $1"
@@ -27,7 +31,9 @@ refuse() {
 }
 
 rerun() {
-    local status conclusion attempt
+    local status conclusion attempt top
+    top="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -n "$top" ] && cd "$top" \
+        || refuse "$PWD is in no git work tree: the run's repository is the current directory's"
     d="$(mktemp -d)"
     trap 'rm -rf "$d"' EXIT
 
@@ -48,15 +54,19 @@ rerun() {
 }
 
 self_test() {
-    local failed=0 dir name log expected expected_exit expected_rerun actual code reran
+    local failed=0 dir name log expected expected_exit expected_rerun actual code reran tmp
     log="$(mktemp)"
+    # The cases run in a scratch git work tree, the repository of the run (D12); GIT_CEILING_DIRECTORIES keeps git from looking
+    # above the scratch folder.
+    tmp="$(cd "$(mktemp -d)" && pwd -P)" && mkdir -p "$tmp/repo/sub" "$tmp/plain" && git init -q "$tmp/repo" \
+        || { echo "FAIL no scratch repository"; echo "rerun-failed-once: self-test FAILED"; exit 1; }
     for dir in "$FIXTURES"/*/; do
         name="$(basename "$dir")"
         expected="$(cat "$dir/expected")"
         expected_exit="$(cat "$dir/expected-exit")"
         expected_rerun="$(cat "$dir/expected-rerun")"
         : > "$log"
-        actual="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$dir" FAKE_GH_LOG="$log" "$0" 555)"
+        actual="$(cd "$tmp/repo/sub" && GIT_CEILING_DIRECTORIES="$tmp" PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$dir" FAKE_GH_LOG="$log" "$SELF" 555)"
         code=$?
         if [ -s "$log" ]; then reran=yes; else reran=no; fi
         if [ "$actual" = "$expected" ] && [ "$code" = "$expected_exit" ] && [ "$reran" = "$expected_rerun" ]; then
@@ -66,10 +76,22 @@ self_test() {
             failed=1
         fi
     done
+    # Outside a git work tree: refused, nothing re-run, even for a run that would be re-run in one.
+    : > "$log"
+    actual="$(cd "$tmp/plain" && GIT_CEILING_DIRECTORIES="$tmp" PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/attempt-1-failure" FAKE_GH_LOG="$log" "$SELF" 555)"
+    code=$?
+    if [ -s "$log" ]; then reran=yes; else reran=no; fi
+    if [ "$actual" = "REFUSED 555: $tmp/plain is in no git work tree: the run's repository is the current directory's" ] && [ "$code" = 1 ] && [ "$reran" = no ]; then
+        echo "ok   outside a git work tree: $actual (exit $code, re-run $reran)"
+    else
+        echo "FAIL outside a git work tree: got '$actual' exit $code re-run $reran"
+        failed=1
+    fi
     rm -f "$log"
+    rm -rf -- "$tmp"
     # usage errors exit 2
-    "$0" > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL no argument does not exit 2"; failed=1; }
-    "$0" abc > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric run id does not exit 2"; failed=1; }
+    "$SELF" > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL no argument does not exit 2"; failed=1; }
+    "$SELF" abc > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric run id does not exit 2"; failed=1; }
     if [ "$failed" = 0 ]; then echo "rerun-failed-once: self-test passed"; else echo "rerun-failed-once: self-test FAILED"; fi
     exit "$failed"
 }

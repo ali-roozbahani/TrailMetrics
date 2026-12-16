@@ -38,13 +38,14 @@ deleted or untracked file under data/schemas/. Room's KSP step rewrites the curr
 when an entity changes, and writes a new file for a new version; either way the change needs a
 version bump and a migration, or must be reverted. A converter that keeps its column type does not
 change the exported schema, so neither mode sees a change of its stored form: the migration
-harness (a frozen-fixture case) and tm-pr-review item 12 catch that. Room writes its build output
+harness (a frozen-fixture case) and pr-review item 12 catch that. Room writes its build output
 only when the schema differs from the committed one, so after a change was built and then reverted
 a stale output can remain (a false red in a local build; CI starts from a clean checkout).
-scripts/pre-push-check.sh deletes Room's schema build output before its first Gradle step, so the
-gate cannot see a stale one; for a manual `./gradlew` build the message names `./gradlew
-:data:clean`. --self-test checks that order in scripts/pre-push-check.sh next to this script,
-then runs the fixtures.
+The gate's steps (config/workflow/gate-steps.sh) delete Room's schema build output before the first
+Gradle step, so the gate cannot see a stale one; for a manual `./gradlew` build the message names
+`./gradlew :data:clean`. --self-test checks that order, in the order in which the gate
+(scripts/pre-push-check.sh, GATE_GROUPS) runs the groups of that file, then runs the fixtures. It
+fails when it finds no step.
 """
 
 import json
@@ -410,41 +411,166 @@ def run_fixture(entry, fixture):
     return errors, result.returncode, out + err
 
 
-GATE_FULL_BLOCK = 'if [ "$DECISION" = full ]; then'
+GATE_STEPS = "config/workflow/gate-steps.sh"
 GATE_CLEAR = 'rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"'
+GATE_CLEAR_FUNCTION = "gate_clear_room_output"
+# What the gate calls instead of the groups (a) and (b) when a --static pass is taken over.
+GATE_TAKEN_OVER = "gate_static_taken_over"
+GROUPS_RE = re.compile(r'(?m)^readonly GATE_GROUPS="([a-z_ ]+)"$')
+STEP_RE = re.compile(r"""(?<![\w-])(?:run_step|pre_long_check|gate_run_self_tests)[ \t]+["']""")
+FUNCTION_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\(\) \{$")
+DECISION_RE = re.compile(r'^( *)(?:if|elif) \[ "\$DECISION" = ([a-z-]+) \]; then$')
 
 
-def gate_clear_problems(gate_text):
-    """The gate's full block must delete Room's schema build output before its first Gradle step:
+def gate_functions(steps_text):
+    """{name: its code lines} of the top-level functions of the steps file."""
+    functions, name = {}, None
+    for line in steps_text.splitlines():
+        match = FUNCTION_RE.match(line)
+        if match:
+            name = match.group(1)
+            functions[name] = []
+        elif line == "}":
+            name = None
+        elif name and line.strip() and not line.strip().startswith("#"):
+            functions[name].append(line.rstrip())
+    return functions
+
+
+def lines_of_decision(lines, decision):
+    """The lines of a function, stripped, that a gate with this decision can reach: without the
+    branches of an `if` on $DECISION that are for another one (up to the `fi` of that `if`)."""
+    reached, indent, branch = [], None, None
+    for line in lines:
+        match = DECISION_RE.match(line)
+        if match and (indent is None or match.group(1) == indent):
+            indent, branch = match.groups()
+        elif indent is not None and line == f"{indent}fi":
+            indent = branch = None
+        elif branch in (None, decision):
+            reached.append(line.strip())
+    return reached
+
+
+def gate_clear_problems(gate_text, steps_text):
+    """The gate must delete Room's schema build output before its first Gradle step:
     lint, the tests and assembleDebug all run :data:copyRoomSchemas, which would copy a stale
     output from an earlier, reverted entity change over data/schemas/ (a false red in "room schema
-    export fresh"). Returns the problems, empty when the order is right."""
-    lines = [line.strip() for line in gate_text.splitlines()]
-    if GATE_FULL_BLOCK not in lines:
-        return [f"no line '{GATE_FULL_BLOCK}' in scripts/pre-push-check.sh"]
-    block = lines[lines.index(GATE_FULL_BLOCK) + 1:]
-    code = [line for line in block if line and not line.startswith("#")]
-    gradle = next((n for n, line in enumerate(code) if "./gradlew" in line), None)
-    if gradle is None:
-        return ["the full block of scripts/pre-push-check.sh runs no ./gradlew step"]
-    if GATE_CLEAR not in code[:gradle]:
-        return [f"the full block of scripts/pre-push-check.sh does not run `{GATE_CLEAR}` before "
-                f"its first Gradle step ({code[gradle]})"]
-    return []
+    export fresh"). Looked at for a full and for a test-only gate, in the order of the groups, and
+    for a gate that takes a --static pass over. Returns the problems, empty when the order is right."""
+    if not any(STEP_RE.search(line) for line in steps_text.splitlines()
+               if not line.lstrip().startswith("#")):
+        return [f"{GATE_STEPS} has no step"]
+    groups = GROUPS_RE.search(gate_text)
+    if not groups:
+        return ["no line `readonly GATE_GROUPS=\"...\"` in scripts/pre-push-check.sh: the order of "
+                "the groups is unknown"]
+    functions = gate_functions(steps_text)
+    problems = []
+    if [line.strip() for line in functions.get(GATE_CLEAR_FUNCTION, [])] != [GATE_CLEAR]:
+        problems.append(f"{GATE_STEPS}: {GATE_CLEAR_FUNCTION} is not the one line `{GATE_CLEAR}`")
+    if f"    {GATE_CLEAR_FUNCTION}" not in functions.get(GATE_TAKEN_OVER, []):
+        problems.append(f"{GATE_STEPS}: {GATE_TAKEN_OVER} does not call {GATE_CLEAR_FUNCTION}")
+    for decision in ("full", "test-only"):
+        code = []
+        for group in groups.group(1).split():
+            if group not in functions:
+                return problems + [f"{GATE_STEPS} has no function {group}"]
+            code += lines_of_decision(functions[group], decision)
+        gradle = next((n for n, line in enumerate(code) if "./gradlew" in line), None)
+        if gradle is None:
+            problems.append(f"{GATE_STEPS}: a {decision} gate runs no ./gradlew step")
+        elif GATE_CLEAR_FUNCTION not in code[:gradle]:
+            problems.append(f"{GATE_STEPS}: a {decision} gate does not call {GATE_CLEAR_FUNCTION} "
+                            f"before its first Gradle step ({code[gradle]})")
+    return problems
+
+
+# A small gate and steps file in the right order; each case changes one text in the steps file (or,
+# with "groups", in the gate) and names a part of the problem it must give ("" for none).
+GATE_SAMPLE = 'readonly GATE_GROUPS="gate_repo_checks gate_static_checks gate_unit_tests"\n'
+STEPS_SAMPLE = f'''gate_clear_room_output() {{
+    {GATE_CLEAR}
+}}
+gate_static_taken_over() {{
+    gate_clear_room_output
+}}
+gate_repo_checks() {{
+    run_step "board" scripts/board.sh
+}}
+gate_static_checks() {{
+    if [ "$DECISION" = full ]; then
+        gate_clear_room_output
+        run_step "lint" ./gradlew lint
+    elif [ "$DECISION" = test-only ]; then
+        # before Gradle
+        gate_clear_room_output
+        run_step "detekt" ./gradlew detekt
+    fi
+}}
+gate_unit_tests() {{
+    run_step "unit tests" ./gradlew test
+}}
+'''
+FULL_CLEAR = "    if [ \"$DECISION\" = full ]; then\n        gate_clear_room_output\n"
+TEST_ONLY_CLEAR = "        # before Gradle\n        gate_clear_room_output\n"
+GATE_CASES = [
+    ("the right order", None, None, ""),
+    ("a gate with no steps", STEPS_SAMPLE, "gate_repo_checks() {\n    # run_step \"board\" x\n}\n",
+     "has no step"),
+    ("an empty steps file", STEPS_SAMPLE, "", "has no step"),
+    ("no clearing in a full gate", FULL_CLEAR, FULL_CLEAR.splitlines(True)[0],
+     "a full gate does not call"),
+    ("no clearing in a test-only gate", TEST_ONLY_CLEAR, "", "a test-only gate does not call"),
+    ("the clearing after the first Gradle step",
+     "        gate_clear_room_output\n        run_step \"lint\" ./gradlew lint\n",
+     "        run_step \"lint\" ./gradlew lint\n        gate_clear_room_output\n",
+     "a full gate does not call"),
+    ("a Gradle step in an earlier group", "scripts/board.sh", "./gradlew board",
+     "a full gate does not call"),
+    ("the groups in another order", "groups",
+     'readonly GATE_GROUPS="gate_unit_tests gate_repo_checks gate_static_checks"\n',
+     "(run_step \"unit tests\" ./gradlew test)"),
+    ("no list of the groups", "groups", "# GATE_GROUPS\n", "the order of the groups is unknown"),
+    ("a group without its function", "gate_unit_tests() {", "other() {",
+     "has no function gate_unit_tests"),
+    ("a static pass taken over without the clearing",
+     "gate_static_taken_over() {\n    gate_clear_room_output\n", "gate_static_taken_over() {\n    :\n",
+     "gate_static_taken_over does not call"),
+    ("a clearing that clears something else", "room/schemas", "room", "is not the one line"),
+]
+
+
+def run_gate_case(old, new, want):
+    gate_text, steps_text = GATE_SAMPLE, STEPS_SAMPLE
+    if old == "groups":
+        gate_text = new
+    elif old is not None:
+        if old not in steps_text:
+            return [f"the sample has no {old!r}"]
+        steps_text = steps_text.replace(old, new, 1)
+    problems = gate_clear_problems(gate_text, steps_text)
+    if not want:
+        return problems
+    return [] if any(want in p for p in problems) else [f"no problem with '{want}': {problems}"]
 
 
 def self_test(script_dir):
     failed = total = 0
     gate = script_dir / "pre-push-check.sh"
-    print("--- gate order (scripts/pre-push-check.sh next to this script)")
+    steps = script_dir.parent / GATE_STEPS
+    print(f"--- gate order ({GATE_STEPS}, its groups in the order of scripts/pre-push-check.sh)")
     try:
-        errors = gate_clear_problems(gate.read_text(encoding="utf-8"))
+        errors = gate_clear_problems(gate.read_text(encoding="utf-8"), steps.read_text(encoding="utf-8"))
     except OSError as e:
-        errors = [f"cannot read {gate}: {e}"]
-    total += 1
-    failed += bool(errors)
-    print(f"    {'FAIL' if errors else 'ok  '} gate-clears-room-output-before-gradle")
-    print("".join(f"         SELF-TEST FAIL: {e}\n" for e in errors), end="")
+        errors = [f"cannot read the gate: {e}"]
+    results = [("gate-clears-room-output-before-gradle", errors)]
+    results += [(name, run_gate_case(old, new, want)) for name, old, new, want in GATE_CASES]
+    for name, errors in results:
+        total += 1
+        failed += bool(errors)
+        print(f"    {'FAIL' if errors else 'ok  '} {name}")
+        print("".join(f"         SELF-TEST FAIL: {e}\n" for e in errors), end="")
     fixtures = script_dir / FIXTURES
     entry = script_dir / "check-room-schema.sh"
     print(f"--- fixtures ({FIXTURES}/, scripts/check-room-schema.sh in a temporary git repo)")

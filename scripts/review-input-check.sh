@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A mechanical copy of the reviewer's input checks (tm-pr-review, "Inputs"), for the self-test below. The
+# A mechanical copy of the reviewer's input checks (pr-review, "Inputs"), for the self-test below. The
 # reviewer itself is a model that reads the skill's prose; this script applies the same rules to a checkout
 # so that a rule which would reject a checkout the reviewer really meets is found before it is merged (#276 added a
 # rule that rejected the CI reviewer's tree of then, which had no .git, and every reviewer run answered NO_VERDICT).
@@ -8,7 +8,8 @@
 #   scripts/review-input-check.sh --self-test
 #
 # Prints `OK`, or `NO_VERDICT: <CODE>` for the first failing check, in the skill's order and with its codes:
-#   INPUT_MISSING <file>      an input file (head, base, branch, status, commits, diff, protected, rule-changes) is missing
+#   INPUT_MISSING <file>      an input file (head, base, branch, status, commits, diff, protected, rule-changes,
+#                             config-changes) is missing
 #   HEAD_OR_BASE_MISMATCH     `head` is not SHA, or `base` is not BASE
 #   TREE_NOT_CLEAN            `status` is not empty
 #   GIT_HEAD_MISMATCH         where the checkout has a `.git`: a directory (a clone) or a file (a linked worktree,
@@ -25,10 +26,16 @@
 # Bash 3.2 compatible.
 set -u
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SELF="$ROOT/scripts/review-input-check.sh"
+# Where things are (owner decision D12 of docs/epics/neutral-workflow.md): this script and the skill whose rules it copies are
+# files of the method, found from this script's own folder (METHOD_ROOT, its parent), not from a project. It reads no project:
+# the checkout it checks is its first argument. Like the other scripts of D12 it still has to be started in a git work tree:
+# outside one it refuses (exit 2) and checks nothing (the owner's condition of D12; the self-test shows both).
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || { echo "review-input-check: cannot find its own folder" >&2; exit 2; }
+METHOD_ROOT="$(cd "$SELF_DIR/.." && pwd)"
+SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
 USAGE="usage: scripts/review-input-check.sh <checkout dir> <input dir> <SHA> <BASE> | --self-test"
 CODES="INPUT_MISSING HEAD_OR_BASE_MISMATCH TREE_NOT_CLEAN GIT_HEAD_MISMATCH CLASSIFIER_ERROR"
+INPUTS="head base branch status commits diff protected rule-changes config-changes"
 
 sha_of_branch() { # sha_of_branch <common git dir> <branch>
     local common="$1" b="$2"
@@ -61,7 +68,7 @@ git_head_matches() { # git_head_matches <checkout> <sha>: 0 ok or no .git, 1 mis
 
 check() { # check <checkout> <input dir> <sha> <base>
     local dir="$1" in="$2" sha="$3" base="$4" f
-    for f in head base branch status commits diff protected rule-changes; do
+    for f in $INPUTS; do
         [ -r "$in/$f" ] || { echo "NO_VERDICT: INPUT_MISSING $f"; return 1; }
     done
     [ "$(tr -d '[:space:]' < "$in/head")" = "$sha" ] && [ "$(tr -d '[:space:]' < "$in/base")" = "$base" ] \
@@ -92,7 +99,7 @@ self_test() {
     sha="$(git -C "$repo" rev-parse HEAD)"
     in="$tmp/input"; mkdir -p "$in"
     echo "$sha" > "$in/head"; echo "$base" > "$in/base"; echo chore/x > "$in/branch"; : > "$in/status"
-    echo c > "$in/commits"; echo d > "$in/diff"; echo "unprotected" > "$in/protected"; echo none > "$in/rule-changes"
+    echo c > "$in/commits"; echo d > "$in/diff"; echo "unprotected" > "$in/protected"; echo none > "$in/rule-changes"; echo none > "$in/config-changes"
 
     # The checkouts the reviewer meets.
     expect "a clone on its branch" OK "$repo"
@@ -113,7 +120,7 @@ self_test() {
     expect "a .git file without gitdir" "NO_VERDICT: GIT_HEAD_MISMATCH" "$wt"
 
     # The input checks.
-    for f in head base branch status commits diff protected rule-changes; do
+    for f in head base branch status commits diff protected rule-changes config-changes; do
         mv "$in/$f" "$in/$f.off"
         expect "missing input $f" "NO_VERDICT: INPUT_MISSING $f" "$tree"
         mv "$in/$f.off" "$in/$f"
@@ -130,7 +137,7 @@ self_test() {
     expect "a protected file" OK "$tree"
 
     # The skill still says what the checks above assume.
-    skill="$ROOT/.claude/skills/tm-pr-review/SKILL.md"
+    skill="$METHOD_ROOT/.claude/skills/pr-review/SKILL.md"
     listed="$(sed -n '/^Before reviewing, check all of these/,/^No other code and no free-text/p' "$skill" | sed -n 's/^- `\([A-Z_]*\)[ `:].*/\1/p' | tr '\n' ' ')"
     if [ "$listed" = "$CODES " ]; then echo "ok   the skill's closed list of codes is the script's"; else
         echo "FAIL the skill lists '$listed', the script checks '$CODES '" >&2; fails=$((fails + 1)); fi
@@ -142,6 +149,23 @@ self_test() {
 
     out="$(bash "$SELF" 2>&1)" && rc=0 || rc=$?
     if [ "$rc" = 2 ]; then echo "ok   a usage error exits 2"; else echo "FAIL usage error: exit $rc" >&2; fails=$((fails + 1)); fi
+
+    # Started outside any git work tree (GIT_CEILING_DIRECTORIES keeps git from looking above the scratch folder), by its path:
+    # refused, nothing checked (D12: fail closed). Started in another git work tree than the checkout: the checkout of its
+    # argument is checked, with the same answers.
+    mkdir -p "$tmp/plain"
+    out="$(cd "$tmp/plain" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF" "$tree" "$in" "$sha" "$base" 2>&1)" && rc=0 || rc=$?
+    case "$rc $out" in
+        "2 review-input-check: "*"is in no git work tree"*) echo "ok   started outside a git work tree: refused, nothing checked" ;;
+        *) echo "FAIL started outside a git work tree: exit $rc, '$out'" >&2; fails=$((fails + 1)) ;;
+    esac
+    mkdir -p "$tmp/other" && git init -q "$tmp/other"
+    out="$(cd "$tmp/other" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF" "$tree" "$in" "$sha" "$base" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" = 0 ] && [ "$out" = OK ]; then echo "ok   started in another git work tree: the checkout of its argument is checked"
+    else echo "FAIL started in another git work tree: exit $rc, '$out'" >&2; fails=$((fails + 1)); fi
+    out="$(cd "$tmp/other" && GIT_CEILING_DIRECTORIES="$tmp" bash "$SELF" "$repo" "$in" "$sha" "$base" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" = 1 ] && [ "$out" = "NO_VERDICT: GIT_HEAD_MISMATCH" ]; then echo "ok   started in another git work tree: a mismatch is still found"
+    else echo "FAIL started in another git work tree, a mismatch: exit $rc, '$out'" >&2; fails=$((fails + 1)); fi
     if [ "$fails" -eq 0 ]; then echo "review-input-check self-test: all passed"; else echo "review-input-check self-test: $fails failed" >&2; fi
     [ "$fails" -eq 0 ]
 }
@@ -153,6 +177,8 @@ if [ "${1:-}" = --self-test ]; then
 fi
 [ $# -eq 4 ] || { echo "$USAGE" >&2; exit 2; }
 [ -d "$1" ] && [ -d "$2" ] || { echo "$USAGE" >&2; exit 2; }
+git rev-parse --show-toplevel >/dev/null 2>&1 \
+    || { echo "review-input-check: $PWD is in no git work tree: start it in the project (D12); nothing checked" >&2; exit 2; }
 out="$(check "$1" "$2" "$3" "$4")"
 rc=$?
 echo "$out"

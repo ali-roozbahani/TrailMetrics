@@ -1,0 +1,3 @@
+# The second project's protected paths.
+/config/workflow/    @lantern-owner
+/.github/            @lantern-owner

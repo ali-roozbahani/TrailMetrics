@@ -26,7 +26,14 @@
 # The hook also blocks the main session from calling `local-review-gate.sh record`
 # or touching the review records through the shell: the records come from the reviewer itself.
 #
-# SubagentStop (matcher "pr-reviewer"): records the reviewer's final report (the `message` of its
+# The project's settings (config/workflow/project.json, read with scripts/lib/project-config.sh) give the reviewer's name
+# and the state folder; LOCAL_REVIEWS_DIR, when set, wins for the records. They are read only once a command has a push or
+# a PR creation to check, or names the records (for the name in the message): every other command passes without them, so a
+# broken settings file stops neither `ls` nor its own repair. Settings that cannot be read block the push and the PR.
+#
+# SubagentStop (matcher: the reviewer's name): acts on the agent `reviewer_agent` of the settings, also as
+# `<plugin>:<reviewer_agent>`, and on no other name (is-agent.jq). With settings that cannot be read it records nothing and
+# stores that reason. It records the reviewer's final report (the `message` of its
 # last SubagentHandback call in `.agent_transcript_path`) with `local-review-gate.sh record`, keyed by the SHA the reviewer was
 # started on (the `SHA:` line of its first message, read from `.agent_transcript_path`); the gate
 # refuses a report whose REVIEWED_SHA differs. Only a reviewer that ran from the review tree
@@ -36,7 +43,7 @@
 # LOCAL_REVIEW_CAPTURE_WAIT_SECONDS (default 10) are over, because the hook can run before the
 # handback line is flushed; a wait that ends with no report says the lines read, the type of the last
 # parseable line and the time waited, and writes the input's keys and paths to
-# ~/agent-workspace/hook-debug (newest 10 kept). It never blocks the subagent (exit 0) and says on
+# <state_dir>/hook-debug (newest 10 kept). It never blocks the subagent (exit 0) and says on
 # stderr what it did.
 #
 # After a reviewer run, `scripts/local-review-gate.sh check <sha>` shows whether its report was
@@ -56,7 +63,7 @@
 # run through `eval`, a script the agent writes and runs; and it reads a command linearly, so a `cd` that
 # may not run (`false && cd x; git push`) is applied anyway. A path into the records is matched when it
 # names the folder with a slash (`local-reviews/`, `/local-reviews`) or the folder's full path; a command
-# run from inside the agent workspace that names the bare folder (`rm -r local-reviews`) is not seen.
+# run from inside the state folder that names the bare folder (`rm -r local-reviews`) is not seen.
 # `.claude/settings.json`, which wires this hook, is not guarded against edits (the owner's earlier
 # decision: a guard would block the owner's own protected tasks). Why that is accepted: a push that
 # dodges this hook still cannot carry a full gate pass without the local review, because
@@ -77,6 +84,24 @@ QUEUE="$SCRIPT_DIR/../queue/queue.sh"
 # A segment that has the words git ... push or gh ... pr ... create in order, whatever sits between
 # them (global options, option arguments): when its command is not git / gh itself it is a wrapper.
 PUSH_OR_PR_RE='(^|[^[:alnum:]_-])(git[[:space:]]([^|]*[[:space:]])?push|gh[[:space:]]([^|]*[[:space:]])?pr[[:space:]]+create)([^[:alnum:]_-]|$)'
+READER="$SCRIPT_DIR/../lib/project-config.sh"
+REVIEWER="" STATE_DIR="" PROJECT="" SETTINGS_PROBLEM=""
+
+# read_settings <dir>: the settings of the project <dir> is in: sets REVIEWER and STATE_DIR, and the records folder and the
+# queue file for this process and the scripts it starts, so that a push reads the settings once. Returns 1 with
+# SETTINGS_PROBLEM, which names the file, when they cannot be used.
+read_settings() {
+    # shellcheck source=/dev/null
+    if { [ -f "$READER" ] && . "$READER" && project_config_load "$1" && REVIEWER="$(project_config_get reviewer_agent)" \
+        && STATE_DIR="$(project_config_get state_dir)"; } 2>/dev/null; then
+        export LOCAL_REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-$STATE_DIR/local-reviews}"
+        export QUEUE_FILE="${QUEUE_FILE:-$STATE_DIR/queue/queue.tsv}"
+        return 0
+    fi
+    SETTINGS_PROBLEM="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+    SETTINGS_PROBLEM="the project's settings (config/workflow/project.json) cannot be used: ${SETTINGS_PROBLEM#config/workflow/project.json: }"
+    return 1
+}
 
 # git_in <dir> <args...>
 git_in() { local d="$1"; shift; git -C "$d" "$@"; }
@@ -311,11 +336,12 @@ pr_targets() {
     fi
 }
 
-# Shell commands that would put a report in the records or call record themselves.
+# Shell commands that would put a report in the records or call record themselves. The folder is `<state_dir>/local-reviews`
+# in every project, so its name is enough and no setting is read: this holds when the settings are broken too.
 touches_records() {
-    local dir="${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}"
     printf '%s\n' "$1" | grep -qE 'local-review-gate(\.sh)?[[:space:]]+record|local-reviews/|/local-reviews|LOCAL_REVIEWS_DIR' && return 0
-    case "$1" in *"$dir"*) return 0 ;; esac
+    [ -n "${LOCAL_REVIEWS_DIR:-}" ] || return 1
+    case "$1" in *"$LOCAL_REVIEWS_DIR"*) return 0 ;; esac
     return 1
 }
 
@@ -336,7 +362,8 @@ handle_pre_tool_use() {
     esac
     command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')"
     if touches_records "$command"; then
-        echo "Blocked: the local review records are written by the reviewer's own report only (SubagentStop hook). Do not call 'local-review-gate.sh record' or touch the local-reviews directory; run the pr-reviewer instead. 'local-review-gate.sh disposition' and 'check' are allowed." >&2
+        read_settings "${cwd:-$PWD}" || REVIEWER=reviewer # blocked either way: only the name in the message needs them
+        echo "Blocked: the local review records are written by the reviewer's own report only (SubagentStop hook). Do not call 'local-review-gate.sh record' or touch the local-reviews directory; run the $REVIEWER instead. 'local-review-gate.sh disposition' and 'check' are allowed." >&2
         # disposition/check are the allowed uses of the script; they do not mention the directory.
         return 2
     fi
@@ -354,6 +381,7 @@ handle_pre_tool_use() {
         return 2
     }
     [ -x "$GATE" ] || { echo "Blocked: $GATE is missing or not executable, so the local review cannot be checked." >&2; return 2; }
+    read_settings "$root" || { echo "Blocked: $SETTINGS_PROBLEM. The local review of this push or PR cannot be checked; repair that file first." >&2; return 2; }
     while IFS= read -r target; do
         [ -n "$target" ] || continue
         if [[ "$target" == BLOCK\ * ]]; then
@@ -367,7 +395,7 @@ handle_pre_tool_use() {
             reason="$(bash "$QUEUE" may-push "${target#BRANCH }" 2>&1)" || {
                 {
                     echo "Blocked by the queue: ${reason#REFUSE }."
-                    echo "A PR of the queue is pushed only when 'scripts/queue/queue.sh next' prints PUSH for it, after the previous PR of the queue is merged (tm-agent-loop, section 9). Build it locally, wait for the merge, then push at PUSH. Do not work around this hook."
+                    echo "A PR of the queue is pushed only when 'scripts/queue/queue.sh next' prints PUSH for it, after the previous PR of the queue is merged (agent-loop, section 9). Build it locally, wait for the merge, then push at PUSH. Do not work around this hook."
                 } >&2
                 return 2
             }
@@ -376,7 +404,7 @@ handle_pre_tool_use() {
         if ! reason="$(cd "$root" && "$GATE" check "$target" 2>&1 >/dev/null)"; then
             {
                 echo "$reason"
-                echo "No push and no PR until the local review of this exact commit allows it (tm-pr-workflow, \"Push and PR\"): review the final commit, fix, review again, write the dispositions, then push. Do not work around this hook."
+                echo "No push and no PR until the local review of this exact commit allows it (pr-workflow, \"Push and PR\"): review the final commit, fix, review again, write the dispositions, then push. Do not work around this hook."
             } >&2
             return 2
         fi
@@ -396,9 +424,9 @@ transcript_report() {
 }
 
 # The hook input (keys and paths, never the report text) for a capture that found no report, in
-# ~/agent-workspace/hook-debug (not the records directory); the newest 10 files are kept.
+# <state_dir>/hook-debug (not the records directory); the newest 10 files are kept.
 write_capture_debug() { # write_capture_debug <input> <transcript> <lines> <last type> <waited>
-    local dir="$HOME/agent-workspace/hook-debug" f
+    local dir="$STATE_DIR/hook-debug" f
     f="$dir/subagent-stop-$(date +%Y%m%dT%H%M%S)-$$.json"
     {
         mkdir -p "$dir" \
@@ -414,15 +442,40 @@ write_capture_debug() { # write_capture_debug <input> <transcript> <lines> <last
 # 2026-12-07 was refused three times with no reason the session could read).
 not_recorded() {
     echo "local review not recorded: $2" >&2
-    "$GATE" not-recorded "$1" "$2" >/dev/null 2>&1 || echo "local review: the reason could not be stored" >&2
+    (cd "${PROJECT:-.}" && "$GATE" not-recorded "$1" "$2") >/dev/null 2>&1 || echo "local review: the reason could not be stored" >&2
+}
+
+# project_of <dir>: the top directory of the clone <dir> belongs to, also for its review tree and any other place inside its
+# git directory, where `git rev-parse --show-toplevel` gives another answer or none.
+project_of() {
+    local common
+    [ -n "$1" ] && common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+        && common="$(cd "$common" 2>/dev/null && pwd -P)" || return 1
+    case "$common" in
+        */.git/review-tree/.git) dirname "${common%/review-tree/.git}" ;;
+        */.git) dirname "$common" ;;
+        *) git -C "$1" rev-parse --show-toplevel 2>/dev/null ;;
+    esac
 }
 
 handle_subagent_stop() {
-    local input="$1" agent msg transcript cwd root sha
+    local input="$1" agent msg transcript cwd root sha rc=0
     agent="$(printf '%s' "$input" | jq -r '.agent_type // empty')"
-    [ "$agent" = pr-reviewer ] || return 0
-    transcript="$(printf '%s' "$input" | jq -r '.agent_transcript_path // empty')"
+    [ -n "$agent" ] || return 0
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty')"
+    # A reviewer that ran outside git is the reviewer of the project the hook runs in: its reason is stored there.
+    PROJECT="$(project_of "${cwd:-$PWD}" || project_of "${CLAUDE_PROJECT_DIR:-}" || project_of "$PWD")" || PROJECT=""
+    if ! read_settings "${PROJECT:-$PWD}"; then
+        not_recorded - "$SETTINGS_PROBLEM. So it is not known whether the agent '$agent' is the reviewer"
+        return 0
+    fi
+    printf '%s' "$input" | jq -e --arg name "$REVIEWER" -f "$SCRIPT_DIR/is-agent.jq" >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+        0) ;;
+        1) return 0 ;;
+        *) not_recorded - "$SCRIPT_DIR/is-agent.jq could not compare the agent '$agent' with the reviewer's name"; return 0 ;;
+    esac
+    transcript="$(printf '%s' "$input" | jq -r '.agent_transcript_path // empty')"
     if [ ! -f "$transcript" ]; then
         not_recorded "${sha:--}" "the reviewer's transcript is missing"
         return 0
@@ -513,6 +566,12 @@ self_test() {
     git init -q -b main "$repo"
     git -C "$repo" config user.email t@example.com
     git -C "$repo" config user.name t
+    # The settings of another project (reviewer demo-reviewer), so that a name left in the code is found.
+    settings() { # settings <repo> [<sed edit>]
+        mkdir -p "$1/config/workflow"
+        sed -e 's#"/srv/demo-state"#"~/demo-state"#' -e "${2:-}" "$SCRIPT_DIR/../check-workflow-config-fixtures/project/project.json" > "$1/config/workflow/project.json"
+    }
+    settings "$repo"
     git -C "$repo" commit -q --allow-empty -m one
     parent="$(git -C "$repo" rev-parse HEAD)"
     git -C "$repo" switch -q -c other
@@ -528,6 +587,7 @@ self_test() {
     git init -q -b main "$repo2"
     git -C "$repo2" config user.email t@example.com
     git -C "$repo2" config user.name t
+    settings "$repo2"
     git -C "$repo2" commit -q --allow-empty -m "other checkout"
     sha2="$(git -C "$repo2" rev-parse HEAD)"
 
@@ -659,9 +719,14 @@ self_test() {
     rm -f "$QUEUE_FILE"
     expect "queue: no queue file, nothing is in the queue" 0 "git push"
     unset QUEUE_FILE
+    # Without QUEUE_FILE the queue is the one in the settings' state folder, which this hook has read already.
+    mkdir -p "$tmp/demo-state/queue"
+    printf '1\tm\tmain\t-\tagent\tplanned\t-\n' > "$tmp/demo-state/queue/queue.tsv"
+    expect "queue: the queue of the settings' state folder decides" 2 "git push"
+    rm -r "$tmp/demo-state/queue"
     expect "calling record from the shell blocks" 2 "scripts/local-review-gate.sh record $sha"
     expect "touching the records directory blocks" 2 "echo x > $tmp/reviews/$sha/report"
-    expect "a path into the records named by its folder blocks" 2 "cat ~/agent-workspace/local-reviews/$sha/report"
+    expect "a path into the records named by its folder blocks" 2 "cat ~/some-state/local-reviews/$sha/report"
     expect "a relative path into the records blocks" 2 "rm local-reviews/$sha/report"
     expect "the bare word local-reviews in a text passes" 0 "echo the word local-reviews is only a word"
     for tool in Write Edit MultiEdit NotebookEdit; do
@@ -716,17 +781,30 @@ self_test() {
             '{hook_event_name:"SubagentStop",agent_type:$t,agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err"
     }
     report() { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nNo findings.' "$1"; }
-    capture pr-reviewer "$head3" "$(report "$head3")" || fails=$((fails + 1))
+    capture demo-reviewer "$head3" "$(report "$head3")" || fails=$((fails + 1))
     expect "reviewer report captured by SubagentStop allows the push" 0 "git push"
     git -C "$repo" commit -q --allow-empty -m four
     head4="$(git -C "$repo" rev-parse HEAD)"
-    capture pr-reviewer "$head3" "$(report "$head4")" || fails=$((fails + 1))
+    capture demo-reviewer "$head3" "$(report "$head4")" || fails=$((fails + 1))
     expect "forged REVIEWED_SHA (reviewer ran on another commit) is not recorded" 2 "git push"
-    capture pr-reviewer "$head4" "NO_VERDICT: TREE_NOT_CLEAN" || fails=$((fails + 1))
+    capture demo-reviewer "$head4" "NO_VERDICT: TREE_NOT_CLEAN" || fails=$((fails + 1))
     expect "NO_VERDICT is not recorded" 2 "git push"
     capture general-purpose "$head4" "$(report "$head4")" || fails=$((fails + 1))
     expect "another agent type is not recorded" 2 "git push"
-    capture pr-reviewer "$head4" "$(report "$head4")" || fails=$((fails + 1))
+    # The name is matched exactly: alone, or after one plugin name and a colon.
+    local reviewer=demo-reviewer bad
+    for bad in pr-reviewer some-plugin:pr-reviewer "x$reviewer" "$reviewer-two" "$(printf '%s' "$reviewer" | tr '[:lower:]' '[:upper:]')" " $reviewer" "$reviewer " \
+        "$reviewer"$'\n' ":$reviewer" "a:b:$reviewer" "$reviewer:" "a:$reviewer:b" "a: $reviewer" "a b:$reviewer" " :$reviewer" \
+        "a:x$reviewer" "a:$reviewer-two" "a:$reviewer"$'\n' "a/$reviewer" "$reviewer:other"; do
+        capture "$bad" "$head4" "$(report "$head4")" || fails=$((fails + 1))
+        expect "the agent '${bad//$'\n'/\\n}' is not recorded as the reviewer" 2 "git push"
+        rm -rf -- "${LOCAL_REVIEWS_DIR:?}/$head4"   # a wrong record must not hide the next case
+    done
+    capture "some-plugin:$reviewer" "$head4" "$(report "$head4")" || fails=$((fails + 1))
+    expect "the reviewer of a plugin (<plugin>:<name>) is recorded" 0 "git push"
+    git -C "$repo" commit -q --allow-empty -m four-b
+    head4="$(git -C "$repo" rev-parse HEAD)"
+    capture demo-reviewer "$head4" "$(report "$head4")" || fails=$((fails + 1))
     expect "reviewer report on the new commit allows the push" 0 "git push"
     # A reviewer that ends with plain text instead of a handback call.
     git -C "$repo" commit -q --allow-empty -m five
@@ -734,7 +812,7 @@ self_test() {
     jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
         '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"text",text:$m}]}}' >"$tr"
     at_tree "$head5"
-    jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>&1 || fails=$((fails + 1))
+    jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"demo-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>&1 || fails=$((fails + 1))
     expect "a plain final message is recorded too" 0 "git push"
     # The start directory: a review run anywhere but the review tree (the root and the review input included) is not
     # recorded, and the message names the review tree; so is one whose tree is at another commit.
@@ -746,7 +824,7 @@ self_test() {
         at_tree "$head5"
         jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
             '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
-        jq -n --arg p "$tr" --arg d "$where" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
+        jq -n --arg p "$tr" --arg d "$where" '{hook_event_name:"SubagentStop",agent_type:"demo-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
         if grep -qF "start the reviewer from the review tree (cd $rtree)" "$tmp/err"; then
             echo "ok   a review run from $(basename "$where") names the review tree"
         else
@@ -770,7 +848,7 @@ self_test() {
     at_tree "$head4"
     jq -nc --arg s "$head5" --arg m "$(report "$head5")" \
         '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x")}},{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
-    jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
+    jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"demo-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
     if grep -qF "the review tree is at $head4, the reviewer was started on $head5" "$tmp/err"; then
         echo "ok   a review tree at another commit is named"
     else
@@ -784,7 +862,7 @@ self_test() {
     local pre hb cut t0 elapsed n dbg wait_cfg
     pre="$tmp/pre.jsonl"
     new_head() { git -C "$repo" commit -q --allow-empty -m "$1"; git -C "$repo" rev-parse HEAD; }
-    stop_input() { jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"pr-reviewer",agent_transcript_path:$p,cwd:$d,session_id:"s1",last_assistant_message:null}'; }
+    stop_input() { jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"demo-reviewer",agent_transcript_path:$p,cwd:$d,session_id:"s1",last_assistant_message:null}'; }
     prepare() { # prepare <sha>: the review tree at <sha>, the transcript so far (the first user entry and a tool call), no report; hb = the handback line
         at_tree "$1"
         jq -nc --arg s "$1" '{type:"user",message:{role:"user",content:("SHA: " + $s + "\nBASE: x\nINPUT_DIR: /x\nTASK: t")}},
@@ -808,8 +886,8 @@ self_test() {
     expect "a half-written last line that is completed later is recorded" 0 "git push"
     # 3. the report never arrives: the hook waits the configured time, exits 0, records nothing, says the numbers
     head5="$(new_head eight)"; prepare "$head5"
-    mkdir -p "$tmp/agent-workspace/hook-debug"
-    for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo '{}' > "$tmp/agent-workspace/hook-debug/subagent-stop-2000010${n}T000000-$n.json"; touch -t "20000101000$((n % 10))" "$tmp/agent-workspace/hook-debug/subagent-stop-2000010${n}T000000-$n.json"; done
+    mkdir -p "$tmp/demo-state/hook-debug"
+    for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo '{}' > "$tmp/demo-state/hook-debug/subagent-stop-2000010${n}T000000-$n.json"; touch -t "20000101000$((n % 10))" "$tmp/demo-state/hook-debug/subagent-stop-2000010${n}T000000-$n.json"; done
     rc=0; t0=$SECONDS
     stop_input | LOCAL_REVIEW_CAPTURE_WAIT_SECONDS=2 bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
     elapsed=$((SECONDS - t0))
@@ -819,8 +897,8 @@ self_test() {
         echo "FAIL a report that never arrives: rc=$rc elapsed=${elapsed}s stderr: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1))
     fi
     expect "a report that never arrives records nothing" 2 "git push"
-    dbg="$(ls -1 "$tmp"/agent-workspace/hook-debug/subagent-stop-*.json 2>/dev/null | wc -l | tr -d ' ')"
-    if [ "$dbg" = 10 ] && ! grep -rq 'VERDICT' "$tmp/agent-workspace/hook-debug" && grep -lq '"keys"' "$tmp"/agent-workspace/hook-debug/*.json; then
+    dbg="$(ls -1 "$tmp"/demo-state/hook-debug/subagent-stop-*.json 2>/dev/null | wc -l | tr -d ' ')"
+    if [ "$dbg" = 10 ] && ! grep -rq 'VERDICT' "$tmp/demo-state/hook-debug" && grep -lq '"keys"' "$tmp"/demo-state/hook-debug/*.json; then
         echo "ok   the debug file is written without report text and the newest 10 are kept"
     else
         echo "FAIL the debug file: $dbg files kept, expected 10 with keys and no report text" >&2; fails=$((fails + 1))
@@ -834,6 +912,67 @@ self_test() {
     elapsed=$((SECONDS - t0))
     if [ "$elapsed" -lt "$wait_cfg" ]; then echo "ok   a report already there is read without waiting (${elapsed}s)"; else echo "FAIL a report already there waited ${elapsed}s" >&2; fails=$((fails + 1)); fi
     expect "a report already there (bad last line skipped) is recorded" 0 "git push"
+
+    # HEAD is reviewed and allowed here. Settings that cannot be read block what this hook checks, and nothing else.
+    local settings_file="$repo/config/workflow/project.json" mode records="$LOCAL_REVIEWS_DIR"
+    says() { # says <name> <text>: the last stderr holds it
+        if grep -qF -- "$2" "$tmp/err"; then echo "ok   $1"; else echo "FAIL $1: no '$2' in: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    for mode in missing empty malformed; do
+        case "$mode" in missing) rm -f "$settings_file" ;; empty) : > "$settings_file" ;; malformed) echo '{' > "$settings_file" ;; esac
+        expect "settings $mode: a push blocks" 2 "git push"
+        says "settings $mode: the push's reason names the file" "config/workflow/project.json"
+        expect "settings $mode: a PR creation blocks" 2 "gh pr create --base main --body-file b.md"
+        says "settings $mode: the PR's reason names the file" "config/workflow/project.json"
+        expect "settings $mode: another command passes" 0 "ls"
+        expect "settings $mode: the repair of the file passes" 0 "git checkout -- config/workflow/project.json"
+        unset LOCAL_REVIEWS_DIR
+        expect "settings $mode: a command that names the records blocks" 2 "rm -r $tmp/demo-state/local-reviews"
+        says "settings $mode: it blocks as a command on the records" "local-reviews directory; run the reviewer instead"
+        export LOCAL_REVIEWS_DIR="$records"
+    done
+    settings "$repo" 's/"demo-reviewer"/""/'
+    expect "an empty reviewer name blocks a push" 2 "git push"
+    says "an empty reviewer name is named" "reviewer_agent is an empty string"
+    settings "$repo"
+    expect "settings repaired: the push is allowed again" 0 "git push"
+    # A command that is no push starts no reader; a push starts it once for this hook.
+    mkdir -p "$tmp/count"
+    printf '#!/bin/bash\necho read >> "%s"\nexec "%s" "$@"\n' "$tmp/count/log" "$(command -v python3)" > "$tmp/count/python3"; chmod +x "$tmp/count/python3"
+    : > "$tmp/count/log"; PATH="$tmp/count:$PATH" expect "a harmless command with a counted reader" 0 "git status && ls"
+    if [ ! -s "$tmp/count/log" ]; then echo "ok   a harmless command does not read the settings"; else echo "FAIL a harmless command read the settings" >&2; fails=$((fails + 1)); fi
+    PATH="$tmp/count:$PATH" expect "a push with a counted reader" 0 "git push"
+    if [ "$(grep -c read "$tmp/count/log")" = 1 ]; then echo "ok   a push reads the settings once"; else echo "FAIL a push read the settings $(grep -c read "$tmp/count/log") times" >&2; fails=$((fails + 1)); fi
+    # A copy of the hook without the reader blocks the push.
+    local hook_here="$hook"
+    mkdir -p "$tmp/alone/claude-hooks"; cp "$hook" "$tmp/alone/claude-hooks/"; cp "$GATE" "$tmp/alone/"
+    hook="$tmp/alone/claude-hooks/$(basename "$hook")"
+    expect "without the reader a push blocks" 2 "git push"
+    says "without the reader the reason names the file" "config/workflow/project.json"
+    expect "without the reader another command passes" 0 "git status"
+    hook="$hook_here"
+
+    # The records and their reasons with the settings' own state folder, and with settings that cannot be read.
+    unset LOCAL_REVIEWS_DIR
+    head5="$(new_head ten)"; prepare "$head5"; printf '%s\n' "$hb" >>"$tr"
+    rm -f "$settings_file"
+    rc=0; stop_input | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
+    if [ "$rc" = 0 ]; then echo "ok   settings missing: the reviewer's end is not blocked"; else echo "FAIL settings missing at the reviewer's end: exit $rc" >&2; fails=$((fails + 1)); fi
+    says "settings missing: the review is not recorded, with the reason" "not recorded: the project's settings (config/workflow/project.json) cannot be used"
+    if [ ! -e "$tmp/demo-state/local-reviews" ] && [ ! -e "$records/$head5" ]; then echo "ok   settings missing: nothing is recorded"; else echo "FAIL settings missing: something is recorded" >&2; fails=$((fails + 1)); fi
+    settings "$repo"
+    expect "a review that ended with broken settings allows no push" 2 "git push"
+    says "its reason is kept and printed after the repair" "(config/workflow/project.json) cannot be used: is missing"
+    stop_input | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
+    if [ -f "$tmp/demo-state/local-reviews/$head5/report" ]; then echo "ok   the report is recorded in the settings' state folder"; else echo "FAIL no report in the settings' state folder: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    expect "the review in the settings' state folder allows the push" 0 "git push"
+    # A reviewer that ran outside git: the reason is stored for the project the hook runs in.
+    mkdir -p "$tmp/nowhere"; head5="$(new_head eleven)"; prepare "$head5"; printf '%s\n' "$hb" >>"$tr"
+    (cd "$repo" && stop_input | jq --arg d "$tmp/nowhere" '.cwd = $d' | bash "$hook" >/dev/null 2>"$tmp/err") || fails=$((fails + 1))
+    says "a review run outside git is not recorded" "which is not in a git repository"
+    expect "a review run outside git allows no push" 2 "git push"
+    says "and the reason is printed" "which is not in a git repository"
+    export LOCAL_REVIEWS_DIR="$records"
 
     if [ "$fails" -ne 0 ]; then
         echo "require-local-review.sh self-test: $fails failed" >&2
@@ -853,7 +992,7 @@ if ! command -v jq >/dev/null 2>&1; then
     # Without jq the input cannot be read: block anything that mentions a push, a PR creation or the
     # review records (any tool, so the file-tool guard holds too).
     if printf '%s' "$INPUT" | grep -qE 'git.*push|gh.*pr.*create|local-reviews' \
-        || printf '%s' "$INPUT" | grep -qF -e "${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}"; then
+        || printf '%s' "$INPUT" | grep -qF -e "${LOCAL_REVIEWS_DIR:-local-reviews}"; then
         echo "Blocked: jq is needed to check the local review before a push or PR, or a write to the review records, and is not installed." >&2
         exit 2
     fi

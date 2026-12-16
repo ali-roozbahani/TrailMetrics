@@ -1,0 +1,23 @@
+{
+  "name": "player",
+  "owner_login": "player-owner",
+  "bot_login": "player-bot",
+  "workspace": "/srv/player",
+  "state_dir": "/srv/player-state",
+  "reviewer_agent": "reviewer",
+  "worker_agent": "worker",
+  "required_checks": ["Checks"],
+  "platforms": [
+    { "id": "web", "label": "Web", "ci_build_job": "Web build — all", "ui_suites": [] },
+    { "id": "desk", "label": "Desk", "ci_build_job": "Desk build", "ui_suites": [] },
+    { "id": "tv", "label": "TV", "ci_build_job": "TV build", "ui_suites": [] }
+  ],
+  "secret_files": [],
+  "shared_daemons": [],
+  "not_yet_tracked_patterns": [],
+  "classifier_checks": [],
+  "worktree_leftover_dirs": [],
+  "kept_processes": [],
+  "self_test_groups": [],
+  "open_skill_folders": []
+}

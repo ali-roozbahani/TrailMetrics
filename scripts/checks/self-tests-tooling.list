@@ -75,3 +75,8 @@ tooling	ios version settings self-test	scripts/check-ios-version-settings.sh
 tooling	design tokens check self-test	scripts/check-design-tokens.sh
 tooling	cold start compare self-test	scripts/perf/cold-start-compare.sh
 tooling	measure scope self-test	scripts/perf/measure-scope.sh
+tooling	gate wiring self-test	scripts/checks/gate-wiring.sh
+tooling	workflow config self-test	scripts/check-workflow-config.sh
+tooling	project config reader self-test	scripts/lib/project-config.sh
+tooling	neutral check self-test	scripts/check-neutral.sh
+tooling	second project self-test	scripts/checks/second-project.sh

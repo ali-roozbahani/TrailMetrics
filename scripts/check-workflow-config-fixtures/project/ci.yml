@@ -1,0 +1,18 @@
+name: CI
+on:
+  push:
+    branches: [ main ]
+jobs:
+  policy:
+    name: Policy — checks
+    steps:
+      - name: Not a job
+        run: "true"
+  web:
+    name: Web build — all   # a comment
+    steps:
+      - run: "true"
+  desk:
+    name: "Desk build"
+    steps:
+      - run: "true"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Cancels the workflow runs of an open pull request's current head that have not finished, at the moment
-# the agent decides to push a fix (tm-agent-loop, section 6, watching-ci.md): the fix replaces that head, and
+# the agent decides to push a fix (agent-loop, section 6, watching-ci.md): the fix replaces that head, and
 # the old head's CI would otherwise keep a runner busy until the push cancels it (ci.yml uses `cancel-in-progress`). The one place where the loop cancels a run; it never cancels
 # anything else, and `scripts/rerun-failed-once.sh` and `scripts/wait-for-checks.sh` never do.
 #
@@ -19,7 +19,7 @@
 # may still be running. Exit 1: refused (reason on stderr). Exit 2: usage error, a missing tool, a `gh`
 # read that failed or a cancel that failed. Cancelling takes a few
 # seconds to show; the runs of the superseded head then end as `cancelled`, which is expected
-# (tm-agent-loop, section 6, watching-ci.md, "SUPERSEDED").
+# (agent-loop, section 6, watching-ci.md, "SUPERSEDED").
 #
 # --self-test runs every case in scripts/cancel-head-ci-fixtures/ against a fake `gh` (no network): a case
 # directory holds `arg`, pr.json, runs.json, `login` (the account), `expected` (output), `expected-exit`,
@@ -29,12 +29,18 @@
 # Bash 3.2 compatible.
 set -u
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FIXTURES="$ROOT/scripts/cancel-head-ci-fixtures"
+# Where things are (owner decision D12 of docs/epics/neutral-workflow.md): the repository of the PR is the git work tree of the
+# current directory (`gh` reads its remote there); the fixtures are found from this script's own folder. Outside a git work
+# tree it fails closed: exit 2 with the reason on stderr, nothing read and nothing cancelled.
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || { echo "cancel-head-ci: cannot find its own folder" >&2; exit 2; }
+SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
+FIXTURES="$SELF_DIR/cancel-head-ci-fixtures"
 USAGE="usage: scripts/cancel-head-ci.sh <PR number> | --self-test"
 
 cancel_runs() {
-    local pr="$1" d me json sha state author head_repo base_repo n=0 done_n=0 failed_n=0 id name rows status out
+    local pr="$1" d me json sha state author head_repo base_repo n=0 done_n=0 failed_n=0 id name rows status out top
+    top="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -n "$top" ] && cd "$top" \
+        || { echo "cancel-head-ci: $PWD is in no git work tree: the PR's repository is the current directory's" >&2; exit 2; }
     d="$(mktemp -d)"
     CANCEL_TMP="$d"
     trap 'rm -rf "$CANCEL_TMP"' EXIT
@@ -72,14 +78,19 @@ cancel_runs() {
 }
 
 self_test() {
-    local failed=0 dir name expected expected_exit actual code state posts want_posts errout
+    local failed=0 dir name expected expected_exit actual code state posts want_posts errout tmp
+    # The cases run in a scratch git work tree, the repository of the PR (D12); GIT_CEILING_DIRECTORIES keeps git from looking
+    # above the scratch folder.
+    tmp="$(cd "$(mktemp -d)" && pwd -P)" && mkdir -p "$tmp/repo/sub" "$tmp/plain" && git init -q "$tmp/repo" \
+        || { echo "FAIL no scratch repository"; echo "cancel-head-ci: self-test FAILED"; exit 1; }
     for dir in "$FIXTURES"/*/; do
         name="$(basename "$dir")"
         expected="$(cat "$dir/expected")"
         expected_exit="$(cat "$dir/expected-exit")"
         want_posts="$(cat "$dir/expected-posts" 2>/dev/null)"
         state="$(mktemp -d)"
-        actual="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$dir" FAKE_GH_STATE="$state" "$0" $(cat "$dir/arg") 2>"$state/stderr")"
+        # shellcheck disable=SC2046 # the case's argument, one word
+        actual="$(cd "$tmp/repo/sub" && GIT_CEILING_DIRECTORIES="$tmp" PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$dir" FAKE_GH_STATE="$state" "$SELF" $(cat "$dir/arg") 2>"$state/stderr")"
         code=$?
         posts="$(cat "$state/posts" 2>/dev/null)"
         errout="$(cat "$state/stderr" 2>/dev/null)"
@@ -96,9 +107,24 @@ self_test() {
             failed=1
         fi
     done
-    "$0" > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL no argument does not exit 2"; failed=1; }
-    "$0" abc > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric argument does not exit 2"; failed=1; }
-    "$0" 1 2 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL two arguments do not exit 2"; failed=1; }
+    # Outside a git work tree: exit 2 with the reason, no output, no cancel call, even for a PR whose runs would be cancelled.
+    state="$(mktemp -d)"
+    actual="$(cd "$tmp/plain" && GIT_CEILING_DIRECTORIES="$tmp" PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/cancels-the-unfinished-runs" FAKE_GH_STATE="$state" "$SELF" 12 2>"$state/stderr")"
+    code=$?
+    posts="$(cat "$state/posts" 2>/dev/null)"
+    errout="$(cat "$state/stderr" 2>/dev/null)"
+    rm -rf "$state"
+    if [ -z "$actual" ] && [ "$code" = 2 ] && [ -z "$posts" ] \
+        && [ "$errout" = "cancel-head-ci: $tmp/plain is in no git work tree: the PR's repository is the current directory's" ]; then
+        echo "ok   outside a git work tree: fails closed (exit $code, no cancel call)"
+    else
+        echo "FAIL outside a git work tree: exit $code, output [$actual], posts [$posts], stderr [$errout]"
+        failed=1
+    fi
+    rm -rf -- "$tmp"
+    "$SELF" > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL no argument does not exit 2"; failed=1; }
+    "$SELF" abc > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL a non-numeric argument does not exit 2"; failed=1; }
+    "$SELF" 1 2 > /dev/null 2>&1; [ $? = 2 ] || { echo "FAIL two arguments do not exit 2"; failed=1; }
     if [ "$failed" = 0 ]; then echo "cancel-head-ci: self-test passed"; else echo "cancel-head-ci: self-test FAILED"; fi
     exit "$failed"
 }

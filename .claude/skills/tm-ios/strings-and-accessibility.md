@@ -51,7 +51,7 @@ no code change.
   `TextField`, `.navigationTitle`, `.alert`, `.accessibilityLabel` and similar). Both cover
   production sources of the packages, the app target and the widget only. They cannot see a
   `String` that is shown later (`Text(message)`), so review checks that those strings are made
-  with `String(localized:bundle:)` (`tm-pr-review`). Self-test of the rules:
+  with `String(localized:bundle:)` (`pr-review`). Self-test of the rules:
   `scripts/check-localized-strings.sh --self-test` (in the gate's iOS steps).
 - A package's tests resolve one of its keys through `Bundle.module` with
   `LocalizationAssertions.assertResolves` (TestSupport); copy `HistoryTests/LocalizationTests.swift`

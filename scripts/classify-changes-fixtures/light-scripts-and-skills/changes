@@ -1,5 +1,5 @@
 M	scripts/queue/queue.sh
-M	.claude/skills/tm-agent-loop/queue.md
+M	.claude/skills/agent-loop/queue.md
 M	.claude/settings.json
 M	docs/a.md
 M	CLAUDE.md

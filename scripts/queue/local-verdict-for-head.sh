@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The local review that still holds for a PR's head (tm-agent-loop, merge condition 4), when the head
+# The local review that still holds for a PR's head (agent-loop, merge condition 4), when the head
 # is a merge-only update of a reviewed commit (GitHub's update of the branch,
 # scripts/queue/update-branch.sh). Read-only.
 #
@@ -8,8 +8,8 @@
 #
 # Starting at the head, it walks back to the first parent over commits that
 # scripts/queue/merge-only-check.sh accepts, to the newest commit with a recorded local review
-# (${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}/<sha>/report, written by
-# scripts/local-review-gate.sh). That review counts only when its verdict is APPROVE and
+# (${LOCAL_REVIEWS_DIR:-<state_dir>/local-reviews}/<sha>/report, written by scripts/local-review-gate.sh; `state_dir` is in
+# the settings of the project of the cwd, config/workflow/project.json, read with scripts/lib/project-config.sh). That review counts only when its verdict is APPROVE and
 # `scripts/local-review-gate.sh check <sha>` allows it (no [blocking], every [important] disposed).
 # A commit with a recorded review ends the walk, whatever its verdict. At most 20 updates are walked.
 #
@@ -21,18 +21,31 @@
 #   NONE <reason>                           exit 1: the review is not APPROVE or not allowed, a
 #                                           commit on the way has no review and is not merge-only,
 #                                           the head is not in the clone, more than 20 updates
-# Exit 2: usage error, a failed `gh` call. Bash 3.2 compatible.
+# Exit 2: usage error, a failed `gh` call, settings that are needed and cannot be read. Bash 3.2 compatible.
 set -u -o pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 DIR="$(dirname "$SELF")"
 GATE="$DIR/../local-review-gate.sh"
-REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-$HOME/agent-workspace/local-reviews}"
+READER="$DIR/../lib/project-config.sh"
+REVIEWS_DIR="${LOCAL_REVIEWS_DIR:-}"
 MAX_UPDATES=20
 USAGE="usage: scripts/queue/local-verdict-for-head.sh <PR number | head SHA> | --self-test"
 
 die() { echo "local-verdict-for-head: $*" >&2; exit 2; }
 none() { echo "NONE $*"; exit 1; }
+
+# need_reviews_dir: sets REVIEWS_DIR from the project's settings unless the environment named it.
+need_reviews_dir() {
+    local why state
+    [ -z "$REVIEWS_DIR" ] || return 0
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && state="$(project_config_get state_dir)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        die "the project's settings (config/workflow/project.json) cannot be used, so the recorded reviews are not known: ${why#config/workflow/project.json: }"
+    fi
+    REVIEWS_DIR="$state/local-reviews"
+}
 
 walk() {
     local c="$1" n=0 verdict reason
@@ -59,7 +72,7 @@ walk() {
 }
 
 self_test() {
-    local tmp fails=0 out rc r H L U1 U2 C X
+    local tmp fails=0 out rc r H L U1 U2 C X c
     tmp="$(mktemp -d)"
     trap 'rm -rf -- "$tmp"' EXIT
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$tmp" LOCAL_REVIEWS_DIR="$tmp/reviews"
@@ -114,6 +127,25 @@ self_test() {
     expect "a merge of a non-main branch is not walked over" "NONE ${X:0:12} has no recorded review and is not a merge-only update: its second parent $(g rev-parse --short=12 side4) is not on origin/main" 1 "$X"
     expect "a head not in the clone" "NONE the head $(printf '%.12s' "$(printf 'e%.0s' $(seq 40))") is not in the local clone (git fetch origin)" 1 "$(printf 'e%.0s' $(seq 40))"
     out="$(bash "$SELF" abc 2>&1)"; [ $? = 2 ] && echo "ok   usage error exits 2" || { echo "FAIL usage error does not exit 2" >&2; fails=$((fails + 1)); }
+    # Without LOCAL_REVIEWS_DIR the records are in the state folder of the settings (another project's here). Settings that
+    # cannot be read: exit 2, no APPROVE, although the record is there.
+    local settings="$r/config/workflow/project.json" broken
+    mkdir -p "$(dirname "$settings")" "$tmp/demo-state/local-reviews"
+    sed 's#"/srv/demo-state"#"~/demo-state"#' "$DIR/../check-workflow-config-fixtures/project/project.json" > "$settings"
+    cp -R "$LOCAL_REVIEWS_DIR/$H" "$tmp/demo-state/local-reviews/"
+    unset LOCAL_REVIEWS_DIR
+    expect "the record in the settings' state folder" "APPROVE $H (2 updates)" 0 "$U2"
+    expect "a commit with a record elsewhere only" "NONE ${C:0:12} has no recorded review and is not a merge-only update: has 1 parent(s), not 2" 1 "$C"
+    for broken in missing empty malformed; do
+        case "$broken" in missing) rm -f "$settings" ;; empty) : > "$settings" ;; malformed) echo '{' > "$settings" ;; esac
+        for c in "$H" 7; do
+            out="$(cd "$r" && STUB_HEAD="$H" PATH="$tmp/bin:$PATH" bash "$SELF" "$c" 2>&1)"; rc=$?
+            case "$rc $out" in
+                "2 local-verdict-for-head: "*"(config/workflow/project.json) cannot be used"*) echo "ok   settings $broken: no verdict for ${c:0:7}" ;;
+                *) echo "FAIL settings $broken: exit $rc: $out" >&2; fails=$((fails + 1)) ;;
+            esac
+        done
+    done
     if [ "$fails" = 0 ]; then echo "local-verdict-for-head.sh self-test: all passed"; else echo "local-verdict-for-head.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?
@@ -123,8 +155,10 @@ self_test() {
 [ "$1" != --self-test ] || self_test
 git rev-parse --git-dir >/dev/null 2>&1 || die "not in a git repository"
 if [[ "$1" =~ ^[0-9a-f]{40}$ ]]; then
+    need_reviews_dir
     walk "$1"
 elif [[ "$1" =~ ^[0-9]+$ ]]; then
+    need_reviews_dir
     head="$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .head.sha 2>/dev/null)" || die "gh api failed reading PR $1"
     [[ "$head" =~ ^[0-9a-f]{40}$ ]] || die "PR $1 has no head sha"
     walk "$head"

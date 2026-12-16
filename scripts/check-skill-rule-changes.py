@@ -21,7 +21,7 @@ blocking, and every word that starts with escalat (escalate, escalates, escalate
 ESCALATE_TO_HUMAN); whole words, case-insensitive, the two-word ones with any whitespace between
 their words. Why the last two: a rule written as "... stay an escalation" or "is blocking" holds
 none of the others, and its weakening must not slip past (owner decision of 2026-12-06; an extra
-listed line costs only a note in a PR that tm-pr-review item 10 already escalates).
+listed line costs only a note in a PR that pr-review item 10 already escalates).
 A rewritten rule line is listed whatever changed in one of its rule sentences, a number included.
 
 What is not listed:
@@ -56,9 +56,9 @@ Files:
     that only gains or loses its newline reappears unchanged and is not listed.
   - Control characters in a path or a line are printed as \\xNN; a line's trailing CR is dropped.
 
-Front matter: for every Markdown file (`*.md`) in the five reference skill folders that CODEOWNERS
-leaves ownerless (FRONT_MATTER_FOLDERS, the same folders as UNOWNED_PATTERNS in
-check-protected-paths.py, which the self-test checks), the YAML front matter on the base side and on
+Front matter: for every Markdown file (`*.md`) in the reference skill folders that CODEOWNERS
+leaves ownerless (`open_skill_folders` in the project's settings, config/workflow/project.json, the list that
+check-protected-paths.py uses too), the YAML front matter on the base side and on
 the head side are compared, and a file whose front matter differs is one item
 `<file>:-: (front matter changed) <how>`, reported under its base path (its head path when it is new).
 Front matter is the block from a first line `---` to the next line `---`; a file whose first line
@@ -67,15 +67,20 @@ unsure case lists, it does not hide). Added, removed and edited front matter all
 deleted file and a rename into or out of those folders included (the side outside them has none).
 Why: an agent may edit the Markdown files of those folders without a human (their CODEOWNERS lines
 are ownerless, and check-protected-paths.py leaves only Markdown there open), and
-front matter can carry settings; tm-pr-review item 3 escalates each such item. These items are not
+front matter can carry settings; pr-review item 3 escalates each such item. These items are not
 rule-word items, and item 10 does not judge them.
+The folders are those of the settings in the <base> commit, read from git with the reader next to this script
+(lib/project-config.sh --file), never those of the working tree or of <head>: a diff that takes a folder off the list is
+still judged by the list it started from. A base without a settings file has no list that could be trusted to be complete,
+so there the front matter of every Markdown file of the repository is compared: more is listed, nothing is missed.
+Settings of the base that cannot be read are an error (exit 2).
 
 The diff options are fixed (myers, indent heuristic, no context, no external diff or textconv)
 so the user's git config can't change which lines are removed.
 """
 
-import ast
 import errno
+import json
 import os
 import re
 import shutil
@@ -104,16 +109,10 @@ SENTENCE_END = re.compile(r"([.!?])[)\"*_`]*$")
 OPENERS = "([\"*_`"
 ABBREVIATIONS = {"e.g.", "i.e.", "etc.", "vs.", "cf."}
 LIST_MARKER = re.compile(r"[-*+]|\d+\.")
-# The reference skill folders whose Markdown an agent may edit (ownerless in CODEOWNERS): a change of the front
-# matter of a Markdown file in them is listed. Kept equal to UNOWNED_PATTERNS of
-# check-protected-paths.py (checked by the self-test; CI runs this script without that one).
-FRONT_MATTER_FOLDERS = (
-    ".claude/skills/tm-ios/",
-    ".claude/skills/tm-android/",
-    ".claude/skills/tm-kmp-shared/",
-    ".claude/skills/tm-testing/",
-    ".claude/skills/tm-robustness/",
-)
+SETTINGS = "config/workflow/project.json"
+READER = Path(__file__).resolve().parent / "lib" / "project-config.sh"
+# The folders of a base without settings: every path starts with it.
+EVERY_FOLDER = ("",)
 
 
 class GitError(Exception):
@@ -274,8 +273,35 @@ def items_for(repo, base, head, status, old, old_blob, new):
     return items
 
 
-def front_matter_scope(path):
-    return path.endswith(".md") and path.startswith(FRONT_MATTER_FOLDERS)
+def front_matter_folders(repo, base):
+    """The reference skill folders whose Markdown an agent may edit (ownerless in CODEOWNERS), as path prefixes: the list
+    of the settings in the commit `base`. EVERY_FOLDER when that commit has no settings file."""
+    if not git(repo, ["ls-tree", "-z", "--full-tree", base, "--", SETTINGS]):
+        return EVERY_FOLDER
+    unusable = f"the settings of the base ({SETTINGS}) cannot be used: "
+    if not READER.is_file():
+        raise GitError(f"{unusable}{READER} is missing")
+    content = git(repo, ["show", f"{base}:{SETTINGS}"])
+    with tempfile.TemporaryDirectory(prefix="rule-changes-settings-") as tmp:
+        copy = Path(tmp) / "project.json"
+        copy.write_bytes(content)
+        try:
+            result = subprocess.run(["bash", str(READER), "--file", str(copy), "--dump"], capture_output=True)
+        except OSError as error:
+            raise GitError(f"{unusable}{error}")
+    if result.returncode != 0:
+        reason = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise GitError(unusable + (reason[-1].replace(f"project-config: {SETTINGS}: ", "") if reason else "no reason given"))
+    rows = [line.split("\t") for line in result.stdout.decode("utf-8").splitlines()]
+    counts = [row[2] for row in rows if row[:2] == ["N", "open_skill_folders"]]
+    folders = tuple(row[2].lstrip("/") for row in rows if row[:2] == ["L", "open_skill_folders"])
+    if counts != [str(len(folders))]:
+        raise GitError(unusable + "the reader gave no complete answer")
+    return folders
+
+
+def front_matter_scope(path, folders):
+    return path.endswith(".md") and path.startswith(folders)
 
 
 def front_matter(content):
@@ -291,10 +317,10 @@ def front_matter(content):
     return lines[1:]
 
 
-def front_matter_item(repo, head, status, old, old_blob, new):
+def front_matter_item(repo, head, folders, status, old, old_blob, new):
     """The front-matter item of one raw diff entry, as (path, None, text), or None."""
-    old_in = status != "A" and front_matter_scope(old)
-    new_in = status != "D" and front_matter_scope(new)
+    old_in = status != "A" and front_matter_scope(old, folders)
+    new_in = status != "D" and front_matter_scope(new, folders)
     if not old_in and not new_in:
         return None
     before = front_matter(git(repo, ["cat-file", "blob", old_blob])) if old_in else None
@@ -308,15 +334,16 @@ def front_matter_item(repo, head, status, old, old_blob, new):
     else:
         how = "front matter edited"
     return (old if old_in else new, None,
-            f"(front matter changed) {how}; front matter can carry settings (tm-pr-review, item 3)")
+            f"(front matter changed) {how}; front matter can carry settings (pr-review, item 3)")
 
 
 def list_items(repo, base, head):
     base, head = resolve(repo, base), resolve(repo, head)
+    folders = front_matter_folders(repo, base)
     items = []
     for status, old, old_blob, new in changed_entries(repo, base, head):
         items.extend(items_for(repo, base, head, status, old, old_blob, new))
-        fm_item = front_matter_item(repo, head, status, old, old_blob, new)
+        fm_item = front_matter_item(repo, head, folders, status, old, old_blob, new)
         if fm_item:
             items.append(fm_item)
     items.sort(key=lambda item: (item[0], item[1] or 0))
@@ -506,15 +533,37 @@ def remove_scratch(path, rmtree=shutil.rmtree, sleep=time.sleep, attempts=5):
                                    f"still present: {shown or 'nothing'}") from last
 
 
+# The settings that every fixture's two commits get: the open folders that the fixtures are written for.
+FIXTURE_FOLDERS = ("/.claude/skills/tm-ios/", "/.claude/skills/tm-android/", "/.claude/skills/tm-kmp-shared/",
+                   "/.claude/skills/tm-testing/", "/.claude/skills/tm-robustness/")
+
+
+def settings_text(folders):
+    return json.dumps({
+        "name": "scratch", "owner_login": "scratch-owner", "bot_login": "scratch-bot", "workspace": "/srv/scratch",
+        "state_dir": "/srv/scratch-state", "reviewer_agent": "reviewer", "worker_agent": "worker",
+        "required_checks": ["Checks"], "platforms": [], "secret_files": [], "shared_daemons": [],
+        "open_skill_folders": list(folders), "not_yet_tracked_patterns": [], "classifier_checks": [],
+        "worktree_leftover_dirs": [], "kept_processes": [], "self_test_groups": []}, indent=2) + "\n"
+
+
 def commit_tree(repo, tree, message):
+    files = {SETTINGS: settings_text(FIXTURE_FOLDERS).encode("utf-8")}
+    if tree.is_dir():
+        for src in sorted(p for p in tree.rglob("*") if p.is_file()):
+            files[str(fixture_path(src.relative_to(tree)))] = src.read_bytes()
+    return commit_files(repo, files, message)
+
+
+def commit_files(repo, files, message):
+    """A commit that holds exactly `files` ({path: bytes})."""
     for child in repo.iterdir():
         if child.name != ".git":
             subprocess.run(["rm", "-rf", "--", str(child)], check=True)
-    if tree.is_dir():
-        for src in sorted(p for p in tree.rglob("*") if p.is_file()):
-            dst = repo / fixture_path(src.relative_to(tree))
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_bytes(src.read_bytes())
+    for name, content in files.items():
+        dst = repo / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(content)
     self_git(repo, "add", "-A")
     self_git(repo, "commit", "-q", "--allow-empty", "-m", message)
     return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True,
@@ -563,21 +612,85 @@ def run_fixture(entry, fixture):
     return errors, result.returncode, output + err
 
 
+# The base's settings decide: (name, settings of the base, settings of the head and of the working tree, exit code, the files
+# whose front matter is listed, text in stderr). Settings are a list of folders, a text, or None for no file. The diff
+# changes the front matter of FRONT_MATTER_FILES, and no rule word.
+FRONT_MATTER_FILES = (".claude/skills/shop/SKILL.md", ".claude/skills/tm-ios/SKILL.md", "docs/guide.md", "skills/open/a.md")
+SETTINGS_CASES = [
+    ("only the folders of the base's settings, also outside .claude/skills/", ["/.claude/skills/shop/", "/skills/open/"],
+     ["/.claude/skills/shop/", "/skills/open/"], 0, (".claude/skills/shop/SKILL.md", "skills/open/a.md"), ""),
+    ("a folder that the diff takes off the list still counts", ["/.claude/skills/shop/"], [], 0,
+     (".claude/skills/shop/SKILL.md",), ""),
+    ("a folder that the diff adds to the list does not count yet", [], ["/.claude/skills/shop/"], 0, (), ""),
+    ("broken settings in the head do not matter", ["/.claude/skills/shop/"], "{", 0, (".claude/skills/shop/SKILL.md",), ""),
+    ("a base without settings: every Markdown file", None, ["/.claude/skills/shop/"], 0, FRONT_MATTER_FILES, ""),
+    ("a base with an empty settings file", "", ["/.claude/skills/shop/"], 2, (), "is empty"),
+    ("a base with malformed settings", "{", ["/.claude/skills/shop/"], 2, (), "malformed JSON"),
+    ("a base whose settings lack the list", settings_text([]).replace("open_skill_folders", "folders"), [], 2, (),
+     "open_skill_folders is missing"),
+]
+
+
+def run_settings_case(entry, base_settings, head_settings, exit_code, listed, stderr):
+    """The problem of one of SETTINGS_CASES, or an empty text."""
+    def files(settings, word):
+        found = {name: f"---\nname: {word}\n---\ntext\n".encode("utf-8") for name in FRONT_MATTER_FILES}
+        if settings is not None:
+            found[SETTINGS] = (settings if isinstance(settings, str) else settings_text(settings)).encode("utf-8")
+        return found
+    tmp = tempfile.mkdtemp(prefix="tm-rule-changes-")
+    try:
+        repo = Path(tmp)
+        self_git(repo, "init", "-q")
+        base = commit_files(repo, files(base_settings, "one"), "base")
+        head = commit_files(repo, files(head_settings, "two"), "head")
+        result = subprocess.run(["bash", str(entry), "--repo", str(repo), base, head], capture_output=True, text=True,
+                                env=dict(os.environ, LC_ALL="C"))
+    finally:
+        remove_scratch(tmp)
+    want = "".join(f"{name}:-: (front matter changed) front matter edited; front matter can carry settings (pr-review, item 3)\n"
+                   for name in listed) or ("" if exit_code else "none\n")
+    if result.returncode != exit_code or result.stdout != want:
+        return f"exit {result.returncode}, stdout {result.stdout!r}, stderr {result.stderr!r}; expected exit {exit_code}, {want!r}"
+    if stderr and not (stderr in result.stderr and SETTINGS in result.stderr):
+        return f"stderr {result.stderr!r} lacks {stderr!r} or the file's name"
+    return ""
+
+
 def front_matter_folders_problem(script_dir):
-    """None when FRONT_MATTER_FOLDERS names the same folders as UNOWNED_PATTERNS, else a message."""
+    """None when, for the same settings, the folders whose front matter this script compares are the folders that
+    check-protected-paths.py leaves open (`open_skill_folders`), else a message. The check of the time when each script held
+    a copy of the list, kept (owner decision D7 of the epic neutral-workflow): both read the list now, and this finds a
+    script that stops reading it, or reads it in another way, for this project's settings and for another project's."""
+    import importlib.util
     source = script_dir / "check-protected-paths.py"
     try:
-        tree = ast.parse(source.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError) as error:
-        return f"cannot read {source}: {error}"
-    for node in tree.body:
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and getattr(node.targets[0], "id", None) == "UNOWNED_PATTERNS"):
-            unowned = tuple(p.lstrip("/") for p in ast.literal_eval(node.value))
-            if sorted(unowned) != sorted(FRONT_MATTER_FOLDERS):
-                return f"UNOWNED_PATTERNS {unowned} differ from FRONT_MATTER_FOLDERS {FRONT_MATTER_FOLDERS}"
-            return None
-    return f"no UNOWNED_PATTERNS assignment in {source}"
+        spec = importlib.util.spec_from_file_location("check_protected_paths", source)
+        protected = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(protected)
+    except (OSError, SyntaxError, ImportError) as error:
+        return f"cannot load {source}: {error}"
+    real = script_dir.parent / SETTINGS
+    try:
+        texts = [("this project's settings", real.read_text(encoding="utf-8")),
+                 ("another project's settings", settings_text(("/.claude/skills/shop/", "/skills/open/")))]
+    except OSError as error:
+        return f"cannot read {real}: {error}"
+    for name, text in texts:
+        tmp = tempfile.mkdtemp(prefix="tm-front-matter-folders-")
+        try:
+            repo = Path(tmp)
+            self_git(repo, "init", "-q")
+            base = commit_files(repo, {SETTINGS: text.encode("utf-8")}, "settings")
+            ours = sorted(front_matter_folders(repo, base))
+            theirs = sorted(p.lstrip("/") for p in protected.load_settings(repo).open_folders)
+        except (GitError, RuntimeError) as error:
+            return f"{name}: {error}"
+        finally:
+            remove_scratch(tmp)
+        if not ours or ours != theirs:
+            return f"{name}: the front-matter folders {ours} differ from the open folders of check-protected-paths.py {theirs}"
+    return None
 
 
 def self_test(script_dir):
@@ -602,14 +715,21 @@ def self_test(script_dir):
         failed += bool(problem)
         print(f"    {'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
 
-    print("--- front-matter folders equal UNOWNED_PATTERNS of check-protected-paths.py")
+    print("--- front-matter folders equal the open folders of check-protected-paths.py")
     total += 1
     problem = front_matter_folders_problem(script_dir)
     failed += bool(problem)
-    print(f"    {'FAIL' if problem else 'ok  '} FRONT_MATTER_FOLDERS" + (f": {problem}" if problem else ""))
+    print(f"    {'FAIL' if problem else 'ok  '} front-matter folders" + (f": {problem}" if problem else ""))
 
     fixtures = script_dir / FIXTURES
     entry = script_dir / "check-skill-rule-changes.sh"
+    print("--- the folders whose front matter counts are those of the base's settings")
+    for name, *case in SETTINGS_CASES:
+        total += 1
+        problem = run_settings_case(entry, *case)
+        failed += bool(problem)
+        print(f"    {'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
+
     print(f"--- fixtures ({FIXTURES}/, scripts/check-skill-rule-changes.sh in a temporary git repo)")
     cases = sorted(p for p in fixtures.iterdir() if p.is_dir()) if fixtures.is_dir() else []
     for fixture in cases:

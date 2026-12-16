@@ -3,7 +3,7 @@
 # change is counted and logged like a CI flake (owner decision of 2026-11-15, step 4). There is no retry anywhere:
 # this script only records what already ran, and says when a pass follows a failure that nothing explains.
 #
-#   scripts/ui-flake.sh --record --platform <android|ios> --result <pass|fail> --log <file> --context <gate|main>
+#   scripts/ui-flake.sh --record --platform <platform id> --result <pass|fail> --log <file> --context <gate|main>
 #                       [--sha <sha>] [--selected]   called after every UI-test step of the gate and of scripts/main-ui-run.sh
 #   scripts/ui-flake.sh --pending           the flakes detected and not yet in CI_FLAKES.md, one block each
 #   scripts/ui-flake.sh --pending-count     just the number
@@ -11,18 +11,20 @@
 #   scripts/ui-flake.sh --self-test
 #
 # What is recorded. Every run is one line of the history (time, commit, platform, result, context, signature). The
-# signature of a failure is `Class.test: first error message` read from the run's log (xcodebuild's
-# `error: -[TrailMetricsUITests.Class test] : message`, the Android runner's `Class > test[...] FAILED` and the
-# assertion under it); a failure before any test ran (a build, the emulator, the simulator) has the last line of the log.
+# signature of a failure is `Class.test: first error message` read from the run's log, in one of the two formats of test
+# tools it knows, tried in this order for every platform (XCTest's
+# `error: -[<test target>.Class test] : message`, the JUnit device runner's `Class > test[...] FAILED` and the
+# assertion under it); a failure before any test ran (a build, the emulator, the simulator), or one that another test tool
+# reports, has the last line of the log.
 #
 # What is a flake. A pass whose previous run on the same platform (the gate or the main run, any branch) failed, when
 # nothing related changed in between: the same commit, or a later one (the failed commit is an ancestor of the
 # passing one) whose changes since then are, by `scripts/classify-changes.sh --ui-scope`, not in that platform's
-# UI scope (none, or the other platform only). A pass after a fix in the platform's scope, or on an unrelated
+# UI scope (none, or another platform only). A pass after a fix in the platform's scope, or on an unrelated
 # branch, is not a flake: the script says why. A flake is added to the pending list with the evidence for
-# CI_FLAKES.md; `--record` never fails the caller and never changes the test result: exit 0 unless the
-# usage is wrong (2).
-# A selected run (`--selected`: the gate ran only the iOS UI classes an epic subtask's changed feature maps to,
+# CI_FLAKES.md; `--record` never changes the test result: exit 0 unless the
+# usage is wrong or the settings cannot be read (2; nothing is recorded then). Its callers go on whatever it answers.
+# A selected run (`--selected`: the gate ran only the UI classes an epic subtask's changed feature maps to,
 # scripts/classify-changes.sh --ui-select) is recorded with `selected` in a 7th column (a line without it is a full
 # run). A selected pass is never the pass of a flake: the test that failed before may not have run. So:
 #   - a selected failure followed by a full pass is compared like any failure (a flake if nothing in that platform's
@@ -31,33 +33,61 @@
 #   - a full failure followed by a selected pass is not compared either, and a later full pass looks past the selected
 #     pass: the run before a full pass is the last one on that platform that is not a selected pass.
 #
-# Where it lives: ${TM_UI_FLAKE_DIR:-~/agent-workspace/ui-flakes}/history.tsv, pending.tsv and logged.tsv (a folder
-# of the agent workspace, which the cleaner does not delete). The gate prints the pending flakes in a report-only
+# Where it lives: ${WF_UI_FLAKE_DIR:-<state_dir>/ui-flakes}/history.tsv, pending.tsv and logged.tsv (a folder
+# of the project's state, which the cleaner does not delete). `state_dir` and the platforms are in the settings of the
+# project of the current directory (config/workflow/project.json, read with scripts/lib/project-config.sh); when they cannot
+# be read every option but a listing with WF_UI_FLAKE_DIR exits 2 with the reason, so no flake is hidden behind a `0`. The gate prints the pending flakes in a report-only
 # step and `scripts/main-ui-run.sh --status` the number, so one is not forgotten; the rule for logging them is
-# tm-pr-workflow, "Flake log".
+# pr-workflow, "Flake log".
 # Bash 3.2 compatible.
 set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
-DIR="${TM_UI_FLAKE_DIR:-$HOME/agent-workspace/ui-flakes}"
-HISTORY="$DIR/history.tsv"
-PENDING="$DIR/pending.tsv"
-LOGGED="$DIR/logged.tsv"
+SCRIPT_DIR="$(dirname "$SELF")"
+READER="$SCRIPT_DIR/lib/project-config.sh"
+DIR="${WF_UI_FLAKE_DIR:-}"
+ROOT=""     # the project, and its platform ids, one per line (read_settings)
+IDS=""
+
+# need_folder: sets DIR and the files in it; reads the settings only when the environment does not name the folder.
+need_folder() {
+    [ -n "$DIR" ] || read_settings
+    HISTORY="$DIR/history.tsv"
+    PENDING="$DIR/pending.tsv"
+    LOGGED="$DIR/logged.tsv"
+}
+
+# read_settings: sets ROOT, IDS and DIR (unless the environment named it), or exits 2 with the reason.
+read_settings() {
+    local why state platforms
+    # shellcheck source=/dev/null
+    if ! { [ -f "$READER" ] && . "$READER" && project_config_load && state="$(project_config_get state_dir)" \
+        && platforms="$(project_config_platforms)"; } 2>/dev/null; then
+        why="${PROJECT_CONFIG_REASON:-$READER cannot be read}"
+        echo "ui-flake: the project's settings (config/workflow/project.json) cannot be used: ${why#config/workflow/project.json: }" >&2
+        exit 2
+    fi
+    ROOT="$PROJECT_CONFIG_ROOT"
+    IDS="$(printf '%s\n' "$platforms" | cut -f1)"
+    DIR="${DIR:-$state/ui-flakes}"
+}
+
+is_platform() { [ -n "$1" ] && printf '%s\n' "$IDS" | grep -qxF -- "$1"; }
 
 usage() { sed -n '2,8p' "$SELF" >&2; echo "usage: scripts/ui-flake.sh --record ... | --pending | --pending-count | --logged <id> | --self-test" >&2; exit 2; }
 
 short() { printf '%s' "${1:0:8}"; }
 
 # The signature of a failed run, from its log.
-signature() { # <platform> <log>
-    local platform="$1" log="$2" sig=""
+signature() { # <log>
+    local log="$1" sig=""
     [ -f "$log" ] || { echo "no log of the run"; return; }
     local clean
     clean="$(perl -pe 's/\e\[[0-9;]*[A-Za-z]//g; s/\r//g' "$log" 2>/dev/null)"
-    if [ "$platform" = ios ]; then
-        sig="$(printf '%s\n' "$clean" | sed -n 's/.*error: -\[TrailMetricsUITests\.\([A-Za-z0-9_]*\) \([A-Za-z0-9_]*\)\] : \(.*\)$/\1.\2: \3/p' | head -n 1)"
-    else
+    # XCTest, whatever the test target is called.
+    sig="$(printf '%s\n' "$clean" | sed -n 's/.*error: -\[[A-Za-z0-9_]*\.\([A-Za-z0-9_]*\) \([A-Za-z0-9_]*\)\] : \(.*\)$/\1.\2: \3/p' | head -n 1)"
+    # The JUnit device runner (`Class > test[...] FAILED`).
+    if [ -z "$sig" ]; then
         sig="$(printf '%s\n' "$clean" | awk '
             /^[A-Za-z0-9_.]+ > [A-Za-z0-9_]+\[.*FAILED/ { n = $0; sub(/^.*\.([A-Za-z0-9_]+) > /, "&", n); split($0, a, " > "); cls = a[1]; sub(/^.*\./, "", cls); t = a[2]; sub(/\[.*$/, "", t); name = cls "." t; want = 1; next }
             want && NF { m = $0; sub(/^[ \t]*(java\.lang\.)?/, "", m); print name ": " m; exit }')"
@@ -71,11 +101,11 @@ signature() { # <platform> <log>
 # 0 when the platform's UI tests could be affected by the changes from $1 to HEAD (or the answer is unknown).
 related_change() { # <platform> <from sha>
     local scope
-    scope="$("$ROOT/scripts/classify-changes.sh" --root "$ROOT" --ui-scope --base "$2" 2>/dev/null | head -n 1)"
+    scope="$("$SCRIPT_DIR/classify-changes.sh" --root "$ROOT" --ui-scope --base "$2" 2>/dev/null | head -n 1)"
     case "$scope" in
         'ui-scope: none') return 1 ;;
-        'ui-scope: android') [ "$1" = android ] ;;
-        'ui-scope: ios') [ "$1" = ios ] ;;
+        # Exactly one platform, and another one than this: not related. Any other answer (both, no answer) is.
+        'ui-scope: '*) [ "${scope#ui-scope: }" = "$1" ] || ! is_platform "${scope#ui-scope: }" ;;
         *) return 0 ;;
     esac
 }
@@ -101,14 +131,16 @@ cmd_record() {
             *) usage ;;
         esac
     done
-    case "$platform" in android | ios) ;; *) usage ;; esac
+    read_settings
+    need_folder
+    is_platform "$platform" || usage
     case "$result" in pass | fail) ;; *) usage ;; esac
     case "$context" in gate | main) ;; *) usage ;; esac
     [ -n "$sha" ] || sha="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
     mkdir -p "$DIR" 2>/dev/null || { echo "ui-flake: cannot create $DIR: nothing recorded"; return 0; }
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     sig="-"
-    [ "$result" = fail ] && sig="$(signature "$platform" "$log")"
+    [ "$result" = fail ] && sig="$(signature "$log")"
     # The run before this one: the last on this platform that is not a selected pass (see the header).
     prev="$(awk -F '\t' -v p="$platform" '$3 == p && !($7 == "selected" && $4 == "pass") {l = $0} END {print l}' "$HISTORY" 2>/dev/null)"
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" "$scope" >> "$HISTORY"
@@ -139,7 +171,7 @@ cmd_record() {
     count="$(count_of "$platform" "$sig")"
     echo "ui-flake: FLAKE $id: $platform UI tests: $sig"
     echo "    failed $p_time on $(short "$p_sha") ($p_context), passed $now on $(short "$sha") ($context); nothing that changes the $platform UI scope in between"
-    echo "    occurrence $count of this signature on this machine. Log it (tm-pr-workflow, \"Flake log\"): job \`local $p_context: $platform UI tests\`, step as the run printed it,"
+    echo "    occurrence $count of this signature on this machine. Log it (pr-workflow, \"Flake log\"): job \`local $p_context: $platform UI tests\`, step as the run printed it,"
     echo "    test and first error line as above, re-run: no (there is no retry; the next run passed); then scripts/ui-flake.sh --logged $id"
     return 0
 }
@@ -162,19 +194,25 @@ cmd_logged() {
 }
 
 self_test() {
-    local tmp fails=0 out rc
+    local tmp fails=0 out rc kind back="$PWD"
     tmp="$(mktemp -d)" || return 1
     trap 'rm -rf "$tmp"' RETURN
+    unset GIT_DIR GIT_WORK_TREE
     local repo="$tmp/repo"
     git init -q -b main "$repo"
     git -C "$repo" config user.email t@example.invalid; git -C "$repo" config user.name t
     mkdir -p "$repo/scripts" "$repo/androidApp" "$repo/iosApp" "$repo/docs"
     cp "$SELF" "$repo/scripts/ui-flake.sh"
-    cp "$ROOT/scripts/classify-changes.sh" "$repo/scripts/classify-changes.sh"
+    cp "$SCRIPT_DIR/classify-changes.sh" "$repo/scripts/classify-changes.sh"
+    # What this script and the classifier read: the project's settings, its rules and their reader.
+    mkdir -p "$repo/scripts/lib" "$repo/config/workflow"
+    cp "$SCRIPT_DIR/lib/project-config.sh" "$repo/scripts/lib/project-config.sh"
+    cp "$SCRIPT_DIR/../config/workflow/project.json" "$SCRIPT_DIR/../config/workflow/scope.json" "$repo/config/workflow/"
     chmod +x "$repo"/scripts/*.sh
     echo base > "$repo/README.md"
     git -C "$repo" add -A && git -C "$repo" commit -q -m base
-    export TM_UI_FLAKE_DIR="$tmp/flakes"
+    export WF_UI_FLAKE_DIR="$tmp/flakes"
+    cd "$repo" || return 1
     local tool="$repo/scripts/ui-flake.sh"
     commit() { printf '%s\n' "$2" >> "$repo/$1"; git -C "$repo" add -A && git -C "$repo" commit -q -m "$1"; }
     sha() { git -C "$repo" rev-parse HEAD; }
@@ -222,11 +260,49 @@ self_test() {
     # A selected run (--selected): its pass is never the pass of a flake, and a full pass looks past it.
     t "a full failure, then a selected pass on the same commit: no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
     t "then a full pass on the same commit: a flake (the selected pass in between hides nothing)" "FLAKE" rec ios pass "$tmp/pass.log"
-    awk -F '\t' 'END {exit !($7 == "full")}' "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
+    awk -F '\t' 'END {exit !($7 == "full")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
     t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
-    grep -q "	fail	gate	.*	selected$" "$TM_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
+    grep -q "	fail	gate	.*	selected$" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
     t "a selected failure, then a selected pass on the same commit: not compared, no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
+
+    # Another project: platforms web, desk and tv, a test target of another name, the records in its state folder.
+    repo="$tmp/player"
+    git init -q -b main "$repo"
+    git -C "$repo" config user.email t@example.invalid; git -C "$repo" config user.name t
+    mkdir -p "$repo/config/workflow" "$repo/desk" "$repo/web" "$tmp/home"
+    cp "$SCRIPT_DIR/classify-changes-fixtures/rules/three-platforms/scope.json" "$repo/config/workflow/"
+    put_settings() { sed 's#"/srv/player-state"#"~/player-state"#' "$SCRIPT_DIR/classify-changes-fixtures/rules/three-platforms/project.json" > "$repo/config/workflow/project.json"; }
+    put_settings
+    commit web/a.ts one
+    cd "$repo" || return 1
+    unset WF_UI_FLAKE_DIR
+    export HOME="$tmp/home"
+    tool="$SELF"    # from outside the project
+    printf '%s\n' "/x/PlayTests.swift:9: error: -[PlayerUITests.PlayTests test_play] : Never started." > "$tmp/xctest-fail.log"
+    t "another project: a failure of another test target has the same form of signature" "recorded the desk UI failure on $(git rev-parse HEAD | cut -c1-8) (gate): PlayTests.test_play: Never started." rec desk fail "$tmp/xctest-fail.log"
+    t "another project: the other format is read for any platform" "ExternalStopIntentLeavesSessionTest.anExternalStopIntentLeavesTheLiveSessionAlone: AssertionError: MainActivity never came up." rec web fail "$tmp/android-fail.log"
+    commit web/a.ts two
+    t "another project: a pass after a change of another platform is a flake" "FLAKE" rec desk pass "$tmp/pass.log"
+    t "another project: a pass after a change of the same platform is none" "not counted as a flake" rec web pass "$tmp/pass.log"
+    rec tv fail "$tmp/xctest-fail.log" >/dev/null
+    printf 'x\n' >> "$repo/web/a.ts"; commit desk/b.ts three
+    t "another project: a change of two other platforms counts as related" "not counted as a flake" rec tv pass "$tmp/pass.log"
+    t "another project: a platform it does not have is a usage error" "usage" rec ios pass "$tmp/pass.log"
+    [ "$(wc -l < "$HOME/player-state/ui-flakes/history.tsv" | tr -d ' ')" = 6 ] && [ "$("$tool" --pending-count)" = 1 ] && echo "ok   another project: its records are in its state folder" \
+        || { echo "FAIL the records of the other project: $(ls -R "$HOME")"; fails=$((fails + 1)); }
+    # Settings that cannot be read: exit 2 with the file's name, no count, nothing recorded.
+    for kind in missing empty malformed; do
+        case "$kind" in missing) rm -f config/workflow/project.json ;; empty) : > config/workflow/project.json ;; malformed) echo '{' > config/workflow/project.json ;; esac
+        for args in --pending-count --pending "--logged x" "--record --platform web --result pass --log $tmp/pass.log --context gate"; do
+            # shellcheck disable=SC2086 # the words of one command
+            out="$("$tool" $args 2>"$tmp/err")"; rc=$?
+            if [ "$rc" = 2 ] && [ -z "$out" ] && grep -qF "(config/workflow/project.json) cannot be used" "$tmp/err"; then echo "ok   settings $kind: ${args%% *} exits 2"
+            else echo "FAIL settings $kind: $args: exit $rc, '$out', $(cat "$tmp/err")"; fails=$((fails + 1)); fi
+        done
+    done
+    [ "$(wc -l < "$HOME/player-state/ui-flakes/history.tsv" | tr -d ' ')" = 6 ] || { echo "FAIL a run was recorded without settings"; fails=$((fails + 1)); }
+    cd "$back" || return 1
     if [ "$fails" -eq 0 ]; then echo "ui-flake self-test: all cases passed"; return 0; fi
     echo "ui-flake self-test: $fails case(s) failed" >&2
     return 1
@@ -234,9 +310,9 @@ self_test() {
 
 case "${1:-}" in
     --record) shift; cmd_record "$@" ;;
-    --pending) cmd_pending ;;
-    --pending-count) cmd_pending_count ;;
-    --logged) cmd_logged "${2:-}" ;;
+    --pending) need_folder; cmd_pending ;;
+    --pending-count) need_folder; cmd_pending_count ;;
+    --logged) need_folder; cmd_logged "${2:-}" ;;
     --self-test) self_test ;;
     *) usage ;;
 esac

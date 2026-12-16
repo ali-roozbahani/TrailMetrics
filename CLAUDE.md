@@ -20,28 +20,34 @@ Full module graph and rationale: `docs/architecture/OVERVIEW.md`.
 ## Skills (load the matching one before working)
 
 Load the skill as the first tool call of a task, alone, before any other command (no
-exploration in the same turn; for a task that ends in a PR, load `tm-pr-workflow` and
-`tm-agent-loop` together there), and do `tm-pr-workflow`'s "Before starting" steps before the first
+exploration in the same turn; for a task that ends in a PR, load `pr-workflow` and
+`agent-loop` together there), and do `pr-workflow`'s "Before starting" steps before the first
 edit.
 
 - `tm-kmp-shared`       anything in domain / data / core / shared, or a change that crosses platforms
 - `tm-android`          anything under androidApp/
 - `tm-ios`              anything under iosApp/
-- `tm-design`           any UI work or any change to design/, with the platform skill
+- `design-folder`           any UI work or any change to design/, with the platform skill
 - `tm-testing`          writing or changing tests on any platform
 - `tm-robustness`       any Kotlin or Swift change, with the area skill (crashes, ANR, exceptions,
                         threads, leaks)
-- `tm-pr-workflow`      every task that ends in a commit, push or PR (branching, gate, PR description)
+- `pr-workflow`      every task that ends in a commit, push or PR (branching, gate, PR description)
 - `epic-orchestration`  a change big enough to split into parallel subtasks across layers/platforms
-- `tm-agent-loop`       every task that ends in a PR, named or picked from the board ("take the next
-                        task"); with `tm-pr-workflow`
+- `agent-loop`       every task that ends in a PR, named or picked from the board ("take the next
+                        task"); with `pr-workflow`
+- `project-profile`     this project's facts that the four workflow skills above point to (accounts, modules,
+                        the gate's steps, coverage ratchets, CI jobs and GitHub settings, design tokens); with them
+- `project-review`      this app's review items, which the reviewer reads with `pr-review`
+
+The workflow skills (`pr-workflow`, `agent-loop`, `epic-orchestration`, `design-folder`) are written for any project;
+what they read of this one is in `config/workflow/` (the settings) and `project-profile`.
 
 Subagents are part of the loop: `explorer` for open-ended or large searches, `implementer` for a piece of
 code in its own worktree; the main agent orchestrates and alone integrates, gates, pushes and merges
-(`tm-agent-loop`, "Subagents").
+(`agent-loop`, "Subagents").
 
 Open epics, owner-opened decisions, designs and sweeps, and flakes at count 3 live in `BOARD.md`; a follow-up
-found while a task is done becomes a PR of the local queue, also when it needs the owner (`tm-agent-loop`). How to add and remove records: `tm-pr-workflow` → "Board".
+found while a task is done becomes a PR of the local queue, also when it needs the owner (`agent-loop`). How to add and remove records: `pr-workflow` → "Board".
 
 ## Presentation layer: MVI
 
@@ -78,11 +84,11 @@ MockK and Turbine are not in the catalog. No JUnit5, no AssertK, no Truth. Detai
   (a push is classified light or full from its own diff, like a pull request; a light push skips them and verifies
   nothing older, and a full push that can affect one platform only runs that platform's job alone,
   `scripts/main-ci-status.sh`), and on an epic PR (`feature/epic/**`, full); any other pull request gets the tooling check, and merge condition 6
-  (`tm-agent-loop`) checks that the gate passed on its exact head. A full CI run of a branch, or again
+  (`agent-loop`) checks that the gate passed on its exact head. A full CI run of a branch, or again
   after a runner-not-acquired red run, is `workflow_dispatch` (`gh workflow run CI --ref <branch>`).
   `./gradlew test` alone runs zero KMP tests.
 - Do not change docs/architecture, CI config, lint config or this file as a side effect
   of an unrelated task. Fixing a skill or CLAUDE.md line that describes the exact code the
   task changed, or the wiring (CI, gate, CODEOWNERS) of a file it adds or changes, is part
-  of the task, not a side effect (see `tm-pr-workflow`).
+  of the task, not a side effect (see `pr-workflow`).
 - If docs or conventions are ambiguous for the task, state the assumption you made.

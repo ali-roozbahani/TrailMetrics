@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Removes secret-looking variables from the environment of the shell that sources this file, so
 # that nothing it starts afterwards inherits them. scripts/pre-push-check.sh sources it at its
-# start: xcodebuild logs the environment of the scheme pre-action and of the Run Script phase,
-# and the gate needs no token, so the gate does not keep any.
+# start: a build tool can log the environment of the scripts it starts (this project's case:
+# project-profile, gate.md), and the gate needs no token, so the gate does not keep any.
 #
 #   source scripts/scrub-env.sh      defines scrub_secret_env and runs nothing
 #   scripts/scrub-env.sh --self-test runs the self-test below (fake values only); exit 0 = all ok
@@ -99,8 +99,8 @@ EOF
 st_names before
 case "$mode" in
     source-only) st_names after; exit 0 ;;
-    unexported) TM_LOCAL_TOKEN=fake-value-local ;;
-    readonly) declare -r TM_FAKE_RO_TOKEN ;;
+    unexported) WF_LOCAL_TOKEN=fake-value-local ;;
+    readonly) declare -r WF_FAKE_RO_TOKEN ;;
 esac
 scrub_secret_env
 echo "rc:$?"
@@ -109,7 +109,7 @@ if [ "$mode" = twice ]; then
     echo "rc2:$?"
 fi
 if [ "$mode" = unexported ]; then
-    if [ "${TM_LOCAL_TOKEN-}" = fake-value-local ]; then echo "unexported:kept"; else echo "unexported:gone"; fi
+    if [ "${WF_LOCAL_TOKEN-}" = fake-value-local ]; then echo "unexported:kept"; else echo "unexported:gone"; fi
 fi
 st_names after
 '
@@ -196,15 +196,15 @@ self_test() {
         st_expect_removed "$name"
         st_result "pattern $pattern removes $name"
     done <<'EOF'
-*TOKEN* TM_FAKE_SESSION_TOKEN
-*SECRET* TM_FAKE_SECRET_VALUE
-*PASSWORD* TM_FAKE_DB_PASSWORD
-*PASSWD* TM_FAKE_PASSWD
-*CREDENTIAL* TM_FAKE_CREDENTIALS_FILE
-*API_KEY* TM_FAKE_API_KEY
-*APIKEY* TM_FAKE_APIKEY
-*PRIVATE_KEY* TM_FAKE_PRIVATE_KEY
-*ACCESS_KEY* TM_FAKE_ACCESS_KEY_ID
+*TOKEN* WF_FAKE_SESSION_TOKEN
+*SECRET* WF_FAKE_SECRET_VALUE
+*PASSWORD* WF_FAKE_DB_PASSWORD
+*PASSWD* WF_FAKE_PASSWD
+*CREDENTIAL* WF_FAKE_CREDENTIALS_FILE
+*API_KEY* WF_FAKE_API_KEY
+*APIKEY* WF_FAKE_APIKEY
+*PRIVATE_KEY* WF_FAKE_PRIVATE_KEY
+*ACCESS_KEY* WF_FAKE_ACCESS_KEY_ID
 ANTHROPIC_* ANTHROPIC_TM_FAKE_MODEL
 CLAUDE* CLAUDE_TM_FAKE_ENTRYPOINT
 GH_* GH_TM_FAKE_HOST
@@ -212,21 +212,21 @@ GITHUB_* GITHUB_TM_FAKE_REPOSITORY
 EOF
 
     # Names matching several patterns go too.
-    st_run once TM_FAKE_SECRET_TOKEN=fake-value-20 TM_FAKE_ANTHROPIC_API_KEY=fake-value-21 TM_FAKE_GH_TOKEN=fake-value-22
+    st_run once WF_FAKE_SECRET_TOKEN=fake-value-20 WF_FAKE_ANTHROPIC_API_KEY=fake-value-21 WF_FAKE_GH_TOKEN=fake-value-22
     st_expect "rc:0"
-    st_expect_removed TM_FAKE_SECRET_TOKEN TM_FAKE_ANTHROPIC_API_KEY TM_FAKE_GH_TOKEN
+    st_expect_removed WF_FAKE_SECRET_TOKEN WF_FAKE_ANTHROPIC_API_KEY WF_FAKE_GH_TOKEN
     [ "$(st_count_of_first_line)" = 3 ] || ST_PROBLEMS="$ST_PROBLEMS; count is not 3"
     st_result "names matching several patterns are removed, count 3"
 
     # Tool locations and near misses stay. The patterns are case-sensitive and the prefix
     # patterns (ANTHROPIC_*, GH_*, GITHUB_*) are anchored at the start of the name.
-    st_run once JAVA_HOME=/fake/jdk ANDROID_HOME=/fake/sdk DEVELOPER_DIR=/fake/xcode \
+    st_run once JAVA_HOME=/fake/jdk ANDROID_HOME=/fake/sdk DEVELOPER_DIR=/fake/devtools \
         TMPDIR=/fake/tmp LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 USER=tm-fake-user SHELL=/bin/bash \
-        TM_KEEP_ME=keep-value-1 MONKEY=keep-value-2 MY_ANTHROPIC_URL=keep-value-3 \
+        WF_KEEP_ME=keep-value-1 MONKEY=keep-value-2 MY_ANTHROPIC_URL=keep-value-3 \
         XGH_HOST=keep-value-4 GITHUBX=keep-value-5 tm_fake_token_lowercase=keep-value-6
     st_expect "rc:0"
     st_expect_kept PATH HOME JAVA_HOME ANDROID_HOME DEVELOPER_DIR TMPDIR LANG LC_ALL USER SHELL \
-        TM_KEEP_ME MONKEY MY_ANTHROPIC_URL XGH_HOST GITHUBX tm_fake_token_lowercase
+        WF_KEEP_ME MONKEY MY_ANTHROPIC_URL XGH_HOST GITHUBX tm_fake_token_lowercase
     [ "$(st_count_of_first_line)" = 0 ] || ST_PROBLEMS="$ST_PROBLEMS; count is not 0"
     st_result "tool locations and near misses are kept"
 
@@ -238,12 +238,12 @@ EOF
 
     # A value with a newline: the variable still goes, a kept one with a newline stays, and no
     # line of the value is taken for a name.
-    st_run once "TM_FAKE_MULTILINE_TOKEN=fake-value-40
-NOT_A_NAME_TOKEN=fake-value-41" "TM_KEEP_MULTILINE=keep-value-42
+    st_run once "WF_FAKE_MULTILINE_TOKEN=fake-value-40
+NOT_A_NAME_TOKEN=fake-value-41" "WF_KEEP_MULTILINE=keep-value-42
 keep-value-43"
     st_expect "rc:0"
-    st_expect_removed TM_FAKE_MULTILINE_TOKEN
-    st_expect_kept TM_KEEP_MULTILINE
+    st_expect_removed WF_FAKE_MULTILINE_TOKEN
+    st_expect_kept WF_KEEP_MULTILINE
     st_has "before:NOT_A_NAME_TOKEN" && ST_PROBLEMS="$ST_PROBLEMS; a value line was listed as a name"
     [ "$(st_count_of_first_line)" = 1 ] || ST_PROBLEMS="$ST_PROBLEMS; count is not 1"
     st_result "a value with a newline is removed and nothing breaks"
@@ -256,9 +256,9 @@ keep-value-43"
 
     # The line names the variables and the count, never a value.
     local args=() i=50
-    for name in TM_FAKE_SESSION_TOKEN TM_FAKE_SECRET_VALUE TM_FAKE_DB_PASSWORD TM_FAKE_PASSWD \
-        TM_FAKE_CREDENTIALS_FILE TM_FAKE_API_KEY TM_FAKE_APIKEY TM_FAKE_PRIVATE_KEY \
-        TM_FAKE_ACCESS_KEY_ID ANTHROPIC_TM_FAKE_MODEL CLAUDE_TM_FAKE_ENTRYPOINT GH_TM_FAKE_HOST \
+    for name in WF_FAKE_SESSION_TOKEN WF_FAKE_SECRET_VALUE WF_FAKE_DB_PASSWORD WF_FAKE_PASSWD \
+        WF_FAKE_CREDENTIALS_FILE WF_FAKE_API_KEY WF_FAKE_APIKEY WF_FAKE_PRIVATE_KEY \
+        WF_FAKE_ACCESS_KEY_ID ANTHROPIC_TM_FAKE_MODEL CLAUDE_TM_FAKE_ENTRYPOINT GH_TM_FAKE_HOST \
         GITHUB_TM_FAKE_REPOSITORY; do
         args+=("$name=fake-value-$i")
         i=$((i + 1))
@@ -270,17 +270,17 @@ keep-value-43"
     st_result "the removal line prints names and count, never a value"
 
     # Twice: the second call removes nothing and prints 0.
-    st_run twice TM_FAKE_SESSION_TOKEN=fake-value-70
+    st_run twice WF_FAKE_SESSION_TOKEN=fake-value-70
     st_expect "rc:0"
     st_expect "rc2:0"
-    st_expect_removed TM_FAKE_SESSION_TOKEN
+    st_expect_removed WF_FAKE_SESSION_TOKEN
     st_expect "scrub-env: removed 0 secret-looking variable(s) from the environment: none"
     st_result "a second call removes nothing and prints 0"
 
     # Fail closed: a matching name bash cannot unset makes the function return 1 and is named.
-    st_run readonly TM_FAKE_RO_TOKEN=fake-value-80
+    st_run readonly WF_FAKE_RO_TOKEN=fake-value-80
     st_expect "rc:1"
-    st_expect "scrub-env: FAILED, could not remove (readonly, or not a valid shell name): TM_FAKE_RO_TOKEN"
+    st_expect "scrub-env: FAILED, could not remove (readonly, or not a valid shell name): WF_FAKE_RO_TOKEN"
     st_result "a readonly matching variable fails closed"
 
     st_run once "TM.FAKE_TOKEN=fake-value-81"
@@ -289,8 +289,8 @@ keep-value-43"
     st_result "a matching name that is not a valid identifier fails closed"
 
     # Sourcing defines the function and runs nothing.
-    st_run source-only TM_FAKE_SESSION_TOKEN=fake-value-90
-    st_expect_kept TM_FAKE_SESSION_TOKEN
+    st_run source-only WF_FAKE_SESSION_TOKEN=fake-value-90
+    st_expect_kept WF_FAKE_SESSION_TOKEN
     case "$ST_OUT" in *scrub-env:*) ST_PROBLEMS="$ST_PROBLEMS; sourcing printed a scrub line" ;; esac
     st_result "sourcing the file runs nothing"
 

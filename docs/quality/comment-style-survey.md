@@ -3,7 +3,7 @@
 The owner's decision of 2026-12-10: a comment answers why, not what. It is written only when the code cannot say it
 itself (the reason for a choice, a constraint, a workaround, a trap); a comment that repeats what the code does is not
 wanted, in Kotlin and in Swift. The rule is in `tm-android` ("Comments (Kotlin)", `kotlin-conventions.md`) and `tm-ios`
-("Comments (Swift)"), and the review checks it (`tm-pr-review`, item 19). This file records how the code's comments read
+("Comments (Swift)"), and the review checks it (`pr-review`, item 19). This file records how the code's comments read
 when the rule was made; the owner decided the same day to clean up the existing ones (last section).
 
 ## Counts (main at 246f4a2d)

@@ -80,7 +80,7 @@ convention. Extend `RouteError`/`RouteUiError` with new cases instead.
   (`data/src/androidMain/res/values/strings.xml`).
 - Not user-visible text: log messages, exception messages, identifiers, keys, test code and fakes.
 - Why: a text in code cannot be translated, and a sentence built in shared code cannot follow each
-  platform's resources. Example: `RouteUiError`. Enforced: reviewer only (`tm-pr-review`, item 2).
+  platform's resources. Example: `RouteUiError`. Enforced: reviewer only (`pr-review`, item 2).
   Severity: blocking for a new text in code.
 
 ## Exhaustive `when` over a sealed type

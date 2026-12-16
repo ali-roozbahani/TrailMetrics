@@ -151,7 +151,7 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   goes to the scrollable's `contentPadding` (added to its own spacing), never as `Modifier.padding` on a
   parent around the list, so the list scrolls under the bars. Apply the keyboard insets once: not both
   `contentWindowInsets` with the IME and `imePadding()` on the same content. A screen with a text field
-  needs a human check that the keyboard does not cover it (Tier 2, `tm-pr-workflow`).
+  needs a human check that the keyboard does not cover it (Tier 2, `pr-workflow`).
 - No `android:configChanges` and no `android:screenOrientation` in the manifest to avoid recreation: state
   that a recreation loses is fixed by R1 of `tm-robustness`, not by suppressing the recreation.
 - Every new Screen composable gets at least one `@Preview` with realistic sample state,

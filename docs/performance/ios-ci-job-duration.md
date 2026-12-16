@@ -216,7 +216,7 @@ these savings, so a smaller series cannot show one.
 **Leave it as it is.**
 
 - **Nothing waits for the result.** The job runs only on `main` after the merge (#452), and a merge does not wait for
-  `main`'s run (`tm-agent-loop`, section 9). Its time only delays when `main`'s result is known: median 16 min,
+  `main`'s run (`agent-loop`, section 9). Its time only delays when `main`'s result is known: median 16 min,
   slowest 23 min, inside the 30-min limit.
 - **The largest share is the runner.** Half the package step (49%) is the simulator launch phase, and the job varies
   from 5 to 23 min on one image. Three runs of the same workflow took 5 to 6.5 min. No option changes the runner.
