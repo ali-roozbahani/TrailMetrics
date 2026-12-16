@@ -40,8 +40,9 @@
 # of <sha> and either the merge-base of <sha> and origin/main or the tip of a local feature/epic/* branch; otherwise the
 # merge-base with origin/main. When the list is required, `check` also blocks:
 #   - a report whose fourth line is not `READ: none` or `READ: <file>, <file>, ...`;
-#   - a line that says `cannot judge` and is not `<n>. [note] cannot judge: <file>: <binary file | generated file |
-#     the tools refuse it>: <what was tried>`;
+#   - a line that says `cannot judge`, in any spelling (CJ_RE), and is not `<n>. [note] cannot judge: <file>: <binary
+#     file | generated file | the tools refuse it>: <what was tried>`; the quoted rule line of a `rule-weakened` note
+#     is left out (a copy of a skill line, which excuses no file);
 #   - a file named both in READ and in a `cannot judge` finding, and a `cannot judge` under another verdict than
 #     ESCALATE_TO_HUMAN;
 #   - a file of the list that is neither in READ nor in a `cannot judge` finding.
@@ -289,6 +290,27 @@ cmd_disposition() {
 
 block() { echo "Blocked: $*" >&2; exit 1; }
 
+# CJ_RE: the words "cannot judge" in the spellings it knows (grep -iE): cannot, can not, cant, can't, can’t, with any
+# characters that are no letter or digit between the two words or none (spaces, `_`, `-`, Markdown such as `**`), and
+# judge, judged, judging, at the start of a word. It needs the negation, so "can judge" is not matched, nor is
+# "significant judgement". A paraphrase ("unable to judge") or the
+# two words split over two lines is not seen: those are the reviewer's words the form check cannot read.
+CJ_RE="(^|[^[:alnum:]])can(not|'?t|’t|[^[:alnum:]]+not)[^[:alnum:]]*judg"
+
+# unquoted_rule_line <line>: the line without the quoted rule line of a `rule-weakened` note (pr-review item 10:
+# `<n>. [note] rule-weakened: <file> ("<listed text>"): ...`): only the first `("` up to the first `"): ` is taken out, so
+# the reviewer's own words after it are still judged. Any other line is printed whole.
+unquoted_rule_line() {
+    local line="$1" head after rest
+    if [[ "$line" =~ ^[[:space:]]*[0-9]+\.[[:space:]]+\[note\]\ rule-weakened:\  ]] && [[ "$line" == *'("'* ]]; then
+        head="${line%%\(\"*}"
+        after="${line#*\(\"}"
+        rest="${after#*\"\): }"
+        if [ "$rest" != "$after" ]; then printf '%s\n' "$head: $rest"; return 0; fi
+    fi
+    printf '%s\n' "$line"
+}
+
 # read_check <report> <must-read file> <sha>: the reading rule (header). Blocks, or returns 0.
 read_check() {
     local report="$1" list="$2" sha="$3" verdict="${4:-}" l4 read_s cj line f
@@ -299,13 +321,15 @@ read_check() {
     cj=" "
     while IFS= read -r line; do
         [ -n "$line" ] || continue
+        # The quoted rule line of a rule-weakened note is a copy of a skill line, not the reviewer's claim: left out.
+        unquoted_rule_line "$line" | grep -qiE "$CJ_RE" || continue
         [[ "$line" =~ ^[[:space:]]*[0-9]+\.[[:space:]]+\[note\]\ cannot\ judge:\ ([^[:space:]:]+):\ (binary\ file|generated\ file|the\ tools\ refuse\ it):\ .+$ ]] \
             || block "the local review of ${sha:0:12} says 'cannot judge' in another form than '<n>. [note] cannot judge: <file>: <binary file | generated file | the tools refuse it>: <what was tried>' (cannot judge is only for a file the reviewer cannot open): $line"
         f="${BASH_REMATCH[1]}"
         case "$read_s" in *" $f "*) block "the local review of ${sha:0:12} names $f both in its READ line and as cannot judge." ;; esac
         [ "$verdict" = ESCALATE_TO_HUMAN ] || block "the local review of ${sha:0:12} says cannot judge for $f but its verdict is $verdict: cannot judge is an escalation (pr-review, \"Verdict rules\")."
         cj="$cj$f "
-    done < <(grep -i 'cannot judge' "$report" || true)
+    done < <(grep -iE "$CJ_RE" "$report" || true)
     while IFS= read -r f; do
         [ -n "$f" ] || continue
         case "$read_s$cj" in *" $f "*) ;; *) block "the local review of ${sha:0:12} does not name $f, a file it had to read line by line, in its READ line or in a 'cannot judge' finding. Ask the reviewer again." ;; esac
@@ -629,6 +653,31 @@ self_test() {
         *) echo "FAIL read rule: the recorded base is: $(sed -n 1p "$LOCAL_REVIEWS_DIR/$s2/must-read")" >&2; fails=$((fails + 1)) ;; esac
     reset; rd "READ: none"
     run "read rule: READ none with files to read: blocked" 1 chk "$s2"
+    # Quoted rule lines and other spellings (queue entry review-gate-cannot-judge-quoted-lines).
+    local q='1. [note] rule-weakened: .claude/skills/s.md ("- `cannot judge` is only for a file you cannot open"): reworded, same force'
+    reset; rd "READ: $all" "$q"
+    run "read rule: a rule-weakened note quoting a line with the words: allowed" 0 chk "$s2"
+    reset; rd "READ: $all" "$q; I cannot judge the rest"
+    run "read rule: the same note with the words outside the quote: blocked" 1 chk "$s2"
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I can not judge this part"
+    run "read rule: can not judge: blocked" 1 chk "$s2"
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I cannot  judge this part"
+    run "read rule: cannot judge with two spaces: blocked" 1 chk "$s2"
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I can't judge this part"
+    run "read rule: can't judge: blocked" 1 chk "$s2"
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: Cannot judged here"
+    run "read rule: Cannot judged: blocked" 1 chk "$s2"
+    local v
+    for v in "cant judge" "cannotjudge" "cannot **judge**" "can_not_judge"; do
+        reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I $v this part"
+        run "read rule: '$v': blocked" 1 chk "$s2"
+    done
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: I can judge this part, and it is wrong"
+    run "read rule: 'can judge' (no negation) is not taken for cannot judge" 0 chk "$s2"
+    reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: a significant judgement call"
+    run "read rule: 'significant judgement' is not taken for cannot judge" 0 chk "$s2"
+    reset; rd "READ: .claude/skills/s.md, scripts/new.sh" '1. [note] rule-weakened: .claude/skills/s.md ("1. [note] cannot judge: config/workflow/x.json: binary file: x"): same force'
+    run "read rule: a quoted fixed-form cannot judge does not excuse a file" 1 chk "$s2"; says "read rule: the unexcused file is named" "does not name config/workflow/x.json"
     # The local review of dd97bb13: cannot judge escalates; a path git would quote; an origin/main that cannot be read.
     reset; { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: .claude/skills/s.md, scripts/new.sh\n' "$s2"
              printf '1. [note] cannot judge: config/workflow/x.json: binary file: Read returned no text\n'; } \
