@@ -132,12 +132,8 @@ The epic PR's description, with this project's run record folder, as `epic-orche
 
 ## Board
 
-- `figma-design-system` is a board record that is planned like an epic: it starts with a plan for the human to approve, not with code.
-- `figma-design-system`, or an epic with no plan on `main` approved by the owner: don't code. Write the plan for
-  the human to approve (`pr-workflow`, "Board", rule 0) and stop.
-- If that record is an epic (or
-   `figma-design-system`), it starts with the plan under `docs/epics/` for the human to
-   approve, not with code.
+- Today no record of `BOARD.md` is planned like an epic. The last one, the Figma design system record, was deleted at the
+  owner's request on 2026-12-16.
 
 ## Performance
 

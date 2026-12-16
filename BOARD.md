@@ -46,15 +46,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Done when: A human-approved plan exists under `docs/epics/`; every metric of `docs/performance/README.md` has a baseline on both platforms or a recorded owner decision not to measure it; each baseline cell names its setup and links its measurement file.
 - Refs: `docs/performance/README.md`; `docs/performance/android-baseline-profile.md`; `android-first-minified-release-build`; `docs/release/ios-release-build.md`; `epic-orchestration` skill.
 
-### figma-design-system
-- Type: epic
-- Area: design
-- Order: 900
-- Source: chat 2026-10-01
-- Problem: There is no design system and there are no screens in Figma. The goal is tokens and screens in Figma that agents read through the Figma MCP to implement UI. This is deliberately the LAST item on the board: start it only after everything else.
-- Done when: a token-based design system and the main screens exist in Figma, and an agent can implement a screen from them on both platforms.
-- Refs: `androidApp/core-ui`, `iosApp/Packages/DesignSystem`; Figma MCP.
-
 ## Tasks
 
 ### detekt-typed-rules-after-kotlin-2-4-support
@@ -75,24 +66,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Done when: At the first TestFlight upload the owner (1) reads App Store Connect's processing email for missing declarations (ITMS-91053 and similar), (2) checks the reason codes `CA92.1` (user defaults) and `C617.1` (file timestamps) against Apple's own list of required-reason API categories, and (3) checks that precise location declared as collected, not linked and not for tracking, matches the App Privacy label answers; the manifests are corrected if any of the three differs, and this record is deleted.
 - Refs: `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`; `iosApp/TrackingWidget/PrivacyInfo.xcprivacy`; `ios-release-readiness`; `tm-ios` ("Architecture", privacy manifests).
 
-### healthkit-workout-with-route
-- Type: task
-- Area: iosApp, domain
-- Order: 73
-- Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: Saving a finished activity to Apple Health as a workout with its route is not built. Parked as a product decision: it needs a new permission and its privacy text, and a choice of what is written.
-- Done when: A decision (build or decline) with the data written and the permission text; if built, a plan under `docs/epics/`.
-- Refs: `domain` `ActivityRecord`; `iosApp/TrailMetrics/Info.plist`; `ios-release-readiness`.
-
-### gpx-export
-- Type: task
-- Area: domain, iosApp, androidApp
-- Order: 74
-- Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: Exporting an activity as a GPX file is not built. Parked as a product decision: the format version, what is included (time, elevation, pauses) and the share path differ per platform.
-- Done when: A decision (build or decline) with the contents of the file; if built, the writer in `domain` with `kotlin.test` coverage and a share action per platform.
-- Refs: `domain` `ActivityRecord`; `data` activity history.
-
 ### ios-dynamic-type-beyond-the-pass
 - Type: task
 - Area: iosApp
@@ -107,9 +80,9 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Area: iosApp, androidApp
 - Order: 77
 - Source: owner decision 2026-11-16 (iOS skills spike follow-up)
-- Problem: Store assets (icon set, screenshots, description, keywords, category) do not exist. Parked as a product decision; the Figma design system is the last item on the board.
+- Problem: Store assets (icon set, screenshots, description, keywords, category) do not exist. Parked as a product decision.
 - Done when: The assets exist for the stores the owner publishes to, and are named in the release plan of `ios-release-readiness`.
-- Refs: `ios-release-readiness`; `figma-design-system`.
+- Refs: `ios-release-readiness`.
 
 ### ios-accessibility-manual-pass
 - Type: task
