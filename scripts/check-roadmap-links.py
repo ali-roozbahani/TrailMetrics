@@ -183,7 +183,7 @@ class Plan:
 
 def parse_plan(name, text, rel, problems):
     plan = Plan(name, rel)
-    head, _ = header_lines(text)
+    head, body = header_lines(text)
     for number, line in head:
         match = PLAN_KEY_RE.match(line)
         if match:
@@ -193,6 +193,10 @@ def parse_plan(name, text, rel, problems):
         elif PLAN_KEY_LOOSE_RE.search(line):
             problems.append(f"{rel}:{number}: a link line not in the form `- **Roadmap step:** ...`, "
                             f"`- **Design ids:** ...` or `- **Board records:** ...`, so it is not read")
+    for number, line in body:
+        if PLAN_KEY_RE.match(line):
+            problems.append(f"{rel}:{number}: '{PLAN_KEY_RE.match(line).group(1)}' after the first `## ` heading, "
+                            f"where it is not read (the header is the lines before it)")
     if plan.linked:
         for key in PLAN_KEYS:
             if key not in plan.values:
