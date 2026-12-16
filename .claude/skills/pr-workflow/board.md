@@ -32,7 +32,8 @@ step of the gate and of CI's `tooling` job.
      at count 3 ("Flake log"; a runner-not-acquired failure never is); and the records of a roadmap step, added in the
      PR that brings the step's design into `design/` (or, for a step with no design, the PR the owner names for its
      start), with exactly the names of the spec's `board_records`, or, for a step with no design, of the owner's task
-     text for its start (`design-folder`, "A delivery for a roadmap step").
+     text for its start (`design-folder`, "A delivery for a roadmap step"). Such a record carries the link fields
+     `Roadmap step`, `Design ids` and, once planned, `Epic` (`BOARD.md`'s header), whose form `check-board.sh` checks.
      An `[important]` reviewer finding not fixed in the PR is deferred as
      `queued <slug>` (a queue entry and a PR of its own, the push hook checks that the entry exists)
      or, when it is one of the items above, as `board record <slug>`.

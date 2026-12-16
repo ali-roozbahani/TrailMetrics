@@ -16,7 +16,9 @@ the stock python3 of macOS and ubuntu-latest without installing anything.
                               fetched (depth 1), so CI needs no extra flag.
   --base-board <file>         the same with the old BOARD.md read from a file (the fixtures)
 
-The record format is described in BOARD.md's header; the rules in pr-workflow → "Board".
+The record format is described in BOARD.md's header; the rules in pr-workflow → "Board". The optional link fields
+Roadmap step, Design ids and Epic (after Refs) are checked for form only (check_link_fields), and a line that looks like a
+field but is none is refused; whether a step, design or plan exists is not checked here.
 """
 
 import contextlib
@@ -30,8 +32,16 @@ import tempfile
 from pathlib import Path
 
 SECTION_TYPES = {"Epics": "epic", "Tasks": "task", "Drift": "drift"}
-FIELDS = ["Type", "Area", "Order", "After", "Source", "Problem", "Done when", "Refs"]
-OPTIONAL_FIELDS = {"After"}
+# The link fields of a record of a roadmap step (docs/roadmap.md, "How the links work"; owner decision of 2026-12-16):
+# optional, after Refs. Their values are checked for form only; whether the step, design or epic exists is the link
+# check's (scripts/check-roadmap-links.sh), not this script's.
+LINK_FIELDS = ["Roadmap step", "Design ids", "Epic"]
+FIELDS = ["Type", "Area", "Order", "After", "Source", "Problem", "Done when", "Refs"] + LINK_FIELDS
+OPTIONAL_FIELDS = {"After"} | set(LINK_FIELDS)
+STEP_RE = re.compile(r"^[PW][1-9][0-9]*$")
+# A line that looks like a field but is not one (`- roadmap_step: P1`, `- Roadmap Step: P1`): refused, never glued onto
+# the field before it, so a link field cannot be written where the check does not read it.
+FIELD_LIKE_RE = re.compile(r"^- [A-Za-z][A-Za-z_ -]{0,40}:")
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FIELD_RE = re.compile(r"^- ([A-Z][A-Za-z]*(?: [a-z]+)?): ?(.*)$")
@@ -103,6 +113,9 @@ def parse_board(text, problems):
         match = FIELD_RE.match(line)
         if match:
             record.fields.append((match.group(1), match.group(2), number))
+        elif FIELD_LIKE_RE.match(line):
+            problems.append(f"BOARD.md:{number}: '{record.slug}': '{line.split(':', 1)[0][2:]}' looks like a field but "
+                            f"is no field name ({', '.join(FIELDS)})")
         elif line.strip() and record.fields:
             name, value, field_line = record.fields[-1]
             record.fields[-1] = (name, value + " " + line.strip(), field_line)
@@ -134,13 +147,38 @@ def check_fields(records, problems):
         known = [n for n in names if n in FIELDS]
         if not missing and known != [f for f in FIELDS if f in known]:
             problems.append(f"{where}: fields out of order: {', '.join(known)} "
-                            f"(expected {', '.join(FIELDS)}; After is optional)")
+                            f"(expected {', '.join(FIELDS)}; After and the link fields are optional)")
+        check_link_fields(r, where, problems)
 
         expected_type = SECTION_TYPES.get(r.section)
         actual_type = r.get("Type")
         if expected_type and actual_type is not None and actual_type.strip() != expected_type:
             problems.append(f"{where}: Type '{actual_type.strip()}' does not match section "
                             f"'{r.section}' (expected '{expected_type}')")
+
+
+def check_link_fields(r, where, problems):
+    """The form of the link fields: one step id `P<n>` or `W<n>`; design ids and the epic as names (kebab-case, no path,
+    no `.md`); no empty value; Design ids and Epic only with Roadmap step. Links are not resolved here."""
+    for name in LINK_FIELDS:
+        value = r.get(name)
+        if value is None:
+            continue
+        items = [x.strip().strip("`").strip() for x in value.split(",")]
+        if not value.strip() or not all(items):
+            problems.append(f"{where}: field '{name}' is empty or has an empty item")
+            continue
+        if name == "Roadmap step":
+            if len(items) != 1 or not STEP_RE.match(items[0]):
+                problems.append(f"{where}: Roadmap step '{value.strip()}' is not one step id of the form P<n> or W<n>")
+        elif name == "Epic" and len(items) != 1:
+            problems.append(f"{where}: Epic '{value.strip()}' names more than one plan")
+        else:
+            for item in items:
+                if not SLUG_RE.match(item):
+                    problems.append(f"{where}: {name} '{item}' is not a folder or plan name (kebab-case, no path, no .md)")
+    if (r.get("Design ids") is not None or r.get("Epic") is not None) and r.get("Roadmap step") is None:
+        problems.append(f"{where}: Design ids or Epic without Roadmap step")
 
 
 def check_order(records, problems):

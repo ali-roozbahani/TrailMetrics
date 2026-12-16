@@ -1,0 +1,12 @@
+exit: 1
+contains: 'empty-step': field 'Roadmap step' is empty or has an empty item
+contains: 'bad-step': Roadmap step 'Q1' is not one step id of the form P<n> or W<n>
+contains: 'two-steps': Roadmap step 'P1, P2' is not one step id of the form P<n> or W<n>
+contains: 'design-path': Design ids 'design/route' is not a folder or plan name
+contains: 'design-empty-item': field 'Design ids' is empty or has an empty item
+contains: 'epic-file': Epic 'route-redesign.md' is not a folder or plan name
+contains: 'design-without-step': Design ids or Epic without Roadmap step
+contains: 'snake-field': 'roadmap_step' looks like a field but is no field name
+contains: 'capital-field': 'Roadmap Step' looks like a field but is no field name
+contains: 'link-before-refs': fields out of order
+contains: check-board: FAILED, 10 problem(s)
