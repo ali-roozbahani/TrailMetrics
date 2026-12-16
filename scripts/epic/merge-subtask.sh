@@ -8,6 +8,8 @@
 # Run it from the main clone with the integration branch (`feature/epic/<slug>`) checked out and clean. It merges
 # <subtask branch> with `git merge --no-ff`, one commit with the trailers `Epic-Subtask: <id>` and the attribution line.
 # It refuses (exit 1, the reason on stderr, nothing changed) when:
+#   - --title already holds "(subtask": the script appends " (subtask <id>)" itself, and a title that has it already gave
+#     the suffix twice (S10 of epic neutral-workflow, cdb37353);
 #   - the checked-out branch is not `feature/epic/*`, or the tree is not clean;
 #   - the subtask branch does not exist, or its id is already merged (an `Epic-Subtask: <id>` trailer on the branch);
 #   - the integration tip is not in the subtask branch (bring it up first: subtask-merge.md, step 2), so the commit that
@@ -45,6 +47,7 @@ merge() {
     done
     [ -n "$title" ] && [ -n "$attribution" ] || { echo "$USAGE" >&2; exit 2; }
     [[ "$id" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "$USAGE" >&2; exit 2; }
+    case "$title" in *"(subtask"*) refuse "the --title already holds '(subtask': give it without, the merge adds ' (subtask $id)' itself" ;; esac
 
     current="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" || refuse "not inside a git work tree"
     case "$current" in feature/epic/*) ;; *) refuse "the checked-out branch is '$current', not the integration branch feature/epic/<slug>" ;; esac
@@ -107,7 +110,10 @@ self_test() {
     echo "$s1" >> "$pass"
     check "a review that is not allowed is refused" "no allowed local review" 1 bash -c "cd '$repo' && WF_REVIEW_GATE='$tmp/review-no' bash '$SELF' S1 chore/demo-s1 --title 't' --attribution 'a'"
     check "a missing branch is refused" "does not exist" 1 run S9 chore/none --title "t" --attribution "a"
+    check "a title that already holds the suffix is refused" "already holds '(subtask'" 1 run S1 chore/demo-s1 --title "chore(x): s1 (subtask S1)" --attribution "Co-Authored-By: T <t@x>"
+    check "a title with another (subtask text is refused" "already holds '(subtask'" 1 run S1 chore/demo-s1 --title "chore(x): s1 (subtask other)" --attribution "Co-Authored-By: T <t@x>"
     check "a gated subtask merges" "merged chore/demo-s1" 0 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
+    check "the merge commit's title has the suffix once" "1" 0 bash -c "git -C '$repo' log -1 --format=%s | grep -o '(subtask' | grep -c ''"
     check "the merge commit has the trailer" "Epic-Subtask: S1" 0 git -C "$repo" log -1 --format=%B
     check "a merged subtask is refused a second time" "already merged" 1 run S1 chore/demo-s1 --title "t" --attribution "a"
     check "the integration tip must be in the subtask branch" "is not in chore/demo-s2" 1 run S2 chore/demo-s2 --title "t" --attribution "a"
