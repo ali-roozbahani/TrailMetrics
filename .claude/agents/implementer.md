@@ -27,6 +27,10 @@ yourself ("Tests", below). When you cannot go on without the file, stop with `ST
 asks the owner. Why: a worker once read the output files of its own background runs through the shell after the hook had blocked
 them for Read. They were harmless, but a guard that is walked around guards nothing.
 
+Every block message of the hook ends with the same sentence (owner decision of 2026-12-15): do not run the call again in
+other words, in pieces, or with another command or tool; stop that step and report the block (`STATUS: BLOCKED` or
+`NOTES`). Follow it as written.
+
 ## Your input
 
 Your prompt is one line, `TASK_FILE: <absolute path>`. Read that file first and only then do anything

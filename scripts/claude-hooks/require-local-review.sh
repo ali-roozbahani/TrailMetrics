@@ -604,7 +604,13 @@ self_test() {
         name="$1"; want="$2"; rc=0
         jq -n --arg c "$3" --arg d "$repo" '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
             | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
-        if [ "$rc" = "$want" ]; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        if [ "$rc" = "$want" ] && stop_sentence_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want (a block ends with the stop sentence), got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    # stop_sentence_ok: after a block (rc 2) the message ends with the stop sentence and invites no rewording.
+    stop_sentence_ok() {
+        [ "$rc" = 2 ] || return 0
+        [ "$(tail -n 1 "$tmp/err")" = "Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner." ] \
+            && ! grep -Eqi 'rephrase|reword|differently' "$tmp/err"
     }
 
     expect "non-push command passes" 0 "git status"
@@ -752,7 +758,7 @@ self_test() {
     nojq_expect() { # nojq_expect <name> <want exit> <json>
         name="$1"; want="$2"; rc=0
         printf '%s' "$3" | PATH="$nojq" "$BASH" "$hook" >/dev/null 2>"$tmp/err" || rc=$?
-        if [ "$rc" = "$want" ]; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        if [ "$rc" = "$want" ] && stop_sentence_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
     nojq_expect "no jq: a Write naming the records directory blocks" 2 "$(jq -n --arg f "$tmp/reviews/$sha/report" '{hook_event_name:"PreToolUse",tool_name:"Write",tool_input:{file_path:$f}}')"
     nojq_expect "no jq: a command naming the records directory blocks" 2 "$(jq -n --arg c "cat $tmp/reviews/$sha/report" '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c}}')"
@@ -985,6 +991,11 @@ if [ "${1:-}" = "--self-test" ]; then
     self_test
     exit $?
 fi
+
+# Every block (exit 2) ends with this sentence and never invites a rewording (owner decision of 2026-12-15; queue entry
+# guard-blocks-by-subcommand-and-after-block). It is printed by the EXIT trap, so no block message can leave it out.
+STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
+trap 'rc=$?; [ "$rc" != 2 ] || printf "%s\n" "$STOP_SENTENCE" >&2; exit "$rc"' EXIT
 
 INPUT="$(cat)"
 

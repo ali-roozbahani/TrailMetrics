@@ -55,6 +55,9 @@
 #     safe against a writer at the same moment: a line appended while it runs may be lost, and a log
 #     is not a decision input. The heavy-run lock and its log are one per machine (scripts/heavy-run.sh), so only the
 #     project whose state folder holds that `queue/` trims the log.
+#   - subagent/blocked/<agent id>: reserved for the record of blocks of the guard's after-block mode, the queued owner
+#     entry guard-after-block-mode-allowlist (scripts/subagent/guard.sh does not write it yet). A marker older than
+#     3 days is deleted; a fresh one, a link or anything that is not a plain file is kept.
 #
 # local-reviews/ (the records of scripts/local-review-gate.sh, one directory per SHA): a record is
 # deleted only when it is older than 3 days (its directory and every file directly in it) AND its
@@ -213,10 +216,31 @@ trim_log() {
     fi
 }
 
-clean_queue() { # the queue/ folder: task texts of finished entries, old lines of the two logs
+# clean_blocked <dir>: the record of blocks reserved for the queued after-block mode (guard-after-block-mode-allowlist;
+# the guard does not write it yet): a marker file older than 3 days is deleted (its worker has long ended); a fresh
+# one, a link or anything that is not a plain file is kept.
+clean_blocked() {
+    local dir="$1" e name
+    [ -d "$dir" ] && [ ! -L "$dir" ] || return 0
+    for e in "$dir"/*; do
+        [ -e "$e" ] || [ -L "$e" ] || continue
+        name="${e##*/}"
+        if [ -L "$e" ] || [ ! -f "$e" ]; then
+            echo "kept, unknown: queue/subagent/blocked/$name"
+            UNKNOWN=$((UNKNOWN + 1))
+        elif is_old "$e"; then
+            remove "$e" "queue/subagent/blocked/$name" file
+        else
+            FRESH=$((FRESH + 1))
+        fi
+    done
+}
+
+clean_queue() { # the queue/ folder: task texts of finished entries, old lines of the two logs, old block markers
     local q="$1"
     [ -d "$q" ] && [ ! -L "$q" ] || return 0
     clean_task_texts "$q/tasks" "$q/queue.tsv"
+    clean_blocked "$q/subagent/blocked"
     trim_log "$q/subagent/guard.log" "queue/subagent/guard.log"
     trim_log "$q/locks/heavy-run.log" "queue/locks/heavy-run.log"
 }
@@ -509,6 +533,9 @@ STUB
         echo x >"$qdir/tasks/Bad_Name.md"; touch -t "$OLD" "$qdir/tasks/Bad_Name.md"
         printf '2000-01-01T00:00:00\told1\n2000-01-02T00:00:00\told2\n%s\tnew1\nno timestamp here\n' "$now_stamp" >"$qdir/subagent/guard.log"
         printf '2000-01-01T00:00:00\tpid\twait\tx\tcmd\n%s\tpid\tstart\t0s\tcmd\n' "$now_stamp" >"$qdir/locks/heavy-run.log"
+        mkdir -p "$qdir/subagent/blocked"
+        : >"$qdir/subagent/blocked/old-agent"; touch -t "$OLD" "$qdir/subagent/blocked/old-agent"
+        : >"$qdir/subagent/blocked/fresh-agent"
         touch -t "$OLD" "$qdir/queue.tsv" "$qdir/locks"
     }
     make_queue_ws "$tmp/ws6"
@@ -534,6 +561,9 @@ STUB
     check "queue: the new heavy-run log line is kept" grep -q 'start' "$qdir/locks/heavy-run.log"
     check "queue: the trim is printed" grep -qxF "trimmed queue/subagent/guard.log: removed 2 lines older than 3 days" <<<"$out"
     check "queue: the folder and its locks dir are kept" bash -c "[ -d '$qdir' ] && [ -d '$qdir/locks' ]"
+    check "queue: an old block marker is deleted" gone "$qdir/subagent/blocked/old-agent"
+    check "queue: a fresh block marker is kept" there "$qdir/subagent/blocked/fresh-agent"
+    check "queue: the deleted marker is printed" grep -qxF "deleted queue/subagent/blocked/old-agent" <<<"$out"
     out="$(run "$ws" 2>&1)"
     check "queue: a second run deletes and trims nothing" bash -c "! grep -q '^deleted queue/\|^trimmed' <<<'$out'"
     # A log with nothing old is not rewritten (its modification time stays).

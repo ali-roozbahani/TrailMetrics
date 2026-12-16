@@ -63,7 +63,14 @@
 #   `scripts/heavy-run.sh scripts/pre-push-check.sh --static`, the static checks, which record no pass. The full gate,
 #   `--static` with any other argument or any other command next to it, and `--static` outside the lock stay refused.
 #   The word match is on the text, so a harmless command that spells one of these (`git log --grep
-#   push`) is refused too; the reason says to rephrase.
+#   push`) is refused too.
+#
+# Every block message ends with STOP_SENTENCE (owner decision of 2026-12-15): the worker does not run the call again in
+# other words, in pieces or with another command or tool, but stops that step and reports it. No message invites a
+# rewording. Not done here, and queued as owner entries with a plan first: the git rule by subcommand with a list of
+# options per read-only subcommand (guard-git-rule-option-allowlist), names split by a variable, a glob or a
+# substitution (guard-sees-names-split-by-variables), and the after-block mode of the S6 case
+# (guard-after-block-mode-allowlist).
 #
 # What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
 # script the implementer wrote and runs, or a path built from a variable is not seen, and a Bash call
@@ -142,8 +149,10 @@ log_call() { # log_call <exit status of the guard> [<reason>]
     return 0
 }
 
+# Every block message ends with this sentence and never invites a rewording (owner decision of 2026-12-15).
+STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
 DENY_REASON=""
-deny() { DENY_REASON="$*"; echo "$WORKER guard: $*" >&2; exit 2; }
+deny() { DENY_REASON="$* $STOP_SENTENCE"; echo "$WORKER guard: $DENY_REASON" >&2; exit 2; }
 
 # main_clone <dir>: the top directory of the main clone <dir> belongs to (of a worktree: the clone it was made from).
 main_clone() {
@@ -333,7 +342,7 @@ guard() { # guard [--session-hook]
             if [[ "$cmd" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; fi
             [ "$rest" = 'scripts/heavy-run.sh scripts/pre-push-check.sh --static' ] && static_gate=1
             if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](push|remote|config|credential|update-ref|worktree|fetch|pull)([[:space:]]|$)'; then
-                deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits). If this was a harmless command that only spells one of those words, rephrase it."
+                deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits)."
             fi
             if names_secret "$cmd" "$DOTENV_WORD_RE"; then
                 deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
@@ -401,8 +410,14 @@ self_test() {
     expect() { # expect <description> <exit> <cwd> <tool> <json tool input> [<substring of the reason>]
         local d="$1" want="$2" cwd="$3" tool="$4" ti="$5" sub="${6:-}"
         run "$cwd" "$ti" "$tool"; rc=$?
-        if [ "$rc" = "$want" ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   $d"; else
-            echo "FAIL $d: expected exit $want${sub:+ and '$sub'}, got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        # Every block also ends with the stop sentence and never invites a rewording.
+        local words_ok=1
+        if [ "$want" = 2 ]; then
+            grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0
+            ! grep -Eqi 'rephrase|reword|differently' "$tmp/err" || words_ok=0
+        fi
+        if [ "$rc" = "$want" ] && [ "$words_ok" = 1 ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   $d"; else
+            echo "FAIL $d: expected exit $want${sub:+ and '$sub'} (a block with the stop sentence), got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
     bash_in() { jq -n --arg c "$1" '{command: $c}'; }
     file_in() { jq -n --arg p "$1" '{file_path: $p}'; }
