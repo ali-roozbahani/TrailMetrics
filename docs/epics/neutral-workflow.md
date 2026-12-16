@@ -10,7 +10,7 @@
   `.github/workflows/` except names in comments; `.claude/settings.json`; another host than GitHub, another system than macOS for
   the local gate, another default branch than `main` (they become documented requirements); new checks of the app; faster gates.
 - **Approved by:** the owner, 2026-12-14, by merging the PR that adds this plan (`/docs/epics/` is a protected path).
-- **Status:** proposed
+- **Status:** done
 - **Source:** the owner's task of 2026-12-14, and the plugin research of the same day. It started from no board record and
   resolves none.
 - **Exception:** `epic-orchestration`, "Epic or single task?", says that a gate or skills change is not an epic. That
