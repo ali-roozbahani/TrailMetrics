@@ -18,13 +18,14 @@ import com.google.maps.android.compose.MapUiSettings
  * The app's map. Its style follows the theme the app shows, which the user can set apart from the system's, so it is
  * read from the color scheme and never from the system (`FOLLOW_SYSTEM`).
  *
- * [controls] says where the map's own controls go and which of them it shows ([TrailMapControls]).
+ * [onMapClick] gets the point of a tap on the map (not on a marker), and [controls] says where the map's own controls
+ * go and which of them it shows ([TrailMapControls]).
  */
 @Composable
 fun TrailGoogleMap(
     cameraPositionState: CameraPositionState,
     modifier: Modifier = Modifier,
-    onMapLongClicked: ((LatLng) -> Unit)? = null,
+    onMapClick: (LatLng) -> Unit = {},
     onMapLoaded: () -> Unit = {},
     controls: TrailMapControls = TrailMapControls(),
     content: @Composable () -> Unit
@@ -36,7 +37,7 @@ fun TrailGoogleMap(
         modifier = modifier.fillMaxSize(),
         cameraPositionState = cameraPositionState,
         onMapLoaded = onMapLoaded,
-        onMapLongClick = { latLng -> onMapLongClicked?.invoke(latLng) },
+        onMapClick = onMapClick,
         uiSettings = uiSettings,
         contentPadding = controls.contentPadding,
         mapColorScheme = if (isDarkTheme) ComposeMapColorScheme.DARK else ComposeMapColorScheme.LIGHT

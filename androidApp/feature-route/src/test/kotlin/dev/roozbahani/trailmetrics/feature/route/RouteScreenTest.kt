@@ -112,7 +112,7 @@ class RouteScreenTest {
     private fun showRouteGenerating(vararg waypoints: Coordinates, gate: CompletableDeferred<Unit>?) =
         showRoute()
             .selectActivityType(ActivityType.Running)
-            .longPressMap(*waypoints)
+            .tapMap(*waypoints)
             .also { directionsRepository.gate = gate }
             .clickGenerate()
 
@@ -134,12 +134,12 @@ class RouteScreenTest {
     @Test
     fun `with no type there is no hint at one or two points and Generate is disabled with a hint at three`() {
         showRoute()
-            .longPressMap(WP_A)
+            .tapMap(WP_A)
             .assertTypeHint(null)
-            .longPressMap(WP_B)
+            .tapMap(WP_B)
             .assertTypeHint(null)
             .assertGenerateNotShown()
-            .longPressMap(WP_C)
+            .tapMap(WP_C)
             .assertTypeHint(R.string.hint_choose_activity_type_first)
             .assertGenerateDisabled()
             .assertTypeSelectorAndContentInPanel(
@@ -162,7 +162,7 @@ class RouteScreenTest {
     fun `the panel's Reset keeps the chosen type`() {
         showRoute()
             .selectActivityType(ActivityType.Cycling)
-            .longPressMap(WP_A, WP_B, WP_C)
+            .tapMap(WP_A, WP_B, WP_C)
             .clickGenerate()
             .clickResetInPanel()
             .assertActivityTypeSelected(ActivityType.Cycling)
@@ -174,7 +174,7 @@ class RouteScreenTest {
     @Test
     fun `points placed before a type is chosen are not stored, and choosing a type stores them`() {
         showRoute()
-            .longPressMap(WP_A, WP_B, WP_C)
+            .tapMap(WP_A, WP_B, WP_C)
             .waitForIdle()
         assertEquals(emptyList(), draftStore.savedDrafts)
 
@@ -202,11 +202,11 @@ class RouteScreenTest {
     @Test
     fun `with one or two points the panel shows the counter, the hint, the bar and Reset, with or without a type`() {
         showRoute()
-            .longPressMap(WP_A)
+            .tapMap(WP_A)
             .assertPlacingShown(count = 1)
             .assertTypeHint(null)
             .selectActivityType(ActivityType.Walking)
-            .longPressMap(WP_B)
+            .tapMap(WP_B)
             .assertPlacingShown(count = 2)
             .assertTypeHint(null)
     }
@@ -215,7 +215,7 @@ class RouteScreenTest {
     fun `with three points and a type the panel shows the points placed, Reset and an enabled Generate`() {
         showRoute()
             .selectActivityType(ActivityType.Running)
-            .longPressMap(WP_A, WP_B, WP_C)
+            .tapMap(WP_A, WP_B, WP_C)
             .assertReadyShown(count = 3)
             .assertTypeHint(null)
             .assertGenerateEnabled()
@@ -224,7 +224,7 @@ class RouteScreenTest {
     @Test
     fun `with three points and no type the panel asks for a type and Generate is disabled next to Reset`() {
         showRoute()
-            .longPressMap(WP_A, WP_B, WP_C)
+            .tapMap(WP_A, WP_B, WP_C)
             .assertReadyShown(count = 3)
             .assertTypeHint(R.string.hint_choose_activity_type_first)
             .assertGenerateDisabled()
@@ -234,9 +234,9 @@ class RouteScreenTest {
     fun `Reset is tonal and only in the panel while placing, when ready and with a route`() {
         showRoute()
             .selectActivityType(ActivityType.Running)
-            .longPressMap(WP_A)
+            .tapMap(WP_A)
             .assertResetIsTonalAndOnlyInPanel()
-            .longPressMap(WP_B, WP_C)
+            .tapMap(WP_B, WP_C)
             .assertResetIsTonalAndOnlyInPanel()
             .clickGenerate()
             .assertPanelShown()
@@ -247,7 +247,7 @@ class RouteScreenTest {
     fun `the panel's Reset while placing clears the points and keeps the type`() {
         showRoute()
             .selectActivityType(ActivityType.Cycling)
-            .longPressMap(WP_A, WP_B)
+            .tapMap(WP_A, WP_B)
             .clickResetInPanel()
             .waitForIdle()
             .assertActivityTypeSelected(ActivityType.Cycling)
@@ -282,7 +282,7 @@ class RouteScreenTest {
         val gate = CompletableDeferred<Unit>()
         showRouteGenerating(WP_A, WP_B, WP_C, gate = gate)
             .assertGenerateLoading()
-            .longPressMap(WP_D)
+            .tapMap(WP_D)
 
         gate.complete(Unit)
 
@@ -314,11 +314,11 @@ class RouteScreenTest {
     // region a shown route
 
     @Test
-    fun `a map long-press after a route is shown hides the route until a new one is generated`() {
+    fun `a map tap after a route is shown hides the route until a new one is generated`() {
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
             .assertPanelShown()
             .assertGenerateNotShown()
-            .longPressMap(WP_D)
+            .tapMap(WP_D)
             .assertPanelNotShown()
             .assertGenerateEnabled()
             .clickGenerate()
@@ -357,9 +357,9 @@ class RouteScreenTest {
             .selectActivityType(ActivityType.Running)
             .assertGenerateNotShown()
             .assertStartWithoutRouteShown(enabled = true)
-            .longPressMap(WP_A, WP_B)
+            .tapMap(WP_A, WP_B)
             .assertGenerateNotShown()
-            .longPressMap(WP_C)
+            .tapMap(WP_C)
             .assertGenerateEnabled()
     }
 
@@ -368,7 +368,7 @@ class RouteScreenTest {
         locationRepository.currentLocationResult = Result.failure(RouteError.LocationUnavailable())
 
         showRoute()
-            .longPressMap(WP_A, WP_B, WP_C)
+            .tapMap(WP_A, WP_B, WP_C)
             .assertGenerateDisabled()
 
         assertEquals(0, directionsRepository.requests.size)
@@ -394,7 +394,7 @@ class RouteScreenTest {
         directionsRepository.gate = gate
         showRoute()
             .selectActivityType(ActivityType.Running)
-            .longPressMap(WP_A, WP_B, WP_C)
+            .tapMap(WP_A, WP_B, WP_C)
             .doubleTapGenerate()
             .waitForIdle()
 
@@ -561,7 +561,7 @@ class RouteScreenTest {
         showRoute()
             .selectActivityType(ActivityType.Running)
             .assertStartWithoutRouteShown(enabled = true)
-            .longPressMap(WP_A)
+            .tapMap(WP_A)
             .assertStartWithoutRouteNotShown()
             .tapWaypointMarker(RoutePoint(WP_A, order = 0))
             .assertStartWithoutRouteShown(enabled = true)

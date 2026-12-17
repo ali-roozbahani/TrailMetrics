@@ -185,6 +185,21 @@ class RouteStateTest {
         assertFalse(isPlanFitNeeded(waypoints(5), planAlreadySeen = true), "after the first waypoints")
     }
 
+    @Test
+    fun `the preview closes back to the start pin only with a start pin, and is empty with a route`() {
+        val points = waypoints(3).map { it.coordinates }
+        val ready = RouteState(startPoint = START, waypoints = waypoints(3))
+
+        assertEquals(listOf(START) + points + START, ready.previewPath)
+        assertEquals(points, RouteState(waypoints = waypoints(3)).previewPath, "no start pin: the points only")
+        assertEquals(emptyList(), RouteState(waypoints = waypoints(1)).previewPath, "one point and no start pin")
+        assertEquals(
+            emptyList(),
+            ready.copy(generatedRoute = Route(emptyList(), 0.0)).previewPath,
+            "a route"
+        )
+    }
+
     private companion object {
         val OTHER = Coordinates(latitude = 48.137, longitude = 11.575)
         val START = Coordinates(latitude = 52.52, longitude = 13.405)
