@@ -80,11 +80,12 @@ final class LiveActivityStopUITests: XCTestCase {
         app.terminate()
     }
 
-    /// The Route screen first (the positive signal), then none of a session's controls.
+    /// The Route screen first (the positive signal: its panel's label, as Generate is not shown with no point, D10),
+    /// then none of a session's controls.
     @MainActor
     private func expectRouteScreenWithNoSession(in app: XCUIApplication, after step: String) {
         XCTAssertTrue(
-            app.buttons["route.generateButton"].waitForExistence(timeout: 10),
+            app.staticTexts["Activity type"].waitForExistence(timeout: 10),
             "The Route screen was not shown after \(step)"
         )
         XCTAssertFalse(app.buttons["Resume"].exists, "A session was offered after \(step)")

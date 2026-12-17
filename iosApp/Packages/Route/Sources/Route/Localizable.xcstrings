@@ -361,6 +361,36 @@
         }
       }
     },
+    "route_generating_cycling" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating your cycling route…"
+          }
+        }
+      }
+    },
+    "route_generating_running" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating your running route…"
+          }
+        }
+      }
+    },
+    "route_generating_walking" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating your walking route…"
+          }
+        }
+      }
+    },
     "route_planning_off_message" : {
       "localizations" : {
         "en" : {

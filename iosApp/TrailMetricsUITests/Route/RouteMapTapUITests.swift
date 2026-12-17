@@ -22,11 +22,10 @@ final class RouteMapTapUITests: XCTestCase {
 
         let counters = try UITestProbe(app: app).refreshedCounters()
         XCTAssertEqual(counters.waypoints, 1, "One tap must add one waypoint")
-        // route.placing: Generate is not offered before the third point (hidden, or disabled where still shown).
-        let generate = app.buttons["route.generateButton"]
+        // route.placing: Generate is not shown before the third point, not even disabled (D10).
         XCTAssertFalse(
-            generate.exists && generate.isEnabled,
-            "Generate must not be available with fewer than three waypoints"
+            app.buttons["route.generateButton"].exists,
+            "Generate must not be shown with fewer than three waypoints"
         )
     }
 

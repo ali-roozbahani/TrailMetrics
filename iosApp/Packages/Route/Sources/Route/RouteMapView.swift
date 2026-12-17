@@ -19,6 +19,8 @@ struct RouteMapView: UIViewRepresentable {
     let generatedRoute: Route?
     let onMapTapped: (Coordinates) -> Void
     let onWaypointTapped: (RoutePoint) -> Void
+    /// Keeps the SDK's logo and controls above the panel (`routeMapBottomPadding`).
+    let bottomPadding: CGFloat
     @Binding var mapView: GMSMapView?
     /// Set once the map has rendered its tiles for the first time.
     @Binding var isMapLoaded: Bool
@@ -31,6 +33,8 @@ struct RouteMapView: UIViewRepresentable {
         options.camera = GMSCameraPosition.camera(withLatitude: 0, longitude: 0, zoom: Self.defaultZoom)
         let mapView = GMSMapView(options: options)
         mapView.delegate = context.coordinator
+        // `bottomPadding` is measured from the map's own bottom edge, under the tab bar: the safe area is in it already.
+        mapView.paddingAdjustmentBehavior = .never
 
         DispatchQueue.main.async {
             self.mapView = mapView
@@ -44,6 +48,9 @@ struct RouteMapView: UIViewRepresentable {
 
         let coordinator = context.coordinator
 
+        if mapView.padding.bottom != bottomPadding {
+            mapView.padding = UIEdgeInsets(top: 0, left: 0, bottom: bottomPadding, right: 0)
+        }
         updateCamera(mapView, coordinator: coordinator)
 
         let content = RouteMapContent(
