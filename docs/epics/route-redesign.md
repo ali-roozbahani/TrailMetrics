@@ -14,7 +14,8 @@
   covers it); any file under `design/` (an agent never edits one); Tracking, History and Details; the shared error texts
   (`RouteUiError` and its messages are unchanged: Route uses texts of its own); the profile button's accessibility label
   "User Profile" (kept, so the tests and VoiceOver keep it); a permanent contrast gate step.
-- **Approved by:** <the owner> on <YYYY-MM-DD>
+- **Approved by:** the owner, 2026-12-17, by merging the PR that adds this plan (`/docs/epics/` is a protected path).
+  O1 to O9 are the owner's decisions of that day; D1 to D7 are approved with the plan.
 - **Roadmap step:** P1
 - **Design ids:** route
 - **Board records:** route-spec-match-check
