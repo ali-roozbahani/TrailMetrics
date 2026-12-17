@@ -240,6 +240,18 @@ extension TrailMetricsShared.DirectionsRepository {
     }
 
 }
+// ==== generated/Domain/Domain.EstimatedTimeKt.swift
+
+import Foundation
+
+/**
+ The time a planned route takes at the activity type's default speed (walking 5, running 10,
+ cycling 18 km/h), in whole minutes: rounded to the nearest minute (a half rounds up), at least 1.
+ Both apps show it on the Route screen and format it with their own strings.
+ */
+public func estimatedMinutes(distanceMeters: Swift.Double, activityType: TrailMetricsShared.ActivityType) -> Swift.Int32 {
+    return TrailMetricsShared.EstimatedTimeKt.estimatedMinutes(distanceMeters: distanceMeters, activityType: activityType)
+}
 // ==== generated/Domain/Domain.GenerateClosedRouteUseCase.swift
 
 import Foundation
