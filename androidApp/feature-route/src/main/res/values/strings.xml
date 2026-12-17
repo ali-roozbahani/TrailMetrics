@@ -17,6 +17,10 @@
         <item quantity="other">%1$d points placed</item>
     </plurals>
     <string name="btn_generate_route">Generate Route</string>
+    <!-- route.generating: the directions call for the chosen type runs; the type in lower case, as in a sentence. -->
+    <string name="status_generating_running_route">Generating your running route…</string>
+    <string name="status_generating_cycling_route">Generating your cycling route…</string>
+    <string name="status_generating_walking_route">Generating your walking route…</string>
     <string name="btn_reset_route">Reset route</string>
     <string name="btn_start_tracking">Start Tracking</string>
     <string name="title_profile_settings">Profile and settings</string>

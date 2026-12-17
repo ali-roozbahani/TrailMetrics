@@ -80,10 +80,7 @@ class RouteViewModel(
             is RouteAction.WaypointRemoved -> changeWaypoints { waypoints ->
                 waypoints.filterNot { it == action.waypoint }.mapIndexed { index, point -> point.copy(order = index) }
             }
-            is RouteAction.ActivityTypeSelected -> {
-                _state.update { it.copy(selectedActivityType = action.activityType) }
-                routeDraftKeeper.savePlan(_state.value)
-            }
+            is RouteAction.ActivityTypeSelected -> selectActivityType(action.activityType)
             is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
             is RouteAction.ThemeModeSelected -> saveThemeMode(action.themeMode)
             RouteAction.ProfileSheetClosed -> _state.update { it.copy(themeModeError = null) }
@@ -123,6 +120,20 @@ class RouteViewModel(
         cancelGeneration()
         _state.update { it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false) }
         routeDraftKeeper.savePlan(_state.value)
+    }
+
+    /**
+     * The route depends on the type (`design/route/spec.md`, "Edge cases"): a change clears a route and generates it
+     * again at once; with no route it only stores the type. Locked while the directions call runs, and the type that is
+     * already chosen changes nothing (no second, paid, call).
+     */
+    private fun selectActivityType(activityType: ActivityType) {
+        val current = _state.value
+        if (current.isActivityTypeLocked || current.selectedActivityType == activityType) return
+        val hadRoute = current.generatedRoute != null
+        _state.update { it.copy(selectedActivityType = activityType, generatedRoute = null) }
+        routeDraftKeeper.savePlan(_state.value)
+        if (hadRoute) generateRoute()
     }
 
     private fun generateRoute() {
@@ -321,9 +332,17 @@ data class RouteState(
             else -> null
         }
 
-    /** The panel's content by the points and the route (`design/route/spec.md`); not by the type (D8). */
+    /**
+     * The type selector cannot be changed while the directions call runs (`design/route/spec.md#route.generating`):
+     * the panel dims it and the ViewModel ignores a change.
+     */
+    val isActivityTypeLocked: Boolean
+        get() = isLoading
+
+    /** The panel's content by the directions call, the points and the route (`design/route/spec.md`); not by the type (D8). */
     val planPhase: PlanPhase
         get() = when {
+            isLoading -> PlanPhase.Generating
             generatedRoute != null -> PlanPhase.Routed
             waypoints.isEmpty() -> PlanPhase.Empty
             waypoints.size < MIN_WAYPOINTS -> PlanPhase.Placing
@@ -380,6 +399,9 @@ enum class PlanPhase {
 
     /** `route.ready`, `route.ready-no-type`: the points for a route, no route yet. */
     Ready,
+
+    /** `route.generating`: the directions call runs; the points stay, a route that existed is cleared. */
+    Generating,
 
     /** `route.routed`: a route exists. */
     Routed
