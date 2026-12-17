@@ -71,6 +71,9 @@ Decisions of this plan, approved with it:
   epic PR by that commit's SHA, and removed in the next commit, so `main` gets none (as for #654 and #655).
 - **D6** The text "Start" exists on the iOS Tracking screen too, so the new Route buttons get accessibility identifiers, and
   the UI tests find them by identifier, not by label.
+- **D7** The screenshot commits and their removal (D5, and the review stop after wave 9) are the orchestrator's own commits
+  on the integration branch, outside every subtask's `allowed_paths`; the start check and the subtask path checks do not
+  apply to them.
 
 ## Design
 
@@ -247,7 +250,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   tier2: RouteViewModelTests cases; AccessibilityAuditUITests and RouteGenerateThenResetUITests changed as named.
 
 - id: A4
-  title: Android Route adds a waypoint by a tap, draws the dashed preview, numbered pins and a route line 6 wide
+  title: Android Route adds a waypoint by a tap, draws the dashed preview, numbered pins and a route line of width 6
   branch: feature/route-redesign-android-map
   skills: [tm-android, tm-robustness, tm-testing, design-folder]
   depends_on: [A3]
@@ -271,7 +274,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     line; RouteScreenTest for tap and remove.
 
 - id: I4
-  title: iOS Route adds a waypoint by a tap, draws the dashed preview, numbered pins and a route line 6 wide
+  title: iOS Route adds a waypoint by a tap, draws the dashed preview, numbered pins and a route line of width 6
   branch: feature/route-redesign-ios-map
   skills: [tm-ios, tm-robustness, tm-testing, design-folder]
   depends_on: [I3]
@@ -671,7 +674,7 @@ replacement named.
 | A8 | RouteScreenTest: `a missing location permission shows the disclosure...`, `granting location after the disclosure loads the current location`; LocationPermissionRequestTest: `refusal with no rationale due shows the settings dialog and Open settings...`, `Not now closes the settings dialog...` | the disclosure, the settings dialog | the disclosure kept (O4); the settings dialog changed to the banner's Settings where the subtask shows they are the same path |
 | I8 | RouteViewModelDisclosureTests: `test_onDisclosureDeclined_turnsPlanningOff...`, `test_onTurnOnRoutePlanningClicked_presentsTheDisclosureAgain`, `test_onGenerateRouteClicked_notAccepted_presentsTheDisclosure...`; LocationDisclosureUITests: `test_notNow_leavesPlanningOff_andContinue_turnsItOn` | "Not now" and "Turn on route planning" | the disclosure kept (O4); "Turn on route planning" changed to the banner where it is the same path |
 | A9 | ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test, WaypointMarkerContentDescriptionTest, MinifiedAppSmokeTest; RouteScreenRobot's labelOf | "Start Tracking", "Reset route", "Generate Route" | changed to the new labels |
-| I9 | LocalizationTests (line 19, "Generate Route"); RouteGenerateThenResetUITests, RouteGenerateTwiceUITests, RouteNoConnectionRetryUITests, RoutePlanRelaunchUITests, PrivacyPolicyLinkUITests, and the Tracking UI tests that start from Route (FinishedSessionDiscardUITests, LiveActivityStopUITests `test_stopWithTheAppTerminated_...`, SessionEndedNotificationUITests `test_routeEnd_...` and `test_notificationTapWithTheAppTerminated_...`, StartWaitsForRestoreUITests, TrackingFinishTwiceUITests, TrackingSessionNotSavedUITests, TrackingSessionNotSavedWithErrorUITests), LaunchPerformanceTests+TrackingSession | "Start Tracking", "Generate Route" by label | changed: by accessibility identifier (D6) |
+| I9 | LocalizationTests (its "Generate Route" label assertion); RouteGenerateThenResetUITests, RouteGenerateTwiceUITests, RouteNoConnectionRetryUITests, RoutePlanRelaunchUITests, PrivacyPolicyLinkUITests, and the Tracking UI tests that start from Route (FinishedSessionDiscardUITests, LiveActivityStopUITests `test_stopWithTheAppTerminated_...`, SessionEndedNotificationUITests `test_routeEnd_...` and `test_notificationTapWithTheAppTerminated_...`, StartWaitsForRestoreUITests, TrackingFinishTwiceUITests, TrackingSessionNotSavedUITests, TrackingSessionNotSavedWithErrorUITests), LaunchPerformanceTests+TrackingSession | "Start Tracking", "Generate Route" by label | changed: by accessibility identifier (D6) |
 | I11 | PrivacyPolicyLinkUITests: `test_privacyPolicyLink_inTheProfileSheet_opensSafari`; ThemeChoiceUITests.openProfileSheet | the navigation bar "User Profile" | changed: "Profile and settings" |
 | A12 | RouteBottomStackTest: `with large text the panel stays below half of the screen and covers neither` | the panel at 2x | extended |
 
@@ -700,7 +703,7 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
 | No type until the user picks one; the selector always visible in the panel | A1, I1 | the A1 and I1 test cases |
 | Start without a route | A2, I2 | the A2 and I2 cases; RouteStartWithoutRouteUITests (provisional) |
 | Placing and ready content, Reset in the panel | A3, I3 | the A3 and I3 cases |
-| Tap to add, dashed preview, numbered pins, line 6 | A4, I4 | RouteMapPreviewTest (provisional), RouteMapTapUITests (provisional) |
+| Tap to add, dashed preview, numbered pins, route line width 6 | A4, I4 | RouteMapPreviewTest (provisional), RouteMapTapUITests (provisional) |
 | Generating, a type change | A5, I5 | the A5 and I5 cases |
 | Distance and estimated time | S1, A6, I6 | EstimatedTimeTest; the A6 and I6 cases |
 | Error banner | A7, I7 | the A7 and I7 cases |
