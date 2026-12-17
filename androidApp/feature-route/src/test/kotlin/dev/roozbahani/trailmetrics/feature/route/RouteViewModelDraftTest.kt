@@ -152,11 +152,16 @@ class RouteViewModelDraftTest {
         val viewModel = createViewModel()
         testScheduler.runCurrent()
 
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.onAction(RouteAction.MapTapped(WP_A))
         gate.complete(Unit)
         testScheduler.runCurrent()
 
-        val expected = RouteState(startPoint = CURRENT_LOCATION, waypoints = listOf(RoutePoint(WP_A, 0)))
+        val expected = RouteState(
+            startPoint = CURRENT_LOCATION,
+            waypoints = listOf(RoutePoint(WP_A, 0)),
+            selectedActivityType = ActivityType.Running
+        )
         assertEquals(expected, viewModel.state.value)
         assertEquals(StoredRouteDraft(CURRENT_LOCATION, expected.waypoints, null, ActivityType.Running), store.stored)
     }
@@ -217,6 +222,7 @@ class RouteViewModelDraftTest {
         val viewModel = createViewModel()
         testScheduler.runCurrent()
 
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.onAction(RouteAction.MapTapped(WP_A))
         testScheduler.runCurrent()
 
@@ -246,6 +252,7 @@ class RouteViewModelDraftTest {
         val b = RoutePoint(WP_B, 1)
         val c = RoutePoint(WP_C, 2)
 
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.onAction(RouteAction.MapTapped(WP_A))
         viewModel.onAction(RouteAction.MapTapped(WP_B))
         viewModel.onAction(RouteAction.MapTapped(WP_C))
@@ -259,6 +266,7 @@ class RouteViewModelDraftTest {
         val cycling = ActivityType.Cycling
         assertEquals(
             listOf(
+                StoredRouteDraft(CURRENT_LOCATION, emptyList(), null, running),
                 StoredRouteDraft(CURRENT_LOCATION, listOf(a), null, running),
                 StoredRouteDraft(CURRENT_LOCATION, listOf(a, b), null, running),
                 StoredRouteDraft(CURRENT_LOCATION, listOf(a, b, c), null, running),
@@ -271,10 +279,42 @@ class RouteViewModelDraftTest {
     }
 
     @Test
+    fun `no draft is stored while no type is chosen and choosing one stores the whole plan`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        testScheduler.runCurrent()
+        val a = RoutePoint(WP_A, 0)
+        val b = RoutePoint(WP_B, 1)
+        val c = RoutePoint(WP_C, 2)
+
+        viewModel.onAction(RouteAction.MapTapped(WP_A))
+        viewModel.onAction(RouteAction.MapTapped(WP_B))
+        viewModel.onAction(RouteAction.MapTapped(WP_C))
+        viewModel.onAction(RouteAction.WaypointRemoved(c))
+        viewModel.onAction(RouteAction.MapTapped(WP_C))
+        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ResetClicked)
+        testScheduler.runCurrent()
+        assertEquals(emptyList(), store.savedDrafts, "a plan with no type was stored")
+
+        viewModel.onAction(RouteAction.MapTapped(WP_A))
+        viewModel.onAction(RouteAction.MapTapped(WP_B))
+        viewModel.onAction(RouteAction.MapTapped(WP_C))
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Walking))
+        testScheduler.runCurrent()
+
+        assertEquals(
+            listOf(StoredRouteDraft(CURRENT_LOCATION, listOf(a, b, c), null, ActivityType.Walking)),
+            store.savedDrafts
+        )
+    }
+
+    @Test
     fun `a new start point from the current location is saved once the plan is kept`() = runTest(testScheduler) {
         locationRepository.currentLocationResult = Result.failure(RouteError.LocationUnavailable())
         val viewModel = createViewModel()
         testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.onAction(RouteAction.MapTapped(WP_A))
         testScheduler.runCurrent()
 
@@ -294,6 +334,9 @@ class RouteViewModelDraftTest {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
+        testScheduler.runCurrent()
+        logger.messages.clear()
 
         viewModel.onAction(RouteAction.MapTapped(WP_A))
         viewModel.onAction(RouteAction.MapTapped(WP_B))
@@ -318,7 +361,7 @@ class RouteViewModelDraftTest {
         testScheduler.runCurrent()
 
         assertTrue(store.savedDrafts.first().isEmpty, "Reset did not clear the stored plan first")
-        assertEquals(StoredRouteDraft(CURRENT_LOCATION, emptyList(), null, ActivityType.Running), store.stored)
+        assertEquals(StoredRouteDraft(CURRENT_LOCATION, emptyList(), null, ActivityType.Cycling), store.stored)
     }
 
     @Test

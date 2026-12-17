@@ -82,7 +82,7 @@ class RouteViewModel(
             }
             is RouteAction.ActivityTypeSelected -> {
                 _state.update { it.copy(selectedActivityType = action.activityType) }
-                routeDraftKeeper.save(_state.value.toStoredDraft())
+                routeDraftKeeper.savePlan(_state.value)
             }
             is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
             is RouteAction.ThemeModeSelected -> saveThemeMode(action.themeMode)
@@ -101,8 +101,8 @@ class RouteViewModel(
                 // The start point of a plan with waypoints or a route stays (a restored one): they were
                 // planned from it.
                 val previous = _state.value.startPoint
-                _state.update { if (it.toStoredDraft().isPlannedFromStart) it else it.copy(startPoint = coordinates) }
-                if (_state.value.startPoint != previous) routeDraftKeeper.save(_state.value.toStoredDraft())
+                _state.update { if (it.isPlannedFromStart) it else it.copy(startPoint = coordinates) }
+                if (_state.value.startPoint != previous) routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {
                 handleCurrentLocationErrors(error)
             }
@@ -122,7 +122,7 @@ class RouteViewModel(
     private fun changeWaypoints(change: (List<RoutePoint>) -> List<RoutePoint>) {
         cancelGeneration()
         _state.update { it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false) }
-        routeDraftKeeper.save(_state.value.toStoredDraft())
+        routeDraftKeeper.savePlan(_state.value)
     }
 
     private fun generateRoute() {
@@ -144,7 +144,7 @@ class RouteViewModel(
             try {
                 val route = generateClosedRouteUseCase(draftRoute)
                 _state.update { it.copy(isLoading = false, generatedRoute = route) }
-                routeDraftKeeper.save(_state.value.toStoredDraft())
+                routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {
                 _state.update { it.copy(isLoading = false) }
                 val event = when (error) {
@@ -167,9 +167,10 @@ class RouteViewModel(
 
     private fun reset() {
         cancelGeneration()
-        // The theme is a setting, not part of the plan, and its flow does not send the same mode again.
-        _state.update { RouteState(themeMode = it.themeMode) }
-        routeDraftKeeper.save(_state.value.toStoredDraft())
+        // The theme is a setting, not part of the plan, and its flow does not send the same mode again. The chosen
+        // type stays (O2), and the stored plan is cleared (an empty draft).
+        _state.update { RouteState(themeMode = it.themeMode, selectedActivityType = it.selectedActivityType) }
+        routeDraftKeeper.savePlan(_state.value)
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }
@@ -226,14 +227,15 @@ class RouteViewModel(
             } else {
                 val startPoint = state.value.startPoint
                 val plannedRoutePoints = state.value.generatedRoute?.points?.map { it.coordinates }
-                if (startPoint != null && !plannedRoutePoints.isNullOrEmpty()) {
+                val activityType = state.value.selectedActivityType
+                if (startPoint != null && !plannedRoutePoints.isNullOrEmpty() && activityType != null) {
                     // The stored plan stays: the screen keeps showing the plan, so it survives the session
                     // and a process death; only Reset clears it.
                     _events.send(
                         RouteEvent.NavigateToTracking(
                             startPoint = startPoint,
                             plannedRoutePoints = plannedRoutePoints,
-                            activityType = state.value.selectedActivityType
+                            activityType = activityType
                         )
                     )
                 }
@@ -260,6 +262,11 @@ class RouteViewModel(
     }
 }
 
+/** Writes the plan of [state] once a type is chosen; a plan with no type is not stored (O5). */
+private fun RouteDraftKeeper.savePlan(state: RouteState) {
+    state.toStoredDraft()?.let(::save)
+}
+
 data class RouteState(
     val startPoint: Coordinates? = null,
     val waypoints: List<RoutePoint> = emptyList(),
@@ -269,13 +276,36 @@ data class RouteState(
     val themeMode: ThemeMode? = null,
     /** Why the last theme choice could not be saved; null once another is made or the profile sheet is closed. */
     val themeModeError: RouteUiError? = null,
-    val selectedActivityType: ActivityType = ActivityType.Running,
+    /** The type the user chose; null until one is chosen. */
+    val selectedActivityType: ActivityType? = null,
     val isLoading: Boolean = false
 ) {
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading
 
-    internal fun toStoredDraft() = StoredRouteDraft(startPoint, waypoints, generatedRoute, selectedActivityType)
+    /** Generate route can be tapped: a route can be generated and a type is chosen. */
+    val isGenerateEnabled: Boolean
+        get() = canGenerateRoute && selectedActivityType != null
+
+    /**
+     * The hint the panel shows while no type is chosen: with no points, or with the points for a route. With 1 or 2
+     * points there is none (`route.placing` does not depend on the type).
+     */
+    val typeHint: TypeHint?
+        get() = when {
+            selectedActivityType != null -> null
+            waypoints.isEmpty() -> TypeHint.ChooseToStart
+            waypoints.size >= MIN_WAYPOINTS -> TypeHint.ChooseFirst
+            else -> null
+        }
+
+    /** The plan as stored; null while no type is chosen, because a plan with no type is not stored (O5). */
+    internal fun toStoredDraft(): StoredRouteDraft? =
+        selectedActivityType?.let { StoredRouteDraft(startPoint, waypoints, generatedRoute, it) }
+
+    /** Waypoints or a route were planned from [startPoint], so a new current location does not replace it. */
+    internal val isPlannedFromStart: Boolean
+        get() = startPoint != null && (waypoints.isNotEmpty() || generatedRoute != null)
 
     /**
      * The generated route's coordinates, which the map draws as a polyline; empty without a route. Built once per
@@ -289,6 +319,15 @@ data class RouteState(
     private companion object {
         const val MIN_WAYPOINTS = 3
     }
+}
+
+/** A hint of the panel while no activity type is chosen (`design/route/spec.md`). */
+enum class TypeHint {
+    /** `route.empty-no-type`: no points yet. */
+    ChooseToStart,
+
+    /** `route.ready-no-type`: the points for a route are placed. */
+    ChooseFirst
 }
 
 sealed interface RouteAction {

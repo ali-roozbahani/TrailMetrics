@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.width
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
@@ -124,7 +125,7 @@ class RouteBottomStackTest {
     }
 
     @Test
-    fun `before a route exists the logo and the zoom buttons sit above the Generate Route button`() {
+    fun `before a route exists the logo and the zoom buttons sit above the panel with Generate Route`() {
         show(PLACED)
 
         assertStackAbovePanel()
@@ -161,7 +162,7 @@ class RouteBottomStackTest {
             RoutePoint(Coordinates(latitude = 52.522, longitude = 13.407), order = 1),
             RoutePoint(Coordinates(latitude = 52.523, longitude = 13.408), order = 2)
         )
-        val PLACED = RouteState(startPoint = START, waypoints = WAYPOINTS)
+        val PLACED = RouteState(startPoint = START, waypoints = WAYPOINTS, selectedActivityType = ActivityType.Running)
         val ROUTED = PLACED.copy(
             generatedRoute = Route(points = listOf(RoutePoint(START, 0)) + WAYPOINTS, distanceMeters = 500.0)
         )

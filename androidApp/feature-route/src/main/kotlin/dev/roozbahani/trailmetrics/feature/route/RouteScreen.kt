@@ -5,13 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,9 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -33,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -475,50 +468,8 @@ fun UserProfileBottomSheet(
 }
 
 @Composable
-fun StartTrackingPanel(
-    selectedActivityType: ActivityType,
-    onActivityTypeSelected: (ActivityType) -> Unit,
-    onResetClicked: () -> Unit,
-    onStartTrackingClicked: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column {
-            ActivityTypeSelector(
-                selected = selectedActivityType,
-                onSelected = onActivityTypeSelected,
-                modifier = Modifier.padding(8.dp)
-            )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = onResetClicked) {
-                    Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_reset_route))
-                }
-                Button(onClick = onStartTrackingClicked) {
-                    Text(stringResource(R.string.btn_start_tracking))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun ActivityTypeSelector(
-    selected: ActivityType,
+    selected: ActivityType?,
     onSelected: (ActivityType) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -567,7 +518,7 @@ private fun iconFor(type: ActivityType): ImageVector = when (type) {
 @Composable
 private fun ActivityTypeSelectorPreview() {
     TrailMetricsTheme {
-        var selected by remember { mutableStateOf(ActivityType.Running) }
+        var selected by remember { mutableStateOf<ActivityType?>(null) }
 
         Box(modifier = Modifier.padding(16.dp)) {
             ActivityTypeSelector(

@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.error.toUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeRouteDraftStore
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
@@ -17,6 +18,7 @@ import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
+import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
@@ -41,6 +43,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -53,6 +56,10 @@ import kotlin.test.assertNull
  * what the screen shows while it is in flight and after it returns.
  */
 @RunWith(RobolectricTestRunner::class)
+// A tap is hit-tested against a node's clip outline: under the legacy graphics the rounded first and last
+// segments of the type selector reject every tap (checked with the bare selector), under the native graphics
+// they take it.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 // A phone-sized screen, so the profile sheet opens fully and its Save button is on screen.
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
 class RouteScreenTest {
@@ -65,6 +72,7 @@ class RouteScreenTest {
     private val directionsRepository = FakeDirectionsRepository(Result.success(GENERATED_ROUTE))
     private val userProfileRepository = FakeUserProfileRepository()
     private val themeModeRepository = FakeThemeModeRepository()
+    private val draftStore = FakeRouteDraftStore()
     private val robot = RouteScreenRobot(composeRule)
     private val startTrackingCalls = mutableListOf<StartTrackingCall>()
 
@@ -80,7 +88,7 @@ class RouteScreenTest {
                     single<ThemeModeRepository> { themeModeRepository }
                     factory { GetCurrentLocationUseCase(locationRepository) }
                     factory { GenerateClosedRouteUseCase(directionsRepository) }
-                    single { inMemoryRouteDraftKeeper(testScheduler) }
+                    single { inMemoryRouteDraftKeeper(testScheduler, draftStore) }
                 }
             )
         }
@@ -97,9 +105,95 @@ class RouteScreenTest {
         onStartTrackingClicked = { start, points, type -> startTrackingCalls += StartTrackingCall(start, points, type) }
     )
 
-    /** Shows the screen with [waypoints] placed and Generate tapped; a [gate], when given, holds the call. */
+    /**
+     * Shows the screen with Running chosen, [waypoints] placed and Generate tapped; a [gate], when given, holds the
+     * call.
+     */
     private fun showRouteGenerating(vararg waypoints: Coordinates, gate: CompletableDeferred<Unit>?) =
-        showRoute().longPressMap(*waypoints).also { directionsRepository.gate = gate }.clickGenerate()
+        showRoute()
+            .selectActivityType(ActivityType.Running)
+            .longPressMap(*waypoints)
+            .also { directionsRepository.gate = gate }
+            .clickGenerate()
+
+    // region the panel and the activity type
+
+    @Test
+    fun `at a fresh start no type is selected, the hint asks for one and Generate is disabled, all in the panel`() {
+        showRoute().waitForIdle()
+            .assertNoActivityTypeSelected()
+            .assertTypeHint(R.string.hint_choose_activity_type_to_start)
+            .assertGenerateDisabled()
+            .assertTypeSelectorAndContentInPanel(
+                R.string.hint_choose_activity_type_to_start,
+                R.string.btn_generate_route
+            )
+    }
+
+    @Test
+    fun `with no type there is no hint at one or two points and Generate is disabled with a hint at three`() {
+        showRoute()
+            .longPressMap(WP_A)
+            .assertTypeHint(null)
+            .longPressMap(WP_B)
+            .assertTypeHint(null)
+            .assertGenerateDisabled()
+            .longPressMap(WP_C)
+            .assertTypeHint(R.string.hint_choose_activity_type_first)
+            .assertGenerateDisabled()
+            .assertTypeSelectorAndContentInPanel(
+                R.string.hint_choose_activity_type_first,
+                R.string.btn_generate_route
+            )
+            .selectActivityType(ActivityType.Walking)
+            .assertActivityTypeSelected(ActivityType.Walking)
+            .assertTypeHint(null)
+            .assertGenerateEnabled()
+    }
+
+    @Test
+    fun `with a route the panel holds the type selector and the routed content`() {
+        showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
+            .assertTypeSelectorAndContentInPanel(R.string.btn_reset_route, R.string.btn_start_tracking)
+    }
+
+    @Test
+    fun `the panel's Reset keeps the chosen type`() {
+        showRoute()
+            .selectActivityType(ActivityType.Cycling)
+            .longPressMap(WP_A, WP_B, WP_C)
+            .clickGenerate()
+            .clickResetInPanel()
+            .assertActivityTypeSelected(ActivityType.Cycling)
+            .assertTypeHint(null)
+            .assertGenerateDisabled()
+    }
+
+    @Test
+    fun `points placed before a type is chosen are not stored, and choosing a type stores them`() {
+        showRoute()
+            .longPressMap(WP_A, WP_B, WP_C)
+            .waitForIdle()
+        assertEquals(emptyList(), draftStore.savedDrafts)
+
+        robot.selectActivityType(ActivityType.Cycling).waitForIdle()
+
+        val waypoints = listOf(RoutePoint(WP_A, 0), RoutePoint(WP_B, 1), RoutePoint(WP_C, 2))
+        assertEquals(StoredRouteDraft(START, waypoints, null, ActivityType.Cycling), draftStore.stored)
+    }
+
+    @Test
+    fun `a stored plan is shown again with its activity type`() {
+        val waypoints = listOf(RoutePoint(WP_A, 0), RoutePoint(WP_B, 1), RoutePoint(WP_C, 2))
+        draftStore.stored = StoredRouteDraft(START, waypoints, GENERATED_ROUTE, ActivityType.Cycling)
+
+        showRoute().waitForIdle()
+            .assertActivityTypeSelected(ActivityType.Cycling)
+            .assertPanelShown()
+            .assertTypeHint(null)
+    }
+
+    // endregion
 
     // region stale results
 
@@ -195,6 +289,7 @@ class RouteScreenTest {
     @Test
     fun `Generate is enabled only from the third waypoint on`() {
         showRoute()
+            .selectActivityType(ActivityType.Running)
             .assertGenerateDisabled()
             .longPressMap(WP_A, WP_B)
             .assertGenerateDisabled()
@@ -232,6 +327,7 @@ class RouteScreenTest {
         val gate = CompletableDeferred<Unit>()
         directionsRepository.gate = gate
         showRoute()
+            .selectActivityType(ActivityType.Running)
             .longPressMap(WP_A, WP_B, WP_C)
             .doubleTapGenerate()
             .waitForIdle()
