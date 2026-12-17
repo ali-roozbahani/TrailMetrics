@@ -2,7 +2,7 @@
 //  Error+KotlinException.swift
 //  Route
 //
-//  Moved from RouteViewModel.swift unchanged (it was `private` there), to keep that file under SwiftLint's length limit.
+//  Moved from RouteViewModel.swift unchanged (it was `private` there): that file stays under SwiftLint's length limit.
 //
 
 import Foundation

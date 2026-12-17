@@ -33,7 +33,7 @@ struct RouteMapView: UIViewRepresentable {
         options.camera = GMSCameraPosition.camera(withLatitude: 0, longitude: 0, zoom: Self.defaultZoom)
         let mapView = GMSMapView(options: options)
         mapView.delegate = context.coordinator
-        // `bottomPadding` is measured from the map's own bottom edge, under the tab bar: the safe area is in it already.
+        // `bottomPadding` is measured from the map's own bottom edge, under the tab bar: it holds the safe area.
         mapView.paddingAdjustmentBehavior = .never
 
         DispatchQueue.main.async {
