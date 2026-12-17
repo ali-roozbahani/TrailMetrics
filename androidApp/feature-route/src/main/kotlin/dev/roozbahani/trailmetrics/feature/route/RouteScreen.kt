@@ -91,6 +91,7 @@ import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
+import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.core.ui.perf.FirstMapFrameTrace
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -247,12 +248,14 @@ fun RouteScreen(
             var panelHeightPx by remember { mutableIntStateOf(0) }
             val panelHeight = with(LocalDensity.current) { panelHeightPx.toDp() }
             TrailGoogleMap(
-                contentPadding = PaddingValues(
-                    start = BottomStackGap,
-                    end = BottomStackGap,
-                    bottom = panelHeight + BottomStackGap * 2
+                controls = TrailMapControls(
+                    contentPadding = PaddingValues(
+                        start = BottomStackGap,
+                        end = BottomStackGap,
+                        bottom = panelHeight + BottomStackGap * 2
+                    ),
+                    zoomControlsEnabled = false
                 ),
-                zoomControlsEnabled = false,
                 cameraPositionState = cameraPositionState,
                 onMapLoaded = {
                     FirstMapFrameTrace.end()
@@ -362,12 +365,20 @@ fun RouteScreen(
                 state = state,
                 onAction = onAction,
                 maxPanelHeight = maxHeight / 2,
-                // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves.
-                isZoomEnabled = googleMapRef != null,
-                onZoomIn = { coroutineScope.launch { cameraPositionState.animate(CameraUpdateFactory.zoomIn()) } },
-                onZoomOut = { coroutineScope.launch { cameraPositionState.animate(CameraUpdateFactory.zoomOut()) } },
                 onPanelHeightChanged = { panelHeightPx = it },
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter),
+                zoomButtons = {
+                    RouteZoomButtons(
+                        // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves.
+                        isEnabled = googleMapRef != null,
+                        onZoomIn = {
+                            coroutineScope.launch { cameraPositionState.animate(CameraUpdateFactory.zoomIn()) }
+                        },
+                        onZoomOut = {
+                            coroutineScope.launch { cameraPositionState.animate(CameraUpdateFactory.zoomOut()) }
+                        }
+                    )
+                }
             )
 
             ErrorSnackbarHost(

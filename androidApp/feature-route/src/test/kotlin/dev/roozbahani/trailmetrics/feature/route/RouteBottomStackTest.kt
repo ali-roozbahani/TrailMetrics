@@ -44,7 +44,8 @@ import kotlin.test.assertTrue
  * keeps the padding the screen gives it and whether the SDK's zoom controls are on.
  */
 @RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE) // The map's markers draw bitmaps, which have pixels only with the native graphics.
+// The map's markers draw bitmaps, which have pixels only with the native graphics.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp", shadows = [ShadowMapView::class])
 class RouteBottomStackTest {
 

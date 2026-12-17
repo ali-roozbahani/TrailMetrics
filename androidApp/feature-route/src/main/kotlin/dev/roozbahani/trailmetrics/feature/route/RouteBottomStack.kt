@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.feature.route
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,7 +37,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 internal val BottomStackGap = TrailSpacing.space3
 
 /**
- * The bottom stack of the Route screen (`design/route/spec.md`, "Layout (both platforms)"): the zoom buttons at the
+ * The bottom stack of the Route screen (`design/route/spec.md`, "Layout (both platforms)"): the [zoomButtons] at the
  * right, then the panel. The Google logo is drawn by the map at the left of the zoom buttons, because the screen
  * gives the map a bottom padding of the panel's height ([onPanelHeightChanged]) and the gaps. The panel never grows
  * over [maxPanelHeight], half of the screen: it scrolls instead ("Edge cases", large text).
@@ -46,11 +47,9 @@ internal fun RouteBottomStack(
     state: RouteState,
     onAction: (RouteAction) -> Unit,
     maxPanelHeight: Dp,
-    isZoomEnabled: Boolean,
-    onZoomIn: () -> Unit,
-    onZoomOut: () -> Unit,
     onPanelHeightChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    zoomButtons: @Composable () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -58,12 +57,7 @@ internal fun RouteBottomStack(
             .padding(BottomStackGap),
         verticalArrangement = Arrangement.spacedBy(BottomStackGap)
     ) {
-        RouteZoomButtons(
-            isEnabled = isZoomEnabled,
-            onZoomIn = onZoomIn,
-            onZoomOut = onZoomOut,
-            modifier = Modifier.align(Alignment.End)
-        )
+        Box(modifier = Modifier.align(Alignment.End)) { zoomButtons() }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

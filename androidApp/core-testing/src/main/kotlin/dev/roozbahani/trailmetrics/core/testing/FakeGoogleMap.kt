@@ -32,7 +32,8 @@ import java.lang.reflect.Proxy
  * with [deliverSnapshot]. That is the asynchronous part of `GoogleMap.snapshot { }` on a device.
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
- * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled]. An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
+ * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled].
+ * An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
  */
 class FakeGoogleMap {
 
@@ -64,7 +65,7 @@ class FakeGoogleMap {
     var cameraMoves: Int = 0
         private set
 
-    /** The map's last padding in pixels, as `setPadding` takes it: left, top, right, bottom; null until something sets it. */
+    /** The map's last padding in pixels, as `setPadding` takes it (left, top, right, bottom); null until it is set. */
     var padding: List<Int>? = null
         private set
 
