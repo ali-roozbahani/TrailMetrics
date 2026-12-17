@@ -1,0 +1,5 @@
+args: --base-board {BASE}
+exit: 1
+contains: docs/roadmap.md:6: names `plain-record`, a board record deleted since the base; remove or reword the mention
+contains: design/route/spec.md:5: names `plain-record`, a board record deleted since the base; remove or reword the mention
+contains: check-board: FAILED, 2 problem(s)

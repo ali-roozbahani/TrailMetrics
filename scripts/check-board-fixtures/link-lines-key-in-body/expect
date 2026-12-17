@@ -1,0 +1,5 @@
+args: --base-board {BASE}
+exit: 1
+contains: notice: design/route/spec.md:5: names `route-panel`, a board record deleted since the base, in a roadmap link line of its own step or design
+contains: design/route/spec.md:9: names `route-panel`, a board record deleted since the base; remove or reword the mention
+contains: check-board: FAILED, 1 problem(s)

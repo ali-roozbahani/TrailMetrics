@@ -5,6 +5,8 @@
 #   scripts/check-board.sh              check (exit 0 = OK, 1 = problems found)
 #   scripts/check-board.sh --base <rev>  also fail when the slug of a record deleted since <rev> is
 #                                       still named in another file (CI pull_request runs fetch the base)
+#                                       (a notice only: docs/epics/, and the record's name in its own
+#                                       step's Board: line or its own design's board_records line)
 #   scripts/check-board.sh --next       print the record to take next
 #   scripts/check-board.sh --self-test  run the fixtures in scripts/check-board-fixtures/
 #

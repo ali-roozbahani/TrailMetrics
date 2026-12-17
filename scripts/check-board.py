@@ -11,7 +11,9 @@ the stock python3 of macOS and ubuntu-latest without installing anything.
   --root <dir>                check another tree (used by the fixtures); default: repo root
   --base <rev>                also fail when the slug of a record that BOARD.md has at <rev> and
                               no longer has is still named in any other file (docs/epics/ only
-                              prints a notice). The gate passes the merge-base with origin/main; in
+                              prints a notice, and so does the name in its own position in a
+                              roadmap link line of the record's own step or design: a step's
+                              Board: line, a spec's board_records line; see link_lines). The gate passes the merge-base with origin/main; in
                               a pull_request run of GitHub Actions without --base the base branch is
                               fetched (depth 1), so CI needs no extra flag.
   --base-board <file>         the same with the old BOARD.md read from a file (the fixtures)
@@ -62,6 +64,24 @@ BACKTICKED_RE = re.compile(r"`([^`\n]+)`")
 # that is gone is a notice there, not a failure. This one directory is the whole exception;
 # a mention in a skill, CLAUDE.md, README.md, another doc or BOARD.md itself still fails.
 HISTORICAL_PLAN_DIR = Path("docs") / "epics"
+
+# The two lines that name a roadmap step's records by design and that an agent may not change for one record: a step's
+# `Board:` line in docs/roadmap.md and the `board_records` line in the header of design/<id>/spec.md (design-folder, "A
+# delivery for a roadmap step"). A record deleted with its work stays named there (pr-workflow, board.md, rule 2), so the
+# deleted-slug check skips that one name in that one position, and only for a record whose link fields named that step or
+# that design. scripts/check-roadmap-links.py reads its patterns for these lines from here, so the two checks read the
+# lines alike; it fails when it cannot load them.
+ROADMAP_FILE = Path("docs") / "roadmap.md"
+ROADMAP_BOARD_KEY = "Board:"
+# A step's link line starts with one of these (docs/roadmap.md: "Design: ... Board: ..." or "Board: ..."); a definition-of-done
+# line or prose that happens to hold "Board:" is not one.
+ROADMAP_LINK_LINE_STARTS = ("Design:", ROADMAP_BOARD_KEY)
+# The list after "Board:": backticked names separated by commas, up to the first text that is not one (a note after it).
+LEADING_NAME_LIST_RE = re.compile(r"^\s*(`[^`\n]+`(?:\s*,\s*`[^`\n]+`)*)")
+STEP_HEADING_RE = re.compile(r"^### ([PW][1-9][0-9]*)\b")
+ANY_HEADING_RE = re.compile(r"^#{1,3} ")
+SPEC_KEY_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?`?(design_id|roadmap_step|board_records)`?(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$")
 
 
 class Record:
@@ -296,10 +316,66 @@ def candidate_files(root):
     return kept
 
 
+def link_lines(rel, text):
+    """The roadmap link lines of a file: {line number: (kind, owner, start)}. kind is "step" for a step's `Board:` line in
+    docs/roadmap.md (owner: the step id) and "design" for the `board_records` line in the header of design/<id>/spec.md
+    (owner: the design id); start is where the line's list of names begins. Any other file has none."""
+    lines = {}
+    if rel == ROADMAP_FILE:
+        step = None
+        for number, line in enumerate(text.splitlines(), start=1):
+            heading = STEP_HEADING_RE.match(line)
+            if heading:
+                step = heading.group(1)
+                continue
+            if ANY_HEADING_RE.match(line):
+                step = None
+                continue
+            at = line.find(ROADMAP_BOARD_KEY)
+            if step is not None and at >= 0 and line.lstrip().startswith(ROADMAP_LINK_LINE_STARTS):
+                lines[number] = ("step", step, at + len(ROADMAP_BOARD_KEY))
+    elif len(rel.parts) == 3 and rel.parts[0] == "design" and rel.parts[2] == "spec.md":
+        for number, line in enumerate(text.splitlines(), start=1):
+            if line.startswith("## "):
+                break  # the header is the lines before the first `## ` heading
+            match = SPEC_KEY_RE.match(line)
+            if match and match.group(1) == "board_records":
+                lines[number] = ("design", rel.parts[1], match.start(2))
+    return lines
+
+
+def link_names(kind, value):
+    """The names of a link line's list: the backticked names right after `Board:` (not those of a note after the list), or
+    the comma-separated items of board_records."""
+    if kind == "step":
+        listed = LEADING_NAME_LIST_RE.match(value)
+        return BACKTICKED_RE.findall(listed.group(1)) if listed else []
+    return [item.strip().strip("`").strip() for item in value.split(",")]
+
+
+def is_kept_link_name(slug, pattern, base_record, link, line):
+    """True when every mention of `slug` in `line` is one name of the line's list, and the deleted record's link fields
+    named the line's step or design. Anything else on the line (its Design: part, a note after the list) still counts."""
+    if link is None or base_record is None:
+        return False
+    kind, owner, start = link
+    if kind == "step":
+        if (base_record.get("Roadmap step") or "").strip().strip("`") != owner:
+            return False
+    else:
+        design_ids = [d.strip().strip("`") for d in (base_record.get("Design ids") or "").split(",")]
+        if owner not in design_ids:
+            return False
+    names = link_names(kind, line[start:])
+    return names.count(slug) >= 1 and len(pattern.findall(line)) == names.count(slug)
+
+
 def check_deleted_slugs(root, records, base_text, problems, notices):
-    """A record deleted since the base: its slug must not be named in any other file."""
-    base_slugs = {r.slug for r in parse_board(base_text, [])}
-    gone = sorted(base_slugs - {r.slug for r in records})
+    """A record deleted since the base: its slug must not be named in any other file. The one exception is a roadmap link
+    line (link_lines) that names a record of its own step or design, which keeps the name of a record deleted with its
+    work: a notice there."""
+    base_records = {r.slug: r for r in parse_board(base_text, [])}
+    gone = sorted(set(base_records) - {r.slug for r in records})
     if not gone:
         return
     patterns = {slug: re.compile(r"(?<![\w-])" + re.escape(slug) + r"(?![\w-])") for slug in gone}
@@ -309,12 +385,17 @@ def check_deleted_slugs(root, records, base_text, problems, notices):
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
+        links = link_lines(rel, text)
         for number, line in enumerate(text.splitlines(), start=1):
             for slug, pattern in patterns.items():
                 if pattern.search(line):
                     message = (f"{rel}:{number}: names `{slug}`, a board record deleted since the "
                                f"base; remove or reword the mention")
-                    if HISTORICAL_PLAN_DIR in rel.parents:
+                    if is_kept_link_name(slug, pattern, base_records[slug], links.get(number), line):
+                        notices.append(f"notice: {rel}:{number}: names `{slug}`, a board record deleted since the base, "
+                                       f"in a roadmap link line of its own step or design (deleted with its work, not "
+                                       f"a failure)")
+                    elif HISTORICAL_PLAN_DIR in rel.parents:
                         notices.append(f"notice: {message} (historical plan, not a failure)")
                     else:
                         problems.append(message)
