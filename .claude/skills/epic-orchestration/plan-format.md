@@ -121,9 +121,9 @@ subtask cannot change its own mark. Without the line, or when it cannot read the
 - <human checks with their reasons, and the final smoke check>
 ````
 
-The section "New permanent gate steps" (owner decision of 2026-12-16) follows the worked example of
-`docs/epics/neutral-workflow.md`, "What the new permanent steps cost"; `pr-workflow`, `gate-steps.md`, says the same for a
-single task's plan.
+The section "New permanent gate steps" (owner decision of 2026-12-16) follows the project's worked example of it
+(`project-profile`, `modules-and-epics.md`, "A worked example of a plan"); `pr-workflow`, `gate-steps.md`, says the same for
+a single task's plan.
 
 The two optional sections ("Acceptance coverage" and "Re-plan trigger") may be left out: a plan without
 them is valid. The table gives every criterion of the Goal a subtask and the check that proves it, so a
