@@ -88,7 +88,18 @@ class RouteMapThemeTest {
         assertEquals(listOf(colors.primary.toArgb()), fakeMap.polylines.map { it.color })
         assertEquals(1 + PLAN.waypoints.size, fakeMap.markers.size)
         assertEquals(colors.primary.toArgb(), fakeMap.markers.first().colorAboveCenter())
-        fakeMap.markers.drop(1).forEach { assertEquals(waypointColor?.toArgb(), it.colorAboveCenter()) }
+        fakeMap.markers.drop(1).forEach { assertNumberedPin(it) }
+    }
+
+    /**
+     * A numbered waypoint pin: `waypoint` in its head above the number, and the white outline at the top of the head,
+     * [PIN_OUTLINE_TOP_DP] below the top of its 44 dp square.
+     */
+    private fun assertNumberedPin(marker: FakeMarker) {
+        assertEquals(waypointColor?.toArgb(), marker.colorAboveCenter(), "the head of the pin")
+        val bitmap = assertNotNull(marker.icon)
+        val outlineY = (PIN_OUTLINE_TOP_DP * composeRule.activity.resources.displayMetrics.density).toInt()
+        assertEquals(Color.White.toArgb(), bitmap.getPixel(bitmap.width / 2, outlineY), "the outline of the pin")
     }
 
     /** Between the top edge and the dot or hole in the middle of the pin's head. */
@@ -124,6 +135,8 @@ class RouteMapThemeTest {
     }
 
     private companion object {
+        /** The middle of the 2 dp outline at the top of the pin's head (design/route/index.html, its pin). */
+        const val PIN_OUTLINE_TOP_DP = 3f
         val START = Coordinates(latitude = 52.52, longitude = 13.405)
         val WAYPOINTS = listOf(
             RoutePoint(Coordinates(latitude = 52.521, longitude = 13.406), order = 0),

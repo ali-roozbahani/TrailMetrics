@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,10 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -69,16 +66,12 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
-import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
-import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
-import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
@@ -174,7 +167,6 @@ fun RouteScreen(
     bottomBar: @Composable () -> Unit = {}
 ) {
     val cameraPositionState = rememberCameraPositionState()
-    val hapticFeedback = LocalHapticFeedback.current
 
     LaunchedEffect(state.startPoint) {
         state.startPoint?.let { coordinates ->
@@ -251,8 +243,7 @@ fun RouteScreen(
                     FirstMapFrameTrace.end()
                     isMapLoaded = true
                 },
-                onMapLongClicked = { latLng ->
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                onMapClick = { latLng ->
                     onAction(
                         RouteAction.MapTapped(
                             Coordinates(latitude = latLng.latitude, longitude = latLng.longitude)
@@ -267,39 +258,22 @@ fun RouteScreen(
                     )
                 }
 
-                val waypointDescription = stringResource(R.string.cd_waypoint_marker)
-                val waypointColor = MaterialTheme.trailColors.waypoint
-                state.waypoints.forEach { point ->
-                    // maps-compose draws the content below to a bitmap, so its semantics never reach TalkBack. The
-                    // Maps SDK (play-services-maps 20.0.0) builds the marker's accessibility node from its title and
-                    // snippet, not from contentDescription, so both carry the text. No info window opens: onClick
-                    // returns true. The color is a key, because the bitmap is drawn again only when a key changes.
-                    MarkerComposable(
-                        waypointColor,
-                        state = rememberUpdatedMarkerState(
-                            position = LatLng(
-                                point.coordinates.latitude,
-                                point.coordinates.longitude
-                            )
-                        ),
-                        contentDescription = waypointDescription,
-                        title = waypointDescription,
-                        onClick = {
-                            onAction(RouteAction.WaypointRemoved(point))
-                            true
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = waypointDescription,
-                            tint = waypointColor,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
+                // The dashed preview while no route exists, then the route in its place
+                // (design/route/spec.md#route.placing, #route.routed).
+                if (state.generatedRoute != null) {
+                    RouteLine(points = state.generatedRoutePath)
+                } else if (state.previewPath.isNotEmpty()) {
+                    RoutePreviewLine(points = state.previewPath)
                 }
 
-                if (state.generatedRoute != null) {
-                    RoutePolyline(points = state.generatedRoutePath)
+                val waypointDescription = stringResource(R.string.cd_waypoint_marker)
+                state.waypoints.forEachIndexed { index, point ->
+                    WaypointMarker(
+                        point = point,
+                        number = index + 1,
+                        description = waypointDescription,
+                        onClick = { onAction(RouteAction.WaypointRemoved(point)) }
+                    )
                 }
 
                 // MapEffect is the only maps-compose hook that exposes the raw GoogleMap, which the camera
