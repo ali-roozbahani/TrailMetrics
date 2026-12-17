@@ -62,9 +62,9 @@ the production session store has seeded or cleared it in this launch), and three
 - `uitest.probe.refresh`: re-reads the counters and increments the generation.
 - `uitest.probe.release`: completes every held call, leaves the text alone.
 - `uitest.probe.addWaypoint`: adds the next of five fixed Route waypoints and returns at once.
-  `UITestWaypointSeam` calls the map delegate's public `didLongPressAt` with a coordinate from the
-  map's projection, so the coordinator and view model run as for a press and only the SDK's gesture
-  recognition is skipped; the text stays as it is, a refresh reads the result.
+  `UITestWaypointSeam` calls the map delegate's public `didTapAt` with a coordinate from the
+  map's projection, so the coordinator and view model run as for a tap and the SDK's gesture
+  recognition is the one part skipped; the text stays as it is, a refresh reads the result.
 
 The counters are read only on a refresh tap. `UITestProbe.refreshedCounters()` reads the generation,
 taps refresh and returns the text only once its generation is higher, so a read is never older than
