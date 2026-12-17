@@ -21,7 +21,7 @@ final class RouteViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.startPoint, RouteFixtures.startPoint)
         XCTAssertEqual(viewModel.userProfile, profile)
-        XCTAssertEqual(viewModel.selectedActivityType, .running)
+        XCTAssertNil(viewModel.selectedActivityType, "no activity type is chosen at a fresh start")
         XCTAssertFalse(viewModel.isLoading)
     }
 
@@ -121,6 +121,44 @@ final class RouteViewModelTests: XCTestCase {
         await waitUntil { !viewModel.isLoading }
     }
 
+    func test_canGenerateRoute_withoutActivityType_isFalseUntilATypeIsChosen() async {
+        let viewModel = makeViewModel()
+        await waitUntil { viewModel.startPoint != nil }
+        tapWaypoints(3, on: viewModel)
+
+        XCTAssertFalse(viewModel.canGenerateRoute, "no activity type chosen yet")
+
+        viewModel.onActivityTypeSelected(.cycling)
+        XCTAssertTrue(viewModel.canGenerateRoute)
+    }
+
+    // MARK: - Activity type hint
+
+    func test_activityTypeHint_withoutTypeAndPoints_asksToChooseATypeToStart() async {
+        let viewModel = makeViewModel()
+        await waitUntil { viewModel.startPoint != nil }
+
+        XCTAssertEqual(viewModel.activityTypeHint, .chooseToStart)
+    }
+
+    func test_activityTypeHint_withoutTypeAndThreePoints_asksToChooseATypeFirst() async {
+        let viewModel = makeViewModel()
+        await waitUntil { viewModel.startPoint != nil }
+        tapWaypoints(3, on: viewModel)
+
+        XCTAssertEqual(viewModel.activityTypeHint, .chooseFirst)
+    }
+
+    func test_activityTypeHint_withAChosenType_isNil() async {
+        let viewModel = makeViewModel()
+        await waitUntil { viewModel.startPoint != nil }
+        viewModel.onActivityTypeSelected(.walking)
+        XCTAssertNil(viewModel.activityTypeHint)
+
+        tapWaypoints(3, on: viewModel)
+        XCTAssertNil(viewModel.activityTypeHint)
+    }
+
     // MARK: - Generate
 
     func test_onGenerateRouteClicked_success_publishesRouteAndStopsLoading() async {
@@ -213,6 +251,28 @@ final class RouteViewModelTests: XCTestCase {
         XCTAssertEqual(activityType, .cycling)
     }
 
+    func test_onStartTrackingClicked_withoutActivityType_doesNotNavigate() async {
+        var viewModel = await makeViewModelWithGeneratedRoute(
+            userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70))
+        )
+        let recorder = EventRecorder(viewModel.makeEventsStream())
+        defer { recorder.stop() }
+        XCTAssertNil(viewModel.selectedActivityType)
+
+        viewModel.onStartTrackingClicked()
+        await waitUntilOnlyReference(&viewModel)
+        // The later tap with a type is the barrier: anything the first tap emitted would come before its event.
+        viewModel.onActivityTypeSelected(.walking)
+        viewModel.onStartTrackingClicked()
+
+        await waitUntil { !recorder.events.isEmpty }
+        XCTAssertEqual(recorder.events.count, 1, "the tap without a type emitted something, got \(recorder.events)")
+        guard case let .navigateToTracking(_, _, activityType) = recorder.events.first else {
+            return XCTFail("Expected navigateToTracking, got \(recorder.events)")
+        }
+        XCTAssertEqual(activityType, .walking)
+    }
+
     func test_onStartTrackingClicked_profileLoadFails_emitsGeneralErrorWithoutNavigating() async {
         let userProfileRepository = FakeUserProfileRepository(profile: UserProfile(weightKg: 70))
         let viewModel = await makeViewModelWithGeneratedRoute(userProfileRepository: userProfileRepository)
@@ -256,7 +316,7 @@ final class RouteViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.waypoints.isEmpty)
         XCTAssertNil(viewModel.generatedRoute)
         XCTAssertNil(viewModel.userProfile)
-        XCTAssertEqual(viewModel.selectedActivityType, .running)
+        XCTAssertEqual(viewModel.selectedActivityType, .walking, "Reset keeps the chosen type (O2)")
         XCTAssertFalse(viewModel.isLoading)
 
         await waitUntil { viewModel.startPoint != nil && viewModel.userProfile != nil }
