@@ -8,9 +8,10 @@ import XCTest
 // The UI part of the two-hour tracking measurement (`tracking_2h_memory_mb`, `tracking_2h_cpu_pct`,
 // docs/performance/ios-tracking-2h.md). It is in `LaunchPerformanceTests` because that class runs on request only
 // (scripts/ios-ui-tests.sh skips it, and this test must never run in the gate). It starts a session as a user does
-// (three long presses on the Route map, Generate, Start Tracking, the weight when asked, Start), prints a marker line,
-// and keeps the app in the foreground for the duration. The host script scripts/perf/ios-tracking-2h.sh feeds the
-// location and samples the app's process meanwhile; this test measures nothing itself. The duration comes from the
+// (the activity type Running, three long presses on the Route map, Generate, Start Tracking, the weight when asked,
+// Start), prints a marker line, and keeps the app in the foreground for the duration. The host script
+// scripts/perf/ios-tracking-2h.sh feeds the location and samples the app's process meanwhile; this test measures
+// nothing itself. The duration comes from the
 // runner's environment (`TEST_RUNNER_TM_TRACKING_MINUTES`, which that script sets); without it the test fails.
 extension LaunchPerformanceTests {
 
@@ -41,6 +42,7 @@ extension LaunchPerformanceTests {
 
         let map = app.descendants(matching: .any)["route.map.loaded"]
         XCTAssertTrue(map.waitForExistence(timeout: 60), "The Route map did not render its tiles")
+        app.chooseRouteActivityType()
         for point in Self.trackingWaypointPoints {
             // A shorter press does not register (`RouteMapLongPressUITests`).
             map.coordinate(withNormalizedOffset: point).press(forDuration: 1.0)

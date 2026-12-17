@@ -133,6 +133,8 @@ final class RouteViewModelDraftTests: XCTestCase {
         let viewModel = makeSubject(store: store)
         await waitUntil { viewModel.startPoint != nil && store.loadCount == 1 }
 
+        // Nothing is stored without a type (O5), so one is chosen before the tap.
+        viewModel.onActivityTypeSelected(.running)
         viewModel.onMapTapped(RouteFixtures.waypoint(5))
         store.releaseLoad()
 
@@ -214,10 +216,13 @@ final class RouteViewModelDraftTests: XCTestCase {
         defer { recorder.stop() }
         await waitUntil { viewModel.startPoint != nil }
 
-        viewModel.onMapTapped(RouteFixtures.waypoint(0))
+        // Nothing is stored without a type (O5), so one is chosen first; its write fails too.
+        viewModel.onActivityTypeSelected(.running)
         await waitUntil { logger.messages.count == 1 }
-        viewModel.onMapTapped(RouteFixtures.waypoint(1))
+        viewModel.onMapTapped(RouteFixtures.waypoint(0))
         await waitUntil { logger.messages.count == 2 }
+        viewModel.onMapTapped(RouteFixtures.waypoint(1))
+        await waitUntil { logger.messages.count == 3 }
 
         XCTAssertEqual(viewModel.waypoints, [point(0, order: 0), point(1, order: 1)])
         XCTAssertTrue(recorder.events.isEmpty)

@@ -98,6 +98,8 @@ final class RouteViewModelTests: XCTestCase {
 
     func test_canGenerateRoute_requiresStartPointAndThreeWaypoints() async {
         let viewModel = makeViewModel()
+        // A type is needed too (test_canGenerateRoute_withoutActivityType_isFalseUntilATypeIsChosen).
+        viewModel.onActivityTypeSelected(.running)
         tapWaypoints(3, on: viewModel)
         XCTAssertFalse(viewModel.canGenerateRoute, "no start point yet")
 
@@ -253,7 +255,8 @@ final class RouteViewModelTests: XCTestCase {
 
     func test_onStartTrackingClicked_withoutActivityType_doesNotNavigate() async {
         var viewModel = await makeViewModelWithGeneratedRoute(
-            userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70))
+            userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70)),
+            activityType: nil
         )
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }

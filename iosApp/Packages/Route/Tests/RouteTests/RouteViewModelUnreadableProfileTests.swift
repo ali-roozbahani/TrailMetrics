@@ -114,6 +114,8 @@ final class RouteViewModelUnreadableProfileTests: XCTestCase {
             locationDisclosure: FakeLocationDisclosureConsent(isAccepted: true)
         )
         await waitUntil { viewModel.startPoint != nil }
+        // Start Tracking hands over only a chosen type.
+        viewModel.onActivityTypeSelected(.running)
         tapWaypoints(3, on: viewModel)
         viewModel.onGenerateRouteClicked()
         await waitUntil { viewModel.generatedRoute != nil }
