@@ -89,6 +89,14 @@ Decisions of this plan, approved with it:
   iOS does since I3.
 - **D12** (the designer's decision, 2026-12-17) The iOS panel does not cover the Google logo: I5 owns it; the screenshots
   show it.
+- **D13** (the owner, 2026-12-17, a standing permission for every subtask of this epic) A test file that is not a protected
+  path, under androidApp/** or iosApp/**, outside the subtask's allowed paths, may be changed in that subtask when its only
+  change is what the subtask's own change made stale (a locator, an assertion, a class name), with no new behaviour in it; the
+  PR description lists each such file. Anything else outside the paths (a protected path, a file that is not a test,
+  config/) still stops the run.
+- **D14** (the owner, 2026-12-17) `IOS_UI_LIMIT` is 1500 s (I4, config/ui-test-limits.properties); the iOS trigger is 80 % of it,
+  1200 s, measured from each gate's log. Measured: the gates of I1 and I4, 40 and 43 UI tests, 771.5 s and 823.7 s of tests,
+  890 s and 977 s for the step.
 
 ## Design
 
@@ -307,6 +315,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - iosApp/TrailMetricsUITests/**
     - iosApp/TrailMetrics/UITestSupport/**
     - shared-uitest/src/**
+    - config/ui-test-limits.properties
     - config/workflow/scope.json
     - scripts/classify-changes-fixtures/ui-select-files-mode/expect
     - scripts/classify-changes-fixtures/ui-select-new-tracking-class-ignored-for-route/expect
@@ -767,7 +776,8 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
   D4, or `RouteUiError` for the banner, against D2): stop and ask.
 - The estimated time needs more than D1's rule (the user's own median speed, which the spec says comes later): stop.
 - A state of the spec cannot be built as drawn on one platform: stop, report it for the designer; no invented layout.
-- The iOS UI step of a subtask's gate or of the final gate takes more than 900 s, or is cut by `IOS_UI_LIMIT`: stop and report
+- The iOS UI step of a subtask's gate or of the final gate takes more than 80 % of `IOS_UI_LIMIT` (1200 s at 1500, D14),
+  measured from each gate's log, or is cut by `IOS_UI_LIMIT`: stop and report
   the measured times of that step and of the tests that were added. The run does not raise the limit
   (`config/ui-test-limits.properties` is protected; the owner decides), does not count the timeout as a fix attempt, and does
   not start the next subtask.
@@ -786,7 +796,7 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
   the settings page); the profile sheet (a theme applies at once; Cancel and Save); the dark map style; the largest text
   size; the Google logo and the zoom buttons never covered.
 - The duration of the iOS UI step: the orchestrator reads it from each gate's log (a subtask's and the final gate) and writes
-  it in the run record; more than 900 s, or a cut by `IOS_UI_LIMIT`, is a stop ("Re-plan trigger").
+  it in the run record; more than 80 % of `IOS_UI_LIMIT` (1200 s), or a cut by `IOS_UI_LIMIT`, is a stop ("Re-plan trigger").
 - After the merge, P1's line "Both UI suites green on the merged commit. Owner checked it on a real device." needs the full
   UI run of `main` on the merge commit, which the epic PR cannot show (see "After the epic").
 
