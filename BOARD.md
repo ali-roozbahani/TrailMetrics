@@ -163,35 +163,12 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Done when: the first android-only and the first ios-only push run of `main` have been read, and each shows the other platform's build job skipped, `scripts/main-ci-status.sh --recent` printing it as `success android-only` or `success ios-only`, and both `Android — all stages` and `iOS — all stages` passed; then this record is deleted.
 - Refs: `.github/workflows/ci.yml` (jobs `plan`, `android-build`, `ios-build`, `android`, `ios`); `scripts/classify-changes.sh`; `scripts/main-ci-status.sh`.
 
-### route-android-bottom-stack
-- Type: task
-- Area: androidApp
-- Order: 930
-- Source: roadmap step P1, design delivery of 2026-12-17 (`design/route/spec.md`, `board_records`)
-- Problem: Android: the zoom buttons and the Google logo are covered by the bottom panel of the Route screen. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`.
-- Done when: Android: the zoom buttons and the Google logo are not covered by the bottom panel, as `design/route/spec.md` lays them out.
-- Refs: `design/route/spec.md`; `design/route/index.html`; `docs/roadmap.md` (P1).
-- Roadmap step: P1
-- Design ids: route
-
-### route-android-settings-sheet
-- Type: task
-- Area: androidApp
-- Order: 940
-- Source: roadmap step P1, design delivery of 2026-12-17 (`design/route/spec.md`, `board_records`)
-- Problem: Android: the profile and settings sheet's title, helper text and Cancel do not match the spec. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`.
-- Done when: Android: the profile and settings sheet title, helper text and Cancel match `design/route/spec.md#route.profile-settings`.
-- Refs: `design/route/spec.md#route.profile-settings`; `design/route/index.html`; `docs/roadmap.md` (P1).
-- Roadmap step: P1
-- Design ids: route
-
 ### route-spec-match-check
 - Type: task
 - Area: androidApp, iosApp
 - Order: 950
-- After: route-android-bottom-stack, route-android-settings-sheet
 - Source: roadmap step P1, design delivery of 2026-12-17 (`design/route/spec.md`, `board_records`)
-- Problem: The Route screen has not been checked against `design/route/spec.md` on both platforms. One deviation is known: on Android at 2x text the activity type labels and the Start Tracking label break in the middle of a word ("Runnin g", "Walkin g", "Track ing"), where the spec's large-text rule says the panel text wraps (found on the emulator on 2026-12-17). Also seen there: the profile sheet's Weight (kg) field has Material's default 4 dp corners where `design/route/index.html` draws `radius-sm` (8 dp), and in the dark theme the disabled Generate Route button is hard to see on the map. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`; its last part is the owner's check on a real device.
+- Problem: The Route screen has not been checked against `design/route/spec.md` on both platforms. One deviation is known: on Android at 2x text the activity type labels and the Start Tracking label break in the middle of a word ("Runnin g", "Walkin g", "Track ing"), where the spec's large-text rule says the panel text wraps (found on the emulator on 2026-12-17). Also seen there: the profile sheet's Weight (kg) field has Material's default 4 dp corners where `design/route/index.html` draws `radius-sm` (8 dp). The disabled Generate Route button is barely visible on the dark map on both Android and iOS. The gate AVD (TrailMetrics_UITest) shows the Google map light when the app is dark, so dark screenshots from it have a light map; the owner's real-device check (an Android device and an iPhone, both dark) covers the dark map. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`; its last part is the owner's check on a real device.
 - Done when: the Route screen matches `design/route/spec.md` on iPhone and Android, with screenshots of every state attached to the PR; the contrast check of the tokens used passes; both UI suites are green on the merged commit; and the owner has checked it on a real device.
 - Refs: `design/route/spec.md`; `design/route/index.html`; `design/tokens.json`; `docs/roadmap.md` (P1).
 - Roadmap step: P1
