@@ -51,6 +51,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import org.robolectric.Shadows.shadowOf
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -105,6 +106,14 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     /** The panel's Reset button (its text), the only Reset of the screen. */
     fun clickResetInPanel() = apply {
         rule.onNodeWithText(string(R.string.btn_reset_route)).performClick()
+    }
+
+    /**
+     * What the panel's Reset dispatches, sent to the ViewModel as [tapMap] does: Reset is hidden while the route is
+     * generated (`route.generating`), so it cannot be tapped then.
+     */
+    fun sendReset() = apply {
+        viewModel.onAction(RouteAction.ResetClicked)
     }
 
     fun selectActivityType(type: ActivityType) = apply {
@@ -236,11 +245,25 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNodeWithText(string(R.string.btn_generate_route)).assertDoesNotExist()
     }
 
-    /** The Generate button shows its indicator instead of its label and can't be tapped. */
+    /** The generating state's indicator is shown, and no Generate that could be tapped (`route.generating`). */
     fun assertGenerateLoading() = apply {
-        rule.onNode(hasClickAction() and hasAnyDescendant(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)))
-            .assertIsNotEnabled()
+        rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate) and inPanel).assertExists()
         rule.onNodeWithText(string(R.string.btn_generate_route)).assertDoesNotExist()
+    }
+
+    /**
+     * `route.generating` for [type]: the spinner and "Generating your <type> route…" in the panel, no Generate, and the
+     * type selector dimmed to 50 % and locked: each segment cannot be tapped, and the selected one is drawn at half
+     * opacity over the panel, read at its left end, where it has no icon or text.
+     */
+    fun assertGeneratingShown(type: ActivityType) = apply {
+        assertGenerateLoading()
+        rule.onNode(hasText(string(generatingTextOf(type))) and inPanel).assertExists()
+        ActivityType.entries.forEach { rule.onNodeWithText(string(labelOf(it))).assertIsNotEnabled() }
+        val bounds = rule.onNodeWithText(string(labelOf(type))).fetchSemanticsNode().boundsInWindow
+        val pixel = windowPixel(x = bounds.left + bounds.height / 4, y = bounds.center.y)
+        val expected = halfOver(colorScheme.primary.toArgb(), colorScheme.surfaceContainer.toArgb())
+        assertColorNear(expected, pixel, "the selected type at 50 % over the panel")
     }
 
     fun assertNotLoading() = apply {
@@ -254,12 +277,16 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     }
 
     /**
-     * No routed content in the panel; see [assertPanelShown]. For now only Start Tracking is checked: Reset is in the
-     * panel while placing and when ready too. A5 (generating: Reset hidden) and A7 (the error banner) restore the
-     * spec's assertion for their states.
+     * No routed content in the panel; see [assertPanelShown]. Start Tracking is never there; Reset is hidden while the
+     * route is generated (`route.generating`, its spinner shown), and in the panel while placing and when ready. A7
+     * (the error banner) restores the spec's assertion for the error state.
      */
     fun assertPanelNotShown() = apply {
         rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
+        val isGenerating = rule.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate) and inPanel)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+        if (isGenerating) rule.onNodeWithText(string(R.string.btn_reset_route)).assertDoesNotExist()
     }
 
     /** The "Activity type" label, the three types and [contentTexts] are each inside the panel. */
@@ -305,15 +332,21 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         val bounds = rule.onNode(hasText(string(R.string.btn_reset_route)) and hasClickAction() and inPanel)
             .fetchSemanticsNode()
             .boundsInWindow
+        val pixel = windowPixel(x = bounds.left + bounds.height / 4, y = bounds.center.y)
+        assertEquals(colorScheme.secondaryContainer.toArgb(), pixel, "Reset's container color")
+    }
+
+    /** The window drawn to a bitmap, read at ([x], [y]): `captureToImage` times out under Robolectric here. */
+    private fun windowPixel(x: Float, y: Float): Int {
         var pixel = 0
         rule.runOnUiThread {
             val window = rule.activity.window.decorView
             val bitmap = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
             window.draw(Canvas(bitmap))
-            pixel = bitmap.getPixel((bounds.left + bounds.height / 4).toInt(), bounds.center.y.toInt())
+            pixel = bitmap.getPixel(x.toInt(), y.toInt())
             bitmap.recycle()
         }
-        assertEquals(colorScheme.secondaryContainer.toArgb(), pixel, "Reset's container color")
+        return pixel
     }
 
     fun assertActivityTypeSelected(type: ActivityType) = apply {
@@ -400,6 +433,13 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     }
 
     @StringRes
+    private fun generatingTextOf(type: ActivityType): Int = when (type) {
+        ActivityType.Running -> R.string.status_generating_running_route
+        ActivityType.Cycling -> R.string.status_generating_cycling_route
+        ActivityType.Walking -> R.string.status_generating_walking_route
+    }
+
+    @StringRes
     private fun labelOf(themeMode: ThemeMode): Int = when (themeMode) {
         ThemeMode.System -> R.string.theme_mode_system
         ThemeMode.Light -> R.string.theme_mode_light
@@ -421,5 +461,21 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         const val REQUIRED_POINTS = 3
     }
 }
+
+/** [front] at half opacity over the opaque [back], channel by channel (ARGB). */
+private fun halfOver(front: Int, back: Int): Int {
+    fun channel(shift: Int) = ((front shr shift and 0xFF) + (back shr shift and 0xFF)) / 2
+    return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+}
+
+/** [actual] is [expected] up to the rounding of a layer's alpha: at most [COLOR_TOLERANCE] per channel. */
+private fun assertColorNear(expected: Int, actual: Int, what: String) {
+    val near = listOf(24, 16, 8, 0).all { shift ->
+        abs((expected shr shift and 0xFF) - (actual shr shift and 0xFF)) <= COLOR_TOLERANCE
+    }
+    assertTrue(near, "$what: expected ${Integer.toHexString(expected)}, was ${Integer.toHexString(actual)}")
+}
+
+private const val COLOR_TOLERANCE = 2
 
 private typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string

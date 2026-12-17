@@ -427,9 +427,24 @@ fun UserProfileBottomSheet(
 fun ActivityTypeSelector(
     selected: ActivityType?,
     onSelected: (ActivityType) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val options = ActivityType.entries
+    val enabledColors = SegmentedButtonDefaults.colors(
+        activeContainerColor = MaterialTheme.colorScheme.primary,
+        activeContentColor = MaterialTheme.colorScheme.onPrimary,
+        activeBorderColor = MaterialTheme.colorScheme.primary
+    )
+    // Locked, the selector keeps its colors: the caller dims it as a whole (`design/route/spec.md#route.generating`).
+    val colors = enabledColors.copy(
+        disabledActiveContainerColor = enabledColors.activeContainerColor,
+        disabledActiveContentColor = enabledColors.activeContentColor,
+        disabledActiveBorderColor = enabledColors.activeBorderColor,
+        disabledInactiveContainerColor = enabledColors.inactiveContainerColor,
+        disabledInactiveContentColor = enabledColors.inactiveContentColor,
+        disabledInactiveBorderColor = enabledColors.inactiveBorderColor
+    )
 
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, activityType ->
@@ -437,11 +452,8 @@ fun ActivityTypeSelector(
                 selected = activityType == selected,
                 onClick = { onSelected(activityType) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.count()),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    activeBorderColor = MaterialTheme.colorScheme.primary
-                ),
+                enabled = enabled,
+                colors = colors,
                 icon = {
                     Icon(
                         imageVector = iconFor(activityType),
