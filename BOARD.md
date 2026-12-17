@@ -163,4 +163,38 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Done when: the first android-only and the first ios-only push run of `main` have been read, and each shows the other platform's build job skipped, `scripts/main-ci-status.sh --recent` printing it as `success android-only` or `success ios-only`, and both `Android — all stages` and `iOS — all stages` passed; then this record is deleted.
 - Refs: `.github/workflows/ci.yml` (jobs `plan`, `android-build`, `ios-build`, `android`, `ios`); `scripts/classify-changes.sh`; `scripts/main-ci-status.sh`.
 
+### route-android-bottom-stack
+- Type: task
+- Area: androidApp
+- Order: 930
+- Source: roadmap step P1, design delivery of 2026-12-17 (`design/route/spec.md`, `board_records`)
+- Problem: Android: the zoom buttons and the Google logo are covered by the bottom panel of the Route screen. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`.
+- Done when: Android: the zoom buttons and the Google logo are not covered by the bottom panel, as `design/route/spec.md` lays them out.
+- Refs: `design/route/spec.md`; `design/route/index.html`; `docs/roadmap.md` (P1).
+- Roadmap step: P1
+- Design ids: route
+
+### route-android-settings-sheet
+- Type: task
+- Area: androidApp
+- Order: 940
+- Source: roadmap step P1, design delivery of 2026-12-17 (`design/route/spec.md`, `board_records`)
+- Problem: Android: the profile and settings sheet's title, helper text and Cancel do not match the spec. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`.
+- Done when: Android: the profile and settings sheet title, helper text and Cancel match `design/route/spec.md#route.profile-settings`.
+- Refs: `design/route/spec.md#route.profile-settings`; `design/route/index.html`; `docs/roadmap.md` (P1).
+- Roadmap step: P1
+- Design ids: route
+
+### route-spec-match-check
+- Type: task
+- Area: androidApp, iosApp
+- Order: 950
+- After: route-android-bottom-stack, route-android-settings-sheet
+- Source: roadmap step P1, design delivery of 2026-12-17 (`design/route/spec.md`, `board_records`)
+- Problem: The Route screen has not been checked against `design/route/spec.md` on both platforms. Reason for a record: a record of roadmap step P1, named in the spec's `board_records`; its last part is the owner's check on a real device.
+- Done when: the Route screen matches `design/route/spec.md` on iPhone and Android, with screenshots of every state attached to the PR; the contrast check of the tokens used passes; both UI suites are green on the merged commit; and the owner has checked it on a real device.
+- Refs: `design/route/spec.md`; `design/route/index.html`; `design/tokens.json`; `docs/roadmap.md` (P1).
+- Roadmap step: P1
+- Design ids: route
+
 ## Drift
