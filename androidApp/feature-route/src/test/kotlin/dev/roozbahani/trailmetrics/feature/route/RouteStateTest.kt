@@ -109,6 +109,17 @@ class RouteStateTest {
     }
 
     @Test
+    fun `while the directions call runs the plan is generating and the type is locked, with or without a route`() {
+        val route = Route(points = listOf(RoutePoint(START, 0)), distanceMeters = 1.0)
+        val loading = RouteState(startPoint = START, waypoints = waypoints(3), isLoading = true)
+
+        assertEquals(PlanPhase.Generating, loading.planPhase)
+        assertEquals(PlanPhase.Generating, loading.copy(generatedRoute = route).planPhase)
+        assertTrue(loading.isActivityTypeLocked)
+        assertFalse(loading.copy(isLoading = false).isActivityTypeLocked)
+    }
+
+    @Test
     fun `a plan with no type has no stored draft`() {
         assertNull(RouteState(startPoint = START, waypoints = waypoints(2)).toStoredDraft())
     }

@@ -265,7 +265,7 @@ class RouteScreenTest {
         val gate = CompletableDeferred<Unit>()
         showRouteGenerating(WP_A, WP_B, WP_C, gate = gate)
             .assertGenerateLoading()
-            .clickResetInPanel()
+            .sendReset()
 
         gate.complete(Unit)
 
@@ -378,7 +378,7 @@ class RouteScreenTest {
     fun `while the directions call is in flight Generate is disabled and shows the loading indicator`() {
         val gate = CompletableDeferred<Unit>()
         showRouteGenerating(WP_A, WP_B, WP_C, gate = gate)
-            .assertGenerateLoading()
+            .assertGeneratingShown(ActivityType.Running)
             .assertPanelNotShown()
 
         gate.complete(Unit)
@@ -386,6 +386,25 @@ class RouteScreenTest {
         robot.waitForIdle()
             .assertNotLoading()
             .assertPanelShown()
+    }
+
+    @Test
+    fun `a type change with a route shows the generating state for the new type and then the new route`() {
+        showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
+            .assertPanelShown()
+            .also { directionsRepository.gate = CompletableDeferred() }
+            .selectActivityType(ActivityType.Cycling)
+            .assertGeneratingShown(ActivityType.Cycling)
+            .assertPanelNotShown()
+        assertEquals(2, directionsRepository.requests.size)
+
+        directionsRepository.gate?.complete(Unit)
+
+        robot.waitForIdle()
+            .assertNotLoading()
+            .assertPanelShown()
+            .assertActivityTypeSelected(ActivityType.Cycling)
+        assertEquals(2, directionsRepository.requests.size)
     }
 
     @Test

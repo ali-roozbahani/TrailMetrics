@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -94,7 +94,11 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
                 .padding(TrailSpacing.space4),
             verticalArrangement = Arrangement.spacedBy(TrailSpacing.space3)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(TrailSpacing.space2)) {
+            // route.generating: the label and the selector dimmed to 50 % and locked (index.html, `.dim`).
+            Column(
+                modifier = Modifier.alpha(if (state.isActivityTypeLocked) LOCKED_SELECTOR_ALPHA else 1f),
+                verticalArrangement = Arrangement.spacedBy(TrailSpacing.space2)
+            ) {
                 Text(
                     text = stringResource(R.string.label_activity_type),
                     style = MaterialTheme.typography.bodySmall,
@@ -102,7 +106,8 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
                 )
                 ActivityTypeSelector(
                     selected = state.selectedActivityType,
-                    onSelected = { onAction(RouteAction.ActivityTypeSelected(it)) }
+                    onSelected = { onAction(RouteAction.ActivityTypeSelected(it)) },
+                    enabled = !state.isActivityTypeLocked
                 )
             }
             RoutePanelContent(state = state, onAction = onAction)
@@ -142,6 +147,8 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
                 GenerateButton(state = state, onAction = onAction, modifier = Modifier.weight(2f))
             }
         }
+        // route.generating: the spinner and its text; Reset and Generate are hidden.
+        PlanPhase.Generating -> GeneratingContent(type = state.selectedActivityType)
         PlanPhase.Routed -> if (state.startPoint != null) {
             RoutedContent(
                 onResetClicked = onResetClicked,
@@ -158,14 +165,7 @@ private fun GenerateButton(state: RouteState, onAction: (RouteAction) -> Unit, m
         enabled = state.isGenerateEnabled,
         modifier = modifier
     ) {
-        if (state.isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp
-            )
-        } else {
-            Text(stringResource(R.string.btn_generate_route))
-        }
+        Text(stringResource(R.string.btn_generate_route))
     }
 }
 
@@ -250,6 +250,9 @@ internal fun RouteZoomButtons(
         }
     }
 }
+
+/** The opacity of the type selector while it is locked (`design/route/spec.md#route.generating`). */
+private const val LOCKED_SELECTOR_ALPHA = 0.5f
 
 internal const val ROUTE_PANEL_TAG = "route_bottom_panel"
 internal const val ROUTE_ZOOM_BUTTONS_TAG = "route_zoom_buttons"
