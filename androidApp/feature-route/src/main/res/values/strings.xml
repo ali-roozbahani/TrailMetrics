@@ -3,7 +3,9 @@
     <string name="btn_generate_route">Generate Route</string>
     <string name="btn_reset_route">Reset route</string>
     <string name="btn_start_tracking">Start Tracking</string>
-    <string name="title_user_profile">User Profile</string>
+    <string name="title_profile_settings">Profile and settings</string>
+    <string name="helper_weight_calories">Used to estimate calories.</string>
+    <string name="btn_cancel">Cancel</string>
     <string name="label_weight_kg">Weight (kg)</string>
     <string name="label_appearance">Appearance</string>
     <string name="theme_mode_system">System</string>

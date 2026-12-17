@@ -84,7 +84,7 @@ P9 preparation items (Play account, privacy policy, physical Android phone) star
 ### P1 Route redesign
 Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route-android-settings-sheet`, `route-spec-match-check`.
 - [x] Android: zoom buttons and Google logo are not covered by the bottom panel.
-- [ ] Android: sheet title, helper text and Cancel match the spec.
+- [x] Android: sheet title, helper text and Cancel match the spec.
 - [x] Spec text for the streak pill is corrected (see P3) in the next design delivery.
 - [ ] Route screen matches `design/route/spec.md` on iPhone and on Android: screenshots of every state in the spec attached to the PR.
 - [ ] Contrast check on the tokens used passes.
