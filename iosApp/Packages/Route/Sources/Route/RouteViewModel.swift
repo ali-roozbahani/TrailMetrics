@@ -339,8 +339,8 @@ public class RouteViewModel: ObservableObject {
                 return
             }
 
-            // Tracking needs a type: the hand-over is made only with a chosen one.
-            guard let startPoint, let generatedRoute, !generatedRoute.points.isEmpty,
+            // Tracking needs a type and a start point; with waypoints it waits for their route.
+            guard let startPoint, let plannedRoutePoints = plannedRoutePointsToTrack,
                   let selectedActivityType else {
                 return
             }
@@ -350,7 +350,7 @@ public class RouteViewModel: ObservableObject {
             emit(
                 .navigateToTracking(
                     startPoint: startPoint,
-                    plannedRoutePoints: generatedRoute.points.map { $0.coordinates },
+                    plannedRoutePoints: plannedRoutePoints,
                     activityType: selectedActivityType
                 )
             )

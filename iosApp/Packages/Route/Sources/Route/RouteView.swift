@@ -193,6 +193,12 @@ public struct RouteView: View {
             if viewModel.isRoutePlanningOff {
                 routePlanningOffMessage
             } else if viewModel.generatedRoute == nil {
+                if viewModel.showsStartWithoutRoute {
+                    StartWithoutRoutePanelContent(
+                        canStart: viewModel.canStartWithoutRoute,
+                        onStartClicked: viewModel.onStartTrackingClicked
+                    )
+                }
                 GenerateRoutePanelContent(
                     hint: viewModel.activityTypeHint,
                     isLoading: viewModel.isLoading,
