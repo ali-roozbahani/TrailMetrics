@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
@@ -120,11 +121,11 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
     }
 
     if (state.generatedRoute == null) {
-        state.typeHint?.let { hint ->
-            Text(
-                text = stringResource(hint.textRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
+        if (state.isStartWithoutRouteShown) {
+            StartWithoutRoute(
+                isEnabled = state.isStartWithoutRouteEnabled,
+                onClick = { onAction(RouteAction.StartTrackingClicked) }
             )
         }
         Button(
@@ -141,6 +142,29 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
                 Text(stringResource(R.string.btn_generate_route))
             }
         }
+    }
+}
+
+@Composable
+private fun PanelHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+/**
+ * `route.empty-type`: the hint and Start with a play icon, which starts tracking from the current location with no
+ * planned points (D4). Disabled while that location is unknown.
+ */
+@Composable
+private fun StartWithoutRoute(isEnabled: Boolean, onClick: () -> Unit) {
+    PanelHint(text = stringResource(R.string.hint_start_without_route))
+    Button(onClick = onClick, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
+        Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
+        Spacer(Modifier.width(TrailSpacing.space2))
+        Text(stringResource(R.string.btn_start))
     }
 }
 
