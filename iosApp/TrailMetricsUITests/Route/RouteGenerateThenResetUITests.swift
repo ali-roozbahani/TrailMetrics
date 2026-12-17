@@ -6,8 +6,9 @@
 import XCTest
 
 // Scenario GenerateThenReset (docs/epics/ios-ui-tests.md): empty history, every directions request
-// is held until the probe's release. Reset is tapped while the request is in flight; the screen
-// must be clean (no route, Generate back to its text and disabled), also after the release.
+// is held until the probe's release. The panel's Reset is tapped while the request is in flight; the
+// screen must be clean (no route; the panel of a type and no point, with Start, and Generate back to
+// its text and disabled), also after the release.
 // `directionsDone` is deliberately not asserted: the cancelled call is cancelled in Kotlin through
 // SKIE and never counts as completed, which is a cancellation detail, not what the user sees.
 final class RouteGenerateThenResetUITests: XCTestCase {
@@ -35,10 +36,15 @@ final class RouteGenerateThenResetUITests: XCTestCase {
         XCTAssertEqual(counters.directions, 1, "The directions request never reached the fake")
 
         let resetButton = app.buttons["route.resetButton"]
-        XCTAssertTrue(resetButton.waitForExistence(timeout: 10), "Route reset button not found")
+        XCTAssertTrue(resetButton.waitForExistence(timeout: 10), "The panel's Reset not found")
         resetButton.tap()
 
-        // Positive signal 2: the Reset was processed, Generate shows its text again and is disabled.
+        // Positive signal 2: the Reset was processed; it kept the type, so the panel offers Start with no point.
+        let startWithoutRoute = app.buttons["route.startWithoutRouteButton"]
+        XCTAssertTrue(
+            startWithoutRoute.waitForExistence(timeout: 10),
+            "The panel did not return to the state with a type and no point after the Reset"
+        )
         let isIdleAndDisabled = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@ AND isEnabled == false", "Generate Route"),
             object: generateButton
@@ -52,9 +58,11 @@ final class RouteGenerateThenResetUITests: XCTestCase {
         _ = try probe.releasedCounters()
         counters = try probe.refreshedCounters()
         XCTAssertEqual(counters.directions, 1, "Neither the Reset nor the release may request directions again")
+        XCTAssertEqual(counters.waypoints, 0, "The Reset left waypoints on the map")
 
         // Absence only after the positive signals above.
         XCTAssertFalse(app.buttons["Start Tracking"].exists, "A route from before the Reset was shown")
         XCTAssertFalse(generateButton.isEnabled, "Generate must stay disabled: the Reset cleared the waypoints")
+        XCTAssertTrue(startWithoutRoute.exists, "The release brought back a state other than no point")
     }
 }

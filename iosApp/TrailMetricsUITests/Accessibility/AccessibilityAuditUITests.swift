@@ -48,7 +48,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     @MainActor
     func test_routeScreen_passesTheAccessibilityAudit() throws {
         let app = XCUIApplication.launched(scenario: "GenerateTwice")
-        XCTAssertTrue(app.buttons["route.resetButton"].waitForExistence(timeout: 10), "Route screen not shown")
+        let map = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 10), "Route screen not shown")
+        // Reset is in the panel from the first point on (route.placing): the audit then covers it, the counter and
+        // the hint as well.
+        let addButton = app.buttons["uitest.probe.addWaypoint"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10), "Probe add-waypoint button not found")
+        addButton.tap()
+        XCTAssertTrue(app.buttons["route.resetButton"].waitForExistence(timeout: 10), "The panel's Reset not shown")
 
         try audit(app, screen: "Route")
     }
