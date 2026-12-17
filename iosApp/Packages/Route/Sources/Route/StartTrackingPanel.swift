@@ -52,6 +52,29 @@ struct StartTrackingPanel: View {
     }
 }
 
+/// The panel's content with a type and no point (design/route/spec.md#route.empty-type): the hint, then Start, which
+/// starts tracking from the current location with no planned route (D4). Disabled until that location is known.
+struct StartWithoutRoutePanelContent: View {
+    let canStart: Bool
+    let onStartClicked: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TrailSpacing.space3) {
+            Text("Tap the map to plan a route, or start right away.", bundle: .module)
+                .font(TrailFont.bodyMedium)
+                .foregroundStyle(TrailColor.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: onStartClicked) {
+                Label { Text("Start", bundle: .module) } icon: { Image(systemName: "play.fill") }
+            }
+            .buttonStyle(PanelButtonStyle(kind: .primary))
+            .disabled(!canStart)
+            // The Tracking screen has a "Start" too (D6).
+            .accessibilityIdentifier("route.startWithoutRouteButton")
+        }
+    }
+}
+
 /// The panel's content before a route exists: the hint while no type is chosen, then Generate.
 struct GenerateRoutePanelContent: View {
     let hint: ActivityTypeHint?
