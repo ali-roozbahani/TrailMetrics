@@ -126,6 +126,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   allowed_paths:
     - domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/route/EstimatedTime.kt
     - domain/src/commonTest/kotlin/dev/roozbahani/trailmetrics/domain/route/EstimatedTimeTest.kt
+    - config/swift-api/**
   design: no design (no UI)
   ui_risk: none
   acceptance:
