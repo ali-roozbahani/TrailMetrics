@@ -24,8 +24,8 @@ folder holds and the rules of its two platforms, word for word as `design-folder
   before the copy and after the commit, and the chat checks them again on `main`.
 - The roadmap is `docs/roadmap.md`. Its step ids are `P1` to `P9` (the product track) and `W1` to `W7` (the workflow
   track). A step's start and end follow `design-folder`, "A delivery for a roadmap step".
-- `design/route/` was delivered before the roadmap's link rules: its `spec.md` has no `design_id`, `roadmap_step` or
-  `board_records` lines. The next delivery for P1 brings them.
+- `design/route/spec.md` carries the link lines `design_id`, `roadmap_step` (P1) and `board_records` since the P1
+  delivery of #653.
 
 ## Implementation rules of the two platforms
 
