@@ -69,6 +69,26 @@ class RouteStateTest {
     }
 
     @Test
+    fun `Start without a route is shown with a type and no point, and enabled only with a start point`() {
+        val emptyWithType = RouteState(startPoint = START, selectedActivityType = ActivityType.Running)
+
+        assertTrue(emptyWithType.isStartWithoutRouteShown, "a type, no point")
+        assertTrue(emptyWithType.isStartWithoutRouteEnabled, "a type, no point, a start point")
+        val noStart = emptyWithType.copy(startPoint = null)
+        assertTrue(noStart.isStartWithoutRouteShown, "no start point yet")
+        assertFalse(noStart.isStartWithoutRouteEnabled, "no start point yet")
+        assertFalse(RouteState(startPoint = START).isStartWithoutRouteShown, "no type")
+        assertFalse(RouteState(startPoint = START).isStartWithoutRouteEnabled, "no type")
+        listOf(1, 3).forEach { count ->
+            val placed = emptyWithType.copy(waypoints = waypoints(count))
+            assertFalse(placed.isStartWithoutRouteShown, "$count points")
+            assertFalse(placed.isStartWithoutRouteEnabled, "$count points")
+        }
+        val route = Route(points = listOf(RoutePoint(START, 0)), distanceMeters = 1.0)
+        assertFalse(emptyWithType.copy(generatedRoute = route).isStartWithoutRouteShown, "a route")
+    }
+
+    @Test
     fun `a plan with no type has no stored draft`() {
         assertNull(RouteState(startPoint = START, waypoints = waypoints(2)).toStoredDraft())
     }

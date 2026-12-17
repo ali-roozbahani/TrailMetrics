@@ -209,6 +209,9 @@ class RouteViewModel(
     private fun startTracking() {
         // A tap while one is in flight would send a second RequestUserProfile or NavigateToTracking.
         if (startTrackingJob?.isActive == true) return
+        // The start the tap asked for: without a route (D4) only from the screen that offered it, so a Reset while the
+        // profile is read never turns a start with a route into one without.
+        val isStartWithoutRoute = _state.value.isStartWithoutRouteEnabled
         startTrackingJob = viewModelScope.launch {
             val profile = try {
                 userProfileRepository.getUserProfile()
@@ -225,10 +228,17 @@ class RouteViewModel(
             if (profile == null) {
                 _events.send(RouteEvent.RequestUserProfile)
             } else {
-                val startPoint = state.value.startPoint
-                val plannedRoutePoints = state.value.generatedRoute?.points?.map { it.coordinates }
-                val activityType = state.value.selectedActivityType
-                if (startPoint != null && !plannedRoutePoints.isNullOrEmpty() && activityType != null) {
+                val current = state.value
+                val startPoint = current.startPoint
+                val activityType = current.selectedActivityType
+                // Without a route: an empty plan while the screen still offers it (no point placed meanwhile).
+                // With one: the route's points, never none.
+                val plannedRoutePoints = if (isStartWithoutRoute) {
+                    emptyList<Coordinates>().takeIf { current.isStartWithoutRouteEnabled }
+                } else {
+                    current.generatedRoute?.points?.map { it.coordinates }?.takeIf { it.isNotEmpty() }
+                }
+                if (startPoint != null && plannedRoutePoints != null && activityType != null) {
                     // The stored plan stays: the screen keeps showing the plan, so it survives the session
                     // and a process death; only Reset clears it.
                     _events.send(
@@ -286,6 +296,17 @@ data class RouteState(
     /** Generate route can be tapped: a route can be generated and a type is chosen. */
     val isGenerateEnabled: Boolean
         get() = canGenerateRoute && selectedActivityType != null
+
+    /**
+     * Start without a route and its hint are shown (`route.empty-type`): a type is chosen and no point or route
+     * exists. With the first point it disappears.
+     */
+    val isStartWithoutRouteShown: Boolean
+        get() = selectedActivityType != null && waypoints.isEmpty() && generatedRoute == null
+
+    /** Start without a route can be tapped: it is shown and the current location, its start point, is known. */
+    val isStartWithoutRouteEnabled: Boolean
+        get() = isStartWithoutRouteShown && startPoint != null
 
     /**
      * The hint the panel shows while no type is chosen: with no points, or with the points for a route. With 1 or 2

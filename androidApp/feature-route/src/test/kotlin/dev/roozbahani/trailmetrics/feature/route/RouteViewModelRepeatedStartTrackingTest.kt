@@ -188,13 +188,19 @@ class RouteViewModelRepeatedStartTrackingTest {
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
             testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(CHOSEN_TYPE))
+            // With no point, Start begins without a route (D4); with a point and no route it finds none.
             viewModel.tapStartTracking()
-            assertEquals(emptyList(), events)
+            assertEquals(listOf<RouteEvent>(NAVIGATE_WITHOUT_ROUTE), events)
+            viewModel.onAction(RouteAction.MapTapped(WP_A))
+            viewModel.tapStartTracking()
+            assertEquals(listOf<RouteEvent>(NAVIGATE_WITHOUT_ROUTE), events)
+            viewModel.onAction(RouteAction.WaypointRemoved(RoutePoint(WP_A, order = 0)))
 
             viewModel.generate()
             viewModel.tapStartTracking()
 
-            assertEquals(listOf<RouteEvent>(NAVIGATE), events)
+            assertEquals(listOf<RouteEvent>(NAVIGATE_WITHOUT_ROUTE, NAVIGATE), events)
         }
 
     @Test
@@ -243,6 +249,11 @@ class RouteViewModelRepeatedStartTrackingTest {
         val NAVIGATE = RouteEvent.NavigateToTracking(
             startPoint = START,
             plannedRoutePoints = GENERATED_ROUTE.points.map { it.coordinates },
+            activityType = CHOSEN_TYPE
+        )
+        val NAVIGATE_WITHOUT_ROUTE = RouteEvent.NavigateToTracking(
+            startPoint = START,
+            plannedRoutePoints = emptyList(),
             activityType = CHOSEN_TYPE
         )
     }
