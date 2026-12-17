@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
@@ -69,7 +70,9 @@ class RouteViewModelUnreadableProfileTest {
         return events
     }
 
+    /** Chooses [CHOSEN_TYPE], taps three waypoints and generates the route. */
     private fun RouteViewModel.generateRoute() {
+        onAction(RouteAction.ActivityTypeSelected(CHOSEN_TYPE))
         listOf(WP_A, WP_B, WP_C).forEach { onAction(RouteAction.MapTapped(it)) }
         onAction(RouteAction.GenerateRouteClicked)
     }
@@ -122,7 +125,7 @@ class RouteViewModelUnreadableProfileTest {
                     RouteEvent.NavigateToTracking(
                         startPoint = START,
                         plannedRoutePoints = GENERATED_ROUTE.points.map { it.coordinates },
-                        activityType = viewModel.state.value.selectedActivityType
+                        activityType = CHOSEN_TYPE
                     )
                 ),
                 events
@@ -146,6 +149,7 @@ class RouteViewModelUnreadableProfileTest {
     }
 
     private companion object {
+        val CHOSEN_TYPE = ActivityType.Cycling
         val START = Coordinates(latitude = 52.52, longitude = 13.405)
         val WP_A = Coordinates(latitude = 52.521, longitude = 13.406)
         val WP_B = Coordinates(latitude = 52.522, longitude = 13.407)

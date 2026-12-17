@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -217,20 +218,40 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
     }
 
+    /** The panel's routed content (Reset and Start Tracking); the type selector is in the panel in every state. */
     fun assertPanelShown() = apply {
         rule.onNodeWithText(string(R.string.btn_start_tracking)).assertExists()
         rule.onNodeWithText(string(R.string.btn_reset_route)).assertExists()
-        ActivityType.entries.forEach { rule.onNodeWithText(string(labelOf(it))).assertExists() }
     }
 
+    /** No routed content in the panel; see [assertPanelShown]. */
     fun assertPanelNotShown() = apply {
         rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
         rule.onNodeWithText(string(R.string.btn_reset_route)).assertDoesNotExist()
-        ActivityType.entries.forEach { rule.onNodeWithText(string(labelOf(it))).assertDoesNotExist() }
+    }
+
+    /** The "Activity type" label, the three types and [contentTexts] are each inside the panel. */
+    fun assertTypeSelectorAndContentInPanel(@StringRes vararg contentTexts: Int) = apply {
+        val inPanel = hasAnyAncestor(hasTestTag(ROUTE_PANEL_TAG))
+        val typeTexts = listOf(R.string.label_activity_type) + ActivityType.entries.map { labelOf(it) }
+        val texts = typeTexts + contentTexts.toList()
+        texts.forEach { rule.onNode(hasText(string(it)) and inPanel).assertExists() }
     }
 
     fun assertActivityTypeSelected(type: ActivityType) = apply {
         rule.onNodeWithText(string(labelOf(type))).assertIsSelected()
+    }
+
+    fun assertNoActivityTypeSelected() = apply {
+        ActivityType.entries.forEach { rule.onNodeWithText(string(labelOf(it))).assertIsNotSelected() }
+    }
+
+    /** Of the two hints that ask for a type, [hint] is shown, or none when it is null. */
+    fun assertTypeHint(@StringRes hint: Int?) = apply {
+        listOf(R.string.hint_choose_activity_type_to_start, R.string.hint_choose_activity_type_first).forEach {
+            val node = rule.onNodeWithText(string(it))
+            if (it == hint) node.assertExists() else node.assertDoesNotExist()
+        }
     }
 
     fun assertProfileSheetShown() = apply {
