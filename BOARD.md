@@ -173,5 +173,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Refs: `design/route/spec.md`; `design/route/index.html`; `design/tokens.json`; `docs/roadmap.md` (P1).
 - Roadmap step: P1
 - Design ids: route
+- Epic: route-redesign
 
 ## Drift
