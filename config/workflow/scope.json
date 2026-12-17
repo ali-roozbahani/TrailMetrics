@@ -247,7 +247,7 @@
           "Route/PrivacyPolicyLinkUITests",
           "Route/RouteGenerateThenResetUITests",
           "Route/RouteGenerateTwiceUITests",
-          "Route/RouteMapLongPressUITests",
+          "Route/RouteMapTapUITests",
           "Route/RouteNoConnectionRetryUITests",
           "Route/RoutePlanRelaunchUITests",
           "Route/ThemeChoiceUITests"
