@@ -233,6 +233,10 @@ average pace across saved activities.
 - Wave 2: S2 ∥ S3   (disjoint: androidApp/feature-history/** vs iosApp/Packages/History/**;
   neither touches app/, TrailMetrics/, the xcodeproj or the shared layer)
 
+## New permanent gate steps
+
+none: no subtask adds a permanent gate step.
+
 ## Epic-level Tier 2
 
 - The records are computed once, in `domain`: GetPersonalRecordsUseCaseTest runs on the
@@ -242,6 +246,9 @@ average pace across saved activities.
   (the iOS UI-test target has no scenario for this screen yet).
 - Final smoke check: the same data on both platforms shows identical records and formatting.
 ````
+
+A plan whose subtasks add permanent gate steps fills "New permanent gate steps" with their table and costs; this project's
+worked example of that section is `docs/epics/neutral-workflow.md`, "What the new permanent steps cost".
 
 Notes on the example: S2 and S3 don't need `androidApp/app/**` or `iosApp/TrailMetrics/**`
 because History is already routed on both platforms. If a feature needed a new screen
