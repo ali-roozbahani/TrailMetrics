@@ -64,7 +64,7 @@ figcaption code{font-size:12px;background:var(--surface-container-high);padding:
 .err{background:var(--error-container);color:var(--on-error-container);border-radius:var(--radius-lg);padding:12px 16px;font-size:14px;line-height:20px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .spin{display:flex;align-items:center;gap:12px;height:52px;font-size:16px;line-height:24px}
 .streak{position:absolute;display:flex;align-items:center;gap:8px;padding:0 16px;border-radius:var(--radius-full);background:var(--surface);box-shadow:var(--elevation-1)}
-.streak small{display:block;font-size:12px;line-height:14px;font-weight:500;color:var(--warning)}
+.streak small{display:inline-block;font-size:12px;line-height:16px;font-weight:500;padding:0 8px;border-radius:var(--radius-full);background:var(--warning-container);color:var(--on-warning-container)}
 .streak span.n{display:block;font-size:15px;line-height:20px;font-weight:500}
 .nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--surface-container);display:flex}
 .nav button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--on-surface-variant);font:500 12px/16px Roboto,system-ui,sans-serif}
@@ -135,7 +135,7 @@ function frame(st,plat){
   if(ph==='routed')line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
   else line=`<path d="M${L.map(q=>q.join(' ')).join(' L')}" stroke="var(--on-surface-variant)" stroke-width="3" stroke-dasharray="7 7" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`}
  const top=ios?62:52,bh=ios?44:48;
- const streak=st.streak?`<div class="streak" style="left:${12+bh+8}px;top:${top}px;height:${bh}px"><span aria-hidden="true" style="font-size:22px;line-height:22px">🔥</span><div><span class="n">5 active days</span>${st.streak==='risk'?'<small>Ends tomorrow</small>':''}</div></div>`:'';
+ const streak=st.streak?`<div class="streak" style="left:${12+bh+8}px;top:${top}px;height:${bh}px"><span aria-hidden="true" style="font-size:22px;line-height:22px">🔥</span><div><span class="n">5 active days</span>${st.streak==='risk'?'<small>Ends tomorrow</small>':st.streak==='last'?'<small>Ends today</small>':''}</div></div>`:'';
  let body='';
  const btn=(c,l,extra='')=>`<button class="btn ${c}" ${extra}>${l}</button>`;
  const rst=btn('ton',ic('reset',20)+'Reset');
@@ -159,10 +159,10 @@ const STATES=[
 {id:'route.empty-no-type',title:'1 · No type chosen',phase:'empty',type:'none',cap:'No points yet. The type is never preselected: Start stays disabled and the hint says why. No streak badge until the first saved activity. Start without a route begins from the current location and opens Tracking.'},
 {id:'route.empty-type',title:'2 · Type chosen',phase:'empty',type:'running',streak:'active',cap:'Start is enabled. The streak shows 🔥 and the count of active days in the current chain.'},
 {id:'route.placing',title:'3 · Placing points',phase:'placing',type:'running',streak:'active',cap:'1 or 2 points: Start is hidden. A counter and bar show what is missing. A dashed line joins the start pin and the points. Tap a point to remove it; Reset clears all. Marker hit area at least 44 dp / pt.'},
-{id:'route.ready',title:'4 · Ready to generate',phase:'ready',type:'running',streak:'risk',cap:'3 points: the dashed line closes back to the start pin and Generate route is enabled. Streak at risk (last 2 days of the 7): "Ends tomorrow". Distance and time are not shown yet; they come from the real route.'},
+{id:'route.ready',title:'4 · Ready to generate',phase:'ready',type:'running',streak:'risk',cap:'3 points: the dashed line closes back to the start pin and Generate route is enabled. Streak at risk, day 5 after the last activity: "Ends tomorrow", in on-warning-container on warning-container. Distance and time are not shown yet; they come from the real route.'},
 {id:'route.ready-no-type',title:'5 · Ready, no type',phase:'ready',type:'none',cap:'Generate route is disabled with the hint "Choose an activity type first".'},
 {id:'route.generating',title:'6 · Generating',phase:'generating',type:'walking',streak:'active',cap:'Request in flight. The dashed line stays until the route arrives. Selector dimmed, Reset hidden. The route follows the type: running and walking on foot paths, cycling on bike routes.'},
-{id:'route.routed',title:'7 · Route ready',phase:'routed',type:'running',streak:'active',cap:'The dashed line is replaced by the solid route. Time = distance / speed (defaults 5, 10, 18 km/h; later the user\'s own median). Changing the type regenerates the route; adding or removing a point clears it and brings the dashed line back.'},
+{id:'route.routed',title:'7 · Route ready',phase:'routed',type:'running',streak:'last',cap:'Streak on day 6 after the last activity: "Ends today". The dashed line is replaced by the solid route. Time = distance / speed (defaults 5, 10, 18 km/h; later the user\'s own median). Changing the type regenerates the route; adding or removing a point clears it and brings the dashed line back.'},
 {id:'route.error-offline',title:'8 · Error: offline',phase:'error',type:'running',streak:'active',msg:'No connection. Your points are kept.',cap:'Errors keep the points and the dashed line. Error text is short: two lines at most. Same banner for "No cycling route found here" and "Location permission is off" (with a Settings button).'},
 {id:'route.profile-settings',title:'9 · Profile and settings',phase:'empty',type:'none',sheet:true,cap:'One sheet for profile and settings: weight (kg) and Appearance (System, Light, Dark). System is the default. Choosing a theme applies it at once and saves it at once; Save and Cancel concern the weight only. Privacy Policy opens in the browser.'}
 ];
