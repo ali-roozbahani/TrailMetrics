@@ -13,6 +13,26 @@ extension RouteViewModel {
         return waypoints.count >= Self.minWaypoints ? .chooseFirst : nil
     }
 
+    /// A type is chosen and nothing is planned yet (design/route/spec.md#route.empty-type): the panel offers Start
+    /// with no route (D4). The first waypoint takes it away.
+    public var showsStartWithoutRoute: Bool {
+        selectedActivityType != nil && waypoints.isEmpty && generatedRoute == nil
+    }
+
+    /// Start without a route needs the current location as its start point: shown but disabled until it is known.
+    public var canStartWithoutRoute: Bool {
+        showsStartWithoutRoute && startPoint != nil
+    }
+
+    /// What Start hands over to Tracking: the route's points, or none while nothing is planned (D4); nil when Start
+    /// does not navigate (waypoints without a route yet).
+    var plannedRoutePointsToTrack: [Coordinates]? {
+        if let generatedRoute, !generatedRoute.points.isEmpty {
+            return generatedRoute.points.map(\.coordinates)
+        }
+        return waypoints.isEmpty && generatedRoute == nil ? [] : nil
+    }
+
     /// The plan on screen as it is stored: not the profile, not `isLoading`; nil while no type is chosen.
     var plan: StoredRouteDraft? {
         guard let selectedActivityType else { return nil }
