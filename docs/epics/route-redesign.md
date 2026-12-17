@@ -720,6 +720,10 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
   D4, or `RouteUiError` for the banner, against D2): stop and ask.
 - The estimated time needs more than D1's rule (the user's own median speed, which the spec says comes later): stop.
 - A state of the spec cannot be built as drawn on one platform: stop, report it for the designer; no invented layout.
+- The iOS UI step of a subtask's gate or of the final gate takes more than 900 s, or is cut by `IOS_UI_LIMIT`: stop and report
+  the measured times of that step and of the tests that were added. The run does not raise the limit
+  (`config/ui-test-limits.properties` is protected; the owner decides), does not count the timeout as a fix attempt, and does
+  not start the next subtask.
 
 ## Epic-level Tier 2
 
@@ -734,6 +738,8 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
   generated again); airplane mode (the banner and Try again); location permission off (the banner and Settings, which opens
   the settings page); the profile sheet (a theme applies at once; Cancel and Save); the dark map style; the largest text
   size; the Google logo and the zoom buttons never covered.
+- The duration of the iOS UI step: the orchestrator reads it from each gate's log (a subtask's and the final gate) and writes
+  it in the run record; more than 900 s, or a cut by `IOS_UI_LIMIT`, is a stop ("Re-plan trigger").
 - After the merge, P1's line "Both UI suites green on the merged commit. Owner checked it on a real device." needs the full
   UI run of `main` on the merge commit, which the epic PR cannot show (see "After the epic").
 
