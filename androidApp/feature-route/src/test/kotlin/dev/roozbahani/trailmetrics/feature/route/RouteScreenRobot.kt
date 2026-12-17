@@ -112,6 +112,23 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         doubleTap(R.string.btn_start_tracking)
     }
 
+    /** Start without a route (`route.empty-type`): its label is exactly "Start", which "Start Tracking" is not. */
+    fun clickStart() = apply {
+        rule.onNodeWithText(string(R.string.btn_start)).performClick()
+    }
+
+    /** Start without a route and its hint are shown in the panel, Start enabled or not as [enabled] says. */
+    fun assertStartWithoutRouteShown(enabled: Boolean) = apply {
+        assertTypeSelectorAndContentInPanel(R.string.hint_start_without_route, R.string.btn_start)
+        val start = rule.onNodeWithText(string(R.string.btn_start))
+        if (enabled) start.assertIsEnabled() else start.assertIsNotEnabled()
+    }
+
+    fun assertStartWithoutRouteNotShown() = apply {
+        rule.onNodeWithText(string(R.string.btn_start)).assertDoesNotExist()
+        rule.onNodeWithText(string(R.string.hint_start_without_route)).assertDoesNotExist()
+    }
+
     /** The top-left icon button, which opens the profile sheet. */
     fun clickProfileIcon() = apply {
         rule.onNodeWithContentDescription(string(R.string.cd_user_profile)).performClick()

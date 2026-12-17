@@ -246,13 +246,17 @@ class RouteViewModelTest {
             userProfileRepository.userProfile = PROFILE
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
+            testScheduler.runCurrent()
             viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
+            // No point: Start begins without a route (D4); tapAndGenerate lets it finish before its taps.
+            viewModel.onAction(RouteAction.StartTrackingClicked)
+            val withoutRoute = RouteEvent.NavigateToTracking(START, emptyList(), ActivityType.Running)
             viewModel.tapAndGenerate(WP_A, WP_B, WP_C)
             viewModel.onAction(RouteAction.MapTapped(WP_D))
 
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
-            assertTrue(events.isEmpty())
+            assertEquals(listOf<RouteEvent>(withoutRoute), events)
 
             directionsRepository.closedRouteResult = Result.success(OTHER_ROUTE)
             viewModel.onAction(RouteAction.GenerateRouteClicked)
@@ -260,7 +264,7 @@ class RouteViewModelTest {
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
 
-            val navigation = assertIs<RouteEvent.NavigateToTracking>(events.single())
+            val navigation = assertIs<RouteEvent.NavigateToTracking>(events.drop(1).single())
             assertEquals(OTHER_ROUTE.points.map { it.coordinates }, navigation.plannedRoutePoints)
             assertEquals(START to listOf(WP_A, WP_B, WP_C, WP_D), directionsRepository.requests.last())
         }
@@ -625,17 +629,25 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `starting tracking with a profile but no route emits nothing`() = runTest(testScheduler) {
-        userProfileRepository.userProfile = PROFILE
-        val viewModel = createViewModel()
-        val events = collectEvents(viewModel)
-        testScheduler.runCurrent()
+    fun `starting tracking with a profile and no route navigates with an empty plan only while no point exists`() =
+        runTest(testScheduler) {
+            userProfileRepository.userProfile = PROFILE
+            val viewModel = createViewModel()
+            val events = collectEvents(viewModel)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
 
-        viewModel.onAction(RouteAction.StartTrackingClicked)
-        testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.StartTrackingClicked)
+            testScheduler.runCurrent()
+            val withoutRoute = RouteEvent.NavigateToTracking(START, emptyList(), ActivityType.Cycling)
+            assertEquals(listOf<RouteEvent>(withoutRoute), events)
 
-        assertTrue(events.isEmpty())
-    }
+            viewModel.tapWaypoints(WP_A)
+            viewModel.onAction(RouteAction.StartTrackingClicked)
+            testScheduler.runCurrent()
+
+            assertEquals(listOf<RouteEvent>(withoutRoute), events)
+        }
 
     @Test
     fun `starting tracking with a generated route that has no points emits nothing`() = runTest(testScheduler) {
@@ -659,10 +671,12 @@ class RouteViewModelTest {
         runTest(testScheduler) {
             // A route without a start point can't be reached through onAction: only a reset clears the
             // start point, and it also cancels any generation and clears the route. The closest case is
-            // a reset that lands while StartTrackingClicked is still reading the profile.
+            // a reset that lands while StartTrackingClicked is still reading the profile (the type stays, O2).
             userProfileRepository.userProfile = PROFILE
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
             viewModel.tapAndGenerate(WP_A, WP_B, WP_C)
             assertEquals(GENERATED_ROUTE, viewModel.state.value.generatedRoute)
             val profileGate = CompletableDeferred<Unit>()

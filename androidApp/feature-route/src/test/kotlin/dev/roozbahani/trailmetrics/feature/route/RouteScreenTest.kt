@@ -460,6 +460,71 @@ class RouteScreenTest {
 
     // endregion
 
+    // region Start without a route (route.empty-type, D4)
+
+    @Test
+    fun `with a type and no point the hint and Start are shown, and Start starts tracking with no planned points`() {
+        userProfileRepository.userProfile = PROFILE
+
+        showRoute()
+            .assertStartWithoutRouteNotShown()
+            .selectActivityType(ActivityType.Walking)
+            .assertStartWithoutRouteShown(enabled = true)
+            .clickStart()
+            .waitForIdle()
+            .assertProfileSheetNotShown()
+
+        assertEquals(listOf(StartTrackingCall(START, emptyList(), ActivityType.Walking)), startTrackingCalls)
+    }
+
+    @Test
+    fun `Start without a route disappears with the first point and comes back when it is removed`() {
+        showRoute()
+            .selectActivityType(ActivityType.Running)
+            .assertStartWithoutRouteShown(enabled = true)
+            .longPressMap(WP_A)
+            .assertStartWithoutRouteNotShown()
+            .tapWaypointMarker(RoutePoint(WP_A, order = 0))
+            .assertStartWithoutRouteShown(enabled = true)
+    }
+
+    @Test
+    fun `Start without a route and without a saved profile opens the profile sheet and does not start tracking`() {
+        showRoute()
+            .selectActivityType(ActivityType.Cycling)
+            .clickStart()
+            .assertProfileSheetShown()
+
+        assertEquals(emptyList(), startTrackingCalls)
+    }
+
+    @Test
+    fun `Start without a route is disabled while the current location is unknown`() {
+        userProfileRepository.userProfile = PROFILE
+        locationRepository.currentLocationResult = Result.failure(RouteError.LocationUnavailable())
+
+        showRoute()
+            .selectActivityType(ActivityType.Running)
+            .assertStartWithoutRouteShown(enabled = false)
+
+        assertEquals(emptyList(), startTrackingCalls)
+    }
+
+    @Test
+    fun `the panel's Reset after a route shows Start without a route again with the kept type`() {
+        userProfileRepository.userProfile = PROFILE
+        showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
+            .assertStartWithoutRouteNotShown()
+            .clickResetInPanel()
+            .assertStartWithoutRouteShown(enabled = true)
+            .clickStart()
+            .waitForIdle()
+
+        assertEquals(listOf(StartTrackingCall(START, emptyList(), ActivityType.Running)), startTrackingCalls)
+    }
+
+    // endregion
+
     // region events while an error is shown
 
     @Test
