@@ -21,6 +21,7 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
     func test_onStartTrackingClicked_tappedTwiceWhileProfileReadRuns_navigatesOnce() async {
         let userProfileRepository = FakeUserProfileRepository(profile: profile)
         var viewModel = await makeViewModelWithGeneratedRoute(userProfileRepository: userProfileRepository)
+        viewModel.onActivityTypeSelected(.walking)
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
 
@@ -33,7 +34,7 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
         await waitUntil { recorder.events.last?.navigationActivityType == .cycling }
         XCTAssertEqual(
             recorder.events.map(\.navigationActivityType),
-            [.running, .cycling],
+            [.walking, .cycling],
             "one navigation for the double tap, then one for the later tap, got \(recorder.events)"
         )
     }
@@ -83,6 +84,7 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
     func test_onStartTrackingClicked_afterFirstTapFinished_navigatesAgain() async {
         let userProfileRepository = FakeUserProfileRepository(profile: profile)
         let viewModel = await makeViewModelWithGeneratedRoute(userProfileRepository: userProfileRepository)
+        viewModel.onActivityTypeSelected(.cycling)
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
 
@@ -94,7 +96,7 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
         await waitUntil { recorder.events.count == 2 }
         XCTAssertEqual(
             recorder.events.map(\.navigationActivityType),
-            [.running, .running],
+            [.cycling, .cycling],
             "got \(recorder.events)"
         )
     }

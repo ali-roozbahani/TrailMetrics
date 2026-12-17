@@ -19,11 +19,12 @@ extension XCUIApplication {
         CGVector(dx: 0.7, dy: 0.55)
     ]
 
-    /// Adds `count` Route waypoints through the probe's `uitest.probe.addWaypoint` button and waits
-    /// until `route.generateButton` is enabled. The Route scenarios of S6 and S7 share it. The
-    /// button makes the app call the map delegate's `didLongPressAt` (`UITestWaypointSeam`), so the
-    /// coordinator, the view model and the markers run as for a press; only the Maps SDK's gesture
-    /// recognition is skipped. The one test of the real press is `RouteMapLongPressUITests`.
+    /// Chooses the activity type Running, adds `count` Route waypoints through the probe's
+    /// `uitest.probe.addWaypoint` button and waits until `route.generateButton` is enabled. The Route
+    /// scenarios of S6 and S7 share it. The button makes the app call the map delegate's
+    /// `didLongPressAt` (`UITestWaypointSeam`), so the coordinator, the view model and the markers run
+    /// as for a press; only the Maps SDK's gesture recognition is skipped. The one test of the real
+    /// press is `RouteMapLongPressUITests`.
     ///
     /// After each tap it waits (bounded, 10 s, no second tap) until the probe reports as many
     /// waypoints as taps were made. A tap that added none fails right there and names the step, the
@@ -40,6 +41,7 @@ extension XCUIApplication {
         XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
         let addButton = buttons["uitest.probe.addWaypoint"]
         XCTAssertTrue(addButton.waitForExistence(timeout: 10), "Probe add-waypoint button not found")
+        chooseRouteActivityType()
 
         let probe = UITestProbe(app: self)
         let clock = ContinuousClock()
@@ -74,9 +76,10 @@ extension XCUIApplication {
         try Self.expectGenerateEnabled(in: self, count: count)
     }
 
-    /// Long-presses `route.map` `count` times (1 s each: a shorter press does not register, F6)
-    /// and waits until `route.generateButton` is enabled. Only `RouteMapLongPressUITests` uses it:
-    /// it is the real press path, with the Maps SDK's gesture recognition.
+    /// Chooses the activity type Running, long-presses `route.map` `count` times (1 s each: a shorter
+    /// press does not register, F6) and waits until `route.generateButton` is enabled. Only
+    /// `RouteMapLongPressUITests` uses it: it is the real press path, with the Maps SDK's gesture
+    /// recognition.
     ///
     /// After each press it waits (bounded, 10 s, no re-press) until the probe reports as many
     /// waypoints as presses were made. A press that added none fails right there and names the
@@ -91,6 +94,7 @@ extension XCUIApplication {
         let map = descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
+        chooseRouteActivityType()
 
         let probe = UITestProbe(app: self)
         let clock = ContinuousClock()
@@ -126,6 +130,15 @@ extension XCUIApplication {
         if count >= 3 {
             try Self.expectGenerateEnabled(in: self, count: count)
         }
+    }
+
+    /// Taps the Route panel's activity type `label` (the selector's segments have no identifier; their text finds
+    /// them). No type is chosen at a fresh start, and Generate stays disabled until one is.
+    @MainActor
+    func chooseRouteActivityType(_ label: String = "Running") {
+        let segment = buttons[label]
+        XCTAssertTrue(segment.waitForExistence(timeout: 10), "Activity type \(label) not found")
+        segment.tap()
     }
 
     /// The same bounded poll as the Reset test: each read waits for a fresh probe text. Returns the
