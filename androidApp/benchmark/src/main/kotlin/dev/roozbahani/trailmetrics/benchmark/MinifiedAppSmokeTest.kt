@@ -25,7 +25,7 @@ import kotlin.test.assertNotNull
  * rule removed that the app needs makes one of the waits fail, mostly because the process crashed (the message then
  * names the foreground package): without the `ActivityType` rule the app crashed at start.
  *
- * No location is mocked: Route shows its Generate Route button without a start point, and the shell's test location
+ * No location is mocked: Route shows its "Activity type" label without a start point, and the shell's test location
  * providers are not touched (the emulator rebooted twice while the test added and removed them). Tracking is reached
  * only through a generated route, which needs the
  * directions API (network, paid), so a session, its save and Details are left to the owner's manual smoke run of the
@@ -58,7 +58,7 @@ class MinifiedAppSmokeTest {
 
         // Route: built with the navigation graph, which resolves every route's arguments at start (the ActivityType
         // of Tracking included) and Koin's graph.
-        waitFor(By.text("Generate Route"), "Route did not open")
+        waitFor(By.text("Activity type"), "Route did not open")
 
         // History: the activities list from Room, empty after the fresh start.
         waitFor(By.text("History"), "the tabs are not shown").click()
@@ -66,7 +66,7 @@ class MinifiedAppSmokeTest {
 
         // And back: the bottom bar's navigation restores Route.
         waitFor(By.text("Route"), "the Route tab is not shown").click()
-        waitFor(By.text("Generate Route"), "Route did not open again")
+        waitFor(By.text("Activity type"), "Route did not open again")
     }
 
     private fun launchApp() {

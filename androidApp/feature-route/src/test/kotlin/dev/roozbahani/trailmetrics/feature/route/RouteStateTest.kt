@@ -89,6 +89,26 @@ class RouteStateTest {
     }
 
     @Test
+    fun `the plan phase follows the points and the route, with or without a type`() {
+        val route = Route(points = listOf(RoutePoint(START, 0)), distanceMeters = 1.0)
+        listOf(null, ActivityType.Cycling).forEach { type ->
+            val state = RouteState(startPoint = START, selectedActivityType = type)
+
+            assertEquals(PlanPhase.Empty, state.planPhase, "no point, type $type")
+            assertEquals(PlanPhase.Placing, state.copy(waypoints = waypoints(1)).planPhase, "one point, type $type")
+            assertEquals(PlanPhase.Placing, state.copy(waypoints = waypoints(2)).planPhase, "two points, type $type")
+            assertEquals(PlanPhase.Ready, state.copy(waypoints = waypoints(3)).planPhase, "three points, type $type")
+            assertEquals(PlanPhase.Ready, state.copy(waypoints = waypoints(4)).planPhase, "four points, type $type")
+            assertEquals(
+                PlanPhase.Routed,
+                state.copy(waypoints = waypoints(3), generatedRoute = route).planPhase,
+                "a route, type $type"
+            )
+        }
+        assertEquals(3, RouteState().requiredWaypoints)
+    }
+
+    @Test
     fun `a plan with no type has no stored draft`() {
         assertNull(RouteState(startPoint = START, waypoints = waypoints(2)).toStoredDraft())
     }
