@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="label_activity_type">Activity type</string>
+    <string name="hint_choose_activity_type_to_start">Choose an activity type to start.</string>
+    <string name="hint_choose_activity_type_first">Choose an activity type first.</string>
     <string name="btn_generate_route">Generate Route</string>
     <string name="btn_reset_route">Reset route</string>
     <string name="btn_start_tracking">Start Tracking</string>

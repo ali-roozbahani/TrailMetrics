@@ -246,6 +246,7 @@ class RouteViewModelTest {
             userProfileRepository.userProfile = PROFILE
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
             viewModel.tapAndGenerate(WP_A, WP_B, WP_C)
             viewModel.onAction(RouteAction.MapTapped(WP_D))
 
@@ -545,7 +546,7 @@ class RouteViewModelTest {
     @Test
     fun `selecting an activity type updates the state`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        assertEquals(ActivityType.Running, viewModel.state.value.selectedActivityType)
+        assertNull(viewModel.state.value.selectedActivityType, "a type is selected at a fresh start")
 
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
 
@@ -685,6 +686,7 @@ class RouteViewModelTest {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
@@ -699,7 +701,7 @@ class RouteViewModelTest {
                 RouteEvent.NavigateToTracking(
                     startPoint = START,
                     plannedRoutePoints = listOf(START, WP_A, WP_B, WP_C, START),
-                    activityType = ActivityType.Running
+                    activityType = ActivityType.Cycling
                 )
             ),
             events
@@ -711,6 +713,7 @@ class RouteViewModelTest {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
@@ -757,23 +760,29 @@ class RouteViewModelTest {
     // region reset
 
     @Test
-    fun `reset restores defaults and reloads location and profile`() = runTest(testScheduler) {
-        val viewModel = createViewModel()
-        testScheduler.runCurrent()
-        viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
-        testScheduler.runCurrent()
-        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
-        locationRepository.currentLocationResult = Result.success(OTHER_START)
-        userProfileRepository.userProfile = PROFILE
+    fun `reset keeps the chosen type, clears the points and the route and reloads location and profile`() =
+        runTest(testScheduler) {
+            val viewModel = createViewModel()
+            testScheduler.runCurrent()
+            viewModel.tapWaypoints(WP_A, WP_B, WP_C)
+            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
+            locationRepository.currentLocationResult = Result.success(OTHER_START)
+            userProfileRepository.userProfile = PROFILE
 
-        viewModel.onAction(RouteAction.ResetClicked)
-        testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ResetClicked)
+            testScheduler.runCurrent()
 
-        assertEquals(RouteState(startPoint = OTHER_START, userProfile = PROFILE), viewModel.state.value)
-        assertEquals(2, locationRepository.getCurrentLocationCalls)
-        assertEquals(2, userProfileRepository.getUserProfileCalls)
-    }
+            val expected = RouteState(
+                startPoint = OTHER_START,
+                userProfile = PROFILE,
+                selectedActivityType = ActivityType.Cycling
+            )
+            assertEquals(expected, viewModel.state.value)
+            assertEquals(2, locationRepository.getCurrentLocationCalls)
+            assertEquals(2, userProfileRepository.getUserProfileCalls)
+        }
 
     // endregion
 

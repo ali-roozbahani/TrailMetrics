@@ -3,6 +3,8 @@ package dev.roozbahani.trailmetrics.feature.route
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -12,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
@@ -20,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,35 +62,75 @@ internal fun RouteBottomStack(
         verticalArrangement = Arrangement.spacedBy(BottomStackGap)
     ) {
         Box(modifier = Modifier.align(Alignment.End)) { zoomButtons() }
-        Column(
+        RoutePanel(
+            state = state,
+            onAction = onAction,
             modifier = Modifier
-                .fillMaxWidth()
                 .heightIn(max = maxPanelHeight)
                 .onSizeChanged { onPanelHeightChanged(it.height) }
+        )
+    }
+}
+
+/**
+ * The panel (`design/route/spec.md`, "Layout (both platforms)"): `surface-container`, `radius-xl`, 16 padding,
+ * `elevation-2`; inside, the "Activity type" label, the type selector and the state content, in every state.
+ */
+@Composable
+private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(ROUTE_PANEL_TAG),
+        shape = RoundedCornerShape(TrailRadius.radiusXl),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        // elevation-2 of design/tokens.json is Material 3's level 2.
+        shadowElevation = 3.dp
+    ) {
+        Column(
+            modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .testTag(ROUTE_PANEL_TAG),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(TrailSpacing.space4),
+            verticalArrangement = Arrangement.spacedBy(TrailSpacing.space3)
         ) {
+            Column(verticalArrangement = Arrangement.spacedBy(TrailSpacing.space2)) {
+                Text(
+                    text = stringResource(R.string.label_activity_type),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ActivityTypeSelector(
+                    selected = state.selectedActivityType,
+                    onSelected = { onAction(RouteAction.ActivityTypeSelected(it)) }
+                )
+            }
             RoutePanelContent(state = state, onAction = onAction)
         }
     }
 }
 
+/** The state content below the type selector. */
 @Composable
 private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit) {
     if (state.generatedRoute != null && state.startPoint != null) {
-        StartTrackingPanel(
-            selectedActivityType = state.selectedActivityType,
-            onActivityTypeSelected = { onAction(RouteAction.ActivityTypeSelected(it)) },
+        RoutedContent(
             onResetClicked = { onAction(RouteAction.ResetClicked) },
             onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
         )
     }
 
     if (state.generatedRoute == null) {
+        state.typeHint?.let { hint ->
+            Text(
+                text = stringResource(hint.textRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Button(
             onClick = { onAction(RouteAction.GenerateRouteClicked) },
-            enabled = state.canGenerateRoute
+            enabled = state.isGenerateEnabled,
+            modifier = Modifier.fillMaxWidth()
         ) {
             if (state.isLoading) {
                 CircularProgressIndicator(
@@ -96,6 +140,30 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
             } else {
                 Text(stringResource(R.string.btn_generate_route))
             }
+        }
+    }
+}
+
+private val TypeHint.textRes: Int
+    get() = when (this) {
+        TypeHint.ChooseToStart -> R.string.hint_choose_activity_type_to_start
+        TypeHint.ChooseFirst -> R.string.hint_choose_activity_type_first
+    }
+
+/** Reset and Start Tracking, once a route exists. */
+@Composable
+private fun RoutedContent(onResetClicked: () -> Unit, onStartTrackingClicked: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2, Alignment.CenterHorizontally)
+    ) {
+        OutlinedButton(onClick = onResetClicked) {
+            Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+            Spacer(Modifier.width(TrailSpacing.space2))
+            Text(stringResource(R.string.btn_reset_route))
+        }
+        Button(onClick = onStartTrackingClicked) {
+            Text(stringResource(R.string.btn_start_tracking))
         }
     }
 }

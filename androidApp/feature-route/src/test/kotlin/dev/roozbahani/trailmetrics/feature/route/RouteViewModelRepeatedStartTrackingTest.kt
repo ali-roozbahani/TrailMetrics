@@ -72,9 +72,10 @@ class RouteViewModelRepeatedStartTrackingTest {
         return events
     }
 
-    /** Lets init finish (its profile read included), taps three waypoints and generates the route. */
+    /** Lets init finish (its profile read included), chooses [CHOSEN_TYPE], taps three waypoints and generates. */
     private fun RouteViewModel.generate() {
         testScheduler.runCurrent()
+        onAction(RouteAction.ActivityTypeSelected(CHOSEN_TYPE))
         listOf(WP_A, WP_B, WP_C).forEach { onAction(RouteAction.MapTapped(it)) }
         onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
@@ -228,6 +229,7 @@ class RouteViewModelRepeatedStartTrackingTest {
         val WP_B = Coordinates(latitude = 52.522, longitude = 13.407)
         val WP_C = Coordinates(latitude = 52.523, longitude = 13.408)
         val PROFILE = UserProfile(weightKg = 70.0)
+        val CHOSEN_TYPE = ActivityType.Walking
         val GENERATED_ROUTE = Route(
             points = listOf(
                 RoutePoint(START, 0),
@@ -241,7 +243,7 @@ class RouteViewModelRepeatedStartTrackingTest {
         val NAVIGATE = RouteEvent.NavigateToTracking(
             startPoint = START,
             plannedRoutePoints = GENERATED_ROUTE.points.map { it.coordinates },
-            activityType = ActivityType.Running
+            activityType = CHOSEN_TYPE
         )
     }
 }
