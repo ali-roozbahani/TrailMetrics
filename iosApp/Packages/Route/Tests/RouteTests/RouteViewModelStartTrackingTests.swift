@@ -22,6 +22,8 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
         let userProfileRepository = FakeUserProfileRepository(profile: profile)
         var viewModel = await makeViewModelWithGeneratedRoute(userProfileRepository: userProfileRepository)
         viewModel.onActivityTypeSelected(.walking)
+        // A new type regenerates the route (design/route/spec.md, "Edge cases"): Start Tracking waits for it.
+        await waitUntil { viewModel.generatedRoute != nil }
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
 
@@ -30,6 +32,8 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
         // Released after navigating: a later tap navigates again, and its event comes after
         // everything the two taps emitted.
         viewModel.onActivityTypeSelected(.cycling)
+        // A new type regenerates the route (design/route/spec.md, "Edge cases"): Start Tracking waits for it.
+        await waitUntil { viewModel.generatedRoute != nil }
         viewModel.onStartTrackingClicked()
         await waitUntil { recorder.events.last?.navigationActivityType == .cycling }
         XCTAssertEqual(
@@ -85,6 +89,8 @@ final class RouteViewModelStartTrackingTests: XCTestCase {
         let userProfileRepository = FakeUserProfileRepository(profile: profile)
         let viewModel = await makeViewModelWithGeneratedRoute(userProfileRepository: userProfileRepository)
         viewModel.onActivityTypeSelected(.cycling)
+        // A new type regenerates the route (design/route/spec.md, "Edge cases"): Start Tracking waits for it.
+        await waitUntil { viewModel.generatedRoute != nil }
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
 

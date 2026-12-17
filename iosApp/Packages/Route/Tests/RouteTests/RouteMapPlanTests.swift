@@ -91,4 +91,15 @@ final class RouteMapPlanTests: XCTestCase {
     func test_waypointNumber_countsFromOneInTheOrderOfThePoints() {
         XCTAssertEqual(waypoints(3).map(waypointNumber), [1, 2, 3])
     }
+
+    func test_mapBottomPadding_endsAGapAboveThePanel() {
+        // A map from 0 to 874 and a panel whose top is at 600: the SDK's logo sits 8 pt above the panel.
+        XCTAssertEqual(routeMapBottomPadding(mapMaxY: 874, panelMinY: 600), 274 + RouteMapPadding.gapAbovePanel)
+        XCTAssertEqual(RouteMapPadding.gapAbovePanel, 8)
+    }
+
+    func test_mapBottomPadding_isZeroBeforeTheLayoutIsKnown() {
+        XCTAssertEqual(routeMapBottomPadding(mapMaxY: 0, panelMinY: 0), 0, "no frame measured yet")
+        XCTAssertEqual(routeMapBottomPadding(mapMaxY: 874, panelMinY: 900), 0, "a panel below the map")
+    }
 }

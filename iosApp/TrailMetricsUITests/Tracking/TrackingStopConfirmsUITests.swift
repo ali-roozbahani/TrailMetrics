@@ -33,7 +33,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
         XCTAssertTrue(resumeButton.waitForExistence(timeout: 10), "Cancel did not keep the Paused session")
         XCTAssertFalse(confirmation.exists, "The confirmation is still shown after Cancel")
         XCTAssertTrue(app.buttons["Stop"].exists, "The Paused session can no longer be stopped after Cancel")
-        XCTAssertFalse(app.buttons["route.generateButton"].exists, "Cancel left the Tracking screen")
+        XCTAssertFalse(app.staticTexts["Activity type"].exists, "Cancel left the Tracking screen")
     }
 
     @MainActor
@@ -69,9 +69,10 @@ final class TrackingStopConfirmsUITests: XCTestCase {
         app.buttons["Stop"].tap()
         expectStopConfirmation(in: app).buttons["Stop & Exit"].tap()
 
-        // Positive signal: the Route screen is back; then none of a session's controls.
+        // Positive signal: the Route screen is back (its panel's label; Generate is not shown with no point, D10);
+        // then none of a session's controls.
         XCTAssertTrue(
-            app.buttons["route.generateButton"].waitForExistence(timeout: 10),
+            app.staticTexts["Activity type"].waitForExistence(timeout: 10),
             "The Route screen was not shown after Stop & Exit"
         )
         XCTAssertFalse(app.buttons["Resume"].exists, "A session was offered after Stop & Exit")

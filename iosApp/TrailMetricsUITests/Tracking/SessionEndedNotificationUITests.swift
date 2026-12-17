@@ -56,8 +56,9 @@ final class SessionEndedNotificationUITests: XCTestCase {
         let relaunched = XCUIApplication()
         // An XCUIApplication the test did not launch reports no state until it is attached.
         relaunched.activate()
+        // The Route panel's label: Generate is not shown with no point (D10).
         XCTAssertTrue(
-            relaunched.buttons["route.generateButton"].waitForExistence(timeout: 15),
+            relaunched.staticTexts["Activity type"].waitForExistence(timeout: 15),
             "The Route screen was not shown after the tap launched the app"
         )
         XCTAssertFalse(relaunched.buttons["Finish"].exists, "A finish card was offered with no session stored")

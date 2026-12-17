@@ -15,6 +15,9 @@ public struct RouteView: View {
     @State private var showNoConnection = false
     @State private var mapView: GMSMapView?
     @State private var isMapLoaded = false
+    /// The map's and the panel's edges in the global space, for the map's bottom padding (`routeMapBottomPadding`).
+    @State private var mapMaxY: CGFloat = 0
+    @State private var panelMinY: CGFloat = 0
     @ScaledMetric private var zoomIconSize: CGFloat = 20
 
     private let onNavigateToTracking: (Coordinates, [Coordinates], ActivityType) -> Void
@@ -39,10 +42,12 @@ public struct RouteView: View {
                 generatedRoute: viewModel.generatedRoute,
                 onMapTapped: viewModel.onMapTapped,
                 onWaypointTapped: viewModel.onWaypointRemoved,
+                bottomPadding: routeMapBottomPadding(mapMaxY: mapMaxY, panelMinY: panelMinY),
                 mapView: $mapView,
                 isMapLoaded: $isMapLoaded
             )
             .ignoresSafeArea()
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mapMaxY = $0 }
             // A performance test waits for the loaded identifier (docs/performance/ios-first-map-frame.md); the UI
             // tests find the map by the prefix.
             .accessibilityIdentifier(isMapLoaded ? "route.map.loaded" : "route.map")
@@ -60,6 +65,7 @@ public struct RouteView: View {
                     zoomControls
                 }
                 bottomPanel
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelMinY = $0 }
             }
             .padding()
             .sheet(isPresented: Binding(get: { viewModel.isDisclosurePresented }, set: { _ in })) {
@@ -171,9 +177,10 @@ public struct RouteView: View {
     private var bottomPanel: some View {
         RoutePanel(
             selectedActivityType: viewModel.selectedActivityType,
+            isSelectorLocked: viewModel.isLoading,
             onActivityTypeSelected: viewModel.onActivityTypeSelected
         ) {
-            if viewModel.generatedRoute != nil, viewModel.startPoint != nil {
+            if viewModel.generatedRoute != nil, viewModel.startPoint != nil, !viewModel.isLoading {
                 StartTrackingPanel(
                     onResetClicked: viewModel.onResetClicked,
                     onStartTrackingClicked: viewModel.onStartTrackingClicked
@@ -182,6 +189,8 @@ public struct RouteView: View {
 
             if viewModel.isRoutePlanningOff {
                 routePlanningOffMessage
+            } else if viewModel.isLoading {
+                GeneratingPanelContent(activityType: viewModel.selectedActivityType)
             } else if viewModel.generatedRoute == nil {
                 planningContent
             }
@@ -197,13 +206,6 @@ public struct RouteView: View {
                 canStart: viewModel.canStartWithoutRoute,
                 onStartClicked: viewModel.onStartTrackingClicked
             )
-            // Not drawn in route.empty-no-type or route.empty-type: kept, disabled, until the owner decides on its
-            // removal (the review stop after wave 9), as on Android.
-            GenerateRouteButton(
-                isLoading: viewModel.isLoading,
-                canGenerateRoute: viewModel.canGenerateRoute,
-                onGenerateRouteClicked: viewModel.onGenerateRouteClicked
-            )
         case .placing(let pointCount):
             PlacingPanelContent(
                 pointCount: pointCount,
@@ -213,7 +215,6 @@ public struct RouteView: View {
         case .ready:
             ReadyPanelContent(
                 hint: viewModel.activityTypeHint,
-                isLoading: viewModel.isLoading,
                 canGenerateRoute: viewModel.canGenerateRoute,
                 onResetClicked: viewModel.onResetClicked,
                 onGenerateRouteClicked: viewModel.onGenerateRouteClicked
@@ -236,5 +237,39 @@ public struct RouteView: View {
             .buttonStyle(PanelButtonStyle(kind: .primary))
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The panel's content while the route is generated (design/route/spec.md#route.generating): a spinner and "Generating
+/// your {type} route…", nothing to tap (no Reset, no Generate). Without a type, which the screen never generates for,
+/// the spinner alone.
+struct GeneratingPanelContent: View {
+    private static let minHeight: CGFloat = 52
+
+    let activityType: ActivityType?
+
+    var body: some View {
+        HStack(spacing: TrailSpacing.space3) {
+            ProgressView()
+                .tint(TrailColor.primary)
+            if let activityType {
+                activityType.generatingRouteText
+                    .font(TrailFont.bodyLarge)
+                    .foregroundStyle(TrailColor.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: Self.minHeight)
+    }
+}
+
+private extension ActivityType {
+    var generatingRouteText: Text {
+        switch self {
+        case .running: Text("route_generating_running", bundle: .module)
+        case .cycling: Text("route_generating_cycling", bundle: .module)
+        case .walking: Text("route_generating_walking", bundle: .module)
+        }
     }
 }

@@ -23,14 +23,19 @@ final class RouteStartWithoutRouteUITests: XCTestCase {
         let map = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
+        let start = app.buttons[Self.startWithoutRouteIdentifier]
+        let generate = app.buttons["route.generateButton"]
+        // route.empty-no-type: Start is shown disabled, and Generate is not shown at all (D10).
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "Start not shown with no type and no point")
+        XCTAssertFalse(generate.exists, "Generate is shown with no type and no point (D10)")
         app.chooseRouteActivityType("Running")
 
-        let start = app.buttons[Self.startWithoutRouteIdentifier]
-        XCTAssertTrue(start.waitForExistence(timeout: 10), "Start not offered with a type and no point")
         XCTAssertTrue(
-            app.staticTexts["Tap the map to plan a route, or start right away."].exists,
+            app.staticTexts["Tap the map to plan a route, or start right away."].waitForExistence(timeout: 10),
             "The hint of the state with a type and no point is not shown"
         )
+        XCTAssertTrue(start.exists, "Start not offered with a type and no point")
+        XCTAssertFalse(generate.exists, "Generate is shown with a type and no point (D10)")
 
         // The first point takes Start away; Reset (it keeps the type) brings it back.
         let addButton = app.buttons["uitest.probe.addWaypoint"]
