@@ -320,6 +320,19 @@ data class RouteState(
             else -> null
         }
 
+    /** The panel's content by the points and the route (`design/route/spec.md`); not by the type (D8). */
+    val planPhase: PlanPhase
+        get() = when {
+            generatedRoute != null -> PlanPhase.Routed
+            waypoints.isEmpty() -> PlanPhase.Empty
+            waypoints.size < MIN_WAYPOINTS -> PlanPhase.Placing
+            else -> PlanPhase.Ready
+        }
+
+    /** The points a route needs: Generate is enabled from this count on, and `route.placing` counts up to it. */
+    val requiredWaypoints: Int
+        get() = MIN_WAYPOINTS
+
     /** The plan as stored; null while no type is chosen, because a plan with no type is not stored (O5). */
     internal fun toStoredDraft(): StoredRouteDraft? =
         selectedActivityType?.let { StoredRouteDraft(startPoint, waypoints, generatedRoute, it) }
@@ -340,6 +353,21 @@ data class RouteState(
     private companion object {
         const val MIN_WAYPOINTS = 3
     }
+}
+
+/** What the panel shows below the type selector, by the plan (`design/route/spec.md`, "States"). */
+enum class PlanPhase {
+    /** `route.empty-no-type`, `route.empty-type`: no point and no route. */
+    Empty,
+
+    /** `route.placing`: 1 or 2 points. */
+    Placing,
+
+    /** `route.ready`, `route.ready-no-type`: the points for a route, no route yet. */
+    Ready,
+
+    /** `route.routed`: a route exists. */
+    Routed
 }
 
 /** A hint of the panel while no activity type is chosen (`design/route/spec.md`). */

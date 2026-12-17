@@ -1,11 +1,13 @@
 package dev.roozbahani.trailmetrics.feature.route
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,12 +21,13 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
@@ -110,37 +115,65 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
     }
 }
 
-/** The state content below the type selector. */
+/** The state content below the type selector, by the plan's phase. */
 @Composable
 private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit) {
-    if (state.generatedRoute != null && state.startPoint != null) {
-        RoutedContent(
-            onResetClicked = { onAction(RouteAction.ResetClicked) },
-            onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
+    val onResetClicked = { onAction(RouteAction.ResetClicked) }
+    when (state.planPhase) {
+        PlanPhase.Empty -> {
+            state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
+            if (state.isStartWithoutRouteShown) {
+                StartWithoutRoute(
+                    isEnabled = state.isStartWithoutRouteEnabled,
+                    onClick = { onAction(RouteAction.StartTrackingClicked) }
+                )
+            }
+            GenerateButton(state = state, onAction = onAction, modifier = Modifier.fillMaxWidth())
+        }
+        PlanPhase.Placing -> PlacingContent(
+            placed = state.waypoints.size,
+            required = state.requiredWaypoints,
+            onResetClicked = onResetClicked
         )
-    }
-
-    if (state.generatedRoute == null) {
-        state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
-        if (state.isStartWithoutRouteShown) {
-            StartWithoutRoute(
-                isEnabled = state.isStartWithoutRouteEnabled,
-                onClick = { onAction(RouteAction.StartTrackingClicked) }
+        PlanPhase.Ready -> {
+            Text(
+                text = pluralStringResource(R.plurals.route_points_placed, state.waypoints.size, state.waypoints.size),
+                style = MaterialTheme.typography.titleMedium
+            )
+            state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
+            // design/route/index.html: Reset takes one part of the row, Generate route two.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ResetButton(onClick = onResetClicked, modifier = Modifier.weight(1f))
+                GenerateButton(state = state, onAction = onAction, modifier = Modifier.weight(2f))
+            }
+        }
+        PlanPhase.Routed -> if (state.startPoint != null) {
+            RoutedContent(
+                onResetClicked = onResetClicked,
+                onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
             )
         }
-        Button(
-            onClick = { onAction(RouteAction.GenerateRouteClicked) },
-            enabled = state.isGenerateEnabled,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (state.isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(stringResource(R.string.btn_generate_route))
-            }
+    }
+}
+
+@Composable
+private fun GenerateButton(state: RouteState, onAction: (RouteAction) -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = { onAction(RouteAction.GenerateRouteClicked) },
+        enabled = state.isGenerateEnabled,
+        modifier = modifier
+    ) {
+        if (state.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text(stringResource(R.string.btn_generate_route))
         }
     }
 }
@@ -174,6 +207,75 @@ private val TypeHint.textRes: Int
         TypeHint.ChooseFirst -> R.string.hint_choose_activity_type_first
     }
 
+/**
+ * `route.placing`: the counter "<placed> of <required> points" with the hint to remove a point, the bar with one
+ * segment per required point, [placed] of them filled, and Reset. It does not depend on the type (D8).
+ */
+@Composable
+private fun PlacingContent(placed: Int, required: Int, onResetClicked: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2)
+    ) {
+        Text(
+            text = pluralStringResource(R.plurals.route_points_of_required, placed, placed, required),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.alignByBaseline()
+        )
+        Text(
+            text = stringResource(R.string.hint_tap_point_to_remove),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier
+                .weight(1f)
+                .alignByBaseline()
+        )
+    }
+    PointsBar(placed = placed, required = required)
+    ResetButton(onClick = onResetClicked, modifier = Modifier.fillMaxWidth())
+}
+
+/** The progress bar of `route.placing`; decorative, the counter above says the same (`aria-hidden` in the design). */
+@Composable
+private fun PointsBar(placed: Int, required: Int) {
+    // design/route/index.html, ".bars": 4 high, 6 apart, radius-xs, primary when filled, outline-variant when not.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(POINTS_BAR_GAP)
+    ) {
+        val filledColor = MaterialTheme.colorScheme.primary
+        val emptyColor = MaterialTheme.colorScheme.outlineVariant
+        repeat(required) { index ->
+            val isFilled = index < placed
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(POINTS_BAR_HEIGHT)
+                    .background(
+                        color = if (isFilled) filledColor else emptyColor,
+                        shape = RoundedCornerShape(TrailRadius.radiusXs)
+                    )
+                    .testTag(if (isFilled) ROUTE_POINTS_SEGMENT_FILLED_TAG else ROUTE_POINTS_SEGMENT_EMPTY_TAG)
+            )
+        }
+    }
+}
+
+/** Reset, tonal (`secondary-container`, "Layout (both platforms)"): clears the points and the route, keeps the type. */
+@Composable
+private fun ResetButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+    ) {
+        Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+        Spacer(Modifier.width(TrailSpacing.space2))
+        Text(stringResource(R.string.btn_reset_route))
+    }
+}
+
 /** Reset and Start Tracking, once a route exists. */
 @Composable
 private fun RoutedContent(onResetClicked: () -> Unit, onStartTrackingClicked: () -> Unit) {
@@ -181,11 +283,7 @@ private fun RoutedContent(onResetClicked: () -> Unit, onStartTrackingClicked: ()
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2, Alignment.CenterHorizontally)
     ) {
-        OutlinedButton(onClick = onResetClicked) {
-            Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-            Spacer(Modifier.width(TrailSpacing.space2))
-            Text(stringResource(R.string.btn_reset_route))
-        }
+        ResetButton(onClick = onResetClicked)
         Button(onClick = onStartTrackingClicked) {
             Text(stringResource(R.string.btn_start_tracking))
         }
@@ -231,5 +329,10 @@ internal fun RouteZoomButtons(
     }
 }
 
+private val POINTS_BAR_HEIGHT = 4.dp
+private val POINTS_BAR_GAP = 6.dp
+
 internal const val ROUTE_PANEL_TAG = "route_bottom_panel"
 internal const val ROUTE_ZOOM_BUTTONS_TAG = "route_zoom_buttons"
+internal const val ROUTE_POINTS_SEGMENT_FILLED_TAG = "route_points_segment_filled"
+internal const val ROUTE_POINTS_SEGMENT_EMPTY_TAG = "route_points_segment_empty"

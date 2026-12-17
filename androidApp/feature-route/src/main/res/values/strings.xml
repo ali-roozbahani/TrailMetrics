@@ -5,6 +5,17 @@
     <string name="hint_choose_activity_type_first">Choose an activity type first.</string>
     <string name="hint_start_without_route">Tap the map to plan a route, or start right away.</string>
     <string name="btn_start">Start</string>
+    <!-- route.placing: 1 or 2 of the points a route needs (the second argument, 3); the noun counts the 3. -->
+    <plurals name="route_points_of_required">
+        <item quantity="one">%1$d of %2$d points</item>
+        <item quantity="other">%1$d of %2$d points</item>
+    </plurals>
+    <string name="hint_tap_point_to_remove">Tap a point to remove it</string>
+    <!-- route.ready: the points placed, 3 or more. -->
+    <plurals name="route_points_placed">
+        <item quantity="one">%1$d point placed</item>
+        <item quantity="other">%1$d points placed</item>
+    </plurals>
     <string name="btn_generate_route">Generate Route</string>
     <string name="btn_reset_route">Reset route</string>
     <string name="btn_start_tracking">Start Tracking</string>

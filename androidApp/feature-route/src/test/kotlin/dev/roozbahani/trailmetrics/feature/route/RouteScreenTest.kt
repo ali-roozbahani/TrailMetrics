@@ -195,6 +195,67 @@ class RouteScreenTest {
 
     // endregion
 
+    // region placing and ready (route.placing, route.ready, route.ready-no-type)
+
+    @Test
+    fun `with one or two points the panel shows the counter, the hint, the bar and Reset, with or without a type`() {
+        showRoute()
+            .longPressMap(WP_A)
+            .assertPlacingShown(count = 1)
+            .assertTypeHint(null)
+            .selectActivityType(ActivityType.Walking)
+            .longPressMap(WP_B)
+            .assertPlacingShown(count = 2)
+            .assertTypeHint(null)
+    }
+
+    @Test
+    fun `with three points and a type the panel shows the points placed, Reset and an enabled Generate`() {
+        showRoute()
+            .selectActivityType(ActivityType.Running)
+            .longPressMap(WP_A, WP_B, WP_C)
+            .assertReadyShown(count = 3)
+            .assertTypeHint(null)
+            .assertGenerateEnabled()
+    }
+
+    @Test
+    fun `with three points and no type the panel asks for a type and Generate is disabled next to Reset`() {
+        showRoute()
+            .longPressMap(WP_A, WP_B, WP_C)
+            .assertReadyShown(count = 3)
+            .assertTypeHint(R.string.hint_choose_activity_type_first)
+            .assertGenerateDisabled()
+    }
+
+    @Test
+    fun `Reset is tonal and only in the panel while placing, when ready and with a route`() {
+        showRoute()
+            .selectActivityType(ActivityType.Running)
+            .longPressMap(WP_A)
+            .assertResetIsTonalAndOnlyInPanel()
+            .longPressMap(WP_B, WP_C)
+            .assertResetIsTonalAndOnlyInPanel()
+            .clickGenerate()
+            .assertPanelShown()
+            .assertResetIsTonalAndOnlyInPanel()
+    }
+
+    @Test
+    fun `the panel's Reset while placing clears the points and keeps the type`() {
+        showRoute()
+            .selectActivityType(ActivityType.Cycling)
+            .longPressMap(WP_A, WP_B)
+            .clickResetInPanel()
+            .waitForIdle()
+            .assertActivityTypeSelected(ActivityType.Cycling)
+            .assertStartWithoutRouteShown(enabled = true)
+        val state = ViewModelProvider(composeRule.activity)[RouteViewModel::class.java].state.value
+        assertEquals(emptyList(), state.waypoints)
+    }
+
+    // endregion
+
     // region stale results
 
     @Test
@@ -202,7 +263,7 @@ class RouteScreenTest {
         val gate = CompletableDeferred<Unit>()
         showRouteGenerating(WP_A, WP_B, WP_C, gate = gate)
             .assertGenerateLoading()
-            .clickResetIcon()
+            .clickResetInPanel()
 
         gate.complete(Unit)
 
