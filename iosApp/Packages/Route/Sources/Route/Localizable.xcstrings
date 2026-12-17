@@ -453,6 +453,83 @@
           }
         }
       }
+    },
+    "Distance" : {
+      "comment" : "The label under the route's distance in the Route panel once a route is shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance"
+          }
+        }
+      }
+    },
+    "route_estimated_time_minutes %lld" : {
+      "comment" : "The route's estimated time under an hour; the argument is the minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %lld min"
+          }
+        }
+      }
+    },
+    "route_estimated_time_hours %lld" : {
+      "comment" : "The route's estimated time in whole hours; the argument is the hours.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %lld h"
+          }
+        }
+      }
+    },
+    "route_estimated_time_hours_minutes %lld %lld" : {
+      "comment" : "The route's estimated time from an hour that is not whole; the arguments are the hours, then the minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "route_estimated_time_label_running" : {
+      "comment" : "The label under the route's estimated time when the type is running.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated time · running"
+          }
+        }
+      }
+    },
+    "route_estimated_time_label_cycling" : {
+      "comment" : "The label under the route's estimated time when the type is cycling.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated time · cycling"
+          }
+        }
+      }
+    },
+    "route_estimated_time_label_walking" : {
+      "comment" : "The label under the route's estimated time when the type is walking.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated time · walking"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
