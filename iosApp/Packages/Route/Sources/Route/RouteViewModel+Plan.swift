@@ -13,6 +13,13 @@ extension RouteViewModel {
         return waypoints.count >= Self.minWaypoints ? .chooseFirst : nil
     }
 
+    /// Counts the waypoints only, so it is also the step while a route is shown or generated.
+    public var planningStep: RoutePlanningStep {
+        if waypoints.isEmpty { return .empty }
+        if waypoints.count < Self.minWaypoints { return .placing(pointCount: waypoints.count) }
+        return .ready
+    }
+
     /// A type is chosen and nothing is planned yet (design/route/spec.md#route.empty-type): the panel offers Start
     /// with no route (D4). The first waypoint takes it away.
     public var showsStartWithoutRoute: Bool {

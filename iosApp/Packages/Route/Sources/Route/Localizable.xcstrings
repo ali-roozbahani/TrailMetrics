@@ -380,6 +380,49 @@
           }
         }
       }
+    },
+    "3 points placed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 points placed"
+          }
+        }
+      }
+    },
+    "Tap a point to remove it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a point to remove it"
+          }
+        }
+      }
+    },
+    "route_points_counter %lld" : {
+      "comment" : "The Route panel's counter while fewer points than a route needs are placed; the argument is the number placed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld of 3 points"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld of 3 points"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -40,10 +40,7 @@ struct StartTrackingPanel: View {
 
     var body: some View {
         HStack(spacing: TrailSpacing.space3) {
-            Button(action: onResetClicked) {
-                Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.clockwise") }
-            }
-            .buttonStyle(PanelButtonStyle(kind: .tonal))
+            PanelResetButton(onResetClicked: onResetClicked)
             Button(action: onStartTrackingClicked) {
                 Text("Start Tracking", bundle: .module)
             }
@@ -52,18 +49,26 @@ struct StartTrackingPanel: View {
     }
 }
 
-/// The panel's content with a type and no point (design/route/spec.md#route.empty-type): the hint, then Start, which
-/// starts tracking from the current location with no planned route (D4). Disabled until that location is known.
+/// The panel's content with no point (design/route/spec.md#route.empty-no-type, #route.empty-type): the hint, then
+/// Start, which starts tracking from the current location with no planned route (D4). Disabled while no type is chosen
+/// (`hint` is then `.chooseToStart`) and until that location is known.
 struct StartWithoutRoutePanelContent: View {
+    let hint: ActivityTypeHint?
     let canStart: Bool
     let onStartClicked: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: TrailSpacing.space3) {
-            Text("Tap the map to plan a route, or start right away.", bundle: .module)
-                .font(TrailFont.bodyMedium)
-                .foregroundStyle(TrailColor.onSurfaceVariant)
-                .fixedSize(horizontal: false, vertical: true)
+            Group {
+                if let hint {
+                    hint.text
+                } else {
+                    Text("Tap the map to plan a route, or start right away.", bundle: .module)
+                }
+            }
+            .font(TrailFont.bodyMedium)
+            .foregroundStyle(TrailColor.onSurfaceVariant)
+            .fixedSize(horizontal: false, vertical: true)
             Button(action: onStartClicked) {
                 Label { Text("Start", bundle: .module) } icon: { Image(systemName: "play.fill") }
             }
@@ -75,37 +80,23 @@ struct StartWithoutRoutePanelContent: View {
     }
 }
 
-/// The panel's content before a route exists: the hint while no type is chosen, then Generate.
-struct GenerateRoutePanelContent: View {
-    let hint: ActivityTypeHint?
-    let isLoading: Bool
-    let canGenerateRoute: Bool
-    let onGenerateRouteClicked: () -> Void
+/// Reset in the panel: tonal, it clears the points and the route and keeps the type (O2).
+struct PanelResetButton: View {
+    let onResetClicked: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: TrailSpacing.space3) {
-            if let hint {
-                hintText(hint)
-                    .font(TrailFont.bodyMedium)
-                    .foregroundStyle(TrailColor.onSurfaceVariant)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Button(action: onGenerateRouteClicked) {
-                if isLoading {
-                    ProgressView()
-                        .tint(TrailColor.onSurfaceVariant)
-                } else {
-                    Text("Generate Route", bundle: .module)
-                }
-            }
-            .buttonStyle(PanelButtonStyle(kind: .primary))
-            .disabled(!canGenerateRoute)
-            .accessibilityIdentifier("route.generateButton")
+        Button(action: onResetClicked) {
+            Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.clockwise") }
         }
+        .buttonStyle(PanelButtonStyle(kind: .tonal))
+        // The identifier of the top bar's Reset it replaces: the UI tests find Reset by it.
+        .accessibilityIdentifier("route.resetButton")
     }
+}
 
-    private func hintText(_ hint: ActivityTypeHint) -> Text {
-        switch hint {
+extension ActivityTypeHint {
+    var text: Text {
+        switch self {
         case .chooseToStart: Text("Choose an activity type to start.", bundle: .module)
         case .chooseFirst: Text("Choose an activity type first.", bundle: .module)
         }

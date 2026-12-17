@@ -131,18 +131,8 @@ public struct RouteView: View {
             }
             .accessibilityLabel(Text("User Profile", bundle: .module))
 
+            // No Reset here: it lives in the panel (design/route/spec.md, "Layout (both platforms)").
             Spacer()
-
-            Button {
-                viewModel.onResetClicked()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .foregroundStyle(TrailColor.primary)
-                    .padding(12)
-                    .background(TrailColor.surface, in: Circle())
-            }
-            .accessibilityLabel(Text("Reset", bundle: .module))
-            .accessibilityIdentifier("route.resetButton")
         }
     }
 
@@ -193,19 +183,41 @@ public struct RouteView: View {
             if viewModel.isRoutePlanningOff {
                 routePlanningOffMessage
             } else if viewModel.generatedRoute == nil {
-                if viewModel.showsStartWithoutRoute {
-                    StartWithoutRoutePanelContent(
-                        canStart: viewModel.canStartWithoutRoute,
-                        onStartClicked: viewModel.onStartTrackingClicked
-                    )
-                }
-                GenerateRoutePanelContent(
-                    hint: viewModel.activityTypeHint,
-                    isLoading: viewModel.isLoading,
-                    canGenerateRoute: viewModel.canGenerateRoute,
-                    onGenerateRouteClicked: viewModel.onGenerateRouteClicked
-                )
+                planningContent
             }
+        }
+    }
+
+    /// The content before a route exists, by the number of points (design/route/spec.md, "States").
+    @ViewBuilder private var planningContent: some View {
+        switch viewModel.planningStep {
+        case .empty:
+            StartWithoutRoutePanelContent(
+                hint: viewModel.activityTypeHint,
+                canStart: viewModel.canStartWithoutRoute,
+                onStartClicked: viewModel.onStartTrackingClicked
+            )
+            // Not drawn in route.empty-no-type or route.empty-type: kept, disabled, until the owner decides on its
+            // removal (the review stop after wave 9), as on Android.
+            GenerateRouteButton(
+                isLoading: viewModel.isLoading,
+                canGenerateRoute: viewModel.canGenerateRoute,
+                onGenerateRouteClicked: viewModel.onGenerateRouteClicked
+            )
+        case .placing(let pointCount):
+            PlacingPanelContent(
+                pointCount: pointCount,
+                requiredPointCount: RouteViewModel.minWaypoints,
+                onResetClicked: viewModel.onResetClicked
+            )
+        case .ready:
+            ReadyPanelContent(
+                hint: viewModel.activityTypeHint,
+                isLoading: viewModel.isLoading,
+                canGenerateRoute: viewModel.canGenerateRoute,
+                onResetClicked: viewModel.onResetClicked,
+                onGenerateRouteClicked: viewModel.onGenerateRouteClicked
+            )
         }
     }
 
