@@ -83,6 +83,12 @@ Decisions of this plan, approved with it:
 - **D9** (the owner, 2026-12-17, during the run) A session stored without a type, offered again by
   `SavedSessionOfferViewModel`, starts with Running, today's value, as the offer's own fallback: the Route screen has no
   default type any more (A1).
+- **D10** (the designer's decision, given by the owner on 2026-12-17 during the run) Generate route is not shown before the
+  third point, not even disabled, in the empty and the placing states, as the spec says: Android in A3, iOS in I5.
+- **D11** (the designer's decision, 2026-12-17) route.empty-no-type shows the spec's disabled Start on Android too (A3), as
+  iOS does since I3.
+- **D12** (the designer's decision, 2026-12-17) The iOS panel does not cover the Google logo: I5 owns it; the screenshots
+  show it.
 
 ## Design
 
@@ -242,6 +248,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - 1 or 2 points: the counter "<n> of 3 points", the hint "Tap a point to remove it", a 3-segment progress bar and Reset;
       3 points: "3 points placed", Reset and Generate route.
     - No Reset at the top right; Reset in the panel is tonal (secondary-container).
+    - Generate route is not shown before the third point, not even disabled, in the empty and the placing states (D10).
+    - route.empty-no-type shows the spec's disabled Start (D11).
   tier2: RouteScreenTest cases per state; WaypointMarkerContentDescriptionTest changed as named.
 
 - id: I3
@@ -320,6 +328,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - While the request runs: a spinner and "Generating your <type> route…", the selector dimmed to 50 % and locked, Reset
       hidden, the dashed line kept.
     - A type change with a route clears it and shows the dashed line; with a generated route it regenerates at once.
+    - The robot's assertPanelNotShown, weakened in A3 to check only that Start Tracking is absent, asserts again for the
+      generating state what the spec says: Reset is hidden (the owner's condition of 2026-12-17).
   tier2: RouteViewModelTest and RouteScreenTest cases with the held directions call.
 
 - id: I5
@@ -337,6 +347,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   ui_risk: none
   acceptance:
     - The A5 statements on iOS.
+    - Generate route is not shown before the third point, not even disabled, in the empty and the placing states (D10).
+    - The panel does not cover the Google logo (D12); the screenshots show it.
   tier2: RouteViewModelGenerationTests cases; RouteGenerateThenResetUITests changed as named.
 
 - id: A6
@@ -385,6 +397,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   acceptance:
     - A failed request keeps the points and the dashed line and shows a banner in error-container, two lines at most ("No
       connection. Your points are kept." for no connection), with Reset and a primary Try again; no snackbar for it.
+    - The robot's assertPanelNotShown, weakened in A3, asserts again for the error state what the spec says (the banner with
+      Reset and Try again) (the owner's condition of 2026-12-17).
   tier2: RouteScreenTest cases (no connection, another failure, Try again succeeds); the snackbar tests changed as named.
 
 - id: I7
@@ -684,12 +698,16 @@ replacement named.
 | I1 | XCUITests through `XCUIApplication+RouteMap` (`addRouteWaypoints`, `pressRouteMapWaypoints`), which wait for an enabled Generate: RouteGenerateThenResetUITests, RouteGenerateTwiceUITests, RouteNoConnectionRetryUITests, RoutePlanRelaunchUITests, PrivacyPolicyLinkUITests, LocationDisclosureUITests, RouteMapLongPressUITests, StartWaitsForRestoreUITests, FinishedSessionDiscardUITests, TrackingSessionNotSavedUITests, TrackingSessionNotSavedWithErrorUITests, TrackingFinishTwiceUITests, SessionEndedNotificationUITests, LiveActivityStopUITests, LaunchPerformanceTests+TrackingSession | Generate enabled with the preselected type | changed: the helper chooses a type first (one place in `XCUIApplication+RouteMap`) |
 | A2 | RouteViewModelTest: `starting tracking after a map tap does not navigate until a new route is generated`, `starting tracking emits nothing...no route`, `starting tracking emits nothing when a reset clears...`; RouteViewModelRepeatedStartTrackingTest: `a Start tracking tap after one that found no route navigates once a route exists` | no Start without a route | changed: with no point Start navigates with an empty plan; with points and no route it does not |
 | A3 | RouteScreenTest: `Reset while Generate is in flight...` (clickResetIcon); WaypointMarkerContentDescriptionTest (finds "Reset route") | the top-right Reset | changed: Reset in the panel; the robot's clickResetIcon goes |
+| A3 | RouteScreenTest through the robot's `assertPanelNotShown`: `a waypoint added while Generate is in flight leaves no route on screen once the call returns`, `a waypoint removed while Generate is in flight ...`, `a map long-press after a route is shown hides the route until a new one is generated`, `removing a waypoint after a route is shown hides the route`, `while the directions call is in flight Generate is disabled and shows the loading indicator`, `a failed directions call shows the error and Generate can be tapped again while it is shown`, `a directions call with no connection shows the no-connection message and Retry generates the route` | no "Reset route" while no route is shown | changed: `assertPanelNotShown` checks only that Start Tracking is absent, for now (A5 and A7 restore the spec's assertion for their states) |
+| A3 | RouteScreenTest through `assertGenerateDisabled` at 2 points: `with no type there is no hint at one or two points and Generate is disabled with a hint at three`, `Generate is enabled only from the third waypoint on` | a disabled Generate at 2 points | changed: Generate is not shown at 1 or 2 points (D10) |
+| A3 | RouteScreenTest: `the panel's Reset keeps the chosen type`, `Generate is enabled only from the third waypoint on`, `the panel's Reset hides the route and the waypoints`, `Reset while Generate is in flight leaves no route on screen once the call returns` | a disabled Generate with a type and no point | changed: Generate is not shown in the empty state (D10) |
 | I3 | AccessibilityAuditUITests: `test_routeScreen_passesTheAccessibilityAudit` (route.resetButton); RouteGenerateThenResetUITests: `test_resetWhileGenerating_leavesACleanScreen` | the top-right Reset | changed: the panel's Reset |
 | A4 | RouteMapThemeTest: `the light theme draws a light map...`, `a theme change while the map is shown recolors it...` (marker pixels); RouteScreenRobot.longPressMap and the tests using it | the LocationOn pin's pixels; a long press adds | changed: the numbered pin's pixels; longPressMap becomes tapMap |
 | A4 | MinifiedAppSmokeTest; ProcessDeathPlanPhase1Test | waypoints added by a long press (if they add any) | changed to a tap where they add one |
 | I4 | RouteMapLongPressUITests: `test_longPress_addsAWaypoint`; XCUIApplication+RouteMap pressRouteMapWaypoints and addRouteWaypoints, UITestWaypointSeam (didLongPressAt); LaunchPerformanceTests+TrackingSession: `test_trackingSession_staysRecordingForTheDuration`; RouteMapColorsTests (pin icon identity) | a long press adds; the pin icon | changed to a tap; the new pin |
 | A5 | RouteScreenTest: `while the directions call is in flight Generate is disabled and shows the loading indicator` | a spinner only, the panel hidden | changed: the spinner and text, the dimmed selector |
 | I5 | RouteGenerateThenResetUITests: `test_resetWhileGenerating_leavesACleanScreen` | the generating state | changed: Reset hidden while generating |
+| I5 | TrackingStopConfirmsUITests: `test_stopWhileTracking_confirmed_discardsTheSessionAndGoesBackToTheRouteScreen`; SessionEndedNotificationUITests: `test_notificationTapWithTheAppTerminated_landsOnTheRouteScreen_withNoSessionToOffer`; LiveActivityStopUITests: both tests (through `expectRouteScreenWithNoSession`) | `route.generateButton` on an empty Route screen | changed: they find the empty Route screen by another element of it (Generate is not shown before the third point, D10) |
 | A7 | RouteScreenTest: `a failed directions call shows the error...`, `a directions call with no connection ... Retry`, `Start Tracking retried while the error of a failed profile read...`, `...retried without a profile while the error is shown`, `two errors in a row are shown one after the other in order`; RouteScreenRobot's snackbar helpers | a snackbar with Retry | the directions errors: changed to the banner with Try again; the profile-read errors keep the snackbar (they are not route states) unless the subtask shows they belong in the banner |
 | I7 | RouteNoConnectionRetryUITests: `test_generateWithNoConnection_showsAlertAndRetryShowsRoute` | an alert with Retry | changed: the banner with Try again |
 | A8 | RouteScreenTest: `a missing location permission shows the disclosure...`, `granting location after the disclosure loads the current location`; LocationPermissionRequestTest: `refusal with no rationale due shows the settings dialog and Open settings...`, `Not now closes the settings dialog...` | the disclosure, the settings dialog | the disclosure kept (O4); the settings dialog changed to the banner's Settings where the subtask shows they are the same path |
