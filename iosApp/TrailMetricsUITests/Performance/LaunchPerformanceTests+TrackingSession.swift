@@ -8,7 +8,7 @@ import XCTest
 // The UI part of the two-hour tracking measurement (`tracking_2h_memory_mb`, `tracking_2h_cpu_pct`,
 // docs/performance/ios-tracking-2h.md). It is in `LaunchPerformanceTests` because that class runs on request only
 // (scripts/ios-ui-tests.sh skips it, and this test must never run in the gate). It starts a session as a user does
-// (the activity type Running, three long presses on the Route map, Generate, Start Tracking, the weight when asked,
+// (the activity type Running, three taps on the Route map, Generate, Start Tracking, the weight when asked,
 // Start), prints a marker line, and keeps the app in the foreground for the duration. The host script
 // scripts/perf/ios-tracking-2h.sh feeds the location and samples the app's process meanwhile; this test measures
 // nothing itself. The duration comes from the
@@ -18,7 +18,7 @@ extension LaunchPerformanceTests {
     /// The host script waits for this line in the xcodebuild log before it feeds and samples.
     private static let trackingStartedMarker = "TM_TRACKING_SESSION_STARTED"
 
-    /// Normalized points of the three presses inside the map area, away from the start marker at the centre and
+    /// Normalized points of the three taps inside the map area, away from the start marker at the centre and
     /// from the controls at the edges (the area of `XCUIApplication+RouteMap.swift`).
     private static let trackingWaypointPoints = [
         CGVector(dx: 0.25, dy: 0.42),
@@ -44,11 +44,10 @@ extension LaunchPerformanceTests {
         XCTAssertTrue(map.waitForExistence(timeout: 60), "The Route map did not render its tiles")
         app.chooseRouteActivityType()
         for point in Self.trackingWaypointPoints {
-            // A shorter press does not register (`RouteMapLongPressUITests`).
-            map.coordinate(withNormalizedOffset: point).press(forDuration: 1.0)
+            map.coordinate(withNormalizedOffset: point).tap()
         }
         let generate = app.buttons["route.generateButton"]
-        XCTAssertTrue(Self.waitUntilEnabled(generate, timeout: 20), "Generate not enabled after three presses")
+        XCTAssertTrue(Self.waitUntilEnabled(generate, timeout: 20), "Generate not enabled after three taps")
         generate.tap()
 
         let startTracking = app.buttons["Start Tracking"]
