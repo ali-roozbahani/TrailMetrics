@@ -149,6 +149,12 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNodeWithText(string(R.string.btn_save)).performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    /** Cancel of the profile sheet, through its click action as [clickSave]. */
+    fun clickCancel() = apply {
+        rule.onNodeWithText(string(R.string.btn_cancel)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     /** The Continue button of the location disclosure, which launches the system request. */
     fun clickLocationContinue() = apply {
         rule.onNodeWithText(string(CoreStrings.permission_location_continue)).performClick()
@@ -228,11 +234,11 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     }
 
     fun assertProfileSheetShown() = apply {
-        rule.onNodeWithText(string(R.string.title_user_profile)).assertExists()
+        rule.onNodeWithText(string(R.string.title_profile_settings)).assertExists()
     }
 
     fun assertProfileSheetNotShown() = apply {
-        rule.onNodeWithText(string(R.string.title_user_profile)).assertDoesNotExist()
+        rule.onNodeWithText(string(R.string.title_profile_settings)).assertDoesNotExist()
     }
 
     fun assertWeightShown(text: String) = apply {
@@ -245,7 +251,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
      * appears.
      */
     fun assertErrorAnnouncedInProfileSheet(@StringRes message: Int) = apply {
-        val isInSheet = hasAnyAncestor(hasAnyDescendant(hasText(string(R.string.title_user_profile))))
+        val isInSheet = hasAnyAncestor(hasAnyDescendant(hasText(string(R.string.title_profile_settings))))
         rule.onNode(hasText(string(message)) and isInSheet)
             .performScrollTo()
             .assertIsDisplayed()

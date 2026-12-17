@@ -44,7 +44,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -419,62 +418,59 @@ fun UserProfileBottomSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         // Scrollable, so that Save stays reachable where the sheet is taller than the window (landscape, large text).
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+        // design/route/spec.md#route.profile-settings, laid out as design/route/index.html draws the Android sheet.
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = TrailSpacing.space5, end = TrailSpacing.space5, bottom = SHEET_BOTTOM_PADDING),
+            verticalArrangement = Arrangement.spacedBy(TrailSpacing.space4)
+        ) {
             Text(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                text = stringResource(R.string.title_user_profile),
-                style = MaterialTheme.typography.titleLarge
+                text = stringResource(R.string.title_profile_settings),
+                style = MaterialTheme.typography.headlineSmall
             )
-            Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = weightInput,
                 onValueChange = { weightInput = it },
                 label = { Text(stringResource(R.string.label_weight_kg)) },
+                supportingText = { Text(stringResource(R.string.helper_weight_calories)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true
             )
-            Spacer(Modifier.height(TrailSpacing.space4))
-            ThemeModeSelector(
-                selected = themeMode,
-                onSelected = { onAction(RouteAction.ThemeModeSelected(it)) }
-            )
-            if (themeModeError != null) {
-                Text(
-                    text = stringResource(themeModeError.stringRes),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier
-                        .padding(top = TrailSpacing.space1)
-                        .semantics { liveRegion = LiveRegionMode.Polite }
+            Column {
+                ThemeModeSelector(
+                    selected = themeMode,
+                    onSelected = { onAction(RouteAction.ThemeModeSelected(it)) }
                 )
+                if (themeModeError != null) {
+                    Text(
+                        text = stringResource(themeModeError.stringRes),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier
+                            .padding(top = TrailSpacing.space1)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             }
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = {
-                    validWeightKg?.let { onAction(RouteAction.UserProfileSaved(it)) }
-                    onDismiss()
-                },
-                enabled = validWeightKg != null,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.btn_save))
-            }
-            Spacer(Modifier.height(8.dp))
             // Google Play's User Data policy wants the policy linked inside the app (owner decision of 2026-12-10).
-            TextButton(
-                onClick = { isBrowserMissing = !PrivacyPolicy.open(context) },
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(stringResource(R.string.btn_privacy_policy))
-            }
+            PrivacyPolicyRow(onClick = { isBrowserMissing = !PrivacyPolicy.open(context) })
             if (isBrowserMissing) {
                 Text(
                     text = stringResource(R.string.msg_privacy_policy_no_browser, PrivacyPolicy.URL),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
+            // Save and Cancel concern the weight only: a theme was applied and saved when it was chosen.
+            ProfileSheetButtons(
+                isSaveEnabled = validWeightKg != null,
+                onCancel = onDismiss,
+                onSave = {
+                    validWeightKg?.let { onAction(RouteAction.UserProfileSaved(it)) }
+                    onDismiss()
+                }
+            )
         }
     }
 }
