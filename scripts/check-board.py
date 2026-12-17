@@ -73,6 +73,11 @@ HISTORICAL_PLAN_DIR = Path("docs") / "epics"
 # lines alike; it fails when it cannot load them.
 ROADMAP_FILE = Path("docs") / "roadmap.md"
 ROADMAP_BOARD_KEY = "Board:"
+# A step's link line starts with one of these (docs/roadmap.md: "Design: ... Board: ..." or "Board: ..."); a definition-of-done
+# line or prose that happens to hold "Board:" is not one.
+ROADMAP_LINK_LINE_STARTS = ("Design:", ROADMAP_BOARD_KEY)
+# The list after "Board:": backticked names separated by commas, up to the first text that is not one (a note after it).
+LEADING_NAME_LIST_RE = re.compile(r"^\s*(`[^`\n]+`(?:\s*,\s*`[^`\n]+`)*)")
 STEP_HEADING_RE = re.compile(r"^### ([PW][1-9][0-9]*)\b")
 ANY_HEADING_RE = re.compile(r"^#{1,3} ")
 SPEC_KEY_RE = re.compile(
@@ -327,7 +332,7 @@ def link_lines(rel, text):
                 step = None
                 continue
             at = line.find(ROADMAP_BOARD_KEY)
-            if step is not None and at >= 0:
+            if step is not None and at >= 0 and line.lstrip().startswith(ROADMAP_LINK_LINE_STARTS):
                 lines[number] = ("step", step, at + len(ROADMAP_BOARD_KEY))
     elif len(rel.parts) == 3 and rel.parts[0] == "design" and rel.parts[2] == "spec.md":
         for number, line in enumerate(text.splitlines(), start=1):
@@ -340,9 +345,11 @@ def link_lines(rel, text):
 
 
 def link_names(kind, value):
-    """The names of a link line's list: backticked names after `Board:`, comma-separated items of board_records."""
+    """The names of a link line's list: the backticked names right after `Board:` (not those of a note after the list), or
+    the comma-separated items of board_records."""
     if kind == "step":
-        return BACKTICKED_RE.findall(value)
+        listed = LEADING_NAME_LIST_RE.match(value)
+        return BACKTICKED_RE.findall(listed.group(1)) if listed else []
     return [item.strip().strip("`").strip() for item in value.split(",")]
 
 
