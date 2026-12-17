@@ -8,7 +8,7 @@ import SharedKit
 
 @MainActor
 public class RouteViewModel: ObservableObject {
-    private static let minWaypoints = 3
+    static let minWaypoints = 3
 
     @Published public private(set) var startPoint: Coordinates?
     @Published public private(set) var waypoints: [RoutePoint] = []
@@ -18,7 +18,8 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var themeMode: ThemeMode
     /// Why the last theme choice could not be stored; nil once another is made or the profile sheet is closed.
     @Published public private(set) var themeModeError: (any RouteUiError)?
-    @Published public private(set) var selectedActivityType: ActivityType = .running
+    /// Nil until the user picks one: nothing is preselected, and a plan without a type is not stored.
+    @Published public private(set) var selectedActivityType: ActivityType?
     @Published public private(set) var isLoading = false
     /// The location and directions disclosure is on screen (`LocationDisclosureSheet`).
     @Published public private(set) var isDisclosurePresented = false
@@ -26,7 +27,7 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var isRoutePlanningOff = false
 
     public var canGenerateRoute: Bool {
-        startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
+        selectedActivityType != nil && startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
     }
 
     // Not a stored `let events` created once in init(): AsyncStream supports only one
@@ -104,18 +105,10 @@ public class RouteViewModel: ObservableObject {
         }
     }
 
-    /// The plan on screen as it is stored: not the profile, not `isLoading`.
-    private var plan: StoredRouteDraft {
-        StoredRouteDraft(
-            startPoint: startPoint,
-            waypoints: waypoints,
-            generatedRoute: generatedRoute,
-            activityType: selectedActivityType
-        )
-    }
-
-    /// Writes the plan on screen (off the main actor, latest wins); an empty plan clears the stored one.
+    /// Writes the plan on screen (off the main actor, latest wins); an empty plan clears the stored one. Writes
+    /// nothing while no type is chosen: the points placed before the first choice are not kept (O5).
     private func savePlan() {
+        guard let plan else { return }
         routeDraftKeeper.save(draft: plan)
     }
 
@@ -160,7 +153,7 @@ public class RouteViewModel: ObservableObject {
                 let location = try await getCurrentLocationUseCase.invoke()
                 // The start point of a plan with waypoints or a route stays (a restored one): they were
                 // planned from it.
-                guard !plan.isPlannedFromStart, startPoint != location else { return }
+                guard !isPlannedFromStart, startPoint != location else { return }
                 startPoint = location
                 savePlan()
             } catch {
@@ -237,7 +230,7 @@ public class RouteViewModel: ObservableObject {
         waypoints = []
         generatedRoute = nil
         userProfile = nil
-        selectedActivityType = .running
+        // The chosen type stays (O2).
         savePlan()
         loadCurrentLocation()
         getAndUpdateUserProfile()
@@ -346,7 +339,9 @@ public class RouteViewModel: ObservableObject {
                 return
             }
 
-            guard let startPoint, let generatedRoute, !generatedRoute.points.isEmpty else {
+            // Tracking needs a type: the hand-over is made only with a chosen one.
+            guard let startPoint, let generatedRoute, !generatedRoute.points.isEmpty,
+                  let selectedActivityType else {
                 return
             }
 

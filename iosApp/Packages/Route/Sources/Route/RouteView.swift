@@ -177,13 +177,14 @@ public struct RouteView: View {
         mapView.showZoom(mapView.camera.zoom + delta)
     }
 
-    @ViewBuilder
+    /// The panel holds the type selector in every state (design/route/spec.md, "Layout (both platforms)").
     private var bottomPanel: some View {
-        VStack(spacing: 12) {
+        RoutePanel(
+            selectedActivityType: viewModel.selectedActivityType,
+            onActivityTypeSelected: viewModel.onActivityTypeSelected
+        ) {
             if viewModel.generatedRoute != nil, viewModel.startPoint != nil {
                 StartTrackingPanel(
-                    selectedActivityType: viewModel.selectedActivityType,
-                    onActivityTypeSelected: viewModel.onActivityTypeSelected,
                     onResetClicked: viewModel.onResetClicked,
                     onStartTrackingClicked: viewModel.onStartTrackingClicked
                 )
@@ -192,30 +193,19 @@ public struct RouteView: View {
             if viewModel.isRoutePlanningOff {
                 routePlanningOffMessage
             } else if viewModel.generatedRoute == nil {
-                Button {
-                    viewModel.onGenerateRouteClicked()
-                } label: {
-                    if viewModel.isLoading {
-                        ProgressView()
-                            .tint(TrailColor.onSurfaceVariant)
-                    } else {
-                        Text("Generate Route", bundle: .module)
-                            .foregroundStyle(
-                                viewModel.canGenerateRoute ? TrailColor.onPrimary : TrailColor.onSurfaceVariant
-                            )
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(TrailColor.primary)
-                .disabled(!viewModel.canGenerateRoute)
-                .accessibilityIdentifier("route.generateButton")
+                GenerateRoutePanelContent(
+                    hint: viewModel.activityTypeHint,
+                    isLoading: viewModel.isLoading,
+                    canGenerateRoute: viewModel.canGenerateRoute,
+                    onGenerateRouteClicked: viewModel.onGenerateRouteClicked
+                )
             }
         }
     }
 
     /// After "Not now": why nothing is planned, and the way to the disclosure again.
     private var routePlanningOffMessage: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: TrailSpacing.space2) {
             Text("route_planning_off_message", bundle: .module)
                 .font(.callout)
                 .foregroundStyle(TrailColor.onSurface)
@@ -224,12 +214,9 @@ public struct RouteView: View {
                 viewModel.onTurnOnRoutePlanningClicked()
             } label: {
                 Text("route_planning_turn_on", bundle: .module)
-                    .foregroundStyle(TrailColor.onPrimary)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(TrailColor.primary)
+            .buttonStyle(PanelButtonStyle(kind: .primary))
         }
-        .padding()
-        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity)
     }
 }

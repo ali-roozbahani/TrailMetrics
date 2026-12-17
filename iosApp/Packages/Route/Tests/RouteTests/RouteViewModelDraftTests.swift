@@ -133,6 +133,8 @@ final class RouteViewModelDraftTests: XCTestCase {
         let viewModel = makeSubject(store: store)
         await waitUntil { viewModel.startPoint != nil && store.loadCount == 1 }
 
+        // Nothing is stored without a type (O5), so one is chosen before the tap.
+        viewModel.onActivityTypeSelected(.running)
         viewModel.onMapTapped(RouteFixtures.waypoint(5))
         store.releaseLoad()
 
@@ -158,10 +160,12 @@ final class RouteViewModelDraftTests: XCTestCase {
         XCTAssertTrue(recorder.events.isEmpty)
         XCTAssertEqual(store.storedDraft, Self.storedPlan)
 
-        // The first change replaces the unreadable plan; nothing was written before it.
-        viewModel.onMapTapped(RouteFixtures.waypoint(0))
+        // The first change with a type replaces the unreadable plan; nothing was written before it.
+        viewModel.onActivityTypeSelected(.running)
         await waitUntil { !store.savedDrafts.isEmpty }
-        XCTAssertEqual(store.savedDrafts, [draft([point(0, order: 0)])])
+        viewModel.onMapTapped(RouteFixtures.waypoint(0))
+        await waitUntil { store.savedDrafts.count == 2 }
+        XCTAssertEqual(store.savedDrafts, [draft([]), draft([point(0, order: 0)])])
     }
 
     // MARK: - Save
@@ -171,24 +175,28 @@ final class RouteViewModelDraftTests: XCTestCase {
         let viewModel = makeSubject(store: store)
         await waitUntil { viewModel.startPoint != nil }
 
-        // Each change waits for its write, so no request replaces a waiting one.
-        viewModel.onMapTapped(RouteFixtures.waypoint(0))
+        // Each change waits for its write, so no request replaces a waiting one. Nothing is stored before a
+        // type is chosen, so the type comes first.
+        viewModel.onActivityTypeSelected(.running)
         await waitUntil { store.savedDrafts.count == 1 }
-        viewModel.onMapTapped(RouteFixtures.waypoint(1))
+        viewModel.onMapTapped(RouteFixtures.waypoint(0))
         await waitUntil { store.savedDrafts.count == 2 }
-        viewModel.onMapTapped(RouteFixtures.waypoint(2))
+        viewModel.onMapTapped(RouteFixtures.waypoint(1))
         await waitUntil { store.savedDrafts.count == 3 }
-        viewModel.onActivityTypeSelected(.cycling)
+        viewModel.onMapTapped(RouteFixtures.waypoint(2))
         await waitUntil { store.savedDrafts.count == 4 }
-        viewModel.onGenerateRouteClicked()
+        viewModel.onActivityTypeSelected(.cycling)
         await waitUntil { store.savedDrafts.count == 5 }
-        viewModel.onWaypointRemoved(point(1, order: 1))
+        viewModel.onGenerateRouteClicked()
         await waitUntil { store.savedDrafts.count == 6 }
+        viewModel.onWaypointRemoved(point(1, order: 1))
+        await waitUntil { store.savedDrafts.count == 7 }
 
         let threePoints = [point(0, order: 0), point(1, order: 1), point(2, order: 2)]
         XCTAssertEqual(
             store.savedDrafts,
             [
+                draft([]),
                 draft([point(0, order: 0)]),
                 draft([point(0, order: 0), point(1, order: 1)]),
                 draft(threePoints),
@@ -208,10 +216,13 @@ final class RouteViewModelDraftTests: XCTestCase {
         defer { recorder.stop() }
         await waitUntil { viewModel.startPoint != nil }
 
-        viewModel.onMapTapped(RouteFixtures.waypoint(0))
+        // Nothing is stored without a type (O5), so one is chosen first; its write fails too.
+        viewModel.onActivityTypeSelected(.running)
         await waitUntil { logger.messages.count == 1 }
-        viewModel.onMapTapped(RouteFixtures.waypoint(1))
+        viewModel.onMapTapped(RouteFixtures.waypoint(0))
         await waitUntil { logger.messages.count == 2 }
+        viewModel.onMapTapped(RouteFixtures.waypoint(1))
+        await waitUntil { logger.messages.count == 3 }
 
         XCTAssertEqual(viewModel.waypoints, [point(0, order: 0), point(1, order: 1)])
         XCTAssertTrue(recorder.events.isEmpty)
@@ -225,12 +236,32 @@ final class RouteViewModelDraftTests: XCTestCase {
         await waitUntil { viewModel.waypoints.count == 3 }
 
         viewModel.onResetClicked()
+        XCTAssertEqual(viewModel.selectedActivityType, .cycling, "Reset keeps the chosen type (O2)")
 
         // Reset's empty plan (a clear) and the new start point that follows are written latest-wins, so the
-        // clear may be replaced before it runs; the stored plan is gone either way.
-        let startOnly = draft([])
+        // clear may be replaced before it runs; the stored plan is gone either way, and the type stays.
+        let startOnly = draft([], activityType: .cycling)
         await waitUntil { store.storedDraft == startOnly }
         XCTAssertFalse(store.savedDrafts.contains(Self.storedPlan))
+    }
+
+    // MARK: - No type chosen
+
+    func test_changesBeforeATypeIsChosen_storeNothing() async {
+        let store = FakeRouteDraftStore()
+        var viewModel = makeSubject(store: store)
+        await waitUntil { viewModel.startPoint != nil }
+
+        viewModel.onMapTapped(RouteFixtures.waypoint(0))
+        viewModel.onMapTapped(RouteFixtures.waypoint(1))
+        viewModel.onWaypointRemoved(point(0, order: 0))
+        await waitUntilOnlyReference(&viewModel)
+        XCTAssertNil(viewModel.selectedActivityType)
+
+        // The type choice is the barrier: its write is the first and only one.
+        viewModel.onActivityTypeSelected(.walking)
+        await waitUntil { !store.savedDrafts.isEmpty }
+        XCTAssertEqual(store.savedDrafts, [draft([point(1, order: 0)], activityType: .walking)])
     }
 
     func test_startTracking_keepsStoredPlanAndPlanOnScreen() async {
