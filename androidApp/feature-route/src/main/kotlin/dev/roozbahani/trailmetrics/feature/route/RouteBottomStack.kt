@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.route
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
@@ -24,7 +24,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -110,37 +110,61 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
     }
 }
 
-/** The state content below the type selector. */
+/** The state content below the type selector, by the plan's phase. */
 @Composable
 private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit) {
-    if (state.generatedRoute != null && state.startPoint != null) {
-        RoutedContent(
-            onResetClicked = { onAction(RouteAction.ResetClicked) },
-            onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
+    val onResetClicked = { onAction(RouteAction.ResetClicked) }
+    when (state.planPhase) {
+        // route.empty-no-type and route.empty-type: Start in both, disabled with no type (D11); no Generate (D10).
+        PlanPhase.Empty -> StartWithoutRoute(
+            hint = state.typeHint?.textRes ?: R.string.hint_start_without_route,
+            isEnabled = state.isStartWithoutRouteEnabled,
+            onClick = { onAction(RouteAction.StartTrackingClicked) }
         )
-    }
-
-    if (state.generatedRoute == null) {
-        state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
-        if (state.isStartWithoutRouteShown) {
-            StartWithoutRoute(
-                isEnabled = state.isStartWithoutRouteEnabled,
-                onClick = { onAction(RouteAction.StartTrackingClicked) }
+        PlanPhase.Placing -> PlacingContent(
+            placed = state.waypoints.size,
+            required = state.requiredWaypoints,
+            onResetClicked = onResetClicked
+        )
+        PlanPhase.Ready -> {
+            Text(
+                text = pluralStringResource(R.plurals.route_points_placed, state.waypoints.size, state.waypoints.size),
+                style = MaterialTheme.typography.titleMedium
+            )
+            state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
+            // design/route/index.html: Reset takes one part of the row, Generate route two.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ResetButton(onClick = onResetClicked, modifier = Modifier.weight(1f))
+                GenerateButton(state = state, onAction = onAction, modifier = Modifier.weight(2f))
+            }
+        }
+        PlanPhase.Routed -> if (state.startPoint != null) {
+            RoutedContent(
+                onResetClicked = onResetClicked,
+                onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
             )
         }
-        Button(
-            onClick = { onAction(RouteAction.GenerateRouteClicked) },
-            enabled = state.isGenerateEnabled,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (state.isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(stringResource(R.string.btn_generate_route))
-            }
+    }
+}
+
+@Composable
+private fun GenerateButton(state: RouteState, onAction: (RouteAction) -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = { onAction(RouteAction.GenerateRouteClicked) },
+        enabled = state.isGenerateEnabled,
+        modifier = modifier
+    ) {
+        if (state.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text(stringResource(R.string.btn_generate_route))
         }
     }
 }
@@ -155,12 +179,12 @@ private fun PanelHint(text: String) {
 }
 
 /**
- * `route.empty-type`: the hint and Start with a play icon, which starts tracking from the current location with no
- * planned points (D4). Disabled while that location is unknown.
+ * `route.empty-type` and `route.empty-no-type`: the [hint] and Start with a play icon, which starts tracking from the
+ * current location with no planned points (D4). Disabled while no type is chosen (D11) or that location is unknown.
  */
 @Composable
-private fun StartWithoutRoute(isEnabled: Boolean, onClick: () -> Unit) {
-    PanelHint(text = stringResource(R.string.hint_start_without_route))
+private fun StartWithoutRoute(@StringRes hint: Int, isEnabled: Boolean, onClick: () -> Unit) {
+    PanelHint(text = stringResource(hint))
     Button(onClick = onClick, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
         Spacer(Modifier.width(TrailSpacing.space2))
@@ -181,11 +205,7 @@ private fun RoutedContent(onResetClicked: () -> Unit, onStartTrackingClicked: ()
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2, Alignment.CenterHorizontally)
     ) {
-        OutlinedButton(onClick = onResetClicked) {
-            Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-            Spacer(Modifier.width(TrailSpacing.space2))
-            Text(stringResource(R.string.btn_reset_route))
-        }
+        ResetButton(onClick = onResetClicked)
         Button(onClick = onStartTrackingClicked) {
             Text(stringResource(R.string.btn_start_tracking))
         }

@@ -3,10 +3,16 @@ package dev.roozbahani.trailmetrics.feature.route
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -14,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -27,6 +34,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +51,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 import org.robolectric.Shadows.shadowOf
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -53,12 +63,14 @@ import kotlin.test.assertTrue
 class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActivity>) {
 
     private lateinit var viewModel: RouteViewModel
+    private lateinit var colorScheme: ColorScheme
 
     fun setContent(
         onStartTrackingClicked: (Coordinates, List<Coordinates>, ActivityType) -> Unit = { _, _, _ -> }
     ) = apply {
         rule.setContent {
             TrailMetricsTheme {
+                colorScheme = MaterialTheme.colorScheme
                 CompositionLocalProvider(LocalInspectionMode provides true) {
                     RouteRoot(onStartTrackingClicked = onStartTrackingClicked)
                 }
@@ -90,12 +102,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         doubleTap(R.string.btn_generate_route)
     }
 
-    /** The top-right icon button (its content description); the panel's button has the same text. */
-    fun clickResetIcon() = apply {
-        rule.onNodeWithContentDescription(string(R.string.btn_reset_route)).performClick()
-    }
-
-    /** The Start Tracking panel's Reset button (its text); the icon button has it as content description. */
+    /** The panel's Reset button (its text), the only Reset of the screen. */
     fun clickResetInPanel() = apply {
         rule.onNodeWithText(string(R.string.btn_reset_route)).performClick()
     }
@@ -122,6 +129,11 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         assertTypeSelectorAndContentInPanel(R.string.hint_start_without_route, R.string.btn_start)
         val start = rule.onNodeWithText(string(R.string.btn_start))
         if (enabled) start.assertIsEnabled() else start.assertIsNotEnabled()
+    }
+
+    /** Start (exactly "Start") is shown and cannot be tapped (`route.empty-no-type`). */
+    fun assertStartDisabled() = apply {
+        rule.onNodeWithText(string(R.string.btn_start)).assertIsNotEnabled()
     }
 
     fun assertStartWithoutRouteNotShown() = apply {
@@ -241,10 +253,13 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNodeWithText(string(R.string.btn_reset_route)).assertExists()
     }
 
-    /** No routed content in the panel; see [assertPanelShown]. */
+    /**
+     * No routed content in the panel; see [assertPanelShown]. For now only Start Tracking is checked: Reset is in the
+     * panel while placing and when ready too. A5 (generating: Reset hidden) and A7 (the error banner) restore the
+     * spec's assertion for their states.
+     */
     fun assertPanelNotShown() = apply {
         rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
-        rule.onNodeWithText(string(R.string.btn_reset_route)).assertDoesNotExist()
     }
 
     /** The "Activity type" label, the three types and [contentTexts] are each inside the panel. */
@@ -253,6 +268,52 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         val typeTexts = listOf(R.string.label_activity_type) + ActivityType.entries.map { labelOf(it) }
         val texts = typeTexts + contentTexts.toList()
         texts.forEach { rule.onNode(hasText(string(it)) and inPanel).assertExists() }
+    }
+
+    /**
+     * `route.placing`: the counter "<n> of 3 points", the hint to remove a point, the bar with [count] of 3 segments
+     * filled and Reset, in the panel; no Generate and no Start.
+     */
+    fun assertPlacingShown(count: Int) = apply {
+        assertTypeSelectorAndContentInPanel(R.string.hint_tap_point_to_remove, R.string.btn_reset_route)
+        rule.onNode(hasText(quantityString(R.plurals.route_points_of_required, count, REQUIRED_POINTS)) and inPanel)
+            .assertExists()
+        rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_FILLED_TAG).assertCountEquals(count)
+        rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_EMPTY_TAG).assertCountEquals(REQUIRED_POINTS - count)
+        assertGenerateNotShown()
+        rule.onNodeWithText(string(R.string.btn_start)).assertDoesNotExist()
+        rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
+    }
+
+    /** `route.ready`: "<n> points placed", Reset and Generate route in the panel; no counter of missing points. */
+    fun assertReadyShown(count: Int) = apply {
+        assertTypeSelectorAndContentInPanel(R.string.btn_reset_route, R.string.btn_generate_route)
+        rule.onNode(hasText(quantityString(R.plurals.route_points_placed, count)) and inPanel).assertExists()
+        rule.onNodeWithText(string(R.string.hint_tap_point_to_remove)).assertDoesNotExist()
+        rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_FILLED_TAG).assertCountEquals(0)
+        rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_EMPTY_TAG).assertCountEquals(0)
+    }
+
+    /**
+     * Reset is the panel's one button with its text, nothing on screen carries it as a content description (the
+     * top-right icon button is gone), and it is filled with `secondary-container` (tonal), read at its left end,
+     * where it has no icon or text. The window is drawn to a bitmap: `captureToImage` times out under Robolectric here.
+     */
+    fun assertResetIsTonalAndOnlyInPanel() = apply {
+        rule.onNodeWithContentDescription(string(R.string.btn_reset_route)).assertDoesNotExist()
+        rule.onAllNodesWithText(string(R.string.btn_reset_route)).assertCountEquals(1)
+        val bounds = rule.onNode(hasText(string(R.string.btn_reset_route)) and hasClickAction() and inPanel)
+            .fetchSemanticsNode()
+            .boundsInWindow
+        var pixel = 0
+        rule.runOnUiThread {
+            val window = rule.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
+            window.draw(Canvas(bitmap))
+            pixel = bitmap.getPixel((bounds.left + bounds.height / 4).toInt(), bounds.center.y.toInt())
+            bitmap.recycle()
+        }
+        assertEquals(colorScheme.secondaryContainer.toArgb(), pixel, "Reset's container color")
     }
 
     fun assertActivityTypeSelected(type: ActivityType) = apply {
@@ -347,9 +408,17 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
 
     private fun string(@StringRes id: Int): String = rule.activity.getString(id)
 
+    private fun quantityString(@PluralsRes id: Int, count: Int, vararg more: Any): String =
+        rule.activity.resources.getQuantityString(id, count, count, *more)
+
+    private val inPanel = hasAnyAncestor(hasTestTag(ROUTE_PANEL_TAG))
+
     private companion object {
         /** Longer than Material 3's `SnackbarDuration.Short` (4 s) plus its exit animation. */
         const val SNACKBAR_SHORT_MILLIS = 5_000L
+
+        /** The points of a route (`design/route/spec.md#route.ready`). */
+        const val REQUIRED_POINTS = 3
     }
 }
 

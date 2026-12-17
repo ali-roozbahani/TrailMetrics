@@ -242,6 +242,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   allowed_paths:
     - androidApp/feature-route/**
     - androidApp/app/src/androidTest/**
+    - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/MainActivityThemeTest.kt
+    - androidApp/benchmark/src/main/kotlin/dev/roozbahani/trailmetrics/benchmark/MinifiedAppSmokeTest.kt
   design: design/route/spec.md#route.placing, design/route/spec.md#route.ready
   ui_risk: none
   acceptance:
@@ -305,6 +307,11 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - iosApp/TrailMetricsUITests/**
     - iosApp/TrailMetrics/UITestSupport/**
     - shared-uitest/src/**
+    - config/workflow/scope.json
+    - scripts/classify-changes-fixtures/ui-select-files-mode/expect
+    - scripts/classify-changes-fixtures/ui-select-new-tracking-class-ignored-for-route/expect
+    - scripts/classify-changes-fixtures/ui-select-route-selects-route-classes/expect
+    - scripts/classify-changes-fixtures/ui-select-two-packages-union/expect
   design: design/route/spec.md#route.placing, design/route/spec.md#route.routed
   ui_risk: every iOS UI test that adds a waypoint changes from a long press to a tap (the seam UITestWaypointSeam included)
   acceptance:
@@ -701,10 +708,12 @@ replacement named.
 | A3 | RouteScreenTest through the robot's `assertPanelNotShown`: `a waypoint added while Generate is in flight leaves no route on screen once the call returns`, `a waypoint removed while Generate is in flight ...`, `a map long-press after a route is shown hides the route until a new one is generated`, `removing a waypoint after a route is shown hides the route`, `while the directions call is in flight Generate is disabled and shows the loading indicator`, `a failed directions call shows the error and Generate can be tapped again while it is shown`, `a directions call with no connection shows the no-connection message and Retry generates the route` | no "Reset route" while no route is shown | changed: `assertPanelNotShown` checks only that Start Tracking is absent, for now (A5 and A7 restore the spec's assertion for their states) |
 | A3 | RouteScreenTest through `assertGenerateDisabled` at 2 points: `with no type there is no hint at one or two points and Generate is disabled with a hint at three`, `Generate is enabled only from the third waypoint on` | a disabled Generate at 2 points | changed: Generate is not shown at 1 or 2 points (D10) |
 | A3 | RouteScreenTest: `the panel's Reset keeps the chosen type`, `Generate is enabled only from the third waypoint on`, `the panel's Reset hides the route and the waypoints`, `Reset while Generate is in flight leaves no route on screen once the call returns` | a disabled Generate with a type and no point | changed: Generate is not shown in the empty state (D10) |
+| A3 | MainActivityThemeTest: `no frame is drawn and nothing is composed until the stored theme is known` (its `routeButton()`); MinifiedAppSmokeTest (its waits for Route at launch and after History) | "Generate Route" on the first screen | changed: they find the Route screen by the panel's "Activity type" label (D10); nothing else changes |
 | I3 | AccessibilityAuditUITests: `test_routeScreen_passesTheAccessibilityAudit` (route.resetButton); RouteGenerateThenResetUITests: `test_resetWhileGenerating_leavesACleanScreen` | the top-right Reset | changed: the panel's Reset |
 | A4 | RouteMapThemeTest: `the light theme draws a light map...`, `a theme change while the map is shown recolors it...` (marker pixels); RouteScreenRobot.longPressMap and the tests using it | the LocationOn pin's pixels; a long press adds | changed: the numbered pin's pixels; longPressMap becomes tapMap |
 | A4 | MinifiedAppSmokeTest; ProcessDeathPlanPhase1Test | waypoints added by a long press (if they add any) | changed to a tap where they add one |
 | I4 | RouteMapLongPressUITests: `test_longPress_addsAWaypoint`; XCUIApplication+RouteMap pressRouteMapWaypoints and addRouteWaypoints, UITestWaypointSeam (didLongPressAt); LaunchPerformanceTests+TrackingSession: `test_trackingSession_staysRecordingForTheDuration`; RouteMapColorsTests (pin icon identity) | a long press adds; the pin icon | changed to a tap; the new pin |
+| I4 | config/workflow/scope.json (the Route UI selection) and the classify-changes fixtures ui-select-files-mode, ui-select-new-tracking-class-ignored-for-route, ui-select-route-selects-route-classes, ui-select-two-packages-union (their expect files) | the class Route/RouteMapLongPressUITests | changed: RouteMapLongPressUITests -> RouteMapTapUITests in each; no other class is removed from or added to a selection |
 | A5 | RouteScreenTest: `while the directions call is in flight Generate is disabled and shows the loading indicator` | a spinner only, the panel hidden | changed: the spinner and text, the dimmed selector |
 | I5 | RouteGenerateThenResetUITests: `test_resetWhileGenerating_leavesACleanScreen` | the generating state | changed: Reset hidden while generating |
 | I5 | TrackingStopConfirmsUITests: `test_stopWhileTracking_confirmed_discardsTheSessionAndGoesBackToTheRouteScreen`; SessionEndedNotificationUITests: `test_notificationTapWithTheAppTerminated_landsOnTheRouteScreen_withNoSessionToOffer`; LiveActivityStopUITests: both tests (through `expectRouteScreenWithNoSession`) | `route.generateButton` on an empty Route screen | changed: they find the empty Route screen by another element of it (Generate is not shown before the third point, D10) |
