@@ -119,14 +119,15 @@ class RouteScreenTest {
     // region the panel and the activity type
 
     @Test
-    fun `at a fresh start no type is selected, the hint asks for one and Generate is disabled, all in the panel`() {
+    fun `a fresh start has no type, asks for one, Start disabled and no Generate, all in the panel`() {
         showRoute().waitForIdle()
             .assertNoActivityTypeSelected()
             .assertTypeHint(R.string.hint_choose_activity_type_to_start)
-            .assertGenerateDisabled()
+            .assertStartDisabled()
+            .assertGenerateNotShown()
             .assertTypeSelectorAndContentInPanel(
                 R.string.hint_choose_activity_type_to_start,
-                R.string.btn_generate_route
+                R.string.btn_start
             )
     }
 
@@ -545,7 +546,7 @@ class RouteScreenTest {
         userProfileRepository.userProfile = PROFILE
 
         showRoute()
-            .assertStartWithoutRouteNotShown()
+            .assertStartDisabled()
             .selectActivityType(ActivityType.Walking)
             .assertStartWithoutRouteShown(enabled = true)
             .clickStart()
