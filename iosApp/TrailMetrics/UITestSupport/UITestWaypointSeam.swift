@@ -10,13 +10,13 @@ import UIKit
 
 // UI-TEST SUPPORT ONLY. Compiled only in the Debug-UITest build configuration (UITEST_SEAM).
 
-/// Adds a Route waypoint without a map long press, for the probe's `uitest.probe.addWaypoint`.
+/// Adds a Route waypoint without a map tap, for the probe's `uitest.probe.addWaypoint`.
 /// It finds the Route map (`UITestWaypointCount.routeMap()`), turns the next point of a fixed list
 /// of normalized map points into a coordinate with the map's projection and calls the map
-/// delegate's public `mapView(_:didLongPressAt:)`, which is what the Maps SDK calls after a
-/// recognized long press: the Route coordinator, the view model and the markers all run as for a
-/// real press; only the SDK's gesture recognition is skipped. The points are the ones the UI
-/// tests' long-press helper uses, in the same order.
+/// delegate's public `mapView(_:didTapAt:)`, which is what the Maps SDK calls after a
+/// recognized tap on the map: the Route coordinator, the view model and the markers all run as for a
+/// real tap; only the SDK's gesture recognition is skipped. The points are the ones the UI
+/// tests' tap helper uses, in the same order.
 @MainActor
 enum UITestWaypointSeam {
     private static let points = [
@@ -41,7 +41,7 @@ enum UITestWaypointSeam {
             for: CGPoint(x: mapView.bounds.width * point.dx, y: mapView.bounds.height * point.dy)
         )
         guard CLLocationCoordinate2DIsValid(coordinate) else { return false }
-        delegate.mapView?(mapView, didLongPressAt: coordinate)
+        delegate.mapView?(mapView, didTapAt: coordinate)
         nextIndex += 1
         return true
     }
