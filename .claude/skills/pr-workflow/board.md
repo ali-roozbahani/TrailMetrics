@@ -57,6 +57,11 @@ step of the gate and of CI's `tooling` job.
    fails on every file that still names the slug of a record deleted since the base.
    A mention in a historical plan under `docs/epics/` stays as written: the check only prints
    a notice for it.
+   A record of a roadmap step stays named in its own step's `Board:` line in `docs/roadmap.md` and in
+   its own design's `board_records` line (`design/<id>/spec.md`), which the agent does not change for one
+   record: the check only prints a notice for that name in that position, when the deleted record's
+   `Roadmap step` or `Design ids` named that step or design (owner decision of 2026-12-17). The same name
+   anywhere else, also elsewhere on those two lines, still fails.
 3. **Report.** The PR description gets one line: `Board: +slug-a, +slug-b, -slug-c`, or
    `Board: no changes`.
 4. **No board-only PRs.** Never open a PR just to update the board. The human or planner

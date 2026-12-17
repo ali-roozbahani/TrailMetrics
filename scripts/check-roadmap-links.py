@@ -35,14 +35,16 @@ from pathlib import Path
 
 STEP_RE = re.compile(r"^[PW][1-9][0-9]*$")
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-STEP_HEADING_RE = re.compile(r"^### ([PW][1-9][0-9]*)\b")
-ANY_HEADING_RE = re.compile(r"^#{1,3} ")
+# STEP_HEADING_RE, ANY_HEADING_RE, SPEC_KEY_RE and ROADMAP_BOARD_KEY come from check-board.py (load_board_parser), so the
+# board check and this check read a step's Board: line and a spec's header alike. Until they are loaded they are None, and a
+# run that cannot load them fails (fail closed).
+STEP_HEADING_RE = ANY_HEADING_RE = SPEC_KEY_RE = ROADMAP_BOARD_KEY = None
+SHARED_PATTERNS = ["STEP_HEADING_RE", "ANY_HEADING_RE", "SPEC_KEY_RE"]
 DOD_RE = re.compile(r"^- \[([ xX])\] ")
 DESIGN_PATH_RE = re.compile(r"design/([^/`\s]+)/?")
 BACKTICKED_RE = re.compile(r"`([^`\n]+)`")
 
 SPEC_KEYS = ["design_id", "roadmap_step", "board_records"]
-SPEC_KEY_RE = re.compile(r"^\s*(?:[-*+]\s+)?(?:\*\*)?`?(design_id|roadmap_step|board_records)`?(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$")
 SPEC_KEY_LOOSE_RE = re.compile(r"(?i)\b(design[\s_-]*id|roadmap[\s_-]*step|board[\s_-]*records?)\b`?(?:\*\*)?\s*:")
 
 PLAN_KEYS = ["Roadmap step", "Design ids", "Board records"]
@@ -82,9 +84,28 @@ def split_list(value):
 
 
 def load_board_parser(script_dir):
-    spec = importlib.util.spec_from_file_location("check_board", script_dir / "check-board.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    """check-board.py as a module, with the patterns this check shares with it set here. Anything that goes wrong (no
+    file, a file that does not load, a pattern missing or of the wrong kind) is Unreadable: the check fails, never reads
+    the roadmap with patterns of its own."""
+    global STEP_HEADING_RE, ANY_HEADING_RE, SPEC_KEY_RE, ROADMAP_BOARD_KEY
+    path = script_dir / "check-board.py"
+    try:
+        spec = importlib.util.spec_from_file_location("check_board", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as error:  # noqa: BLE001 - any failure to load is a failed check (fail closed)
+        raise Unreadable(f"cannot load {path.name}: {type(error).__name__}: {error}") from error
+    patterns = {name: getattr(module, name, None) for name in SHARED_PATTERNS}
+    missing = [name for name, value in patterns.items() if not isinstance(value, re.Pattern)]
+    board_key = getattr(module, "ROADMAP_BOARD_KEY", None)
+    if not isinstance(board_key, str) or not board_key:
+        missing.append("ROADMAP_BOARD_KEY")
+    if not callable(getattr(module, "parse_board", None)):
+        missing.append("parse_board")
+    if missing:
+        raise Unreadable(f"cannot load the shared patterns from {path.name}: missing {', '.join(missing)}")
+    STEP_HEADING_RE, ANY_HEADING_RE, SPEC_KEY_RE = (patterns[name] for name in SHARED_PATTERNS)
+    ROADMAP_BOARD_KEY = board_key
     return module
 
 
@@ -124,12 +145,12 @@ def parse_roadmap(text, problems):
             step.dod.append(dod.group(1) in "xX")
             continue
         design_at = line.find("Design:")
-        board_at = line.find("Board:")
+        board_at = line.find(ROADMAP_BOARD_KEY)
         if design_at >= 0:
             end = board_at if board_at > design_at else len(line)
             step.design_ids += DESIGN_PATH_RE.findall(line[design_at:end])
         if board_at >= 0:
-            step.board_names += BACKTICKED_RE.findall(line[board_at + len("Board:"):])
+            step.board_names += BACKTICKED_RE.findall(line[board_at + len(ROADMAP_BOARD_KEY):])
     if not steps:
         problems.append("docs/roadmap.md: no step (`### P<n> ...` or `### W<n> ...`) found: the roadmap cannot be read")
     return steps
@@ -502,7 +523,53 @@ def self_test(script_dir):
             failed += 1
             print("".join(f"    SELF-TEST FAIL: {e}\n" for e in errors), end="")
     print(f"check-roadmap-links self-test: {len(cases) - failed}/{len(cases)} cases passed")
-    return 1 if failed else 0
+    load_failed = load_self_test(script_dir)
+    return 1 if failed or load_failed else 0
+
+
+# check-board.py stand-ins next to a copy of this script: each must make the check fail (fail closed), never pass with
+# patterns of its own. None: no check-board.py at all.
+LOAD_CASES = [
+    ("no-check-board", None),
+    ("check-board-does-not-load", "def parse_board(:\n"),
+    ("check-board-without-a-pattern",
+     "import re\nSTEP_HEADING_RE = re.compile('x')\nANY_HEADING_RE = re.compile('x')\nROADMAP_BOARD_KEY = 'Board:'\n"
+     "def parse_board(text, problems):\n    return []\n"),
+    ("check-board-without-the-board-key",
+     "import re\nSTEP_HEADING_RE = re.compile('x')\nANY_HEADING_RE = re.compile('x')\nSPEC_KEY_RE = re.compile('x')\n"
+     "def parse_board(text, problems):\n    return []\n"),
+]
+
+
+def load_self_test(script_dir):
+    """The check run from a copy of itself whose check-board.py is missing, does not load, or lacks a shared pattern, on the
+    valid base tree: exit 1 with "cannot load", for every case."""
+    failed = 0
+    for name, board_source in LOAD_CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            for script in ("check-roadmap-links.py", "check-roadmap-links.sh"):
+                shutil.copyfile(script_dir / script, scripts / script)
+            if board_source is not None:
+                (scripts / "check-board.py").write_text(board_source, encoding="utf-8")
+            tree = Path(tmp) / "tree"
+            shutil.copytree(script_dir / "check-roadmap-links-fixtures" / "base", tree)
+            result = subprocess.run(["bash", str(scripts / "check-roadmap-links.sh"), "--root", str(tree)],
+                                    capture_output=True, text=True)
+        output = result.stdout + result.stderr
+        errors = []
+        if result.returncode != 1:
+            errors.append(f"exit {result.returncode}, expected 1")
+        if "check-roadmap-links: FAILED: cannot load" not in output:
+            errors.append("missing: check-roadmap-links: FAILED: cannot load")
+        print(f"--- load: {name}: exit {result.returncode}")
+        print("".join(f"    {line}\n" for line in output.splitlines()), end="")
+        if errors:
+            failed += 1
+            print("".join(f"    SELF-TEST FAIL: {e}\n" for e in errors), end="")
+    print(f"check-roadmap-links load self-test: {len(LOAD_CASES) - failed}/{len(LOAD_CASES)} cases passed")
+    return failed
 
 
 def main(argv):
