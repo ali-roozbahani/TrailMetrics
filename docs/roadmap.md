@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-14.
+Owner: Ali. Last updated: 2026-12-17.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -25,7 +25,7 @@ The same order for every step. A step with no design (for example P2) skips item
 5. Then the work follows its size:
    - A simple task: the owner tells a session to do the board record. The record already carries the links, so the task needs no more text.
    - An epic: the agent plans it from the board record into `docs/epics/<name>.md`. The plan names the roadmap step and the board record, and links the design and the spec. Chat Claude and the owner review the plan; the owner then gives the run command.
-6. When the definition of done is met, the step is ticked here with its merge commit, and its board records are deleted.
+6. Each board record is deleted by the PR that does its work. When the definition of done is met, the step is ticked here with its merge commit or PR, and that PR deletes the step's records that are still left.
 
 ## How the links work
 
@@ -57,12 +57,12 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-14)
+## Where we stand (2026-12-17)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
 - Route screen implementation exists; leftovers are listed in P1.
-- The workflow epic `neutral-workflow` is running (see W1). No release build is made while it is open.
+- The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
 - Not started: P2 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
@@ -75,7 +75,6 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - Repeat route has no naming and no saved-routes list.
 - Statistics are local only and show no pace charts, records or goals in phase 1.
 - A revised privacy policy is required before any track beyond internal testing.
-- No release build while the `neutral-workflow` epic is open.
 
 ## Product track (phase 1)
 
@@ -176,21 +175,22 @@ LLM features, server sync and accounts, subscription, calorie intake, units sett
 Goal: the way of working built in this project becomes an installable Claude Code plugin that can be used on another project.
 
 ### W1 Neutral workflow (epic `neutral-workflow`)
-Plan: `docs/epics/neutral-workflow.md`. In progress.
-- [ ] Skills, agents and scripts are project-neutral; project settings live in `config/workflow/`; project knowledge in `project-profile` and `project-review`.
-- [ ] Verification is as strong as before or stronger (plan table V1 to V9 all met).
-- [ ] The second-project test passes in a temporary folder on this machine.
-- [ ] Final report states the time saved and the time the three new permanent gate steps add.
+Plan: `docs/epics/neutral-workflow.md`. Done: merged as PR #639 (merge commit `693cd03e`), Tier 2 check passed on 2026-12-16.
+- [x] Skills, agents and scripts are project-neutral; project settings live in `config/workflow/`; project knowledge in `project-profile` and `project-review`.
+- [x] Verification is as strong as before or stronger (plan table V1 to V9 all met).
+- [x] The second-project test passes in a temporary folder on this machine.
+- [x] Final report states the time saved and the time the three new permanent gate steps add.
 
 ### W2 Follow-ups after W1
-Queue entries 378 to 382, on hold until W1 is merged and the owner says go.
-- [ ] `plan-states-gate-step-cost`
+Queue entries run in batches by owner decision; the rest wait for the owner's go.
+- [x] `plan-states-gate-step-cost` (PR #645)
 - [ ] `epic-check-accepts-named-protected-folders`
 - [ ] `epic-start-check-script`
-- [ ] `reviewer-never-skips-the-code`
+- [x] `reviewer-never-skips-the-code` (PR #643)
 - [ ] `merge-subtask-id-from-older-epic`
-- [ ] Epic plan template gets three lines: roadmap step, board record, design links.
-- [ ] This roadmap is in the repo and read by the agent at the start of every epic plan.
+- [x] Epic plan template gets the link lines: roadmap step, board records, design ids (PR #649).
+- [x] This roadmap is in the repo (PR #641) and read by the agent first for a step's task or epic (PR #650).
+- [x] A step starts only when the owner names it; its board records come in the design's PR; links run both ways and a check fails a broken link (PRs #648, #649, #651).
 
 ### W3 Release skill
 Built and tested during the first real release (P9a), not before.
@@ -201,6 +201,7 @@ Built and tested during the first real release (P9a), not before.
 After the first release.
 - [ ] Skills, agents, hooks, scripts and epic orchestration are packaged as a plugin installable from a Git repository.
 - [ ] The gate is split into a neutral core and per-project config.
+- [ ] The tooling self-test list (`scripts/checks/self-tests.list`) and the gate-wiring table (`scripts/checks/gate-wiring.sh`) become project data.
 - [ ] Guard hooks work for plugin agents (filtered by agent name); the reviewer name is checked after the rename to `<plugin>:pr-reviewer`.
 - [ ] The list of human steps after install is written: trust the plugin, auto-mode allowance in the owner's own settings, permission rules, CODEOWNERS, branch protection and required checks, CI secrets, restart and test the guards.
 
