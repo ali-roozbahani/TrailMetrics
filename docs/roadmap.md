@@ -82,10 +82,10 @@ Suggested order: P1, P2, P3, P6, P4, P5, P8, P7, P9. Ids stay stable; the order 
 P9 preparation items (Play account, privacy policy, physical Android phone) start early because they take days.
 
 ### P1 Route redesign
-Design: `design/route/` (delivered). Board: none yet.
+Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route-android-settings-sheet`, `route-spec-match-check`.
 - [ ] Android: zoom buttons and Google logo are not covered by the bottom panel.
 - [ ] Android: sheet title, helper text and Cancel match the spec.
-- [ ] Spec text for the streak pill is corrected (see P3) in the next design delivery.
+- [x] Spec text for the streak pill is corrected (see P3) in the next design delivery.
 - [ ] Route screen matches `design/route/spec.md` on iPhone and on Android: screenshots of every state in the spec attached to the PR.
 - [ ] Contrast check on the tokens used passes.
 - [ ] Both UI suites green on the merged commit. Owner checked it on a real device.
@@ -102,7 +102,7 @@ Design: part of `design/route/` (pill). Board: none yet.
 - [ ] Rule implemented as one tested function: last active day D; the streak is alive through D+6; on D+5 the pill is in warning with "Ends tomorrow"; on D+6 with "Ends today"; from D+7 the streak is 0 and the pill is hidden. The number is the count of active days in the chain.
 - [ ] Unit tests cover D+5, D+6, D+7, midnight boundaries, no activity at all, and two activities on one day.
 - [ ] Pill states match the spec on both platforms.
-- [ ] Spec updated: D+5 "Ends tomorrow", D+6 "Ends today".
+- [x] Spec updated: D+5 "Ends tomorrow", D+6 "Ends today".
 
 ### P6 History and Detail redesign
 Design: to be made (History list, Detail, Repeat route button). Board: none yet.

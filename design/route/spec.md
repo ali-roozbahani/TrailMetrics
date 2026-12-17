@@ -1,5 +1,9 @@
 # Route screen: design spec
 
+design_id: route
+roadmap_step: P1
+board_records: route-android-bottom-stack, route-android-settings-sheet, route-spec-match-check
+
 Source of the visuals: `design/route/index.html` (all states, Android and iOS, light and dark). Colors, type, spacing, radii and shadows: `design/tokens.json`. State ids below are stable: epic plans and reviews refer to `design/route/spec.md#<state-id>`.
 
 ## Goal
@@ -17,7 +21,7 @@ Route is the main screen. The user picks an activity type, optionally plans a lo
 - Weight is used if saved, otherwise asked after Start.
 - Errors keep the points. Error text is at most two lines. The Try again button stays primary (green): it is the main action of a recoverable error, and a yellow button would read as a warning.
 - Tone: calm, short sentences, no exclamation marks.
-- Streak: shown as 🔥 and the number of active days. Hidden at 0. It breaks after 7 days without activity. In the last 2 days it shows "Ends tomorrow" in `on-warning-container`, on a `warning-container` background.
+- Streak: shown as 🔥 and the number of active days in the chain. Let D be the last active day: the streak is alive through D+6. On D+5 the pill shows "Ends tomorrow" and on D+6 "Ends today", in `on-warning-container` on a `warning-container` background. From D+7 the streak is 0 and the pill is hidden.
 - Profile and settings are one sheet: weight (kg), Appearance (System, Light, Dark; System is the default), Privacy Policy.
 - Light and dark themes, switchable by the user.
 
