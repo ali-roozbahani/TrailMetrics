@@ -351,7 +351,7 @@ class RouteScreenTest {
 
     // region the route's distance and estimated time (route.routed, D1); the test locale is en-US, so miles
 
-    /** Generates a route of [distanceMeters] with [type] chosen and asserts the routed panel's [distance] and [time]. */
+    /** Generates a route of [distanceMeters] with [type] chosen; the routed panel shows [distance] and [time]. */
     private fun assertRouted(type: ActivityType, distanceMeters: Double, distance: String, time: String) {
         directionsRepository.closedRouteResult = Result.success(GENERATED_ROUTE.copy(distanceMeters = distanceMeters))
         showRoute()
