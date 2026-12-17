@@ -351,6 +351,20 @@ data class RouteState(
     val planPoints: List<Coordinates>
         get() = listOfNotNull(startPoint) + waypoints.map { it.coordinates } + generatedRoutePath
 
+    /**
+     * The dashed preview's points while no route exists: the start pin and the waypoints in order, back to the start
+     * pin once a route can be generated (`design/route/spec.md#route.ready`); empty with a route or with fewer than two
+     * points.
+     */
+    val previewPath: List<Coordinates> = when {
+        generatedRoute != null -> emptyList()
+        else -> {
+            val path = listOfNotNull(startPoint) + waypoints.map { it.coordinates }
+            val closed = if (startPoint != null && waypoints.size >= MIN_WAYPOINTS) path + startPoint else path
+            if (closed.size < 2) emptyList() else closed
+        }
+    }
+
     private companion object {
         const val MIN_WAYPOINTS = 3
     }

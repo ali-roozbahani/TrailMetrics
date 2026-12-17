@@ -57,7 +57,7 @@ import kotlin.test.assertTrue
 
 /**
  * Drives the real [RouteRoot] (ViewModel from Koin) and reads what it shows. The map is not
- * rendered under [LocalInspectionMode], so a map long-press or a marker tap is the action the
+ * rendered under [LocalInspectionMode], so a map tap or a marker tap is the action the
  * map would dispatch, sent to the ViewModel the Root uses (the activity's, default key).
  */
 class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActivity>) {
@@ -79,8 +79,8 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         viewModel = ViewModelProvider(rule.activity)[RouteViewModel::class.java]
     }
 
-    /** What `onMapLongClicked` dispatches. */
-    fun longPressMap(vararg coordinates: Coordinates) = apply {
+    /** What the map's `onMapClick` dispatches. */
+    fun tapMap(vararg coordinates: Coordinates) = apply {
         coordinates.forEach { viewModel.onAction(RouteAction.MapTapped(it)) }
     }
 
