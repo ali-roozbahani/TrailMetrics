@@ -6,7 +6,7 @@
 import XCTest
 
 extension XCUIApplication {
-    /// Normalized points of the long presses, all inside the map area: y 0.42 to 0.6 keeps clear of
+    /// Normalized points of the taps, all inside the map area: y 0.42 to 0.6 keeps clear of
     /// the probe overlay and the top-bar buttons (top), the zoom controls and the bottom panel
     /// (bottom), and x stays off the trailing edge where the zoom controls sit. Distinct points,
     /// none at the screen centre (the start marker). The app's `UITestWaypointSeam` has the same
@@ -22,9 +22,9 @@ extension XCUIApplication {
     /// Chooses the activity type Running, adds `count` Route waypoints through the probe's
     /// `uitest.probe.addWaypoint` button and waits until `route.generateButton` is enabled. The Route
     /// scenarios of S6 and S7 share it. The button makes the app call the map delegate's
-    /// `didLongPressAt` (`UITestWaypointSeam`), so the coordinator, the view model and the markers run
-    /// as for a press; only the Maps SDK's gesture recognition is skipped. The one test of the real
-    /// press is `RouteMapLongPressUITests`.
+    /// `didTapAt` (`UITestWaypointSeam`), so the coordinator, the view model and the markers run
+    /// as for a tap; only the Maps SDK's gesture recognition is skipped. The tests of the real
+    /// tap are `RouteMapTapUITests`.
     ///
     /// After each tap it waits (bounded, 10 s, no second tap) until the probe reports as many
     /// waypoints as taps were made. A tap that added none fails right there and names the step, the
@@ -76,24 +76,20 @@ extension XCUIApplication {
         try Self.expectGenerateEnabled(in: self, count: count)
     }
 
-    /// Chooses the activity type Running, long-presses `route.map` `count` times (1 s each: a shorter
-    /// press does not register, F6) and waits until `route.generateButton` is enabled. Only
-    /// `RouteMapLongPressUITests` uses it: it is the real press path, with the Maps SDK's gesture
-    /// recognition.
+    /// Chooses the activity type Running, taps `route.map` `count` times and waits until
+    /// `route.generateButton` is enabled. Only `RouteMapTapUITests` uses it: it is the real tap path,
+    /// with the Maps SDK's gesture recognition.
     ///
-    /// After each press it waits (bounded, 10 s, no re-press) until the probe reports as many
-    /// waypoints as presses were made. A press that added none fails right there and names the
-    /// press, the probe's count and the timings, with a screenshot and the timings attached; the
+    /// After each tap it waits (bounded, 10 s, no second tap) until the probe reports as many
+    /// waypoints as taps were made. A tap that added none fails right there and names the
+    /// tap, the probe's count and the timings, with a screenshot and the timings attached; the
     /// final check of the Generate button stays as it was (from three waypoints on), for a button
     /// that does not enable although all waypoints exist. Timings of a passing run are printed
     /// (passing tests drop attachments under the project's default result-bundle settings).
     @MainActor
-    func pressRouteMapWaypoints(count: Int = 3) throws {
+    func tapRouteMapWaypoints(count: Int = 3) throws {
         XCTAssertLessThanOrEqual(count, Self.waypointPoints.count, "Not enough distinct map points")
-        // `route.map`, or `route.map.loaded` once its tiles are rendered.
-        let map = descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
-        XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
+        let map = routeMap()
         chooseRouteActivityType()
 
         let probe = UITestProbe(app: self)
@@ -102,34 +98,59 @@ extension XCUIApplication {
         var timings: [String] = []
 
         for (index, point) in Self.waypointPoints.prefix(count).enumerated() {
-            let press = index + 1
-            let pressStart = clock.now
-            map.coordinate(withNormalizedOffset: point).press(forDuration: 1.0)
-            let pressSeconds = Self.seconds(clock.now - pressStart)
+            let tap = index + 1
+            let tapStart = clock.now
+            map.coordinate(withNormalizedOffset: point).tap()
+            let tapSeconds = Self.seconds(clock.now - tapStart)
 
-            let reported = try Self.waypointCount(atLeast: press, probe: probe)
+            let reported = try Self.waypointCount(atLeast: tap, probe: probe)
             let sinceStart = Self.seconds(clock.now - helperStart)
             timings.append(
-                "press \(press) of \(count): took \(pressSeconds) s, count \(reported), "
+                "tap \(tap) of \(count): took \(tapSeconds) s, count \(reported), "
                     + "\(sinceStart) s since the helper began"
             )
-            if reported < press {
-                let message = "map press \(press) of \(count) did not add a waypoint: count \(reported), "
-                    + "expected \(press) (press took \(pressSeconds) s, \(sinceStart) s since the helper began)"
+            if reported < tap {
+                let message = "map tap \(tap) of \(count) did not add a waypoint: count \(reported), "
+                    + "expected \(tap) (tap took \(tapSeconds) s, \(sinceStart) s since the helper began)"
                 Self.attachFailureEvidence(
                     screenshot: screenshot(), timings: timings,
-                    activity: "Route map press diagnostics", imageName: "route-map-at-lost-press",
-                    textName: "route-map-press-timings"
+                    activity: "Route map tap diagnostics", imageName: "route-map-at-lost-tap",
+                    textName: "route-map-tap-timings"
                 )
                 XCTFail(message)
                 return
             }
         }
-        print("pressRouteMapWaypoints timings: " + timings.joined(separator: "; "))
+        print("tapRouteMapWaypoints timings: " + timings.joined(separator: "; "))
         // Generate enables from three waypoints (the view model's minimum); fewer leave it disabled.
         if count >= 3 {
             try Self.expectGenerateEnabled(in: self, count: count)
         }
+    }
+
+    /// Long-presses `route.map` for 1 s at the first of the waypoint points. A press adds no waypoint (O1); the
+    /// caller reads the probe after it.
+    @MainActor
+    func longPressRouteMap() {
+        routeMap().coordinate(withNormalizedOffset: Self.waypointPoints[0]).press(forDuration: 1.0)
+    }
+
+    /// Taps the pin of the waypoint that `tapRouteMapWaypoints` added `index`-th (from 0). The pin's tip is on the
+    /// point and its image, the hit area, is 44 pt square above it: the tap is at the image's centre.
+    @MainActor
+    func tapRouteMapWaypointPin(_ index: Int) {
+        routeMap().coordinate(withNormalizedOffset: Self.waypointPoints[index])
+            .withOffset(CGVector(dx: 0, dy: -22))
+            .tap()
+    }
+
+    /// `route.map`, or `route.map.loaded` once its tiles are rendered.
+    @MainActor
+    private func routeMap() -> XCUIElement {
+        let map = descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.map")).firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 10), "Route map not found")
+        return map
     }
 
     /// Taps the Route panel's activity type `label` (the selector's segments have no identifier; their text finds
