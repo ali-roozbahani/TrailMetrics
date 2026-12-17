@@ -15,4 +15,6 @@
     <string name="msg_privacy_policy_no_browser">No app can open the link. The privacy policy is at %1$s</string>
     <string name="cd_user_profile">User Profile</string>
     <string name="cd_waypoint_marker">Waypoint, tap to remove</string>
+    <string name="cd_zoom_in">Zoom in</string>
+    <string name="cd_zoom_out">Zoom out</string>
 </resources>
