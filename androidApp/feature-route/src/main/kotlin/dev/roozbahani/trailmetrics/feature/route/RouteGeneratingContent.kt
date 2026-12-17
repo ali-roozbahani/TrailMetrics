@@ -22,10 +22,10 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 
 /**
- * `route.generating`: the spinner and "Generating your <type> route…" while the directions call runs, with no Reset and
- * no Generate (`design/route/index.html`, ".spin": 52 high, 12 apart, a 28 spinner in `primary` on
- * `primary-container`). A screen reader speaks it when it appears (`role="status"` in the design). With no [type], which
- * Generate never allows, only the spinner is shown: the design has no text for it.
+ * `route.generating`: the spinner and "Generating your <type> route…" while the directions call runs, with no Reset
+ * and no Generate (`design/route/index.html`, ".spin": 52 high, 12 apart, a 28 spinner in `primary` on
+ * `primary-container`). A screen reader speaks it when it appears (`role="status"` in the design). With no [type],
+ * which Generate never allows, only the spinner is shown: the design has no text for it.
  */
 @Composable
 internal fun GeneratingContent(type: ActivityType?) {

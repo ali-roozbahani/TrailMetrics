@@ -94,7 +94,7 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
                 .padding(TrailSpacing.space4),
             verticalArrangement = Arrangement.spacedBy(TrailSpacing.space3)
         ) {
-            // route.generating: the label and the selector dimmed to 50 % and locked (`.dim` in design/route/index.html).
+            // route.generating: the label and the selector dimmed to 50 % and locked (index.html, `.dim`).
             Column(
                 modifier = Modifier.alpha(if (state.isActivityTypeLocked) LOCKED_SELECTOR_ALPHA else 1f),
                 verticalArrangement = Arrangement.spacedBy(TrailSpacing.space2)

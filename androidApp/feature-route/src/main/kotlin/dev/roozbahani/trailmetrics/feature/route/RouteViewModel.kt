@@ -80,7 +80,14 @@ class RouteViewModel(
             is RouteAction.WaypointRemoved -> changeWaypoints { waypoints ->
                 waypoints.filterNot { it == action.waypoint }.mapIndexed { index, point -> point.copy(order = index) }
             }
-            is RouteAction.ActivityTypeSelected -> selectActivityType(action.activityType)
+            // The route depends on the type (`design/route/spec.md`, "Edge cases"): a route that existed is generated
+            // again at once.
+            is RouteAction.ActivityTypeSelected -> _state.value.withActivityType(action.activityType)?.let { changed ->
+                val hadRoute = _state.value.generatedRoute != null
+                _state.value = changed
+                routeDraftKeeper.savePlan(changed)
+                if (hadRoute) generateRoute()
+            }
             is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
             is RouteAction.ThemeModeSelected -> saveThemeMode(action.themeMode)
             RouteAction.ProfileSheetClosed -> _state.update { it.copy(themeModeError = null) }
@@ -120,20 +127,6 @@ class RouteViewModel(
         cancelGeneration()
         _state.update { it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false) }
         routeDraftKeeper.savePlan(_state.value)
-    }
-
-    /**
-     * The route depends on the type (`design/route/spec.md`, "Edge cases"): a change clears a route and generates it
-     * again at once; with no route it only stores the type. Locked while the directions call runs, and the type that is
-     * already chosen changes nothing (no second, paid, call).
-     */
-    private fun selectActivityType(activityType: ActivityType) {
-        val current = _state.value
-        if (current.isActivityTypeLocked || current.selectedActivityType == activityType) return
-        val hadRoute = current.generatedRoute != null
-        _state.update { it.copy(selectedActivityType = activityType, generatedRoute = null) }
-        routeDraftKeeper.savePlan(_state.value)
-        if (hadRoute) generateRoute()
     }
 
     private fun generateRoute() {
@@ -339,7 +332,21 @@ data class RouteState(
     val isActivityTypeLocked: Boolean
         get() = isLoading
 
-    /** The panel's content by the directions call, the points and the route (`design/route/spec.md`); not by the type (D8). */
+    /**
+     * The plan with [activityType] chosen, without its route, which depended on the type; null when nothing changes:
+     * the type is locked while the directions call runs, or it is the one already chosen (no second, paid, call).
+     */
+    internal fun withActivityType(activityType: ActivityType): RouteState? =
+        if (isActivityTypeLocked || selectedActivityType == activityType) {
+            null
+        } else {
+            copy(selectedActivityType = activityType, generatedRoute = null)
+        }
+
+    /**
+     * The panel's content by the directions call, the points and the route (`design/route/spec.md`); not by the type
+     * (D8).
+     */
     val planPhase: PlanPhase
         get() = when {
             isLoading -> PlanPhase.Generating
