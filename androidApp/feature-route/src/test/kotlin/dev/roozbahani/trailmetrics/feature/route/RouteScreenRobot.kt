@@ -277,6 +277,25 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     }
 
     /**
+     * `route.routed`: in the panel, [distance] with the label "Distance" and [time] with the label "Estimated time ·
+     * <[type]>", both above Reset and Start Tracking.
+     */
+    fun assertRoutedShown(distance: String, time: String, type: ActivityType) = apply {
+        assertPanelShown()
+        val figures = listOf(distance, string(R.string.label_route_distance), time, string(estimatedTimeLabelOf(type)))
+        val figuresBottom = figures.maxOf { text ->
+            rule.onNode(hasText(text) and inPanel).assertExists().fetchSemanticsNode().boundsInWindow.bottom
+        }
+        listOf(R.string.btn_reset_route, R.string.btn_start_tracking).forEach { button ->
+            val top = rule.onNode(hasText(string(button)) and hasClickAction() and inPanel)
+                .fetchSemanticsNode()
+                .boundsInWindow
+                .top
+            assertTrue(figuresBottom <= top, "the distance and the time are above ${string(button)}")
+        }
+    }
+
+    /**
      * No routed content in the panel; see [assertPanelShown]. Start Tracking is never there; Reset is hidden while the
      * route is generated (`route.generating`, its spinner shown), and in the panel while placing and when ready. A7
      * (the error banner) restores the spec's assertion for the error state.
@@ -437,6 +456,13 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         ActivityType.Running -> R.string.status_generating_running_route
         ActivityType.Cycling -> R.string.status_generating_cycling_route
         ActivityType.Walking -> R.string.status_generating_walking_route
+    }
+
+    @StringRes
+    private fun estimatedTimeLabelOf(type: ActivityType): Int = when (type) {
+        ActivityType.Running -> R.string.label_estimated_time_running
+        ActivityType.Cycling -> R.string.label_estimated_time_cycling
+        ActivityType.Walking -> R.string.label_estimated_time_walking
     }
 
     @StringRes
