@@ -112,7 +112,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         doubleTap(R.string.btn_start_tracking)
     }
 
-    /** Start without a route (`route.empty-type`); its label is exactly "Start", which "Start Tracking" does not match. */
+    /** Start without a route (`route.empty-type`): its label is exactly "Start", which "Start Tracking" is not. */
     fun clickStart() = apply {
         rule.onNodeWithText(string(R.string.btn_start)).performClick()
     }

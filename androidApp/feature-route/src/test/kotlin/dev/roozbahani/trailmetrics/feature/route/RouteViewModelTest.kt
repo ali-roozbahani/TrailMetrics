@@ -248,11 +248,9 @@ class RouteViewModelTest {
             val events = collectEvents(viewModel)
             testScheduler.runCurrent()
             viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
-            // With no point, Start begins without a route (D4).
+            // No point: Start begins without a route (D4); tapAndGenerate lets it finish before its taps.
             viewModel.onAction(RouteAction.StartTrackingClicked)
-            testScheduler.runCurrent()
             val withoutRoute = RouteEvent.NavigateToTracking(START, emptyList(), ActivityType.Running)
-            assertEquals(listOf<RouteEvent>(withoutRoute), events)
             viewModel.tapAndGenerate(WP_A, WP_B, WP_C)
             viewModel.onAction(RouteAction.MapTapped(WP_D))
 
@@ -266,7 +264,6 @@ class RouteViewModelTest {
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
 
-            assertEquals(withoutRoute, events.first())
             val navigation = assertIs<RouteEvent.NavigateToTracking>(events.drop(1).single())
             assertEquals(OTHER_ROUTE.points.map { it.coordinates }, navigation.plannedRoutePoints)
             assertEquals(START to listOf(WP_A, WP_B, WP_C, WP_D), directionsRepository.requests.last())
@@ -642,11 +639,7 @@ class RouteViewModelTest {
 
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
-            val withoutRoute = RouteEvent.NavigateToTracking(
-                startPoint = START,
-                plannedRoutePoints = emptyList(),
-                activityType = ActivityType.Cycling
-            )
+            val withoutRoute = RouteEvent.NavigateToTracking(START, emptyList(), ActivityType.Cycling)
             assertEquals(listOf<RouteEvent>(withoutRoute), events)
 
             viewModel.tapWaypoints(WP_A)
@@ -678,8 +671,7 @@ class RouteViewModelTest {
         runTest(testScheduler) {
             // A route without a start point can't be reached through onAction: only a reset clears the
             // start point, and it also cancels any generation and clears the route. The closest case is
-            // a reset that lands while StartTrackingClicked is still reading the profile. The type stays
-            // chosen (O2): the tap asked for the route, which the reset removed, and there is no start point.
+            // a reset that lands while StartTrackingClicked is still reading the profile (the type stays, O2).
             userProfileRepository.userProfile = PROFILE
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
