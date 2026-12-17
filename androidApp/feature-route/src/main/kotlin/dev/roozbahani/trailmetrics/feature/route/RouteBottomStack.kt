@@ -1,0 +1,149 @@
+package dev.roozbahani.trailmetrics.feature.route
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
+
+/** The gap between the panel and the row above it, and around the stack (`design/route/spec.md`, "Layout"). */
+internal val BottomStackGap = TrailSpacing.space3
+
+/**
+ * The bottom stack of the Route screen (`design/route/spec.md`, "Layout (both platforms)"): the zoom buttons at the
+ * right, then the panel. The Google logo is drawn by the map at the left of the zoom buttons, because the screen
+ * gives the map a bottom padding of the panel's height ([onPanelHeightChanged]) and the gaps. The panel never grows
+ * over [maxPanelHeight], half of the screen: it scrolls instead ("Edge cases", large text).
+ */
+@Composable
+internal fun RouteBottomStack(
+    state: RouteState,
+    onAction: (RouteAction) -> Unit,
+    maxPanelHeight: Dp,
+    isZoomEnabled: Boolean,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onPanelHeightChanged: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(BottomStackGap),
+        verticalArrangement = Arrangement.spacedBy(BottomStackGap)
+    ) {
+        RouteZoomButtons(
+            isEnabled = isZoomEnabled,
+            onZoomIn = onZoomIn,
+            onZoomOut = onZoomOut,
+            modifier = Modifier.align(Alignment.End)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxPanelHeight)
+                .onSizeChanged { onPanelHeightChanged(it.height) }
+                .verticalScroll(rememberScrollState())
+                .testTag(ROUTE_PANEL_TAG),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            RoutePanelContent(state = state, onAction = onAction)
+        }
+    }
+}
+
+@Composable
+private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit) {
+    if (state.generatedRoute != null && state.startPoint != null) {
+        StartTrackingPanel(
+            selectedActivityType = state.selectedActivityType,
+            onActivityTypeSelected = { onAction(RouteAction.ActivityTypeSelected(it)) },
+            onResetClicked = { onAction(RouteAction.ResetClicked) },
+            onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
+        )
+    }
+
+    if (state.generatedRoute == null) {
+        Button(
+            onClick = { onAction(RouteAction.GenerateRouteClicked) },
+            enabled = state.canGenerateRoute
+        ) {
+            if (state.isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text(stringResource(R.string.btn_generate_route))
+            }
+        }
+    }
+}
+
+/** Zoom in over zoom out, as one group on `surface` (`design/route/index.html`), each button 48 dp. */
+@Composable
+internal fun RouteZoomButtons(
+    isEnabled: Boolean,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.testTag(ROUTE_ZOOM_BUTTONS_TAG),
+        shape = RoundedCornerShape(TrailRadius.radiusLg),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        // elevation-1 of design/tokens.json is Material 3's level 1.
+        shadowElevation = 1.dp
+    ) {
+        Column {
+            IconButton(
+                onClick = onZoomIn,
+                enabled = isEnabled,
+                modifier = Modifier.size(TrailSpacing.touchAndroid)
+            ) {
+                Icon(imageVector = Icons.Rounded.Add, contentDescription = stringResource(R.string.cd_zoom_in))
+            }
+            HorizontalDivider(
+                modifier = Modifier.width(TrailSpacing.touchAndroid),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            IconButton(
+                onClick = onZoomOut,
+                enabled = isEnabled,
+                modifier = Modifier.size(TrailSpacing.touchAndroid)
+            ) {
+                Icon(imageVector = Icons.Rounded.Remove, contentDescription = stringResource(R.string.cd_zoom_out))
+            }
+        }
+    }
+}
+
+internal const val ROUTE_PANEL_TAG = "route_bottom_panel"
+internal const val ROUTE_ZOOM_BUTTONS_TAG = "route_zoom_buttons"

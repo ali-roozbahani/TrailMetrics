@@ -10,6 +10,7 @@ import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.internal.ICameraUpdateFactoryDelegate
 import com.google.android.gms.maps.internal.IGoogleMapDelegate
+import com.google.android.gms.maps.internal.IUiSettingsDelegate
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -31,7 +32,7 @@ import java.lang.reflect.Proxy
  * with [deliverSnapshot]. That is the asynchronous part of `GoogleMap.snapshot { }` on a device.
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
- * [markers]. An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
+ * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled]. An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
  */
 class FakeGoogleMap {
 
@@ -63,12 +64,27 @@ class FakeGoogleMap {
     var cameraMoves: Int = 0
         private set
 
+    /** The map's last padding in pixels, as `setPadding` takes it: left, top, right, bottom; null until something sets it. */
+    var padding: List<Int>? = null
+        private set
+
+    /** Whether the SDK's own zoom controls are shown; null until something sets it. */
+    var zoomControlsEnabled: Boolean? = null
+        private set
+
+    private val uiSettings: IUiSettingsDelegate = fakeDelegate(IUiSettingsDelegate::class.java) { method, args ->
+        if (method.name == "setZoomControlsEnabled") zoomControlsEnabled = args?.firstOrNull() as Boolean
+        null
+    }
+
     val map: GoogleMap = GoogleMap(
         fakeDelegate(IGoogleMapDelegate::class.java) { method, args ->
             when (method.name) {
                 "addPolyline" -> addPolyline(method, args?.firstOrNull() as PolylineOptions)
                 "addMarker" -> addMarker(method, args?.firstOrNull() as MarkerOptions)
                 "setMapColorScheme" -> mapColorScheme = args?.firstOrNull() as Int
+                "setPadding" -> padding = args?.map { it as Int }
+                "getUiSettings" -> uiSettings
                 "moveCamera", "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                     cameraMoves++
                 "snapshot" -> keepSnapshotRequest(method, args?.firstOrNull())

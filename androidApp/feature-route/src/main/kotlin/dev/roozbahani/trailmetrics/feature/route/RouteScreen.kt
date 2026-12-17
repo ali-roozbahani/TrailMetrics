@@ -2,7 +2,9 @@ package dev.roozbahani.trailmetrics.feature.route
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,8 +50,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +63,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -228,7 +233,7 @@ fun RouteScreen(
     Scaffold(
         bottomBar = bottomBar
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -236,7 +241,18 @@ fun RouteScreen(
             // first_map_frame_ms ends at the map's first load, and a node with the loaded tag, after the map, tells a
             // benchmark that it has loaded: UI Automator sees no tag on the map (an Android view) or behind it.
             var isMapLoaded by remember { mutableStateOf(false) }
+            val coroutineScope = rememberCoroutineScope()
+            // The map keeps its Google logo above the panel: its bottom padding is the panel's height, the gap
+            // above the panel and the margin below it, so the logo sits next to the zoom buttons.
+            var panelHeightPx by remember { mutableIntStateOf(0) }
+            val panelHeight = with(LocalDensity.current) { panelHeightPx.toDp() }
             TrailGoogleMap(
+                contentPadding = PaddingValues(
+                    start = BottomStackGap,
+                    end = BottomStackGap,
+                    bottom = panelHeight + BottomStackGap * 2
+                ),
+                zoomControlsEnabled = false,
                 cameraPositionState = cameraPositionState,
                 onMapLoaded = {
                     FirstMapFrameTrace.end()
@@ -342,40 +358,17 @@ fun RouteScreen(
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val startPoint = state.startPoint
-                val generatedRoute = state.generatedRoute
-                if (generatedRoute != null && startPoint != null) {
-                    StartTrackingPanel(
-                        selectedActivityType = state.selectedActivityType,
-                        onActivityTypeSelected = { onAction(RouteAction.ActivityTypeSelected(it)) },
-                        onResetClicked = { onAction(RouteAction.ResetClicked) },
-                        onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
-                    )
-                }
-
-                if (state.generatedRoute == null) {
-                    Button(
-                        onClick = { onAction(RouteAction.GenerateRouteClicked) },
-                        enabled = state.canGenerateRoute
-                    ) {
-                        if (state.isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text(stringResource(R.string.btn_generate_route))
-                        }
-                    }
-                }
-            }
+            RouteBottomStack(
+                state = state,
+                onAction = onAction,
+                maxPanelHeight = maxHeight / 2,
+                // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves.
+                isZoomEnabled = googleMapRef != null,
+                onZoomIn = { coroutineScope.launch { cameraPositionState.animate(CameraUpdateFactory.zoomIn()) } },
+                onZoomOut = { coroutineScope.launch { cameraPositionState.animate(CameraUpdateFactory.zoomOut()) } },
+                onPanelHeightChanged = { panelHeightPx = it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
 
             ErrorSnackbarHost(
                 hostState = snackBarHostState,
