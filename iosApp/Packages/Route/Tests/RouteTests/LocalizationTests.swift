@@ -19,4 +19,9 @@ final class LocalizationTests: XCTestCase {
         LocalizationAssertions.assertResolves(key: "Generate Route", to: "Generate Route", in: .module)
         LocalizationAssertions.assertResolves(key: "location_disclosure_title", to: "Location use", in: .module)
     }
+
+    func test_placingCounter_resolvesForOneAndTwoPoints() {
+        XCTAssertEqual(String(localized: "route_points_counter \(1)", bundle: .module), "1 of 3 points")
+        XCTAssertEqual(String(localized: "route_points_counter \(2)", bundle: .module), "2 of 3 points")
+    }
 }
