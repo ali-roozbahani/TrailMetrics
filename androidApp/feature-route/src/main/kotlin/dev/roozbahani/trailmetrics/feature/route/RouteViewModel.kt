@@ -299,7 +299,8 @@ data class RouteState(
 
     /**
      * Start without a route and its hint are shown (`route.empty-type`): a type is chosen and no point or route
-     * exists. With the first point it disappears.
+     * exists. With the first point it disappears. With no type, the panel shows `route.empty-no-type`'s disabled
+     * Start instead (D11).
      */
     val isStartWithoutRouteShown: Boolean
         get() = selectedActivityType != null && waypoints.isEmpty() && generatedRoute == null

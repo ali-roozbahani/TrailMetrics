@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.route
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,16 +121,12 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
 private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit) {
     val onResetClicked = { onAction(RouteAction.ResetClicked) }
     when (state.planPhase) {
-        PlanPhase.Empty -> {
-            state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
-            if (state.isStartWithoutRouteShown) {
-                StartWithoutRoute(
-                    isEnabled = state.isStartWithoutRouteEnabled,
-                    onClick = { onAction(RouteAction.StartTrackingClicked) }
-                )
-            }
-            GenerateButton(state = state, onAction = onAction, modifier = Modifier.fillMaxWidth())
-        }
+        // route.empty-no-type and route.empty-type: Start in both, disabled with no type (D11); no Generate (D10).
+        PlanPhase.Empty -> StartWithoutRoute(
+            hint = state.typeHint?.textRes ?: R.string.hint_start_without_route,
+            isEnabled = state.isStartWithoutRouteEnabled,
+            onClick = { onAction(RouteAction.StartTrackingClicked) }
+        )
         PlanPhase.Placing -> PlacingContent(
             placed = state.waypoints.size,
             required = state.requiredWaypoints,
@@ -188,12 +185,12 @@ private fun PanelHint(text: String) {
 }
 
 /**
- * `route.empty-type`: the hint and Start with a play icon, which starts tracking from the current location with no
- * planned points (D4). Disabled while that location is unknown.
+ * `route.empty-type` and `route.empty-no-type`: the [hint] and Start with a play icon, which starts tracking from the
+ * current location with no planned points (D4). Disabled while no type is chosen (D11) or that location is unknown.
  */
 @Composable
-private fun StartWithoutRoute(isEnabled: Boolean, onClick: () -> Unit) {
-    PanelHint(text = stringResource(R.string.hint_start_without_route))
+private fun StartWithoutRoute(@StringRes hint: Int, isEnabled: Boolean, onClick: () -> Unit) {
+    PanelHint(text = stringResource(hint))
     Button(onClick = onClick, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
         Spacer(Modifier.width(TrailSpacing.space2))

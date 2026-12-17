@@ -137,7 +137,7 @@ class RouteScreenTest {
             .assertTypeHint(null)
             .longPressMap(WP_B)
             .assertTypeHint(null)
-            .assertGenerateDisabled()
+            .assertGenerateNotShown()
             .longPressMap(WP_C)
             .assertTypeHint(R.string.hint_choose_activity_type_first)
             .assertGenerateDisabled()
@@ -166,7 +166,8 @@ class RouteScreenTest {
             .clickResetInPanel()
             .assertActivityTypeSelected(ActivityType.Cycling)
             .assertTypeHint(null)
-            .assertGenerateDisabled()
+            .assertGenerateNotShown()
+            .assertStartWithoutRouteShown(enabled = true)
     }
 
     @Test
@@ -270,7 +271,8 @@ class RouteScreenTest {
         robot.waitForIdle()
             .assertPanelNotShown()
             .assertNotLoading()
-            .assertGenerateDisabled()
+            .assertGenerateNotShown()
+            .assertStartWithoutRouteShown(enabled = true)
         assertEquals(1, directionsRepository.requests.size)
     }
 
@@ -340,7 +342,8 @@ class RouteScreenTest {
             .assertPanelShown()
             .clickResetInPanel()
             .assertPanelNotShown()
-            .assertGenerateDisabled()
+            .assertGenerateNotShown()
+            .assertStartWithoutRouteShown(enabled = true)
     }
 
     // endregion
@@ -351,9 +354,10 @@ class RouteScreenTest {
     fun `Generate is enabled only from the third waypoint on`() {
         showRoute()
             .selectActivityType(ActivityType.Running)
-            .assertGenerateDisabled()
+            .assertGenerateNotShown()
+            .assertStartWithoutRouteShown(enabled = true)
             .longPressMap(WP_A, WP_B)
-            .assertGenerateDisabled()
+            .assertGenerateNotShown()
             .longPressMap(WP_C)
             .assertGenerateEnabled()
     }
@@ -522,6 +526,19 @@ class RouteScreenTest {
     // endregion
 
     // region Start without a route (route.empty-type, D4)
+
+    @Test
+    fun `with no type and no point the hint asks for a type, Start is disabled and Generate is not shown (D11)`() {
+        showRoute().waitForIdle()
+            .assertNoActivityTypeSelected()
+            .assertTypeSelectorAndContentInPanel(R.string.hint_choose_activity_type_to_start, R.string.btn_start)
+            .assertTypeHint(R.string.hint_choose_activity_type_to_start)
+            .assertMessageNotShown(R.string.hint_start_without_route)
+            .assertStartDisabled()
+            .assertGenerateNotShown()
+            .selectActivityType(ActivityType.Running)
+            .assertStartWithoutRouteShown(enabled = true)
+    }
 
     @Test
     fun `with a type and no point the hint and Start are shown, and Start starts tracking with no planned points`() {
