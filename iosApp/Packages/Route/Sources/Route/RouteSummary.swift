@@ -3,7 +3,6 @@
 //  Route
 //
 
-import DesignSystem
 import Foundation
 import SharedKit
 
@@ -15,9 +14,22 @@ public struct RouteSummary: Equatable {
     public let estimatedMinutes: Int
     public let activityType: ActivityType
 
-    /// The distance in the locale's unit ("4.20 km", "2.61 mi").
+    private static let distanceDecimals = 1
+
+    /// The distance with one decimal in the locale's unit at every length ("4.2 km", "0.8 km", "2.6 mi"), epic
+    /// route-redesign D15: miles for the US and the UK systems, as in DesignSystem's `MetricsFormat`, whose two
+    /// decimals and whole metres stay Tracking's. A value that is not finite shows as zero.
     public func distanceText(locale: Locale) -> String {
-        MetricsFormat(locale: locale).distance(meters: distanceMeters)
+        let meters = Measurement(value: distanceMeters.isFinite ? distanceMeters : 0, unit: UnitLength.meters)
+        let usesMiles = locale.measurementSystem == .us || locale.measurementSystem == .uk
+        let style = Measurement<UnitLength>.FormatStyle(
+            width: .abbreviated,
+            locale: locale,
+            usage: .asProvided,
+            numberFormatStyle: FloatingPointFormatStyle<Double>(locale: locale)
+                .precision(.fractionLength(Self.distanceDecimals))
+        )
+        return style.format(meters.converted(to: usesMiles ? .miles : .kilometers))
     }
 
     /// "≈ 25 min", "≈ 1 h 10 min", "≈ 2 h".

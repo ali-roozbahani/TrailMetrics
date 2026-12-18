@@ -21,11 +21,11 @@ final class FinishedSessionDiscardUITests: XCTestCase {
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
 
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Generate")
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
 
-        let startButton = app.buttons["Start"]
+        let startButton = app.trackingStartButton
         XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
         startButton.tap()
 
@@ -51,7 +51,7 @@ final class FinishedSessionDiscardUITests: XCTestCase {
         XCTAssertTrue(confirmation.waitForExistence(timeout: 10), "Discard did not ask for a confirmation again")
         confirmation.buttons["Discard"].tap()
 
-        // Positive signal: the Route screen is back (its Start Tracking); then no tracking screen and nothing saved.
+        // Positive signal: the Route screen is back (its routed Start); then no tracking screen and nothing saved.
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The Route screen was not shown after the discard")
         XCTAssertFalse(finishButton.exists, "The finish card is still shown after the discard")
         XCTAssertFalse(startButton.exists, "The tracking screen stayed after the discard")

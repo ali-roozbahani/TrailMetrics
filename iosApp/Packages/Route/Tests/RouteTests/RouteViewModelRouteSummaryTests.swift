@@ -25,7 +25,7 @@ final class RouteViewModelRouteSummaryTests: XCTestCase {
 
         let summary = try XCTUnwrap(viewModel.routeSummary)
 
-        XCTAssertEqual(summary.distanceText(locale: metric), "4.20 km")
+        XCTAssertEqual(summary.distanceText(locale: metric), "4.2 km")
         XCTAssertEqual(summary.estimatedTimeText(locale: metric), "≈ 25 min")
         XCTAssertEqual(summary.estimatedTimeLabel(locale: metric), "Estimated time · running")
     }
@@ -48,7 +48,17 @@ final class RouteViewModelRouteSummaryTests: XCTestCase {
 
         let summary = try XCTUnwrap(viewModel.routeSummary)
 
-        XCTAssertEqual(summary.distanceText(locale: imperial), "2.61 mi")
+        XCTAssertEqual(summary.distanceText(locale: imperial), "2.6 mi")
+    }
+
+    func test_routeSummary_shortRoute_keepsOneDecimalInTheLocalesUnit() async throws {
+        let shortRoute = Route(points: RouteFixtures.route.points, distanceMeters: 800)
+        let viewModel = await makeViewModelWithRoute(activityType: .running, route: shortRoute)
+
+        let summary = try XCTUnwrap(viewModel.routeSummary)
+
+        XCTAssertEqual(summary.distanceText(locale: metric), "0.8 km")
+        XCTAssertEqual(summary.distanceText(locale: imperial), "0.5 mi")
     }
 
     func test_routeSummary_withoutRoute_isNil() async {
@@ -68,8 +78,11 @@ final class RouteViewModelRouteSummaryTests: XCTestCase {
         XCTAssertNil(viewModel.routeSummary)
     }
 
-    private func makeViewModelWithRoute(activityType: ActivityType) async -> RouteViewModel {
-        let viewModel = makeViewModel(directionsRepository: FakeDirectionsRepository(route: Self.route))
+    private func makeViewModelWithRoute(
+        activityType: ActivityType,
+        route: Route = RouteViewModelRouteSummaryTests.route
+    ) async -> RouteViewModel {
+        let viewModel = makeViewModel(directionsRepository: FakeDirectionsRepository(route: route))
         await waitUntil { viewModel.startPoint != nil }
         viewModel.onActivityTypeSelected(activityType)
         tapWaypoints(3, on: viewModel)

@@ -81,12 +81,12 @@
         }
       }
     },
-    "Generate Route" : {
+    "Generate route" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Generate Route"
+            "value" : "Generate route"
           }
         }
       }
@@ -177,16 +177,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start / Finish"
-          }
-        }
-      }
-    },
-    "Start Tracking" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start Tracking"
           }
         }
       }

@@ -47,8 +47,10 @@ public struct RouteView: View {
                 mapView: $mapView,
                 isMapLoaded: $isMapLoaded
             )
-            .ignoresSafeArea()
+            // Measured inside `ignoresSafeArea`: outside it the frame ends at the safe area, above the tab bar, and the
+            // padding came out short by the tab bar's height, so the panel covered the logo (D16).
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mapMaxY = $0 }
+            .ignoresSafeArea()
             // A performance test waits for the loaded identifier (docs/performance/ios-first-map-frame.md); the UI
             // tests find the map by the prefix.
             .accessibilityIdentifier(isMapLoaded ? "route.map.loaded" : "route.map")
@@ -253,6 +255,7 @@ public struct RouteView: View {
                 Text("route_planning_turn_on", bundle: .module)
             }
             .buttonStyle(PanelButtonStyle(kind: .primary))
+            .accessibilityIdentifier("route.turnOnRoutePlanningButton")
         }
         .frame(maxWidth: .infinity)
     }
@@ -299,6 +302,7 @@ struct GenerationErrorPanelContent: View {
                     Text("Try again", bundle: .module)
                 }
                 .buttonStyle(PanelButtonStyle(kind: .primary))
+                .accessibilityIdentifier("route.tryAgainButton")
             }
         }
     }
@@ -316,6 +320,7 @@ struct LocationPermissionOffBanner: View {
                 Text("Settings", bundle: .module)
             }
             .buttonStyle(PanelButtonStyle(kind: .primary))
+            .accessibilityIdentifier("route.settingsButton")
         }
     }
 }

@@ -25,9 +25,9 @@ final class RouteGenerateTwiceUITests: XCTestCase {
         let probe = UITestProbe(app: app)
         _ = try probe.releasedCounters()
 
-        // Positive signal first: the route arrived and the Start Tracking panel is shown.
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after the release")
+        // Positive signal first: the route arrived and the routed panel's Start is shown.
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after the release")
 
         let counters = try probe.refreshedCounters()
         XCTAssertEqual(counters.directions, 1, "Two taps on Generate must request directions once")

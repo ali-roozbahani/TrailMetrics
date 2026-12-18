@@ -37,21 +37,26 @@ struct RoutePanel<Content: View>: View {
         .padding(TrailSpacing.space4)
         .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusXl))
         .panelElevation()
+        // The UI tests check the panel's frame against the map's logo and the zoom buttons (D16).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("route.panel")
     }
 }
 
-/// The panel's content once a route exists: Reset and Start Tracking.
+/// The panel's content once a route exists (design/route/spec.md#route.routed): Reset, and Start with the play icon.
 struct StartTrackingPanel: View {
     let onResetClicked: () -> Void
     let onStartTrackingClicked: () -> Void
 
     var body: some View {
-        HStack(spacing: TrailSpacing.space3) {
+        PanelButtonRow {
             PanelResetButton(onResetClicked: onResetClicked)
             Button(action: onStartTrackingClicked) {
-                Text("Start Tracking", bundle: .module)
+                Label { Text("Start", bundle: .module) } icon: { Image(systemName: "play.fill") }
             }
             .buttonStyle(PanelButtonStyle(kind: .primary))
+            // The Tracking screen has a "Start" too (D6).
+            .accessibilityIdentifier("route.startButton")
         }
     }
 }
@@ -200,7 +205,7 @@ private struct ActivityTypeControl: View {
             }
         }
         .padding(4)
-        .background(TrailColor.surfaceVariant, in: RoundedRectangle(cornerRadius: 10))
+        .background(TrailColor.surfaceVariant, in: Capsule())
     }
 
     private func segment(for activityType: ActivityType) -> some View {
@@ -219,7 +224,7 @@ private struct ActivityTypeControl: View {
             .foregroundStyle(isSelected ? TrailColor.onPrimary : TrailColor.onSurface)
             .background(
                 isSelected ? TrailColor.primary : Color.clear,
-                in: RoundedRectangle(cornerRadius: 8)
+                in: Capsule()
             )
         }
         .buttonStyle(.plain)
@@ -310,7 +315,7 @@ struct GenerateRouteButton: View {
 
     var body: some View {
         Button(action: onGenerateRouteClicked) {
-            Text("Generate Route", bundle: .module)
+            Text("Generate route", bundle: .module)
         }
         .buttonStyle(PanelButtonStyle(kind: .primary))
         .disabled(!canGenerateRoute)
