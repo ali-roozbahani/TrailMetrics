@@ -155,7 +155,7 @@ class RouteButtonsAndSelectorTest {
     }
 
     @Test
-    fun `the type selector is a track in surface-variant with each icon above its label and the selected one primary`() {
+    fun `the type selector is a surface-variant track, each icon above its label, the selected one primary`() {
         assertTypeSelector(isDarkTheme = false)
     }
 
@@ -167,7 +167,10 @@ class RouteButtonsAndSelectorTest {
     private fun assertTypeSelector(isDarkTheme: Boolean) {
         show(EMPTY_TYPE, isDarkTheme = isDarkTheme)
 
-        val track = composeRule.onNodeWithTag(ROUTE_TYPE_SELECTOR_TAG).assertExists().fetchSemanticsNode().boundsInWindow
+        val track = composeRule.onNodeWithTag(ROUTE_TYPE_SELECTOR_TAG)
+            .assertExists()
+            .fetchSemanticsNode()
+            .boundsInWindow
         val trackPixel = windowPixel(x = track.left + EDGE_PX, y = track.center.y)
         assertEquals(colorScheme.surfaceVariant.toArgb(), trackPixel, "the track's color")
 

@@ -24,7 +24,8 @@ class ProcessDeathPlanPhase1Test {
         plan.seed()
         plan.launchApp()
 
-        // The routed panel: Reset and Start (Start alone is Start without a route, which the seeded plan does not show).
+        // The routed panel: Reset and Start (Start alone is Start without a route, which the seeded plan does not
+        // show).
         assertNotNull(
             plan.device.wait(Until.findObject(By.text("Reset")), ProcessDeathPlan.WAIT_MS),
             "the Route screen does not show the seeded plan (no Reset button)"

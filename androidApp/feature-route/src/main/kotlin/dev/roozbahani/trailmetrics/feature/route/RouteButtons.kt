@@ -25,9 +25,9 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 
 /*
  * The panel's buttons (`design/route/spec.md`, "Layout (both platforms)"; `design/route/index.html`, ".btn"):
- * `radius-full`, 48 dp tall (taller only when large text needs it), the label in 16 at weight 500. Primary buttons
- * (`primary`) carry the main action, Reset is tonal (`secondary-container`). Start shows a play icon; Generate route and
- * Try again have none.
+ * `radius-full`, 48 dp tall (taller only when large text needs it), the label in 16 at weight 500. Primary
+ * buttons (`primary`) carry the main action, Reset is tonal (`secondary-container`). Start shows a play icon;
+ * Generate route and Try again have none.
  */
 
 /** A primary button of the panel with the text [label]: Generate route and Try again. */
