@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.route
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.error.toUiError
@@ -555,6 +556,12 @@ class RouteScreenTest {
     // endregion
 
     // region Start Tracking and the profile sheet
+
+    @Test
+    fun `the profile button is drawn and touched at 48 dp`() {
+        // design/route/spec.md, "Layout (both platforms)": profile button top left, 48 dp on Android.
+        showRoute().assertProfileButtonSize(TrailSpacing.touchAndroid)
+    }
 
     @Test
     fun `Start Tracking with a saved profile starts tracking once with the route and the activity type`() {
