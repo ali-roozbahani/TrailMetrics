@@ -121,7 +121,7 @@ final class RouteLargeTextUITests: XCTestCase {
     private func assertPanelFits(
         in app: XCUIApplication, state: String, texts: [PanelText]
     ) {
-        let panel = app.otherElements["route.panel"]
+        let panel = app.routePanel
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "The Route panel not found (\(state))")
         XCTAssertLessThanOrEqual(
             panel.frame.height, app.frame.height / 2 + 1,

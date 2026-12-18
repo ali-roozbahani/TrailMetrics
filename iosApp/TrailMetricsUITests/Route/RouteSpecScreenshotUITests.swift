@@ -265,7 +265,7 @@ final class RouteSpecScreenshotUITests: XCTestCase {
     private func assertRouteLineAlongThePins(
         in pixels: ScreenPixels, app: XCUIApplication, dark: Bool, shotName: String
     ) throws {
-        let panel = app.otherElements["route.panel"]
+        let panel = app.routePanel
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "No route panel")
         let mapArea = CGRect(x: 0, y: 0, width: app.frame.width, height: panel.frame.minY)
         let pins = pixels.waypointPins(in: mapArea).sorted { $0.minX < $1.minX }
@@ -295,7 +295,7 @@ final class RouteSpecScreenshotUITests: XCTestCase {
     ) throws -> ScreenPixels {
         var area = app.frame
         if settleAbovePanelOnly {
-            let panel = app.otherElements["route.panel"]
+            let panel = app.routePanel
             XCTAssertTrue(panel.waitForExistence(timeout: 10), "No route panel")
             area = CGRect(x: 0, y: 0, width: app.frame.width, height: panel.frame.minY)
         }
