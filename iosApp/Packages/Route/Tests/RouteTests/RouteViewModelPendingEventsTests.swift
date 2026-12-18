@@ -34,7 +34,7 @@ final class RouteViewModelPendingEventsTests: XCTestCase {
     }
 
     func test_init_locationLoadFailsBeforeStreamExists_deliversErrorToFirstStream() async {
-        let locationRepository = FakeLocationRepository(failure: RouteError.MissingLocationPermission())
+        let locationRepository = FakeLocationRepository(failure: RouteError.LocationUnavailable(ex: nil))
         var viewModel = makeViewModel(locationRepository: locationRepository)
         await waitUntilOnlyReference(&viewModel)
         XCTAssertEqual(locationRepository.getCurrentLocationCallCount, 1)
@@ -45,7 +45,7 @@ final class RouteViewModelPendingEventsTests: XCTestCase {
         await waitUntil { !recorder.events.isEmpty }
         XCTAssertEqual(recorder.events.count, 1)
         XCTAssertTrue(
-            recorder.events.first?.shownError is RouteUiErrorMissingLocationPermission,
+            recorder.events.first?.shownError is RouteUiErrorLocationUnavailable,
             "got \(recorder.events)"
         )
     }
@@ -53,7 +53,7 @@ final class RouteViewModelPendingEventsTests: XCTestCase {
     func test_eventsWithoutConsumer_areDeliveredInOrderBeforeLaterEvents() async {
         let userProfileRepository = FakeUserProfileRepository()
         var viewModel = makeViewModel(
-            locationRepository: FakeLocationRepository(failure: RouteError.MissingLocationPermission()),
+            locationRepository: FakeLocationRepository(failure: RouteError.LocationUnavailable(ex: nil)),
             userProfileRepository: userProfileRepository
         )
         await waitUntilOnlyReference(&viewModel)
@@ -69,7 +69,7 @@ final class RouteViewModelPendingEventsTests: XCTestCase {
         guard recorder.events.count == 3 else {
             return XCTFail("Expected three events, got \(recorder.events)")
         }
-        XCTAssertTrue(recorder.events[0].shownError is RouteUiErrorMissingLocationPermission, "got \(recorder.events)")
+        XCTAssertTrue(recorder.events[0].shownError is RouteUiErrorLocationUnavailable, "got \(recorder.events)")
         guard case .requestUserProfile = recorder.events[1] else {
             return XCTFail("Expected requestUserProfile second, got \(recorder.events)")
         }
@@ -111,7 +111,7 @@ final class RouteViewModelPendingEventsTests: XCTestCase {
     func test_eventsWithoutConsumer_keepOnlyTheNewestUpToTheLimit() async {
         let userProfileRepository = FakeUserProfileRepository()
         var viewModel = makeViewModel(
-            locationRepository: FakeLocationRepository(failure: RouteError.MissingLocationPermission()),
+            locationRepository: FakeLocationRepository(failure: RouteError.LocationUnavailable(ex: nil)),
             userProfileRepository: userProfileRepository
         )
         await waitUntilOnlyReference(&viewModel)

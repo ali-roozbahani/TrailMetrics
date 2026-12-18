@@ -27,6 +27,9 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var isDisclosurePresented = false
     /// The user chose "Not now" on the disclosure: no location, no route planning until they accept.
     @Published public private(set) var isRoutePlanningOff = false
+    /// The system refused the location after the disclosure: the panel's banner offers Settings
+    /// (design/route/spec.md#route.error-offline). Checked again each time the app becomes active.
+    @Published public private(set) var isLocationPermissionOff = false
 
     public var canGenerateRoute: Bool {
         selectedActivityType != nil && startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
@@ -142,11 +145,15 @@ public class RouteViewModel: ObservableObject {
         Task {
             do {
                 let location = try await getCurrentLocationUseCase.invoke()
+                isLocationPermissionOff = false
                 // The start point of a plan with waypoints or a route stays (a restored one): they were
                 // planned from it.
                 guard !isPlannedFromStart, startPoint != location else { return }
                 startPoint = location
                 savePlan()
+            } catch where error.underlyingRouteError is RouteError.MissingLocationPermission {
+                // The panel's banner with Settings, not an alert (design/route/spec.md#route.error-offline).
+                isLocationPermissionOff = true
             } catch {
                 emitError(error)
             }
@@ -244,6 +251,12 @@ public class RouteViewModel: ObservableObject {
         waypoints = updatedWaypoints
         generatedRoute = nil
         savePlan()
+    }
+
+    /// The app is in the foreground again: the permission may have been turned on in Settings meanwhile.
+    public func onAppBecameActive() {
+        guard isLocationPermissionOff else { return }
+        loadCurrentLocation()
     }
 
     /// "Continue" on the disclosure: kept on the device, then the system's location request and route planning.

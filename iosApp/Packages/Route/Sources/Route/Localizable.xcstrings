@@ -543,6 +543,39 @@
           }
         }
       }
+    },
+    "route_error_location_permission_off" : {
+      "comment" : "The Route panel's banner while the location permission is off; Settings sits under it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location permission is off."
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "comment" : "The button under the Route panel's location permission banner: opens the app's page in the Settings app.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "route_start_needs_location" : {
+      "comment" : "Under the disabled Start (no route) while the location permission is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start needs your location."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

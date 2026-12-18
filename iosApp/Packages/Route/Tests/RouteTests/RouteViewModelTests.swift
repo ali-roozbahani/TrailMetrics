@@ -25,17 +25,13 @@ final class RouteViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isLoading)
     }
 
-    func test_init_missingLocationPermission_emitsShowErrorMissingLocationPermission() async {
+    func test_init_missingLocationPermission_turnsThePermissionBannerOn() async {
         let viewModel = makeViewModel(
             locationRepository: FakeLocationRepository(failure: RouteError.MissingLocationPermission())
         )
-        let recorder = EventRecorder(viewModel.makeEventsStream())
-        defer { recorder.stop() }
 
-        await waitUntil { !recorder.events.isEmpty }
+        await waitUntil { viewModel.isLocationPermissionOff }
 
-        XCTAssertEqual(recorder.events.count, 1)
-        XCTAssertTrue(recorder.events.first?.shownError is RouteUiErrorMissingLocationPermission)
         XCTAssertNil(viewModel.startPoint)
     }
 

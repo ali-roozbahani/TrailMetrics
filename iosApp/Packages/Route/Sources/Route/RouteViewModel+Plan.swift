@@ -26,9 +26,15 @@ extension RouteViewModel {
         selectedActivityType != nil && waypoints.isEmpty && generatedRoute == nil
     }
 
-    /// Start without a route needs the current location as its start point: shown but disabled until it is known.
+    /// The start pin: none while the permission is off, unless something was planned from it.
+    public var startPointOnMap: Coordinates? {
+        isLocationPermissionOff && !isPlannedFromStart ? nil : startPoint
+    }
+
+    /// Start without a route needs the current location as its start point: shown but disabled until it is known, and
+    /// while the permission is off (a restored plan's start point is an old location).
     public var canStartWithoutRoute: Bool {
-        showsStartWithoutRoute && startPoint != nil
+        showsStartWithoutRoute && startPoint != nil && !isLocationPermissionOff
     }
 
     /// The routed panel's distance and estimated time (design/route/spec.md#route.routed): nil without a route or a

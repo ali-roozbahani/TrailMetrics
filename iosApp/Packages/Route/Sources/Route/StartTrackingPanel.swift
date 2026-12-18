@@ -58,10 +58,12 @@ struct StartTrackingPanel: View {
 
 /// The panel's content with no point (design/route/spec.md#route.empty-no-type, #route.empty-type): the hint, then
 /// Start, which starts tracking from the current location with no planned route (D4). Disabled while no type is chosen
-/// (`hint` is then `.chooseToStart`) and until that location is known.
+/// (`hint` is then `.chooseToStart`) and until that location is known; while the permission is off, a line under it
+/// says why ("Edge cases").
 struct StartWithoutRoutePanelContent: View {
     let hint: ActivityTypeHint?
     let canStart: Bool
+    let isLocationPermissionOff: Bool
     let onStartClicked: () -> Void
 
     var body: some View {
@@ -83,6 +85,12 @@ struct StartWithoutRoutePanelContent: View {
             .disabled(!canStart)
             // The Tracking screen has a "Start" too (D6).
             .accessibilityIdentifier("route.startWithoutRouteButton")
+            if isLocationPermissionOff {
+                Text("route_start_needs_location", bundle: .module)
+                    .font(TrailFont.bodySmall)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
