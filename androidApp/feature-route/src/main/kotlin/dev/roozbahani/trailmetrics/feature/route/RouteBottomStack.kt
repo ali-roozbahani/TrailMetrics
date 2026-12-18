@@ -151,6 +151,7 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
         PlanPhase.Generating -> GeneratingContent(type = state.selectedActivityType)
         PlanPhase.Routed -> if (state.startPoint != null) {
             RoutedContent(
+                estimate = state.routeEstimate,
                 onResetClicked = onResetClicked,
                 onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
             )
@@ -197,20 +198,6 @@ private val TypeHint.textRes: Int
         TypeHint.ChooseToStart -> R.string.hint_choose_activity_type_to_start
         TypeHint.ChooseFirst -> R.string.hint_choose_activity_type_first
     }
-
-/** Reset and Start Tracking, once a route exists. */
-@Composable
-private fun RoutedContent(onResetClicked: () -> Unit, onStartTrackingClicked: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2, Alignment.CenterHorizontally)
-    ) {
-        ResetButton(onClick = onResetClicked)
-        Button(onClick = onStartTrackingClicked) {
-            Text(stringResource(R.string.btn_start_tracking))
-        }
-    }
-}
 
 /** Zoom in over zoom out, as one group on `surface` (`design/route/index.html`), each button 48 dp. */
 @Composable

@@ -21,6 +21,18 @@
     <string name="status_generating_running_route">Generating your running route…</string>
     <string name="status_generating_cycling_route">Generating your cycling route…</string>
     <string name="status_generating_walking_route">Generating your walking route…</string>
+    <!-- route.routed: the label under the route's length. -->
+    <string name="label_route_distance">Distance</string>
+    <!-- route.routed: the time the route takes at the type's default speed (D1), under an hour; %1$d: the minutes. -->
+    <string name="route_estimated_time_minutes">≈ %1$d min</string>
+    <!-- route.routed: the estimated time, a whole number of hours; %1$d: the hours. -->
+    <string name="route_estimated_time_hours">≈ %1$d h</string>
+    <!-- route.routed: the estimated time from an hour on; %1$d: the hours, %2$d: the minutes past them. -->
+    <string name="route_estimated_time_hours_minutes">≈ %1$d h %2$d min</string>
+    <!-- route.routed: the label under the estimated time; the type in lower case, as the design writes it. -->
+    <string name="label_estimated_time_running">Estimated time · running</string>
+    <string name="label_estimated_time_cycling">Estimated time · cycling</string>
+    <string name="label_estimated_time_walking">Estimated time · walking</string>
     <string name="btn_reset_route">Reset route</string>
     <string name="btn_start_tracking">Start Tracking</string>
     <string name="title_profile_settings">Profile and settings</string>
