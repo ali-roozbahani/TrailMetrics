@@ -29,8 +29,10 @@ final class RouteLargeTextUITests: XCTestCase {
         let startWithoutRoute = app.buttons["route.startWithoutRouteButton"]
         XCTAssertTrue(startWithoutRoute.waitForExistence(timeout: 10), "No empty panel")
         assertPanelFits(in: app, state: "empty", texts: [
-            (startWithoutRoute, "Start", .headline),
-            (app.staticTexts["Choose an activity type to start."], "Choose an activity type to start.", .subheadline)
+            PanelText(startWithoutRoute, "Start", .headline),
+            PanelText(
+                app.staticTexts["Choose an activity type to start."], "Choose an activity type to start.", .subheadline
+            )
         ])
 
         app.chooseRouteActivityType()
@@ -39,9 +41,9 @@ final class RouteLargeTextUITests: XCTestCase {
         let counter = app.staticTexts["1 of 3 points"]
         XCTAssertTrue(counter.waitForExistence(timeout: 10), "No placing panel")
         assertPanelFits(in: app, state: "placing", texts: [
-            (counter, "1 of 3 points", .headline),
-            (app.staticTexts["Tap a point to remove it"], "Tap a point to remove it", .caption1),
-            (app.buttons["route.resetButton"], "Reset", .headline)
+            PanelText(counter, "1 of 3 points", .headline),
+            PanelText(app.staticTexts["Tap a point to remove it"], "Tap a point to remove it", .caption1),
+            PanelText(app.buttons["route.resetButton"], "Reset", .headline)
         ])
 
         addWaypoint.tap()
@@ -51,22 +53,24 @@ final class RouteLargeTextUITests: XCTestCase {
         XCTAssertTrue(placed.waitForExistence(timeout: 10), "No ready panel")
         let generateButton = app.buttons["route.generateButton"]
         assertPanelFits(in: app, state: "ready", texts: [
-            (placed, "3 points placed", .headline),
-            (app.buttons["route.resetButton"], "Reset", .headline),
-            (generateButton, "Generate route", .headline)
+            PanelText(placed, "3 points placed", .headline),
+            PanelText(app.buttons["route.resetButton"], "Reset", .headline),
+            PanelText(generateButton, "Generate route", .headline)
         ])
 
         generateButton.tap()
         let generating = app.staticTexts["Generating your running route…"]
         XCTAssertTrue(generating.waitForExistence(timeout: 10), "No generating panel")
-        assertPanelFits(in: app, state: "generating", texts: [(generating, "Generating your running route…", .body)])
+        assertPanelFits(in: app, state: "generating", texts: [
+            PanelText(generating, "Generating your running route…", .body)
+        ])
 
         _ = try UITestProbe(app: app).releasedCounters()
         XCTAssertTrue(app.routeStartButton.waitForExistence(timeout: 10), "No routed panel after the release")
         assertPanelFits(in: app, state: "routed", texts: [
-            (app.staticTexts["Distance"], "Distance", .caption1),
-            (app.buttons["route.resetButton"], "Reset", .headline),
-            (app.routeStartButton, "Start", .headline)
+            PanelText(app.staticTexts["Distance"], "Distance", .caption1),
+            PanelText(app.buttons["route.resetButton"], "Reset", .headline),
+            PanelText(app.routeStartButton, "Start", .headline)
         ])
     }
 
@@ -79,13 +83,26 @@ final class RouteLargeTextUITests: XCTestCase {
         let banner = app.staticTexts["No connection. Your points are kept."]
         XCTAssertTrue(banner.waitForExistence(timeout: 10), "No error banner")
         assertPanelFits(in: app, state: "error-offline", texts: [
-            (banner, "No connection. Your points are kept.", .subheadline),
-            (app.buttons["route.resetButton"], "Reset", .headline),
-            (app.buttons["route.tryAgainButton"], "Try again", .headline)
+            PanelText(banner, "No connection. Your points are kept.", .subheadline),
+            PanelText(app.buttons["route.resetButton"], "Reset", .headline),
+            PanelText(app.buttons["route.tryAgainButton"], "Try again", .headline)
         ])
     }
 
     // MARK: - Steps
+
+    /// A text of the panel: the element that shows it, the text and its text style.
+    private struct PanelText {
+        let element: XCUIElement
+        let text: String
+        let style: UIFont.TextStyle
+
+        init(_ element: XCUIElement, _ text: String, _ style: UIFont.TextStyle) {
+            self.element = element
+            self.text = text
+            self.style = style
+        }
+    }
 
     @MainActor
     private func launchedLargeText(_ scenario: String) -> XCUIApplication {
@@ -102,7 +119,7 @@ final class RouteLargeTextUITests: XCTestCase {
     /// word.
     @MainActor
     private func assertPanelFits(
-        in app: XCUIApplication, state: String, texts: [(XCUIElement, String, UIFont.TextStyle)]
+        in app: XCUIApplication, state: String, texts: [PanelText]
     ) {
         let panel = app.otherElements["route.panel"]
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "The Route panel not found (\(state))")
@@ -112,15 +129,16 @@ final class RouteLargeTextUITests: XCTestCase {
         )
         app.assertRoutePanelLeavesMapControlsUncovered(state: state)
 
-        let selector: [(XCUIElement, String, UIFont.TextStyle)] = [
-            (app.staticTexts["Activity type"], "Activity type", .caption1),
-            (app.buttons["Running"], "Running", .caption1),
-            (app.buttons["Cycling"], "Cycling", .caption1),
-            (app.buttons["Walking"], "Walking", .caption1)
+        let selector = [
+            PanelText(app.staticTexts["Activity type"], "Activity type", .caption1),
+            PanelText(app.buttons["Running"], "Running", .caption1),
+            PanelText(app.buttons["Cycling"], "Cycling", .caption1),
+            PanelText(app.buttons["Walking"], "Walking", .caption1)
         ]
-        for (element, text, style) in selector + texts {
+        for panelText in selector + texts {
+            let (element, text) = (panelText.element, panelText.text)
             XCTAssertTrue(element.exists, "'\(text)' not found in the panel (\(state))")
-            let wordWidth = Self.longestWordWidth(of: text, style: style)
+            let wordWidth = Self.longestWordWidth(of: text, style: panelText.style)
             XCTAssertGreaterThanOrEqual(
                 element.frame.width + 1, wordWidth,
                 "'\(text)' is cut or split inside a word (\(state)): \(element.frame.width) pt wide, its longest "
