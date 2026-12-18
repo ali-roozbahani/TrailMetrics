@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -62,7 +62,7 @@ internal fun RouteStartButton(onClick: () -> Unit, modifier: Modifier = Modifier
             imageVector = Icons.Rounded.PlayArrow,
             contentDescription = null,
             modifier = Modifier
-                .size(START_ICON_SIZE)
+                .size(ROUTE_ICON_SIZE)
                 .testTag(ROUTE_START_ICON_TAG)
         )
         Spacer(Modifier.width(TrailSpacing.space2))
@@ -79,7 +79,8 @@ internal fun ResetButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         shape = RouteButtonShape,
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding
     ) {
-        Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+        // Start over: the spec's arrow.counterclockwise.
+        Icon(imageVector = Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(ROUTE_ICON_SIZE))
         Spacer(Modifier.width(TrailSpacing.space2))
         RouteButtonLabel(R.string.btn_reset)
     }
@@ -96,7 +97,10 @@ private val RouteButtonShape = RoundedCornerShape(TrailRadius.radiusFull)
 /** The height of every panel button on Android (`design/route/spec.md`, "Layout"). */
 private val ROUTE_BUTTON_HEIGHT = 48.dp
 
-/** The play icon of Start (`design/route/index.html`, `ic('play',22)`). */
-private val START_ICON_SIZE = 22.dp
+/**
+ * The size of every icon of the Route screen and the profile sheet: Material Symbols rounded, 24 dp
+ * (`design/route/spec.md`, "Platform notes").
+ */
+internal val ROUTE_ICON_SIZE = 24.dp
 
 internal const val ROUTE_START_ICON_TAG = "route_start_icon"
