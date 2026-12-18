@@ -106,7 +106,7 @@ struct PanelResetButton: View {
 
     var body: some View {
         Button(action: onResetClicked) {
-            Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.clockwise") }
+            Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.counterclockwise") }
         }
         .buttonStyle(PanelButtonStyle(kind: .tonal))
         // The identifier of the top bar's Reset it replaces: the UI tests find Reset by it.
