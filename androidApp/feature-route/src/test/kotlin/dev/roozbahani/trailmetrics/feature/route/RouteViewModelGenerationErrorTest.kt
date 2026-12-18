@@ -1,6 +1,5 @@
 package dev.roozbahani.trailmetrics.feature.route
 
-import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
@@ -100,21 +99,21 @@ class RouteViewModelGenerationErrorTest {
 
     @Test
     fun `each other directions failure is shown as Route's own error and sends no event`() = runTest(testScheduler) {
-        val expected = listOf(
-            RouteError.DirectionsApiError(IllegalStateException("No routes found")) to GenerationError.NoRoute,
-            RouteError.InsufficientWaypoints(required = 3, actual = 1) to GenerationError.NoRoute,
-            RouteError.LocationUnavailable() to GenerationError.Shared(RouteUiError.LocationUnavailable),
-            RouteError.MissingLocationPermission() to GenerationError.Shared(RouteUiError.MissingLocationPermission)
+        val errors = listOf(
+            RouteError.DirectionsApiError(IllegalStateException("No routes found")),
+            RouteError.InsufficientWaypoints(required = 3, actual = 1),
+            RouteError.LocationUnavailable(),
+            RouteError.MissingLocationPermission()
         )
 
-        expected.forEach { (error, generationError) ->
+        errors.forEach { error ->
             directionsRepository.closedRouteResult = Result.failure(error)
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
 
             viewModel.generateWithThreePoints()
 
-            assertEquals(generationError, viewModel.state.value.generationError, "$error")
+            assertEquals(GenerationError.NotGenerated, viewModel.state.value.generationError, "$error")
             assertEquals(3, viewModel.state.value.waypoints.size, "$error")
             assertTrue(events.isEmpty(), "$error: $events")
         }
@@ -169,7 +168,7 @@ class RouteViewModelGenerationErrorTest {
     }
 
     @Test
-    fun `a type change clears the error, whose text named the type`() = runTest(testScheduler) {
+    fun `a type change clears the error and shows the points for a new route`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.generateWithThreePoints()
 

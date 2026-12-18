@@ -22,9 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
-import dev.roozbahani.trailmetrics.core.error.RouteUiError
-import dev.roozbahani.trailmetrics.core.error.stringRes
-import dev.roozbahani.trailmetrics.domain.model.ActivityType
 
 /**
  * `route.error-offline`: the banner that says why the directions call failed, then Reset (one part of the row) and a
@@ -34,12 +31,11 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityType
 @Composable
 internal fun FailedContent(
     error: GenerationError,
-    activityType: ActivityType?,
     isTryAgainEnabled: Boolean,
     onResetClicked: () -> Unit,
     onTryAgainClicked: () -> Unit
 ) {
-    ErrorBanner(text = stringResource(error.textRes(activityType)))
+    ErrorBanner(text = stringResource(error.textRes))
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
@@ -77,18 +73,13 @@ private fun ErrorBanner(text: String) {
     }
 }
 
-/** Route's own text for [this] (D2); a route not found names the [activityType], the shared text without one. */
-@StringRes
-private fun GenerationError.textRes(activityType: ActivityType?): Int = when (this) {
-    GenerationError.NoConnection -> R.string.error_no_connection_points_kept
-    GenerationError.NoRoute -> when (activityType) {
-        ActivityType.Running -> R.string.error_no_running_route_found
-        ActivityType.Cycling -> R.string.error_no_cycling_route_found
-        ActivityType.Walking -> R.string.error_no_walking_route_found
-        null -> RouteUiError.General.stringRes
+/** Route's own text for [this] (D2). */
+@get:StringRes
+private val GenerationError.textRes: Int
+    get() = when (this) {
+        GenerationError.NoConnection -> R.string.error_no_connection_points_kept
+        GenerationError.NotGenerated -> R.string.error_route_not_generated
     }
-    is GenerationError.Shared -> error.stringRes
-}
 
 /** `design/route/spec.md#route.error-offline`: "Error text is short: two lines at most." */
 private const val BANNER_MAX_LINES = 2

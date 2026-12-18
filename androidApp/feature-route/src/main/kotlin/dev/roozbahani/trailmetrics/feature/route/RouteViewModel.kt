@@ -334,7 +334,7 @@ data class RouteState(
 
     /**
      * The plan with [activityType] chosen, without its route, which depended on the type, and without the error of the
-     * last directions call, which named the type; null when nothing changes: the type is locked while the directions
+     * last directions call, made for the old type; null when nothing changes: the type is locked while the directions
      * call runs, or it is the one already chosen (no second, paid, call).
      */
     internal fun withActivityType(activityType: ActivityType): RouteState? =

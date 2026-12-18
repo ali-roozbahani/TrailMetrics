@@ -160,7 +160,6 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
         PlanPhase.Failed -> state.generationError?.let { error ->
             FailedContent(
                 error = error,
-                activityType = state.selectedActivityType,
                 isTryAgainEnabled = state.isGenerateEnabled,
                 onResetClicked = onResetClicked,
                 onTryAgainClicked = { onAction(RouteAction.GenerateRouteClicked) }

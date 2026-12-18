@@ -489,7 +489,7 @@ class RouteScreenTest {
         directionsRepository.closedRouteResult = Result.failure(error)
 
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
-            .assertErrorBannerShown(R.string.error_no_running_route_found)
+            .assertErrorBannerShown(R.string.error_route_not_generated)
             .assertMessageNotShown(error.toUiError().stringRes)
             .assertPanelNotShown()
             .assertNotLoading()
@@ -544,7 +544,7 @@ class RouteScreenTest {
             Result.failure(RouteError.DirectionsApiError(IllegalStateException("ZERO_RESULTS")))
 
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
-            .assertErrorBannerShown(R.string.error_no_running_route_found)
+            .assertErrorBannerShown(R.string.error_route_not_generated)
             .tapMap(WP_D)
             .assertErrorBannerNotShown()
             .assertReadyShown(4)
