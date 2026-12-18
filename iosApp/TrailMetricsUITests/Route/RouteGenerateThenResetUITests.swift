@@ -68,7 +68,7 @@ final class RouteGenerateThenResetUITests: XCTestCase {
         XCTAssertEqual(counters.waypoints, 0, "The Reset left waypoints on the map")
 
         // Absence only after the positive signals above.
-        XCTAssertFalse(app.buttons["Start Tracking"].exists, "A route from before the Reset was shown")
+        XCTAssertFalse(app.routeStartButton.exists, "A route from before the Reset was shown")
         XCTAssertFalse(generateButton.exists, "Generate came back with no point: the Reset cleared the waypoints")
         XCTAssertTrue(startWithoutRoute.exists, "The release brought back a state other than no point")
     }
