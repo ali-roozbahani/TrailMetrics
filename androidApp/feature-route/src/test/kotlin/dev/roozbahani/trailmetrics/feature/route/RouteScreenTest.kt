@@ -484,37 +484,71 @@ class RouteScreenTest {
     }
 
     @Test
-    fun `a failed directions call shows the error and Generate can be tapped again while it is shown`() {
+    fun `a failed directions call keeps the points and shows the banner, and Try again generates the route`() {
         val error = RouteError.DirectionsApiError(IllegalStateException("quota exceeded"))
         directionsRepository.closedRouteResult = Result.failure(error)
 
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
-            .assertMessageShown(error.toUiError().stringRes)
+            .assertErrorBannerShown(R.string.error_no_running_route_found)
+            .assertMessageNotShown(error.toUiError().stringRes)
             .assertPanelNotShown()
             .assertNotLoading()
-            .assertGenerateEnabled()
+            .assertPointsAndPreviewKept(3)
 
         directionsRepository.closedRouteResult = Result.success(GENERATED_ROUTE)
-        // The test clock has not passed the snackbar's duration: the error is still shown.
-        robot.assertMessageShown(error.toUiError().stringRes)
-            .clickGenerate()
+        robot.clickTryAgain()
             .assertPanelShown()
+            .assertErrorBannerNotShown()
         assertEquals(2, directionsRepository.requests.size)
     }
 
     @Test
-    fun `a directions call with no connection shows the no-connection message and Retry generates the route`() {
+    fun `a directions call with no connection shows the no-connection banner and Try again generates the route`() {
         directionsRepository.closedRouteResult =
             Result.failure(RouteError.NoConnection(IllegalStateException("offline")))
 
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
-            .assertMessageShown(RouteUiError.NoConnection.stringRes)
+            .assertErrorBannerShown(R.string.error_no_connection_points_kept)
+            .assertMessageNotShown(RouteUiError.NoConnection.stringRes)
             .assertPanelNotShown()
+            .assertPointsAndPreviewKept(3)
 
         directionsRepository.closedRouteResult = Result.success(GENERATED_ROUTE)
-        robot.clickRetry()
+        val gate = CompletableDeferred<Unit>()
+        directionsRepository.gate = gate
+        robot.clickTryAgain()
+            .assertGeneratingShown(ActivityType.Running)
+            .assertErrorBannerNotShown()
+        gate.complete(Unit)
+        robot.waitForIdle()
             .assertPanelShown()
+            .assertErrorBannerNotShown()
         assertEquals(2, directionsRepository.requests.size)
+    }
+
+    @Test
+    fun `the error banner's Reset clears the points and shows Start without a route`() {
+        directionsRepository.closedRouteResult =
+            Result.failure(RouteError.NoConnection(IllegalStateException("offline")))
+
+        showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
+            .assertErrorBannerShown(R.string.error_no_connection_points_kept)
+            .clickResetInPanel()
+            .assertErrorBannerNotShown()
+            .assertStartWithoutRouteShown(enabled = true)
+    }
+
+    @Test
+    fun `a point added while the error banner is shown brings back Generate route`() {
+        directionsRepository.closedRouteResult =
+            Result.failure(RouteError.DirectionsApiError(IllegalStateException("ZERO_RESULTS")))
+
+        showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
+            .assertErrorBannerShown(R.string.error_no_running_route_found)
+            .tapMap(WP_D)
+            .assertErrorBannerNotShown()
+            .assertReadyShown(4)
+            .assertGenerateEnabled()
     }
 
     // endregion

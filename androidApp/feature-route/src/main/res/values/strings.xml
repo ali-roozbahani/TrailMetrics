@@ -44,7 +44,13 @@
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="btn_save">Save</string>
-    <string name="btn_retry">Retry</string>
+    <!-- route.error-offline: the banner after a failed directions call, two lines at most. -->
+    <string name="error_no_connection_points_kept">No connection. Your points are kept.</string>
+    <!-- route.error-offline: the directions call found no route; the type in lower case, as the design writes it. -->
+    <string name="error_no_running_route_found">No running route found here.</string>
+    <string name="error_no_cycling_route_found">No cycling route found here.</string>
+    <string name="error_no_walking_route_found">No walking route found here.</string>
+    <string name="btn_try_again">Try again</string>
     <string name="btn_privacy_policy">Privacy Policy</string>
     <string name="msg_privacy_policy_no_browser">No app can open the link. The privacy policy is at %1$s</string>
     <string name="cd_user_profile">User Profile</string>

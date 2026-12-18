@@ -94,9 +94,9 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNodeWithText(string(R.string.btn_generate_route)).performClick()
     }
 
-    /** The Retry action of the no-connection snackbar. */
-    fun clickRetry() = apply {
-        rule.onNodeWithText(string(R.string.btn_retry)).performClick()
+    /** Try again of the error banner (`route.error-offline`), which generates the route again. */
+    fun clickTryAgain() = apply {
+        rule.onNode(hasText(string(R.string.btn_try_again)) and hasClickAction() and inPanel).performClick()
     }
 
     fun doubleTapGenerate() = apply {
@@ -297,8 +297,9 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
 
     /**
      * No routed content in the panel; see [assertPanelShown]. Start Tracking is never there; Reset is hidden while the
-     * route is generated (`route.generating`, its spinner shown), and in the panel while placing and when ready. A7
-     * (the error banner) restores the spec's assertion for the error state.
+     * route is generated (`route.generating`, its spinner shown), and in the panel while placing and when ready. After
+     * a failed directions call (the ViewModel holds its error) the panel shows the banner with Reset and Try again
+     * (`route.error-offline`).
      */
     fun assertPanelNotShown() = apply {
         rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
@@ -306,6 +307,66 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
             .fetchSemanticsNodes()
             .isNotEmpty()
         if (isGenerating) rule.onNodeWithText(string(R.string.btn_reset_route)).assertDoesNotExist()
+        if (viewModel.state.value.generationError != null) assertErrorBannerButtonsShown()
+    }
+
+    /**
+     * `route.error-offline`: [message] once on screen, in the panel's banner (so in no snackbar), drawn on
+     * `error-container`, with Reset (tonal) and Try again (`primary`) below it and no Generate route.
+     */
+    fun assertErrorBannerShown(@StringRes message: Int) = apply {
+        rule.onAllNodesWithText(string(message)).assertCountEquals(1)
+        rule.onNode(hasText(string(message)) and hasAnyAncestor(hasTestTag(ROUTE_ERROR_BANNER_TAG)) and inPanel)
+            .assertExists()
+        assertErrorBannerButtonsShown()
+        assertGenerateNotShown()
+        val banner = rule.onNode(hasTestTag(ROUTE_ERROR_BANNER_TAG)).fetchSemanticsNode().boundsInWindow
+        // At its left end, inside the rounded corners and left of the text.
+        val bannerPixel = windowPixel(x = banner.left + BANNER_EDGE_PX, y = banner.center.y)
+        assertEquals(colorScheme.errorContainer.toArgb(), bannerPixel, "the banner's container color")
+        val tryAgain = rule.onNode(hasText(string(R.string.btn_try_again)) and hasClickAction() and inPanel)
+            .fetchSemanticsNode()
+            .boundsInWindow
+        val tryAgainPixel = windowPixel(x = tryAgain.left + tryAgain.height / 4, y = tryAgain.center.y)
+        assertEquals(colorScheme.primary.toArgb(), tryAgainPixel, "Try again's container color")
+        val bannerBottom = banner.bottom
+        listOf(R.string.btn_reset_route, R.string.btn_try_again).forEach { button ->
+            val top = rule.onNode(hasText(string(button)) and hasClickAction() and inPanel)
+                .fetchSemanticsNode()
+                .boundsInWindow
+                .top
+            assertTrue(bannerBottom <= top, "the banner is above ${string(button)}")
+        }
+    }
+
+    /** Reset and an enabled Try again in the panel, Try again to the right of Reset. */
+    private fun assertErrorBannerButtonsShown() {
+        rule.onNode(hasTestTag(ROUTE_ERROR_BANNER_TAG) and inPanel).assertExists()
+        val reset = rule.onNode(hasText(string(R.string.btn_reset_route)) and hasClickAction() and inPanel)
+            .assertExists()
+            .fetchSemanticsNode()
+            .boundsInWindow
+        val tryAgain = rule.onNode(hasText(string(R.string.btn_try_again)) and hasClickAction() and inPanel)
+            .assertIsEnabled()
+            .fetchSemanticsNode()
+            .boundsInWindow
+        assertTrue(reset.right <= tryAgain.left, "Reset is left of Try again")
+    }
+
+    /** No error banner and no Try again. */
+    fun assertErrorBannerNotShown() = apply {
+        rule.onNode(hasTestTag(ROUTE_ERROR_BANNER_TAG)).assertDoesNotExist()
+        rule.onNodeWithText(string(R.string.btn_try_again)).assertDoesNotExist()
+    }
+
+    /**
+     * The plan keeps [count] waypoints and the dashed preview (`route.error-offline`: "Points and the dashed line are
+     * kept"), read from the state the map draws, as the map is not rendered here.
+     */
+    fun assertPointsAndPreviewKept(count: Int) = apply {
+        val state = viewModel.state.value
+        assertEquals(count, state.waypoints.size, "the waypoints are kept")
+        assertTrue(state.previewPath.isNotEmpty(), "the dashed preview is kept")
     }
 
     /** The "Activity type" label, the three types and [contentTexts] are each inside the panel. */
@@ -485,6 +546,9 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
 
         /** The points of a route (`design/route/spec.md#route.ready`). */
         const val REQUIRED_POINTS = 3
+
+        /** Pixels from the banner's left edge: inside its rounded corners at its vertical center, left of its text. */
+        const val BANNER_EDGE_PX = 6f
     }
 }
 
