@@ -97,6 +97,9 @@ Decisions of this plan, approved with it:
 - **D14** (the owner, 2026-12-17) `IOS_UI_LIMIT` is 1500 s (I4, config/ui-test-limits.properties); the iOS trigger is 80 % of it,
   1200 s, measured from each gate's log. Measured: the gates of I1 and I4, 40 and 43 UI tests, 771.5 s and 823.7 s of tests,
   890 s and 977 s for the step.
+- **D15** (the designer's decision, given by the owner on 2026-12-18 at the review stop) The Route screen shows the distance
+  with one decimal ("4.2 km"), as the spec says; the Tracking screen keeps its format. A9 and I9 own it, as they change the
+  texts.
 
 ## Design
 
@@ -490,7 +493,10 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   acceptance:
     - Buttons are radius-full and 48 dp tall; the labels are "Generate route", "Start", "Reset" and "Try again"; the type
       selector is a tonal track in surface-variant with the icon above the label, the selected segment filled primary.
-  tier2: RouteScreenTest; ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test and MinifiedAppSmokeTest changed as named.
+    - D15: the routed panel shows the distance with one decimal in the locale's unit ("4.2 km", "0.8 mi"), as the spec says,
+      formatted in feature-route; core-ui's MetricTexts and the Tracking screen keep their format.
+  tier2: RouteScreenTest (the routed distance cases to one decimal); ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test
+    and MinifiedAppSmokeTest changed as named.
 
 - id: I9
   title: iOS Route's buttons, labels and type selector follow the design
@@ -508,7 +514,10 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   acceptance:
     - Buttons are capsules 50 pt tall; the same four labels; the selector track's corners are full; the Route buttons have
       accessibility identifiers and the UI tests use them (D6).
-  tier2: LocalizationTests; the XCUITests listed for I9 changed as named.
+    - D15: the routed panel shows the distance with one decimal in the locale's unit ("4.2 km", "2.6 mi"), as the spec says,
+      formatted in the Route package; DesignSystem's MetricsFormat and the Tracking screen keep their format.
+  tier2: LocalizationTests; RouteViewModelRouteSummaryTests (the distance to one decimal); the XCUITests listed for I9
+    changed as named.
 
 - id: A10
   title: Android Route's icons are Material Symbols rounded
