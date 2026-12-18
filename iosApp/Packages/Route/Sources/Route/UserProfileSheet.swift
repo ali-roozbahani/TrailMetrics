@@ -50,8 +50,18 @@ struct UserProfileSheet: View {
                 // Opens the published policy in the browser (owner decision of 2026-12-10; App Store 5.1.1(i)).
                 if let privacyPolicyURL = PrivacyPolicy.url {
                     Section {
-                        Link(destination: privacyPolicyURL) { Text("Privacy Policy", bundle: .module) }
-                            .listRowBackground(TrailColor.surfaceContainerHigh)
+                        Link(destination: privacyPolicyURL) {
+                            HStack {
+                                Text("Privacy Policy", bundle: .module)
+                                Spacer()
+                                // Hidden so that the link's accessibility label stays "Privacy Policy" alone.
+                                Image(systemName: "chevron.right")
+                                    .imageScale(.small)
+                                    .foregroundStyle(TrailColor.onSurfaceVariant)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .listRowBackground(TrailColor.surfaceContainerHigh)
                     }
                 }
             }

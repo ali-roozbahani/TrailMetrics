@@ -136,7 +136,7 @@ public struct RouteView: View {
             Button {
                 showProfileSheet = true
             } label: {
-                Image(systemName: "person.fill")
+                Image(systemName: "person")
                     .foregroundStyle(TrailColor.primary)
                     .padding(12)
                     .background(TrailColor.surface, in: Circle())
