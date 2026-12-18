@@ -9,6 +9,7 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,15 +44,24 @@ class LocationPermissionRequestTest {
 
     private val registry = RecordingRegistry()
     private var grantedCalls = 0
+    private var refusedCalls = 0
 
-    private fun showHost() {
+    /** With [handlesRefusal], the host passes `onRefused` (as Route does) and offers its own Settings button. */
+    private fun showHost(handlesRefusal: Boolean = false) {
         val owner = object : ActivityResultRegistryOwner {
             override val activityResultRegistry: ActivityResultRegistry = registry
         }
         composeRule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                val locationRequest = rememberLocationPermissionRequest(onGranted = { grantedCalls++ })
-                Button(onClick = { locationRequest.request() }) { Text(REQUEST_BUTTON) }
+                val locationRequest = if (handlesRefusal) {
+                    rememberLocationPermissionRequest(onGranted = { grantedCalls++ }, onRefused = { refusedCalls++ })
+                } else {
+                    rememberLocationPermissionRequest(onGranted = { grantedCalls++ })
+                }
+                Column {
+                    Button(onClick = { locationRequest.request() }) { Text(REQUEST_BUTTON) }
+                    Button(onClick = { locationRequest.openAppSettings() }) { Text(SETTINGS_BUTTON) }
+                }
             }
         }
         composeRule.waitForIdle()
@@ -235,6 +245,70 @@ class LocationPermissionRequestTest {
         assertEquals(1, registry.launches.size, "no new system request")
     }
 
+    @Test
+    fun `with onRefused the disclosure still comes before the first system request`() {
+        showHost(handlesRefusal = true)
+
+        clickRequest()
+
+        assertShown(R.string.permission_location_disclosure_title)
+        assertTrue(registry.launches.isEmpty(), "no system request before Continue")
+
+        clickText(R.string.permission_location_continue)
+
+        assertEquals(1, registry.launches.size)
+        assertEquals(0, refusedCalls, "nothing refused before the system answers")
+    }
+
+    @Test
+    fun `with onRefused a refusal with no rationale due calls it and shows no settings dialog`() {
+        showHost(handlesRefusal = true)
+        setRationaleDue(false)
+
+        requestAndAnswer(fine = false, coarse = false)
+
+        assertEquals(1, refusedCalls)
+        assertEquals(0, grantedCalls)
+        assertNoDialog()
+        assertNull(shadowOf(composeRule.activity).nextStartedActivity, "nothing opened by itself")
+    }
+
+    @Test
+    fun `with onRefused a refusal while a rationale is due calls it too`() {
+        showHost(handlesRefusal = true)
+        clickRequest()
+        clickText(R.string.permission_location_continue)
+        setRationaleDue(true)
+
+        answer(fine = false, coarse = false)
+
+        assertEquals(1, refusedCalls)
+        assertNoDialog()
+    }
+
+    @Test
+    fun `with onRefused a grant calls onGranted and not onRefused`() {
+        showHost(handlesRefusal = true)
+
+        requestAndAnswer(fine = true, coarse = true)
+
+        assertEquals(1, grantedCalls)
+        assertEquals(0, refusedCalls)
+    }
+
+    @Test
+    fun `openAppSettings opens the app's details page in the system settings`() {
+        showHost(handlesRefusal = true)
+
+        composeRule.onNodeWithText(SETTINGS_BUTTON).performClick()
+        composeRule.waitForIdle()
+
+        val started = assertNotNull(shadowOf(composeRule.activity).nextStartedActivity, "an activity started")
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, started.action)
+        assertEquals(Uri.fromParts("package", composeRule.activity.packageName, null), started.data)
+        assertTrue(registry.launches.isEmpty(), "no system request")
+    }
+
     /** Records each system request instead of showing it; [answer] gives the system's result for the last one. */
     private class RecordingRegistry : ActivityResultRegistry() {
         val launches = mutableListOf<Array<String>>()
@@ -262,5 +336,6 @@ class LocationPermissionRequestTest {
 
     private companion object {
         const val REQUEST_BUTTON = "Request location"
+        const val SETTINGS_BUTTON = "Host settings"
     }
 }

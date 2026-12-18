@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -100,8 +102,12 @@ fun RouteRoot(
     val currentOnStartTrackingClicked by rememberUpdatedState(onStartTrackingClicked)
 
     val locationPermission = rememberLocationPermissionRequest(
-        onGranted = { viewModel.onAction(RouteAction.LocationPermissionGranted) }
+        onGranted = { viewModel.onAction(RouteAction.LocationPermissionGranted) },
+        // The panel's banner offers Settings, so no settings dialog (O4).
+        onRefused = { viewModel.onAction(RouteAction.LocationPermissionRefused) }
     )
+    // Back from the system settings, where the user may have allowed location.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(RouteAction.ScreenResumed) }
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -116,6 +122,8 @@ fun RouteRoot(
                 }
 
                 is RouteEvent.RequestLocationPermission -> locationPermission.request()
+
+                is RouteEvent.OpenAppSettings -> locationPermission.openAppSettings()
 
                 is RouteEvent.RequestUserProfile -> {
                     showProfileSheet = true
@@ -236,7 +244,7 @@ fun RouteScreen(
                     )
                 }
             ) {
-                state.startPoint?.let { startPoint ->
+                state.startPointOnMap?.let { startPoint ->
                     StartFinishMarker(
                         title = stringResource(CoreStrings.marker_title_start_finish),
                         coordinates = startPoint,
@@ -270,7 +278,8 @@ fun RouteScreen(
             }
             if (isMapLoaded) Box(modifier = Modifier.size(1.dp).testTag(FirstMapFrameTrace.MAP_LOADED_TAG))
 
-            if (state.startPoint == null) {
+            // No location is coming while the permission is off: the panel's banner says so instead.
+            if (state.startPoint == null && !state.isLocationPermissionOff) {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
                 )

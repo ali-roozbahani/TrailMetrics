@@ -50,15 +50,28 @@ internal fun FailedContent(
 }
 
 /**
+ * The location permission is off (`design/route/spec.md#route.error-offline`, "Edge cases"): the banner "Location
+ * permission is off." and a full-width primary Settings under it, which opens the app's page in the system settings.
+ * Shown above the panel's state content, as on iOS (I8).
+ */
+@Composable
+internal fun LocationPermissionOffContent(onSettingsClicked: () -> Unit) {
+    ErrorBanner(text = stringResource(R.string.error_location_permission_off), testTag = ROUTE_PERMISSION_BANNER_TAG)
+    Button(onClick = onSettingsClicked, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.btn_settings))
+    }
+}
+
+/**
  * The banner (`design/route/index.html`, ".err"): `error-container` with `on-error-container` text in 14 on 20,
  * `radius-lg`, 12 by 16 padding, two lines at most. A screen reader speaks it when it appears (`role="alert"`).
  */
 @Composable
-private fun ErrorBanner(text: String) {
+private fun ErrorBanner(text: String, testTag: String = ROUTE_ERROR_BANNER_TAG) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(ROUTE_ERROR_BANNER_TAG)
+            .testTag(testTag)
             .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(TrailRadius.radiusLg))
             .padding(horizontal = TrailSpacing.space4, vertical = TrailSpacing.space3)
             .semantics { liveRegion = LiveRegionMode.Assertive }
