@@ -333,7 +333,7 @@ private struct PointsProgressBar: View {
 
 /// Reset and the main action side by side, the first a third of the width and the second two thirds
 /// (design/route/index.html, `.row`); the row is as tall as the taller one.
-private struct PanelButtonRow: Layout {
+struct PanelButtonRow: Layout {
     private static let spacing = TrailSpacing.space2
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

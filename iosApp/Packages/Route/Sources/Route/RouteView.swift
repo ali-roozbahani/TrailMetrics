@@ -12,7 +12,6 @@ public struct RouteView: View {
     @StateObject private var viewModel = RouteViewModel()
     @State private var showProfileSheet = false
     @State private var errorMessage: String?
-    @State private var showNoConnection = false
     @State private var mapView: GMSMapView?
     @State private var isMapLoaded = false
     /// The map's and the panel's edges in the global space, for the map's bottom padding (`routeMapBottomPadding`).
@@ -99,12 +98,6 @@ public struct RouteView: View {
         } message: { message in
             Text(message)
         }
-        .alert(Text("No Connection", bundle: .module), isPresented: $showNoConnection) {
-            Button(role: .cancel) {} label: { Text("Cancel", bundle: .module) }
-            Button { viewModel.onGenerateRouteClicked() } label: { Text("Retry", bundle: .module) }
-        } message: {
-            Text("no_connection_message", bundle: .module)
-        }
         .task {
             for await event in viewModel.makeEventsStream() {
                 handle(event)
@@ -116,8 +109,6 @@ public struct RouteView: View {
         switch event {
         case .showError(let error):
             errorMessage = error.message
-        case .showNoConnection:
-            showNoConnection = true
         case .requestUserProfile:
             showProfileSheet = true
         case .navigateToTracking(let startPoint, let plannedRoutePoints, let activityType):
@@ -194,6 +185,12 @@ public struct RouteView: View {
                 routePlanningOffMessage
             } else if viewModel.isLoading {
                 GeneratingPanelContent(activityType: viewModel.selectedActivityType)
+            } else if let generationError = viewModel.generationError {
+                GenerationErrorPanelContent(
+                    error: generationError,
+                    onResetClicked: viewModel.onResetClicked,
+                    onTryAgainClicked: viewModel.onGenerateRouteClicked
+                )
             } else if viewModel.generatedRoute == nil {
                 planningContent
             }
@@ -267,6 +264,35 @@ struct GeneratingPanelContent: View {
     }
 }
 
+/// The panel's content after a failed generation (design/route/spec.md#route.error-offline): the banner in
+/// `error-container`, at most two lines, then Reset and a primary Try again, which generates again. The points and the
+/// dashed preview stay on the map.
+struct GenerationErrorPanelContent: View {
+    let error: RouteGenerationError
+    let onResetClicked: () -> Void
+    let onTryAgainClicked: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TrailSpacing.space3) {
+            error.bannerText
+                .font(TrailFont.bodyMedium)
+                .foregroundStyle(TrailColor.onErrorContainer)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, TrailSpacing.space4)
+                .padding(.vertical, TrailSpacing.space3)
+                .background(TrailColor.errorContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusLg))
+            PanelButtonRow {
+                PanelResetButton(onResetClicked: onResetClicked)
+                Button(action: onTryAgainClicked) {
+                    Text("Try again", bundle: .module)
+                }
+                .buttonStyle(PanelButtonStyle(kind: .primary))
+            }
+        }
+    }
+}
+
 /// The routed panel's figures above Reset and Start (design/route/spec.md#route.routed): the distance, then the
 /// estimated time, each a value over its label and one VoiceOver element.
 struct RouteSummaryStats: View {
@@ -296,6 +322,15 @@ struct RouteSummaryStats: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private extension RouteGenerationError {
+    var bannerText: Text {
+        switch self {
+        case .noConnection: Text("route_error_no_connection", bundle: .module)
+        case .other: Text("route_error_other", bundle: .module)
+        }
     }
 }
 
