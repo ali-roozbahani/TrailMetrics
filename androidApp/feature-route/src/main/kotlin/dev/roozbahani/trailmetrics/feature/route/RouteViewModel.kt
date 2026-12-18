@@ -50,6 +50,14 @@ class RouteViewModel(
     /** The running Start tracking; a Job is inactive once it ends in any way, which releases the guard. */
     private var startTrackingJob: Job? = null
 
+    /** The location permission's answers, its banner's Settings and the screen's resume. */
+    private val locationPermissionActions = LocationPermissionActions(
+        state = _state,
+        events = _events,
+        scope = viewModelScope,
+        loadCurrentLocation = ::loadCurrentLocation
+    )
+
     init {
         // Once, at creation: the stored plan, unless the user changed the plan first (RouteDraftKeeper).
         viewModelScope.launch {
@@ -94,7 +102,7 @@ class RouteViewModel(
             RouteAction.GenerateRouteClicked -> generateRoute()
             RouteAction.ResetClicked -> reset()
             RouteAction.StartTrackingClicked -> startTracking()
-            RouteAction.LocationPermissionGranted -> loadCurrentLocation()
+            is LocationPermissionAction -> locationPermissionActions.onAction(action)
         }
     }
 
@@ -105,7 +113,10 @@ class RouteViewModel(
                 // The start point of a plan with waypoints or a route stays (a restored one): they were
                 // planned from it.
                 val previous = _state.value.startPoint
-                _state.update { if (it.isPlannedFromStart) it else it.copy(startPoint = coordinates) }
+                _state.update {
+                    val located = it.copy(isLocationPermissionOff = false)
+                    if (it.isPlannedFromStart) located else located.copy(startPoint = coordinates)
+                }
                 if (_state.value.startPoint != previous) routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {
                 handleCurrentLocationErrors(error)
@@ -115,9 +126,9 @@ class RouteViewModel(
 
     private suspend fun handleCurrentLocationErrors(error: RouteError) {
         // A missing permission is explained by the location disclosure the request shows; a snackbar behind it
-        // would repeat it.
+        // would repeat it. Once the system refused, the panel's banner says it and offers Settings instead.
         if (error is RouteError.MissingLocationPermission) {
-            _events.send(RouteEvent.RequestLocationPermission)
+            if (!_state.value.isLocationPermissionOff) _events.send(RouteEvent.RequestLocationPermission)
         } else {
             _events.send(RouteEvent.ShowError(error.toUiError()))
         }
@@ -167,8 +178,15 @@ class RouteViewModel(
     private fun reset() {
         cancelGeneration()
         // The theme is a setting, not part of the plan, and its flow does not send the same mode again. The chosen
-        // type stays (O2), and the stored plan is cleared (an empty draft).
-        _state.update { RouteState(themeMode = it.themeMode, selectedActivityType = it.selectedActivityType) }
+        // type stays (O2), and the stored plan is cleared (an empty draft). The refused permission is not the plan's:
+        // its banner stays until the location loads.
+        _state.update {
+            RouteState(
+                themeMode = it.themeMode,
+                selectedActivityType = it.selectedActivityType,
+                isLocationPermissionOff = it.isLocationPermissionOff
+            )
+        }
         routeDraftKeeper.savePlan(_state.value)
         loadCurrentLocation()
         getAndUpdateUserProfile()
@@ -292,7 +310,13 @@ data class RouteState(
      * Why the last directions call failed, which the panel's banner shows (`design/route/spec.md#route.error-offline`);
      * null once Try again runs, the plan or the type changes, or Reset clears the plan.
      */
-    val generationError: GenerationError? = null
+    val generationError: GenerationError? = null,
+    /**
+     * The system refused the location after the disclosure: no start pin, Start without a route disabled with an
+     * explanation, and the panel's banner with Settings (`design/route/spec.md`, "Edge cases"). Cleared once the
+     * location loads; checked again each time the screen resumes.
+     */
+    val isLocationPermissionOff: Boolean = false
 ) {
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading
@@ -309,9 +333,16 @@ data class RouteState(
     val isStartWithoutRouteShown: Boolean
         get() = selectedActivityType != null && waypoints.isEmpty() && generatedRoute == null
 
-    /** Start without a route can be tapped: it is shown and the current location, its start point, is known. */
+    /**
+     * Start without a route can be tapped: it is shown and the current location, its start point, is known; not while
+     * the permission is off, when a restored plan's start point is an old location.
+     */
     val isStartWithoutRouteEnabled: Boolean
-        get() = isStartWithoutRouteShown && startPoint != null
+        get() = isStartWithoutRouteShown && startPoint != null && !isLocationPermissionOff
+
+    /** The start pin the map draws: none while the permission is off, unless points or a route were planned from it. */
+    val startPointOnMap: Coordinates?
+        get() = if (isLocationPermissionOff && !isPlannedFromStart) null else startPoint
 
     /**
      * The hint the panel shows while no type is chosen: with no points, or with the points for a route. With 1 or 2
@@ -441,7 +472,10 @@ sealed interface RouteAction {
             is UserProfileSaved,
             is ThemeModeSelected,
             ProfileSheetClosed,
-            LocationPermissionGranted -> false
+            LocationPermissionGranted,
+            LocationPermissionRefused,
+            LocationSettingsClicked,
+            ScreenResumed -> false
         }
 
     data class MapTapped(val coordinates: Coordinates) : RouteAction
@@ -454,7 +488,16 @@ sealed interface RouteAction {
     data object GenerateRouteClicked : RouteAction
     data object ResetClicked : RouteAction
     data object StartTrackingClicked : RouteAction
-    data object LocationPermissionGranted : RouteAction
+    data object LocationPermissionGranted : LocationPermissionAction
+
+    /** The system refused location after the disclosure. */
+    data object LocationPermissionRefused : LocationPermissionAction
+
+    /** Settings of the permission banner. */
+    data object LocationSettingsClicked : LocationPermissionAction
+
+    /** The screen is in the foreground again (back from the system settings, for one). */
+    data object ScreenResumed : LocationPermissionAction
 }
 
 sealed interface RouteEvent {
@@ -462,6 +505,9 @@ sealed interface RouteEvent {
     /** An error that is not the plan's (the location, the profile): a snackbar. A failed directions call is state. */
     data class ShowError(val error: RouteUiError) : RouteEvent
     data object RequestUserProfile : RouteEvent
+
+    /** Open the app's details page in the system settings, where the user can allow location. */
+    data object OpenAppSettings : RouteEvent
     data class NavigateToTracking(
         val startPoint: Coordinates,
         val plannedRoutePoints: List<Coordinates>,

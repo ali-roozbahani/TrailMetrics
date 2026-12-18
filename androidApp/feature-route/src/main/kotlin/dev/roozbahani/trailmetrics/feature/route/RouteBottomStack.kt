@@ -110,6 +110,9 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
                     enabled = !state.isActivityTypeLocked
                 )
             }
+            if (state.isLocationPermissionOff) {
+                LocationPermissionOffContent(onSettingsClicked = { onAction(RouteAction.LocationSettingsClicked) })
+            }
             RoutePanelContent(state = state, onAction = onAction)
         }
     }
@@ -121,9 +124,11 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
     val onResetClicked = { onAction(RouteAction.ResetClicked) }
     when (state.planPhase) {
         // route.empty-no-type and route.empty-type: Start in both, disabled with no type (D11); no Generate (D10).
+        // With the permission off, a line under the disabled Start says why ("Edge cases").
         PlanPhase.Empty -> StartWithoutRoute(
             hint = state.typeHint?.textRes ?: R.string.hint_start_without_route,
             isEnabled = state.isStartWithoutRouteEnabled,
+            explanation = R.string.hint_start_needs_location.takeIf { state.isLocationPermissionOff },
             onClick = { onAction(RouteAction.StartTrackingClicked) }
         )
         PlanPhase.Placing -> PlacingContent(
@@ -190,15 +195,28 @@ private fun PanelHint(text: String) {
 
 /**
  * `route.empty-type` and `route.empty-no-type`: the [hint] and Start with a play icon, which starts tracking from the
- * current location with no planned points (D4). Disabled while no type is chosen (D11) or that location is unknown.
+ * current location with no planned points (D4). Disabled while no type is chosen (D11) or that location is unknown;
+ * an [explanation], when given, says under it why.
  */
 @Composable
-private fun StartWithoutRoute(@StringRes hint: Int, isEnabled: Boolean, onClick: () -> Unit) {
+private fun StartWithoutRoute(
+    @StringRes hint: Int,
+    isEnabled: Boolean,
+    @StringRes explanation: Int?,
+    onClick: () -> Unit
+) {
     PanelHint(text = stringResource(hint))
     Button(onClick = onClick, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
         Spacer(Modifier.width(TrailSpacing.space2))
         Text(stringResource(R.string.btn_start))
+    }
+    if (explanation != null) {
+        Text(
+            text = stringResource(explanation),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -253,3 +271,4 @@ private const val LOCKED_SELECTOR_ALPHA = 0.5f
 internal const val ROUTE_PANEL_TAG = "route_bottom_panel"
 internal const val ROUTE_ZOOM_BUTTONS_TAG = "route_zoom_buttons"
 internal const val ROUTE_ERROR_BANNER_TAG = "route_error_banner"
+internal const val ROUTE_PERMISSION_BANNER_TAG = "route_permission_banner"
