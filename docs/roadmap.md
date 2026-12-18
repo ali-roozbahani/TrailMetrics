@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-17.
+Owner: Ali. Last updated: 2026-12-19.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,11 +57,11 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-17)
+## Where we stand (2026-12-19)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
-- Route screen implementation exists; leftovers are listed in P1.
+- The Route screen matches its design on both apps (P1, epic `route-redesign`, #661).
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
 - Not started: P2 to P9. No Google Play Developer account yet. No physical Android phone yet.
@@ -86,9 +86,9 @@ Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route
 - [x] Android: zoom buttons and Google logo are not covered by the bottom panel.
 - [x] Android: sheet title, helper text and Cancel match the spec.
 - [x] Spec text for the streak pill is corrected (see P3) in the next design delivery.
-- [ ] Route screen matches `design/route/spec.md` on iPhone and on Android: screenshots of every state in the spec attached to the PR.
-- [ ] Contrast check on the tokens used passes.
-- [ ] Both UI suites green on the merged commit. Owner checked it on a real device.
+- [x] Route screen matches `design/route/spec.md` on iPhone and on Android: screenshots of every state in the spec attached to the PR. (#661, 8433f7a1)
+- [x] Contrast check on the tokens used passes. (#661, 8433f7a1)
+- [x] Both UI suites green on the merged commit. Owner checked it on a real device. (#661, 8433f7a1; the owner's check of 2026-12-18 was on the emulator and the simulator, and he had P1 ticked with it)
 
 ### P2 Directions by activity type
 Design: none needed. Board: none yet.
