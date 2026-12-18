@@ -14,7 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -290,8 +290,9 @@ fun RouteScreen(
                     .shadow(elevation = 4.dp, shape = CircleShape)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Person,
-                    contentDescription = stringResource(R.string.cd_user_profile)
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = stringResource(R.string.cd_user_profile),
+                    modifier = Modifier.size(ROUTE_ICON_SIZE)
                 )
             }
 

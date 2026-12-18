@@ -13,9 +13,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -100,7 +100,7 @@ private fun TypeSegment(
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier
-                .size(SEGMENT_ICON_SIZE)
+                .size(ROUTE_ICON_SIZE)
                 .testTag(ROUTE_TYPE_ICON_TAG)
         )
         Text(
@@ -121,16 +121,15 @@ private fun labelFor(type: ActivityType): String = when (type) {
 }
 
 private fun iconFor(type: ActivityType): ImageVector = when (type) {
-    ActivityType.Running -> Icons.AutoMirrored.Filled.DirectionsRun
-    ActivityType.Cycling -> Icons.AutoMirrored.Filled.DirectionsBike
-    ActivityType.Walking -> Icons.AutoMirrored.Filled.DirectionsWalk
+    ActivityType.Running -> Icons.AutoMirrored.Rounded.DirectionsRun
+    ActivityType.Cycling -> Icons.AutoMirrored.Rounded.DirectionsBike
+    ActivityType.Walking -> Icons.AutoMirrored.Rounded.DirectionsWalk
 }
 
 private val SegmentShape = RoundedCornerShape(TrailRadius.radiusFull)
 
-/** `.seg.tonal button`: 52 tall, the icon 22 and 2 above the label. */
+/** `.seg.tonal button`: 52 tall, the icon ([ROUTE_ICON_SIZE]) 2 above the label. */
 private val SEGMENT_HEIGHT = 52.dp
-private val SEGMENT_ICON_SIZE = 22.dp
 private val SEGMENT_ICON_GAP = 2.dp
 
 internal const val ROUTE_TYPE_SELECTOR_TAG = "route_type_selector"

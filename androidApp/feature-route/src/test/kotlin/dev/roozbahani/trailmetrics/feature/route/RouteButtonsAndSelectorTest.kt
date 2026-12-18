@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -87,11 +88,13 @@ class RouteButtonsAndSelectorTest {
         OLD_LABELS.forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
     }
 
-    /** The play icon is drawn inside Start, at the left of its label. */
+    /** The play icon, 24 dp, is drawn inside Start, at the left of its label. */
     private fun assertStartHasThePlayIcon() {
         val start = button(START_LABEL).fetchSemanticsNode().boundsInWindow
         val icon = composeRule.onNodeWithTag(ROUTE_START_ICON_TAG, useUnmergedTree = true)
             .assertExists()
+            .assertWidthIsEqualTo(ROUTE_ICON_SIZE)
+            .assertHeightIsEqualTo(ROUTE_ICON_SIZE)
             .fetchSemanticsNode()
             .boundsInWindow
         val label = composeRule.onNodeWithText(START_LABEL, useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
@@ -174,7 +177,9 @@ class RouteButtonsAndSelectorTest {
         val trackPixel = windowPixel(x = track.left + EDGE_PX, y = track.center.y)
         assertEquals(colorScheme.surfaceVariant.toArgb(), trackPixel, "the track's color")
 
-        val icons = composeRule.onAllNodesWithTag(ROUTE_TYPE_ICON_TAG, useUnmergedTree = true)
+        val iconNodes = composeRule.onAllNodesWithTag(ROUTE_TYPE_ICON_TAG, useUnmergedTree = true)
+        repeat(ActivityType.entries.size) { iconNodes[it].assertWidthIsEqualTo(ROUTE_ICON_SIZE) }
+        val icons = iconNodes
             .fetchSemanticsNodes()
             .map { it.boundsInWindow }
         assertEquals(ActivityType.entries.size, icons.size, "one icon per type")
