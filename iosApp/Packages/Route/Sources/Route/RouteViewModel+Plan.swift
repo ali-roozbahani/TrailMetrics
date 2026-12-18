@@ -31,8 +31,8 @@ extension RouteViewModel {
         showsStartWithoutRoute && startPoint != nil
     }
 
-    /// The routed panel's distance and estimated time (design/route/spec.md#route.routed): nil without a route or a type,
-    /// and while a route is generated.
+    /// The routed panel's distance and estimated time (design/route/spec.md#route.routed): nil without a route or a
+    /// type, and while a route is generated.
     public var routeSummary: RouteSummary? {
         guard let generatedRoute, let selectedActivityType, !isLoading else { return nil }
         return RouteSummary(
