@@ -71,6 +71,8 @@ final class RouteViewModelDisclosureTests: XCTestCase {
 
         XCTAssertFalse(viewModel.isDisclosurePresented)
         XCTAssertTrue(viewModel.isRoutePlanningOff)
+        // No system request was made, so the permission is not off: no Settings banner, the disclosure is the way back.
+        XCTAssertFalse(viewModel.isLocationPermissionOff)
         XCTAssertEqual(consent.acceptCallCount, 0)
         XCTAssertEqual(viewModel.waypoints, [], "A map tap planned a route while planning is off")
         XCTAssertEqual(locationRepository.getCurrentLocationCallCount, 0)
@@ -88,6 +90,7 @@ final class RouteViewModelDisclosureTests: XCTestCase {
         viewModel.onGenerateRouteClicked()
 
         XCTAssertTrue(viewModel.isDisclosurePresented)
+        XCTAssertFalse(viewModel.isLocationPermissionOff)
         XCTAssertFalse(viewModel.isLoading)
         XCTAssertTrue(directionsRepository.requests.isEmpty)
     }
@@ -98,7 +101,9 @@ final class RouteViewModelDisclosureTests: XCTestCase {
 
         viewModel.onTurnOnRoutePlanningClicked()
 
+        // Not the banner's Settings: after "Not now" the system was never asked, so the way back is the disclosure.
         XCTAssertTrue(viewModel.isDisclosurePresented)
+        XCTAssertFalse(viewModel.isLocationPermissionOff)
     }
 
     /// A generated route restored from before the disclosure existed does not start tracking without it.

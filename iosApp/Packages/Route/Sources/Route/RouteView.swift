@@ -10,6 +10,8 @@ import SwiftUI
 
 public struct RouteView: View {
     @StateObject private var viewModel = RouteViewModel()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @State private var showProfileSheet = false
     @State private var errorMessage: String?
     @State private var mapView: GMSMapView?
@@ -36,7 +38,7 @@ public struct RouteView: View {
     private var mapScreen: some View {
         ZStack {
             RouteMapView(
-                startPoint: viewModel.startPoint,
+                startPoint: viewModel.startPointOnMap,
                 waypoints: viewModel.waypoints,
                 generatedRoute: viewModel.generatedRoute,
                 onMapTapped: viewModel.onMapTapped,
@@ -51,7 +53,8 @@ public struct RouteView: View {
             // tests find the map by the prefix.
             .accessibilityIdentifier(isMapLoaded ? "route.map.loaded" : "route.map")
 
-            if viewModel.startPoint == nil, !viewModel.isRoutePlanningOff, !viewModel.isDisclosurePresented {
+            if viewModel.startPoint == nil, !viewModel.isRoutePlanningOff, !viewModel.isDisclosurePresented,
+               !viewModel.isLocationPermissionOff {
                 ProgressView()
                     .tint(TrailColor.onSurfaceVariant)
             }
@@ -103,6 +106,16 @@ public struct RouteView: View {
                 handle(event)
             }
         }
+        // Back from Settings, where the user may have turned the location permission on.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel.onAppBecameActive() }
+        }
+    }
+
+    /// The app's own page in Settings, where its location permission is.
+    private func openAppSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        openURL(url)
     }
 
     private func handle(_ event: RouteUiEvent) {
@@ -171,6 +184,10 @@ public struct RouteView: View {
             isSelectorLocked: viewModel.isLoading,
             onActivityTypeSelected: viewModel.onActivityTypeSelected
         ) {
+            if viewModel.isLocationPermissionOff {
+                LocationPermissionOffBanner(onSettingsClicked: openAppSettings)
+            }
+
             if viewModel.generatedRoute != nil, viewModel.startPoint != nil, !viewModel.isLoading {
                 if let routeSummary = viewModel.routeSummary {
                     RouteSummaryStats(summary: routeSummary)
@@ -204,6 +221,7 @@ public struct RouteView: View {
             StartWithoutRoutePanelContent(
                 hint: viewModel.activityTypeHint,
                 canStart: viewModel.canStartWithoutRoute,
+                isLocationPermissionOff: viewModel.isLocationPermissionOff,
                 onStartClicked: viewModel.onStartTrackingClicked
             )
         case .placing(let pointCount):
@@ -274,14 +292,7 @@ struct GenerationErrorPanelContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: TrailSpacing.space3) {
-            error.bannerText
-                .font(TrailFont.bodyMedium)
-                .foregroundStyle(TrailColor.onErrorContainer)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, TrailSpacing.space4)
-                .padding(.vertical, TrailSpacing.space3)
-                .background(TrailColor.errorContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusLg))
+            PanelErrorBanner(text: error.bannerText)
             PanelButtonRow {
                 PanelResetButton(onResetClicked: onResetClicked)
                 Button(action: onTryAgainClicked) {
@@ -290,6 +301,38 @@ struct GenerationErrorPanelContent: View {
                 .buttonStyle(PanelButtonStyle(kind: .primary))
             }
         }
+    }
+}
+
+/// The location permission is off (design/route/spec.md#route.error-offline, "Edge cases"): the error banner, then
+/// Settings, which opens the app's page in the Settings app.
+struct LocationPermissionOffBanner: View {
+    let onSettingsClicked: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TrailSpacing.space3) {
+            PanelErrorBanner(text: Text("route_error_location_permission_off", bundle: .module))
+            Button(action: onSettingsClicked) {
+                Text("Settings", bundle: .module)
+            }
+            .buttonStyle(PanelButtonStyle(kind: .primary))
+        }
+    }
+}
+
+/// The panel's error banner: `error-container`, `radius-lg`, at most two lines.
+struct PanelErrorBanner: View {
+    let text: Text
+
+    var body: some View {
+        text
+            .font(TrailFont.bodyMedium)
+            .foregroundStyle(TrailColor.onErrorContainer)
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, TrailSpacing.space4)
+            .padding(.vertical, TrailSpacing.space3)
+            .background(TrailColor.errorContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusLg))
     }
 }
 

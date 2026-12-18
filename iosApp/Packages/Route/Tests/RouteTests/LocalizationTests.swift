@@ -42,6 +42,16 @@ final class LocalizationTests: XCTestCase {
         LocalizationAssertions.assertResolves(key: "Try again", to: "Try again", in: .module)
     }
 
+    func test_locationPermissionBanner_resolvesItsTextSettingsAndStartExplanation() {
+        LocalizationAssertions.assertResolves(
+            key: "route_error_location_permission_off", to: "Location permission is off.", in: .module
+        )
+        LocalizationAssertions.assertResolves(key: "Settings", to: "Settings", in: .module)
+        LocalizationAssertions.assertResolves(
+            key: "route_start_needs_location", to: "Start needs your location.", in: .module
+        )
+    }
+
     func test_placingCounter_resolvesForOneAndTwoPoints() {
         XCTAssertEqual(String(localized: "route_points_counter \(1)", bundle: .module), "1 of 3 points")
         XCTAssertEqual(String(localized: "route_points_counter \(2)", bundle: .module), "2 of 3 points")
