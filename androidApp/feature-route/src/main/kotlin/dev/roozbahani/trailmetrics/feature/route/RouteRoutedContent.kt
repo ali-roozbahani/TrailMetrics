@@ -4,12 +4,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,14 +26,10 @@ internal fun RoutedContent(
 ) {
     estimate?.let { RouteFigures(it) }
     // design/route/index.html: Reset takes one part of the row, Start two.
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ResetButton(onClick = onResetClicked, modifier = Modifier.weight(1f))
-        RouteStartButton(onClick = onStartTrackingClicked, modifier = Modifier.weight(2f))
-    }
+    RouteButtonRow(
+        reset = { ResetButton(onClick = onResetClicked) },
+        primary = { RouteStartButton(onClick = onStartTrackingClicked) }
+    )
 }
 
 /** The two figures side by side, 32 apart (`design/route/index.html`, ".stat"). */
