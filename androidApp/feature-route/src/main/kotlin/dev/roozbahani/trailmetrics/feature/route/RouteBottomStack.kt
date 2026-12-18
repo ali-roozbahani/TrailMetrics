@@ -240,7 +240,11 @@ internal fun RouteZoomButtons(
                 enabled = isEnabled,
                 modifier = Modifier.size(TrailSpacing.touchAndroid)
             ) {
-                Icon(imageVector = Icons.Rounded.Add, contentDescription = stringResource(R.string.cd_zoom_in))
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.cd_zoom_in),
+                    modifier = Modifier.size(ROUTE_ICON_SIZE)
+                )
             }
             HorizontalDivider(
                 modifier = Modifier.width(TrailSpacing.touchAndroid),
@@ -251,7 +255,11 @@ internal fun RouteZoomButtons(
                 enabled = isEnabled,
                 modifier = Modifier.size(TrailSpacing.touchAndroid)
             ) {
-                Icon(imageVector = Icons.Rounded.Remove, contentDescription = stringResource(R.string.cd_zoom_out))
+                Icon(
+                    imageVector = Icons.Rounded.Remove,
+                    contentDescription = stringResource(R.string.cd_zoom_out),
+                    modifier = Modifier.size(ROUTE_ICON_SIZE)
+                )
             }
         }
     }
