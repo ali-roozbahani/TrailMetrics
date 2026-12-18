@@ -295,13 +295,18 @@ private fun RouteDraftKeeper.savePlan(state: RouteState) {
 }
 
 /**
- * Clears the stored plan whatever the type: with no type chosen there can still be one, a row whose read failed or a plan
- * dropped by a change made before its restore. An empty draft clears the store and its type is not read
- * ([dev.roozbahani.trailmetrics.domain.route.RouteDraftStore.save]), so any type will do.
+ * Clears the stored plan whatever the type: with no type chosen there can still be one, a row whose read failed
+ * or a plan dropped by a change made before its restore. An empty draft clears the store and its type is not
+ * read ([dev.roozbahani.trailmetrics.domain.route.RouteDraftStore.save]), so any type will do.
  */
 private fun RouteDraftKeeper.clearPlan() {
     save(
-        StoredRouteDraft(startPoint = null, waypoints = emptyList(), generatedRoute = null, activityType = ActivityType.Walking)
+        StoredRouteDraft(
+            startPoint = null,
+            waypoints = emptyList(),
+            generatedRoute = null,
+            activityType = ActivityType.Walking
+        )
     )
 }
 

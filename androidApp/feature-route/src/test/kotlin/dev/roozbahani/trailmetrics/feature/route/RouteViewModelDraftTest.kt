@@ -398,7 +398,11 @@ class RouteViewModelDraftTest {
             testScheduler.runCurrent()
 
             assertEquals(null, viewModel.state.value.selectedActivityType)
-            assertEquals(null, store.stored, "Reset with no type left the stored plan, which a process death brings back")
+            assertEquals(
+                null,
+                store.stored,
+                "Reset with no type left the stored plan, which a process death brings back"
+            )
         }
 
     @Test
