@@ -246,12 +246,17 @@ class RouteViewModelTest {
             userProfileRepository.userProfile = PROFILE
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
+            // No point: Start begins without a route (D4); tapAndGenerate lets it finish before its taps.
+            viewModel.onAction(RouteAction.StartTrackingClicked)
+            val withoutRoute = RouteEvent.NavigateToTracking(START, emptyList(), ActivityType.Running)
             viewModel.tapAndGenerate(WP_A, WP_B, WP_C)
             viewModel.onAction(RouteAction.MapTapped(WP_D))
 
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
-            assertTrue(events.isEmpty())
+            assertEquals(listOf<RouteEvent>(withoutRoute), events)
 
             directionsRepository.closedRouteResult = Result.success(OTHER_ROUTE)
             viewModel.onAction(RouteAction.GenerateRouteClicked)
@@ -259,7 +264,7 @@ class RouteViewModelTest {
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
 
-            val navigation = assertIs<RouteEvent.NavigateToTracking>(events.single())
+            val navigation = assertIs<RouteEvent.NavigateToTracking>(events.drop(1).single())
             assertEquals(OTHER_ROUTE.points.map { it.coordinates }, navigation.plannedRoutePoints)
             assertEquals(START to listOf(WP_A, WP_B, WP_C, WP_D), directionsRepository.requests.last())
         }
@@ -310,7 +315,7 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `route generation failure stops loading and emits ShowError`() = runTest(testScheduler) {
+    fun `route generation failure stops loading and sets the generation error`() = runTest(testScheduler) {
         directionsRepository.closedRouteResult =
             Result.failure(RouteError.DirectionsApiError(IllegalStateException("boom")))
         val viewModel = createViewModel()
@@ -323,11 +328,11 @@ class RouteViewModelTest {
 
         assertFalse(viewModel.state.value.isLoading)
         assertNull(viewModel.state.value.generatedRoute)
-        assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
+        assertEquals(GenerationError.NotGenerated to emptyList(), viewModel.state.value.generationError to events)
     }
 
     @Test
-    fun `generating with too few waypoints emits ShowError without calling directions`() = runTest(testScheduler) {
+    fun `generating with too few waypoints sets the error without calling directions`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
@@ -338,7 +343,7 @@ class RouteViewModelTest {
 
         assertFalse(viewModel.state.value.isLoading)
         assertTrue(directionsRepository.requests.isEmpty())
-        assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
+        assertEquals(GenerationError.NotGenerated to emptyList(), viewModel.state.value.generationError to events)
     }
 
     @Test
@@ -359,16 +364,16 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `route generation failure maps each RouteError to its RouteUiError and stops loading`() =
+    fun `route generation failure maps each RouteError to its GenerationError and stops loading`() =
         runTest(testScheduler) {
             val expected = listOf(
-                RouteError.LocationUnavailable() to RouteUiError.LocationUnavailable,
-                RouteError.MissingLocationPermission() to RouteUiError.MissingLocationPermission,
-                RouteError.DirectionsApiError(IllegalStateException("boom")) to RouteUiError.General,
-                RouteError.InsufficientWaypoints(required = 3, actual = 1) to RouteUiError.General
+                RouteError.LocationUnavailable() to GenerationError.NotGenerated,
+                RouteError.MissingLocationPermission() to GenerationError.NotGenerated,
+                RouteError.DirectionsApiError(IllegalStateException("boom")) to GenerationError.NotGenerated,
+                RouteError.InsufficientWaypoints(required = 3, actual = 1) to GenerationError.NotGenerated
             )
 
-            expected.forEach { (error, uiError) ->
+            expected.forEach { (error, generationError) ->
                 directionsRepository.closedRouteResult = Result.failure(error)
                 val viewModel = createViewModel()
                 val events = collectEvents(viewModel)
@@ -378,7 +383,7 @@ class RouteViewModelTest {
                 viewModel.onAction(RouteAction.GenerateRouteClicked)
                 testScheduler.runCurrent()
 
-                assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(uiError)), events, "$error")
+                assertEquals(generationError to emptyList(), viewModel.state.value.generationError to events, "$error")
                 assertFalse(viewModel.state.value.isLoading, "$error")
             }
         }
@@ -514,7 +519,7 @@ class RouteViewModelTest {
             currentGate.complete(Unit)
             testScheduler.runCurrent()
 
-            assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.LocationUnavailable)), events)
+            assertEquals(GenerationError.NotGenerated to emptyList(), viewModel.state.value.generationError to events)
             assertFalse(viewModel.state.value.isLoading)
             assertEquals(
                 listOf(START to listOf(WP_A, WP_B, WP_C, WP_D), START to listOf(WP_A, WP_B, WP_C)),
@@ -545,7 +550,7 @@ class RouteViewModelTest {
     @Test
     fun `selecting an activity type updates the state`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        assertEquals(ActivityType.Running, viewModel.state.value.selectedActivityType)
+        assertNull(viewModel.state.value.selectedActivityType, "a type is selected at a fresh start")
 
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
 
@@ -624,17 +629,25 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `starting tracking with a profile but no route emits nothing`() = runTest(testScheduler) {
-        userProfileRepository.userProfile = PROFILE
-        val viewModel = createViewModel()
-        val events = collectEvents(viewModel)
-        testScheduler.runCurrent()
+    fun `starting tracking with a profile and no route navigates with an empty plan only while no point exists`() =
+        runTest(testScheduler) {
+            userProfileRepository.userProfile = PROFILE
+            val viewModel = createViewModel()
+            val events = collectEvents(viewModel)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
 
-        viewModel.onAction(RouteAction.StartTrackingClicked)
-        testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.StartTrackingClicked)
+            testScheduler.runCurrent()
+            val withoutRoute = RouteEvent.NavigateToTracking(START, emptyList(), ActivityType.Cycling)
+            assertEquals(listOf<RouteEvent>(withoutRoute), events)
 
-        assertTrue(events.isEmpty())
-    }
+            viewModel.tapWaypoints(WP_A)
+            viewModel.onAction(RouteAction.StartTrackingClicked)
+            testScheduler.runCurrent()
+
+            assertEquals(listOf<RouteEvent>(withoutRoute), events)
+        }
 
     @Test
     fun `starting tracking with a generated route that has no points emits nothing`() = runTest(testScheduler) {
@@ -658,10 +671,12 @@ class RouteViewModelTest {
         runTest(testScheduler) {
             // A route without a start point can't be reached through onAction: only a reset clears the
             // start point, and it also cancels any generation and clears the route. The closest case is
-            // a reset that lands while StartTrackingClicked is still reading the profile.
+            // a reset that lands while StartTrackingClicked is still reading the profile (the type stays, O2).
             userProfileRepository.userProfile = PROFILE
             val viewModel = createViewModel()
             val events = collectEvents(viewModel)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
             viewModel.tapAndGenerate(WP_A, WP_B, WP_C)
             assertEquals(GENERATED_ROUTE, viewModel.state.value.generatedRoute)
             val profileGate = CompletableDeferred<Unit>()
@@ -685,6 +700,7 @@ class RouteViewModelTest {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
@@ -699,7 +715,7 @@ class RouteViewModelTest {
                 RouteEvent.NavigateToTracking(
                     startPoint = START,
                     plannedRoutePoints = listOf(START, WP_A, WP_B, WP_C, START),
-                    activityType = ActivityType.Running
+                    activityType = ActivityType.Cycling
                 )
             ),
             events
@@ -711,6 +727,7 @@ class RouteViewModelTest {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
+        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
@@ -757,23 +774,29 @@ class RouteViewModelTest {
     // region reset
 
     @Test
-    fun `reset restores defaults and reloads location and profile`() = runTest(testScheduler) {
-        val viewModel = createViewModel()
-        testScheduler.runCurrent()
-        viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
-        testScheduler.runCurrent()
-        viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
-        locationRepository.currentLocationResult = Result.success(OTHER_START)
-        userProfileRepository.userProfile = PROFILE
+    fun `reset keeps the chosen type, clears the points and the route and reloads location and profile`() =
+        runTest(testScheduler) {
+            val viewModel = createViewModel()
+            testScheduler.runCurrent()
+            viewModel.tapWaypoints(WP_A, WP_B, WP_C)
+            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
+            locationRepository.currentLocationResult = Result.success(OTHER_START)
+            userProfileRepository.userProfile = PROFILE
 
-        viewModel.onAction(RouteAction.ResetClicked)
-        testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ResetClicked)
+            testScheduler.runCurrent()
 
-        assertEquals(RouteState(startPoint = OTHER_START, userProfile = PROFILE), viewModel.state.value)
-        assertEquals(2, locationRepository.getCurrentLocationCalls)
-        assertEquals(2, userProfileRepository.getUserProfileCalls)
-    }
+            val expected = RouteState(
+                startPoint = OTHER_START,
+                userProfile = PROFILE,
+                selectedActivityType = ActivityType.Cycling
+            )
+            assertEquals(expected, viewModel.state.value)
+            assertEquals(2, locationRepository.getCurrentLocationCalls)
+            assertEquals(2, userProfileRepository.getUserProfileCalls)
+        }
 
     // endregion
 

@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Activity type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity type"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "localizations" : {
         "en" : {
@@ -17,6 +27,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Choose an activity type first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an activity type first."
+          }
+        }
+      }
+    },
+    "Choose an activity type to start." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an activity type to start."
           }
         }
       }
@@ -51,12 +81,12 @@
         }
       }
     },
-    "Generate Route" : {
+    "Generate route" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Generate Route"
+            "value" : "Generate route"
           }
         }
       }
@@ -101,6 +131,16 @@
         }
       }
     },
+    "Profile and settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile and settings"
+          }
+        }
+      }
+    },
     "Reset" : {
       "localizations" : {
         "en" : {
@@ -131,22 +171,22 @@
         }
       }
     },
+    "Start" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      }
+    },
     "Start / Finish" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start / Finish"
-          }
-        }
-      }
-    },
-    "Start Tracking" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start Tracking"
           }
         }
       }
@@ -161,12 +201,32 @@
         }
       }
     },
+    "Tap the map to plan a route, or start right away." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the map to plan a route, or start right away."
+          }
+        }
+      }
+    },
     "Unable to determine your current location." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unable to determine your current location."
+          }
+        }
+      }
+    },
+    "Used to estimate calories." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to estimate calories."
           }
         }
       }
@@ -251,26 +311,6 @@
         }
       }
     },
-    "No Connection" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection"
-          }
-        }
-      }
-    },
-    "Retry" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retry"
-          }
-        }
-      }
-    },
     "location_disclosure_title" : {
       "localizations" : {
         "en" : {
@@ -311,6 +351,36 @@
         }
       }
     },
+    "route_generating_cycling" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating your cycling route…"
+          }
+        }
+      }
+    },
+    "route_generating_running" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating your running route…"
+          }
+        }
+      }
+    },
+    "route_generating_walking" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating your walking route…"
+          }
+        }
+      }
+    },
     "route_planning_off_message" : {
       "localizations" : {
         "en" : {
@@ -327,6 +397,192 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Turn on route planning"
+          }
+        }
+      }
+    },
+    "3 points placed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 points placed"
+          }
+        }
+      }
+    },
+    "Tap a point to remove it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a point to remove it"
+          }
+        }
+      }
+    },
+    "route_points_counter %lld" : {
+      "comment" : "The Route panel's counter while fewer points than a route needs are placed; the argument is the number placed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld of 3 points"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld of 3 points"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Distance" : {
+      "comment" : "The label under the route's distance in the Route panel once a route is shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance"
+          }
+        }
+      }
+    },
+    "route_estimated_time_minutes %lld" : {
+      "comment" : "The route's estimated time under an hour; the argument is the minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %lld min"
+          }
+        }
+      }
+    },
+    "route_estimated_time_hours %lld" : {
+      "comment" : "The route's estimated time in whole hours; the argument is the hours.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %lld h"
+          }
+        }
+      }
+    },
+    "route_estimated_time_hours_minutes %lld %lld" : {
+      "comment" : "The route's estimated time from an hour that is not whole; the arguments are the hours, then the minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "route_estimated_time_label_running" : {
+      "comment" : "The label under the route's estimated time when the type is running.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated time · running"
+          }
+        }
+      }
+    },
+    "route_estimated_time_label_cycling" : {
+      "comment" : "The label under the route's estimated time when the type is cycling.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated time · cycling"
+          }
+        }
+      }
+    },
+    "route_estimated_time_label_walking" : {
+      "comment" : "The label under the route's estimated time when the type is walking.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated time · walking"
+          }
+        }
+      }
+    },
+    "route_error_no_connection" : {
+      "comment" : "The Route panel's banner after a route could not be generated without a connection; the points stay on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Your points are kept."
+          }
+        }
+      }
+    },
+    "route_error_other" : {
+      "comment" : "The Route panel's banner after a route could not be generated for any other reason; the points stay on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The route could not be generated. Your points are kept."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "The Route panel's primary button under the error banner: generates the route again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "route_error_location_permission_off" : {
+      "comment" : "The Route panel's banner while the location permission is off; Settings sits under it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location permission is off."
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "comment" : "The button under the Route panel's location permission banner: opens the app's page in the Settings app.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "route_start_needs_location" : {
+      "comment" : "Under the disabled Start (no route) while the location permission is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start needs your location."
           }
         }
       }

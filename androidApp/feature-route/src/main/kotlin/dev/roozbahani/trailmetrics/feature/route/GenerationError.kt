@@ -1,0 +1,25 @@
+package dev.roozbahani.trailmetrics.feature.route
+
+import dev.roozbahani.trailmetrics.domain.model.RouteError
+
+/**
+ * Why the last directions call failed, as the panel's error banner says it
+ * (`design/route/spec.md#route.error-offline`). Route uses texts of its own for the banner, not the shared
+ * `RouteUiError` messages that other screens show (D2).
+ */
+enum class GenerationError {
+    /** "No connection. Your points are kept." */
+    NoConnection,
+
+    /** Any other failure: "The route could not be generated. Your points are kept." (the text of iOS, I7). */
+    NotGenerated
+}
+
+/** The banner's error for a failed generation of the route. */
+internal fun RouteError.toGenerationError(): GenerationError = when (this) {
+    is RouteError.NoConnection -> GenerationError.NoConnection
+    is RouteError.DirectionsApiError,
+    is RouteError.InsufficientWaypoints,
+    is RouteError.LocationUnavailable,
+    is RouteError.MissingLocationPermission -> GenerationError.NotGenerated
+}

@@ -82,7 +82,7 @@ class MainActivityThemeTest {
 
     private val activity get() = composeRule.activity
 
-    private fun routeButton() = composeRule.onNodeWithText(activity.getString(RouteR.string.btn_generate_route))
+    private fun routeButton() = composeRule.onNodeWithText(activity.getString(RouteR.string.label_activity_type))
 
     /** Asks the window's pre-draw listeners, as the system does before each frame. */
     private fun isDrawHeld(): Boolean {

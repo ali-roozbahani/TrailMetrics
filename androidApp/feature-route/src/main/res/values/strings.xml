@@ -1,8 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="btn_generate_route">Generate Route</string>
-    <string name="btn_reset_route">Reset route</string>
-    <string name="btn_start_tracking">Start Tracking</string>
+    <string name="label_activity_type">Activity type</string>
+    <string name="hint_choose_activity_type_to_start">Choose an activity type to start.</string>
+    <string name="hint_choose_activity_type_first">Choose an activity type first.</string>
+    <string name="hint_start_without_route">Tap the map to plan a route, or start right away.</string>
+    <!-- Start, with the play icon: from the current location (route.empty-type) or along the route (route.routed). -->
+    <string name="btn_start">Start</string>
+    <!-- route.placing: 1 or 2 of the points a route needs (the second argument, 3); the noun counts the 3. -->
+    <plurals name="route_points_of_required">
+        <item quantity="one">%1$d of %2$d points</item>
+        <item quantity="other">%1$d of %2$d points</item>
+    </plurals>
+    <string name="hint_tap_point_to_remove">Tap a point to remove it</string>
+    <!-- route.ready: the points placed, 3 or more. -->
+    <plurals name="route_points_placed">
+        <item quantity="one">%1$d point placed</item>
+        <item quantity="other">%1$d points placed</item>
+    </plurals>
+    <string name="btn_generate_route">Generate route</string>
+    <!-- route.generating: the directions call for the chosen type runs; the type in lower case, as in a sentence. -->
+    <string name="status_generating_running_route">Generating your running route…</string>
+    <string name="status_generating_cycling_route">Generating your cycling route…</string>
+    <string name="status_generating_walking_route">Generating your walking route…</string>
+    <!-- route.routed: the label under the route's length. -->
+    <string name="label_route_distance">Distance</string>
+    <!-- route.routed: the time the route takes at the type's default speed (D1), under an hour; %1$d: the minutes. -->
+    <string name="route_estimated_time_minutes">≈ %1$d min</string>
+    <!-- route.routed: the estimated time, a whole number of hours; %1$d: the hours. -->
+    <string name="route_estimated_time_hours">≈ %1$d h</string>
+    <!-- route.routed: the estimated time from an hour on; %1$d: the hours, %2$d: the minutes past them. -->
+    <string name="route_estimated_time_hours_minutes">≈ %1$d h %2$d min</string>
+    <!-- route.routed: the label under the estimated time; the type in lower case, as the design writes it. -->
+    <string name="label_estimated_time_running">Estimated time · running</string>
+    <string name="label_estimated_time_cycling">Estimated time · cycling</string>
+    <string name="label_estimated_time_walking">Estimated time · walking</string>
+    <!-- Clears the points and the route (D17: never "Reset route", which wraps to two lines). -->
+    <string name="btn_reset">Reset</string>
     <string name="title_profile_settings">Profile and settings</string>
     <string name="helper_weight_calories">Used to estimate calories.</string>
     <string name="btn_cancel">Cancel</string>
@@ -12,11 +45,22 @@
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="btn_save">Save</string>
-    <string name="btn_retry">Retry</string>
+    <!-- route.error-offline: the banner after a failed directions call, two lines at most. -->
+    <string name="error_no_connection_points_kept">No connection. Your points are kept.</string>
+    <!-- route.error-offline: any other failure of the directions call; the spec has no text for it, so iOS's (I7). -->
+    <string name="error_route_not_generated">The route could not be generated. Your points are kept.</string>
+    <string name="btn_try_again">Try again</string>
+    <!-- route.error-offline and "Edge cases": the banner while the location permission is off, with Settings (D2). -->
+    <string name="error_location_permission_off">Location permission is off.</string>
+    <string name="btn_settings">Settings</string>
+    <!-- "Edge cases", location permission off: the line under the disabled Start without a route. -->
+    <string name="hint_start_needs_location">Start needs your location.</string>
     <string name="btn_privacy_policy">Privacy Policy</string>
     <string name="msg_privacy_policy_no_browser">No app can open the link. The privacy policy is at %1$s</string>
     <string name="cd_user_profile">User Profile</string>
     <string name="cd_waypoint_marker">Waypoint, tap to remove</string>
+    <!-- The number on a waypoint pin on the map, 1 for the first point. -->
+    <string name="waypoint_pin_number" translatable="false">%1$d</string>
     <string name="cd_zoom_in">Zoom in</string>
     <string name="cd_zoom_out">Zoom out</string>
 </resources>

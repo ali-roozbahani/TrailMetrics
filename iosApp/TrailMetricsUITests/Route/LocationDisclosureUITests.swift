@@ -8,7 +8,9 @@ import XCTest
 // The location and directions disclosure (App Review 5.1.2(i), 5.1.5) on the Route screen, on scenario GenerateTwice
 // (empty history, fake location and directions). The launch passes `-locationDisclosureAccepted NO`, so the sheet
 // shows whatever an earlier test stored. "Not now" leaves planning off: a map tap adds no waypoint and nothing goes
-// to the directions fake; "Turn on route planning" brings the sheet back, and "Continue" starts planning.
+// to the directions fake; "Turn on route planning" brings the sheet back, and "Continue" starts planning. The system
+// was never asked after "Not now", so its way back is the disclosure, not the permission banner's Settings. A refused
+// system request shows that banner, whose Settings opens the app's page in the Settings app.
 final class LocationDisclosureUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -35,6 +37,10 @@ final class LocationDisclosureUITests: XCTestCase {
         XCTAssertEqual(counters.waypoints, 0, "A map tap planned a route while planning is off")
         XCTAssertEqual(counters.directions, 0, "Route points went to the directions service before the disclosure")
         XCTAssertFalse(app.buttons["route.generateButton"].exists, "Generate shown while planning is off")
+        XCTAssertFalse(
+            app.staticTexts["Location permission is off."].exists,
+            "The permission banner after Not now: the system was never asked"
+        )
 
         turnOn.tap()
         let continueButton = app.buttons["Continue"]
@@ -51,7 +57,12 @@ final class LocationDisclosureUITests: XCTestCase {
     func test_realApp_asksTheSystemForLocation_onlyAfterContinue() {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
-        addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
+        // The app ends before the reset: a running app with the permission off asks again when it becomes active
+        // (RouteViewModel.onAppBecameActive), and that alert outlives it into the next test.
+        addTeardownBlock { @MainActor in
+            app.terminate()
+            app.resetAuthorizationStatus(for: .location)
+        }
         app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.noScenarioArguments
         app.launchArguments += XCUIApplication.disclosureNotAcceptedArguments
         app.launch()
@@ -66,5 +77,44 @@ final class LocationDisclosureUITests: XCTestCase {
         XCTAssertTrue(systemAlert.waitForExistence(timeout: 10), "No location alert after Continue")
         // Answered here, so the alert is not left up for the next test.
         Springboard().answerLocationAlertWithDontAllow()
+    }
+
+    /// The real app, location refused after "Continue": the panel's banner with Settings, no alert, Start without a
+    /// route disabled with its explanation; Settings opens the Settings app. The location answer is reset before and
+    /// after, and the Settings app is closed after, so no other test sees either.
+    @MainActor
+    func test_realApp_locationRefused_showsTheBanner_andSettingsOpensTheSettingsApp() {
+        let app = XCUIApplication()
+        app.resetAuthorizationStatus(for: .location)
+        // The app ends before the reset: a running app with the permission off asks again when it becomes active
+        // (RouteViewModel.onAppBecameActive), and that alert outlives it into the next test.
+        addTeardownBlock { @MainActor in
+            app.terminate()
+            app.resetAuthorizationStatus(for: .location)
+        }
+        let settingsApp = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        addTeardownBlock { @MainActor in settingsApp.terminate() }
+        app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.noScenarioArguments
+        app.launchArguments += XCUIApplication.disclosureNotAcceptedArguments
+        app.launch()
+
+        let continueButton = app.buttons["Continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 10), "No disclosure on the first launch")
+        continueButton.tap()
+        Springboard().answerLocationAlertWithDontAllow()
+
+        XCTAssertTrue(
+            app.staticTexts["Location permission is off."].waitForExistence(timeout: 10),
+            "No permission banner after the location was refused"
+        )
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The refusal is also shown as an alert")
+        let start = app.buttons["route.startWithoutRouteButton"]
+        XCTAssertTrue(start.exists, "Start without a route not shown")
+        XCTAssertFalse(start.isEnabled, "Start without a route enabled with the permission off")
+        XCTAssertTrue(app.staticTexts["Start needs your location."].exists, "No explanation under the disabled Start")
+
+        app.buttons["Settings"].tap()
+
+        XCTAssertTrue(settingsApp.wait(for: .runningForeground, timeout: 10), "Settings did not open the Settings app")
     }
 }

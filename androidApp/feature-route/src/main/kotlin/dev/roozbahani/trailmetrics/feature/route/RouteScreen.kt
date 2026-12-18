@@ -5,27 +5,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -33,15 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -58,11 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -70,6 +51,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -77,16 +60,13 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
-import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
-import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
-import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
@@ -117,8 +97,12 @@ fun RouteRoot(
     val currentOnStartTrackingClicked by rememberUpdatedState(onStartTrackingClicked)
 
     val locationPermission = rememberLocationPermissionRequest(
-        onGranted = { viewModel.onAction(RouteAction.LocationPermissionGranted) }
+        onGranted = { viewModel.onAction(RouteAction.LocationPermissionGranted) },
+        // The panel's banner offers Settings, so no settings dialog (O4).
+        onRefused = { viewModel.onAction(RouteAction.LocationPermissionRefused) }
     )
+    // Back from the system settings, where the user may have allowed location.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(RouteAction.ScreenResumed) }
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -132,20 +116,9 @@ fun RouteRoot(
                     launch { snackBarHostState.showSnackbar(context.getString(event.error.stringRes)) }
                 }
 
-                RouteEvent.ShowNoConnection -> {
-                    launch {
-                        val result = snackBarHostState.showSnackbar(
-                            message = context.getString(RouteUiError.NoConnection.stringRes),
-                            actionLabel = context.getString(R.string.btn_retry),
-                            duration = SnackbarDuration.Long
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            viewModel.onAction(RouteAction.GenerateRouteClicked)
-                        }
-                    }
-                }
-
                 is RouteEvent.RequestLocationPermission -> locationPermission.request()
+
+                is RouteEvent.OpenAppSettings -> locationPermission.openAppSettings()
 
                 is RouteEvent.RequestUserProfile -> {
                     showProfileSheet = true
@@ -182,7 +155,6 @@ fun RouteScreen(
     bottomBar: @Composable () -> Unit = {}
 ) {
     val cameraPositionState = rememberCameraPositionState()
-    val hapticFeedback = LocalHapticFeedback.current
 
     LaunchedEffect(state.startPoint) {
         state.startPoint?.let { coordinates ->
@@ -259,8 +231,7 @@ fun RouteScreen(
                     FirstMapFrameTrace.end()
                     isMapLoaded = true
                 },
-                onMapLongClicked = { latLng ->
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                onMapClick = { latLng ->
                     onAction(
                         RouteAction.MapTapped(
                             Coordinates(latitude = latLng.latitude, longitude = latLng.longitude)
@@ -268,46 +239,29 @@ fun RouteScreen(
                     )
                 }
             ) {
-                state.startPoint?.let { startPoint ->
+                state.startPointOnMap?.let { startPoint ->
                     StartFinishMarker(
                         title = stringResource(CoreStrings.marker_title_start_finish),
                         coordinates = startPoint,
                     )
                 }
 
-                val waypointDescription = stringResource(R.string.cd_waypoint_marker)
-                val waypointColor = MaterialTheme.trailColors.waypoint
-                state.waypoints.forEach { point ->
-                    // maps-compose draws the content below to a bitmap, so its semantics never reach TalkBack. The
-                    // Maps SDK (play-services-maps 20.0.0) builds the marker's accessibility node from its title and
-                    // snippet, not from contentDescription, so both carry the text. No info window opens: onClick
-                    // returns true. The color is a key, because the bitmap is drawn again only when a key changes.
-                    MarkerComposable(
-                        waypointColor,
-                        state = rememberUpdatedMarkerState(
-                            position = LatLng(
-                                point.coordinates.latitude,
-                                point.coordinates.longitude
-                            )
-                        ),
-                        contentDescription = waypointDescription,
-                        title = waypointDescription,
-                        onClick = {
-                            onAction(RouteAction.WaypointRemoved(point))
-                            true
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = waypointDescription,
-                            tint = waypointColor,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
+                // The dashed preview while no route exists, then the route in its place
+                // (design/route/spec.md#route.placing, #route.routed).
+                if (state.generatedRoute != null) {
+                    RouteLine(points = state.generatedRoutePath)
+                } else if (state.previewPath.isNotEmpty()) {
+                    RoutePreviewLine(points = state.previewPath)
                 }
 
-                if (state.generatedRoute != null) {
-                    RoutePolyline(points = state.generatedRoutePath)
+                val waypointDescription = stringResource(R.string.cd_waypoint_marker)
+                state.waypoints.forEachIndexed { index, point ->
+                    WaypointMarker(
+                        point = point,
+                        number = index + 1,
+                        description = waypointDescription,
+                        onClick = { onAction(RouteAction.WaypointRemoved(point)) }
+                    )
                 }
 
                 // MapEffect is the only maps-compose hook that exposes the raw GoogleMap, which the camera
@@ -319,26 +273,10 @@ fun RouteScreen(
             }
             if (isMapLoaded) Box(modifier = Modifier.size(1.dp).testTag(FirstMapFrameTrace.MAP_LOADED_TAG))
 
-            if (state.startPoint == null) {
+            // No location is coming while the permission is off: the panel's banner says so instead.
+            if (state.startPoint == null && !state.isLocationPermissionOff) {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            FilledIconButton(
-                onClick = { onAction(RouteAction.ResetClicked) },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = stringResource(R.string.btn_reset_route)
                 )
             }
 
@@ -352,10 +290,13 @@ fun RouteScreen(
                     .align(Alignment.TopStart)
                     .padding(16.dp)
                     .shadow(elevation = 4.dp, shape = CircleShape)
+                    // design/route/spec.md, "Layout": 48 dp on Android, drawn and touched (Material's default is 40).
+                    .size(TrailSpacing.touchAndroid)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Person,
-                    contentDescription = stringResource(R.string.cd_user_profile)
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = stringResource(R.string.cd_user_profile),
+                    modifier = Modifier.size(ROUTE_ICON_SIZE)
                 )
             }
 
@@ -434,6 +375,8 @@ fun UserProfileBottomSheet(
                 onValueChange = { weightInput = it },
                 label = { Text(stringResource(R.string.label_weight_kg)) },
                 supportingText = { Text(stringResource(R.string.helper_weight_calories)) },
+                // design/route/index.html draws the field with radius-sm (Material's default is 4 dp).
+                shape = RoundedCornerShape(TrailRadius.radiusSm),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true
             )
@@ -469,110 +412,6 @@ fun UserProfileBottomSheet(
                     validWeightKg?.let { onAction(RouteAction.UserProfileSaved(it)) }
                     onDismiss()
                 }
-            )
-        }
-    }
-}
-
-@Composable
-fun StartTrackingPanel(
-    selectedActivityType: ActivityType,
-    onActivityTypeSelected: (ActivityType) -> Unit,
-    onResetClicked: () -> Unit,
-    onStartTrackingClicked: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column {
-            ActivityTypeSelector(
-                selected = selectedActivityType,
-                onSelected = onActivityTypeSelected,
-                modifier = Modifier.padding(8.dp)
-            )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = onResetClicked) {
-                    Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_reset_route))
-                }
-                Button(onClick = onStartTrackingClicked) {
-                    Text(stringResource(R.string.btn_start_tracking))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ActivityTypeSelector(
-    selected: ActivityType,
-    onSelected: (ActivityType) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val options = ActivityType.entries
-
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, activityType ->
-            SegmentedButton(
-                selected = activityType == selected,
-                onClick = { onSelected(activityType) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.count()),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    activeBorderColor = MaterialTheme.colorScheme.primary
-                ),
-                icon = {
-                    Icon(
-                        imageVector = iconFor(activityType),
-                        contentDescription = null,
-                        modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
-                    )
-                },
-                label = { Text(labelFor(activityType)) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun labelFor(type: ActivityType): String = when (type) {
-    ActivityType.Running -> stringResource(CoreStrings.activity_type_running)
-    ActivityType.Cycling -> stringResource(CoreStrings.activity_type_cycling)
-    ActivityType.Walking -> stringResource(CoreStrings.activity_type_walking)
-}
-
-private fun iconFor(type: ActivityType): ImageVector = when (type) {
-    ActivityType.Running -> Icons.AutoMirrored.Filled.DirectionsRun
-    ActivityType.Cycling -> Icons.AutoMirrored.Filled.DirectionsBike
-    ActivityType.Walking -> Icons.AutoMirrored.Filled.DirectionsWalk
-}
-
-// Detekt counts private @Preview functions as unused; they are only used by the IDE preview.
-@Suppress("UnusedPrivateMember")
-@Preview(showBackground = true)
-@Composable
-private fun ActivityTypeSelectorPreview() {
-    TrailMetricsTheme {
-        var selected by remember { mutableStateOf(ActivityType.Running) }
-
-        Box(modifier = Modifier.padding(16.dp)) {
-            ActivityTypeSelector(
-                selected = selected,
-                onSelected = { selected = it }
             )
         }
     }

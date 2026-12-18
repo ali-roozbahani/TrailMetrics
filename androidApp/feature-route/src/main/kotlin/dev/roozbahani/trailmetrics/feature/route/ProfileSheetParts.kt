@@ -40,7 +40,7 @@ internal fun PrivacyPolicyRow(onClick: () -> Unit, modifier: Modifier = Modifier
             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(ROUTE_ICON_SIZE)
         )
     }
 }

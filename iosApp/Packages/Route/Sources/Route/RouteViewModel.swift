@@ -8,7 +8,7 @@ import SharedKit
 
 @MainActor
 public class RouteViewModel: ObservableObject {
-    private static let minWaypoints = 3
+    static let minWaypoints = 3
 
     @Published public private(set) var startPoint: Coordinates?
     @Published public private(set) var waypoints: [RoutePoint] = []
@@ -18,15 +18,21 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var themeMode: ThemeMode
     /// Why the last theme choice could not be stored; nil once another is made or the profile sheet is closed.
     @Published public private(set) var themeModeError: (any RouteUiError)?
-    @Published public private(set) var selectedActivityType: ActivityType = .running
+    /// Nil until the user picks one: nothing is preselected, and a plan without a type is not stored.
+    @Published public private(set) var selectedActivityType: ActivityType?
     @Published public private(set) var isLoading = false
+    /// The failure of the last generation, kept with the points until Try again, Reset or a change of the points.
+    @Published public private(set) var generationError: RouteGenerationError?
     /// The location and directions disclosure is on screen (`LocationDisclosureSheet`).
     @Published public private(set) var isDisclosurePresented = false
     /// The user chose "Not now" on the disclosure: no location, no route planning until they accept.
     @Published public private(set) var isRoutePlanningOff = false
+    /// The system refused the location after the disclosure: the panel's banner offers Settings
+    /// (design/route/spec.md#route.error-offline). Checked again each time the app becomes active.
+    @Published public private(set) var isLocationPermissionOff = false
 
     public var canGenerateRoute: Bool {
-        startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
+        selectedActivityType != nil && startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
     }
 
     // Not a stored `let events` created once in init(): AsyncStream supports only one
@@ -104,18 +110,10 @@ public class RouteViewModel: ObservableObject {
         }
     }
 
-    /// The plan on screen as it is stored: not the profile, not `isLoading`.
-    private var plan: StoredRouteDraft {
-        StoredRouteDraft(
-            startPoint: startPoint,
-            waypoints: waypoints,
-            generatedRoute: generatedRoute,
-            activityType: selectedActivityType
-        )
-    }
-
-    /// Writes the plan on screen (off the main actor, latest wins); an empty plan clears the stored one.
+    /// Writes the plan on screen (off the main actor, latest wins); an empty plan clears the stored one. Writes
+    /// nothing while no type is chosen: the points placed before the first choice are not kept (O5).
     private func savePlan() {
+        guard let plan else { return }
         routeDraftKeeper.save(draft: plan)
     }
 
@@ -141,28 +139,21 @@ public class RouteViewModel: ObservableObject {
         emit(.showError(error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared))
     }
 
-    /// As `emitError`, except that no connection gets its own event, which the View shows with a Retry.
-    private func emitGenerationError(_ error: Error) {
-        let uiError = error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared
-        switch onEnum(of: uiError) {
-        case .noConnection:
-            emit(.showNoConnection)
-        case .general, .locationUnavailable, .missingLocationPermission:
-            emit(.showError(uiError))
-        }
-    }
-
     /// Asks for location only once the disclosure is accepted: the system request comes after it.
     private func loadCurrentLocation() {
         guard locationDisclosure.isAccepted else { return }
         Task {
             do {
                 let location = try await getCurrentLocationUseCase.invoke()
+                isLocationPermissionOff = false
                 // The start point of a plan with waypoints or a route stays (a restored one): they were
                 // planned from it.
-                guard !plan.isPlannedFromStart, startPoint != location else { return }
+                guard !isPlannedFromStart, startPoint != location else { return }
                 startPoint = location
                 savePlan()
+            } catch where error.underlyingRouteError is RouteError.MissingLocationPermission {
+                // The panel's banner with Settings, not an alert (design/route/spec.md#route.error-offline).
+                isLocationPermissionOff = true
             } catch {
                 emitError(error)
             }
@@ -190,6 +181,7 @@ public class RouteViewModel: ObservableObject {
         // A tap while a generation runs would only repeat the (paid) directions call.
         guard generationTask == nil, let startPoint else { return }
 
+        generationError = nil
         isLoading = true
 
         let draft = RouteDraft(
@@ -208,7 +200,10 @@ public class RouteViewModel: ObservableObject {
                 generationTask = nil
                 isLoading = false
                 if !(error is CancellationError) {
-                    emitGenerationError(error)
+                    // Shown in the panel with the points (design/route/spec.md#route.error-offline), not as an event.
+                    generationError = RouteGenerationError(
+                        error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared
+                    )
                 }
                 return
             }
@@ -223,11 +218,13 @@ public class RouteViewModel: ObservableObject {
         }
     }
 
-    /// A cancelled generation writes nothing, so loading is turned off here.
+    /// A cancelled generation writes nothing, so loading is turned off here. The points changed, so the last failure
+    /// no longer describes them.
     private func cancelGeneration() {
         generationTask?.cancel()
         generationTask = nil
         isLoading = false
+        generationError = nil
     }
 
     public func onResetClicked() {
@@ -237,7 +234,7 @@ public class RouteViewModel: ObservableObject {
         waypoints = []
         generatedRoute = nil
         userProfile = nil
-        selectedActivityType = .running
+        // The chosen type stays (O2).
         savePlan()
         loadCurrentLocation()
         getAndUpdateUserProfile()
@@ -254,6 +251,12 @@ public class RouteViewModel: ObservableObject {
         waypoints = updatedWaypoints
         generatedRoute = nil
         savePlan()
+    }
+
+    /// The app is in the foreground again: the permission may have been turned on in Settings meanwhile.
+    public func onAppBecameActive() {
+        guard isLocationPermissionOff else { return }
+        loadCurrentLocation()
     }
 
     /// "Continue" on the disclosure: kept on the device, then the system's location request and route planning.
@@ -275,10 +278,16 @@ public class RouteViewModel: ObservableObject {
         isDisclosurePresented = true
     }
 
+    /// Locked while a route is generated (design/route/spec.md#route.generating). A shown route followed the old type:
+    /// another type clears it, the dashed preview shows, and the route is generated again at once ("Edge cases").
     public func onActivityTypeSelected(_ activityType: ActivityType) {
+        guard !isLoading else { return }
         routeDraftKeeper.onUserChange()
+        let regenerates = generatedRoute != nil && selectedActivityType.map { $0 != activityType } ?? false
         selectedActivityType = activityType
+        if regenerates { generatedRoute = nil }
         savePlan()
+        if regenerates { onGenerateRouteClicked() }
     }
 
     public func saveUserProfile(weightKg: Double) {
@@ -346,7 +355,9 @@ public class RouteViewModel: ObservableObject {
                 return
             }
 
-            guard let startPoint, let generatedRoute, !generatedRoute.points.isEmpty else {
+            // Tracking needs a type and a start point; with waypoints it waits for their route.
+            guard let startPoint, let plannedRoutePoints = plannedRoutePointsToTrack,
+                  let selectedActivityType else {
                 return
             }
 
@@ -355,7 +366,7 @@ public class RouteViewModel: ObservableObject {
             emit(
                 .navigateToTracking(
                     startPoint: startPoint,
-                    plannedRoutePoints: generatedRoute.points.map { $0.coordinates },
+                    plannedRoutePoints: plannedRoutePoints,
                     activityType: selectedActivityType
                 )
             )
@@ -374,22 +385,5 @@ public class RouteViewModel: ObservableObject {
                 emitError(error)
             }
         }
-    }
-}
-
-private extension Error {
-    /// The stored profile exists but cannot be decoded (a missing one returns nil instead).
-    var isStoredUserProfileUnreadable: Bool {
-        guard let nsError = self as? NSError else { return false }
-        return nsError.userInfo["KotlinException"] is StoredUserProfileUnreadableException
-    }
-
-    /// SKIE bridges a thrown Kotlin exception to an NSError with the real value in userInfo["KotlinException"].
-    var underlyingRouteError: RouteError? {
-        guard let nsError = self as? NSError,
-              let kotlinException = nsError.userInfo["KotlinException"] else {
-            return nil
-        }
-        return kotlinException as? RouteError
     }
 }

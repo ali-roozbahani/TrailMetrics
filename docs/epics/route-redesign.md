@@ -19,7 +19,7 @@
 - **Roadmap step:** P1
 - **Design ids:** route
 - **Board records:** route-spec-match-check
-- **Status:** planned
+- **Status:** done
 - **Source:** the owner's task of 2026-12-17 (run the rest of P1 as an epic) and the owner's decisions O1 to O9 below.
 
 ## Why an epic
@@ -75,6 +75,64 @@ Decisions of this plan, approved with it:
 - **D7** The screenshot commits and their removal (D5, and the review stop after wave 9) are the orchestrator's own commits
   on the integration branch, outside every subtask's `allowed_paths`; the start check and the subtask path checks do not
   apply to them.
+- **D8** (the designer's decision, given by the owner on 2026-12-17 during the run) With 1 or 2 points and no type, the
+  screen shows the content of `route.placing` as the spec defines it (the counter "n of 3 points", the hint "Tap a point to
+  remove it", the progress bar, Reset): `route.placing` does not depend on the type. The hint "Choose an activity type
+  first." appears only at 3 points (`route.ready-no-type`); Generate stays disabled until a type is chosen. Until A3 and I3
+  build that content, A1 and I1 show no hint at 1 or 2 points.
+- **D9** (the owner, 2026-12-17, during the run) A session stored without a type, offered again by
+  `SavedSessionOfferViewModel`, starts with Running, today's value, as the offer's own fallback: the Route screen has no
+  default type any more (A1).
+- **D10** (the designer's decision, given by the owner on 2026-12-17 during the run) Generate route is not shown before the
+  third point, not even disabled, in the empty and the placing states, as the spec says: Android in A3, iOS in I5.
+- **D11** (the designer's decision, 2026-12-17) route.empty-no-type shows the spec's disabled Start on Android too (A3), as
+  iOS does since I3.
+- **D12** (the designer's decision, 2026-12-17) The iOS panel does not cover the Google logo: I5 owns it; the screenshots
+  show it.
+- **D13** (the owner, 2026-12-17, a standing permission for every subtask of this epic) A test file that is not a protected
+  path, under androidApp/** or iosApp/**, outside the subtask's allowed paths, may be changed in that subtask when its only
+  change is what the subtask's own change made stale (a locator, an assertion, a class name), with no new behaviour in it; the
+  PR description lists each such file. Anything else outside the paths (a protected path, a file that is not a test,
+  config/) still stops the run.
+- **D14** (the owner, 2026-12-17) `IOS_UI_LIMIT` is 1500 s (I4, config/ui-test-limits.properties); the iOS trigger is 80 % of it,
+  1200 s, measured from each gate's log. Measured: the gates of I1 and I4, 40 and 43 UI tests, 771.5 s and 823.7 s of tests,
+  890 s and 977 s for the step.
+- **D15** (the designer's decision, given by the owner on 2026-12-18 at the review stop) The Route screen shows the distance
+  with one decimal ("4.2 km"), as the spec says; the Tracking screen keeps its format. A9 and I9 own it, as they change the
+  texts.
+- **D16** (the designer's decision, given by the owner on 2026-12-18 at the review stop) The iOS panel does not cover the
+  Google logo (the spec: the bottom stack has the logo left and the zoom buttons right above the panel, and the panel never
+  covers them). D12 asked it of I5; the review-stop screenshots show the logo's "G" still behind the panel in every state.
+  I9 fixes it, with a check in its UI tests that fails when the panel covers the logo.
+- **D17** (the designer's decision, 2026-12-18) The Reset button reads "Reset" on both platforms, never "Reset route" (which
+  wraps to two lines on Android); the button that creates the route reads "Generate route" (not "Generate Route"); in the
+  routed state the button reads "Start" with the play icon, as the spec says (today "Start Tracking" with no icon). A9 and I9.
+- **D18** (the designer's decision, 2026-12-18) S2's screenshots of the routed state show the solid route line along the
+  three pins: the fake directions answer of the screenshot classes is test-only data that follows the pins (today a small
+  unrelated square on iOS, nothing visible on Android), and the screenshot class fails when the solid line is not in the
+  routed picture. S2 also takes the Android permission banner, takes iOS route.empty-type after the selection animation has
+  ended, and keeps the UI-test probe overlay (Refresh, Release, Add waypoint) out of every screenshot.
+- **D19** (the designer's decision, 2026-12-18) The Settings button stays directly under the permission banner, as A8 and I8
+  built it.
+- **D20** (the owner, 2026-12-18, the stop before S2) S2's paths gain `iosApp/TrailMetrics/UITestSupport/UITestProbeView.swift`
+  and, if the switch needs it, the one line of `iosApp/TrailMetrics/TrailMetricsApp.swift` that shows the probe: the probe gets
+  a hide switch that only S2's screenshot classes use; every other UI test keeps the overlay as today.
+- **D21** (the designer's decision, given by the owner on 2026-12-18) The large-text rule wins over the panel error banner's
+  two-line limit: no banner text is cut with an ellipsis, on either platform. Built as the fix F2 inside paths the plan
+  already gave the Route subtasks (`androidApp/feature-route/**`, `iosApp/Packages/Route/**`), before S2. The designer also
+  kept, as built: no "Profile" heading above the iOS Weight row (I11), the Android navigation bar's selected label in
+  on-surface (A13), and one decimal at every length ("0.8 km", D15).
+- **D22** (the owner's decision, the designer's design, 2026-12-18, the stop after S2) The spec's large-text rule applies to
+  both platforms. S2's screenshots showed iOS at the largest Dynamic Type size cutting the type labels, crushing Reset and the
+  panel taking more than half the screen without scrolling; no subtask had it. The subtask I12 builds it on iOS, as A12 did on
+  Android, and S2's iOS large-text screenshots are taken again.
+- **D23** (the owner's decision, 2026-12-18) The iOS "Profile and settings" sheet's grouped Weight row shows only the value
+  ("70.0") with no label. The row carries the label "Weight (kg)" on the left and the value on the right, as a grouped iOS row,
+  with the helper "Used to estimate calories." below it, as the Android sheet reads. In I12; S2's iOS profile-settings
+  screenshots are taken again. The designer also kept, as built: Android at 2x in route.routed (the panel scrolls, no scroll
+  hint); the Android dark map and the miles in the screenshots are effects of the emulator (the owner's device check covers
+  them); the three contrast rows under their minimum (the progress bar's off segment, the waypoint pin on the dark map, the
+  pin's white outline on the light map) are accepted, with their reasons in the epic PR.
 
 ## Design
 
@@ -126,6 +184,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   allowed_paths:
     - domain/src/commonMain/kotlin/dev/roozbahani/trailmetrics/domain/route/EstimatedTime.kt
     - domain/src/commonTest/kotlin/dev/roozbahani/trailmetrics/domain/route/EstimatedTimeTest.kt
+    - config/swift-api/**
   design: no design (no UI)
   ui_risk: none
   acceptance:
@@ -146,6 +205,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   allowed_paths:
     - androidApp/feature-route/**
     - androidApp/app/src/androidTest/**
+    - androidApp/app/src/main/kotlin/dev/roozbahani/trailmetrics/SavedSessionOfferViewModel.kt
+    - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/SavedSessionOfferViewModelTest.kt
   design: design/route/spec.md#route.empty-no-type, design/route/spec.md#route.ready-no-type
   ui_risk: every later Android subtask builds on this panel
   acceptance:
@@ -225,12 +286,16 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   allowed_paths:
     - androidApp/feature-route/**
     - androidApp/app/src/androidTest/**
+    - androidApp/app/src/test/kotlin/dev/roozbahani/trailmetrics/MainActivityThemeTest.kt
+    - androidApp/benchmark/src/main/kotlin/dev/roozbahani/trailmetrics/benchmark/MinifiedAppSmokeTest.kt
   design: design/route/spec.md#route.placing, design/route/spec.md#route.ready
   ui_risk: none
   acceptance:
     - 1 or 2 points: the counter "<n> of 3 points", the hint "Tap a point to remove it", a 3-segment progress bar and Reset;
       3 points: "3 points placed", Reset and Generate route.
     - No Reset at the top right; Reset in the panel is tonal (secondary-container).
+    - Generate route is not shown before the third point, not even disabled, in the empty and the placing states (D10).
+    - route.empty-no-type shows the spec's disabled Start (D11).
   tier2: RouteScreenTest cases per state; WaypointMarkerContentDescriptionTest changed as named.
 
 - id: I3
@@ -286,6 +351,12 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - iosApp/TrailMetricsUITests/**
     - iosApp/TrailMetrics/UITestSupport/**
     - shared-uitest/src/**
+    - config/ui-test-limits.properties
+    - config/workflow/scope.json
+    - scripts/classify-changes-fixtures/ui-select-files-mode/expect
+    - scripts/classify-changes-fixtures/ui-select-new-tracking-class-ignored-for-route/expect
+    - scripts/classify-changes-fixtures/ui-select-route-selects-route-classes/expect
+    - scripts/classify-changes-fixtures/ui-select-two-packages-union/expect
   design: design/route/spec.md#route.placing, design/route/spec.md#route.routed
   ui_risk: every iOS UI test that adds a waypoint changes from a long press to a tap (the seam UITestWaypointSeam included)
   acceptance:
@@ -309,6 +380,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - While the request runs: a spinner and "Generating your <type> route…", the selector dimmed to 50 % and locked, Reset
       hidden, the dashed line kept.
     - A type change with a route clears it and shows the dashed line; with a generated route it regenerates at once.
+    - The robot's assertPanelNotShown, weakened in A3 to check only that Start Tracking is absent, asserts again for the
+      generating state what the spec says: Reset is hidden (the owner's condition of 2026-12-17).
   tier2: RouteViewModelTest and RouteScreenTest cases with the held directions call.
 
 - id: I5
@@ -326,6 +399,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   ui_risk: none
   acceptance:
     - The A5 statements on iOS.
+    - Generate route is not shown before the third point, not even disabled, in the empty and the placing states (D10).
+    - The panel does not cover the Google logo (D12); the screenshots show it.
   tier2: RouteViewModelGenerationTests cases; RouteGenerateThenResetUITests changed as named.
 
 - id: A6
@@ -374,6 +449,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   acceptance:
     - A failed request keeps the points and the dashed line and shows a banner in error-container, two lines at most ("No
       connection. Your points are kept." for no connection), with Reset and a primary Try again; no snackbar for it.
+    - The robot's assertPanelNotShown, weakened in A3, asserts again for the error state what the spec says (the banner with
+      Reset and Try again) (the owner's condition of 2026-12-17).
   tier2: RouteScreenTest cases (no connection, another failure, Try again succeeds); the snackbar tests changed as named.
 
 - id: I7
@@ -449,7 +526,12 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   acceptance:
     - Buttons are radius-full and 48 dp tall; the labels are "Generate route", "Start", "Reset" and "Try again"; the type
       selector is a tonal track in surface-variant with the icon above the label, the selected segment filled primary.
-  tier2: RouteScreenTest; ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test and MinifiedAppSmokeTest changed as named.
+    - D15: the routed panel shows the distance with one decimal in the locale's unit ("4.2 km", "0.8 mi"), as the spec says,
+      formatted in feature-route; core-ui's MetricTexts and the Tracking screen keep their format.
+    - D17: Reset reads "Reset" (never "Reset route"), the create button "Generate route", and the routed state's button
+      "Start" with the play icon.
+  tier2: RouteScreenTest (the routed distance cases to one decimal); ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test
+    and MinifiedAppSmokeTest changed as named.
 
 - id: I9
   title: iOS Route's buttons, labels and type selector follow the design
@@ -467,7 +549,13 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
   acceptance:
     - Buttons are capsules 50 pt tall; the same four labels; the selector track's corners are full; the Route buttons have
       accessibility identifiers and the UI tests use them (D6).
-  tier2: LocalizationTests; the XCUITests listed for I9 changed as named.
+    - D15: the routed panel shows the distance with one decimal in the locale's unit ("4.2 km", "2.6 mi"), as the spec says,
+      formatted in the Route package; DesignSystem's MetricsFormat and the Tracking screen keep their format.
+    - D17: Reset reads "Reset" (never "Reset route"), the create button "Generate route", and the routed state's button
+      "Start" with the play icon.
+    - D16: the panel does not cover the Google logo in any state; a UI test fails when it does.
+  tier2: LocalizationTests; RouteViewModelRouteSummaryTests (the distance to one decimal); the XCUITests listed for I9
+    changed as named.
 
 - id: A10
   title: Android Route's icons are Material Symbols rounded
@@ -573,16 +661,43 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - androidApp/app/src/androidTest/**
     - iosApp/TrailMetricsUITests/**
     - shared-uitest/src/**
+    - iosApp/TrailMetrics/UITestSupport/UITestProbeView.swift
+    - iosApp/TrailMetrics/TrailMetricsApp.swift
   design: every state of design/route/spec.md
   ui_risk: it adds screenshot-only UI test classes (kept out of the gate's suites)
   acceptance:
     - A screenshot-only class on each platform reaches every state of the spec (route.empty-no-type to route.profile-settings)
       in light and dark, and the large-text edge case; the screenshots are committed and removed again on the integration
       branch (D5).
+    - D18: the routed screenshots show the solid route line along the three pins, from test-only directions data that
+      follows the pins, and the class fails when the line is not in the picture; the Android permission banner is taken;
+      iOS route.empty-type is taken after the selection animation has ended; no screenshot shows the UI-test probe overlay.
     - The contrast of every text and icon token pair the Route screen uses is measured from design/tokens.json in both
       themes, at least 4.5:1 for text and 3:1 for icons and other UI; the one-off script and its output are in the epic PR,
       not in the repository (O7).
   tier2: the screenshots and the contrast table in the epic PR; both UI suites in the epic's final gate.
+
+- id: I12
+  title: iOS Route's panel follows the large-text rule, and the profile sheet's Weight row is labelled
+  branch: feature/route-redesign-ios-large-text
+  skills: [tm-ios, tm-testing, design-folder]
+  depends_on: [S2]
+  gate_with: []
+  duties: []
+  allowed_paths:
+    - iosApp/Packages/Route/**
+    - iosApp/TrailMetricsUITests/**
+  design: design/route/spec.md, "Edge cases", large text; design/route/spec.md#route.profile-settings
+  ui_risk: it changes the panel's layout at large text and the profile sheet, which UI tests open
+  acceptance:
+    - D22: at iOS's largest Dynamic Type size no panel label is cut off or split inside a word; the buttons stack when they
+      do not fit side by side, as on Android; the panel scrolls past half the screen and leaves the Google logo and the zoom
+      buttons clear; a UI test covers it. S2's iOS large-text screenshots (ready, routed, error banner) are taken again.
+    - D23: the profile sheet's Weight row carries the label "Weight (kg)" on the left and the value on the right, with the
+      helper "Used to estimate calories." below it; S2's iOS profile-settings screenshots (light, dark) are taken again.
+    - The iOS UI step of the gate stays under the trigger (1200 s, D14).
+  tier2: the new UI test of large text; the profile sheet's UI tests; the screenshots in the epic PR.
+
 ```
 
 ## Waves
@@ -603,6 +718,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
 - Wave 13: A12
 - Wave 14: A13
 - Wave 15: S2
+- Wave 16: I12 (D22, D23, added after S2)
 
 Disjoint: every Android subtask writes under `androidApp/` only, every iOS subtask under `iosApp/` and `shared-uitest/` only;
 no wave holds two subtasks of one platform. The Android hotspots are each one subtask's: `core-ui`'s `TrailMap.kt` (A4) and
@@ -624,7 +740,8 @@ When A8 and I8 are merged into the integration branch, before wave 10, the run s
    Claude can read the screenshots with git, the stop pushes the integration branch once, without a PR. The push goes
    through the push hook like any push: a local review and a gate of that HEAD. `ci.yml` has no push trigger for
    `feature/epic/**`, so the push starts no CI run. This is the plan's one exception to "pushed once, when the epic PR is
-   opened"; the branch is pushed again when the epic PR is opened.
+   opened"; the branch is pushed again when the epic PR is opened. (The owner, 2026-12-18: this push is dropped; the
+   screenshots reached the owner as a zip, and every subtask gate covers the rest. No separate review-stop gate.)
 4. The run waits until the owner's chat Claude says go, and then goes on with wave 10. What it asks to change before the
    polish is a re-plan trigger when it changes a subtask's paths or acceptance, otherwise a note for the polish subtasks.
 
@@ -660,16 +777,31 @@ replacement named.
 | A1 | RouteViewModelRepeatedStartTrackingTest: `a Start tracking tap after a reset cleared the route during the profile read navigates` | a Running payload | changed: the chosen type |
 | A1 | RouteScreenTest: `Start Tracking with a saved profile starts tracking once...`, `tapping Start Tracking twice...`; RouteBottomStackTest: `before a route exists the logo and the zoom buttons sit above the Generate Route button` | Running payload; the panel only after a route | changed: a type chosen first; the panel always |
 | A1 | ProcessDeathPlanPhase2Test, ProcessDeathPlan.kt (PLAN with Cycling) | the type Cycling is restored after process death | kept (O5) |
+| A1 | RouteScreenTest: every test through the robot's `showRouteGenerating` or `assertPanelShown`/`assertPanelNotShown` (the three `... while Generate is in flight leaves no route on screen ...`, `a map long-press after a route is shown hides the route ...`, `removing a waypoint after a route is shown hides the route`, `the panel's Reset hides the route and the waypoints`, `Generate is enabled only from the third waypoint on`, `while the directions call is in flight ...`, `tapping Generate twice ...`, `a failed directions call ...`, `a directions call with no connection ...`, `Start Tracking passes the activity type selected in the panel`, `Start Tracking without a saved profile ...`, `the profile sheet's Save is disabled ...`, `the profile sheet saves a valid weight once and closes`, `Start Tracking retried while the error ...`, `Start Tracking retried without a profile ...`) | Generate and the panel with the preselected type; the panel only after a route | changed: the helper chooses a type first; `assertPanelShown`/`assertPanelNotShown` mean the routed content, not the type labels (the selector is always shown) |
+| A1 | RouteViewModelRepeatedStartTrackingTest: every test through its `generate()` helper (the six cases with `generate()`), and its `NAVIGATE` value | a Running payload with no choice | changed: the helper chooses a type first; `NAVIGATE` carries the chosen type |
+| A1 | RouteViewModelUnreadableProfileTest: `Start Tracking with an unreadable profile requests a new one without a second error`, `saving a profile after an unreadable one replaces it and Start Tracking navigates` (its `generateRoute()` helper; the non-null type it passes) | a Running payload with no choice | changed: the helper chooses a type first; the chosen type in the payload |
+| A1 | RouteViewModelTest: `starting tracking reads the profile from the repository, not from the state`, `starting tracking after a map tap does not navigate until a new route is generated` (also in A2's row) | navigation with the preselected type | changed: a type chosen first (A2 changes the second again for its own behaviour) |
+| A1 | RouteViewModelDraftTest: `Reset clears the stored plan and keeps only the new start point` | Running stored after Reset | changed: the kept type is stored after Reset (O2) |
+| A1 | SavedSessionOfferViewModelTest: `a session stored without a type is offered with the route screen's default type` | `RouteState().selectedActivityType` | changed: the offer's own fallback, Running (D9) |
 | I1 | RouteViewModelTests: `test_init_loadsCurrentLocationAndUserProfile`, `test_onResetClicked_restoresDefaultsAndReloadsLocationAndProfile`; RouteViewModelStartTrackingTests: `test_onStartTrackingClicked_tappedTwiceWhileProfileReadRuns_navigatesOnce`, `test_onStartTrackingClicked_afterFirstTapFinished_navigatesAgain` | default .running, Reset to .running, a running payload | changed as for A1 |
 | I1 | RouteViewModelDraftTests: `test_init_restoresStoredPlanWithMarkersRouteAndActivityType`, `test_failingRead_startsEmptyPlanWithoutErrorAndKeepsStoredRow`, `test_everyChangeOfWaypointsRouteAndActivityType_isSaved`, `test_reset_clearsStoredPlanAndKeepsOnlyTheNewStartPoint`; shared-uitest UiTestScenario PlannedRouteInRoomStore / RoomStoredRoutePlan | a stored and restored type | kept (O5), as for A1's draft tests |
+| I1 | RouteViewModelTests: `test_canGenerateRoute_requiresStartPointAndThreeWaypoints`, `test_onStartTrackingClicked_profileLoadFails_emitsGeneralErrorWithoutNavigating`; RouteViewModelStartTrackingTests: `test_onStartTrackingClicked_tappedTwiceWithoutProfile_requestsProfileOnce`, `test_onStartTrackingClicked_tappedTwiceWhileProfileReadFails_showsOneErrorAndLaterTapWorks`; RouteViewModelUnreadableProfileTests: `test_saveUserProfile_afterUnreadableProfile_replacesItAndStartTrackingNavigates` (through `makeViewModelWithGeneratedRoute` in Support/RouteTestSupport.swift and the unreadable-profile helper) | Generate and navigation with the preselected type | changed: the helpers choose a type first; `canGenerateRoute` also needs a type |
+| I1 | RouteViewModelDraftTests: `test_mapTappedBeforePlanLoads_winsAndLoadedPlanIsDropped`, `test_failingSave_isLoggedAndPlanningGoesOn` | a tap with no choice stores the draft with .running | changed: a type chosen before the tap (O5: nothing is stored without a type) |
+| I1 | XCUITests through `XCUIApplication+RouteMap` (`addRouteWaypoints`, `pressRouteMapWaypoints`), which wait for an enabled Generate: RouteGenerateThenResetUITests, RouteGenerateTwiceUITests, RouteNoConnectionRetryUITests, RoutePlanRelaunchUITests, PrivacyPolicyLinkUITests, LocationDisclosureUITests, RouteMapLongPressUITests, StartWaitsForRestoreUITests, FinishedSessionDiscardUITests, TrackingSessionNotSavedUITests, TrackingSessionNotSavedWithErrorUITests, TrackingFinishTwiceUITests, SessionEndedNotificationUITests, LiveActivityStopUITests, LaunchPerformanceTests+TrackingSession | Generate enabled with the preselected type | changed: the helper chooses a type first (one place in `XCUIApplication+RouteMap`) |
 | A2 | RouteViewModelTest: `starting tracking after a map tap does not navigate until a new route is generated`, `starting tracking emits nothing...no route`, `starting tracking emits nothing when a reset clears...`; RouteViewModelRepeatedStartTrackingTest: `a Start tracking tap after one that found no route navigates once a route exists` | no Start without a route | changed: with no point Start navigates with an empty plan; with points and no route it does not |
 | A3 | RouteScreenTest: `Reset while Generate is in flight...` (clickResetIcon); WaypointMarkerContentDescriptionTest (finds "Reset route") | the top-right Reset | changed: Reset in the panel; the robot's clickResetIcon goes |
+| A3 | RouteScreenTest through the robot's `assertPanelNotShown`: `a waypoint added while Generate is in flight leaves no route on screen once the call returns`, `a waypoint removed while Generate is in flight ...`, `a map long-press after a route is shown hides the route until a new one is generated`, `removing a waypoint after a route is shown hides the route`, `while the directions call is in flight Generate is disabled and shows the loading indicator`, `a failed directions call shows the error and Generate can be tapped again while it is shown`, `a directions call with no connection shows the no-connection message and Retry generates the route` | no "Reset route" while no route is shown | changed: `assertPanelNotShown` checks only that Start Tracking is absent, for now (A5 and A7 restore the spec's assertion for their states) |
+| A3 | RouteScreenTest through `assertGenerateDisabled` at 2 points: `with no type there is no hint at one or two points and Generate is disabled with a hint at three`, `Generate is enabled only from the third waypoint on` | a disabled Generate at 2 points | changed: Generate is not shown at 1 or 2 points (D10) |
+| A3 | RouteScreenTest: `the panel's Reset keeps the chosen type`, `Generate is enabled only from the third waypoint on`, `the panel's Reset hides the route and the waypoints`, `Reset while Generate is in flight leaves no route on screen once the call returns` | a disabled Generate with a type and no point | changed: Generate is not shown in the empty state (D10) |
+| A3 | MainActivityThemeTest: `no frame is drawn and nothing is composed until the stored theme is known` (its `routeButton()`); MinifiedAppSmokeTest (its waits for Route at launch and after History) | "Generate Route" on the first screen | changed: they find the Route screen by the panel's "Activity type" label (D10); nothing else changes |
 | I3 | AccessibilityAuditUITests: `test_routeScreen_passesTheAccessibilityAudit` (route.resetButton); RouteGenerateThenResetUITests: `test_resetWhileGenerating_leavesACleanScreen` | the top-right Reset | changed: the panel's Reset |
 | A4 | RouteMapThemeTest: `the light theme draws a light map...`, `a theme change while the map is shown recolors it...` (marker pixels); RouteScreenRobot.longPressMap and the tests using it | the LocationOn pin's pixels; a long press adds | changed: the numbered pin's pixels; longPressMap becomes tapMap |
 | A4 | MinifiedAppSmokeTest; ProcessDeathPlanPhase1Test | waypoints added by a long press (if they add any) | changed to a tap where they add one |
 | I4 | RouteMapLongPressUITests: `test_longPress_addsAWaypoint`; XCUIApplication+RouteMap pressRouteMapWaypoints and addRouteWaypoints, UITestWaypointSeam (didLongPressAt); LaunchPerformanceTests+TrackingSession: `test_trackingSession_staysRecordingForTheDuration`; RouteMapColorsTests (pin icon identity) | a long press adds; the pin icon | changed to a tap; the new pin |
+| I4 | config/workflow/scope.json (the Route UI selection) and the classify-changes fixtures ui-select-files-mode, ui-select-new-tracking-class-ignored-for-route, ui-select-route-selects-route-classes, ui-select-two-packages-union (their expect files) | the class Route/RouteMapLongPressUITests | changed: RouteMapLongPressUITests -> RouteMapTapUITests in each; no other class is removed from or added to a selection |
 | A5 | RouteScreenTest: `while the directions call is in flight Generate is disabled and shows the loading indicator` | a spinner only, the panel hidden | changed: the spinner and text, the dimmed selector |
 | I5 | RouteGenerateThenResetUITests: `test_resetWhileGenerating_leavesACleanScreen` | the generating state | changed: Reset hidden while generating |
+| I5 | TrackingStopConfirmsUITests: `test_stopWhileTracking_confirmed_discardsTheSessionAndGoesBackToTheRouteScreen`; SessionEndedNotificationUITests: `test_notificationTapWithTheAppTerminated_landsOnTheRouteScreen_withNoSessionToOffer`; LiveActivityStopUITests: both tests (through `expectRouteScreenWithNoSession`) | `route.generateButton` on an empty Route screen | changed: they find the empty Route screen by another element of it (Generate is not shown before the third point, D10) |
 | A7 | RouteScreenTest: `a failed directions call shows the error...`, `a directions call with no connection ... Retry`, `Start Tracking retried while the error of a failed profile read...`, `...retried without a profile while the error is shown`, `two errors in a row are shown one after the other in order`; RouteScreenRobot's snackbar helpers | a snackbar with Retry | the directions errors: changed to the banner with Try again; the profile-read errors keep the snackbar (they are not route states) unless the subtask shows they belong in the banner |
 | I7 | RouteNoConnectionRetryUITests: `test_generateWithNoConnection_showsAlertAndRetryShowsRoute` | an alert with Retry | changed: the banner with Try again |
 | A8 | RouteScreenTest: `a missing location permission shows the disclosure...`, `granting location after the disclosure loads the current location`; LocationPermissionRequestTest: `refusal with no rationale due shows the settings dialog and Open settings...`, `Not now closes the settings dialog...` | the disclosure, the settings dialog | the disclosure kept (O4); the settings dialog changed to the banner's Settings where the subtask shows they are the same path |
@@ -720,7 +852,8 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
   D4, or `RouteUiError` for the banner, against D2): stop and ask.
 - The estimated time needs more than D1's rule (the user's own median speed, which the spec says comes later): stop.
 - A state of the spec cannot be built as drawn on one platform: stop, report it for the designer; no invented layout.
-- The iOS UI step of a subtask's gate or of the final gate takes more than 900 s, or is cut by `IOS_UI_LIMIT`: stop and report
+- The iOS UI step of a subtask's gate or of the final gate takes more than 80 % of `IOS_UI_LIMIT` (1200 s at 1500, D14),
+  measured from each gate's log, or is cut by `IOS_UI_LIMIT`: stop and report
   the measured times of that step and of the tests that were added. The run does not raise the limit
   (`config/ui-test-limits.properties` is protected; the owner decides), does not count the timeout as a fix attempt, and does
   not start the next subtask.
@@ -739,7 +872,7 @@ none: no subtask adds a permanent gate step (O7; the contrast check is a one-off
   the settings page); the profile sheet (a theme applies at once; Cancel and Save); the dark map style; the largest text
   size; the Google logo and the zoom buttons never covered.
 - The duration of the iOS UI step: the orchestrator reads it from each gate's log (a subtask's and the final gate) and writes
-  it in the run record; more than 900 s, or a cut by `IOS_UI_LIMIT`, is a stop ("Re-plan trigger").
+  it in the run record; more than 80 % of `IOS_UI_LIMIT` (1200 s), or a cut by `IOS_UI_LIMIT`, is a stop ("Re-plan trigger").
 - After the merge, P1's line "Both UI suites green on the merged commit. Owner checked it on a real device." needs the full
   UI run of `main` on the merge commit, which the epic PR cannot show (see "After the epic").
 

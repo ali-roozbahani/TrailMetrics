@@ -3,10 +3,10 @@ package dev.roozbahani.trailmetrics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.roozbahani.trailmetrics.core.navigation.AppRoute
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
-import dev.roozbahani.trailmetrics.feature.route.RouteState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -132,8 +132,9 @@ class SavedSessionOfferViewModel(
             startPoint = startPoint,
             // The route the session was started on; empty for one stored before the plan was kept.
             plannedRoutePoints = details?.plannedRoute.orEmpty(),
-            // A session stored before the type was saved has none: the route screen's own default.
-            selectedActivityType = details?.activityType ?: RouteState().selectedActivityType
+            // A session stored before the type was saved has none: Running, this offer's own fallback (the Route
+            // screen has no default type).
+            selectedActivityType = details?.activityType ?: ActivityType.Running
         )
     }
 }

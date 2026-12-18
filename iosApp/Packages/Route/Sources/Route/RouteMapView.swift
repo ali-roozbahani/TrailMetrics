@@ -19,6 +19,8 @@ struct RouteMapView: UIViewRepresentable {
     let generatedRoute: Route?
     let onMapTapped: (Coordinates) -> Void
     let onWaypointTapped: (RoutePoint) -> Void
+    /// Keeps the SDK's logo and controls above the panel (`routeMapBottomPadding`).
+    let bottomPadding: CGFloat
     @Binding var mapView: GMSMapView?
     /// Set once the map has rendered its tiles for the first time.
     @Binding var isMapLoaded: Bool
@@ -31,6 +33,8 @@ struct RouteMapView: UIViewRepresentable {
         options.camera = GMSCameraPosition.camera(withLatitude: 0, longitude: 0, zoom: Self.defaultZoom)
         let mapView = GMSMapView(options: options)
         mapView.delegate = context.coordinator
+        // `bottomPadding` is measured from the map's own bottom edge, under the tab bar: it holds the safe area.
+        mapView.paddingAdjustmentBehavior = .never
 
         DispatchQueue.main.async {
             self.mapView = mapView
@@ -44,6 +48,9 @@ struct RouteMapView: UIViewRepresentable {
 
         let coordinator = context.coordinator
 
+        if mapView.padding.bottom != bottomPadding {
+            mapView.padding = UIEdgeInsets(top: 0, left: 0, bottom: bottomPadding, right: 0)
+        }
         updateCamera(mapView, coordinator: coordinator)
 
         let content = RouteMapContent(
@@ -87,27 +94,43 @@ struct RouteMapView: UIViewRepresentable {
         }
         for point in changes.addedWaypoints {
             let marker = GMSMarker(position: point.coordinates.locationCoordinate)
-            marker.icon = GMSMarker.markerImage(with: colors.waypointPin)
+            marker.icon = waypointPinImage(number: waypointNumber(point), colors: colors)
             marker.userData = point
             marker.map = mapView
             coordinator.waypointMarkers[point] = marker
+        }
+
+        if coordinator.shown?.previewPath != content.previewPath {
+            coordinator.previewLine?.map = nil
+            coordinator.previewLine = nil
+            if !content.previewPath.isEmpty {
+                let polyline = GMSPolyline(path: Self.path(of: content.previewPath))
+                polyline.strokeWidth = RouteMapLineWidth.preview
+                polyline.spans = previewLineSpans(colors: colors)
+                polyline.map = mapView
+                coordinator.previewLine = polyline
+            }
         }
 
         if changes.replacesRouteLine {
             coordinator.routeLine?.map = nil
             coordinator.routeLine = nil
             if !content.routePath.isEmpty {
-                let path = GMSMutablePath()
-                for coordinates in content.routePath {
-                    path.add(coordinates.locationCoordinate)
-                }
-                let polyline = GMSPolyline(path: path)
-                polyline.strokeWidth = 4
+                let polyline = GMSPolyline(path: Self.path(of: content.routePath))
+                polyline.strokeWidth = RouteMapLineWidth.route
                 polyline.strokeColor = colors.routeLine
                 polyline.map = mapView
                 coordinator.routeLine = polyline
             }
         }
+    }
+
+    private static func path(of points: [Coordinates]) -> GMSMutablePath {
+        let path = GMSMutablePath()
+        for coordinates in points {
+            path.add(coordinates.locationCoordinate)
+        }
+        return path
     }
 
     private func updateCamera(_ mapView: GMSMapView, coordinator: Coordinator) {
@@ -145,21 +168,26 @@ struct RouteMapView: UIViewRepresentable {
         var startMarker: GMSMarker?
         var waypointMarkers: [RoutePoint: GMSMarker] = [:]
         var routeLine: GMSPolyline?
+        var previewLine: GMSPolyline?
 
         init(parent: RouteMapView) {
             self.parent = parent
         }
 
-        /// `pinImage` is a parameter for the package tests: the SDK's needs the app's Maps resource bundle.
+        /// The images and the spans are parameters for the package tests: the SDK's pin needs the app's Maps resource
+        /// bundle.
         func recolor(
             with colors: RouteMapColors,
-            pinImage: (UIColor) -> UIImage? = { GMSMarker.markerImage(with: $0) }
+            pinImage: (UIColor) -> UIImage? = { GMSMarker.markerImage(with: $0) },
+            numberedPinImage: (Int, RouteMapColors) -> UIImage = { waypointPinImage(number: $0, colors: $1) },
+            previewSpans: (RouteMapColors) -> [GMSStyleSpan] = { previewLineSpans(colors: $0) }
         ) {
             startMarker?.icon = pinImage(colors.startPin)
-            for marker in waypointMarkers.values {
-                marker.icon = pinImage(colors.waypointPin)
+            for (point, marker) in waypointMarkers {
+                marker.icon = numberedPinImage(waypointNumber(point), colors)
             }
             routeLine?.strokeColor = colors.routeLine
+            previewLine?.spans = previewSpans(colors)
         }
 
         /// The first tile rendering ends `first_map_frame_ms` and marks the map loaded (the SDK calls it on the main
@@ -176,7 +204,8 @@ struct RouteMapView: UIViewRepresentable {
             return true
         }
 
-        func mapView(_ mapView: GMSMapView, didLongPressAt coordinate: CLLocationCoordinate2D) {
+        /// A tap adds a point (O1); a tap on a pin goes to `didTap marker` instead, and a long press adds nothing.
+        func mapView(_ mapView: GMSMapView, didTapAt coordinate: CLLocationCoordinate2D) {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             parent.onMapTapped(Coordinates(latitude: coordinate.latitude, longitude: coordinate.longitude))
         }

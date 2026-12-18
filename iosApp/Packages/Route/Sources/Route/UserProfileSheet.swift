@@ -20,15 +20,24 @@ struct UserProfileSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField(
-                    text: $input.weightText,
-                    prompt: Text("Weight (kg)", bundle: .module).foregroundStyle(TrailColor.onSurfaceVariant)
-                ) {
-                    Text("Weight (kg)", bundle: .module)
+                Section {
+                    // A grouped row: the label on the left, the value on the right (route.profile-settings, D23).
+                    LabeledContent {
+                        TextField(text: $input.weightText) {
+                            Text("Weight (kg)", bundle: .module)
+                        }
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                    } label: {
+                        Text("Weight (kg)", bundle: .module)
+                    }
+                    .foregroundStyle(TrailColor.onSurface)
+                    .listRowBackground(TrailColor.surfaceContainerHigh)
+                } footer: {
+                    // Under the Weight row, as the iOS design draws it (design/route, route.profile-settings).
+                    Text("Used to estimate calories.", bundle: .module)
+                        .foregroundStyle(TrailColor.onSurfaceVariant)
                 }
-                .keyboardType(.decimalPad)
-                .foregroundStyle(TrailColor.onSurface)
-                .listRowBackground(TrailColor.surfaceContainerHigh)
 
                 Section {
                     AppearanceSelector(selected: themeMode, onSelected: onThemeModeSelected)
@@ -50,14 +59,24 @@ struct UserProfileSheet: View {
                 // Opens the published policy in the browser (owner decision of 2026-12-10; App Store 5.1.1(i)).
                 if let privacyPolicyURL = PrivacyPolicy.url {
                     Section {
-                        Link(destination: privacyPolicyURL) { Text("Privacy Policy", bundle: .module) }
-                            .listRowBackground(TrailColor.surfaceContainerHigh)
+                        Link(destination: privacyPolicyURL) {
+                            HStack {
+                                Text("Privacy Policy", bundle: .module)
+                                Spacer()
+                                // Hidden so that the link's accessibility label stays "Privacy Policy" alone.
+                                Image(systemName: "chevron.right")
+                                    .imageScale(.small)
+                                    .foregroundStyle(TrailColor.onSurfaceVariant)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .listRowBackground(TrailColor.surfaceContainerHigh)
                     }
                 }
             }
             .scrollContentBackground(.hidden)
             .background(TrailColor.surface)
-            .navigationTitle(Text("User Profile", bundle: .module))
+            .navigationTitle(Text("Profile and settings", bundle: .module))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {

@@ -29,12 +29,16 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   Activity inside the test (`ActivityScenario` in `use`), so nothing built on the fakes outlives it.
   `HistoryToDetailsFlowTest` is the first. A test that needs the real graph does not apply the rule.
 - **Host-driven exception (owner decision of 2026-11-29).** The one scenario that needs a process boundary is
-  `ProcessDeathPlanPhase1Test` and `ProcessDeathPlanPhase2Test` (the Route plan survives Start Tracking and a dead
+  `ProcessDeathPlanPhase1Test` and `ProcessDeathPlanPhase2Test` (the Route plan survives the start of tracking and a dead
   process). Both carry `@HostDrivenPhase`, which the normal run excludes (`notAnnotation`). Only the host-driven
   block of `scripts/android-ui-tests.sh` runs them: one install, phase 1 and phase 2 with `adb shell am
   instrument`, `am force-stop` from the host between them, the state in the app's Room database, and phase 2's
   `@After` clears it. No retry, no Orchestrator, no reinstall between the phases. A new scenario of this kind needs
   the owner's approval like this one.
+- **On-demand screenshots (epic route-redesign, S2).** `RouteSpecScreenshotTest` (seam) takes the Route spec's
+  screenshots; it runs only with the instrumentation argument `routeSpecScreenshots=true`
+  (`ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.routeSpecScreenshots=true`), and the gate's run does
+  not set it.
 - **Permissions** are granted in the test (`uiAutomation.grantRuntimePermission`), not by the host.
 - **Red first, once.** Check in the working tree that the test fails when the guarded behavior breaks (revert
   the fix or remove the guard) and write the red evidence in a commit message. A fix that spans modules is reverted

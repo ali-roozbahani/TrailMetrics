@@ -39,30 +39,47 @@ val LOCATION_PERMISSIONS: Array<String> = arrayOf(
     Manifest.permission.ACCESS_COARSE_LOCATION
 )
 
-/** Asks for location with a prominent disclosure first; [request] is safe to call from a click or an event. */
+/**
+ * Asks for location with a prominent disclosure first; [request] is safe to call from a click or an event.
+ * [openAppSettings] opens the app's details page in the system settings, where the user can allow location.
+ */
 @Stable
-class LocationPermissionRequest internal constructor(private val onRequest: () -> Unit) {
+class LocationPermissionRequest internal constructor(
+    private val onRequest: () -> Unit,
+    private val onOpenAppSettings: () -> Unit
+) {
     fun request() = onRequest()
+
+    fun openAppSettings() = onOpenAppSettings()
 }
 
 /**
  * [onGranted] runs when location is granted: at once when it already is, or after the system request.
- * Shows, as needed, the disclosure dialog (with the rationale paragraph when the system says a rationale is due)
- * and the settings dialog after a permanent denial. Reads the permission state at each call; caches nothing.
+ * Shows, as needed, the disclosure dialog (with the rationale paragraph when the system says a rationale is due),
+ * always before the system request. After a refusal by the system: with [onRefused], it runs and no dialog is shown,
+ * because the caller offers its own way to the settings ([LocationPermissionRequest.openAppSettings]); without it, the
+ * settings dialog shows after a permanent denial. Reads the permission state at each call; caches nothing.
  */
 @Composable
-fun rememberLocationPermissionRequest(onGranted: () -> Unit): LocationPermissionRequest {
+fun rememberLocationPermissionRequest(
+    onGranted: () -> Unit,
+    onRefused: (() -> Unit)? = null
+): LocationPermissionRequest {
     val context = LocalContext.current
     val currentContext by rememberUpdatedState(context)
     val currentOnGranted by rememberUpdatedState(onGranted)
+    val currentOnRefused by rememberUpdatedState(onRefused)
     // Which dialog is open: view-local UI state, kept through a recreation. Never the permission state itself.
     var dialog by rememberSaveable { mutableStateOf(LocationPermissionDialog.None) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
+        val onRefusedByCaller = currentOnRefused
         when {
             results.values.any { isGranted -> isGranted } -> currentOnGranted()
+            // The caller shows the refusal and its way to the settings itself.
+            onRefusedByCaller != null -> onRefusedByCaller()
             // Refused, and the system no longer shows its dialog for us: only the settings can change it.
             !isRationaleDue(currentContext) -> dialog = LocationPermissionDialog.PermanentlyDenied
             // Refused once: the next request shows the disclosure with the rationale.
@@ -91,18 +108,21 @@ fun rememberLocationPermissionRequest(onGranted: () -> Unit): LocationPermission
     }
 
     return remember {
-        LocationPermissionRequest {
-            val current = currentContext
-            dialog = when {
-                hasLocationPermission(current) -> {
-                    currentOnGranted()
-                    LocationPermissionDialog.None
-                }
+        LocationPermissionRequest(
+            onRequest = {
+                val current = currentContext
+                dialog = when {
+                    hasLocationPermission(current) -> {
+                        currentOnGranted()
+                        LocationPermissionDialog.None
+                    }
 
-                isRationaleDue(current) -> LocationPermissionDialog.DisclosureWithRationale
-                else -> LocationPermissionDialog.Disclosure
-            }
-        }
+                    isRationaleDue(current) -> LocationPermissionDialog.DisclosureWithRationale
+                    else -> LocationPermissionDialog.Disclosure
+                }
+            },
+            onOpenAppSettings = { openAppDetailsSettings(currentContext) }
+        )
     }
 }
 

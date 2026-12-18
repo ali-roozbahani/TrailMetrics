@@ -8,7 +8,7 @@ contains: class: TrailMetricsUITests/LocationDisclosureUITests
 contains: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
 contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
 contains: class: TrailMetricsUITests/RouteGenerateTwiceUITests
-contains: class: TrailMetricsUITests/RouteMapLongPressUITests
+contains: class: TrailMetricsUITests/RouteMapTapUITests
 contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
 contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
 contains: class: TrailMetricsUITests/ThemeChoiceUITests

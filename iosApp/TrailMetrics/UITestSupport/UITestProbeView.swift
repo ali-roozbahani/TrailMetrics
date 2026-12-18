@@ -22,16 +22,25 @@ import SwiftUI
 /// `UITestWaypointSeam` and returns at once; it leaves the text, the generation and the counters
 /// alone, so a test reads its result with a refresh. Only the three buttons take touches; the text
 /// and the background let them through to the app underneath.
+///
+/// A launch with `-uiTestProbeHidden YES` draws nothing of the probe: the text and the buttons are clear and there is
+/// no background, so a screenshot shows the app alone, while the elements stay where they are, in the accessibility
+/// tree and tappable. Only the screenshot class of the Route screen's spec (`RouteSpecScreenshotUITests`, epic
+/// route-redesign D20) passes it; every other test sees the probe as before.
 struct UITestProbeView: View {
+    /// The launch argument's key; `-<key> <value>` launch arguments land in UserDefaults' argument domain.
+    private static let hiddenKey = "uiTestProbeHidden"
+
     let controls: UiTestControls
     @State private var counters = "not read yet: tap Refresh"
     @State private var refreshCount = 0
+    private let isHidden = UserDefaults.standard.bool(forKey: Self.hiddenKey)
 
     var body: some View {
         VStack(spacing: 2) {
             Text(counters)
                 .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(TrailColor.onSurface)
+                .foregroundStyle(isHidden ? Color.clear : TrailColor.onSurface)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 160)
                 .allowsHitTesting(false)
@@ -52,11 +61,12 @@ struct UITestProbeView: View {
                 .accessibilityIdentifier("uitest.probe.addWaypoint")
             }
             .font(.system(size: 10))
+            .tint(isHidden ? Color.clear : nil)
         }
         .padding(4)
         .background {
             RoundedRectangle(cornerRadius: 6)
-                .fill(TrailColor.surfaceContainer)
+                .fill(isHidden ? Color.clear : TrailColor.surfaceContainer)
                 .allowsHitTesting(false)
         }
     }

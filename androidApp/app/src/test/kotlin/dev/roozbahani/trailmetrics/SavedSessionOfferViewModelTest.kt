@@ -17,7 +17,6 @@ import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
-import dev.roozbahani.trailmetrics.feature.route.RouteState
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -225,12 +224,12 @@ class SavedSessionOfferViewModelTest {
     }
 
     @Test
-    fun `a session stored without a type is offered with the route screen's default type`() = runTest(testScheduler) {
+    fun `a session stored without a type is offered with Running, the offer's own fallback`() = runTest(testScheduler) {
         storeSession(TrackingState.Paused(METRICS), activityType = null)
 
         val viewModel = createViewModel()
 
-        assertEquals(RouteState().selectedActivityType, viewModel.state.value.offer?.selectedActivityType)
+        assertEquals(ActivityType.Running, viewModel.state.value.offer?.selectedActivityType)
     }
 
     @Test

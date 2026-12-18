@@ -36,7 +36,10 @@ without arguments (a relaunch, the process the system starts for the Live Activi
 launch with a scenario and without the flag removes the choice, and so does a launch with no scenario and
 `-uiTestNoScenario YES` (`XCUIApplication.launchedWithoutScenario()`, `noScenarioArguments`), which then runs the
 normal composition root: `LaunchUITests` and `LaunchPerformanceTests` launch that way, so a choice left by a
-tear-down that did not run cannot reach them. `PausedSessionInRoomStore`, `RoomStoredSession` and
+tear-down that did not run cannot reach them. `-uiTestProbeHidden YES` makes the probe's text, buttons and
+background clear (the buttons stay tappable); only the on-demand class `RouteSpecScreenshotUITests` passes it,
+through the `additionalArguments` of `launched` and `launchedRouteScenario`, and that class runs only with
+`TEST_RUNNER_ROUTE_SPEC_SCREENSHOTS_DIR` set (epic route-redesign, S2). `PausedSessionInRoomStore`, `RoomStoredSession` and
 `ClearedRoomSessionStore` use the production (Room) session store, so a session outlives the process; a test that
 uses them clears the store in its tear-down with `XCUIApplication.clearPersistedScenarioAndRoomSessionStore()`.
 `PlannedRouteInRoomStore` (cleared at launch) and `RoomStoredRoutePlan` (as stored) use the production (Room)
@@ -62,9 +65,9 @@ the production session store has seeded or cleared it in this launch), and three
 - `uitest.probe.refresh`: re-reads the counters and increments the generation.
 - `uitest.probe.release`: completes every held call, leaves the text alone.
 - `uitest.probe.addWaypoint`: adds the next of five fixed Route waypoints and returns at once.
-  `UITestWaypointSeam` calls the map delegate's public `didLongPressAt` with a coordinate from the
-  map's projection, so the coordinator and view model run as for a press and only the SDK's gesture
-  recognition is skipped; the text stays as it is, a refresh reads the result.
+  `UITestWaypointSeam` calls the map delegate's public `didTapAt` with a coordinate from the
+  map's projection, so the coordinator and view model run as for a tap and the SDK's gesture
+  recognition is the one part skipped; the text stays as it is, a refresh reads the result.
 
 The counters are read only on a refresh tap. `UITestProbe.refreshedCounters()` reads the generation,
 taps refresh and returns the text only once its generation is higher, so a read is never older than

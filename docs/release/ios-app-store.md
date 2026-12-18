@@ -189,8 +189,8 @@ for the quota was not tried. A proxy server, which Google recommends for unrestr
   background location used for its intended purpose.)
 - Live Activity: "While a session records, a Live Activity shows its distance, time and speed on the Lock Screen,
   with a Stop button; it ends with the session." (4.5.3: Live Activities are not used for messages.)
-- How to see it: plan a route on the Route screen (tap at least three points, Generate Route), Start Tracking, lock
-  the device. No account is needed.
+- How to see it: plan a route on the Route screen (choose an activity type, tap three points, Generate route), tap
+  Start, then Start on the Tracking screen, and lock the device. No account is needed.
 
 ## 8. On a device, before the release
 

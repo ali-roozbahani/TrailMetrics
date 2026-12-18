@@ -50,6 +50,14 @@ class RouteViewModel(
     /** The running Start tracking; a Job is inactive once it ends in any way, which releases the guard. */
     private var startTrackingJob: Job? = null
 
+    /** The location permission's answers, its banner's Settings and the screen's resume. */
+    private val locationPermissionActions = LocationPermissionActions(
+        state = _state,
+        events = _events,
+        scope = viewModelScope,
+        loadCurrentLocation = ::loadCurrentLocation
+    )
+
     init {
         // Once, at creation: the stored plan, unless the user changed the plan first (RouteDraftKeeper).
         viewModelScope.launch {
@@ -80,9 +88,13 @@ class RouteViewModel(
             is RouteAction.WaypointRemoved -> changeWaypoints { waypoints ->
                 waypoints.filterNot { it == action.waypoint }.mapIndexed { index, point -> point.copy(order = index) }
             }
-            is RouteAction.ActivityTypeSelected -> {
-                _state.update { it.copy(selectedActivityType = action.activityType) }
-                routeDraftKeeper.save(_state.value.toStoredDraft())
+            // The route depends on the type (`design/route/spec.md`, "Edge cases"): a route that existed is generated
+            // again at once.
+            is RouteAction.ActivityTypeSelected -> _state.value.withActivityType(action.activityType)?.let { changed ->
+                val hadRoute = _state.value.generatedRoute != null
+                _state.value = changed
+                routeDraftKeeper.savePlan(changed)
+                if (hadRoute) generateRoute()
             }
             is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
             is RouteAction.ThemeModeSelected -> saveThemeMode(action.themeMode)
@@ -90,7 +102,7 @@ class RouteViewModel(
             RouteAction.GenerateRouteClicked -> generateRoute()
             RouteAction.ResetClicked -> reset()
             RouteAction.StartTrackingClicked -> startTracking()
-            RouteAction.LocationPermissionGranted -> loadCurrentLocation()
+            is LocationPermissionAction -> locationPermissionActions.onAction(action)
         }
     }
 
@@ -101,8 +113,11 @@ class RouteViewModel(
                 // The start point of a plan with waypoints or a route stays (a restored one): they were
                 // planned from it.
                 val previous = _state.value.startPoint
-                _state.update { if (it.toStoredDraft().isPlannedFromStart) it else it.copy(startPoint = coordinates) }
-                if (_state.value.startPoint != previous) routeDraftKeeper.save(_state.value.toStoredDraft())
+                _state.update {
+                    val located = it.copy(isLocationPermissionOff = false)
+                    if (it.isPlannedFromStart) located else located.copy(startPoint = coordinates)
+                }
+                if (_state.value.startPoint != previous) routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {
                 handleCurrentLocationErrors(error)
             }
@@ -111,9 +126,9 @@ class RouteViewModel(
 
     private suspend fun handleCurrentLocationErrors(error: RouteError) {
         // A missing permission is explained by the location disclosure the request shows; a snackbar behind it
-        // would repeat it.
+        // would repeat it. Once the system refused, the panel's banner says it and offers Settings instead.
         if (error is RouteError.MissingLocationPermission) {
-            _events.send(RouteEvent.RequestLocationPermission)
+            if (!_state.value.isLocationPermissionOff) _events.send(RouteEvent.RequestLocationPermission)
         } else {
             _events.send(RouteEvent.ShowError(error.toUiError()))
         }
@@ -121,8 +136,10 @@ class RouteViewModel(
 
     private fun changeWaypoints(change: (List<RoutePoint>) -> List<RoutePoint>) {
         cancelGeneration()
-        _state.update { it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false) }
-        routeDraftKeeper.save(_state.value.toStoredDraft())
+        _state.update {
+            it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false, generationError = null)
+        }
+        routeDraftKeeper.savePlan(_state.value)
     }
 
     private fun generateRoute() {
@@ -134,7 +151,7 @@ class RouteViewModel(
         // Only RouteError is caught below, so cancellation always stops this coroutine before it
         // writes state or sends an event.
         generationJob = viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
+            _state.update { it.copy(isLoading = true, generationError = null) }
 
             val draftRoute = RouteDraft(
                 startPoint = RoutePoint(coordinates = startPoint, order = 0),
@@ -144,17 +161,10 @@ class RouteViewModel(
             try {
                 val route = generateClosedRouteUseCase(draftRoute)
                 _state.update { it.copy(isLoading = false, generatedRoute = route) }
-                routeDraftKeeper.save(_state.value.toStoredDraft())
+                routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {
-                _state.update { it.copy(isLoading = false) }
-                val event = when (error) {
-                    is RouteError.NoConnection -> RouteEvent.ShowNoConnection
-                    is RouteError.InsufficientWaypoints,
-                    is RouteError.DirectionsApiError,
-                    is RouteError.LocationUnavailable,
-                    is RouteError.MissingLocationPermission -> RouteEvent.ShowError(error.toUiError())
-                }
-                _events.send(event)
+                // The panel's banner, not a snackbar: the points stay, and Try again generates again.
+                _state.update { it.copy(isLoading = false, generationError = error.toGenerationError()) }
             }
         }
     }
@@ -167,9 +177,17 @@ class RouteViewModel(
 
     private fun reset() {
         cancelGeneration()
-        // The theme is a setting, not part of the plan, and its flow does not send the same mode again.
-        _state.update { RouteState(themeMode = it.themeMode) }
-        routeDraftKeeper.save(_state.value.toStoredDraft())
+        // The theme is a setting, not part of the plan, and its flow does not send the same mode again. The chosen
+        // type stays (O2), and the stored plan is cleared (an empty draft). The refused permission is not the plan's:
+        // its banner stays until the location loads.
+        _state.update {
+            RouteState(
+                themeMode = it.themeMode,
+                selectedActivityType = it.selectedActivityType,
+                isLocationPermissionOff = it.isLocationPermissionOff
+            )
+        }
+        routeDraftKeeper.savePlan(_state.value)
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }
@@ -208,6 +226,9 @@ class RouteViewModel(
     private fun startTracking() {
         // A tap while one is in flight would send a second RequestUserProfile or NavigateToTracking.
         if (startTrackingJob?.isActive == true) return
+        // The start the tap asked for: without a route (D4) only from the screen that offered it, so a Reset while the
+        // profile is read never turns a start with a route into one without.
+        val isStartWithoutRoute = _state.value.isStartWithoutRouteEnabled
         startTrackingJob = viewModelScope.launch {
             val profile = try {
                 userProfileRepository.getUserProfile()
@@ -224,16 +245,24 @@ class RouteViewModel(
             if (profile == null) {
                 _events.send(RouteEvent.RequestUserProfile)
             } else {
-                val startPoint = state.value.startPoint
-                val plannedRoutePoints = state.value.generatedRoute?.points?.map { it.coordinates }
-                if (startPoint != null && !plannedRoutePoints.isNullOrEmpty()) {
+                val current = state.value
+                val startPoint = current.startPoint
+                val activityType = current.selectedActivityType
+                // Without a route: an empty plan while the screen still offers it (no point placed meanwhile).
+                // With one: the route's points, never none.
+                val plannedRoutePoints = if (isStartWithoutRoute) {
+                    emptyList<Coordinates>().takeIf { current.isStartWithoutRouteEnabled }
+                } else {
+                    current.generatedRoute?.points?.map { it.coordinates }?.takeIf { it.isNotEmpty() }
+                }
+                if (startPoint != null && plannedRoutePoints != null && activityType != null) {
                     // The stored plan stays: the screen keeps showing the plan, so it survives the session
                     // and a process death; only Reset clears it.
                     _events.send(
                         RouteEvent.NavigateToTracking(
                             startPoint = startPoint,
                             plannedRoutePoints = plannedRoutePoints,
-                            activityType = state.value.selectedActivityType
+                            activityType = activityType
                         )
                     )
                 }
@@ -260,6 +289,11 @@ class RouteViewModel(
     }
 }
 
+/** Writes the plan of [state] once a type is chosen; a plan with no type is not stored (O5). */
+private fun RouteDraftKeeper.savePlan(state: RouteState) {
+    state.toStoredDraft()?.let(::save)
+}
+
 data class RouteState(
     val startPoint: Coordinates? = null,
     val waypoints: List<RoutePoint> = emptyList(),
@@ -269,13 +303,103 @@ data class RouteState(
     val themeMode: ThemeMode? = null,
     /** Why the last theme choice could not be saved; null once another is made or the profile sheet is closed. */
     val themeModeError: RouteUiError? = null,
-    val selectedActivityType: ActivityType = ActivityType.Running,
-    val isLoading: Boolean = false
+    /** The type the user chose; null until one is chosen. */
+    val selectedActivityType: ActivityType? = null,
+    val isLoading: Boolean = false,
+    /**
+     * Why the last directions call failed, which the panel's banner shows (`design/route/spec.md#route.error-offline`);
+     * null once Try again runs, the plan or the type changes, or Reset clears the plan.
+     */
+    val generationError: GenerationError? = null,
+    /**
+     * The system refused the location after the disclosure: no start pin, Start without a route disabled with an
+     * explanation, and the panel's banner with Settings (`design/route/spec.md`, "Edge cases"). Cleared once the
+     * location loads; checked again each time the screen resumes.
+     */
+    val isLocationPermissionOff: Boolean = false
 ) {
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading
 
-    internal fun toStoredDraft() = StoredRouteDraft(startPoint, waypoints, generatedRoute, selectedActivityType)
+    /** Generate route can be tapped: a route can be generated and a type is chosen. */
+    val isGenerateEnabled: Boolean
+        get() = canGenerateRoute && selectedActivityType != null
+
+    /**
+     * Start without a route and its hint are shown (`route.empty-type`): a type is chosen and no point or route
+     * exists. With the first point it disappears. With no type, the panel shows `route.empty-no-type`'s disabled
+     * Start instead (D11).
+     */
+    val isStartWithoutRouteShown: Boolean
+        get() = selectedActivityType != null && waypoints.isEmpty() && generatedRoute == null
+
+    /**
+     * Start without a route can be tapped: it is shown and the current location, its start point, is known; not while
+     * the permission is off, when a restored plan's start point is an old location.
+     */
+    val isStartWithoutRouteEnabled: Boolean
+        get() = isStartWithoutRouteShown && startPoint != null && !isLocationPermissionOff
+
+    /** The start pin the map draws: none while the permission is off, unless points or a route were planned from it. */
+    val startPointOnMap: Coordinates?
+        get() = if (isLocationPermissionOff && !isPlannedFromStart) null else startPoint
+
+    /**
+     * The hint the panel shows while no type is chosen: with no points, or with the points for a route. With 1 or 2
+     * points there is none (`route.placing` does not depend on the type).
+     */
+    val typeHint: TypeHint?
+        get() = when {
+            selectedActivityType != null -> null
+            waypoints.isEmpty() -> TypeHint.ChooseToStart
+            waypoints.size >= MIN_WAYPOINTS -> TypeHint.ChooseFirst
+            else -> null
+        }
+
+    /**
+     * The type selector cannot be changed while the directions call runs (`design/route/spec.md#route.generating`):
+     * the panel dims it and the ViewModel ignores a change.
+     */
+    val isActivityTypeLocked: Boolean
+        get() = isLoading
+
+    /**
+     * The plan with [activityType] chosen, without its route, which depended on the type, and without the error of the
+     * last directions call, made for the old type; null when nothing changes: the type is locked while the directions
+     * call runs, or it is the one already chosen (no second, paid, call).
+     */
+    internal fun withActivityType(activityType: ActivityType): RouteState? =
+        if (isActivityTypeLocked || selectedActivityType == activityType) {
+            null
+        } else {
+            copy(selectedActivityType = activityType, generatedRoute = null, generationError = null)
+        }
+
+    /**
+     * The panel's content by the directions call, the points and the route (`design/route/spec.md`); not by the type
+     * (D8).
+     */
+    val planPhase: PlanPhase
+        get() = when {
+            isLoading -> PlanPhase.Generating
+            generatedRoute != null -> PlanPhase.Routed
+            generationError != null -> PlanPhase.Failed
+            waypoints.isEmpty() -> PlanPhase.Empty
+            waypoints.size < MIN_WAYPOINTS -> PlanPhase.Placing
+            else -> PlanPhase.Ready
+        }
+
+    /** The points a route needs: Generate is enabled from this count on, and `route.placing` counts up to it. */
+    val requiredWaypoints: Int
+        get() = MIN_WAYPOINTS
+
+    /** The plan as stored; null while no type is chosen, because a plan with no type is not stored (O5). */
+    internal fun toStoredDraft(): StoredRouteDraft? =
+        selectedActivityType?.let { StoredRouteDraft(startPoint, waypoints, generatedRoute, it) }
+
+    /** Waypoints or a route were planned from [startPoint], so a new current location does not replace it. */
+    internal val isPlannedFromStart: Boolean
+        get() = startPoint != null && (waypoints.isNotEmpty() || generatedRoute != null)
 
     /**
      * The generated route's coordinates, which the map draws as a polyline; empty without a route. Built once per
@@ -286,9 +410,53 @@ data class RouteState(
     val planPoints: List<Coordinates>
         get() = listOfNotNull(startPoint) + waypoints.map { it.coordinates } + generatedRoutePath
 
+    /**
+     * The dashed preview's points while no route exists: the start pin and the waypoints in order, back to the start
+     * pin once a route can be generated (`design/route/spec.md#route.ready`); empty with a route or with fewer than two
+     * points.
+     */
+    val previewPath: List<Coordinates> = when {
+        generatedRoute != null -> emptyList()
+        else -> {
+            val path = listOfNotNull(startPoint) + waypoints.map { it.coordinates }
+            val closed = if (startPoint != null && waypoints.size >= MIN_WAYPOINTS) path + startPoint else path
+            if (closed.size < 2) emptyList() else closed
+        }
+    }
+
     private companion object {
         const val MIN_WAYPOINTS = 3
     }
+}
+
+/** What the panel shows below the type selector, by the plan (`design/route/spec.md`, "States"). */
+enum class PlanPhase {
+    /** `route.empty-no-type`, `route.empty-type`: no point and no route. */
+    Empty,
+
+    /** `route.placing`: 1 or 2 points. */
+    Placing,
+
+    /** `route.ready`, `route.ready-no-type`: the points for a route, no route yet. */
+    Ready,
+
+    /** `route.generating`: the directions call runs; the points stay, a route that existed is cleared. */
+    Generating,
+
+    /** `route.routed`: a route exists. */
+    Routed,
+
+    /** `route.error-offline`: the directions call failed; the points and the dashed line stay. */
+    Failed
+}
+
+/** A hint of the panel while no activity type is chosen (`design/route/spec.md`). */
+enum class TypeHint {
+    /** `route.empty-no-type`: no points yet. */
+    ChooseToStart,
+
+    /** `route.ready-no-type`: the points for a route are placed. */
+    ChooseFirst
 }
 
 sealed interface RouteAction {
@@ -304,7 +472,10 @@ sealed interface RouteAction {
             is UserProfileSaved,
             is ThemeModeSelected,
             ProfileSheetClosed,
-            LocationPermissionGranted -> false
+            LocationPermissionGranted,
+            LocationPermissionRefused,
+            LocationSettingsClicked,
+            ScreenResumed -> false
         }
 
     data class MapTapped(val coordinates: Coordinates) : RouteAction
@@ -317,16 +488,26 @@ sealed interface RouteAction {
     data object GenerateRouteClicked : RouteAction
     data object ResetClicked : RouteAction
     data object StartTrackingClicked : RouteAction
-    data object LocationPermissionGranted : RouteAction
+    data object LocationPermissionGranted : LocationPermissionAction
+
+    /** The system refused location after the disclosure. */
+    data object LocationPermissionRefused : LocationPermissionAction
+
+    /** Settings of the permission banner. */
+    data object LocationSettingsClicked : LocationPermissionAction
+
+    /** The screen is in the foreground again (back from the system settings, for one). */
+    data object ScreenResumed : LocationPermissionAction
 }
 
 sealed interface RouteEvent {
     data object RequestLocationPermission : RouteEvent
+    /** An error that is not the plan's (the location, the profile): a snackbar. A failed directions call is state. */
     data class ShowError(val error: RouteUiError) : RouteEvent
-
-    /** The directions call got no response ([RouteUiError.NoConnection]): shown with a Retry that generates again. */
-    data object ShowNoConnection : RouteEvent
     data object RequestUserProfile : RouteEvent
+
+    /** Open the app's details page in the system settings, where the user can allow location. */
+    data object OpenAppSettings : RouteEvent
     data class NavigateToTracking(
         val startPoint: Coordinates,
         val plannedRoutePoints: List<Coordinates>,

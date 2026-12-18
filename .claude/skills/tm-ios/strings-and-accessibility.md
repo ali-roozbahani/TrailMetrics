@@ -21,9 +21,9 @@ no code change.
   every other view takes its text as a `Text`:
 
   ```swift
-  Text("Generate Route", bundle: .module)
+  Text("Generate route", bundle: .module)
   Button { save() } label: { Text("Save", bundle: .module) }
-  Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.clockwise") }
+  Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.counterclockwise") }
   TextField(text: $weightInput) { Text("Weight (kg)", bundle: .module) }
   .navigationTitle(Text("User Profile", bundle: .module))
   .alert(Text("Error", bundle: .module), isPresented: $isShown) { ... }
@@ -37,7 +37,7 @@ no code change.
   (`HistoryMetricCell(label: Text("metric_distance", bundle: .module), ...)`), not a `String`.
   The Live Activity's `activityType` stays an English identifier that the widget localizes with
   its own catalog (`Text(LocalizedStringKey(activityType), bundle: .main)`).
-- **Keys.** The English text is the key (`Text("Generate Route", ...)`). A text used in several
+- **Keys.** The English text is the key (`Text("Generate route", ...)`). A text used in several
   places of a package, or one that is formatted, gets a descriptive snake_case key
   (`delete_activity_title`, `general_error_message`) whose English value is in the catalog.
   Interpolated texts use format arguments in the key, never `+`. A new key is added to the

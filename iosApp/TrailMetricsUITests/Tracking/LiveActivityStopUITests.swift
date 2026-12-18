@@ -69,22 +69,23 @@ final class LiveActivityStopUITests: XCTestCase {
         // with nothing restored.
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Generate")
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
         XCTAssertTrue(
-            app.buttons["Start"].waitForExistence(timeout: 10),
+            app.trackingStartButton.waitForExistence(timeout: 10),
             "The Tracking screen did not offer Start: the store still held a session, or its read did not end"
         )
         XCTAssertFalse(app.buttons["Resume"].exists, "The discarded session came back from the store")
         app.terminate()
     }
 
-    /// The Route screen first (the positive signal), then none of a session's controls.
+    /// The Route screen first (the positive signal: its panel's label, as Generate is not shown with no point, D10),
+    /// then none of a session's controls.
     @MainActor
     private func expectRouteScreenWithNoSession(in app: XCUIApplication, after step: String) {
         XCTAssertTrue(
-            app.buttons["route.generateButton"].waitForExistence(timeout: 10),
+            app.staticTexts["Activity type"].waitForExistence(timeout: 10),
             "The Route screen was not shown after \(step)"
         )
         XCTAssertFalse(app.buttons["Resume"].exists, "A session was offered after \(step)")

@@ -22,7 +22,8 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
 - **`UiTestScenario.kt`**: the scripted situations (`FailedDelete`,
   `DeleteTwice`, `HistoryWithSnapshot` (which writes its snapshot file into Application Support at launch),
   `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
-  `NoConnectionThenRoute`, `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
+  `NoConnectionThenRoute`, `RouteThroughPins` (each directions request answered with a route through its own points,
+  for the Route spec's screenshot classes), `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
   session store `PausedSessionInRoomStore`, `RoomStoredSession`, `ClearedRoomSessionStore` (which clears the
   route-draft table too), and on the production (Room) route-draft store `PlannedRouteInRoomStore` and
   `RoomStoredRoutePlan`, on the production theme repository (user defaults) `ThemeInUserDefaults` and `StoredTheme`,

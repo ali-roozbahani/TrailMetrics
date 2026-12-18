@@ -14,9 +14,9 @@ import kotlin.test.assertNotNull
 
 /**
  * Phase 2 of the Route plan's process-death test, run in a new process after the host's `am force-stop`
- * ([ProcessDeathPlanPhase1Test] ran before): the Route screen shows the plan that Start Tracking left in the
+ * ([ProcessDeathPlanPhase1Test] ran before): the Route screen shows the plan that Start left in the
  * Room database. The map's pins are not nodes of the accessibility tree, so the plan is shown by the panel that
- * only a restored route has (Reset route, Start Tracking) and by the selected activity type, and the stored
+ * only a restored route has (Reset and Start) and by the selected activity type, and the stored
  * pins and route are asserted from the database.
  */
 @HostDrivenPhase
@@ -50,10 +50,10 @@ class ProcessDeathPlanPhase2Test {
 
         val device = plan.device
         assertNotNull(
-            device.wait(Until.findObject(By.text("Start Tracking")), ProcessDeathPlan.WAIT_MS),
-            "the Route screen shows no plan after the process died (no Start Tracking button)"
+            device.wait(Until.findObject(By.text("Reset")), ProcessDeathPlan.WAIT_MS),
+            "the Route screen shows no plan after the process died (no Reset button)"
         )
-        assertNotNull(device.findObject(By.text("Reset route")), "the Route screen shows no Reset route button")
+        assertNotNull(device.findObject(By.text("Start")), "the Route screen shows no Start button beside Reset")
         assertEquals(true, isSelected(ProcessDeathPlan.ACTIVITY_TYPE), "the planned activity type is not selected")
         assertEquals(
             false,

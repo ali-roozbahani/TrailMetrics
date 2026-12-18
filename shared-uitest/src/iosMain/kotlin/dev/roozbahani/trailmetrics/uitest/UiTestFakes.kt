@@ -136,7 +136,9 @@ internal class UiTestRouteDraftStore : RouteDraftStore {
 
 /**
  * Ignores the waypoints and returns [UiTestFixtures.route], counting requests and completions; the first request
- * of a scenario with [UiTestScenario.firstDirectionsHasNoConnection] fails with [RouteError.NoConnection].
+ * of a scenario with [UiTestScenario.firstDirectionsHasNoConnection] fails with [RouteError.NoConnection]. A scenario
+ * with [UiTestScenario.directionsFollowPins] gets the route through the request's own points instead
+ * ([UiTestFixtures.routeThroughPins]).
  */
 internal class UiTestDirectionsRepository(
     private val scenario: UiTestScenario,
@@ -148,6 +150,9 @@ internal class UiTestDirectionsRepository(
         controls.countDirectionsCompleted()
         if (scenario.firstDirectionsHasNoConnection && controls.directionsRequestCount == 1) {
             return Result.failure(RouteError.NoConnection(IllegalStateException("UI test: offline")))
+        }
+        if (scenario.directionsFollowPins) {
+            return Result.success(UiTestFixtures.routeThroughPins(startPoint, waypoints))
         }
         return Result.success(UiTestFixtures.route)
     }

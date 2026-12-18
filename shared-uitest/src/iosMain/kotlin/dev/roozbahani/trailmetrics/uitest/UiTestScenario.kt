@@ -9,8 +9,8 @@ import dev.roozbahani.trailmetrics.domain.model.ThemeMode
  *
  * Every scenario but [NoProfile] has a saved user profile ([UiTestFixtures.profile]), returns
  * [UiTestFixtures.start] as the current location and the fixed closed [UiTestFixtures.route]
- * for any directions request (except the first one of [NoConnectionThenRoute]). A held call waits
- * until [UiTestControls.releaseHeldCalls].
+ * for any directions request (except the first one of [NoConnectionThenRoute], and every one of [RouteThroughPins]).
+ * A held call waits until [UiTestControls.releaseHeldCalls].
  */
 enum class UiTestScenario(
     internal val seedsHistory: Boolean,
@@ -36,6 +36,18 @@ enum class UiTestScenario(
 
     /** Empty history; every `getClosedRoute` is held until release. */
     GenerateTwice(seedsHistory = false, heldCall = UiTestHeldCall.Directions, failsDelete = false, walksRoute = false),
+
+    /**
+     * Empty history; every `getClosedRoute` is held until release and then returns the route through the request's
+     * own points ([UiTestFixtures.routeThroughPins]), so the solid line runs along the pins the test placed. Only the
+     * screenshot class of the Route screen's spec (`RouteSpecScreenshotUITests`, epic route-redesign D18) uses it.
+     */
+    RouteThroughPins(
+        seedsHistory = false,
+        heldCall = UiTestHeldCall.Directions,
+        failsDelete = false,
+        walksRoute = false
+    ),
 
     /** Empty history; every `getClosedRoute` is held until release. */
     GenerateThenReset(
@@ -223,6 +235,10 @@ enum class UiTestScenario(
             UiTestProductionSessionStore.AsStored, null -> 0
         } + if (productionRouteDraftStore == UiTestProductionRouteDraftStore.Cleared) 1 else 0
 
+    /** True for [RouteThroughPins] only: every `getClosedRoute` returns [UiTestFixtures.routeThroughPins]. */
+    internal val directionsFollowPins: Boolean
+        get() = this == RouteThroughPins
+
     /** True for [NoConnectionThenRoute] only: its first `getClosedRoute` fails with [RouteError.NoConnection]. */
     internal val firstDirectionsHasNoConnection: Boolean
         get() = this == NoConnectionThenRoute
@@ -236,8 +252,8 @@ enum class UiTestScenario(
         get() = when (this) {
             ThemeInUserDefaults -> UiTestProductionThemeMode.Cleared
             StoredTheme -> UiTestProductionThemeMode.AsStored
-            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
-            RouteEndReached, RestoredPausedSession,
+            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
+            FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite -> null
@@ -257,8 +273,8 @@ enum class UiTestScenario(
             PausedSessionInRoomStore -> RoomStoredSession
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
             ThemeInUserDefaults -> StoredTheme
-            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, GenerateThenReset, FinishTwice,
-            RouteEndReached, RestoredPausedSession,
+            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
+            FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
             FailedThemeWrite -> this

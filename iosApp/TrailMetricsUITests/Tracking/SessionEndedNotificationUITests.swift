@@ -56,8 +56,9 @@ final class SessionEndedNotificationUITests: XCTestCase {
         let relaunched = XCUIApplication()
         // An XCUIApplication the test did not launch reports no state until it is attached.
         relaunched.activate()
+        // The Route panel's label: Generate is not shown with no point (D10).
         XCTAssertTrue(
-            relaunched.buttons["route.generateButton"].waitForExistence(timeout: 15),
+            relaunched.staticTexts["Activity type"].waitForExistence(timeout: 15),
             "The Route screen was not shown after the tap launched the app"
         )
         XCTAssertFalse(relaunched.buttons["Finish"].exists, "A finish card was offered with no session stored")
@@ -73,11 +74,11 @@ final class SessionEndedNotificationUITests: XCTestCase {
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
 
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Generate")
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
 
-        let startButton = app.buttons["Start"]
+        let startButton = app.trackingStartButton
         XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
         startButton.tap()
 

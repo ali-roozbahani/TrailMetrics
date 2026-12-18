@@ -38,7 +38,7 @@ class ProcessDeathPlan {
         ).forEach { instrumentation.uiAutomation.grantRuntimePermission(packageName, it) }
     }
 
-    /** The plan and the profile (so that Start Tracking does not ask for one), stored as the app stores them. */
+    /** The plan and the profile (so that the routed Start does not ask for one), stored as the app stores them. */
     fun seed() {
         runBlocking {
             profiles.saveUserProfile(UserProfile(WEIGHT_KG))
