@@ -21,8 +21,8 @@ final class StartWaitsForRestoreUITests: XCTestCase {
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
 
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Generate")
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
 
         // Positive signal: the Route tab's button is gone, the Tracking screen is shown.
@@ -31,9 +31,9 @@ final class StartWaitsForRestoreUITests: XCTestCase {
 
         // The read is still held: one probe read is a round trip to the app, so the screen has settled.
         _ = try UITestProbe(app: app).refreshedCounters()
-        XCTAssertFalse(app.buttons["Start"].exists, "Start must not be offered while the stored session is read")
+        XCTAssertFalse(app.trackingStartButton.exists, "Start must not be offered while the stored session is read")
 
         _ = try UITestProbe(app: app).releasedCounters()
-        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10), "Start not offered after the read ended")
+        XCTAssertTrue(app.trackingStartButton.waitForExistence(timeout: 10), "Start not offered after the read ended")
     }
 }

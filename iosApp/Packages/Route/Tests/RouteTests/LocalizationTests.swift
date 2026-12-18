@@ -16,7 +16,7 @@ final class LocalizationTests: XCTestCase {
                 + "Set the key in the build settings.",
             in: .module
         )
-        LocalizationAssertions.assertResolves(key: "Generate Route", to: "Generate Route", in: .module)
+        LocalizationAssertions.assertResolves(key: "Generate route", to: "Generate route", in: .module)
         LocalizationAssertions.assertResolves(key: "location_disclosure_title", to: "Location use", in: .module)
     }
 

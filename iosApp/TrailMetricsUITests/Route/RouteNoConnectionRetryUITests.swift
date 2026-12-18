@@ -24,7 +24,7 @@ final class RouteNoConnectionRetryUITests: XCTestCase {
 
         let banner = app.staticTexts["No connection. Your points are kept."]
         XCTAssertTrue(banner.waitForExistence(timeout: 10), "The no-connection banner is not shown")
-        let tryAgainButton = app.buttons["Try again"]
+        let tryAgainButton = app.buttons["route.tryAgainButton"]
         XCTAssertTrue(tryAgainButton.exists, "The banner has no Try again")
         XCTAssertTrue(app.buttons["route.resetButton"].exists, "The banner has no Reset")
         XCTAssertEqual(app.alerts.count, 0, "A directions error is shown in the panel, not in an alert")
@@ -33,9 +33,9 @@ final class RouteNoConnectionRetryUITests: XCTestCase {
 
         tryAgainButton.tap()
 
-        // Positive signal first: the route arrived and the Start Tracking panel is shown.
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Try again")
+        // Positive signal first: the route arrived and the routed panel's Start is shown.
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Try again")
 
         let counters = try UITestProbe(app: app).refreshedCounters()
         XCTAssertEqual(counters.directions, 2, "Try again must make exactly one more directions request")

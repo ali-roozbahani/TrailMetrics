@@ -69,11 +69,11 @@ final class LiveActivityStopUITests: XCTestCase {
         // with nothing restored.
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Generate")
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
         XCTAssertTrue(
-            app.buttons["Start"].waitForExistence(timeout: 10),
+            app.trackingStartButton.waitForExistence(timeout: 10),
             "The Tracking screen did not offer Start: the store still held a session, or its read did not end"
         )
         XCTAssertFalse(app.buttons["Resume"].exists, "The discarded session came back from the store")

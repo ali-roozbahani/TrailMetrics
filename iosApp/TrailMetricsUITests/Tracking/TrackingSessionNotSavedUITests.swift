@@ -19,11 +19,11 @@ final class TrackingSessionNotSavedUITests: XCTestCase {
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
 
-        let startTracking = app.buttons["Start Tracking"]
-        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "Start Tracking not shown after Generate")
+        let startTracking = app.routeStartButton
+        XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
 
-        let startButton = app.buttons["Start"]
+        let startButton = app.trackingStartButton
         XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
         startButton.tap()
 
