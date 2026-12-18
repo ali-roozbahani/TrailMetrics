@@ -181,6 +181,9 @@ public struct RouteView: View {
             onActivityTypeSelected: viewModel.onActivityTypeSelected
         ) {
             if viewModel.generatedRoute != nil, viewModel.startPoint != nil, !viewModel.isLoading {
+                if let routeSummary = viewModel.routeSummary {
+                    RouteSummaryStats(summary: routeSummary)
+                }
                 StartTrackingPanel(
                     onResetClicked: viewModel.onResetClicked,
                     onStartTrackingClicked: viewModel.onStartTrackingClicked
@@ -261,6 +264,38 @@ struct GeneratingPanelContent: View {
             Spacer(minLength: 0)
         }
         .frame(minHeight: Self.minHeight)
+    }
+}
+
+/// The routed panel's figures above Reset and Start (design/route/spec.md#route.routed): the distance, then the
+/// estimated time, each a value over its label and one VoiceOver element.
+struct RouteSummaryStats: View {
+    @Environment(\.locale) private var locale
+
+    let summary: RouteSummary
+
+    var body: some View {
+        HStack(alignment: .top, spacing: TrailSpacing.space6) {
+            stat(value: summary.distanceText(locale: locale), label: Text("Distance", bundle: .module))
+            stat(
+                value: summary.estimatedTimeText(locale: locale),
+                label: Text(summary.estimatedTimeLabel(locale: locale))
+            )
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func stat(value: String, label: Text) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value)
+                .font(TrailFont.headlineMedium.weight(.medium))
+                .foregroundStyle(TrailColor.onSurface)
+            label
+                .font(TrailFont.bodySmall)
+                .foregroundStyle(TrailColor.onSurfaceVariant)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 

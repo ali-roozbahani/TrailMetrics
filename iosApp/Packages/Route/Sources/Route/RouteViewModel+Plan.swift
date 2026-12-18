@@ -31,6 +31,20 @@ extension RouteViewModel {
         showsStartWithoutRoute && startPoint != nil
     }
 
+    /// The routed panel's distance and estimated time (design/route/spec.md#route.routed): nil without a route or a
+    /// type, and while a route is generated.
+    public var routeSummary: RouteSummary? {
+        guard let generatedRoute, let selectedActivityType, !isLoading else { return nil }
+        return RouteSummary(
+            distanceMeters: generatedRoute.distanceMeters,
+            estimatedMinutes: Int(estimatedMinutes(
+                distanceMeters: generatedRoute.distanceMeters,
+                activityType: selectedActivityType
+            )),
+            activityType: selectedActivityType
+        )
+    }
+
     /// What Start hands over to Tracking: the route's points, or none while nothing is planned (D4); nil when Start
     /// does not navigate (waypoints without a route yet).
     var plannedRoutePointsToTrack: [Coordinates]? {
