@@ -19,7 +19,7 @@
 - **Roadmap step:** P1
 - **Design ids:** route
 - **Board records:** route-spec-match-check
-- **Status:** planned
+- **Status:** done
 - **Source:** the owner's task of 2026-12-17 (run the rest of P1 as an epic) and the owner's decisions O1 to O9 below.
 
 ## Why an epic
