@@ -23,7 +23,7 @@ no code change.
   ```swift
   Text("Generate route", bundle: .module)
   Button { save() } label: { Text("Save", bundle: .module) }
-  Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.clockwise") }
+  Label { Text("Reset", bundle: .module) } icon: { Image(systemName: "arrow.counterclockwise") }
   TextField(text: $weightInput) { Text("Weight (kg)", bundle: .module) }
   .navigationTitle(Text("User Profile", bundle: .module))
   .alert(Text("Error", bundle: .module), isPresented: $isShown) { ... }

@@ -146,7 +146,7 @@ private struct RouteTab: View {
 /// Pairs an `AppRouteTracking` payload with a UUID so each push gets a distinguishing
 /// identity independent of the payload's own value equality. `AppRouteTracking` (Kotlin's
 /// `AppRoute.Tracking`, bridged) has structural Equatable/Hashable conformance — pushing
-/// it directly meant a second "Start Tracking" tap with unchanged Route state (same
+/// it directly meant a second tap on the routed "Start" with unchanged Route state (same
 /// startPoint/plannedRoutePoints/activityType) produced a value-identical path element to
 /// the one just popped, which NavigationPath's diffing silently treated as no change,
 /// never invoking `.navigationDestination(for:)`'s builder again. Hashable/Equatable here
