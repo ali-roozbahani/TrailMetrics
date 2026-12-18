@@ -125,7 +125,7 @@ class RouteBottomStackTest {
     }
 
     @Test
-    fun `before a route exists the logo and the zoom buttons sit above the panel with Generate Route`() {
+    fun `before a route exists the logo and the zoom buttons sit above the panel with Generate route`() {
         show(PLACED)
 
         assertStackAbovePanel()
