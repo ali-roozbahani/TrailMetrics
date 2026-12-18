@@ -21,11 +21,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -44,6 +46,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.ViewModelProvider
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -159,6 +162,20 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     /** The top-left icon button, which opens the profile sheet. */
     fun clickProfileIcon() = apply {
         rule.onNodeWithContentDescription(string(R.string.cd_user_profile)).performClick()
+    }
+
+    /**
+     * The profile button's drawn circle and its touch target are both [size] square. The node's bounds are those of
+     * the drawn button: Material's minimum interactive size only widens the touch bounds around it.
+     */
+    fun assertProfileButtonSize(size: Dp) = apply {
+        val button = rule.onNodeWithContentDescription(string(R.string.cd_user_profile))
+        button.assertWidthIsEqualTo(size).assertHeightIsEqualTo(size)
+        val node = button.fetchSemanticsNode()
+        with(rule.density) {
+            assertEquals(size.roundToPx().toFloat(), node.touchBoundsInRoot.width, "touch target width")
+            assertEquals(size.roundToPx().toFloat(), node.touchBoundsInRoot.height, "touch target height")
+        }
     }
 
     /** Through the segment's click action, for the same reason as [clickSave]. */
