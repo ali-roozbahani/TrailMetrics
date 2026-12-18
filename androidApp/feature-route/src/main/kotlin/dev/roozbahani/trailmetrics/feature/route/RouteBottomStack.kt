@@ -156,6 +156,15 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
                 onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
             )
         }
+        // route.error-offline: the banner, Reset and Try again, which generates again.
+        PlanPhase.Failed -> state.generationError?.let { error ->
+            FailedContent(
+                error = error,
+                isTryAgainEnabled = state.isGenerateEnabled,
+                onResetClicked = onResetClicked,
+                onTryAgainClicked = { onAction(RouteAction.GenerateRouteClicked) }
+            )
+        }
     }
 }
 
@@ -243,3 +252,4 @@ private const val LOCKED_SELECTOR_ALPHA = 0.5f
 
 internal const val ROUTE_PANEL_TAG = "route_bottom_panel"
 internal const val ROUTE_ZOOM_BUTTONS_TAG = "route_zoom_buttons"
+internal const val ROUTE_ERROR_BANNER_TAG = "route_error_banner"
