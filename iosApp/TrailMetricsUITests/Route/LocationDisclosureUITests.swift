@@ -57,7 +57,12 @@ final class LocationDisclosureUITests: XCTestCase {
     func test_realApp_asksTheSystemForLocation_onlyAfterContinue() {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
-        addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
+        // The app ends before the reset: a running app with the permission off asks again when it becomes active
+        // (RouteViewModel.onAppBecameActive), and that alert outlives it into the next test.
+        addTeardownBlock { @MainActor in
+            app.terminate()
+            app.resetAuthorizationStatus(for: .location)
+        }
         app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.noScenarioArguments
         app.launchArguments += XCUIApplication.disclosureNotAcceptedArguments
         app.launch()
@@ -81,7 +86,12 @@ final class LocationDisclosureUITests: XCTestCase {
     func test_realApp_locationRefused_showsTheBanner_andSettingsOpensTheSettingsApp() {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
-        addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
+        // The app ends before the reset: a running app with the permission off asks again when it becomes active
+        // (RouteViewModel.onAppBecameActive), and that alert outlives it into the next test.
+        addTeardownBlock { @MainActor in
+            app.terminate()
+            app.resetAuthorizationStatus(for: .location)
+        }
         let settingsApp = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         addTeardownBlock { @MainActor in settingsApp.terminate() }
         app.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.noScenarioArguments
