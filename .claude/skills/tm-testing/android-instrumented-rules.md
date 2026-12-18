@@ -35,6 +35,10 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   instrument`, `am force-stop` from the host between them, the state in the app's Room database, and phase 2's
   `@After` clears it. No retry, no Orchestrator, no reinstall between the phases. A new scenario of this kind needs
   the owner's approval like this one.
+- **On-demand screenshots (epic route-redesign, S2).** `RouteSpecScreenshotTest` (seam) takes the Route spec's
+  screenshots; it runs only with the instrumentation argument `routeSpecScreenshots=true`
+  (`ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.routeSpecScreenshots=true`), and the gate's run does
+  not set it.
 - **Permissions** are granted in the test (`uiAutomation.grantRuntimePermission`), not by the host.
 - **Red first, once.** Check in the working tree that the test fails when the guarded behavior breaks (revert
   the fix or remove the guard) and write the red evidence in a commit message. A fix that spans modules is reverted

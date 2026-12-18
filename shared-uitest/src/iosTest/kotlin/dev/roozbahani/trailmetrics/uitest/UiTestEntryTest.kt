@@ -48,7 +48,7 @@ class UiTestEntryTest {
             assertEquals(UiTestFixtures.start, helper.getCurrentLocationUseCase().invoke(), "$scenario: location")
             val offlineCalls = useUpOfflineDirectionsCall(scenario)
             assertEquals(
-                UiTestFixtures.route,
+                expectedRoute(scenario),
                 helper.generateClosedRouteUseCase().invoke(threeWaypointDraft()),
                 "$scenario",
             )
@@ -196,6 +196,14 @@ class UiTestEntryTest {
             KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft())
         }
         return 1
+    }
+
+    /** The route a directions call for [threeWaypointDraft] returns: through its points, or the fixed one. */
+    private fun expectedRoute(scenario: UiTestScenario) = if (scenario.directionsFollowPins) {
+        val draft = threeWaypointDraft()
+        UiTestFixtures.routeThroughPins(draft.startPoint.coordinates, draft.waypoints.map { it.coordinates })
+    } else {
+        UiTestFixtures.route
     }
 
     private fun threeWaypointDraft() = RouteDraft(

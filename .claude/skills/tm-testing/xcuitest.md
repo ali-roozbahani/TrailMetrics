@@ -36,7 +36,10 @@ without arguments (a relaunch, the process the system starts for the Live Activi
 launch with a scenario and without the flag removes the choice, and so does a launch with no scenario and
 `-uiTestNoScenario YES` (`XCUIApplication.launchedWithoutScenario()`, `noScenarioArguments`), which then runs the
 normal composition root: `LaunchUITests` and `LaunchPerformanceTests` launch that way, so a choice left by a
-tear-down that did not run cannot reach them. `PausedSessionInRoomStore`, `RoomStoredSession` and
+tear-down that did not run cannot reach them. `-uiTestProbeHidden YES` makes the probe's text, buttons and
+background clear (the buttons stay tappable); only the on-demand class `RouteSpecScreenshotUITests` passes it,
+through the `additionalArguments` of `launched` and `launchedRouteScenario`, and that class runs only with
+`TEST_RUNNER_ROUTE_SPEC_SCREENSHOTS_DIR` set (epic route-redesign, S2). `PausedSessionInRoomStore`, `RoomStoredSession` and
 `ClearedRoomSessionStore` use the production (Room) session store, so a session outlives the process; a test that
 uses them clears the store in its tear-down with `XCUIApplication.clearPersistedScenarioAndRoomSessionStore()`.
 `PlannedRouteInRoomStore` (cleared at launch) and `RoomStoredRoutePlan` (as stored) use the production (Room)

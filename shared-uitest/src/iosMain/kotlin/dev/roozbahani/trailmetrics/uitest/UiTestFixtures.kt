@@ -46,6 +46,24 @@ internal object UiTestFixtures {
         distanceMeters = 800.0
     )
 
+    /**
+     * The length of [routeThroughPins]: "4.2 km" and, for Running at 10 km/h, "≈ 25 min", the values of
+     * design/route/spec.md#route.routed.
+     */
+    const val ROUTE_THROUGH_PINS_DISTANCE_METERS = 4_200.0
+
+    /**
+     * The closed route of [UiTestScenario.RouteThroughPins]: [startPoint], the [waypoints] in order and [startPoint]
+     * again, `order` counting up from 0, as `DirectionsRepositoryImpl` returns a loop, so the solid line joins the pins
+     * the test placed (epic route-redesign D18). Its length is the fixed [ROUTE_THROUGH_PINS_DISTANCE_METERS].
+     */
+    fun routeThroughPins(startPoint: Coordinates, waypoints: List<Coordinates>): Route = Route(
+        points = (listOf(startPoint) + waypoints + startPoint).mapIndexed { index, coordinates ->
+            RoutePoint(coordinates = coordinates, order = index)
+        },
+        distanceMeters = ROUTE_THROUGH_PINS_DISTANCE_METERS
+    )
+
     /** Id of the activity seeded in the scenarios that start with history. */
     const val SEEDED_ACTIVITY_ID = 1L
 

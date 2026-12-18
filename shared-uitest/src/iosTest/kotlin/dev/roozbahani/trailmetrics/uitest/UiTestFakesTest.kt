@@ -120,6 +120,25 @@ class UiTestFakesTest {
         }
 
     @Test
+    fun `RouteThroughPins holds each directions call and then returns the loop through the request's points`() =
+        runTest {
+            val launch = launchUiTest(UiTestScenario.RouteThroughPins)
+            val pins = UiTestFixtures.route.points.drop(1).take(3).map { it.coordinates }
+
+            val call = async { launch.directions.getClosedRoute(UiTestFixtures.start, pins) }
+            testScheduler.runCurrent()
+            assertFalse(call.isCompleted, "the directions call completed while held")
+            launch.controls.releaseHeldCalls()
+            val route = call.await().getOrThrow()
+
+            val expected = listOf(UiTestFixtures.start) + pins + UiTestFixtures.start
+            assertEquals(expected, route.points.map { it.coordinates })
+            assertEquals(route.points.indices.toList(), route.points.map { it.order })
+            assertEquals(UiTestFixtures.ROUTE_THROUGH_PINS_DISTANCE_METERS, route.distanceMeters)
+            assertEquals(1, launch.controls.directionsCompletedCount)
+        }
+
+    @Test
     fun `other scenarios return the route for the first directions call`() = runTest {
         UiTestScenario.entries
             .filterNot { it.firstDirectionsHasNoConnection || it.heldCall == UiTestHeldCall.Directions }
