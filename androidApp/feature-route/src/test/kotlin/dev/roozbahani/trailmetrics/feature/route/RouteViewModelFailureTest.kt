@@ -137,7 +137,7 @@ class RouteViewModelFailureTest {
         }
 
     @Test
-    fun `a directions call with no connection emits ShowNoConnection and stops loading`() = runTest(testScheduler) {
+    fun `a directions call with no connection sets NoConnection and stops loading`() = runTest(testScheduler) {
         directionsRepository.closedRouteResult =
             Result.failure(RouteError.NoConnection(IllegalStateException("offline")))
         val viewModel = createViewModel()
@@ -148,13 +148,14 @@ class RouteViewModelFailureTest {
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
 
-        assertEquals(listOf<RouteEvent>(RouteEvent.ShowNoConnection), events)
+        assertEquals(emptyList(), events)
+        assertEquals(GenerationError.NoConnection, viewModel.state.value.generationError)
         assertEquals(false, viewModel.state.value.isLoading)
         assertEquals(null, viewModel.state.value.generatedRoute)
     }
 
     @Test
-    fun `a directions call the API refused emits a general ShowError and no retry`() = runTest(testScheduler) {
+    fun `a directions call the API refused sets the NotGenerated error and emits no event`() = runTest(testScheduler) {
         directionsRepository.closedRouteResult =
             Result.failure(RouteError.DirectionsApiError(IllegalStateException("REQUEST_DENIED")))
         val viewModel = createViewModel()
@@ -165,7 +166,8 @@ class RouteViewModelFailureTest {
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
 
-        assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
+        assertEquals(emptyList(), events)
+        assertEquals(GenerationError.NotGenerated, viewModel.state.value.generationError)
     }
 
     private companion object {

@@ -315,7 +315,7 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `route generation failure stops loading and emits ShowError`() = runTest(testScheduler) {
+    fun `route generation failure stops loading and sets the generation error`() = runTest(testScheduler) {
         directionsRepository.closedRouteResult =
             Result.failure(RouteError.DirectionsApiError(IllegalStateException("boom")))
         val viewModel = createViewModel()
@@ -328,11 +328,11 @@ class RouteViewModelTest {
 
         assertFalse(viewModel.state.value.isLoading)
         assertNull(viewModel.state.value.generatedRoute)
-        assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
+        assertEquals(GenerationError.NotGenerated to emptyList(), viewModel.state.value.generationError to events)
     }
 
     @Test
-    fun `generating with too few waypoints emits ShowError without calling directions`() = runTest(testScheduler) {
+    fun `generating with too few waypoints sets the error without calling directions`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
@@ -343,7 +343,7 @@ class RouteViewModelTest {
 
         assertFalse(viewModel.state.value.isLoading)
         assertTrue(directionsRepository.requests.isEmpty())
-        assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.General)), events)
+        assertEquals(GenerationError.NotGenerated to emptyList(), viewModel.state.value.generationError to events)
     }
 
     @Test
@@ -364,16 +364,16 @@ class RouteViewModelTest {
     }
 
     @Test
-    fun `route generation failure maps each RouteError to its RouteUiError and stops loading`() =
+    fun `route generation failure maps each RouteError to its GenerationError and stops loading`() =
         runTest(testScheduler) {
             val expected = listOf(
-                RouteError.LocationUnavailable() to RouteUiError.LocationUnavailable,
-                RouteError.MissingLocationPermission() to RouteUiError.MissingLocationPermission,
-                RouteError.DirectionsApiError(IllegalStateException("boom")) to RouteUiError.General,
-                RouteError.InsufficientWaypoints(required = 3, actual = 1) to RouteUiError.General
+                RouteError.LocationUnavailable() to GenerationError.NotGenerated,
+                RouteError.MissingLocationPermission() to GenerationError.NotGenerated,
+                RouteError.DirectionsApiError(IllegalStateException("boom")) to GenerationError.NotGenerated,
+                RouteError.InsufficientWaypoints(required = 3, actual = 1) to GenerationError.NotGenerated
             )
 
-            expected.forEach { (error, uiError) ->
+            expected.forEach { (error, generationError) ->
                 directionsRepository.closedRouteResult = Result.failure(error)
                 val viewModel = createViewModel()
                 val events = collectEvents(viewModel)
@@ -383,7 +383,7 @@ class RouteViewModelTest {
                 viewModel.onAction(RouteAction.GenerateRouteClicked)
                 testScheduler.runCurrent()
 
-                assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(uiError)), events, "$error")
+                assertEquals(generationError to emptyList(), viewModel.state.value.generationError to events, "$error")
                 assertFalse(viewModel.state.value.isLoading, "$error")
             }
         }
@@ -519,7 +519,7 @@ class RouteViewModelTest {
             currentGate.complete(Unit)
             testScheduler.runCurrent()
 
-            assertEquals(listOf<RouteEvent>(RouteEvent.ShowError(RouteUiError.LocationUnavailable)), events)
+            assertEquals(GenerationError.NotGenerated to emptyList(), viewModel.state.value.generationError to events)
             assertFalse(viewModel.state.value.isLoading)
             assertEquals(
                 listOf(START to listOf(WP_A, WP_B, WP_C, WP_D), START to listOf(WP_A, WP_B, WP_C)),
