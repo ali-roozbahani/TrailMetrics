@@ -137,6 +137,19 @@ func previewLineSpans(colors: RouteMapColors) -> [GMSStyleSpan] {
     return [GMSStyleSpan(style: GMSStrokeStyle.transparentStroke(withStamp: stamp))]
 }
 
+enum RouteMapPadding {
+    /// Between the panel's top and the SDK's logo: the bottom stack's row of the logo and the zoom buttons.
+    static let gapAbovePanel = TrailSpacing.space2
+}
+
+/// The map's bottom padding (`GMSMapView.padding`): the SDK draws its logo and controls inside the padded area, so they
+/// sit above the panel instead of under it (design/route/spec.md, "Layout (both platforms)": the panel never covers the
+/// logo). Both values are in one coordinate space; zero until the panel is laid out over the map.
+func routeMapBottomPadding(mapMaxY: CGFloat, panelMinY: CGFloat) -> CGFloat {
+    guard panelMinY < mapMaxY else { return 0 }
+    return mapMaxY - panelMinY + RouteMapPadding.gapAbovePanel
+}
+
 /// The widths of the route map's lines in points (`design/route/spec.md`, "Layout (both platforms)", map overlays).
 enum RouteMapLineWidth {
     static let route: CGFloat = 6

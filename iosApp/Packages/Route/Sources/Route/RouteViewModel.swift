@@ -268,10 +268,16 @@ public class RouteViewModel: ObservableObject {
         isDisclosurePresented = true
     }
 
+    /// Locked while a route is generated (design/route/spec.md#route.generating). A shown route followed the old type:
+    /// another type clears it, the dashed preview shows, and the route is generated again at once ("Edge cases").
     public func onActivityTypeSelected(_ activityType: ActivityType) {
+        guard !isLoading else { return }
         routeDraftKeeper.onUserChange()
+        let regenerates = generatedRoute != nil && selectedActivityType.map { $0 != activityType } ?? false
         selectedActivityType = activityType
+        if regenerates { generatedRoute = nil }
         savePlan()
+        if regenerates { onGenerateRouteClicked() }
     }
 
     public func saveUserProfile(weightKg: Double) {
@@ -369,22 +375,5 @@ public class RouteViewModel: ObservableObject {
                 emitError(error)
             }
         }
-    }
-}
-
-private extension Error {
-    /// The stored profile exists but cannot be decoded (a missing one returns nil instead).
-    var isStoredUserProfileUnreadable: Bool {
-        guard let nsError = self as? NSError else { return false }
-        return nsError.userInfo["KotlinException"] is StoredUserProfileUnreadableException
-    }
-
-    /// SKIE bridges a thrown Kotlin exception to an NSError with the real value in userInfo["KotlinException"].
-    var underlyingRouteError: RouteError? {
-        guard let nsError = self as? NSError,
-              let kotlinException = nsError.userInfo["KotlinException"] else {
-            return nil
-        }
-        return kotlinException as? RouteError
     }
 }

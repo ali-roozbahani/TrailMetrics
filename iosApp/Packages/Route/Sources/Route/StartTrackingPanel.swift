@@ -7,10 +7,15 @@ import DesignSystem
 import SharedKit
 import SwiftUI
 
+/// The opacity of the locked type selector (design/route/spec.md#route.generating).
+private let lockedSelectorOpacity = 0.5
+
 /// The bottom panel of every state (design/route/spec.md, "Layout (both platforms)"): "Activity type", the type
-/// selector, then `content`, the state's own content.
+/// selector, then `content`, the state's own content. A locked selector is dimmed to 50 % and cannot be changed
+/// (#route.generating).
 struct RoutePanel<Content: View>: View {
     let selectedActivityType: ActivityType?
+    let isSelectorLocked: Bool
     let onActivityTypeSelected: (ActivityType) -> Void
     @ViewBuilder let content: Content
 
@@ -25,6 +30,8 @@ struct RoutePanel<Content: View>: View {
                     onActivityTypeSelected: onActivityTypeSelected
                 )
             }
+            .opacity(isSelectorLocked ? lockedSelectorOpacity : 1)
+            .disabled(isSelectorLocked)
             content
         }
         .padding(TrailSpacing.space4)
@@ -258,11 +265,10 @@ struct PlacingPanelContent: View {
 }
 
 /// The panel's content with enough points and no route yet (design/route/spec.md#route.ready, #route.ready-no-type):
-/// "3 points placed", the hint while no type is chosen, then Reset and Generate. Reset stays while the route is
-/// generated.
+/// "3 points placed", the hint while no type is chosen, then Reset and Generate. While the route is generated
+/// `GeneratingPanelContent` replaces it.
 struct ReadyPanelContent: View {
     let hint: ActivityTypeHint?
-    let isLoading: Bool
     let canGenerateRoute: Bool
     let onResetClicked: () -> Void
     let onGenerateRouteClicked: () -> Void
@@ -281,7 +287,6 @@ struct ReadyPanelContent: View {
             PanelButtonRow {
                 PanelResetButton(onResetClicked: onResetClicked)
                 GenerateRouteButton(
-                    isLoading: isLoading,
                     canGenerateRoute: canGenerateRoute,
                     onGenerateRouteClicked: onGenerateRouteClicked
                 )
@@ -290,20 +295,14 @@ struct ReadyPanelContent: View {
     }
 }
 
-/// Generate route: a spinner instead of its text while the route is generated.
+/// Generate route. Shown from the third point only, not even disabled before it (D10).
 struct GenerateRouteButton: View {
-    let isLoading: Bool
     let canGenerateRoute: Bool
     let onGenerateRouteClicked: () -> Void
 
     var body: some View {
         Button(action: onGenerateRouteClicked) {
-            if isLoading {
-                ProgressView()
-                    .tint(TrailColor.onSurfaceVariant)
-            } else {
-                Text("Generate Route", bundle: .module)
-            }
+            Text("Generate Route", bundle: .module)
         }
         .buttonStyle(PanelButtonStyle(kind: .primary))
         .disabled(!canGenerateRoute)

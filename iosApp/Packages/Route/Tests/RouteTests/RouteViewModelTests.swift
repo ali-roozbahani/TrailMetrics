@@ -238,6 +238,8 @@ final class RouteViewModelTests: XCTestCase {
             userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70))
         )
         viewModel.onActivityTypeSelected(.cycling)
+        // A new type regenerates the route (design/route/spec.md, "Edge cases"): Start Tracking waits for it.
+        await waitUntil { viewModel.generatedRoute != nil }
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
 

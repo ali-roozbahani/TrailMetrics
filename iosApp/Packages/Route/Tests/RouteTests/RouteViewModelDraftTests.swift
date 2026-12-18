@@ -83,8 +83,9 @@ final class RouteViewModelDraftTests: XCTestCase {
         let viewModel = makeSubject(store: store)
         await waitUntil { viewModel.waypoints.count == 3 && viewModel.startPoint == Self.storedStart }
 
-        // A later change is the barrier: it must be the first and only write.
-        viewModel.onActivityTypeSelected(.walking)
+        // A later change is the barrier: it must be the first and only write. The stored type again: another one would
+        // regenerate the route.
+        viewModel.onActivityTypeSelected(.cycling)
         await waitUntil { !store.savedDrafts.isEmpty }
 
         XCTAssertEqual(
@@ -94,7 +95,7 @@ final class RouteViewModelDraftTests: XCTestCase {
                     startPoint: Self.storedStart,
                     waypoints: Self.storedPlan.waypoints,
                     generatedRoute: RouteFixtures.route,
-                    activityType: .walking
+                    activityType: .cycling
                 )
             ]
         )
