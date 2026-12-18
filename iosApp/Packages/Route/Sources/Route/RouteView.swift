@@ -74,8 +74,6 @@ public struct RouteView: View {
                     zoomControls
                 }
                 bottomPanel
-                    // The whole height it may take before the Spacer: a scrolling panel is as tall as it is offered.
-                    .layoutPriority(1)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelMinY = $0 }
             }
             .padding()

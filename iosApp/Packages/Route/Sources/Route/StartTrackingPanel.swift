@@ -20,14 +20,16 @@ struct RoutePanel<Content: View>: View {
     let onActivityTypeSelected: (ActivityType) -> Void
     @ViewBuilder let content: Content
 
+    /// The content's own height, measured inside the scroll view: the panel is as tall, up to `maxHeight`.
+    @State private var contentHeight: CGFloat = 0
+
     var body: some View {
-        PanelHeightCap(maxHeight: maxHeight) {
-            ViewThatFits(in: .vertical) {
-                panelContent
-                ScrollView { panelContent }
-                    .scrollBounceBehavior(.basedOnSize)
-            }
+        ScrollView {
+            panelContent
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(contentHeight, maxHeight))
         .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusXl))
         .panelElevation()
         // The UI tests check the panel's frame against the map's logo and the zoom buttons (D16).
@@ -52,21 +54,6 @@ struct RoutePanel<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(TrailSpacing.space4)
-    }
-}
-
-/// Proposes at most `maxHeight` to its one subview and takes the subview's size, so that the panel's `ViewThatFits`
-/// scrolls above `maxHeight` and is no taller than its content below it.
-private struct PanelHeightCap: Layout {
-    let maxHeight: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let height = min(proposal.height ?? maxHeight, maxHeight)
-        return subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) ?? .zero
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
