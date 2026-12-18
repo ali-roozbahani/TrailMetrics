@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,10 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -175,13 +172,12 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
 
 @Composable
 private fun GenerateButton(state: RouteState, onAction: (RouteAction) -> Unit, modifier: Modifier = Modifier) {
-    Button(
+    RoutePrimaryButton(
+        label = R.string.btn_generate_route,
         onClick = { onAction(RouteAction.GenerateRouteClicked) },
         enabled = state.isGenerateEnabled,
         modifier = modifier
-    ) {
-        Text(stringResource(R.string.btn_generate_route))
-    }
+    )
 }
 
 @Composable
@@ -206,11 +202,7 @@ private fun StartWithoutRoute(
     onClick: () -> Unit
 ) {
     PanelHint(text = stringResource(hint))
-    Button(onClick = onClick, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
-        Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
-        Spacer(Modifier.width(TrailSpacing.space2))
-        Text(stringResource(R.string.btn_start))
-    }
+    RouteStartButton(onClick = onClick, enabled = isEnabled, modifier = Modifier.fillMaxWidth())
     if (explanation != null) {
         Text(
             text = stringResource(explanation),

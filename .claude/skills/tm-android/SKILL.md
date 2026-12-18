@@ -157,7 +157,7 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
 - Every new Screen composable gets at least one `@Preview` with realistic sample state,
   wrapped in `TrailMetricsTheme`. A preview doesn't replace running the app. Each of the
   four screens has one (`RouteScreenPreview`, `TrackingScreenPreview`,
-  `HistoryScreenPreview`, `DetailsScreenPreview`; `RouteScreen.kt` also has
+  `HistoryScreenPreview`, `DetailsScreenPreview`; `ActivityTypeSelector.kt` also has
   `ActivityTypeSelectorPreview`). Follow the four screen previews' form: a `private`
   function with `@Suppress("UnusedPrivateMember")`, because Detekt counts it as unused,
   and a one-line comment saying so.
@@ -177,7 +177,8 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   `rememberMetricTexts()`, built for the composition's locale. `data`'s notifications reach it through the port
   `NotificationMetricTexts` (`data/src/androidMain/.../data/tracking/`), which `androidApp/app` binds to
   `MetricTextsNotificationAdapter` in `appModule`. A `MetricTexts` is not thread-safe (ICU's `NumberFormat`); the
-  adapter builds one per call.
+  adapter builds one per call. The one exception is the Route screen's distance, one decimal at every length (epic
+  route-redesign D15): feature-route's `RouteDistanceText`.
 - Colors and typography come from `core-ui`'s `designsystem/theme`; no ad-hoc color
   literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and

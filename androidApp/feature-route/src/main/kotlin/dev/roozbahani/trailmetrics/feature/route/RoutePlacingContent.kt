@@ -4,16 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,20 +71,6 @@ private fun PointsBar(placed: Int, required: Int) {
                     .testTag(if (isFilled) ROUTE_POINTS_SEGMENT_FILLED_TAG else ROUTE_POINTS_SEGMENT_EMPTY_TAG)
             )
         }
-    }
-}
-
-/** Reset, tonal (`secondary-container`, "Layout (both platforms)"): clears the points and the route, keeps the type. */
-@Composable
-internal fun ResetButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier,
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-    ) {
-        Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
-        Spacer(Modifier.width(TrailSpacing.space2))
-        Text(stringResource(R.string.btn_reset_route))
     }
 }
 

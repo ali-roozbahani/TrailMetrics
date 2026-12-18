@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,12 +14,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
-import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 
 /**
- * `route.routed`: the route's distance (in the locale's unit) with the label "Distance" and the estimated time with
- * the label "Estimated time · <type>" ([estimate], none when it is null), then Reset and Start Tracking.
+ * `route.routed`: the route's distance (one decimal in the locale's unit, D15) with the label "Distance" and the
+ * estimated time with the label "Estimated time · <type>" ([estimate], none when it is null), then Reset and Start with
+ * the play icon (D17).
  */
 @Composable
 internal fun RoutedContent(
@@ -29,25 +28,25 @@ internal fun RoutedContent(
     onStartTrackingClicked: () -> Unit
 ) {
     estimate?.let { RouteFigures(it) }
+    // design/route/index.html: Reset takes one part of the row, Start two.
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2, Alignment.CenterHorizontally)
+        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        ResetButton(onClick = onResetClicked)
-        Button(onClick = onStartTrackingClicked) {
-            Text(stringResource(R.string.btn_start_tracking))
-        }
+        ResetButton(onClick = onResetClicked, modifier = Modifier.weight(1f))
+        RouteStartButton(onClick = onStartTrackingClicked, modifier = Modifier.weight(2f))
     }
 }
 
 /** The two figures side by side, 32 apart (`design/route/index.html`, ".stat"). */
 @Composable
 private fun RouteFigures(estimate: RouteEstimate) {
-    val metricTexts = rememberMetricTexts()
+    val distanceText = rememberRouteDistanceText()
     val resources = LocalResources.current
     Row(horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space6)) {
         RouteFigure(
-            value = metricTexts.distance(estimate.distanceMeters),
+            value = distanceText.text(estimate.distanceMeters),
             label = stringResource(R.string.label_route_distance)
         )
         RouteFigure(

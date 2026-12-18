@@ -155,7 +155,7 @@ class RouteScreenTest {
     @Test
     fun `with a route the panel holds the type selector and the routed content`() {
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
-            .assertTypeSelectorAndContentInPanel(R.string.btn_reset_route, R.string.btn_start_tracking)
+            .assertTypeSelectorAndContentInPanel(R.string.btn_reset, R.string.btn_start)
     }
 
     @Test
@@ -349,7 +349,8 @@ class RouteScreenTest {
 
     // endregion
 
-    // region the route's distance and estimated time (route.routed, D1); the test locale is en-US, so miles
+    // region the route's distance, with one decimal (D15), and estimated time (route.routed, D1); the test locale is
+    // en-US, so miles
 
     /** Generates a route of [distanceMeters] with [type] chosen; the routed panel shows [distance] and [time]. */
     private fun assertRouted(type: ActivityType, distanceMeters: Double, distance: String, time: String) {
@@ -363,47 +364,47 @@ class RouteScreenTest {
 
     @Test
     fun `a short running route shows its distance and the minutes at 10 km per hour`() {
-        assertRouted(ActivityType.Running, distanceMeters = 1234.0, distance = "0.77 mi", time = "≈ 7 min")
+        assertRouted(ActivityType.Running, distanceMeters = 1234.0, distance = "0.8 mi", time = "≈ 7 min")
     }
 
     @Test
     fun `a long running route shows its distance and the hours and minutes at 10 km per hour`() {
-        assertRouted(ActivityType.Running, distanceMeters = 11_700.0, distance = "7.27 mi", time = "≈ 1 h 10 min")
+        assertRouted(ActivityType.Running, distanceMeters = 11_700.0, distance = "7.3 mi", time = "≈ 1 h 10 min")
     }
 
     @Test
     fun `a short cycling route shows its distance and the minutes at 18 km per hour`() {
-        assertRouted(ActivityType.Cycling, distanceMeters = 1234.0, distance = "0.77 mi", time = "≈ 4 min")
+        assertRouted(ActivityType.Cycling, distanceMeters = 1234.0, distance = "0.8 mi", time = "≈ 4 min")
     }
 
     @Test
     fun `a long cycling route shows its distance and the whole hours at 18 km per hour`() {
-        assertRouted(ActivityType.Cycling, distanceMeters = 36_000.0, distance = "22.37 mi", time = "≈ 2 h")
+        assertRouted(ActivityType.Cycling, distanceMeters = 36_000.0, distance = "22.4 mi", time = "≈ 2 h")
     }
 
     @Test
     fun `a short walking route shows its distance and the minutes at 5 km per hour`() {
-        assertRouted(ActivityType.Walking, distanceMeters = 1234.0, distance = "0.77 mi", time = "≈ 15 min")
+        assertRouted(ActivityType.Walking, distanceMeters = 1234.0, distance = "0.8 mi", time = "≈ 15 min")
     }
 
     @Test
     fun `a long walking route shows its distance and the hours and minutes at 5 km per hour`() {
-        assertRouted(ActivityType.Walking, distanceMeters = 10_400.0, distance = "6.46 mi", time = "≈ 2 h 5 min")
+        assertRouted(ActivityType.Walking, distanceMeters = 10_400.0, distance = "6.5 mi", time = "≈ 2 h 5 min")
     }
 
     @Test
     @Config(qualifiers = "+de-rDE")
     fun `the distance is in the unit and the digits of the locale`() {
-        assertRouted(ActivityType.Running, distanceMeters = 1234.0, distance = "1,23 km", time = "≈ 7 min")
+        assertRouted(ActivityType.Running, distanceMeters = 1234.0, distance = "1,2 km", time = "≈ 7 min")
     }
 
     @Test
     fun `a type change shows the new type's estimated time once the route is generated again`() {
         showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
-            .assertRoutedShown(distance = "0.77 mi", time = "≈ 7 min", type = ActivityType.Running)
+            .assertRoutedShown(distance = "0.8 mi", time = "≈ 7 min", type = ActivityType.Running)
             .selectActivityType(ActivityType.Walking)
             .waitForIdle()
-            .assertRoutedShown(distance = "0.77 mi", time = "≈ 15 min", type = ActivityType.Walking)
+            .assertRoutedShown(distance = "0.8 mi", time = "≈ 15 min", type = ActivityType.Walking)
     }
 
     // endregion
