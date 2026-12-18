@@ -105,7 +105,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
 
     /** The panel's Reset button (its text), the only Reset of the screen. */
     fun clickResetInPanel() = apply {
-        rule.onNodeWithText(string(R.string.btn_reset_route)).performClick()
+        rule.onNodeWithText(string(R.string.btn_reset)).performClick()
     }
 
     /**
@@ -121,14 +121,14 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     }
 
     fun clickStartTracking() = apply {
-        rule.onNodeWithText(string(R.string.btn_start_tracking)).performClick()
+        rule.onNodeWithText(string(R.string.btn_start)).performClick()
     }
 
     fun doubleTapStartTracking() = apply {
-        doubleTap(R.string.btn_start_tracking)
+        doubleTap(R.string.btn_start)
     }
 
-    /** Start without a route (`route.empty-type`): its label is exactly "Start", which "Start Tracking" is not. */
+    /** Start without a route (`route.empty-type`); the routed state's Start has the same label (D17). */
     fun clickStart() = apply {
         rule.onNodeWithText(string(R.string.btn_start)).performClick()
     }
@@ -145,9 +145,15 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNodeWithText(string(R.string.btn_start)).assertIsNotEnabled()
     }
 
+    /**
+     * No Start without a route and no hint of it. A Start that is shown is the routed state's, beside Reset (D17 gives
+     * both the label "Start").
+     */
     fun assertStartWithoutRouteNotShown() = apply {
-        rule.onNodeWithText(string(R.string.btn_start)).assertDoesNotExist()
         rule.onNodeWithText(string(R.string.hint_start_without_route)).assertDoesNotExist()
+        if (rule.onAllNodesWithText(string(R.string.btn_start)).fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText(string(R.string.btn_reset)).assertExists()
+        }
     }
 
     /** The top-left icon button, which opens the profile sheet. */
@@ -270,15 +276,15 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
     }
 
-    /** The panel's routed content (Reset and Start Tracking); the type selector is in the panel in every state. */
+    /** The panel's routed content (Reset and Start); the type selector is in the panel in every state. */
     fun assertPanelShown() = apply {
-        rule.onNodeWithText(string(R.string.btn_start_tracking)).assertExists()
-        rule.onNodeWithText(string(R.string.btn_reset_route)).assertExists()
+        rule.onNodeWithText(string(R.string.btn_start)).assertExists()
+        rule.onNodeWithText(string(R.string.btn_reset)).assertExists()
     }
 
     /**
      * `route.routed`: in the panel, [distance] with the label "Distance" and [time] with the label "Estimated time ·
-     * <[type]>", both above Reset and Start Tracking.
+     * <[type]>", both above Reset and Start.
      */
     fun assertRoutedShown(distance: String, time: String, type: ActivityType) = apply {
         assertPanelShown()
@@ -286,7 +292,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         val figuresBottom = figures.maxOf { text ->
             rule.onNode(hasText(text) and inPanel).assertExists().fetchSemanticsNode().boundsInWindow.bottom
         }
-        listOf(R.string.btn_reset_route, R.string.btn_start_tracking).forEach { button ->
+        listOf(R.string.btn_reset, R.string.btn_start).forEach { button ->
             val top = rule.onNode(hasText(string(button)) and hasClickAction() and inPanel)
                 .fetchSemanticsNode()
                 .boundsInWindow
@@ -296,17 +302,20 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     }
 
     /**
-     * No routed content in the panel; see [assertPanelShown]. Start Tracking is never there; Reset is hidden while the
-     * route is generated (`route.generating`, its spinner shown), and in the panel while placing and when ready. After
-     * a failed directions call (the ViewModel holds its error) the panel shows the banner with Reset and Try again
-     * (`route.error-offline`).
+     * No routed content in the panel; see [assertPanelShown]. Reset and Start are never there together (Start alone is
+     * Start without a route, `route.empty-type`); Reset is hidden while the route is generated (`route.generating`, its
+     * spinner shown), and in the panel while placing and when ready. After a failed directions call (the ViewModel
+     * holds its error) the panel shows the banner with Reset and Try again (`route.error-offline`).
      */
     fun assertPanelNotShown() = apply {
-        rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
+        val shown = listOf(R.string.btn_reset, R.string.btn_start).map { button ->
+            rule.onAllNodesWithText(string(button)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(!shown.all { it }, "Reset and Start are not shown together")
         val isGenerating = rule.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate) and inPanel)
             .fetchSemanticsNodes()
             .isNotEmpty()
-        if (isGenerating) rule.onNodeWithText(string(R.string.btn_reset_route)).assertDoesNotExist()
+        if (isGenerating) rule.onNodeWithText(string(R.string.btn_reset)).assertDoesNotExist()
         if (viewModel.state.value.generationError != null) assertErrorBannerButtonsShown()
     }
 
@@ -330,7 +339,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
         val tryAgainPixel = windowPixel(x = tryAgain.left + tryAgain.height / 4, y = tryAgain.center.y)
         assertEquals(colorScheme.primary.toArgb(), tryAgainPixel, "Try again's container color")
         val bannerBottom = banner.bottom
-        listOf(R.string.btn_reset_route, R.string.btn_try_again).forEach { button ->
+        listOf(R.string.btn_reset, R.string.btn_try_again).forEach { button ->
             val top = rule.onNode(hasText(string(button)) and hasClickAction() and inPanel)
                 .fetchSemanticsNode()
                 .boundsInWindow
@@ -342,7 +351,7 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
     /** Reset and an enabled Try again in the panel, Try again to the right of Reset. */
     private fun assertErrorBannerButtonsShown() {
         rule.onNode(hasTestTag(ROUTE_ERROR_BANNER_TAG) and inPanel).assertExists()
-        val reset = rule.onNode(hasText(string(R.string.btn_reset_route)) and hasClickAction() and inPanel)
+        val reset = rule.onNode(hasText(string(R.string.btn_reset)) and hasClickAction() and inPanel)
             .assertExists()
             .fetchSemanticsNode()
             .boundsInWindow
@@ -382,19 +391,18 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
      * filled and Reset, in the panel; no Generate and no Start.
      */
     fun assertPlacingShown(count: Int) = apply {
-        assertTypeSelectorAndContentInPanel(R.string.hint_tap_point_to_remove, R.string.btn_reset_route)
+        assertTypeSelectorAndContentInPanel(R.string.hint_tap_point_to_remove, R.string.btn_reset)
         rule.onNode(hasText(quantityString(R.plurals.route_points_of_required, count, REQUIRED_POINTS)) and inPanel)
             .assertExists()
         rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_FILLED_TAG).assertCountEquals(count)
         rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_EMPTY_TAG).assertCountEquals(REQUIRED_POINTS - count)
         assertGenerateNotShown()
         rule.onNodeWithText(string(R.string.btn_start)).assertDoesNotExist()
-        rule.onNodeWithText(string(R.string.btn_start_tracking)).assertDoesNotExist()
     }
 
     /** `route.ready`: "<n> points placed", Reset and Generate route in the panel; no counter of missing points. */
     fun assertReadyShown(count: Int) = apply {
-        assertTypeSelectorAndContentInPanel(R.string.btn_reset_route, R.string.btn_generate_route)
+        assertTypeSelectorAndContentInPanel(R.string.btn_reset, R.string.btn_generate_route)
         rule.onNode(hasText(quantityString(R.plurals.route_points_placed, count)) and inPanel).assertExists()
         rule.onNodeWithText(string(R.string.hint_tap_point_to_remove)).assertDoesNotExist()
         rule.onAllNodesWithTag(ROUTE_POINTS_SEGMENT_FILLED_TAG).assertCountEquals(0)
@@ -407,9 +415,9 @@ class RouteScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentActi
      * where it has no icon or text. The window is drawn to a bitmap: `captureToImage` times out under Robolectric here.
      */
     fun assertResetIsTonalAndOnlyInPanel() = apply {
-        rule.onNodeWithContentDescription(string(R.string.btn_reset_route)).assertDoesNotExist()
-        rule.onAllNodesWithText(string(R.string.btn_reset_route)).assertCountEquals(1)
-        val bounds = rule.onNode(hasText(string(R.string.btn_reset_route)) and hasClickAction() and inPanel)
+        rule.onNodeWithContentDescription(string(R.string.btn_reset)).assertDoesNotExist()
+        rule.onAllNodesWithText(string(R.string.btn_reset)).assertCountEquals(1)
+        val bounds = rule.onNode(hasText(string(R.string.btn_reset)) and hasClickAction() and inPanel)
             .fetchSemanticsNode()
             .boundsInWindow
         val pixel = windowPixel(x = bounds.left + bounds.height / 4, y = bounds.center.y)

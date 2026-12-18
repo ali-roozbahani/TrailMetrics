@@ -14,9 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,9 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -47,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -412,80 +405,6 @@ fun UserProfileBottomSheet(
                     validWeightKg?.let { onAction(RouteAction.UserProfileSaved(it)) }
                     onDismiss()
                 }
-            )
-        }
-    }
-}
-
-@Composable
-fun ActivityTypeSelector(
-    selected: ActivityType?,
-    onSelected: (ActivityType) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val options = ActivityType.entries
-    val enabledColors = SegmentedButtonDefaults.colors(
-        activeContainerColor = MaterialTheme.colorScheme.primary,
-        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-        activeBorderColor = MaterialTheme.colorScheme.primary
-    )
-    // Locked, the selector keeps its colors: the caller dims it as a whole (`design/route/spec.md#route.generating`).
-    val colors = enabledColors.copy(
-        disabledActiveContainerColor = enabledColors.activeContainerColor,
-        disabledActiveContentColor = enabledColors.activeContentColor,
-        disabledActiveBorderColor = enabledColors.activeBorderColor,
-        disabledInactiveContainerColor = enabledColors.inactiveContainerColor,
-        disabledInactiveContentColor = enabledColors.inactiveContentColor,
-        disabledInactiveBorderColor = enabledColors.inactiveBorderColor
-    )
-
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, activityType ->
-            SegmentedButton(
-                selected = activityType == selected,
-                onClick = { onSelected(activityType) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.count()),
-                enabled = enabled,
-                colors = colors,
-                icon = {
-                    Icon(
-                        imageVector = iconFor(activityType),
-                        contentDescription = null,
-                        modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
-                    )
-                },
-                label = { Text(labelFor(activityType)) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun labelFor(type: ActivityType): String = when (type) {
-    ActivityType.Running -> stringResource(CoreStrings.activity_type_running)
-    ActivityType.Cycling -> stringResource(CoreStrings.activity_type_cycling)
-    ActivityType.Walking -> stringResource(CoreStrings.activity_type_walking)
-}
-
-private fun iconFor(type: ActivityType): ImageVector = when (type) {
-    ActivityType.Running -> Icons.AutoMirrored.Filled.DirectionsRun
-    ActivityType.Cycling -> Icons.AutoMirrored.Filled.DirectionsBike
-    ActivityType.Walking -> Icons.AutoMirrored.Filled.DirectionsWalk
-}
-
-// Detekt counts private @Preview functions as unused; they are only used by the IDE preview.
-@Suppress("UnusedPrivateMember")
-@Preview(showBackground = true)
-@Composable
-private fun ActivityTypeSelectorPreview() {
-    TrailMetricsTheme {
-        var selected by remember { mutableStateOf<ActivityType?>(null) }
-
-        Box(modifier = Modifier.padding(16.dp)) {
-            ActivityTypeSelector(
-                selected = selected,
-                onSelected = { selected = it }
             )
         }
     }

@@ -4,6 +4,7 @@
     <string name="hint_choose_activity_type_to_start">Choose an activity type to start.</string>
     <string name="hint_choose_activity_type_first">Choose an activity type first.</string>
     <string name="hint_start_without_route">Tap the map to plan a route, or start right away.</string>
+    <!-- Start, with the play icon: from the current location (route.empty-type) or along the route (route.routed). -->
     <string name="btn_start">Start</string>
     <!-- route.placing: 1 or 2 of the points a route needs (the second argument, 3); the noun counts the 3. -->
     <plurals name="route_points_of_required">
@@ -16,7 +17,7 @@
         <item quantity="one">%1$d point placed</item>
         <item quantity="other">%1$d points placed</item>
     </plurals>
-    <string name="btn_generate_route">Generate Route</string>
+    <string name="btn_generate_route">Generate route</string>
     <!-- route.generating: the directions call for the chosen type runs; the type in lower case, as in a sentence. -->
     <string name="status_generating_running_route">Generating your running route…</string>
     <string name="status_generating_cycling_route">Generating your cycling route…</string>
@@ -33,8 +34,8 @@
     <string name="label_estimated_time_running">Estimated time · running</string>
     <string name="label_estimated_time_cycling">Estimated time · cycling</string>
     <string name="label_estimated_time_walking">Estimated time · walking</string>
-    <string name="btn_reset_route">Reset route</string>
-    <string name="btn_start_tracking">Start Tracking</string>
+    <!-- Clears the points and the route (D17: never "Reset route", which wraps to two lines). -->
+    <string name="btn_reset">Reset</string>
     <string name="title_profile_settings">Profile and settings</string>
     <string name="helper_weight_calories">Used to estimate calories.</string>
     <string name="btn_cancel">Cancel</string>

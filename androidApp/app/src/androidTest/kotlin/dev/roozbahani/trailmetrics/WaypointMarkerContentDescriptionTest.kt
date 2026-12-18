@@ -54,8 +54,8 @@ class WaypointMarkerContentDescriptionTest {
         val result = device.executeShellCommand("am start -n $packageName/.MainActivity")
         check(!result.contains("Error")) { "am start failed: $result" }
         assertNotNull(
-            device.wait(Until.findObject(By.pkg(packageName).text("Reset route")), WAIT_MS),
-            "the Route screen is not shown (no Reset route button in the panel)"
+            device.wait(Until.findObject(By.pkg(packageName).text("Reset")), WAIT_MS),
+            "the Route screen is not shown (no Reset button in the panel)"
         )
 
         assertNotNull(

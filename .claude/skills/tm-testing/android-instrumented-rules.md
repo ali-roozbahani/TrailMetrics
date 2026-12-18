@@ -29,7 +29,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   Activity inside the test (`ActivityScenario` in `use`), so nothing built on the fakes outlives it.
   `HistoryToDetailsFlowTest` is the first. A test that needs the real graph does not apply the rule.
 - **Host-driven exception (owner decision of 2026-11-29).** The one scenario that needs a process boundary is
-  `ProcessDeathPlanPhase1Test` and `ProcessDeathPlanPhase2Test` (the Route plan survives Start Tracking and a dead
+  `ProcessDeathPlanPhase1Test` and `ProcessDeathPlanPhase2Test` (the Route plan survives the start of tracking and a dead
   process). Both carry `@HostDrivenPhase`, which the normal run excludes (`notAnnotation`). Only the host-driven
   block of `scripts/android-ui-tests.sh` runs them: one install, phase 1 and phase 2 with `adb shell am
   instrument`, `am force-stop` from the host between them, the state in the app's Room database, and phase 2's
