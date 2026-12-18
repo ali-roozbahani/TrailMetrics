@@ -122,6 +122,17 @@ Decisions of this plan, approved with it:
   already gave the Route subtasks (`androidApp/feature-route/**`, `iosApp/Packages/Route/**`), before S2. The designer also
   kept, as built: no "Profile" heading above the iOS Weight row (I11), the Android navigation bar's selected label in
   on-surface (A13), and one decimal at every length ("0.8 km", D15).
+- **D22** (the owner's decision, the designer's design, 2026-12-18, the stop after S2) The spec's large-text rule applies to
+  both platforms. S2's screenshots showed iOS at the largest Dynamic Type size cutting the type labels, crushing Reset and the
+  panel taking more than half the screen without scrolling; no subtask had it. The subtask I12 builds it on iOS, as A12 did on
+  Android, and S2's iOS large-text screenshots are taken again.
+- **D23** (the owner's decision, 2026-12-18) The iOS "Profile and settings" sheet's grouped Weight row shows only the value
+  ("70.0") with no label. The row carries the label "Weight (kg)" on the left and the value on the right, as a grouped iOS row,
+  with the helper "Used to estimate calories." below it, as the Android sheet reads. In I12; S2's iOS profile-settings
+  screenshots are taken again. The designer also kept, as built: Android at 2x in route.routed (the panel scrolls, no scroll
+  hint); the Android dark map and the miles in the screenshots are effects of the emulator (the owner's device check covers
+  them); the three contrast rows under their minimum (the progress bar's off segment, the waypoint pin on the dark map, the
+  pin's white outline on the light map) are accepted, with their reasons in the epic PR.
 
 ## Design
 
@@ -665,6 +676,28 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
       themes, at least 4.5:1 for text and 3:1 for icons and other UI; the one-off script and its output are in the epic PR,
       not in the repository (O7).
   tier2: the screenshots and the contrast table in the epic PR; both UI suites in the epic's final gate.
+
+- id: I12
+  title: iOS Route's panel follows the large-text rule, and the profile sheet's Weight row is labelled
+  branch: feature/route-redesign-ios-large-text
+  skills: [tm-ios, tm-testing, design-folder]
+  depends_on: [S2]
+  gate_with: []
+  duties: []
+  allowed_paths:
+    - iosApp/Packages/Route/**
+    - iosApp/TrailMetricsUITests/**
+  design: design/route/spec.md, "Edge cases", large text; design/route/spec.md#route.profile-settings
+  ui_risk: it changes the panel's layout at large text and the profile sheet, which UI tests open
+  acceptance:
+    - D22: at iOS's largest Dynamic Type size no panel label is cut off or split inside a word; the buttons stack when they
+      do not fit side by side, as on Android; the panel scrolls past half the screen and leaves the Google logo and the zoom
+      buttons clear; a UI test covers it. S2's iOS large-text screenshots (ready, routed, error banner) are taken again.
+    - D23: the profile sheet's Weight row carries the label "Weight (kg)" on the left and the value on the right, with the
+      helper "Used to estimate calories." below it; S2's iOS profile-settings screenshots (light, dark) are taken again.
+    - The iOS UI step of the gate stays under the trigger (1200 s, D14).
+  tier2: the new UI test of large text; the profile sheet's UI tests; the screenshots in the epic PR.
+
 ```
 
 ## Waves
@@ -685,6 +718,7 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
 - Wave 13: A12
 - Wave 14: A13
 - Wave 15: S2
+- Wave 16: I12 (D22, D23, added after S2)
 
 Disjoint: every Android subtask writes under `androidApp/` only, every iOS subtask under `iosApp/` and `shared-uitest/` only;
 no wave holds two subtasks of one platform. The Android hotspots are each one subtask's: `core-ui`'s `TrailMap.kt` (A4) and
