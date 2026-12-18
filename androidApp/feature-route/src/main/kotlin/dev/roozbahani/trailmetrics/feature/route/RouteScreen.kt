@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -62,6 +63,7 @@ import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.rememberCameraPositionState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
@@ -288,6 +290,8 @@ fun RouteScreen(
                     .align(Alignment.TopStart)
                     .padding(16.dp)
                     .shadow(elevation = 4.dp, shape = CircleShape)
+                    // design/route/spec.md, "Layout": 48 dp on Android, drawn and touched (Material's default is 40).
+                    .size(TrailSpacing.touchAndroid)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Person,
@@ -371,6 +375,8 @@ fun UserProfileBottomSheet(
                 onValueChange = { weightInput = it },
                 label = { Text(stringResource(R.string.label_weight_kg)) },
                 supportingText = { Text(stringResource(R.string.helper_weight_calories)) },
+                // design/route/index.html draws the field with radius-sm (Material's default is 4 dp).
+                shape = RoundedCornerShape(TrailRadius.radiusSm),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true
             )
