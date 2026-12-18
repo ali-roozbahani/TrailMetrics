@@ -163,8 +163,8 @@ class RouteBottomStackTest {
 
     /**
      * "Edge cases", large text: every text of the panel wraps between words, never inside one ("Runnin g"), no line is
-     * wider than its text, no text is cut short with an ellipsis (the banners too: D21, the large-text rule wins over the
-     * banner's two lines), and a type label lies inside its segment, not cut short.
+     * wider than its text, no text is cut short with an ellipsis (the banners too: D21, the large-text rule wins over
+     * the banner's two lines), and a type label lies inside its segment, not cut short.
      */
     private fun assertPanelTextWrapsWhole(stateName: String) {
         val texts = composeRule
@@ -204,7 +204,8 @@ class RouteBottomStackTest {
         val node = composeRule
             .onNode(hasAnyAncestor(hasTestTag(tag)) and hasTextLayout, useUnmergedTree = true)
             .fetchSemanticsNode()
-        return node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text } to textLayout(node)
+        val text = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
+        return text to textLayout(node)
     }
 
     private fun assertWholeText(where: String, text: String, layout: TextLayoutResult) {
