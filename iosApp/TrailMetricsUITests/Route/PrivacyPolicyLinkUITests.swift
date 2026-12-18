@@ -34,7 +34,7 @@ final class PrivacyPolicyLinkUITests: XCTestCase {
         startTracking.tap()
 
         XCTAssertTrue(
-            app.navigationBars["User Profile"].waitForExistence(timeout: 10),
+            app.navigationBars["Profile and settings"].waitForExistence(timeout: 10),
             "Start without a saved profile did not open the profile sheet"
         )
         let link = app.buttons["Privacy Policy"]

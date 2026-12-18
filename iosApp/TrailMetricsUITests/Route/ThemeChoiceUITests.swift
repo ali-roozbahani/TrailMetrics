@@ -126,7 +126,7 @@ final class ThemeChoiceUITests: XCTestCase {
 
     @MainActor
     private func profileSheet(in app: XCUIApplication) -> XCUIElement {
-        app.navigationBars["User Profile"]
+        app.navigationBars["Profile and settings"]
     }
 
     @MainActor
