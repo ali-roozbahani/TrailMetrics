@@ -301,26 +301,6 @@
         }
       }
     },
-    "No Connection" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Connection"
-          }
-        }
-      }
-    },
-    "Retry" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retry"
-          }
-        }
-      }
-    },
     "location_disclosure_title" : {
       "localizations" : {
         "en" : {
@@ -527,6 +507,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estimated time · walking"
+          }
+        }
+      }
+    },
+    "route_error_no_connection" : {
+      "comment" : "The Route panel's banner after a route could not be generated without a connection; the points stay on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Your points are kept."
+          }
+        }
+      }
+    },
+    "route_error_other" : {
+      "comment" : "The Route panel's banner after a route could not be generated for any other reason; the points stay on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The route could not be generated. Your points are kept."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "The Route panel's primary button under the error banner: generates the route again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
           }
         }
       }

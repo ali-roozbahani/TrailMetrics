@@ -21,6 +21,8 @@ public class RouteViewModel: ObservableObject {
     /// Nil until the user picks one: nothing is preselected, and a plan without a type is not stored.
     @Published public private(set) var selectedActivityType: ActivityType?
     @Published public private(set) var isLoading = false
+    /// The failure of the last generation, kept with the points until Try again, Reset or a change of the points.
+    @Published public private(set) var generationError: RouteGenerationError?
     /// The location and directions disclosure is on screen (`LocationDisclosureSheet`).
     @Published public private(set) var isDisclosurePresented = false
     /// The user chose "Not now" on the disclosure: no location, no route planning until they accept.
@@ -134,17 +136,6 @@ public class RouteViewModel: ObservableObject {
         emit(.showError(error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared))
     }
 
-    /// As `emitError`, except that no connection gets its own event, which the View shows with a Retry.
-    private func emitGenerationError(_ error: Error) {
-        let uiError = error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared
-        switch onEnum(of: uiError) {
-        case .noConnection:
-            emit(.showNoConnection)
-        case .general, .locationUnavailable, .missingLocationPermission:
-            emit(.showError(uiError))
-        }
-    }
-
     /// Asks for location only once the disclosure is accepted: the system request comes after it.
     private func loadCurrentLocation() {
         guard locationDisclosure.isAccepted else { return }
@@ -183,6 +174,7 @@ public class RouteViewModel: ObservableObject {
         // A tap while a generation runs would only repeat the (paid) directions call.
         guard generationTask == nil, let startPoint else { return }
 
+        generationError = nil
         isLoading = true
 
         let draft = RouteDraft(
@@ -201,7 +193,10 @@ public class RouteViewModel: ObservableObject {
                 generationTask = nil
                 isLoading = false
                 if !(error is CancellationError) {
-                    emitGenerationError(error)
+                    // Shown in the panel with the points (design/route/spec.md#route.error-offline), not as an event.
+                    generationError = RouteGenerationError(
+                        error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared
+                    )
                 }
                 return
             }
@@ -216,11 +211,13 @@ public class RouteViewModel: ObservableObject {
         }
     }
 
-    /// A cancelled generation writes nothing, so loading is turned off here.
+    /// A cancelled generation writes nothing, so loading is turned off here. The points changed, so the last failure
+    /// no longer describes them.
     private func cancelGeneration() {
         generationTask?.cancel()
         generationTask = nil
         isLoading = false
+        generationError = nil
     }
 
     public func onResetClicked() {

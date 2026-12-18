@@ -32,6 +32,16 @@ final class LocalizationTests: XCTestCase {
         )
     }
 
+    func test_generationErrorBanner_resolvesItsTextsAndTryAgain() {
+        LocalizationAssertions.assertResolves(
+            key: "route_error_no_connection", to: "No connection. Your points are kept.", in: .module
+        )
+        LocalizationAssertions.assertResolves(
+            key: "route_error_other", to: "The route could not be generated. Your points are kept.", in: .module
+        )
+        LocalizationAssertions.assertResolves(key: "Try again", to: "Try again", in: .module)
+    }
+
     func test_placingCounter_resolvesForOneAndTwoPoints() {
         XCTAssertEqual(String(localized: "route_points_counter \(1)", bundle: .module), "1 of 3 points")
         XCTAssertEqual(String(localized: "route_points_counter \(2)", bundle: .module), "2 of 3 points")
