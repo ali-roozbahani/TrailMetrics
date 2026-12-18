@@ -325,7 +325,8 @@ struct LocationPermissionOffBanner: View {
     }
 }
 
-/// The panel's error banner: `error-container`, `radius-lg`, at most two lines.
+/// The panel's error banner: `error-container`, `radius-lg`. No line limit: the texts fit in two lines at the default
+/// size (the spec's "two lines at most"), and with large text the whole text wraps, never cut short (D21).
 struct PanelErrorBanner: View {
     let text: Text
 
@@ -333,7 +334,8 @@ struct PanelErrorBanner: View {
         text
             .font(TrailFont.bodyMedium)
             .foregroundStyle(TrailColor.onErrorContainer)
-            .lineLimit(2)
+            // The panel scrolls when it grows past half of the screen, so the banner takes the height its text needs.
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, TrailSpacing.space4)
             .padding(.vertical, TrailSpacing.space3)
