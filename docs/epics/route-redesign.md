@@ -100,6 +100,20 @@ Decisions of this plan, approved with it:
 - **D15** (the designer's decision, given by the owner on 2026-12-18 at the review stop) The Route screen shows the distance
   with one decimal ("4.2 km"), as the spec says; the Tracking screen keeps its format. A9 and I9 own it, as they change the
   texts.
+- **D16** (the designer's decision, given by the owner on 2026-12-18 at the review stop) The iOS panel does not cover the
+  Google logo (the spec: the bottom stack has the logo left and the zoom buttons right above the panel, and the panel never
+  covers them). D12 asked it of I5; the review-stop screenshots show the logo's "G" still behind the panel in every state.
+  I9 fixes it, with a check in its UI tests that fails when the panel covers the logo.
+- **D17** (the designer's decision, 2026-12-18) The Reset button reads "Reset" on both platforms, never "Reset route" (which
+  wraps to two lines on Android); the button that creates the route reads "Generate route" (not "Generate Route"); in the
+  routed state the button reads "Start" with the play icon, as the spec says (today "Start Tracking" with no icon). A9 and I9.
+- **D18** (the designer's decision, 2026-12-18) S2's screenshots of the routed state show the solid route line along the
+  three pins: the fake directions answer of the screenshot classes is test-only data that follows the pins (today a small
+  unrelated square on iOS, nothing visible on Android), and the screenshot class fails when the solid line is not in the
+  routed picture. S2 also takes the Android permission banner, takes iOS route.empty-type after the selection animation has
+  ended, and keeps the UI-test probe overlay (Refresh, Release, Add waypoint) out of every screenshot.
+- **D19** (the designer's decision, 2026-12-18) The Settings button stays directly under the permission banner, as A8 and I8
+  built it.
 
 ## Design
 
@@ -495,6 +509,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
       selector is a tonal track in surface-variant with the icon above the label, the selected segment filled primary.
     - D15: the routed panel shows the distance with one decimal in the locale's unit ("4.2 km", "0.8 mi"), as the spec says,
       formatted in feature-route; core-ui's MetricTexts and the Tracking screen keep their format.
+    - D17: Reset reads "Reset" (never "Reset route"), the create button "Generate route", and the routed state's button
+      "Start" with the play icon.
   tier2: RouteScreenTest (the routed distance cases to one decimal); ProcessDeathPlanPhase1Test, ProcessDeathPlanPhase2Test
     and MinifiedAppSmokeTest changed as named.
 
@@ -516,6 +532,9 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
       accessibility identifiers and the UI tests use them (D6).
     - D15: the routed panel shows the distance with one decimal in the locale's unit ("4.2 km", "2.6 mi"), as the spec says,
       formatted in the Route package; DesignSystem's MetricsFormat and the Tracking screen keep their format.
+    - D17: Reset reads "Reset" (never "Reset route"), the create button "Generate route", and the routed state's button
+      "Start" with the play icon.
+    - D16: the panel does not cover the Google logo in any state; a UI test fails when it does.
   tier2: LocalizationTests; RouteViewModelRouteSummaryTests (the distance to one decimal); the XCUITests listed for I9
     changed as named.
 
@@ -629,6 +648,9 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - A screenshot-only class on each platform reaches every state of the spec (route.empty-no-type to route.profile-settings)
       in light and dark, and the large-text edge case; the screenshots are committed and removed again on the integration
       branch (D5).
+    - D18: the routed screenshots show the solid route line along the three pins, from test-only directions data that
+      follows the pins, and the class fails when the line is not in the picture; the Android permission banner is taken;
+      iOS route.empty-type is taken after the selection animation has ended; no screenshot shows the UI-test probe overlay.
     - The contrast of every text and icon token pair the Route screen uses is measured from design/tokens.json in both
       themes, at least 4.5:1 for text and 3:1 for icons and other UI; the one-off script and its output are in the epic PR,
       not in the repository (O7).
@@ -674,7 +696,8 @@ When A8 and I8 are merged into the integration branch, before wave 10, the run s
    Claude can read the screenshots with git, the stop pushes the integration branch once, without a PR. The push goes
    through the push hook like any push: a local review and a gate of that HEAD. `ci.yml` has no push trigger for
    `feature/epic/**`, so the push starts no CI run. This is the plan's one exception to "pushed once, when the epic PR is
-   opened"; the branch is pushed again when the epic PR is opened.
+   opened"; the branch is pushed again when the epic PR is opened. (The owner, 2026-12-18: this push is dropped; the
+   screenshots reached the owner as a zip, and every subtask gate covers the rest. No separate review-stop gate.)
 4. The run waits until the owner's chat Claude says go, and then goes on with wave 10. What it asks to change before the
    polish is a re-plan trigger when it changes a subtask's paths or acceptance, otherwise a note for the polish subtasks.
 
