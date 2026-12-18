@@ -78,7 +78,7 @@ class RouteBottomStackTest {
         FakeGoogleMap.uninstallFactories()
     }
 
-    /** The state [show] renders; the large-text case sets it again to go through every panel state in one composition. */
+    /** The state [show] renders; the large-text case sets it again to go through every panel state. */
     private var shown by mutableStateOf(RouteState())
 
     private fun show(state: RouteState, isDarkTheme: Boolean = false, fontScale: Float = 1f) {
