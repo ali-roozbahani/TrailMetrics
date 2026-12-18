@@ -62,6 +62,7 @@ final class ThemeChoiceUITests: XCTestCase {
         openProfileSheet(in: app)
         let weightField = app.textFields.firstMatch
         let savedWeight = weightField.value as? String
+        assertWeightRowIsLabelled(weightField, in: app)
         weightField.tap()
         weightField.typeText("5")
         let typedWeight = weightField.value as? String
@@ -101,6 +102,24 @@ final class ThemeChoiceUITests: XCTestCase {
         openProfileSheet(in: app)
         XCTAssertFalse(errorLine.exists, "The error is still there after the sheet was closed")
         XCTAssertTrue(app.buttons["Light"].isSelected, "The stored theme is not selected")
+    }
+
+    /// The Weight row of route.profile-settings (epic route-redesign D23): the label "Weight (kg)" on the left, the
+    /// stored value on the right, in one row.
+    @MainActor
+    private func assertWeightRowIsLabelled(_ weightField: XCUIElement, in app: XCUIApplication) {
+        let label = app.staticTexts["Weight (kg)"]
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "The Weight row has no label")
+        let value = weightField.value as? String ?? ""
+        XCTAssertFalse(value.isEmpty || value == "Weight (kg)", "The Weight row shows no value: '\(value)'")
+        XCTAssertLessThanOrEqual(
+            label.frame.maxX, weightField.frame.minX,
+            "The label is not left of the value: \(label.frame), the field at \(weightField.frame)"
+        )
+        XCTAssertTrue(
+            weightField.frame.minY..<weightField.frame.maxY ~= label.frame.midY,
+            "The label and the value are not in one row: \(label.frame), the field at \(weightField.frame)"
+        )
     }
 
     @MainActor
