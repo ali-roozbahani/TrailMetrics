@@ -131,7 +131,8 @@ class UiTestFakesTest {
             launch.controls.releaseHeldCalls()
             val route = call.await().getOrThrow()
 
-            assertEquals(listOf(UiTestFixtures.start) + pins + UiTestFixtures.start, route.points.map { it.coordinates })
+            val expected = listOf(UiTestFixtures.start) + pins + UiTestFixtures.start
+            assertEquals(expected, route.points.map { it.coordinates })
             assertEquals(route.points.indices.toList(), route.points.map { it.order })
             assertEquals(UiTestFixtures.ROUTE_THROUGH_PINS_DISTANCE_METERS, route.distanceMeters)
             assertEquals(1, launch.controls.directionsCompletedCount)
