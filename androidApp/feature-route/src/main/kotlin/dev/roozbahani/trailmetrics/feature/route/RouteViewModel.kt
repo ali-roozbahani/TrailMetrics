@@ -125,7 +125,9 @@ class RouteViewModel(
 
     private fun changeWaypoints(change: (List<RoutePoint>) -> List<RoutePoint>) {
         cancelGeneration()
-        _state.update { it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false) }
+        _state.update {
+            it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false, generationError = null)
+        }
         routeDraftKeeper.savePlan(_state.value)
     }
 
@@ -138,7 +140,7 @@ class RouteViewModel(
         // Only RouteError is caught below, so cancellation always stops this coroutine before it
         // writes state or sends an event.
         generationJob = viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
+            _state.update { it.copy(isLoading = true, generationError = null) }
 
             val draftRoute = RouteDraft(
                 startPoint = RoutePoint(coordinates = startPoint, order = 0),
@@ -150,15 +152,8 @@ class RouteViewModel(
                 _state.update { it.copy(isLoading = false, generatedRoute = route) }
                 routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {
-                _state.update { it.copy(isLoading = false) }
-                val event = when (error) {
-                    is RouteError.NoConnection -> RouteEvent.ShowNoConnection
-                    is RouteError.InsufficientWaypoints,
-                    is RouteError.DirectionsApiError,
-                    is RouteError.LocationUnavailable,
-                    is RouteError.MissingLocationPermission -> RouteEvent.ShowError(error.toUiError())
-                }
-                _events.send(event)
+                // The panel's banner, not a snackbar: the points stay, and Try again generates again.
+                _state.update { it.copy(isLoading = false, generationError = error.toGenerationError()) }
             }
         }
     }
@@ -292,7 +287,12 @@ data class RouteState(
     val themeModeError: RouteUiError? = null,
     /** The type the user chose; null until one is chosen. */
     val selectedActivityType: ActivityType? = null,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    /**
+     * Why the last directions call failed, which the panel's banner shows (`design/route/spec.md#route.error-offline`);
+     * null once Try again runs, the plan or the type changes, or Reset clears the plan.
+     */
+    val generationError: GenerationError? = null
 ) {
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading
@@ -333,14 +333,15 @@ data class RouteState(
         get() = isLoading
 
     /**
-     * The plan with [activityType] chosen, without its route, which depended on the type; null when nothing changes:
-     * the type is locked while the directions call runs, or it is the one already chosen (no second, paid, call).
+     * The plan with [activityType] chosen, without its route, which depended on the type, and without the error of the
+     * last directions call, made for the old type; null when nothing changes: the type is locked while the directions
+     * call runs, or it is the one already chosen (no second, paid, call).
      */
     internal fun withActivityType(activityType: ActivityType): RouteState? =
         if (isActivityTypeLocked || selectedActivityType == activityType) {
             null
         } else {
-            copy(selectedActivityType = activityType, generatedRoute = null)
+            copy(selectedActivityType = activityType, generatedRoute = null, generationError = null)
         }
 
     /**
@@ -351,6 +352,7 @@ data class RouteState(
         get() = when {
             isLoading -> PlanPhase.Generating
             generatedRoute != null -> PlanPhase.Routed
+            generationError != null -> PlanPhase.Failed
             waypoints.isEmpty() -> PlanPhase.Empty
             waypoints.size < MIN_WAYPOINTS -> PlanPhase.Placing
             else -> PlanPhase.Ready
@@ -411,7 +413,10 @@ enum class PlanPhase {
     Generating,
 
     /** `route.routed`: a route exists. */
-    Routed
+    Routed,
+
+    /** `route.error-offline`: the directions call failed; the points and the dashed line stay. */
+    Failed
 }
 
 /** A hint of the panel while no activity type is chosen (`design/route/spec.md`). */
@@ -454,10 +459,8 @@ sealed interface RouteAction {
 
 sealed interface RouteEvent {
     data object RequestLocationPermission : RouteEvent
+    /** An error that is not the plan's (the location, the profile): a snackbar. A failed directions call is state. */
     data class ShowError(val error: RouteUiError) : RouteEvent
-
-    /** The directions call got no response ([RouteUiError.NoConnection]): shown with a Retry that generates again. */
-    data object ShowNoConnection : RouteEvent
     data object RequestUserProfile : RouteEvent
     data class NavigateToTracking(
         val startPoint: Coordinates,
