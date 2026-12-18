@@ -52,6 +52,13 @@ final class LocalizationTests: XCTestCase {
         )
     }
 
+    func test_profileSheet_resolvesItsTitleAndWeightHelper() {
+        LocalizationAssertions.assertResolves(key: "Profile and settings", to: "Profile and settings", in: .module)
+        LocalizationAssertions.assertResolves(
+            key: "Used to estimate calories.", to: "Used to estimate calories.", in: .module
+        )
+    }
+
     func test_placingCounter_resolvesForOneAndTwoPoints() {
         XCTAssertEqual(String(localized: "route_points_counter \(1)", bundle: .module), "1 of 3 points")
         XCTAssertEqual(String(localized: "route_points_counter \(2)", bundle: .module), "2 of 3 points")
