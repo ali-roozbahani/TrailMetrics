@@ -163,20 +163,14 @@ class RouteBottomStackTest {
 
     /**
      * "Edge cases", large text: every text of the panel wraps between words, never inside one ("Runnin g"), no line is
-     * wider than its text, and a type label lies inside its segment, not cut short. The error banner's two lines at
-     * most are the spec's own limit (`route.error-offline`), so only the banner may end in an ellipsis.
+     * wider than its text, no text is cut short with an ellipsis (the banners too: D21, the large-text rule wins over the
+     * banner's two lines), and a type label lies inside its segment, not cut short.
      */
     private fun assertPanelTextWrapsWhole(stateName: String) {
         val texts = composeRule
             .onAllNodes(hasAnyAncestor(hasTestTag(ROUTE_PANEL_TAG)) and hasTextLayout, useUnmergedTree = true)
             .fetchSemanticsNodes()
         assertTrue(texts.isNotEmpty(), "$stateName: the panel has text")
-        val bannerIds = listOf(ROUTE_ERROR_BANNER_TAG, ROUTE_PERMISSION_BANNER_TAG).flatMap { tag ->
-            composeRule
-                .onAllNodes(hasAnyAncestor(hasTestTag(tag)) and hasTextLayout, useUnmergedTree = true)
-                .fetchSemanticsNodes()
-                .map { it.id }
-        }
         texts.forEach { node ->
             val text = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
             val layout = textLayout(node)
@@ -190,9 +184,7 @@ class RouteBottomStackTest {
                     "$where breaks inside a word: \"${text.substring(0, end)}|${text.substring(end)}\""
                 )
             }
-            if (node.id !in bannerIds) {
-                assertTrue(!layout.isLineEllipsized(layout.lineCount - 1), "$where is cut short with an ellipsis")
-            }
+            assertTrue(!layout.isLineEllipsized(layout.lineCount - 1), "$where is cut short with an ellipsis")
         }
         composeRule
             .onAllNodes(hasAnyAncestor(hasTestTag(ROUTE_TYPE_SELECTOR_TAG)) and hasTextLayout, useUnmergedTree = true)
@@ -205,6 +197,51 @@ class RouteBottomStackTest {
                     "$stateName: the type label at $bounds is wider than its segment at $segment"
                 )
             }
+    }
+
+    /** The text and the layout of the banner tagged [tag] in the panel. */
+    private fun bannerText(tag: String): Pair<String, TextLayoutResult> {
+        val node = composeRule
+            .onNode(hasAnyAncestor(hasTestTag(tag)) and hasTextLayout, useUnmergedTree = true)
+            .fetchSemanticsNode()
+        return node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text } to textLayout(node)
+    }
+
+    private fun assertWholeText(where: String, text: String, layout: TextLayoutResult) {
+        assertTrue(!layout.isLineEllipsized(layout.lineCount - 1), "$where: \"$text\" ends in an ellipsis")
+        assertTrue(!layout.multiParagraph.didExceedMaxLines, "$where: \"$text\" has more lines than the banner shows")
+        assertEquals(text.length, layout.getLineEnd(layout.lineCount - 1), "$where: the banner shows all of \"$text\"")
+    }
+
+    @Test
+    fun `with large text the general error banner shows its whole text`() {
+        show(PLACED.copy(generationError = GenerationError.NotGenerated), fontScale = LARGE_FONT_SCALE)
+
+        val (text, layout) = bannerText(ROUTE_ERROR_BANNER_TAG)
+
+        assertEquals(composeRule.activity.getString(R.string.error_route_not_generated), text)
+        assertTrue(layout.lineCount > 2, "at 2x the general error needs more than two lines: ${layout.lineCount}")
+        assertWholeText("2x", text, layout)
+    }
+
+    @Test
+    fun `at the default text size each banner text fits in two lines`() {
+        show(PLACED)
+
+        listOf(
+            "no connection" to (PLACED.copy(generationError = GenerationError.NoConnection) to ROUTE_ERROR_BANNER_TAG),
+            "general error" to (PLACED.copy(generationError = GenerationError.NotGenerated) to ROUTE_ERROR_BANNER_TAG),
+            "permission off" to (PERMISSION_OFF to ROUTE_PERMISSION_BANNER_TAG)
+        ).forEach { (name, stateAndTag) ->
+            val (state, tag) = stateAndTag
+            shown = state
+            composeRule.waitForIdle()
+
+            val (text, layout) = bannerText(tag)
+
+            assertTrue(layout.lineCount <= 2, "$name: \"$text\" takes ${layout.lineCount} lines at the default size")
+            assertWholeText(name, text, layout)
+        }
     }
 
     private fun textLayout(node: SemanticsNode): TextLayoutResult {
@@ -240,16 +277,17 @@ class RouteBottomStackTest {
         val ROUTED = PLACED.copy(
             generatedRoute = Route(points = listOf(RoutePoint(START, 0)) + WAYPOINTS, distanceMeters = 500.0)
         )
+        val PERMISSION_OFF = RouteState(
+            startPoint = START,
+            selectedActivityType = ActivityType.Cycling,
+            isLocationPermissionOff = true
+        )
         val hasTextLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
 
         /** Every panel state of `design/route/spec.md`, with the longest texts each can show. */
         val LARGE_TEXT_STATES = listOf(
             "route.empty-no-type" to RouteState(startPoint = START),
-            "route.empty-type, permission off" to RouteState(
-                startPoint = START,
-                selectedActivityType = ActivityType.Cycling,
-                isLocationPermissionOff = true
-            ),
+            "route.empty-type, permission off" to PERMISSION_OFF,
             "route.placing" to PLACED.copy(waypoints = WAYPOINTS.take(1)),
             "route.ready-no-type" to PLACED.copy(selectedActivityType = null),
             "route.ready" to PLACED,

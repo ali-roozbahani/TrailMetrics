@@ -15,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 
@@ -62,7 +61,9 @@ internal fun LocationPermissionOffContent(onSettingsClicked: () -> Unit) {
 
 /**
  * The banner (`design/route/index.html`, ".err"): `error-container` with `on-error-container` text in 14 on 20,
- * `radius-lg`, 12 by 16 padding, two lines at most. A screen reader speaks it when it appears (`role="alert"`).
+ * `radius-lg`, 12 by 16 padding. No line cap: the texts fit in two lines at the default size (the spec's "two lines at
+ * most"), and with large text the whole text wraps, never cut with an ellipsis (D21). A screen reader speaks it when it
+ * appears (`role="alert"`).
  */
 @Composable
 private fun ErrorBanner(text: String, testTag: String = ROUTE_ERROR_BANNER_TAG) {
@@ -77,9 +78,7 @@ private fun ErrorBanner(text: String, testTag: String = ROUTE_ERROR_BANNER_TAG) 
         Text(
             text = text,
             color = MaterialTheme.colorScheme.onErrorContainer,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = BANNER_MAX_LINES,
-            overflow = TextOverflow.Ellipsis
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }
@@ -91,6 +90,3 @@ private val GenerationError.textRes: Int
         GenerationError.NoConnection -> R.string.error_no_connection_points_kept
         GenerationError.NotGenerated -> R.string.error_route_not_generated
     }
-
-/** `design/route/spec.md#route.error-offline`: "Error text is short: two lines at most." */
-private const val BANNER_MAX_LINES = 2
