@@ -31,7 +31,7 @@ struct UserProfileSheet: View {
                     .foregroundStyle(TrailColor.onSurface)
                     .listRowBackground(TrailColor.surfaceContainerHigh)
                 } footer: {
-                    // Under the Weight row, as the design draws it on iOS (design/route/spec.md#route.profile-settings).
+                    // Under the Weight row, as the iOS design draws it (design/route, route.profile-settings).
                     Text("Used to estimate calories.", bundle: .module)
                         .foregroundStyle(TrailColor.onSurfaceVariant)
                 }
