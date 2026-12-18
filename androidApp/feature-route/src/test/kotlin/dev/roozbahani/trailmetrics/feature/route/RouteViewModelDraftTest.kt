@@ -295,7 +295,11 @@ class RouteViewModelDraftTest {
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.ResetClicked)
         testScheduler.runCurrent()
-        assertEquals(emptyList(), store.savedDrafts, "a plan with no type was stored")
+        // Reset's write is a clear (an empty draft), the only write while no type is chosen.
+        assertEquals(1, store.savedDrafts.size, "a plan with no type was stored")
+        assertTrue(store.savedDrafts.single().isEmpty, "a plan with no type was stored")
+        assertEquals(null, store.stored)
+        store.savedDrafts.clear()
 
         viewModel.onAction(RouteAction.MapTapped(WP_A))
         viewModel.onAction(RouteAction.MapTapped(WP_B))
@@ -363,6 +367,39 @@ class RouteViewModelDraftTest {
         assertTrue(store.savedDrafts.first().isEmpty, "Reset did not clear the stored plan first")
         assertEquals(StoredRouteDraft(CURRENT_LOCATION, emptyList(), null, ActivityType.Cycling), store.stored)
     }
+
+    @Test
+    fun `Reset with no type chosen clears a stored row whose read failed`() = runTest(testScheduler) {
+        store.stored = STORED_PLAN
+        store.loadFailure = IllegalStateException("corrupt row")
+        val viewModel = createViewModel()
+        testScheduler.runCurrent()
+
+        viewModel.onAction(RouteAction.ResetClicked)
+        testScheduler.runCurrent()
+
+        assertEquals(null, viewModel.state.value.selectedActivityType)
+        assertEquals(null, store.stored, "Reset with no type left the stored plan, which a process death brings back")
+    }
+
+    @Test
+    fun `Reset with no type chosen clears a stored plan that a change before its restore dropped`() =
+        runTest(testScheduler) {
+            store.stored = STORED_PLAN
+            val gate = CompletableDeferred<Unit>()
+            store.loadGate = gate
+            val viewModel = createViewModel()
+            testScheduler.runCurrent()
+
+            viewModel.onAction(RouteAction.MapTapped(WP_A))
+            gate.complete(Unit)
+            testScheduler.runCurrent()
+            viewModel.onAction(RouteAction.ResetClicked)
+            testScheduler.runCurrent()
+
+            assertEquals(null, viewModel.state.value.selectedActivityType)
+            assertEquals(null, store.stored, "Reset with no type left the stored plan, which a process death brings back")
+        }
 
     @Test
     fun `Start Tracking keeps the stored plan`() = runTest(testScheduler) {
