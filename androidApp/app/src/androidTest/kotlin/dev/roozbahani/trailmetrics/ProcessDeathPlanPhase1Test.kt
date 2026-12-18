@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 
 /**
  * Phase 1 of the Route plan's process-death test (`tm-testing`, "Rules for `androidTest`", host-driven exception):
- * seeds a route plan, taps Start Tracking and sees the Tracking screen. It leaves the plan in the Room database on
+ * seeds a route plan, taps Start and sees the Tracking screen. It leaves the plan in the Room database on
  * purpose; the host then force-stops the app and runs [ProcessDeathPlanPhase2Test]. Run only by
  * `scripts/android-ui-tests.sh`, in that order. Not provable in one process: the claim is about the next process.
  */
@@ -24,13 +24,23 @@ class ProcessDeathPlanPhase1Test {
         plan.seed()
         plan.launchApp()
 
-        val start = plan.device.wait(Until.findObject(By.text("Start Tracking")), ProcessDeathPlan.WAIT_MS)
-        assertNotNull(start, "the Route screen does not show the seeded plan (no Start Tracking button)")
+        // The routed panel: Reset and Start (Start alone is Start without a route, which the seeded plan does not show).
+        assertNotNull(
+            plan.device.wait(Until.findObject(By.text("Reset")), ProcessDeathPlan.WAIT_MS),
+            "the Route screen does not show the seeded plan (no Reset button)"
+        )
+        val start = plan.device.findObject(By.text("Start"))
+        assertNotNull(start, "the Route screen does not show the seeded plan (no Start button)")
         start.click()
 
+        // Route's Start has the same label as Tracking's, so the Tracking screen is found by its Back button.
         assertNotNull(
-            plan.device.wait(Until.findObject(By.pkg(plan.packageName).text("Start")), ProcessDeathPlan.WAIT_MS),
-            "the Tracking screen (its Start button) is not shown after Start Tracking"
+            plan.device.wait(Until.findObject(By.pkg(plan.packageName).desc("Back")), ProcessDeathPlan.WAIT_MS),
+            "the Tracking screen (its Back button) is not shown after Start"
+        )
+        assertNotNull(
+            plan.device.findObject(By.pkg(plan.packageName).text("Start")),
+            "the Tracking screen shows no Start button"
         )
     }
 }

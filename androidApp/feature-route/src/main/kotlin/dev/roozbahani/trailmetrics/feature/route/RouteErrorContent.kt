@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,9 +42,12 @@ internal fun FailedContent(
     ) {
         ResetButton(onClick = onResetClicked, modifier = Modifier.weight(1f))
         // Primary, green, as the spec's owner decision says: the main action of a recoverable error.
-        Button(onClick = onTryAgainClicked, enabled = isTryAgainEnabled, modifier = Modifier.weight(2f)) {
-            Text(stringResource(R.string.btn_try_again))
-        }
+        RoutePrimaryButton(
+            label = R.string.btn_try_again,
+            onClick = onTryAgainClicked,
+            enabled = isTryAgainEnabled,
+            modifier = Modifier.weight(2f)
+        )
     }
 }
 
@@ -57,9 +59,11 @@ internal fun FailedContent(
 @Composable
 internal fun LocationPermissionOffContent(onSettingsClicked: () -> Unit) {
     ErrorBanner(text = stringResource(R.string.error_location_permission_off), testTag = ROUTE_PERMISSION_BANNER_TAG)
-    Button(onClick = onSettingsClicked, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.btn_settings))
-    }
+    RoutePrimaryButton(
+        label = R.string.btn_settings,
+        onClick = onSettingsClicked,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 /**
