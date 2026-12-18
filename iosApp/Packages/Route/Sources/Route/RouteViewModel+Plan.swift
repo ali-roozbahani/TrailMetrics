@@ -37,9 +37,10 @@ extension RouteViewModel {
         guard let generatedRoute, let selectedActivityType, !isLoading else { return nil }
         return RouteSummary(
             distanceMeters: generatedRoute.distanceMeters,
-            estimatedMinutes: Int(
-                estimatedMinutes(distanceMeters: generatedRoute.distanceMeters, activityType: selectedActivityType)
-            ),
+            estimatedMinutes: Int(estimatedMinutes(
+                distanceMeters: generatedRoute.distanceMeters,
+                activityType: selectedActivityType
+            )),
             activityType: selectedActivityType
         )
     }
