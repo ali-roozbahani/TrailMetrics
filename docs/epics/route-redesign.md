@@ -114,6 +114,14 @@ Decisions of this plan, approved with it:
   ended, and keeps the UI-test probe overlay (Refresh, Release, Add waypoint) out of every screenshot.
 - **D19** (the designer's decision, 2026-12-18) The Settings button stays directly under the permission banner, as A8 and I8
   built it.
+- **D20** (the owner, 2026-12-18, the stop before S2) S2's paths gain `iosApp/TrailMetrics/UITestSupport/UITestProbeView.swift`
+  and, if the switch needs it, the one line of `iosApp/TrailMetrics/TrailMetricsApp.swift` that shows the probe: the probe gets
+  a hide switch that only S2's screenshot classes use; every other UI test keeps the overlay as today.
+- **D21** (the designer's decision, given by the owner on 2026-12-18) The large-text rule wins over the panel error banner's
+  two-line limit: no banner text is cut with an ellipsis, on either platform. Built as the fix F2 inside paths the plan
+  already gave the Route subtasks (`androidApp/feature-route/**`, `iosApp/Packages/Route/**`), before S2. The designer also
+  kept, as built: no "Profile" heading above the iOS Weight row (I11), the Android navigation bar's selected label in
+  on-surface (A13), and one decimal at every length ("0.8 km", D15).
 
 ## Design
 
@@ -642,6 +650,8 @@ and no shadow; the profile sheet's title is "User Profile" and it has no helper 
     - androidApp/app/src/androidTest/**
     - iosApp/TrailMetricsUITests/**
     - shared-uitest/src/**
+    - iosApp/TrailMetrics/UITestSupport/UITestProbeView.swift
+    - iosApp/TrailMetrics/TrailMetricsApp.swift
   design: every state of design/route/spec.md
   ui_risk: it adds screenshot-only UI test classes (kept out of the gate's suites)
   acceptance:
