@@ -12,14 +12,30 @@ private let lockedSelectorOpacity = 0.5
 
 /// The bottom panel of every state (design/route/spec.md, "Layout (both platforms)"): "Activity type", the type
 /// selector, then `content`, the state's own content. A locked selector is dimmed to 50 % and cannot be changed
-/// (#route.generating).
+/// (#route.generating). Taller than `maxHeight` (half of the screen), as with large text, it scrolls ("Edge cases").
 struct RoutePanel<Content: View>: View {
     let selectedActivityType: ActivityType?
     let isSelectorLocked: Bool
+    let maxHeight: CGFloat
     let onActivityTypeSelected: (ActivityType) -> Void
     @ViewBuilder let content: Content
 
     var body: some View {
+        PanelHeightCap(maxHeight: maxHeight) {
+            ViewThatFits(in: .vertical) {
+                panelContent
+                ScrollView { panelContent }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusXl))
+        .panelElevation()
+        // The UI tests check the panel's frame against the map's logo and the zoom buttons (D16).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("route.panel")
+    }
+
+    private var panelContent: some View {
         VStack(alignment: .leading, spacing: TrailSpacing.space3) {
             VStack(alignment: .leading, spacing: TrailSpacing.space2) {
                 Text("Activity type", bundle: .module)
@@ -34,12 +50,23 @@ struct RoutePanel<Content: View>: View {
             .disabled(isSelectorLocked)
             content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(TrailSpacing.space4)
-        .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusXl))
-        .panelElevation()
-        // The UI tests check the panel's frame against the map's logo and the zoom buttons (D16).
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("route.panel")
+    }
+}
+
+/// Proposes at most `maxHeight` to its one subview and takes the subview's size, so that the panel's `ViewThatFits`
+/// scrolls above `maxHeight` and is no taller than its content below it.
+private struct PanelHeightCap: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = min(proposal.height ?? maxHeight, maxHeight)
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -114,15 +141,6 @@ struct PanelResetButton: View {
     }
 }
 
-extension ActivityTypeHint {
-    var text: Text {
-        switch self {
-        case .chooseToStart: Text("Choose an activity type to start.", bundle: .module)
-        case .chooseFirst: Text("Choose an activity type first.", bundle: .module)
-        }
-    }
-}
-
 /// A panel button: `radius-full`, at least 50 pt tall (it grows with the text), the full width it is given.
 struct PanelButtonStyle: ButtonStyle {
     enum Kind {
@@ -193,31 +211,43 @@ private extension View {
 /// Replaces a segmented `Picker` here: `Label(_, systemImage:)` doesn't render its icon
 /// inside a segmented-style `Picker` on the tested iOS version, so this hand-rolled
 /// equivalent shows an icon and text per `ActivityType`, highlighting the selection.
-/// With no type chosen, no segment is highlighted.
+/// With no type chosen, no segment is highlighted. At the accessibility text sizes a type's name does not fit a third
+/// of the panel: the segments are stacked, each a row with its icon beside the name, so that no name is cut (D22).
 private struct ActivityTypeControl: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let selectedActivityType: ActivityType?
     let onActivityTypeSelected: (ActivityType) -> Void
 
+    private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
     var body: some View {
-        HStack(spacing: 4) {
+        let layout = isStacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             ForEach(ActivityType.allCases, id: \.self) { activityType in
                 segment(for: activityType)
             }
         }
         .padding(4)
-        .background(TrailColor.surfaceVariant, in: Capsule())
+        .background(
+            TrailColor.surfaceVariant,
+            in: isStacked ? AnyShape(RoundedRectangle(cornerRadius: TrailRadius.radiusXl)) : AnyShape(Capsule())
+        )
     }
 
     private func segment(for activityType: ActivityType) -> some View {
         let isSelected = activityType == selectedActivityType
+        let layout = isStacked
+            ? AnyLayout(HStackLayout(spacing: TrailSpacing.space2)) : AnyLayout(VStackLayout(spacing: 2))
         return Button {
             onActivityTypeSelected(activityType)
         } label: {
-            VStack(spacing: 2) {
+            layout {
                 Image(systemName: activityType.symbolName)
                     .accessibilityHidden(true)
                 Text(activityType.displayName)
                     .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -232,43 +262,31 @@ private struct ActivityTypeControl: View {
     }
 }
 
-private extension ActivityType {
-    var displayName: String {
-        switch self {
-        case .running: return String(localized: "Running", bundle: .module)
-        case .cycling: return String(localized: "Cycling", bundle: .module)
-        case .walking: return String(localized: "Walking", bundle: .module)
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .running: return "figure.run"
-        case .cycling: return "bicycle"
-        case .walking: return "figure.walk"
-        }
-    }
-}
-
 /// The panel's content with 1 or 2 points (design/route/spec.md#route.placing), with or without a type (D8): the
-/// counter and the hint, the progress bar, Reset.
+/// counter and the hint, the progress bar, Reset. At the accessibility text sizes the hint is under the counter (D22).
 struct PlacingPanelContent: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let pointCount: Int
     let requiredPointCount: Int
     let onResetClicked: () -> Void
 
     var body: some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: TrailSpacing.space2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TrailSpacing.space2))
         VStack(alignment: .leading, spacing: TrailSpacing.space3) {
-            HStack(alignment: .firstTextBaseline, spacing: TrailSpacing.space2) {
+            layout {
                 Text("route_points_counter \(pointCount)", bundle: .module)
                     .font(TrailFont.titleMedium)
                     .foregroundStyle(TrailColor.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                if !isStacked { Spacer(minLength: 0) }
                 Text("Tap a point to remove it", bundle: .module)
                     .font(TrailFont.bodySmall)
                     .foregroundStyle(TrailColor.onSurfaceVariant)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(isStacked ? .leading : .trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
             PointsProgressBar(filled: pointCount, total: requiredPointCount)
@@ -291,6 +309,7 @@ struct ReadyPanelContent: View {
             Text("3 points placed", bundle: .module)
                 .font(TrailFont.titleMedium)
                 .foregroundStyle(TrailColor.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
             if let hint {
                 hint.text
                     .font(TrailFont.bodyMedium)
@@ -345,41 +364,34 @@ private struct PointsProgressBar: View {
 }
 
 /// Reset and the main action side by side, the first a third of the width and the second two thirds
-/// (design/route/index.html, `.row`); the row is as tall as the taller one.
+/// (design/route/index.html, `.row`), the row as tall as the taller one; stacked at the full width, Reset first, when a
+/// label does not fit its column on one line, as with large text (`RoutePanelLayout.buttonFrames`, D22).
 struct PanelButtonRow: Layout {
-    private static let spacing = TrailSpacing.space2
-
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? naturalWidth(of: subviews)
-        let height = zip(subviews, columnWidths(total: width, count: subviews.count))
-            .map { subview, columnWidth in
-                subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height
-            }
-            .max() ?? 0
+        let height = buttonFrames(width: width, subviews: subviews).map(\.maxY).max() ?? 0
         return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var originX = bounds.minX
-        for (subview, columnWidth) in zip(subviews, columnWidths(total: bounds.width, count: subviews.count)) {
+        for (subview, frame) in zip(subviews, buttonFrames(width: bounds.width, subviews: subviews)) {
             subview.place(
-                at: CGPoint(x: originX, y: bounds.minY),
-                proposal: ProposedViewSize(width: columnWidth, height: bounds.height)
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size)
             )
-            originX += columnWidth + Self.spacing
         }
     }
 
-    /// The first column has weight 1, every other one weight 2.
-    private func columnWidths(total: CGFloat, count: Int) -> [CGFloat] {
-        guard count > 0 else { return [] }
-        let available = max(0, total - Self.spacing * CGFloat(count - 1))
-        let unit = available / CGFloat(2 * count - 1)
-        return (0..<count).map { $0 == 0 ? unit : 2 * unit }
+    private func buttonFrames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        RoutePanelLayout.buttonFrames(
+            width: width, idealWidths: subviews.map { $0.sizeThatFits(.unspecified).width }
+        ) { index, width in
+            subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        }
     }
 
     private func naturalWidth(of subviews: Subviews) -> CGFloat {
         let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
-        return widths.reduce(0, +) + Self.spacing * CGFloat(max(0, widths.count - 1))
+        return widths.reduce(0, +) + RoutePanelLayout.buttonSpacing * CGFloat(max(0, widths.count - 1))
     }
 }

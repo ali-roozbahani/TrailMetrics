@@ -18,6 +18,8 @@ public struct RouteView: View {
     @State private var isMapLoaded = false
     /// The map's and the panel's edges in the global space, for the map's bottom padding (`routeMapBottomPadding`).
     @State private var mapMaxY: CGFloat = 0
+    /// The map's height, the screen's: the panel is at most half of it (`RoutePanelLayout.maxHeight`).
+    @State private var mapHeight: CGFloat = 0
     @State private var panelMinY: CGFloat = 0
     @ScaledMetric private var zoomIconSize: CGFloat = 20
 
@@ -49,7 +51,10 @@ public struct RouteView: View {
             )
             // Measured inside `ignoresSafeArea`: outside it the frame ends at the safe area, above the tab bar, and the
             // padding came out short by the tab bar's height, so the panel covered the logo (D16).
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mapMaxY = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                mapMaxY = frame.maxY
+                mapHeight = frame.height
+            }
             .ignoresSafeArea()
             // A performance test waits for the loaded identifier (docs/performance/ios-first-map-frame.md); the UI
             // tests find the map by the prefix.
@@ -69,6 +74,8 @@ public struct RouteView: View {
                     zoomControls
                 }
                 bottomPanel
+                    // The whole height it may take before the Spacer: a scrolling panel is as tall as it is offered.
+                    .layoutPriority(1)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelMinY = $0 }
             }
             .padding()
@@ -150,28 +157,22 @@ public struct RouteView: View {
 
     private var zoomControls: some View {
         VStack(spacing: 12) {
-            Button {
-                zoom(by: 1)
-            } label: {
-                Image(systemName: "plus")
-                    .foregroundStyle(TrailColor.primary)
-                    .frame(width: zoomIconSize, height: zoomIconSize)
-                    .padding(12)
-                    .background(TrailColor.surface, in: Circle())
-            }
-            .accessibilityLabel(Text("Zoom in", bundle: .module))
-
-            Button {
-                zoom(by: -1)
-            } label: {
-                Image(systemName: "minus")
-                    .foregroundStyle(TrailColor.primary)
-                    .frame(width: zoomIconSize, height: zoomIconSize)
-                    .padding(12)
-                    .background(TrailColor.surface, in: Circle())
-            }
-            .accessibilityLabel(Text("Zoom out", bundle: .module))
+            zoomButton(systemName: "plus", delta: 1, label: Text("Zoom in", bundle: .module))
+            zoomButton(systemName: "minus", delta: -1, label: Text("Zoom out", bundle: .module))
         }
+    }
+
+    private func zoomButton(systemName: String, delta: Float, label: Text) -> some View {
+        Button {
+            zoom(by: delta)
+        } label: {
+            Image(systemName: systemName)
+                .foregroundStyle(TrailColor.primary)
+                .frame(width: zoomIconSize, height: zoomIconSize)
+                .padding(12)
+                .background(TrailColor.surface, in: Circle())
+        }
+        .accessibilityLabel(label)
     }
 
     private func zoom(by delta: Float) {
@@ -184,6 +185,7 @@ public struct RouteView: View {
         RoutePanel(
             selectedActivityType: viewModel.selectedActivityType,
             isSelectorLocked: viewModel.isLoading,
+            maxHeight: RoutePanelLayout.maxHeight(screenHeight: mapHeight),
             onActivityTypeSelected: viewModel.onActivityTypeSelected
         ) {
             if viewModel.isLocationPermissionOff {
@@ -263,14 +265,19 @@ public struct RouteView: View {
 
 /// The panel's content while the route is generated (design/route/spec.md#route.generating): a spinner and "Generating
 /// your {type} route…", nothing to tap (no Reset, no Generate). Without a type, which the screen never generates for,
-/// the spinner alone.
+/// the spinner alone. At the accessibility text sizes the text is under the spinner, at the panel's whole width (D22).
 struct GeneratingPanelContent: View {
     private static let minHeight: CGFloat = 52
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let activityType: ActivityType?
 
     var body: some View {
-        HStack(spacing: TrailSpacing.space3) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: TrailSpacing.space3))
+            : AnyLayout(HStackLayout(spacing: TrailSpacing.space3))
+        layout {
             ProgressView()
                 .tint(TrailColor.primary)
             if let activityType {
@@ -279,9 +286,8 @@ struct GeneratingPanelContent: View {
                     .foregroundStyle(TrailColor.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
         }
-        .frame(minHeight: Self.minHeight)
+        .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .leading)
     }
 }
 
@@ -344,21 +350,26 @@ struct PanelErrorBanner: View {
 }
 
 /// The routed panel's figures above Reset and Start (design/route/spec.md#route.routed): the distance, then the
-/// estimated time, each a value over its label and one VoiceOver element.
+/// estimated time, each a value over its label and one VoiceOver element; one under the other at the accessibility
+/// text sizes (D22).
 struct RouteSummaryStats: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let summary: RouteSummary
 
     var body: some View {
-        HStack(alignment: .top, spacing: TrailSpacing.space6) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: TrailSpacing.space3))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: TrailSpacing.space6))
+        layout {
             stat(value: summary.distanceText(locale: locale), label: Text("Distance", bundle: .module))
             stat(
                 value: summary.estimatedTimeText(locale: locale),
                 label: Text(summary.estimatedTimeLabel(locale: locale))
             )
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func stat(value: String, label: Text) -> some View {
@@ -372,24 +383,5 @@ struct RouteSummaryStats: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private extension RouteGenerationError {
-    var bannerText: Text {
-        switch self {
-        case .noConnection: Text("route_error_no_connection", bundle: .module)
-        case .other: Text("route_error_other", bundle: .module)
-        }
-    }
-}
-
-private extension ActivityType {
-    var generatingRouteText: Text {
-        switch self {
-        case .running: Text("route_generating_running", bundle: .module)
-        case .cycling: Text("route_generating_cycling", bundle: .module)
-        case .walking: Text("route_generating_walking", bundle: .module)
-        }
     }
 }

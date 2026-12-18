@@ -21,13 +21,16 @@ struct UserProfileSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(
-                        text: $input.weightText,
-                        prompt: Text("Weight (kg)", bundle: .module).foregroundStyle(TrailColor.onSurfaceVariant)
-                    ) {
+                    // A grouped row: the label on the left, the value on the right (route.profile-settings, D23).
+                    LabeledContent {
+                        TextField(text: $input.weightText) {
+                            Text("Weight (kg)", bundle: .module)
+                        }
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                    } label: {
                         Text("Weight (kg)", bundle: .module)
                     }
-                    .keyboardType(.decimalPad)
                     .foregroundStyle(TrailColor.onSurface)
                     .listRowBackground(TrailColor.surfaceContainerHigh)
                 } footer: {
