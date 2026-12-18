@@ -88,7 +88,7 @@ Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route
 - [x] Spec text for the streak pill is corrected (see P3) in the next design delivery.
 - [x] Route screen matches `design/route/spec.md` on iPhone and on Android: screenshots of every state in the spec attached to the PR. (#661, 8433f7a1)
 - [x] Contrast check on the tokens used passes. (#661, 8433f7a1)
-- [x] Both UI suites green on the merged commit. Owner checked it on a real device. (#661, 8433f7a1)
+- [x] Both UI suites green on the merged commit. Owner checked it on a real device. (#661, 8433f7a1; the owner's check of 2026-12-18 was on the emulator and the simulator, and he had P1 ticked with it)
 
 ### P2 Directions by activity type
 Design: none needed. Board: none yet.
