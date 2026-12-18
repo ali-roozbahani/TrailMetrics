@@ -16,7 +16,8 @@ extension XCTestCase {
     func launchedRouteScenario(
         _ scenario: String,
         persistsForLaterLaunches: Bool = false,
-        disclosureAccepted: Bool = true
+        disclosureAccepted: Bool = true,
+        additionalArguments: [String] = []
     ) -> XCUIApplication {
         addUIInterruptionMonitor(withDescription: "a system alert in a Route test on fakes") { alert in
             XCTFail(
@@ -32,7 +33,8 @@ extension XCTestCase {
             scenario: scenario,
             persistsForLaterLaunches: persistsForLaterLaunches,
             disclosureAccepted: disclosureAccepted,
-            resetsLocationAuthorization: true
+            resetsLocationAuthorization: true,
+            additionalArguments: additionalArguments
         )
     }
 }

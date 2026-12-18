@@ -18,14 +18,16 @@ extension XCUIApplication {
     /// The app runs in English and in `locale` (`localeArguments(_:)`), en_IE unless a test asks for another one.
     /// The location disclosure counts as accepted (`disclosureAcceptedArguments`) unless `disclosureAccepted` is false.
     /// With `resetsLocationAuthorization`, the system's location answer for the app is reset before the launch
-    /// (`launchedRouteScenario(_:)`).
+    /// (`launchedRouteScenario(_:)`). `additionalArguments` go after all the others (the screenshot class of the Route
+    /// spec passes `probeHiddenArguments` and a text size there).
     @MainActor
     static func launched(
         scenario: String,
         persistsForLaterLaunches: Bool = false,
         locale: String = defaultLocale,
         disclosureAccepted: Bool = true,
-        resetsLocationAuthorization: Bool = false
+        resetsLocationAuthorization: Bool = false,
+        additionalArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
         if resetsLocationAuthorization {
@@ -37,6 +39,7 @@ extension XCUIApplication {
         if persistsForLaterLaunches {
             app.launchArguments += ["-uiTestScenarioPersists", "YES"]
         }
+        app.launchArguments += additionalArguments
         app.launch()
         return app
     }
@@ -61,6 +64,10 @@ extension XCUIApplication {
 
     /// The disclosure counts as not accepted for this launch, whatever an earlier test stored.
     static let disclosureNotAcceptedArguments = ["-locationDisclosureAccepted", "NO"]
+
+    /// The UI-test probe draws nothing (`UITestProbeView`): its elements stay tappable, a screenshot shows the app
+    /// alone. Only `RouteSpecScreenshotUITests` passes it (epic route-redesign D20).
+    static let probeHiddenArguments = ["-uiTestProbeHidden", "YES"]
 
     /// The launch arguments of `launchedWithoutScenario()`, for a test that launches the app itself.
     static let noScenarioArguments = ["-uiTestNoScenario", "YES"]
