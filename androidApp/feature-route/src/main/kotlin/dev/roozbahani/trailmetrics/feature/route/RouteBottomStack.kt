@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -140,14 +139,10 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
             )
             state.typeHint?.let { hint -> PanelHint(text = stringResource(hint.textRes)) }
             // design/route/index.html: Reset takes one part of the row, Generate route two.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ResetButton(onClick = onResetClicked, modifier = Modifier.weight(1f))
-                GenerateButton(state = state, onAction = onAction, modifier = Modifier.weight(2f))
-            }
+            RouteButtonRow(
+                reset = { ResetButton(onClick = onResetClicked) },
+                primary = { GenerateButton(state = state, onAction = onAction) }
+            )
         }
         // route.generating: the spinner and its text; Reset and Generate are hidden.
         PlanPhase.Generating -> GeneratingContent(type = state.selectedActivityType)

@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.route
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,8 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
@@ -86,11 +89,64 @@ internal fun ResetButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Reset ([reset], one part) and the primary button ([primary], two parts) side by side, 8 apart
+ * (`design/route/index.html`). When a button's longest word does not fit its part, as at large text, the two stack at
+ * full width, Reset first, so that a label wraps between words and never inside one ("Edge cases", large text).
+ */
+@Composable
+internal fun RouteButtonRow(
+    reset: @Composable () -> Unit,
+    primary: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Layout(
+        content = {
+            reset()
+            primary()
+        },
+        modifier = modifier.fillMaxWidth()
+    ) { measurables, constraints ->
+        val gap = TrailSpacing.space2.roundToPx()
+        val width = constraints.maxWidth
+        val resetWidth = (width - gap) / RESET_PARTS_OF_ROW
+        val primaryWidth = width - gap - resetWidth
+        val partWidths = listOf(resetWidth, primaryWidth)
+        val isSideBySide = measurables.zip(partWidths).all { (button, partWidth) ->
+            button.minIntrinsicWidth(Constraints.Infinity) <= partWidth
+        }
+        if (isSideBySide) {
+            val placeables = measurables.zip(partWidths).map { (button, partWidth) ->
+                button.measure(constraints.copy(minWidth = partWidth, maxWidth = partWidth, minHeight = 0))
+            }
+            val height = placeables.maxOf { it.height }
+            layout(width, height) {
+                placeables[0].placeRelative(0, (height - placeables[0].height) / 2)
+                placeables[1].placeRelative(resetWidth + gap, (height - placeables[1].height) / 2)
+            }
+        } else {
+            val placeables = measurables.map { button ->
+                button.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
+            }
+            layout(width, placeables.sumOf { it.height } + gap * (placeables.size - 1)) {
+                var y = 0
+                placeables.forEach { placeable ->
+                    placeable.placeRelative(0, y)
+                    y += placeable.height + gap
+                }
+            }
+        }
+    }
+}
+
 /** The label of a panel button: 16 on 24 at weight 500 (`.btn`), Material 3's `titleMedium`. */
 @Composable
 private fun RouteButtonLabel(@StringRes label: Int) {
     Text(text = stringResource(label), style = MaterialTheme.typography.titleMedium)
 }
+
+/** Reset takes one of the three parts of [RouteButtonRow], the primary button the other two. */
+private const val RESET_PARTS_OF_ROW = 3
 
 private val RouteButtonShape = RoundedCornerShape(TrailRadius.radiusFull)
 

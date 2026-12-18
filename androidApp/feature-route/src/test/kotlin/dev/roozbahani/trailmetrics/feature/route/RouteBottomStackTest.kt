@@ -3,9 +3,20 @@ package dev.roozbahani.trailmetrics.feature.route
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -67,7 +78,11 @@ class RouteBottomStackTest {
         FakeGoogleMap.uninstallFactories()
     }
 
+    /** The state [show] renders; the large-text case sets it again to go through every panel state. */
+    private var shown by mutableStateOf(RouteState())
+
     private fun show(state: RouteState, isDarkTheme: Boolean = false, fontScale: Float = 1f) {
+        shown = state
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
@@ -76,7 +91,7 @@ class RouteBottomStackTest {
             ) {
                 TrailMetricsTheme(darkTheme = isDarkTheme) {
                     RouteScreen(
-                        state = state,
+                        state = shown,
                         onAction = {},
                         snackBarHostState = remember { SnackbarHostState() },
                         showProfileSheet = false,
@@ -135,9 +150,68 @@ class RouteBottomStackTest {
     fun `with large text the panel stays below half of the screen and covers neither`() {
         show(ROUTED, fontScale = LARGE_FONT_SCALE)
 
-        val screen = composeRule.onRoot().getBoundsInRoot()
-        assertTrue(bounds(ROUTE_PANEL_TAG).height <= screen.height / 2 + 1.dp, "the panel is at most half the screen")
-        assertStackAbovePanel()
+        LARGE_TEXT_STATES.forEach { (name, state) ->
+            shown = state
+            composeRule.waitForIdle()
+
+            val screen = composeRule.onRoot().getBoundsInRoot()
+            assertTrue(bounds(ROUTE_PANEL_TAG).height <= screen.height / 2 + 1.dp, "$name: the panel is at most half")
+            assertStackAbovePanel()
+            assertPanelTextWrapsWhole(name)
+        }
+    }
+
+    /**
+     * "Edge cases", large text: every text of the panel wraps between words, never inside one ("Runnin g"), no line is
+     * wider than its text, and a type label lies inside its segment, not cut short. The error banner's two lines at
+     * most are the spec's own limit (`route.error-offline`), so only the banner may end in an ellipsis.
+     */
+    private fun assertPanelTextWrapsWhole(stateName: String) {
+        val texts = composeRule
+            .onAllNodes(hasAnyAncestor(hasTestTag(ROUTE_PANEL_TAG)) and hasTextLayout, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        assertTrue(texts.isNotEmpty(), "$stateName: the panel has text")
+        val bannerIds = listOf(ROUTE_ERROR_BANNER_TAG, ROUTE_PERMISSION_BANNER_TAG).flatMap { tag ->
+            composeRule
+                .onAllNodes(hasAnyAncestor(hasTestTag(tag)) and hasTextLayout, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .map { it.id }
+        }
+        texts.forEach { node ->
+            val text = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
+            val layout = textLayout(node)
+            val where = "$stateName, \"$text\""
+            val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+            assertTrue(widest <= layout.size.width + 1f, "$where: a line of $widest px is wider than ${layout.size}")
+            for (line in 0 until layout.lineCount - 1) {
+                val end = layout.getLineEnd(line)
+                assertTrue(
+                    !(text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()),
+                    "$where breaks inside a word: \"${text.substring(0, end)}|${text.substring(end)}\""
+                )
+            }
+            if (node.id !in bannerIds) {
+                assertTrue(!layout.isLineEllipsized(layout.lineCount - 1), "$where is cut short with an ellipsis")
+            }
+        }
+        composeRule
+            .onAllNodes(hasAnyAncestor(hasTestTag(ROUTE_TYPE_SELECTOR_TAG)) and hasTextLayout, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .forEach { label ->
+                val segment = assertNotNull(label.parent, "a type label lies in its segment").boundsInRoot
+                val bounds = label.boundsInRoot
+                assertTrue(
+                    bounds.left >= segment.left && bounds.right <= segment.right,
+                    "$stateName: the type label at $bounds is wider than its segment at $segment"
+                )
+            }
+    }
+
+    private fun textLayout(node: SemanticsNode): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        val getLayout = assertNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)
+        getLayout(results)
+        return results.single()
     }
 
     @Test
@@ -165,6 +239,23 @@ class RouteBottomStackTest {
         val PLACED = RouteState(startPoint = START, waypoints = WAYPOINTS, selectedActivityType = ActivityType.Running)
         val ROUTED = PLACED.copy(
             generatedRoute = Route(points = listOf(RoutePoint(START, 0)) + WAYPOINTS, distanceMeters = 500.0)
+        )
+        val hasTextLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+
+        /** Every panel state of `design/route/spec.md`, with the longest texts each can show. */
+        val LARGE_TEXT_STATES = listOf(
+            "route.empty-no-type" to RouteState(startPoint = START),
+            "route.empty-type, permission off" to RouteState(
+                startPoint = START,
+                selectedActivityType = ActivityType.Cycling,
+                isLocationPermissionOff = true
+            ),
+            "route.placing" to PLACED.copy(waypoints = WAYPOINTS.take(1)),
+            "route.ready-no-type" to PLACED.copy(selectedActivityType = null),
+            "route.ready" to PLACED,
+            "route.generating" to PLACED.copy(selectedActivityType = ActivityType.Walking, isLoading = true),
+            "route.routed" to ROUTED,
+            "route.error-offline" to PLACED.copy(generationError = GenerationError.NotGenerated)
         )
     }
 }
