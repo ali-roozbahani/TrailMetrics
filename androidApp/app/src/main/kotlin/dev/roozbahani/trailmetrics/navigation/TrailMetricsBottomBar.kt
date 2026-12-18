@@ -31,10 +31,12 @@ fun TrailMetricsBottomBar(
     val navBackStackEntry: NavBackStackEntry? by navController.currentBackStackEntryAsState()
     val currentDestination: NavDestination? = navBackStackEntry?.destination
 
+    // design/route/index.html, `.nav`: the selected tab's icon sits on the secondary-container pill in
+    // on-secondary-container, and its label, below the pill, is on-surface.
     val selectedTabColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.primary,
-        selectedTextColor = MaterialTheme.colorScheme.primary,
-        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = SELECTED_INDICATOR_ALPHA)
+        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.secondaryContainer
     )
 
     NavigationBar(modifier = modifier) {
@@ -69,5 +71,3 @@ fun TrailMetricsBottomBar(
 
 private inline fun <reified T : AppRoute> NavDestination?.isRouteSelected(): Boolean =
     this?.hierarchy?.any { it.hasRoute<T>() } == true
-
-private const val SELECTED_INDICATOR_ALPHA = 0.12f
