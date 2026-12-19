@@ -36,7 +36,11 @@ final class LocationDisclosureUITests: XCTestCase {
         let counters = try probe.refreshedCounters()
         XCTAssertEqual(counters.waypoints, 0, "A map tap planned a route while planning is off")
         XCTAssertEqual(counters.directions, 0, "Route points went to the directions service before the disclosure")
-        XCTAssertFalse(app.buttons["route.generateButton"].exists, "Generate shown while planning is off")
+        // The panel says why nothing is planned in place of its planning content, whose Start would track without the
+        // disclosure.
+        let planningOff = NSPredicate(format: "label BEGINSWITH %@", "Route planning is off.")
+        XCTAssertTrue(app.staticTexts.matching(planningOff).firstMatch.exists, "No planning-off message after Not now")
+        XCTAssertFalse(app.buttons["route.startWithoutRouteButton"].exists, "Planning content while planning is off")
         XCTAssertFalse(
             app.staticTexts["Location permission is off."].exists,
             "The permission banner after Not now: the system was never asked"
