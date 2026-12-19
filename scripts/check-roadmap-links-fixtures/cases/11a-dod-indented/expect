@@ -1,0 +1,3 @@
+exit: 1
+sub: docs/roadmap.md | - [ ] Mode sent. | - [ ] Mode sent.\n  - [x] Indented box.
+contains: docs/roadmap.md:15: a definition-of-done box that is not read: it is read only as `- [ ] ` or `- [x] ` at the start of the line ('  - [x] Indented box.')

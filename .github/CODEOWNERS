@@ -46,6 +46,9 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/check-board.sh                     @ali-roozbahani
 /scripts/check-board.py                     @ali-roozbahani
 /scripts/check-board-fixtures/              @ali-roozbahani
+/scripts/check-roadmap-links.sh             @ali-roozbahani
+/scripts/check-roadmap-links.py             @ali-roozbahani
+/scripts/check-roadmap-links-fixtures/      @ali-roozbahani
 /scripts/check-protected-paths.sh           @ali-roozbahani
 /scripts/check-protected-paths.py           @ali-roozbahani
 /scripts/check-workflow-guard.sh            @ali-roozbahani

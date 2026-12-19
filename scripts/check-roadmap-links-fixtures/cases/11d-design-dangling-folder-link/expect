@@ -1,0 +1,3 @@
+exit: 1
+symlink: design/ghost | nowhere
+contains: check-roadmap-links: FAILED: cannot read design/ghost: a link to nothing (nowhere)
