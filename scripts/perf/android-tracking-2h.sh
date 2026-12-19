@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The two-hour tracking measurement on the Android emulator: `tracking_2h_memory_mb` and `tracking_2h_cpu_pct`
 # (docs/performance/android-tracking-2h.md). Unattended: it boots the gate's AVD (TrailMetrics_UITest, port 5560,
-# -wipe-data), installs the app's `benchmark` build, starts a session through the UI (Route: three waypoints by long press,
-# Generate route, Start, the weight when asked, Start), feeds one fix per second with the emulator console (`adb emu geo fix`) along
+# -wipe-data), installs the app's `benchmark` build, starts a session through the UI (Route: the type Running, three
+# waypoints by tap, Generate route, Start, the weight when asked, Start again, the Tracking screen's Start), feeds one fix per second with the emulator console (`adb emu geo fix`) along
 # scripts/routes/sample-loop.csv, samples the app every 60 s from the host (`dumpsys meminfo` total PSS, utime + stime
 # of /proc/<pid>/stat), stops after the duration, and writes the samples and a summary. The feed and the sampling run
 # under scripts/heavy-run.sh, so no gate or other heavy run shares the Mac meanwhile.
@@ -163,18 +163,21 @@ tap_text() {
     "$ADB" shell input tap $bounds
 }
 
-# Generate route needs waypoints: three long presses on the map (as a user adds them), about 1 km around the start.
+# Generate route and the routed Start need an activity type, and the route three waypoints: taps on the map (as a user
+# adds them), about 1 km around the start and above the bottom panel (a tap on the panel adds no point).
+tap_text "Running" 60 || fail "the activity type Running not shown"
 size=$("$ADB" shell wm size | awk -F': ' '/Physical size/ {print $2}' | tr -d '\r')
 width=${size%x*}; height=${size#*x}
-for point in "30 35" "75 40" "60 65"; do
+for point in "30 35" "75 40" "60 55"; do
     set -- $point
     x=$((width * $1 / 100)); y=$((height * $2 / 100))
-    "$ADB" shell input swipe "$x" "$y" "$x" "$y" 1000
+    "$ADB" shell input tap "$x" "$y"
     sleep 2
 done
 tap_text "Generate route" 60 || fail "Generate route not enabled (no start point or waypoints?)"
 tap_text "Start" 60 || fail "the routed Start not shown (no route generated?)"
-# A new install has no weight: the profile sheet asks for it before the session starts.
+# A new install has no weight: the profile sheet asks for it, and its Save does not go on to Tracking, so the routed
+# Start is tapped again; the Tracking screen's Start follows (both read "Start").
 if tap_text "Weight (kg)" 10; then
     "$ADB" shell input text 70
     tap_text "Save" 10 || fail "Save not shown"
