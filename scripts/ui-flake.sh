@@ -18,9 +18,9 @@
 # assertion under it); a failure before any test ran (a build, the emulator, the simulator), or one that another test tool
 # reports, has the last line of the log.
 #
-# Suites. A platform can have more than one UI suite (iOS: the UI tests and the Release smoke test of the main run). A run
-# is compared only with runs of the same suite (entry 427: on 2026-12-17 a pass of the smoke test was counted as the pass
-# after a failure of the UI tests). `--suite <name>` names a suite other than the platform's first; a run without it (the
+# Suites. A platform can have more than one UI suite (for example its UI tests and a release smoke test of the main run). A
+# run is compared only with runs of the same suite (entry 427: on 2026-12-17 a pass of a smoke test was counted as the pass
+# after a failure of the same platform's UI tests). `--suite <name>` names a suite other than the platform's first; a run without it (the
 # gate's, and every line from before) is of the platform's first suite. The history keeps it as an 8th column.
 #
 # What is a flake. A pass whose previous run of the same suite on the same platform (the gate or the main run, any branch) failed, when
@@ -273,12 +273,12 @@ self_test() {
     t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
     grep -q "	fail	gate	.*	selected	-$" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
     t "a selected failure, then a selected pass on the same commit: not compared, no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
-    # Two suites of one platform: a failure of the UI tests is not followed by the smoke test's pass, and the same suite
+    # Two suites of one platform: a failure of the first is not followed by the second's pass, and the same suite
     # failing and then passing still is (entry 427).
-    t "an iOS UI-tests failure, then an iOS smoke-test pass: not a flake of the UI tests" "" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke | grep FLAKE || true"
-    t "then the iOS UI tests pass: a flake of the UI tests" "FLAKE" sh -c "'$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main"
+    t "a failure of the first suite, then a pass of a second suite of the platform: not a flake of the first" "" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke | grep FLAKE || true"
+    t "then the first suite passes: a flake of the first suite" "FLAKE" sh -c "'$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main"
     awk -F '\t' 'END {exit !($8 == "-")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a run of the first suite is recorded with suite -" || { echo "FAIL the last history line has no suite -"; fails=$((fails + 1)); }
-    t "a smoke-test failure, then a smoke-test pass: a flake of the smoke test" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main --suite ios-release-smoke >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke"
+    t "a failure of the second suite, then its pass: a flake of the second suite" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main --suite ios-release-smoke >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke"
     t "a bad suite name is a usage error" "usage" sh -c "'$tool' --record --platform ios --result pass --log x --context main --suite 'Bad Name' 2>&1; test \$? -eq 2"
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
 
