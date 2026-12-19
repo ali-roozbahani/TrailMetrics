@@ -595,16 +595,24 @@ two_projects_cases() {
     check "two projects: the first has a review of the commit" "APPROVE $sha (0 updates)" 0 in_project "$a" local-verdict-for-head.sh "$sha"
     check "two projects: the second has none of the same commit" "NONE $sha2 has no recorded review and is not a merge-only update: has 0 parent(s), not 2" 1 in_project "$b" local-verdict-for-head.sh "$sha"
 
-    # The lock: the first project holds it until the test lets go (at most 30 s); the second's run waits meanwhile.
-    in_project "$a" ../heavy-run.sh bash -c "echo first-start >>'$tmp/order'; i=0; while [ ! -e '$tmp/let-go' ] && [ \$i -lt 150 ]; do sleep 0.2; i=\$((i + 1)); done; echo first-end >>'$tmp/order'" 2>/dev/null &
+    # The lock: the first project holds it until the test lets go; the second's run waits meanwhile. Each step waits for
+    # an event (the holder's own line, the waiter's `wait` line in the event log), not for a time, so a loaded machine
+    # cannot reorder them; every wait has a cap (WF_TWO_PROJECT_WAIT, 120 s), after which the case fails and lets go.
+    local cap="${WF_TWO_PROJECT_WAIT:-120}" events="$home/agent-workspace/queue/locks/heavy-run.log"
+    # until_true <seconds> <command...>: 0 as soon as the command succeeds, 1 when the seconds run out
+    until_true() { local end=$((SECONDS + $1)); shift; until "$@"; do [ "$SECONDS" -lt "$end" ] || return 1; sleep 0.1; done; }
+    in_project "$a" ../heavy-run.sh bash -c "echo first-start >>'$tmp/order'; end=\$((SECONDS + $cap)); while [ ! -e '$tmp/let-go' ] && [ \$SECONDS -lt \$end ]; do sleep 0.1; done; echo first-end >>'$tmp/order'" 2>/dev/null &
     holder=$!
-    for i in $(seq 1 50); do [ ! -e "$home/agent-workspace/queue/locks/heavy-run.info" ] || break; sleep 0.2; done
+    if until_true "$cap" grep -sqx first-start "$tmp/order"; then echo "ok   two projects: the first project's run holds the lock"
+    else echo "FAIL two projects: the first project's run did not start within $cap s" >&2; fails=$((fails + 1)); fi
     check "two projects: a run in the second does not start while the first's is going" "75" 0 sh -c "cd '$b' && env -u WF_LOCK_DIR -u WF_HEAVY_RUN_HELD HOME='$home' bash '$dir/../heavy-run.sh' --max-wait 1 true 2>/dev/null; echo \$?"
     out="$(in_project "$b" ../heavy-run.sh --status)"
     case "$out" in *"in $a: "*) echo "ok   two projects: the second sees who holds the lock" ;; *) echo "FAIL two projects: the holder is not named: $out" >&2; fails=$((fails + 1)) ;; esac
-    in_project "$b" ../heavy-run.sh --max-wait 60 bash -c "echo second-start >>'$tmp/order'" 2>/dev/null &
+    in_project "$b" ../heavy-run.sh --max-wait "$cap" bash -c "echo second-start >>'$tmp/order'" 2>/dev/null &
     waiter=$!
-    sleep 1
+    # The waiter has asked for the lock and is waiting: its `wait` event names its command.
+    if until_true "$cap" sh -c "grep -F 'second-start' '$events' | grep -q '	wait	'"; then echo "ok   two projects: the second's run waits for the lock"
+    else echo "FAIL two projects: the second's run did not wait for the lock within $cap s" >&2; fails=$((fails + 1)); fi
     : >"$tmp/let-go"
     wait "$holder"; wait "$waiter"
     check "two projects: the second's run starts when the first's has ended" "first-start first-end second-start" 0 sh -c "echo \$(cat '$tmp/order')"
