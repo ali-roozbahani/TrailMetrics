@@ -41,7 +41,8 @@
 # that waits for an answer of the owner, before it is built. It is set only on the owner's explicit word:
 #   set <slug> status=waiting owner_word=<the owner's sentence, or its date and source>
 # and refused for an agent entry, for an entry that is not `planned`, and for an entry that has a branch: its branch exists
-# in the clone of the current directory (refs/heads/<branch> or refs/remotes/origin/<branch>), or the clone cannot be read.
+# in the clone of the current directory (refs/heads/<branch> or refs/remotes/origin/<branch>, so as of its last fetch), or
+# the clone cannot be read.
 # When the owner answers or says go, it goes back with `set <slug> status=planned owner_word=<...>`, one entry at a time, and
 # is started at once: the way back is refused unless `next` would then print `BUILD <slug>` (so a second entry cannot go
 # back while the first is not built yet, and an entry behind other open work waits as it is). The owner's words are appended to the entry's log: a section `## Queue log` at the end of its task
@@ -435,6 +436,10 @@ cmd_set() {
             rm -f -- "$tmp"
             refuse "'$slug' would not be started at once: after it, the queue would say '$first'; finish that first, then set it back to planned"
         fi
+    fi
+    if [ "$wordset" = 1 ] && [ ! -f "$(task_file "$slug")" ]; then
+        rm -f -- "$tmp"
+        refuse "'$slug' has no task text ($(task_file "$slug") is missing), so its log cannot be written"
     fi
     if [ "$wordset" = 1 ]; then log_owner_word "$slug" "$old -> $status" "$word"; fi
     write_file "$tmp"
