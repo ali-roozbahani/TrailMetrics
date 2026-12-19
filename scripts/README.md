@@ -90,7 +90,7 @@ a line names a file that does not exist. Each script's header says how to run it
 
 ## The PR queue (local, serial)
 
-- `scripts/queue/queue.sh`: the queue file of follow-up PRs; `next` says what to build, push or wait for; `may-push` says whether a branch may be pushed now.
+- `scripts/queue/queue.sh`: the queue file of follow-up PRs; `next` says what to build, push or wait for; `may-push` says whether a branch may be pushed now; `waiting` lists the entries that wait for the owner.
 - `scripts/queue/watch-prs.sh`: the bot's open PRs once, or waits for the first merge, close, new head, fall-behind or finished checks.
 - `scripts/queue/update-branch.sh`: asks GitHub to update a PR branch that fell behind and checks the update is merge-only.
 - `scripts/queue/merge-only-check.sh`: proves a merge commit only moved its branch's base.

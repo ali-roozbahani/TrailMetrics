@@ -45,7 +45,7 @@
 # queue/ (the PR queue's folder, scripts/queue/queue.sh), cleaned on every run:
 #   - tasks/<slug>.md, the task text of an entry: deleted only when the queue file's row for <slug> says
 #     `merged` or `dropped` (read right before the delete) AND the text is older than 3 days. The text of
-#     an open entry (planned, building, ready, pushed) is never deleted, however old it is. A text whose
+#     an open entry (planned, building, ready, pushed, waiting) is never deleted, however old it is. A text whose
 #     slug has no row, and any other name, is kept and printed as unknown. If the queue file is missing,
 #     is a link or is not a well-formed queue (every line a comment, blank, or 7 tab-separated fields with
 #     a known status), no text is deleted at all.
@@ -150,7 +150,7 @@ kept_shas() {
 queue_file_ok() {
     [ -f "$1" ] && [ ! -L "$1" ] || return 1
     awk -F '\t' '/^#/ || /^[[:space:]]*$/ { next }
-        NF != 7 || $6 !~ /^(planned|building|ready|pushed|merged|dropped)$/ { bad = 1 }
+        NF != 7 || $6 !~ /^(planned|building|ready|pushed|waiting|merged|dropped)$/ { bad = 1 }
         END { exit bad }' "$1"
 }
 
@@ -524,8 +524,8 @@ STUB
         mkdir -p "$qdir/tasks" "$qdir/subagent" "$qdir/locks"
         : >"$qdir/queue.tsv"
         qline 1 open-planned planned; qline 2 open-building building; qline 3 open-ready ready; qline 4 open-pushed pushed
-        qline 5 done-merged merged; qline 6 done-dropped dropped; qline 7 merged-fresh merged
-        for s in open-planned open-building open-ready open-pushed done-merged done-dropped orphan-text; do
+        qline 5 done-merged merged; qline 6 done-dropped dropped; qline 7 merged-fresh merged; qline 8 open-waiting waiting
+        for s in open-planned open-building open-ready open-pushed open-waiting done-merged done-dropped orphan-text; do
             echo "text of $s" >"$qdir/tasks/$s.md"; touch -t "$OLD" "$qdir/tasks/$s.md"
         done
         echo "text of merged-fresh" >"$qdir/tasks/merged-fresh.md"
@@ -541,7 +541,7 @@ STUB
     make_queue_ws "$tmp/ws6"
     out="$(run "$ws" 2>&1)" && rc=0 || rc=$?
     check "queue: a run exits 0" [ "$rc" = 0 ]
-    for f in open-planned open-building open-ready open-pushed; do
+    for f in open-planned open-building open-ready open-pushed open-waiting; do
         check "queue: the old text of the open entry $f is kept" there "$qdir/tasks/$f.md"
     done
     check "queue: the old text of a merged entry is deleted" gone "$qdir/tasks/done-merged.md"
