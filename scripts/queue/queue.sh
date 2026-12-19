@@ -616,7 +616,8 @@ two_projects_cases() {
 # `fresh` and `line`, and run in a clone of their own, which has the branch chore/built locally and chore/remote on origin.
 waiting_cases() {
     local r="$tmp/wclone"
-    git init -q "$tmp/wseed" && git -C "$tmp/wseed" commit -q --allow-empty -m one && git -C "$tmp/wseed" branch chore/remote
+    git init -q -b main "$tmp/wseed" && git -C "$tmp/wseed" config user.email t@example.com && git -C "$tmp/wseed" config user.name t
+    git -C "$tmp/wseed" commit -q --allow-empty -m one && git -C "$tmp/wseed" branch chore/remote
     git clone -q "$tmp/wseed" "$r" 2>/dev/null && git -C "$r" branch chore/built
     w() { (cd "$r" && q "$@"); }
     wtask() { mkdir -p "$(dirname "$QF")/tasks"; echo "Task of $1." > "$(dirname "$QF")/tasks/$1.md"; }
