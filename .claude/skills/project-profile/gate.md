@@ -68,7 +68,8 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   stop in a test, build or later step is. A step after it did not run, so it is neither passed nor failed.
 - **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
   groups, `config/workflow/gate-steps.sh` the steps of each, and its `gate_expected_steps` the exact list the gate's self-test pins): the repo checks and script self-tests, the static checks of both
-  platforms (SwiftLint, Android lint, detekt), the checks before the long steps, the diff checks of group (w)
+  platforms (SwiftLint, Android lint, detekt, then the coverage floors of the modules the diff changes: `coverage verify
+  (static)`, every module when the floors or the settings cannot be read), the checks before the long steps, the diff checks of group (w)
   (`gate wiring`, then `second project`), the unit tests of both, coverage verify and the builds, then
   the Android UI tests and the iOS UI tests. A step never runs before one it depends on. Before the long
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated

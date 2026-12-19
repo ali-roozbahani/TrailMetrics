@@ -19,7 +19,8 @@
 #   (b) gate_static_checks: SwiftLint's pin, SwiftLint and its rules' self-tests, Android lint, detekt (detekt detektTyped,
 #       all source sets, androidTest and androidHostTest included). Android lint before detekt because it is cheaper:
 #       median 4.4 s against 15.8 s over the gate logs of 2026-11-29 to 2026-12-03 (68 and 69 runs). A tie would put
-#       detekt first: it caught most of the late failures.
+#       detekt first: it caught most of the late failures. Then `coverage verify (static)`: the coverage floors of the
+#       modules the diff changes (gate_static_kover, entry 424), so a missed floor stops --static, before the review.
 #   before the long steps, gate_pre_long_checks: the iOS secrets config and the stray UI emulator
 #   (w) gate_diff_checks: scripts/checks/gate-wiring.sh plants one violation per step of (a) and (b) in a scratch copy and
 #       fails when the gate does not stop on it. 1.5 to 2.5 minutes, so it runs only when the branch's own diff has a file
@@ -410,6 +411,52 @@ gate_clear_room_output() {
     rm -rf "$REPO_ROOT/data/build/intermediates/room/schemas"
 }
 
+# gate_static_kover_tasks: prints the Gradle tasks of the static coverage step (entry 424), one per line, or `ALL` and the
+# reason on the next line when every module's koverVerify runs, or nothing when no changed file is in a module with a floor.
+# The modules with a floor are the keys of config/kover-floors.properties (each module's build file reads its own entry
+# by its directory name); a key is mapped to the one `include(":...")` of settings.gradle.kts whose last segment is the
+# key. When either file cannot be read, or a key maps to no project or to more than one, it is ALL (the stricter side).
+# A change of the floors, the settings, the root build files or gradle/ counts as every module with a floor.
+gate_static_kover_tasks() {
+    local floors="$REPO_ROOT/config/kover-floors.properties" settings="$REPO_ROOT/settings.gradle.kts"
+    local keys includes key matches project dir path tasks="" all=false
+    if [ ! -r "$floors" ] || [ ! -r "$settings" ]; then printf 'ALL\nconfig/kover-floors.properties or settings.gradle.kts cannot be read\n'; return 0; fi
+    keys="$(sed -n 's/^\([A-Za-z0-9_-]*\)=.*$/\1/p' "$floors")"
+    includes="$(grep -oE 'include\("(:[A-Za-z0-9_-]+)+"\)' "$settings" | sed 's/^include("//; s/")$//')"
+    if [ -z "$keys" ] || [ -z "$includes" ]; then printf 'ALL\nno module with a floor, or no project, could be read\n'; return 0; fi
+    while IFS= read -r path; do
+        case "$path" in
+            config/kover-floors.properties | settings.gradle.kts | build.gradle.kts | gradle.properties | gradle/*) all=true ;;
+        esac
+    done <<< "${CHANGED_FILES:-}"
+    for key in $keys; do
+        matches="$(printf '%s\n' "$includes" | awk -F: -v k="$key" '$NF == k')"
+        if [ "$(printf '%s\n' "$matches" | grep -c .)" != 1 ]; then printf 'ALL\nthe floor %s names no project of settings.gradle.kts, or more than one\n' "$key"; return 0; fi
+        project="$matches"; dir="$(printf '%s' "${project#:}" | tr ':' '/')"
+        if [ "$all" = true ]; then tasks="$tasks$project:koverVerify"$'\n'; continue; fi
+        while IFS= read -r path; do
+            case "$path" in "$dir"/*) tasks="$tasks$project:koverVerify"$'\n'; break ;; esac
+        done <<< "${CHANGED_FILES:-}"
+    done
+    printf '%s' "$tasks"
+}
+
+# gate_static_kover: the coverage floors of the modules this branch changes, in the static part (entry 424: #654 missed
+# core-ui's floor only in the full gate, after the local review). The full gate keeps its own `coverage verify` of every
+# module; a noted --static pass leaves this step out of the full gate with the rest of the static part.
+gate_static_kover() {
+    local out
+    out="$(gate_static_kover_tasks)"
+    case "$out" in
+        "") gate_skip "coverage verify (static)" "no changed file is in a module with a floor" ;;
+        ALL*) echo "    coverage verify (static): every module, because $(printf '%s\n' "$out" | sed -n 2p)"
+            run_step "coverage verify (static)" ./gradlew koverVerify --console=plain ;;
+        *) echo "    coverage verify (static): $(printf '%s' "$out" | sed 's/:koverVerify$//' | tr '\n' ' ')"
+            # shellcheck disable=SC2046
+            run_step "coverage verify (static)" ./gradlew $(printf '%s' "$out" | tr '\n' ' ') --console=plain ;;
+    esac
+}
+
 gate_static_checks() {
     # test-only keeps SwiftLint on whatever the test source is (D6: the steps that stay on).
     if [ "$RUN_IOS_STEPS" = true ] || [ "$DECISION" = test-only ]; then
@@ -430,6 +477,7 @@ gate_static_checks() {
         run_step "android lint"  ./gradlew lint --console=plain
         # All of detekt's source sets, androidTest and androidHostTest included (detektTyped is the type-resolution run).
         run_step "detekt"        ./gradlew detekt detektTyped --console=plain
+        gate_static_kover
     elif [ "$DECISION" = test-only ]; then
         # The same clearing first (the test tasks run :data:copyRoomSchemas as well), then detekt, and Android lint
         # only for a Kotlin test change (D6; O2: KMP test sources count as Kotlin).
@@ -440,6 +488,7 @@ gate_static_checks() {
             gate_skip "android lint" "test-only: no Kotlin test source changed"
         fi
         run_step "detekt"        ./gradlew detekt detektTyped --console=plain
+        gate_static_kover
     fi
 }
 
@@ -820,7 +869,7 @@ gate_expected_steps() {
     case "$1" in
         repo) echo 'board check|roadmap links|protected paths|workflow config|workflow guard|ci triggers|no println|swiftlint disable reason|ios version settings|design tokens|scripts index check|heavy scripts check|kover floors|ios coverage floors|room schema|neutral check|self-test list check|fake tooling+macos self-test 1|fake tooling+macos self-test 2|' ;;
         diff) echo 'gate wiring|second project|' ;;
-        static) echo 'swiftlint version|swiftlint|fake ios-swiftlint self-test 1|fake ios-swiftlint self-test 2|android lint|detekt|' ;;
+        static) echo 'swiftlint version|swiftlint|fake ios-swiftlint self-test 1|fake ios-swiftlint self-test 2|android lint|detekt|coverage verify (static)|' ;;
         machine) echo 'iOS secrets config|ui emulator free|' ;;
         long) echo 'unit tests|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|KMP XCFramework|production framework check|swift api dump|iOS build|no analytics (ios)|Android UI tests|iOS UI tests|' ;;
         *) return 1 ;;
@@ -850,8 +899,32 @@ gate_project_self_test() {
         *'Android UI tests|'*'detekt|'* | *'iOS UI tests|'*'detekt|'* | *'Android UI tests|'*'unit tests|'*) st_bad "a UI step runs before detekt or the unit tests" ;;
         *) st_ok "the UI steps come after detekt and the unit tests" ;;
     esac
+    # P1b. The static coverage step (entry 424): with this project's floors and settings in the scratch repository, a change
+    # in core-ui runs core-ui's koverVerify alone and a missed floor stops --static with that step; a docs change runs
+    # none; a floor that names no project runs every module (the stricter side).
+    printf 'domain=97\ncore-ui=80\n' > "$st_repo/config-kover.tmp"; mkdir -p "$st_repo/config"; mv "$st_repo/config-kover.tmp" "$st_repo/config/kover-floors.properties"
+    printf 'include(":androidApp:core-ui")\ninclude(":domain")\n' > "$st_repo/settings.gradle.kts"
+    CHANGED_FILES="androidApp/core-ui/src/main/A.kt" st_run static full false false false "coverage verify (static)" kover-miss
+    if [ "$(st_last kover-miss)" = "STATIC_EXIT 1 HEAD $st_sha" ] && grep -q '^  FAIL  coverage verify (static)' "$ST_ROOT/kover-miss.out" \
+        && grep -qxF 'coverage verify (static): ./gradlew :androidApp:core-ui:koverVerify --console=plain' "$ST_ROOT/kover-miss.args" \
+        && grep -qF 'coverage verify (static): :androidApp:core-ui' "$ST_ROOT/kover-miss.out"; then
+        st_ok "--static on a commit that misses core-ui's floor stops at that module's coverage step"
+    else st_bad "the static coverage step for core-ui: $(st_last kover-miss); $(grep 'coverage verify' "$ST_ROOT/kover-miss.args" "$ST_ROOT/kover-miss.out" | tr '\n' ' ')"; fi
+    CHANGED_FILES="docs/a.md" st_run static full false false false - kover-none
+    case "$(st_steps kover-none)" in
+        *'coverage verify (static)'*) st_bad "a docs change ran the static coverage step: $(st_steps kover-none)" ;;
+        *) if grep -q '^  skip  coverage verify (static)' "$ST_ROOT/kover-none.out"; then st_ok "a change in no module with a floor runs no static coverage step"
+           else st_bad "the skip of the static coverage step is not printed"; fi ;;
+    esac
+    printf 'domain=97\ncore-ui=80\nmissing-module=50\n' > "$st_repo/config/kover-floors.properties"
+    CHANGED_FILES="androidApp/core-ui/src/main/A.kt" st_run static full false false false - kover-all
+    if grep -qxF 'coverage verify (static): ./gradlew koverVerify --console=plain' "$ST_ROOT/kover-all.args" \
+        && grep -qF 'every module, because the floor missing-module names no project' "$ST_ROOT/kover-all.out"; then
+        st_ok "a floor that names no project runs every module's coverage step"
+    else st_bad "a floor without a project: $(grep 'coverage verify' "$ST_ROOT/kover-all.args" | tr '\n' ' ')"; fi
+    rm -rf "$st_repo/config" "$st_repo/settings.gradle.kts"
     st_run full full false false false - android-only-no-ui
-    if [ "$(st_steps android-only-no-ui)" = "${a}android lint|detekt|unit tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|" ]; then
+    if [ "$(st_steps android-only-no-ui)" = "${a}android lint|detekt|coverage verify (static)|unit tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|" ]; then
         st_ok "without iOS and UI scope no iOS, emulator or UI step runs"
     else st_bad "Android-only, no UI: $(st_steps android-only-no-ui)"; fi
     # The framework variants: the test-only one before the package tests, the production one in (d), and the iOS UI tests,
@@ -897,9 +970,9 @@ gate_project_self_test() {
     # test-only diff, the tasks and packages it passes, the steps it skips with their reason, and its pass records.
     local bs ts_kotlin ts_ios ts_both st_missing
     bs='swiftlint version|swiftlint|fake ios-swiftlint self-test 1|fake ios-swiftlint self-test 2|'
-    ts_kotlin="$a$bs"'android lint|detekt|unit tests (test-only)|coverage verify|room schema export fresh|'
-    ts_ios="$a$bs"'detekt|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage verify|room schema export fresh|'
-    ts_both="$a$bs"'android lint|detekt|unit tests (test-only)|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage verify|room schema export fresh|'
+    ts_kotlin="$a$bs"'android lint|detekt|coverage verify (static)|unit tests (test-only)|coverage verify|room schema export fresh|'
+    ts_ios="$a$bs"'detekt|coverage verify (static)|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage verify|room schema export fresh|'
+    ts_both="$a$bs"'android lint|detekt|coverage verify (static)|unit tests (test-only)|KMP XCFramework (test-only variant)|iOS package tests|iOS package coverage|coverage verify|room schema export fresh|'
     # st_skip <name> <step>...: the steps that have no `skip` line in $ST_ROOT/<name>.out, or nothing.
     st_skip() {
         local run="$1" step missing=""
@@ -952,7 +1025,7 @@ gate_project_self_test() {
     if [ "$(st_steps to-both)" = "$ts_both" ]; then st_ok "a Kotlin and iOS test-only diff runs both test sequences in the decided order"
     else st_bad "Kotlin and iOS test-only ran: $(st_steps to-both)"; fi
     st_run full test-only false false false "unit tests (test-only)" to-stop ":domain:allTests"
-    if [ "$(st_steps to-stop)" = "$a$bs"'android lint|detekt|unit tests (test-only)|' ] && [ "$(cat "$ST_ROOT/to-stop.rc")" = 1 ] \
+    if [ "$(st_steps to-stop)" = "$a$bs"'android lint|detekt|coverage verify (static)|unit tests (test-only)|' ] && [ "$(cat "$ST_ROOT/to-stop.rc")" = 1 ] \
         && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && [ ! -e "$st_repo/.git/.gate-passed-heads" ]; then
         st_ok "a failed test-only step stops the gate and records nothing"
     else st_bad "a failed test-only step: $(st_steps to-stop), rc $(cat "$ST_ROOT/to-stop.rc")"; fi
