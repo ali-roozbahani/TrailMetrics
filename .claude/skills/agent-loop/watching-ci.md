@@ -38,7 +38,10 @@ watches the pushed SHA from the start and reads the PR again while it still show
 
 It sleeps itself (every 30 seconds for the first 5 minutes, then every 5 minutes) until every
 check run of the head SHA is `completed`, or any check run has failed (early-failure exit below).
-It exits with one line per check run (name, status, conclusion) and a last line:
+It exits with one line per check run (name, status, conclusion), then, when `main` has an unacknowledged red push run,
+`MAIN_RED <run line>` lines and a `MAIN_RED_HINT` line (or `MAIN_UNKNOWN <reason>` when the runs cannot be read; entry
+425: stop before the next push and report it, `queue.md`, "The cycle"), and a last line; the exit code is the last
+line's:
 
 - `ALL_GREEN` (exit 0).
 - `FAILED <names>[; still running: <names>][; missing: <names>]` (exit 1): at least one check run

@@ -81,6 +81,11 @@
 # anything else; while an entry is pushed, the other entries are built in queue order. A waiting entry, and an entry that
 # comes after one (`--after`, at any depth), is skipped: `next` never names it for BUILD, PUSH or HOLD.
 #
+# The `next` command (and only it: not `may-push`, which the push hook calls, and not the `next:` line of add and set) then
+# reads main's push runs once and prints, after its one line, the lines of main_red_report: `MAIN_RED <run line>` and a
+# `MAIN_RED_HINT` line for an unacknowledged red run, `MAIN_UNKNOWN <reason>` when they cannot be read, nothing otherwise
+# (entry 425). They are a report: the first line is the answer, exactly as before, and a reader takes the first line.
+#
 # add and set end with a line `next: <what next would print>`, so the agent reads its next action
 # from the script, not from its own plan: after `add` of the first entry it says BUILD, after `set
 # <slug> status=ready` it says PUSH, and a second entry is built only while the first is pushed.
@@ -338,6 +343,25 @@ log_owner_word() {
       printf -- "- %s %s, the owner's word: %s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$3"; } > "$tmp" \
         && cp -- "$tmp" "$f.tmp.$$" && mv -- "$f.tmp.$$" "$f" || die "cannot write $f"
     rm -f -- "$tmp"
+}
+
+# main_red_report: the unacknowledged red push runs of main, read once with scripts/main-ci-status.sh --recent 5 (entry
+# 425), as report lines: `MAIN_RED <run line>` for each (the newest `unacknowledged-red=<n>` red lines: the acknowledged id
+# is a highest id, so the unacknowledged runs are the newest red ones) and one `MAIN_RED_HINT ...` line; `MAIN_UNKNOWN
+# <reason>` when the read gives no summary line; nothing when main has no unacknowledged red run. It never fails its caller.
+# WF_MAIN_CI_STATUS names another script (the self-tests' stub).
+main_red_report() {
+    local status_script="${WF_MAIN_CI_STATUS:-$(dirname "$SELF")/../main-ci-status.sh}" out n
+    out="$(bash "$status_script" --recent 5 2>&1 < /dev/null)"
+    n="$(printf '%s\n' "$out" | sed -n 's/^RECENT .*unacknowledged-red=\([0-9][0-9]*\).*$/\1/p' | tail -n 1)"
+    if [ -z "$n" ]; then
+        n="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 1 | cut -c1-200)"
+        case "$n" in MAIN_UNKNOWN*) echo "$n" ;; *) echo "MAIN_UNKNOWN ${n:-no answer from main-ci-status.sh}" ;; esac
+        return 0
+    fi
+    [ "$n" -gt 0 ] || return 0
+    printf '%s\n' "$out" | awk -v n="$n" '$4 ~ /^(failure|timed_out|startup_failure)$/ && c < n { print "MAIN_RED " $0; c++ }'
+    echo "MAIN_RED_HINT main has $n unacknowledged red push run(s): stop before the next push and report it with the failed jobs and your classification (pr-workflow, \"Before starting\"); only a job that no hosted runner acquired is acknowledged without the owner"
 }
 
 # print_next: the line `next` would print, after the change just made.
@@ -673,6 +697,42 @@ waiting_cases() {
     check "waiting: a waiting entry can be dropped" "set o: status dropped, pr -, branch chore/o" 0 w set o status=dropped
 }
 
+# The cases of the report of main's red runs (entry 425). They use self_test's `tmp`, `fails`, `q`, `fresh` and `line`.
+# Stubs of scripts/main-ci-status.sh: green, red (it records each call) and unknown.
+main_red_cases() {
+    local green_out red_out
+    printf '#!/bin/bash\necho called >> "%s/main-red.called"\necho "62 bbbb #10 failure failed: iOS build"\necho "61 aaaa #9 success full"\necho "RECENT green=1 light=0 one-platform=0 red=1 running=0 unverified=0 unacknowledged-red=1"\nexit 1\n' "$tmp" > "$tmp/main-red.sh"
+    printf '#!/bin/bash\necho "MAIN_UNKNOWN gh api failed"\nexit 4\n' > "$tmp/main-unknown.sh"
+    fresh mr1; line 1 a - agent planned -
+    green_out="$(q next)"
+    red_out="$(WF_MAIN_CI_STATUS="$tmp/main-red.sh" q next)"
+    if [ "$green_out" = "BUILD a" ]; then echo "ok   next with a green main is one line"; else echo "FAIL next with a green main: $green_out" >&2; fails=$((fails + 1)); fi
+    if [ "$(printf '%s\n' "$red_out" | head -n 1)" = "$green_out" ] && [ "$(printf '%s\n' "$red_out" | sed -n 2p)" = "MAIN_RED 62 bbbb #10 failure failed: iOS build" ] \
+        && printf '%s\n' "$red_out" | sed -n 3p | grep -q '^MAIN_RED_HINT main has 1 unacknowledged red push run'; then
+        echo "ok   next with a red main: the same first line, then MAIN_RED and its hint"
+    else echo "FAIL next with a red main: $red_out" >&2; fails=$((fails + 1)); fi
+    # A reader that takes the first line (the skills, the epic start check) reads the same answer either way.
+    if [ "$(WF_MAIN_CI_STATUS="$tmp/main-red.sh" q next | head -n 1)" = "$(q next | head -n 1)" ]; then echo "ok   the first line of next is the same with and without a red main"
+    else echo "FAIL the first line of next changes with a red main" >&2; fails=$((fails + 1)); fi
+    out="$(WF_MAIN_CI_STATUS="$tmp/main-unknown.sh" q next)"
+    if [ "$out" = "$(printf 'BUILD a\nMAIN_UNKNOWN gh api failed')" ]; then echo "ok   next when main cannot be read: the same first line, then MAIN_UNKNOWN"
+    else echo "FAIL next when main cannot be read: $out" >&2; fails=$((fails + 1)); fi
+    # The epic start check reads a WAIT line: it stays as it is, a red main is a line of its own after it.
+    fresh mr2; line 1 o - owner waiting -
+    out="$(WF_MAIN_CI_STATUS="$tmp/main-red.sh" q next | head -n 1)"
+    if [ "$out" = "WAIT o #- owner" ]; then echo "ok   the WAIT line the epic start check reads stays as it is with a red main"
+    else echo "FAIL the epic start check's line with a red main: $out" >&2; fails=$((fails + 1)); fi
+    # may-push (the push hook) and the next: line of add and set never read main.
+    rm -f "$tmp/main-red.called"
+    fresh mr3; line 1 a - agent ready -
+    out="$(WF_MAIN_CI_STATUS="$tmp/main-red.sh" q may-push chore/a)"
+    WF_MAIN_CI_STATUS="$tmp/main-red.sh" q set a status=pushed pr=5 > "$tmp/mr3.set" 2>&1
+    WF_MAIN_CI_STATUS="$tmp/main-red.sh" q add b --branch chore/b > "$tmp/mr3.add" 2>&1
+    if [ "$out" = "ALLOW a PUSH" ] && [ ! -e "$tmp/main-red.called" ] && ! grep -q 'MAIN_' "$tmp/mr3.set" "$tmp/mr3.add"; then
+        echo "ok   may-push and the next: line of add and set do not read main"
+    else echo "FAIL may-push, set or add read main: $out; $(cat "$tmp/mr3.set" "$tmp/mr3.add" 2>&1 | tr '\n' ' ')" >&2; fails=$((fails + 1)); fi
+}
+
 self_test() {
     local tmp fails=0 out rc
     tmp="$(mktemp -d)"
@@ -698,6 +758,9 @@ self_test() {
         echo "ok   the comparison is whole-line (BUILD a does not match FINISH_BUILD a)"
     fi
     printf 'Do the thing.\nScope: this file.\n' > "$tmp/task.txt"
+    # Every case reads a green main (a stub of scripts/main-ci-status.sh), so none reaches the network (entry 425).
+    printf '#!/bin/bash\necho "61 aaaa #9 success full"\necho "RECENT green=1 light=0 one-platform=0 red=0 running=0 unverified=0 unacknowledged-red=0"\n' > "$tmp/main-green.sh"
+    export WF_MAIN_CI_STATUS="$tmp/main-green.sh"
     # An add without its own --task gets the common text file, so the cases below stay about their subject.
     q() {
         case " $* " in
@@ -961,6 +1024,7 @@ self_test() {
     check "may-push without a branch is a usage error" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q may-push
 
     waiting_cases
+    main_red_cases
     settings_cases
     two_projects_cases
 
@@ -976,7 +1040,7 @@ case "${1:-}" in
     show) [ "$#" = 1 ] || usage; need_queue_file; cmd_show ;;
     waiting) [ "$#" = 1 ] || usage; need_queue_file; cmd_waiting ;;
     task) [ "$#" = 2 ] || usage; need_queue_file; cmd_task "$2" ;;
-    next) [ "$#" = 1 ] || usage; need_queue_file; cmd_next ;;
+    next) [ "$#" = 1 ] || usage; need_queue_file; cmd_next && main_red_report ;;
     may-push) [ "$#" = 2 ] || usage; need_queue_file; cmd_may_push "$2" ;;
     *) usage ;;
 esac
