@@ -11,7 +11,9 @@
 #   - --title already holds "(subtask": the script appends " (subtask <id>)" itself, and a title that has it already gave
 #     the suffix twice (S10 of epic neutral-workflow, cdb37353);
 #   - the checked-out branch is not `feature/epic/*`, or the tree is not clean;
-#   - the subtask branch does not exist, or its id is already merged (an `Epic-Subtask: <id>` trailer on the branch);
+#   - the subtask branch does not exist, or its id is already merged into this epic (an `Epic-Subtask: <id>` trailer on a
+#     commit of `origin/main..<integration branch>`: the trailers on main are older epics', and an id one of them used is
+#     free again; entry 382, theme-tokens S1 to S6 on main), or `origin/main` cannot be resolved or that range read;
 #   - the integration tip is not in the subtask branch (bring it up first: subtask-merge.md, step 2), so the commit that
 #     was gated is the tree that lands;
 #   - there is no gate pass for exactly that commit: scripts/pre-push-check.sh appends the commit it gated to
@@ -59,8 +61,13 @@ merge() {
     [ -z "$(git status --porcelain)" ] || refuse "the working tree is not clean"
     head="$(git rev-parse --verify --quiet "refs/heads/$branch^{commit}")" || refuse "the subtask branch '$branch' does not exist"
     tip="$(git rev-parse HEAD)"
-    if git log "$current" --format='%B' | grep -qxF "Epic-Subtask: $id"; then
-        refuse "subtask $id is already merged into $current (an Epic-Subtask: $id trailer is on the branch)"
+    # This epic's commits only: an id that an older epic used is on main, and main's commits are not this epic's.
+    main_tip="$(git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}")" \
+        || refuse "origin/main cannot be resolved, so this epic's commits cannot be told from main's: fetch first"
+    trailers="$(git log "$main_tip..$current" --format='%B' 2>&1)" \
+        || refuse "the commits of this epic (origin/main..$current) cannot be read: $(printf '%s' "$trailers" | head -n 1)"
+    if grep -qxF "Epic-Subtask: $id" <<<"$trailers"; then
+        refuse "subtask $id is already merged into $current (an Epic-Subtask: $id trailer is on a commit of this epic)"
     fi
     git merge-base --is-ancestor "$tip" "$head" \
         || refuse "the tip of $current (${tip:0:12}) is not in $branch: bring it up first (subtask-merge.md, step 2), so the gated tree is the one that lands"
@@ -102,7 +109,9 @@ self_test() {
     }
     repo="$tmp/repo"; git init -q -b main "$repo"
     git -C "$repo" config user.email t@example.com; git -C "$repo" config user.name t
-    echo base > "$repo/a.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m base
+    # The base commit on main carries an older epic's trailer for the id S1, which this epic uses again (entry 382).
+    echo base > "$repo/a.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m base -m "Epic-Subtask: S1"
+    git -C "$repo" update-ref refs/remotes/origin/main main
     git -C "$repo" switch -q -c feature/epic/demo
     git -C "$repo" switch -q -c chore/demo-s1; echo one > "$repo/s1.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m "s1"
     git -C "$repo" switch -q -c chore/demo-s2 feature/epic/demo; echo two > "$repo/s2.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m "s2"
@@ -123,7 +132,7 @@ self_test() {
     check "a missing branch is refused" "does not exist" 1 run S9 chore/none --title "t" --attribution "a"
     check "a title that already holds the suffix is refused" "already holds '(subtask'" 1 run S1 chore/demo-s1 --title "chore(x): s1 (subtask S1)" --attribution "Co-Authored-By: T <t@x>"
     check "a title with another (subtask text is refused" "already holds '(subtask'" 1 run S1 chore/demo-s1 --title "chore(x): s1 (subtask other)" --attribution "Co-Authored-By: T <t@x>"
-    check "a gated subtask merges" "merged chore/demo-s1" 0 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
+    check "a gated subtask merges, although an older epic used its id S1 on main" "merged chore/demo-s1" 0 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
     check "its merge deletes the subtask branch" "deleted the subtask branch chore/demo-s1 (merged into feature/epic/demo)" 0 printf '%s' "$out"
     check "the subtask branch is gone" "gone" 0 bash -c "git -C '$repo' rev-parse --verify --quiet refs/heads/chore/demo-s1 >/dev/null && echo there || echo gone"
     check "the merge commit's title has the suffix once" "1" 0 bash -c "git -C '$repo' log -1 --format=%s | grep -o '(subtask' | grep -c ''"
@@ -157,6 +166,17 @@ self_test() {
     git -C "$repo" worktree remove --force "$tmp/wt-s4"
     git -C "$repo" switch -q -c chore/demo-p3 feature/epic/demo; echo p3 > "$repo/p3.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m p3; git -C "$repo" switch -q feature/epic/demo
     check "a head with another tree is still refused on that pass" "and has another tree" 1 run P3 chore/demo-p3 --title "t" --attribution "a" --gated-at "$gated"
+    # Main moves on with another older epic's S5, the epic branch takes main in, and this epic's S5 still merges: main's
+    # commits are not this epic's, also after the epic merged main.
+    git -C "$repo" switch -q main; echo m5 > "$repo/m5.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m m5 -m "Epic-Subtask: S5"
+    git -C "$repo" update-ref refs/remotes/origin/main main
+    git -C "$repo" switch -q feature/epic/demo; git -C "$repo" merge -q --no-edit main
+    git -C "$repo" switch -q -c chore/demo-s5 feature/epic/demo; echo five > "$repo/s5.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m s5
+    git -C "$repo" switch -q feature/epic/demo; git -C "$repo" rev-parse chore/demo-s5 >> "$pass"
+    git -C "$repo" update-ref -d refs/remotes/origin/main
+    check "no origin/main is refused" "origin/main cannot be resolved" 1 run S5 chore/demo-s5 --title "chore(x): s5" --attribution "a"
+    git -C "$repo" update-ref refs/remotes/origin/main main
+    check "an id that main holds from an older epic merges after the epic took main in" "merged chore/demo-s5" 0 run S5 chore/demo-s5 --title "chore(x): s5" --attribution "a"
     echo dirty > "$repo/x.txt"
     check "a dirty tree is refused" "working tree is not clean" 1 run S3 chore/demo-s2 --title "t" --attribution "a"
     rm "$repo/x.txt"; git -C "$repo" switch -q main

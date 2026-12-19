@@ -4,7 +4,8 @@
 # this script only records what already ran, and says when a pass follows a failure that nothing explains.
 #
 #   scripts/ui-flake.sh --record --platform <platform id> --result <pass|fail> --log <file> --context <gate|main>
-#                       [--sha <sha>] [--selected]   called after every UI-test step of the gate and of scripts/main-ui-run.sh
+#                       [--sha <sha>] [--selected] [--suite <name>]
+#                                           called after every UI-test step of the gate and of scripts/main-ui-run.sh
 #   scripts/ui-flake.sh --pending           the flakes detected and not yet in CI_FLAKES.md, one block each
 #   scripts/ui-flake.sh --pending-count     just the number
 #   scripts/ui-flake.sh --logged <id>       mark one as logged (after the entry or occurrence is in CI_FLAKES.md)
@@ -17,7 +18,12 @@
 # assertion under it); a failure before any test ran (a build, the emulator, the simulator), or one that another test tool
 # reports, has the last line of the log.
 #
-# What is a flake. A pass whose previous run on the same platform (the gate or the main run, any branch) failed, when
+# Suites. A platform can have more than one UI suite (iOS: the UI tests and the Release smoke test of the main run). A run
+# is compared only with runs of the same suite (entry 427: on 2026-12-17 a pass of the smoke test was counted as the pass
+# after a failure of the UI tests). `--suite <name>` names a suite other than the platform's first; a run without it (the
+# gate's, and every line from before) is of the platform's first suite. The history keeps it as an 8th column.
+#
+# What is a flake. A pass whose previous run of the same suite on the same platform (the gate or the main run, any branch) failed, when
 # nothing related changed in between: the same commit, or a later one (the failed commit is an ancestor of the
 # passing one) whose changes since then are, by `scripts/classify-changes.sh --ui-scope`, not in that platform's
 # UI scope (none, or another platform only). A pass after a fix in the platform's scope, or on an unrelated
@@ -119,7 +125,7 @@ count_of() { # <platform> <signature>: how many flakes of this signature are pen
 }
 
 cmd_record() {
-    local platform="" result="" log="" context="" sha="" scope=full now sig prev p_time p_sha p_result p_context id count
+    local platform="" result="" log="" context="" sha="" scope=full suite=- now sig prev p_time p_sha p_result p_context id count
     while [ $# -gt 0 ]; do
         case "$1" in
             --platform) platform="${2:-}"; shift 2 ;;
@@ -128,6 +134,7 @@ cmd_record() {
             --context) context="${2:-}"; shift 2 ;;
             --sha) sha="${2:-}"; shift 2 ;;
             --selected) scope=selected; shift ;;
+            --suite) suite="${2:-}"; shift 2 ;;
             *) usage ;;
         esac
     done
@@ -136,14 +143,16 @@ cmd_record() {
     is_platform "$platform" || usage
     case "$result" in pass | fail) ;; *) usage ;; esac
     case "$context" in gate | main) ;; *) usage ;; esac
+    [[ "$suite" =~ ^(-|[a-z0-9][a-z0-9-]*)$ ]] || usage
     [ -n "$sha" ] || sha="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
     mkdir -p "$DIR" 2>/dev/null || { echo "ui-flake: cannot create $DIR: nothing recorded"; return 0; }
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     sig="-"
     [ "$result" = fail ] && sig="$(signature "$log")"
-    # The run before this one: the last on this platform that is not a selected pass (see the header).
-    prev="$(awk -F '\t' -v p="$platform" '$3 == p && !($7 == "selected" && $4 == "pass") {l = $0} END {print l}' "$HISTORY" 2>/dev/null)"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" "$scope" >> "$HISTORY"
+    # The run before this one: the last of this suite on this platform that is not a selected pass (see the header). A
+    # line without an 8th column is of the platform's first suite (`-`).
+    prev="$(awk -F '\t' -v p="$platform" -v s="$suite" '$3 == p && (NF >= 8 && $8 != "" ? $8 : "-") == s && !($7 == "selected" && $4 == "pass") {l = $0} END {print l}' "$HISTORY" 2>/dev/null)"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" "$scope" "$suite" >> "$HISTORY"
     if [ "$result" = fail ]; then
         echo "ui-flake: recorded the $platform UI failure on $(short "$sha") ($context$([ "$scope" = selected ] && echo ", selected")): $sig"
         return 0
@@ -262,8 +271,15 @@ self_test() {
     t "then a full pass on the same commit: a flake (the selected pass in between hides nothing)" "FLAKE" rec ios pass "$tmp/pass.log"
     awk -F '\t' 'END {exit !($7 == "full")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
     t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
-    grep -q "	fail	gate	.*	selected$" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
+    grep -q "	fail	gate	.*	selected	-$" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
     t "a selected failure, then a selected pass on the same commit: not compared, no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
+    # Two suites of one platform: a failure of the UI tests is not followed by the smoke test's pass, and the same suite
+    # failing and then passing still is (entry 427).
+    t "an iOS UI-tests failure, then an iOS smoke-test pass: not a flake of the UI tests" "" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke | grep FLAKE || true"
+    t "then the iOS UI tests pass: a flake of the UI tests" "FLAKE" sh -c "'$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main"
+    awk -F '\t' 'END {exit !($8 == "-")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a run of the first suite is recorded with suite -" || { echo "FAIL the last history line has no suite -"; fails=$((fails + 1)); }
+    t "a smoke-test failure, then a smoke-test pass: a flake of the smoke test" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main --suite ios-release-smoke >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke"
+    t "a bad suite name is a usage error" "usage" sh -c "'$tool' --record --platform ios --result pass --log x --context main --suite 'Bad Name' 2>&1; test \$? -eq 2"
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
 
     # Another project: platforms web, desk and tv, a test target of another name, the records in its state folder.
