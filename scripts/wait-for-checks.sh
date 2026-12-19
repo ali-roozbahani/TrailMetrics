@@ -65,8 +65,11 @@
 # A failed `gh` call is retried: up to 3 failed reads in a row (one step of sleep between them, the
 # count resets on a success); the 4th in a row exits 2.
 #
-# Output on exit: one tab-separated line per check run (name, status, conclusion; `-` when none),
-# then one summary line, and the exit code:
+# Output on exit: one tab-separated line per check run (name, status, conclusion; `-` when none), then, when the wait has
+# ended (every summary line below but PENDING), the lines of main_red_report: `MAIN_RED <run line>` for each unacknowledged
+# red push run of main and a `MAIN_RED_HINT` line, or `MAIN_UNKNOWN <reason>` when main's runs cannot be read, nothing when
+# main has no unacknowledged red run (entry 425; the one-read probe, WAIT_FOR_CHECKS_MAX_SECONDS=0, reads nothing of main);
+# then one summary line, always the last, and the exit code, the summary line's:
 #   ALL_GREEN                       every run completed, all success or skipped          exit 0
 #   FAILED <names>[; still running: <names>][; missing: <names>]
 #                                   a check run is completed with a conclusion other than success
@@ -94,6 +97,7 @@
 # Environment (whole seconds), to shorten the wait for the self-test:
 #   WAIT_FOR_CHECKS_MAX_SECONDS (5400)  WAIT_FOR_CHECKS_FAST_SECONDS (300, length of the fast phase)
 #   WAIT_FOR_CHECKS_FAST_STEP (30)      WAIT_FOR_CHECKS_SLOW_STEP (300)
+#   WF_MAIN_CI_STATUS (scripts/main-ci-status.sh): the script that main_red_report reads main's runs with (the self-test's stub)
 #
 # --self-test runs every case in scripts/wait-for-checks-fixtures/ against a fake `gh` (no network):
 # a case directory holds `arg` (the argument), check-runs-N.json (the N-th read of the check runs;
@@ -125,6 +129,34 @@ EXPECT_HEAD_READS=4
 die() {
     echo "wait-for-checks: $1" >&2
     exit 2
+}
+
+# main_red_report: the unacknowledged red push runs of main, read once with scripts/main-ci-status.sh --recent 5 (entry
+# 425), as report lines: `MAIN_RED <run line>` for each (the newest `unacknowledged-red=<n>` red lines: the acknowledged id
+# is a highest id, so the unacknowledged runs are the newest red ones) and one `MAIN_RED_HINT ...` line; `MAIN_UNKNOWN
+# <reason>` when the read gives no summary line; nothing when main has no unacknowledged red run. It never fails its caller.
+# WF_MAIN_CI_STATUS names another script (the self-tests' stub).
+main_red_report() {
+    local status_script="${WF_MAIN_CI_STATUS:-$SCRIPT_DIR/main-ci-status.sh}" out n
+    out="$(bash "$status_script" --recent 5 2>&1 < /dev/null)"
+    n="$(printf '%s\n' "$out" | sed -n 's/^RECENT .*unacknowledged-red=\([0-9][0-9]*\).*$/\1/p' | tail -n 1)"
+    if [ -z "$n" ]; then
+        n="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 1 | cut -c1-200)"
+        case "$n" in MAIN_UNKNOWN*) echo "$n" ;; *) echo "MAIN_UNKNOWN ${n:-no answer from main-ci-status.sh}" ;; esac
+        return 0
+    fi
+    [ "$n" -gt 0 ] || return 0
+    printf '%s\n' "$out" | awk -v n="$n" '$4 ~ /^(failure|timed_out|startup_failure)$/ && c < n { print "MAIN_RED " $0; c++ }'
+    echo "MAIN_RED_HINT main has $n unacknowledged red push run(s): stop before the next push and report it with the failed jobs and your classification (pr-workflow, \"Before starting\"); only a job that no hosted runner acquired is acknowledged without the owner"
+}
+
+# verdict <line> <exit>: the end of a wait. Before the verdict, which stays the last line, the lines of main_red_report
+# (entry 425); the exit code is the verdict's. The one-read probe (WAIT_FOR_CHECKS_MAX_SECONDS=0, scripts/queue/watch-prs.sh)
+# is not the end of a wait and reads nothing of main.
+verdict() {
+    [ "${MAX:-1}" = 0 ] || main_red_report
+    echo "$1"
+    exit "$2"
 }
 
 read_required_checks() {
@@ -214,16 +246,14 @@ wait_for_checks() {
                 # The PR does not show the pushed SHA yet (see the header): read it again, never adopt the old head.
                 lag_reads=$((lag_reads + 1))
                 if [ "$lag_reads" -ge "$EXPECT_HEAD_READS" ]; then
-                    echo "HEAD_NOT_ON_PR $new_sha; expected $SHA"
-                    exit 1
+                    verdict "HEAD_NOT_ON_PR $new_sha; expected $SHA" 1
                 fi
                 next_step
                 pause "$STEP"
                 elapsed=$((elapsed + STEP))
                 continue
             else
-                echo "SUPERSEDED $new_sha"
-                exit 1
+                verdict "SUPERSEDED $new_sha" 1
             fi
         fi
 
@@ -247,11 +277,9 @@ wait_for_checks() {
             print_rows "$d/runs.json"
             names="$(jq -r '[.check_runs[] | select(.conclusion as $c | ["success", "skipped"] | index($c) | not) | .name] | join("; ")' "$d/runs.json")"
             if [ -z "$names" ]; then
-                echo "ALL_GREEN"
-                exit 0
+                verdict "ALL_GREEN" 0
             fi
-            echo "FAILED $names"
-            exit 1
+            verdict "FAILED $names" 1
         fi
 
         # A failed check ends the wait at once, whatever else still runs: the agent reads the failed log
@@ -263,8 +291,7 @@ wait_for_checks() {
         if [ -n "$failed_names" ]; then
             print_rows "$d/runs.json"
             names="$(jq -r '[.check_runs[] | select(.status != "completed") | .name] | join("; ")' "$d/runs.json")"
-            echo "FAILED $failed_names${names:+; still running: $names}${missing:+; missing: $missing}"
-            exit 1
+            verdict "FAILED $failed_names${names:+; still running: $names}${missing:+; missing: $missing}" 1
         fi
 
         if [ -n "${CALL_LIMIT:-}" ] && [ "$elapsed" -ge "$CALL_LIMIT" ] && [ "$elapsed" -lt "$MAX" ]; then
@@ -277,8 +304,7 @@ wait_for_checks() {
         if [ "$elapsed" -ge "$MAX" ]; then
             print_rows "$d/runs.json"
             names="$(jq -r '[.check_runs[] | select(.status != "completed") | .name] | join("; ")' "$d/runs.json")"
-            echo "TIMEOUT ${names:-(none running)}${missing:+; missing: $missing}"
-            exit 1
+            verdict "TIMEOUT ${names:-(none running)}${missing:+; missing: $missing}" 1
         fi
 
         next_step
@@ -301,6 +327,11 @@ self_test() {
     unset GIT_DIR GIT_WORK_TREE
     settings="$project/config/workflow/project.json"
     mkdir -p "$(dirname "$settings")" && git init -q "$project" && cd "$project" || exit 1
+    # Stubs of scripts/main-ci-status.sh (entry 425): every case reads a green main unless it says otherwise, so no case
+    # reaches the network; the red one also records that it was called.
+    printf '#!/bin/bash\necho "61 aaaa #9 success full"\necho "RECENT green=1 light=0 one-platform=0 red=0 running=0 unverified=0 unacknowledged-red=0"\n' > "$project/main-green.sh"
+    printf '#!/bin/bash\necho called >> "%s/main-red.called"\necho "62 bbbb #10 failure failed: iOS build"\necho "61 aaaa #9 success full"\necho "RECENT green=1 light=0 one-platform=0 red=1 running=0 unverified=0 unacknowledged-red=1"\nexit 1\n' "$project" > "$project/main-red.sh"
+    export WF_MAIN_CI_STATUS="$project/main-green.sh"
     for dir in "$FIXTURES"/*/; do
         name="$(basename "$dir")"
         if [ -e "$dir/project.json" ]; then cp "$dir/project.json" "$settings"; else cp "$FIXTURES/project.json" "$settings"; fi
@@ -327,6 +358,33 @@ self_test() {
             failed=1
         fi
     done
+    # A red main (entry 425): the MAIN_RED lines come before the verdict, which stays the last line, and the exit code is
+    # the verdict's, the same as with a green main; the one-read probe of watch-prs.sh reads nothing of main.
+    local fx out_green out_red code_green code_red
+    for fx in all-green-sha dependency-submission-failed-tooling-red; do
+        state="$(mktemp -d)"
+        out_green="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/$fx" FAKE_GH_STATE="$state" WAIT_FOR_CHECKS_SELF_TEST=1 \
+            WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
+            WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 "$SELF" $(cat "$FIXTURES/$fx/arg") 2>/dev/null)"; code_green=$?
+        rm -rf "$state"; state="$(mktemp -d)"
+        out_red="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/$fx" FAKE_GH_STATE="$state" WAIT_FOR_CHECKS_SELF_TEST=1 \
+            WAIT_FOR_CHECKS_SLEEP_CMD="$FIXTURES/sleep-stub" WAIT_FOR_CHECKS_MAX_SECONDS=3 WAIT_FOR_CHECKS_FAST_SECONDS=2 \
+            WAIT_FOR_CHECKS_FAST_STEP=1 WAIT_FOR_CHECKS_SLOW_STEP=1 WF_MAIN_CI_STATUS="$project/main-red.sh" "$SELF" $(cat "$FIXTURES/$fx/arg") 2>/dev/null)"; code_red=$?
+        rm -rf "$state"
+        if [ "$code_red" = "$code_green" ] && [ "$(printf '%s\n' "$out_red" | tail -n 1)" = "$(printf '%s\n' "$out_green" | tail -n 1)" ] \
+            && printf '%s\n' "$out_red" | grep -qx 'MAIN_RED 62 bbbb #10 failure failed: iOS build' \
+            && printf '%s\n' "$out_red" | grep -q '^MAIN_RED_HINT ' && ! printf '%s\n' "$out_green" | grep -q '^MAIN_'; then
+            echo "ok   $fx with a red main: the MAIN_RED lines, then the same last line and exit $code_red"
+        else
+            echo "FAIL $fx with a red main: exit $code_red against $code_green, last line '$(printf '%s\n' "$out_red" | tail -n 1)'"; failed=1
+        fi
+    done
+    rm -f "$project/main-red.called"; state="$(mktemp -d)"
+    out="$(PATH="$FIXTURES:$PATH" FAKE_GH_DIR="$FIXTURES/all-green-sha" FAKE_GH_STATE="$state" WAIT_FOR_CHECKS_MAX_SECONDS=0 \
+        WF_MAIN_CI_STATUS="$project/main-red.sh" "$SELF" $(cat "$FIXTURES/all-green-sha/arg") 2>/dev/null)"
+    if [ ! -e "$project/main-red.called" ] && ! printf '%s\n' "$out" | grep -q '^MAIN_'; then echo "ok   the one-read probe reads nothing of main"
+    else echo "FAIL the one-read probe read main's runs"; failed=1; fi
+    rm -rf "$state"
     # No settings file at all, next to check runs that are all green: no answer, and `gh` is not even called.
     rm -f "$settings"
     state="$(mktemp -d)"

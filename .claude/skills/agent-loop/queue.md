@@ -81,7 +81,12 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
 ## The cycle
 
 Repeat until `next` prints `DONE`, or the owner wait below runs out, or a stop condition of
-`SKILL.md` holds. Each time: `scripts/queue/queue.sh next`, then do what it says.
+`SKILL.md` holds. Each time: `scripts/queue/queue.sh next`, then do what its first line says.
+
+`next` also reads `main`'s recent push runs once (entry 425). A `MAIN_RED <run line>` line after the answer is an
+unacknowledged red run of `main`, with a `MAIN_RED_HINT` line: stop before the next push and handle it as at the start of
+a task (`pr-workflow`, "Before starting"). A `MAIN_UNKNOWN <reason>` line says the runs could not be read: report it; it
+blocks nothing by itself. `scripts/wait-for-checks.sh` prints the same lines when a wait ends, before its last line.
 
 Every `add` and `set` ends with `next: <line>`, the answer `next` would give after that change.
 Act on it: the scripts decide the order, not the plan you made earlier.

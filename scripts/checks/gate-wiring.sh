@@ -67,6 +67,7 @@ swiftlint	fast	create	iosApp/TrailMetrics/Planted.swift	let planted = try! Strin
 @group ios-swiftlint	fast	stub	-	-	planted self-test failure
 android lint	build	create	androidApp/app/src/main/res/values-de/planted.xml	<resources><string name="planted">x</string></resources>\n	ExtraTranslation|MissingTranslation
 detekt	build	create	domain/src/commonMain/kotlin/Planted.kt	class Planted {\n    lateinit var planted: String\n}\n	LateinitUsage
+coverage verify (static)	build	replace	config/kover-floors.properties	(?m)^domain=\d+$=>domain=100	Rule violated: lines covered percentage is [0-9.]+, but expected minimum is 100
 TABLE
 )"
 # The change that makes every static check due: one source file per platform.

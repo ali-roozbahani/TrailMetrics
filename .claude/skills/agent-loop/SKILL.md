@@ -198,7 +198,8 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   has answered a question that was its only reason, it becomes an agent entry (`queue.sh set <slug> kind=agent`).
   Board instead: an owner-opened decision or design, an epic, an owner-opened sweep finding, a flake at count 3, the
   records of a roadmap step.
-- Do what `scripts/queue/queue.sh next` prints (`add` and `set` end with a `next:` line that is the
+- Do what the first line of `scripts/queue/queue.sh next` says (a `MAIN_RED` line after it is a red run of `main`:
+  stop before the next push and report it, `queue.md`, "The cycle"; `add` and `set` end with a `next:` line that is the
   same answer: follow it, not your own plan, so a second entry is built only while the first is
   pushed), and record every change of an entry's state with
   `queue.sh set` before the next action. At `PUSH`: merge `origin/main` when behind, then review

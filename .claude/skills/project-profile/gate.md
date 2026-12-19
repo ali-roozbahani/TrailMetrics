@@ -68,7 +68,8 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   stop in a test, build or later step is. A step after it did not run, so it is neither passed nor failed.
 - **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
   groups, `config/workflow/gate-steps.sh` the steps of each, and its `gate_expected_steps` the exact list the gate's self-test pins): the repo checks and script self-tests, the static checks of both
-  platforms (SwiftLint, Android lint, detekt), the checks before the long steps, the diff checks of group (w)
+  platforms (SwiftLint, Android lint, detekt, then the coverage floors of the modules the diff changes: `coverage verify
+  (static)`, every module when the floors or the settings cannot be read), the checks before the long steps, the diff checks of group (w)
   (`gate wiring`, then `second project`), the unit tests of both, coverage verify and the builds, then
   the Android UI tests and the iOS UI tests. A step never runs before one it depends on. Before the long
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
@@ -162,7 +163,9 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 
 ## The gate's cost, as measured here
 
-- `--static` (the repo checks, the self-tests and the lint-type steps) took 13 to 60 s in the gates of 2026-12-09.
+- `--static` (the repo checks, the self-tests and the lint-type steps) took 13 to 60 s in the gates of 2026-12-09, before
+  `coverage verify (static)` (entry 424), which adds 10 to 13 s for a changed floored module whose unit tests rerun (core-ui,
+  warm daemon, 2026-12-19) and under 2 s when they are up to date.
 - In the gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
   the Android UI tests took 255 s of 313 s.
 - Heavy runs: one at a time on this Mac (16 GB: two concurrent Gradle or `xcodebuild` runs took twice
