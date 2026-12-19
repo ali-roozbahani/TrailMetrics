@@ -40,8 +40,17 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   own PR, named or picked with `check-board.sh --next`, is the exception.
 - **A follow-up that needs the owner is still an entry** (`pr-workflow`, "Board", rule 1): `--kind owner`, at
   the end of the queue, with the question and one recommended option in the report; the rest of the queue goes on,
-  and the entry is built after the owner answers. `queue.sh` has no status for "waiting for the owner"; `kind owner`
-  and the report carry it.
+  and the entry is built after the owner answers. `kind owner` and the report carry it.
+- **Waiting for the owner** (owner decision of 2026-12-19): an owner entry that the owner holds, or that waits for an
+  answer of the owner, before it is built, has the status `waiting`. It is set only on the owner's explicit word,
+  recorded in the entry's log: `queue.sh set <slug> status=waiting owner_word='<the owner's sentence, or its date and
+  source>'` (the log is a section `## Queue log` at the end of the entry's task text). `queue.sh` refuses it for an agent
+  entry and for an entry that has a branch (locally or on `origin`), a PR or a status other than `planned`. A waiting
+  entry, and an entry that comes after one, is never named by `next` for BUILD, PUSH or HOLD; when nothing else is open,
+  `next` prints `WAIT <slug> #- owner`. When the owner answers or says go, the entry goes back with `queue.sh set <slug>
+  status=planned owner_word='<the answer or go>'` and is started at once, one entry at a time, never in a batch:
+  `queue.sh` refuses the way back unless `next` then prints `BUILD <slug>`; when it refuses, finish what it names, then set
+  it back. `queue.sh waiting` lists the waiting entries.
 - **An answered question ends `kind owner`.** When the owner has answered and the question was the entry's only
   reason for `kind owner`, run `queue.sh set <slug> kind=agent` at once: before it is built, or, for an entry
   already built or pushed, when the answer comes (an entry added before this rule included). It is then an
@@ -93,6 +102,8 @@ Act on it: the scripts decide the order, not the plan you made earlier.
   push and `gh pr create --base main --title "<PR title>" --body-file <file>`, then `set <slug> status=pushed pr=<N>`. When the PR opens,
   put `(#<N>)` in place of `(queue: <slug>)` in the parent's description (`scripts/set-pr-body.sh
   <parent PR> <parent draft>`, also when the parent is merged). Then watch it (section 6).
+- `WAIT <slug> #- owner`: nothing is pushed and every open entry waits for the owner (`waiting`, or after a waiting
+  entry): report them (`queue.sh waiting`) and end the run as at `DONE`.
 - `WAIT <slug> #<N> <kind>`: nothing is left to build. While the PR's own checks run, the wait is
   section 6 (`scripts/wait-for-checks.sh`). Otherwise, and for every PR handed to the owner, run
   `scripts/queue/watch-prs.sh --wait` as a background command (`run_in_background`, timeout above

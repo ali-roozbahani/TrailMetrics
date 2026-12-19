@@ -6,8 +6,9 @@
 #
 #   scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]
 #   scripts/queue/queue.sh task <slug>
-#   scripts/queue/queue.sh set <slug> <field>=<value>...     fields: status, pr, branch, kind
+#   scripts/queue/queue.sh set <slug> <field>=<value>...     fields: status, pr, branch, kind, owner_word
 #   scripts/queue/queue.sh show
+#   scripts/queue/queue.sh waiting
 #   scripts/queue/queue.sh next
 #   scripts/queue/queue.sh may-push <branch>
 #   scripts/queue/queue.sh --self-test
@@ -21,7 +22,7 @@
 # entry, lines starting with `#` ignored:
 #   order  slug  branch  after  kind  status  pr
 #   order   integer given by `add` (insertion order; below every other with --first)    after   a slug, or `-`
-#   kind    agent | owner                                status  planned | building | ready | pushed | merged | dropped
+#   kind    agent | owner                     status  planned | building | ready | pushed | waiting | merged | dropped
 #   pr      the PR number, or `-`
 # An entry is open while its status is not `merged` or `dropped`. Queue order: agent entries before
 # owner entries, then by `order`. There is no limit on open entries (owner decision of 2026-11-27): a
@@ -36,12 +37,25 @@
 # `merged` or `dropped` and the text is older than 3 days, never the text of an open entry. The text
 # is what the task template (`task-template.md`) asks for: what to do, its scope, when it is done.
 #
+# Waiting for the owner (owner decision of 2026-12-19): `waiting` is the status of an owner entry that the owner holds, or
+# that waits for an answer of the owner, before it is built. It is set only on the owner's explicit word:
+#   set <slug> status=waiting owner_word=<the owner's sentence, or its date and source>
+# and refused for an agent entry, for an entry that is not `planned`, and for an entry that has a branch: its branch exists
+# in the clone of the current directory (refs/heads/<branch> or refs/remotes/origin/<branch>), or the clone cannot be read.
+# When the owner answers or says go, it goes back with `set <slug> status=planned owner_word=<...>`, one entry at a time, and
+# is started at once: the way back is refused unless `next` would then print `BUILD <slug>` (so a second entry cannot go
+# back while the first is not built yet, and an entry behind other open work waits as it is). The owner's words are appended to the entry's log: a section `## Queue log` at the end of its task
+# text (`task <slug>` prints it), one dated line per change. From `waiting` an entry goes to `planned` or `dropped` only, and
+# `kind=agent` is refused while it waits, so an agent entry is never in it. `waiting` prints the slugs of the waiting
+# entries in queue order, one per line (the epic start report lists them).
+#
 # add refuses: no task text (no --task, a file that is not there, an empty or blank text), a slug
 #   already in the file, --first together with --after, an --after slug that is not in the file or is dropped, an agent entry after an owner entry, a branch already in the file, a branch
 #   without a feature/, bugfix/ or chore/ prefix. A new entry is `planned` with PR `-`.
 # set refuses: an unknown slug, field or status, a PR that is not a number or `-`; status `pushed`
 #   without a PR number, for an entry that is not `ready`, while another entry is pushed, for an
-#   entry that is not the first open one in queue order, or whose parent is not merged; status
+#   entry that is not the first open one in queue order (waiting entries and the entries after them not counted), or whose
+#   parent is not merged; status `waiting` and the way back as "Waiting for the owner" says; `owner_word` with any other change; status
 #   `merged` without a PR number, or for an entry that is not `pushed`, and status `dropped` for an entry
 #   that an open entry comes after (it would hold that entry; `set <slug> --force status=dropped` overrides);
 #   kind other than `agent`, kind for an entry that is already `agent`, is merged or dropped, or whose parent is an
@@ -57,11 +71,14 @@
 #   BUILD <slug>                  the first `planned` entry whose parent is ready, pushed or merged
 #                                 (or that has none); a dependent one is built on the parent's branch
 #   WAIT <slug> #<pr> <kind>      an entry is pushed and nothing is left to build
+#   WAIT <slug> #- owner          nothing is pushed and every open entry is waiting, or comes after a waiting one: the
+#                                 first waiting entry in queue order
 #   HOLD <slug> after <parent>    nothing is pushed and the first open entry cannot go on because
 #                                 its parent is dropped: re-point or drop it
 #   DONE                          no open entry
 # While nothing is pushed, a first open entry that is not ready is built (FINISH_BUILD, BUILD) before
-# anything else; while an entry is pushed, the other entries are built in queue order.
+# anything else; while an entry is pushed, the other entries are built in queue order. A waiting entry, and an entry that
+# comes after one (`--after`, at any depth), is skipped: `next` never names it for BUILD, PUSH or HOLD.
 #
 # add and set end with a line `next: <what next would print>`, so the agent reads its next action
 # from the script, not from its own plan: after `add` of the first entry it says BUILD, after `set
@@ -80,7 +97,7 @@
 #   OUTSIDE <branch>        exit 0   no entry has this branch (a task outside the queue, an epic branch)
 #   ALLOW <slug> PUSH       exit 0   `next` prints `PUSH <slug>`: the entry's first push and its PR
 #   ALLOW <slug> pushed #N  exit 0   the entry is pushed: a new commit for its open PR (a CI fix, a merge)
-#   REFUSE <slug> ...       exit 1   any other state: planned, building, ready behind another entry,
+#   REFUSE <slug> ...       exit 1   any other state: planned, building, waiting, ready behind another entry,
 #                                    merged or dropped
 # A missing queue file is OUTSIDE for every branch; an unreadable one, or settings that cannot be read, exits 2 (the hook
 # then blocks).
@@ -106,9 +123,9 @@ QUEUE_FROM_SETTINGS=0
 TAB="$(printf '\t')"
 USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]
        scripts/queue/queue.sh task <slug>
-       scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch, kind=agent)
+       scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch, kind=agent, owner_word)
        scripts/queue/queue.sh may-push <branch>
-       scripts/queue/queue.sh show | next | --self-test"
+       scripts/queue/queue.sh show | next | waiting | --self-test"
 
 usage() { echo "$USAGE" >&2; exit 2; }
 refuse() { echo "queue: refused: $*" >&2; exit 1; }
@@ -134,7 +151,7 @@ entries() {
     awk -F '\t' -v f="$QUEUE_FILE" '
         /^#/ || /^[[:space:]]*$/ { next }
         NF != 7 || $1 !~ /^-?[0-9]+$/ || $5 !~ /^(agent|owner)$/ ||
-        $6 !~ /^(planned|building|ready|pushed|merged|dropped)$/ || $7 !~ /^([0-9]+|-)$/ {
+        $6 !~ /^(planned|building|ready|pushed|waiting|merged|dropped)$/ || $7 !~ /^([0-9]+|-)$/ {
             printf "queue: %s:%d is not <order> <slug> <branch> <after> <kind> <status> <pr>\n", f, NR > "/dev/stderr"; bad = 1; exit 2
         }
         { print }
@@ -285,11 +302,48 @@ clean_workspace() {
     fi
 }
 
+# BLOCKED_AWK: awk functions over the arrays slug[], after[], st[] and idx[slug] (1..n): blocked(i) is true for a waiting
+# entry and for an entry that comes after one, at any depth (see the header, "Waiting for the owner").
+BLOCKED_AWK='
+function blocked(i,   d, j) {
+    for (d = 0; d <= n; d++) {
+        if (st[i] == "waiting") return 1
+        if (after[i] == "-" || !(after[i] in idx)) return 0
+        j = idx[after[i]]
+        if (st[j] == "merged" || st[j] == "dropped") return 0
+        i = j
+    }
+    return 0
+}'
+
+# branch_exists <branch>: 0 when the branch is in the clone of the current directory, locally or on origin; 1 when it is not;
+# 2 when the clone cannot be read (then `waiting` is refused: fail closed).
+branch_exists() {
+    git rev-parse --is-inside-work-tree > /dev/null 2>&1 || return 2
+    git show-ref --verify --quiet "refs/heads/$1" && return 0
+    git show-ref --verify --quiet "refs/remotes/origin/$1" && return 0
+    return 1
+}
+
+# log_owner_word <slug> <change> <text>: appends one dated line to the entry's log, the `## Queue log` section at the end of
+# its task text.
+log_owner_word() {
+    local f tmp
+    f="$(task_file "$1")"
+    [ -f "$f" ] || refuse "'$1' has no task text ($f is missing), so its log cannot be written"
+    tmp="$(mktemp)"
+    { cat -- "$f"
+      grep -qxF '## Queue log' "$f" || printf '\n## Queue log\n\n'
+      printf -- "- %s %s, the owner's word: %s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$3"; } > "$tmp" \
+        && cp -- "$tmp" "$f.tmp.$$" && mv -- "$f.tmp.$$" "$f" || die "cannot write $f"
+    rm -f -- "$tmp"
+}
+
 # print_next: the line `next` would print, after the change just made.
 print_next() { echo "next: $(cmd_next)"; }
 
 cmd_set() {
-    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0
+    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0 word="" wordset=0 rc
     [ -n "$slug" ] && [ "$#" -ge 2 ] || usage
     shift
     entries > /dev/null
@@ -302,8 +356,8 @@ cmd_set() {
         [ "$key" != "$kv" ] || usage
         case "$key" in
             status)
-                case "$val" in planned | building | ready | pushed | merged | dropped) status="$val" ;;
-                    *) refuse "status '$val' is not planned, building, ready, pushed, merged or dropped" ;; esac ;;
+                case "$val" in planned | building | ready | pushed | waiting | merged | dropped) status="$val" ;;
+                    *) refuse "status '$val' is not planned, building, ready, pushed, waiting, merged or dropped" ;; esac ;;
             pr) [[ "$val" =~ ^([0-9]+|-)$ ]] || refuse "pr '$val' is not a number or -"; pr="$val" ;;
             branch)
                 [[ "$val" =~ ^(feature|bugfix|chore)/[A-Za-z0-9._/-]+$ ]] || refuse "branch '$val' has no feature/, bugfix/ or chore/ prefix"
@@ -313,7 +367,11 @@ cmd_set() {
             kind)
                 [ "$val" = agent ] || refuse "kind '$val': set changes an owner entry to agent only (kind owner is given by add)"
                 kind="$val"; kindset=1 ;;
-            *) refuse "unknown field '$key' (status, pr, branch, kind)" ;;
+            owner_word)
+                [ -n "$(printf '%s' "$val" | tr -d '[:space:]')" ] || refuse "owner_word is empty: give the owner's sentence, or its date and source"
+                case "$val" in *"$TAB"* | *$'\n'* | *$'\r'*) refuse "owner_word is one line, with no tab" ;; esac
+                word="$val"; wordset=1 ;;
+            *) refuse "unknown field '$key' (status, pr, branch, kind, owner_word)" ;;
         esac
     done
     if [ "$kindset" = 1 ]; then
@@ -325,6 +383,26 @@ cmd_set() {
                 *) refuse "the parent '$parent' is an open owner entry; an agent entry cannot come after it (owner entries are pushed last)" ;; esac
         fi
     fi
+    if [ "$status" = waiting ] && [ "$old" != waiting ]; then
+        [ "$wordset" = 1 ] || refuse "status waiting is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>"
+        [ "$kind" = owner ] || refuse "'$slug' is an agent entry; only an owner entry waits for the owner"
+        [ "$old" = planned ] || refuse "'$slug' is $old; only a planned entry, not built yet, becomes waiting"
+        [ "$pr" = - ] || refuse "'$slug' has PR #$pr; only an entry that is not built becomes waiting"
+        branch_exists "$branch" && rc=0 || rc=$?
+        [ "$rc" != 0 ] || refuse "'$slug' has a branch ($branch exists); only an entry that is not built becomes waiting"
+        [ "$rc" != 2 ] || refuse "the clone of the current directory cannot be read, so it is not known whether $branch exists; run it in the clone"
+    fi
+    if [ "$old" = waiting ] && [ "$status" != waiting ]; then
+        case "$status" in planned | dropped) ;;
+            *) refuse "'$slug' is waiting; it goes back to planned (owner_word=<the owner's answer or go>) or is dropped" ;; esac
+        if [ "$status" = planned ] && [ "$wordset" != 1 ]; then
+            refuse "'$slug' goes back to planned only on the owner's word: add owner_word=<the owner's answer or go>"
+        fi
+    fi
+    if [ "$status" = waiting ] && [ "$kindset" = 1 ]; then refuse "'$slug' is waiting; an agent entry never waits (set it planned first)"; fi
+    if [ "$wordset" = 1 ] && ! { [ "$status" = waiting ] && [ "$old" != waiting ]; } && ! { [ "$old" = waiting ] && [ "$status" = planned ]; }; then
+        refuse "owner_word goes with status=waiting, or with status=planned for a waiting entry"
+    fi
     if [ "$status" = dropped ] && [ "$old" != dropped ] && [ "$force" != 1 ]; then
         other="$(entries | awk -F '\t' -v s="$slug" '$4 == s && $6 != "merged" && $6 != "dropped" { print $2; exit }')"
         [ -z "$other" ] || refuse "'$other' comes after '$slug' and is open; dropping '$slug' would hold it (merged is the status of a merged PR; or add --force)"
@@ -334,7 +412,9 @@ cmd_set() {
         [ "$old" = ready ] || refuse "'$slug' is $old; only a ready entry is pushed"
         other="$(entries | awk -F '\t' -v s="$slug" '$6 == "pushed" && $2 != s { print $2; exit }')"
         [ -z "$other" ] || refuse "'$other' is pushed; one PR of the queue is pushed at a time"
-        first="$(sorted | awk -F '\t' '$6 != "merged" && $6 != "dropped" { print $2; exit }')"
+        first="$(sorted | awk -F '\t' "$BLOCKED_AWK"'
+            { n++; slug[n] = $2; after[n] = $4; st[n] = $6; idx[$2] = n }
+            END { for (i = 1; i <= n; i++) if (st[i] != "merged" && st[i] != "dropped" && !blocked(i)) { print slug[i]; exit } }')"
         [ "$first" = "$slug" ] || refuse "'$first' comes first in the queue; '$slug' is pushed after it is merged"
         parent="$(field "$slug" 4)"
         if [ "$parent" != - ] && [ "$(field "$parent" 6)" != merged ]; then
@@ -348,6 +428,15 @@ cmd_set() {
     tmp="$(mktemp)"
     awk -F '\t' -v OFS='\t' -v s="$slug" -v st="$status" -v p="$pr" -v b="$branch" -v k="$kind" '
         !/^#/ && NF == 7 && $2 == s { $3 = b; $5 = k; $6 = st; $7 = p } { print }' "$QUEUE_FILE" > "$tmp"
+    if [ "$old" = waiting ] && [ "$status" = planned ]; then
+        # Started at once, one entry at a time: after the change, `next` must name this entry for BUILD.
+        other="$QUEUE_FILE"; QUEUE_FILE="$tmp"; first="$(cmd_next)"; QUEUE_FILE="$other"
+        if [ "$first" != "BUILD $slug" ]; then
+            rm -f -- "$tmp"
+            refuse "'$slug' would not be started at once: after it, the queue would say '$first'; finish that first, then set it back to planned"
+        fi
+    fi
+    if [ "$wordset" = 1 ]; then log_owner_word "$slug" "$old -> $status" "$word"; fi
     write_file "$tmp"
     rm -f -- "$tmp"
     [ "$kind" = "$oldkind" ] || echo "set $slug: kind $oldkind -> $kind"
@@ -371,6 +460,13 @@ cmd_show() {
         }'
 }
 
+# waiting: the slugs of the waiting entries, in queue order, one per line.
+cmd_waiting() {
+    local rows
+    rows="$(sorted)" || exit 2
+    printf '%s\n' "$rows" | awk -F '\t' 'NF == 7 && $6 == "waiting" { print $2 }'
+}
+
 # may-push <branch>: whether a push of <branch>, or a PR from it, is allowed by the queue (see the header).
 cmd_may_push() {
     local branch="${1#refs/heads/}" row slug status pr nxt
@@ -388,9 +484,9 @@ cmd_may_push() {
 cmd_next() {
     local rows
     rows="$(sorted)" || exit 2
-    printf '%s\n' "$rows" | awk -F '\t' '
+    printf '%s\n' "$rows" | awk -F '\t' "$BLOCKED_AWK"'
         NF != 7 { next }
-        { n++; slug[n] = $2; after[n] = $4; kind[n] = $5; st[n] = $6; pr[n] = $7; status[$2] = $6 }
+        { n++; slug[n] = $2; after[n] = $4; kind[n] = $5; st[n] = $6; pr[n] = $7; status[$2] = $6; idx[$2] = n }
         function open(i) { return st[i] != "merged" && st[i] != "dropped" }
         function parent_ok(i, want,   p) {   # want: "merged" or "built"
             if (after[i] == "-") return 1
@@ -409,8 +505,11 @@ cmd_next() {
                 if (build()) exit 0
                 print "WAIT " slug[pushed] " #" pr[pushed] " " kind[pushed]; exit 0
             }
-            for (i = 1; i <= n; i++) if (open(i)) { first = i; break }
-            if (!first) { print "DONE"; exit 0 }
+            for (i = 1; i <= n; i++) if (open(i) && !blocked(i)) { first = i; break }
+            if (!first) {
+                for (i = 1; i <= n; i++) if (st[i] == "waiting") { print "WAIT " slug[i] " #- owner"; exit 0 }
+                print "DONE"; exit 0
+            }
             # A parent always sorts ahead of its child, so the first open entry has a parent that is
             # merged, or dropped (or missing from a hand-edited file): the entry cannot go on.
             if (!parent_ok(first, "merged")) { print "HOLD " slug[first] " after " after[first]; exit 0 }
@@ -508,6 +607,58 @@ two_projects_cases() {
     check "two projects: the shared folder holds the lock and nothing else" "agent-workspace/queue agent-workspace/queue/locks" 0 sh -c "cd '$home' && echo \$(find agent-workspace -mindepth 1 -type d | sort)"
 }
 
+# The cases of the status `waiting` (see the header, "Waiting for the owner"). They use self_test's `tmp`, `check`, `q`,
+# `fresh` and `line`, and run in a clone of their own, which has the branch chore/built locally and chore/remote on origin.
+waiting_cases() {
+    local r="$tmp/wclone"
+    git init -q "$tmp/wseed" && git -C "$tmp/wseed" commit -q --allow-empty -m one && git -C "$tmp/wseed" branch chore/remote
+    git clone -q "$tmp/wseed" "$r" 2>/dev/null && git -C "$r" branch chore/built
+    w() { (cd "$r" && q "$@"); }
+    wtask() { mkdir -p "$(dirname "$QF")/tasks"; echo "Task of $1." > "$(dirname "$QF")/tasks/$1.md"; }
+
+    fresh wt1; line 1 o1 - owner planned -; line 2 o2 - owner planned -; line 3 c - owner planned -; wtask o1; wtask o2
+    sed -i.bak 's/^3\tc\tchore\/c\t-/3\tc\tchore\/c\to1/' "$QF" && rm -f "$QF.bak"
+    check "waiting: only on the owner's word" "queue: refused: status waiting is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>" 1 w set o1 status=waiting
+    check "waiting: an empty owner_word is refused" "queue: refused: owner_word is empty: give the owner's sentence, or its date and source" 1 w set o1 status=waiting "owner_word= "
+    check "waiting: owner_word with another change is refused" "queue: refused: owner_word goes with status=waiting, or with status=planned for a waiting entry" 1 w set o1 status=building owner_word=x
+    check "waiting: set on the owner's word" "set o1: status waiting, pr -, branch chore/o1" 0 w set o1 status=waiting "owner_word=owner, 2026-12-19 chat: hold it"
+    check "waiting: the owner's word is in the entry's log, dated" "1" 0 sh -c "grep -cx -- '- [0-9]*-[0-9]*-[0-9]*T[0-9:]*Z planned -> waiting, the owner.s word: owner, 2026-12-19 chat: hold it' '$(dirname "$QF")/tasks/o1.md'"
+    check "waiting: the log has its heading" "## Queue log" 0 cat "$(dirname "$QF")/tasks/o1.md"
+    check "waiting: the task text is kept above the log" "Task of o1." 0 sh -c "head -1 '$(dirname "$QF")/tasks/o1.md'"
+    check "waiting: the next owner entry is built, the child of the waiting one is not" "BUILD o2" 0 w next
+    check "waiting: a second entry on the owner's word" "next: WAIT o1 #- owner" 0 w set o2 status=waiting owner_word=hold
+    check "next: only waiting owner entries (and a child of one) print WAIT for the first" "WAIT o1 #- owner" 0 w next
+    check "waiting: lists the waiting entries in queue order" "o1 o2" 0 sh -c "cd '$r' && echo \$(QUEUE_FILE='$QF' bash '$SELF' waiting)"
+    check "may-push: a waiting entry is refused" "REFUSE o1 is waiting and the queue says 'WAIT o1 #- owner', not 'PUSH o1'" 1 w may-push chore/o1
+    check "waiting: a waiting entry is not built" "queue: refused: 'o1' is waiting; it goes back to planned (owner_word=<the owner's answer or go>) or is dropped" 1 w set o1 status=building
+    check "waiting: kind=agent is refused while it waits" "queue: refused: 'o1' is waiting; an agent entry never waits (set it planned first)" 1 w set o1 kind=agent
+    check "waiting: back to planned only on the owner's word" "queue: refused: 'o1' goes back to planned only on the owner's word: add owner_word=<the owner's answer or go>" 1 w set o1 status=planned
+    check "waiting: back to planned on the owner's go, and started at once" "next: BUILD o1" 0 w set o1 status=planned "owner_word=go, 2026-12-20"
+    check "waiting: the go is in the log" "1" 0 sh -c "grep -c 'waiting -> planned, the owner.s word: go, 2026-12-20' '$(dirname "$QF")/tasks/o1.md'"
+    check "waiting: one entry at a time, never a batch" "queue: refused: 'o2' would not be started at once: after it, the queue would say 'BUILD o1'; finish that first, then set it back to planned" 1 w set o2 status=planned owner_word=go
+    check "waiting: the refused go leaves no log line" "0" 0 sh -c "grep -c 'waiting -> planned' '$(dirname "$QF")/tasks/o2.md' || true"
+
+    fresh wt2; line 1 a - agent planned -; line 2 o - owner planned -; wtask o
+    check "waiting: an agent entry never waits" "queue: refused: 'a' is an agent entry; only an owner entry waits for the owner" 1 w set a status=waiting owner_word=x
+    check "next: a waiting owner entry and a planned agent entry build the agent entry" "next: BUILD a" 0 w set o status=waiting owner_word=x
+    check "waiting: the go is refused while other work comes first" "queue: refused: 'o' would not be started at once: after it, the queue would say 'BUILD a'; finish that first, then set it back to planned" 1 w set o status=planned owner_word=go
+
+    fresh wt3; line 1 built - owner planned -; line 2 remote - owner planned -; line 3 rd - owner ready -; line 4 pr - owner planned 7
+    check "waiting: an entry whose branch exists is refused" "queue: refused: 'built' has a branch (chore/built exists); only an entry that is not built becomes waiting" 1 w set built status=waiting owner_word=x
+    check "waiting: an entry whose branch is on origin is refused" "queue: refused: 'remote' has a branch (chore/remote exists); only an entry that is not built becomes waiting" 1 w set remote status=waiting owner_word=x
+    check "waiting: a ready entry is refused" "queue: refused: 'rd' is ready; only a planned entry, not built yet, becomes waiting" 1 w set rd status=waiting owner_word=x
+    check "waiting: an entry with a PR is refused" "queue: refused: 'pr' has PR #7; only an entry that is not built becomes waiting" 1 w set pr status=waiting owner_word=x
+    check "waiting: outside a clone it is refused" "queue: refused: the clone of the current directory cannot be read, so it is not known whether chore/pr2 exists; run it in the clone" 1 sh -c "cd '$tmp' && printf '5\tpr2\tchore/pr2\t-\towner\tplanned\t-\n' >> '$QF' && QUEUE_FILE='$QF' bash '$SELF' set pr2 status=waiting owner_word=x"
+
+    fresh wt4; line 1 p - agent pushed 12; line 2 o - owner waiting -
+    check "next: a pushed entry and a waiting one wait for the pushed PR" "WAIT p #12 agent" 0 w next
+    fresh wt5; line 1 o - owner waiting -; line 2 r - owner ready -
+    check "next: a ready entry behind a waiting one is pushed" "PUSH r" 0 w next
+    check "may-push: so its push is allowed" "ALLOW r PUSH" 0 w may-push chore/r
+    check "set: and it can be recorded as pushed" "set r: status pushed, pr 20, branch chore/r" 0 w set r status=pushed pr=20
+    check "waiting: a waiting entry can be dropped" "set o: status dropped, pr -, branch chore/o" 0 w set o status=dropped
+}
+
 self_test() {
     local tmp fails=0 out rc
     tmp="$(mktemp -d)"
@@ -571,9 +722,9 @@ self_test() {
     check "owner entries last" "4      o2    chore/o2  o      owner  planned  -" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | tail -1"
     check "next builds the first entry" "BUILD a" 0 q next
     check "set unknown slug" "queue: refused: 'zz' is not in the queue" 1 q set zz status=ready
-    check "set bad status" "queue: refused: status 'done' is not planned, building, ready, pushed, merged or dropped" 1 q set a status=done
+    check "set bad status" "queue: refused: status 'done' is not planned, building, ready, pushed, waiting, merged or dropped" 1 q set a status=done
     check "set bad pr" "queue: refused: pr 'x1' is not a number or -" 1 q set a pr=x1
-    check "set bad field" "queue: refused: unknown field 'after' (status, pr, branch, kind)" 1 q set a after=b
+    check "set bad field" "queue: refused: unknown field 'after' (status, pr, branch, kind, owner_word)" 1 q set a after=b
     check "set kind owner refused" "queue: refused: kind 'owner': set changes an owner entry to agent only (kind owner is given by add)" 1 q set a kind=owner
     check "set kind agent on an agent entry refused" "queue: refused: 'a' is already an agent entry" 1 q set a kind=agent
     check "an owner entry after an open owner entry stays owner" "queue: refused: the parent 'o' is an open owner entry; an agent entry cannot come after it (owner entries are pushed last)" 1 q set o2 kind=agent
@@ -795,6 +946,7 @@ self_test() {
     check "may-push: an unreadable queue file exits 2" "queue: $QF:1 is not <order> <slug> <branch> <after> <kind> <status> <pr>" 2 q may-push chore/a
     check "may-push without a branch is a usage error" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q may-push
 
+    waiting_cases
     settings_cases
     two_projects_cases
 
@@ -808,6 +960,7 @@ case "${1:-}" in
     add) shift; need_queue_file; locked add "$@" ;;
     set) shift; need_queue_file; locked set "$@" ;;
     show) [ "$#" = 1 ] || usage; need_queue_file; cmd_show ;;
+    waiting) [ "$#" = 1 ] || usage; need_queue_file; cmd_waiting ;;
     task) [ "$#" = 2 ] || usage; need_queue_file; cmd_task "$2" ;;
     next) [ "$#" = 1 ] || usage; need_queue_file; cmd_next ;;
     may-push) [ "$#" = 2 ] || usage; need_queue_file; cmd_may_push "$2" ;;
