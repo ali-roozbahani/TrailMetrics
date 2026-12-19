@@ -64,8 +64,8 @@ scripts/main-ui-run.sh --status        # the last full UI run of main, and wheth
 - Anything else (another login or clone, a dirty tree, a pull that can't fast-forward): stop
   and report.
 - `scripts/prune-merged-branches.sh` deletes every local branch whose PR is `MERGED`, and every branch with no PR whose
-  tip is on `origin/main` (`NO_PR-on-main`, with `git branch -d`, such as an epic's subtask branches), and keeps
-  the rest; the `OPEN #n` and `NO_PR` lines it prints go in the report. A hook refuses to create a
+  tip came to `origin/main` through a merge (`NO_PR-on-main`, with `git branch -d`, such as an epic's subtask branches;
+  a new branch made from `main` with no commit of its own is kept), and keeps the rest; the `OPEN #n` and `NO_PR` lines it prints go in the report. A hook refuses to create a
   new branch until `scripts/prune-merged-branches.sh --check` exits 0 (exit 4 is unknown: report
   it, don't bypass). Whether GitHub deletes the remote branch itself is a repository setting
   (`project-profile`, `github.md`).
