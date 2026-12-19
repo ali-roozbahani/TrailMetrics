@@ -23,12 +23,25 @@ struct Springboard {
     /// Waits for the system's location alert and answers "Don’t Allow". A test that runs the real app with the
     /// disclosure accepted calls it: the real app asks at launch, and an alert left unanswered stays up after the app
     /// is terminated and its location answer reset, so the next test would meet it (the Route tests fail on it,
-    /// `launchedRouteScenario(_:)`).
-    func answerLocationAlertWithDontAllow() {
+    /// `launchedRouteScenario(_:)`). When no alert comes, a screenshot of the whole screen is kept in the test's result
+    /// first, named after `caller` (the test, by default) and the time: the message alone does not say what was up
+    /// instead (an alert already answered, another app, a sheet).
+    func answerLocationAlertWithDontAllow(caller: String = #function) {
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "The real app did not ask for location")
+        let appeared = alert.waitForExistence(timeout: 10)
+        if !appeared {
+            attachScreen(named: "No location alert in \(caller) at \(Date.now.ISO8601Format())")
+        }
+        XCTAssertTrue(appeared, "The real app did not ask for location")
         let dontAllow = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
         XCTAssertTrue(dontAllow.exists, "The location alert has no Don’t Allow: '\(alert.label)'")
         dontAllow.tap()
+    }
+
+    private func attachScreen(named name: String) {
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        XCTContext.runActivity(named: name) { $0.add(screenshot) }
     }
 }
