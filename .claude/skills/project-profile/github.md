@@ -75,8 +75,9 @@ Word for word from `pr-workflow`, `enforcement-and-history.md`, as it was before
 
 From `pr-workflow`, "Before starting":
 
-- `scripts/prune-merged-branches.sh` deletes every local branch whose PR is `MERGED` and keeps
-  the rest; the `OPEN #n` and `NO_PR` lines it prints go in the report. GitHub deletes the remote branch itself ("Automatically delete head
+- `scripts/prune-merged-branches.sh` deletes every local branch whose PR is `MERGED`, and every branch with no PR whose
+  tip came to `origin/main` through a merge (`NO_PR-on-main`, with `git branch -d`, such as an epic's subtask branches;
+  a new branch made from `main` with no commit of its own is kept), and keeps the rest; the `OPEN #n` and `NO_PR` lines it prints go in the report. GitHub deletes the remote branch itself ("Automatically delete head
   branches" is on).
 - An unacknowledged `failure` of a push run of `main`: the Android and iOS jobs run on a full push run of `main`, after
   the merge, and on no pull request but an epic PR (owner decisions of 2026-11-30 and 2026-12-03), so a red build or test job is most likely a `defect` of the merged

@@ -28,6 +28,10 @@
 # scripts/lib/project-config.sh) give the platforms and their suites (`ui_suites`: label, command, limit key, log suffix),
 # `state_dir`, and `workspace`, where the logs go.
 #
+# A red suite says why (entry 427): `fail (test failure)`, `fail (time limit after all <n> tests passed)` or `fail (time
+# limit, tests still running or not known)`, in its own line, in the run's last line and in the queue entry. All three are
+# red. The flake record names the suite (scripts/ui-flake.sh `--suite`), so a pass is compared with the same suite only.
+#
 # A run needs the clone on a clean `main` that equals `origin/main` (the git-ignored secrets files live in this clone),
 # fetches first, runs every suite of the settings in their order (a suite can be one that runs here and not in the per-PR
 # gate: the Release-configuration smoke test of an app, owner decision of 2026-12-08)
@@ -133,18 +137,34 @@ decide() {
     esac
 }
 
-run_suite() { # <platform id> <label> <limit> <logfile> <command> [<argument>...]: prints pass or fail
-    local platform="$1" label="$2" limit="$3" log="$4" command="$5" status
-    shift 5
+# failure_kind <status> <log>: why a suite is red (entry 427). 124 is run-limited.sh's time limit; whether every test
+# had passed by then is read from the log's summary of the whole run, XCTest's `Test Suite 'All tests' passed` (or
+# 'Selected tests') and the `Executed <n> tests, with 0 failures` line under it; a class's own summary line does not count.
+# A log without that summary (the Android suite prints none of the whole run) is "still running or not known". Every
+# kind is a failure: red stays red.
+failure_kind() {
+    local n=""
+    if [ "$1" != 124 ]; then echo "test failure"; return 0; fi
+    n="$(awk '/^Test Suite .(All tests|Selected tests). passed/ { whole = 1; next }
+        whole && match($0, /Executed [0-9]+ tests?, with 0 failures/) { split(substr($0, RSTART, RLENGTH), w, " "); print w[2]; exit }' "$2" 2>/dev/null)"
+    if [ -n "$n" ]; then echo "time limit after all $n tests passed"; else echo "time limit, tests still running or not known"; fi
+}
+
+run_suite() { # <platform id> <label> <limit> <logfile> <suite name, or - for the platform's first> <command> [<argument>...]: prints pass or fail (<kind>)
+    local platform="$1" label="$2" limit="$3" log="$4" suite="$5" command="$6" status kind
+    shift 6
     echo "main-ui-run: $label ..." >&2
     "$SCRIPT_DIR/heavy-run.sh" "$SCRIPT_DIR/run-limited.sh" "$limit" "$ROOT/$command" "$@" >"$log" 2>&1
     status=$?
-    # Recorded by scripts/ui-flake.sh: a red that goes green later with no related change is a local flake.
+    # Recorded by scripts/ui-flake.sh, per suite: a red that goes green later with no related change is a local flake.
     if [ -x "$SCRIPT_DIR/ui-flake.sh" ]; then
-        "$SCRIPT_DIR/ui-flake.sh" --record --platform "$platform" \
+        "$SCRIPT_DIR/ui-flake.sh" --record --platform "$platform" --suite "$suite" \
             --result "$([ "$status" -eq 0 ] && echo pass || echo fail)" --log "$log" --context main >&2 || true
     fi
-    if [ "$status" -eq 0 ]; then echo pass; else echo "fail"; echo "main-ui-run: $label failed (status $status), log $log" >&2; fi
+    if [ "$status" -eq 0 ]; then echo pass; return 0; fi
+    kind="$(failure_kind "$status" "$log")"
+    echo "fail ($kind)"
+    echo "main-ui-run: $label failed: $kind (status $status), log $log" >&2
     return 0
 }
 
@@ -155,6 +175,9 @@ add_red_entry() { # <sha> <failed suites, joined with ", "> <every suite with it
     # Each failed suite is named with its own log (a red run keeps all of them; the text points at the failed ones).
     {
         echo "The full UI run on main at $sha is red: $failing ($results)."
+        echo
+        echo "A suite stopped by its time limit is red like a failing test, whether its tests had all passed by then or"
+        echo "not (the kind is in the parentheses above): read its log for why it ran that long before anything else."
         echo
         echo "Logs of the failed suites (kept):$logs."
         echo "Find the cause with the logs and the commits since the previous full run, then fix it, or, when no change of"
@@ -184,7 +207,7 @@ missing_limits() {
 
 do_run() {
     local sha started result tmpstate keys row id label rest prefix state_line="" said=""
-    local failing="" results="" failed_logs="" passed one i n=0
+    local failing="" results="" failed_logs="" kinds="" seen=" " suite passed one i n=0
     local -a suites words ids outcomes logs
     [ -z "$SETTINGS_PROBLEM" ] || die "$SETTINGS_PROBLEM: no run"
     [ -n "$SUITES" ] || die "the project's settings have no UI suite: nothing to run"
@@ -204,12 +227,15 @@ do_run() {
         ids[i]="${words[0]}"
         label="${words[1]}"
         logs[i]="$prefix-${words[3]}.log"
-        outcomes[i]="$(run_suite "${words[0]}" "$label" "$(ui_test_limit "${words[2]}")" "${logs[i]}" "${words[@]:4}")"
+        # The platform's first suite is `-` for the flake history (the gate runs it); a later one is named by its log suffix.
+        case "$seen" in *" ${words[0]} "*) suite="${words[3]}" ;; *) suite=-; seen="$seen${words[0]} " ;; esac
+        outcomes[i]="$(run_suite "${words[0]}" "$label" "$(ui_test_limit "${words[2]}")" "${logs[i]}" "$suite" "${words[@]:4}")"
         results="$results, $label: ${outcomes[i]}"
         if [ "${outcomes[i]}" != pass ]; then
             result=red
             failing="$failing, $label"
             failed_logs="$failed_logs ${logs[i]}"
+            kinds="$kinds, $label: ${outcomes[i]#fail (}"; kinds="${kinds%)}"
         fi
     done
     # One result per platform: pass only when every suite of it passed, none when it has no suite.
@@ -226,7 +252,7 @@ do_run() {
     mkdir -p "$(dirname "$STATE")" && tmpstate="$STATE.tmp.$$" \
         && printf '%s %s %s%s\n' "$sha" "$result" "$started" "$state_line" > "$tmpstate" \
         && mv "$tmpstate" "$STATE" || die "cannot write the state file $STATE"
-    echo "main-ui-run: ${said#, }: $result at $(short "$sha")"
+    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}"
     if [ "$result" = green ]; then
         rm -f "${logs[@]}"
         return 0
@@ -326,7 +352,7 @@ other_project_cases() {
     unset WF_TEST_FAIL
     sha="$(git -C "$repo" rev-parse HEAD)"
     t "another project: the log is in its workspace" 0 "" test -e "$home/work/keep-main-ui-${sha:0:8}-web-smoke.log"
-    t "another project: the entry's text names its suites" 0 "is red: Web smoke test (Web UI tests: pass, Web smoke test: fail)" cat "$home/work/task-main-ui-red-${sha:0:7}.md"
+    t "another project: the entry's text names its suites" 0 "is red: Web smoke test (Web UI tests: pass, Web smoke test: fail (test failure))" cat "$home/work/task-main-ui-red-${sha:0:7}.md"
     t "another project: the home folder has its own two folders only" 0 "demo-state work " sh -c "ls '$home' | tr '\n' ' '"
     echo 'WEB_LIMIT=60' > "$repo/config/ui-test-limits.properties"; save "no limit"
     t "another project: a missing limit is named once" 2 "no integer WEB_UI_LIMIT in " "$go" --run
@@ -380,7 +406,18 @@ self_test() {
     cp "$here/scripts/ui-flake.sh" "$clone/scripts/ui-flake.sh"
     printf '#!/usr/bin/env bash\nexec "$@"\n' > "$clone/scripts/heavy-run.sh"
     for s in android ios; do
-        printf '#!/usr/bin/env bash\necho "ran %s $*" >> "$WF_TEST_RAN"\n[ "${WF_TEST_FAIL:-}" = %s ] && [ "$1" != --release-smoke ] && exit 1\n[ "${WF_TEST_FAIL:-}" = smoke ] && [ "$1" = --release-smoke ] && exit 1\nexit 0\n' "$s" "$s" > "$clone/scripts/$s-ui-tests.sh"
+        printf '#!/usr/bin/env bash\necho "ran %s $*" >> "$WF_TEST_RAN"\n[ "${WF_TEST_FAIL:-}" = %s ] && [ "$1" != --release-smoke ] && exit 1\n[ "${WF_TEST_FAIL:-}" = smoke ] && [ "$1" = --release-smoke ] && exit 1\n' "$s" "$s" > "$clone/scripts/$s-ui-tests.sh"
+        # The two time-limit kinds (status 124, as run-limited.sh gives it): the whole run's summary says every test
+        # passed, or only a class's own summary is there (the run was cut while tests still ran).
+        cat >> "$clone/scripts/$s-ui-tests.sh" <<STUB
+if [ "\${WF_TEST_TIMEOUT:-}" = $s-passed ] && [ "\$1" != --release-smoke ]; then
+    printf "Test Suite 'Selected tests' passed at now.\\n\\t Executed 23 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n"; exit 124
+fi
+if [ "\${WF_TEST_TIMEOUT:-}" = $s-running ] && [ "\$1" != --release-smoke ]; then
+    printf "Test Suite 'RouteMapTapUITests' passed at now.\\n\\t Executed 4 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n"; exit 124
+fi
+exit 0
+STUB
     done
     printf '#!/usr/bin/env bash\necho "$@" >> "$WF_TEST_QUEUE"\nexit 0\n' > "$clone/scripts/queue/queue.sh"
     chmod +x "$clone"/scripts/*.sh "$clone"/scripts/queue/queue.sh
@@ -437,7 +474,7 @@ self_test() {
     t "a red smoke test keeps its log" 0 "" sh -c "ls '$tmp/logs'/keep-main-ui-*-ios-release-smoke.log >/dev/null"
     sha7="$(git -C "$clone" rev-parse HEAD | cut -c1-7)"
     local smoke_task="$tmp/logs/task-main-ui-red-$sha7.md"
-    if grep -q "is red: iOS Release smoke test (Android UI tests: pass, iOS UI tests: pass, iOS Release smoke test: fail)" "$smoke_task" \
+    if grep -q "is red: iOS Release smoke test (Android UI tests: pass, iOS UI tests: pass, iOS Release smoke test: fail (test failure))" "$smoke_task" \
         && grep -q -- "-ios-release-smoke.log\.$" "$smoke_task" \
         && ! grep -q -- "-ios\.log\|-android\.log" "$smoke_task"; then
         echo "ok   a red smoke test's queue entry names the smoke test and its own log, not the suites' logs"
@@ -445,11 +482,26 @@ self_test() {
         echo "FAIL the red smoke test's task text: $(cat "$smoke_task" 2>&1)"; fails=$((fails + 1))
     fi
     unset WF_TEST_FAIL
+    # The three failure kinds (entry 427), each red, each named in the last line and in the queue entry.
+    local kind_task
+    for kind in "test failure|WF_TEST_FAIL=ios" "time limit after all 23 tests passed|WF_TEST_TIMEOUT=ios-passed" \
+        "time limit, tests still running or not known|WF_TEST_TIMEOUT=ios-running"; do
+        commit androidApp/K.kt "code for the kind ${kind%%|*}"
+        sha7="$(git -C "$clone" rev-parse HEAD | cut -c1-7)"
+        t "a run with an iOS ${kind%%|*} is red and says which" 1 "Android pass, iOS fail: red at $(git -C "$clone" rev-parse HEAD | cut -c1-8) (iOS UI tests: ${kind%%|*})" env "${kind#*|}" "$run" --run
+        grep -q "^$(git -C "$clone" rev-parse HEAD) red .* ios=fail" "$WF_MAIN_UI_STATE" && echo "ok   the state of the ${kind%%|*} run is red, iOS fail" \
+            || { echo "FAIL the state of the ${kind%%|*} run: $(cat "$WF_MAIN_UI_STATE")"; fails=$((fails + 1)); }
+        kind_task="$tmp/logs/task-main-ui-red-$sha7.md"
+        grep -qF "iOS UI tests: fail (${kind%%|*})" "$kind_task" && echo "ok   the queue entry of the ${kind%%|*} run names it" \
+            || { echo "FAIL the queue entry of the ${kind%%|*} run: $(cat "$kind_task" 2>&1)"; fails=$((fails + 1)); }
+    done
     t "main at a red run's SHA is not run again" 3 "(" "$run" --due
     t "--release refuses while the last run is red" 1 "no release" "$run" --release
     commit docs/c.md "docs only after the red run"
     t "a green run after a red one with no related change is a local flake" 0 "FLAKE" "$run" --run
-    t "--status reports the pending local flake" 0 "local UI flakes not yet logged in CI_FLAKES.md: 1" "$run" --status
+    # Two: the iOS UI tests' and, per suite since entry 427, the smoke test's own (it failed, only Android code changed,
+    # then it passed); before, the smoke test's pass was compared with the UI tests' failure.
+    t "--status reports the pending local flakes" 0 "local UI flakes not yet logged in CI_FLAKES.md: 2" "$run" --status
     git -C "$clone" switch -q -c topic
     t "not on main: exit 2" 2 "not on main" "$run" --run
     git -C "$clone" switch -q main

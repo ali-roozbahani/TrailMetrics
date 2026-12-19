@@ -11,8 +11,8 @@ format). It is not protected, and a PR that touches only that file is not a boar
 - **Local UI flakes** (owner decision of 2026-11-15; the UI tests run in the gate and in the full run on `main`,
   not in CI). There is no automatic retry, anywhere: a failed UI-test step fails the gate (or is a red full run),
   and the next run is a new run. `scripts/ui-flake.sh` records every UI-test run of the gate and of
-  `scripts/main-ui-run.sh` (commit, platform, result, the failure's signature) and detects the flake by itself:
-  a pass whose previous run on the same platform failed, on the same commit or on a later one whose changes
+  `scripts/main-ui-run.sh` (commit, platform, suite, result, the failure's signature) and detects the flake by itself:
+  a pass whose previous run of the same suite on the same platform failed, on the same commit or on a later one whose changes
   since then are not in that platform's UI scope (`classify-changes.sh --ui-scope`). A pass after a change in
   that scope is a fix, not a flake. A pass of an epic subtask's UI selection (`--selected`) is recorded but
   not counted as the pass of a flake, and a full pass looks past it. A detected flake is printed by that run,

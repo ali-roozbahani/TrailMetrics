@@ -285,7 +285,9 @@ self_test() {
         local d="$1" want="$2" wantrc="$3"
         shift 3
         out="$("$@" 2>&1)" && rc=0 || rc=$?
-        if [ "$rc" = "$wantrc" ] && printf '%s' "$out" | grep -qF -- "$want"; then
+        # A here-string, not a pipe: under pipefail an early `grep -q` exit can kill the writer with a broken pipe and fail
+        # a case whose output holds the text (epic neutral-workflow S9, 664880f8, under load).
+        if [ "$rc" = "$wantrc" ] && grep -qF -- "$want" <<<"$out"; then
             echo "ok   $d"
         else
             echo "FAIL $d: expected exit $wantrc and '$want', got exit $rc:" >&2
@@ -470,7 +472,7 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     run "$tmp/body.md" >/dev/null 2>&1 || true
     check "must-read: the section lists the .claude file" "- .claude/agents/y.md" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
     check "must-read: the section lists the script" "- scripts/new-tool.sh" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
-    check "must-read: not a deleted file, not a doc" "absent" 0 bash -c "sed -n '/^## Files to read line by line\$/,/^## Try/p' '$in/message' | grep -qE 'OLD.md|docs/x.md' && echo present || echo absent"
+    check "must-read: not a deleted file, not a doc" "absent" 0 bash -c "sed -n '/^## Files to read line by line\$/,/^## Try/p' '$in/message' | grep -E 'OLD.md|docs/x.md' >/dev/null && echo present || echo absent"
     check "must-read: a script in the diff gets the section to get around the rule" "- scripts/new-tool.sh" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
     git -C "$repo" switch -q -c chore/hook main
     mkdir -p "$repo/scripts/claude-hooks"; printf '#!/bin/bash\n' > "$repo/scripts/claude-hooks/h.sh"; commit "chore: a hook"
