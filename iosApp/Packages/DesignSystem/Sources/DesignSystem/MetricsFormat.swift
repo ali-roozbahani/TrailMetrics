@@ -17,11 +17,17 @@ public struct MetricsFormat: Sendable {
 
     public init(locale: Locale) {
         self.locale = locale
+        usesMiles = Self.usesMiles(locale: locale)
+    }
+
+    /// Whether `locale` shows distances in miles: the US and the UK systems (D3). The one rule for every distance the
+    /// app shows, these metrics' and the Route screen's one-decimal figure alike.
+    public static func usesMiles(locale: Locale) -> Bool {
         switch locale.measurementSystem {
         case .us, .uk:
-            usesMiles = true
+            true
         default:
-            usesMiles = false
+            false
         }
     }
 

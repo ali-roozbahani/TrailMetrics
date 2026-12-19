@@ -29,6 +29,15 @@ internal fun unitSystemOf(locale: Locale): UnitSystem {
     }
 }
 
+/**
+ * Whether [locale] shows distances in miles: the US and the UK systems do, every other one kilometres ([unitSystemOf]).
+ * The one rule for every distance a screen shows, `MetricTexts`' and the Route screen's one-decimal figure alike.
+ */
+fun showsMiles(locale: Locale): Boolean = when (unitSystemOf(locale)) {
+    UnitSystem.Metric -> false
+    UnitSystem.UsCustomary, UnitSystem.UkImperial -> true
+}
+
 // CLDR supplementalData.xml, measurementData: "US" for US LR MM, "UK" for GB, "metric" for 001 (every other region).
 private fun unitSystemOfRegion(region: String): UnitSystem = when (region.uppercase(Locale.ROOT)) {
     "US", "LR", "MM" -> UnitSystem.UsCustomary

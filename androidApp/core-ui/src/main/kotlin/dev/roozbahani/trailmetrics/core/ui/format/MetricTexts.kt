@@ -36,10 +36,7 @@ class MetricTexts(locale: Locale, private val resources: Resources) {
 
     private val uLocale: ULocale = ULocale.forLocale(locale)
 
-    private val imperial: Boolean = when (unitSystemOf(locale)) {
-        UnitSystem.Metric -> false
-        UnitSystem.UsCustomary, UnitSystem.UkImperial -> true
-    }
+    private val imperial: Boolean = showsMiles(locale)
 
     private val wholeNumbers by lazy(LazyThreadSafetyMode.NONE) { decimalFormat(fractionDigits = 0) }
     private val oneDecimal by lazy(LazyThreadSafetyMode.NONE) { decimalFormat(fractionDigits = 1) }
