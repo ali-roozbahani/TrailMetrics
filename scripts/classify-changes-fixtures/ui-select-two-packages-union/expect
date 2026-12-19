@@ -7,10 +7,13 @@ absent: LaunchPerformanceTests
 contains: class: TrailMetricsUITests/LocationDisclosureUITests
 contains: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
 contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
-contains: class: TrailMetricsUITests/RouteGenerateTwiceUITests
+contains: class: TrailMetricsUITests/RouteLargeTextUITests
 contains: class: TrailMetricsUITests/RouteMapTapUITests
 contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
 contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+contains: class: TrailMetricsUITests/RouteSpecScreenshotUITests
+contains: class: TrailMetricsUITests/RouteStartWithoutRouteUITests
 contains: class: TrailMetricsUITests/ThemeChoiceUITests
 contains: class: TrailMetricsUITests/AverageSpeedUITests
 contains: class: TrailMetricsUITests/ElapsedTimeTicksUITests
@@ -25,3 +28,4 @@ contains: class: TrailMetricsUITests/TrackingSessionNotSavedUITests
 contains: class: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
 contains: class: TrailMetricsUITests/TrackingStopConfirmsUITests
 absent: class: TrailMetricsUITests/Details
+absent: class: TrailMetricsUITests/RouteGenerateTwiceUITests

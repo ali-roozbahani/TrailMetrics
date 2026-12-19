@@ -7,12 +7,16 @@ absent: LaunchPerformanceTests
 contains: class: TrailMetricsUITests/LocationDisclosureUITests
 contains: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
 contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
-contains: class: TrailMetricsUITests/RouteGenerateTwiceUITests
+contains: class: TrailMetricsUITests/RouteLargeTextUITests
 contains: class: TrailMetricsUITests/RouteMapTapUITests
 contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
 contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+contains: class: TrailMetricsUITests/RouteSpecScreenshotUITests
+contains: class: TrailMetricsUITests/RouteStartWithoutRouteUITests
 contains: class: TrailMetricsUITests/ThemeChoiceUITests
 absent: class: TrailMetricsUITests/LiveActivityStopUITests
 absent: class: TrailMetricsUITests/AverageSpeedUITests
 absent: class: TrailMetricsUITests/Details
 contains: iosApp/Packages/Route/Sources/Route/RouteScreen.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)
+absent: class: TrailMetricsUITests/RouteGenerateTwiceUITests

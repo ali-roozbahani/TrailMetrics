@@ -1,0 +1,3 @@
+exit: 1
+unreadable: design/legacy
+contains: check-roadmap-links: FAILED: cannot read design/legacy/spec.md: PermissionError

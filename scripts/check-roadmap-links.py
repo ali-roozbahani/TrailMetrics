@@ -12,7 +12,8 @@ The sources (docs/roadmap.md, "How the links work"; pr-workflow board.md; epic-o
 design-folder, "A delivery for a roadmap step"):
   - docs/roadmap.md: each step `### <P|W><n> ...`, its `Design:` line (the design ids as `design/<id>/`), its `Board:` line
     (its board records and its epic, in backticks) and its definition-of-done lines (`- [ ]`, `- [x]`). A step is ticked when
-    it has such lines and every one is `- [x]` (owner decision of 2026-12-16).
+    it has such lines and every one is `- [x]` (owner decision of 2026-12-16). A box in another form in a step (indented,
+    another bullet, at the end of a bullet line) is a problem, because it is not read.
   - BOARD.md, read with check-board.py's parser: the link fields Roadmap step, Design ids and Epic of a record.
   - design/<id>/spec.md: the header lines `design_id`, `roadmap_step` and `board_records`, before the first `## ` heading.
   - docs/epics/<name>.md: the header lines `- **Roadmap step:**`, `- **Design ids:**` and `- **Board records:**`, before the
@@ -28,6 +29,7 @@ import importlib.util
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,6 +43,9 @@ NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STEP_HEADING_RE = ANY_HEADING_RE = SPEC_KEY_RE = ROADMAP_BOARD_KEY = None
 SHARED_PATTERNS = ["STEP_HEADING_RE", "ANY_HEADING_RE", "SPEC_KEY_RE"]
 DOD_RE = re.compile(r"^- \[([ xX])\] ")
+# A box in another form (indented, another bullet, no space after it, at the end of a bullet line): not read as a
+# definition-of-done line, so it is a problem, as for spec and plan keys (review of 385 PR 4, a87697ee).
+DOD_LOOSE_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])?\s*\[[ xX]\]|^\s*(?:[-*+]|\d+[.)])\s.*\[[ xX]\]\s*$")
 DESIGN_PATH_RE = re.compile(r"design/([^/`\s]+)/?")
 BACKTICKED_RE = re.compile(r"`([^`\n]+)`")
 
@@ -73,6 +78,32 @@ def list_dir(path, root):
         return [path / name for name in os.listdir(path)]
     except OSError as error:
         raise Unreadable(f"cannot read {path.relative_to(root)}/: {error.__class__.__name__}: {error}")
+
+
+def lstat_or_none(path, root):
+    """The entry's own stat (a link not followed), or None when it is not there; any other error is Unreadable."""
+    try:
+        return os.lstat(path)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise Unreadable(f"cannot read {path.relative_to(root)}: {error.__class__.__name__}: {error}")
+
+
+def is_folder(path, root):
+    """Whether an entry of a folder is a folder, following a link; a link to nothing, or an entry that cannot be read,
+    is Unreadable (Path.is_dir() reads both as "not a folder", so a design folder would be skipped)."""
+    entry = lstat_or_none(path, root)
+    if entry is None:
+        return False
+    if stat.S_ISLNK(entry.st_mode):
+        try:
+            entry = os.stat(path)
+        except FileNotFoundError:
+            raise Unreadable(f"cannot read {path.relative_to(root)}: a link to nothing ({os.readlink(path)})")
+        except OSError as error:
+            raise Unreadable(f"cannot read {path.relative_to(root)}: {error.__class__.__name__}: {error}")
+    return stat.S_ISDIR(entry.st_mode)
 
 
 def split_list(value):
@@ -143,6 +174,10 @@ def parse_roadmap(text, problems):
         dod = DOD_RE.match(line)
         if dod:
             step.dod.append(dod.group(1) in "xX")
+            continue
+        if DOD_LOOSE_RE.search(line):
+            problems.append(f"docs/roadmap.md:{number}: a definition-of-done box that is not read: it is read only as "
+                            f"`- [ ] ` or `- [x] ` at the start of the line ('{line}')")
             continue
         design_at = line.find("Design:")
         board_at = line.find(ROADMAP_BOARD_KEY)
@@ -280,9 +315,9 @@ def run_check(root, script_dir):
         records = {r.slug: r for r in check_board.parse_board(board_text, [])}
 
         specs = {}
-        for folder in sorted(p for p in list_dir(design_dir, root) if p.is_dir()):
+        for folder in sorted(p for p in list_dir(design_dir, root) if is_folder(p, root)):
             spec_path = folder / "spec.md"
-            if spec_path.exists() or spec_path.is_symlink():
+            if lstat_or_none(spec_path, root) is not None:
                 rel = str(spec_path.relative_to(root))
                 specs[folder.name] = parse_spec(folder.name, read(spec_path, root), rel, problems)
         plans = {}
