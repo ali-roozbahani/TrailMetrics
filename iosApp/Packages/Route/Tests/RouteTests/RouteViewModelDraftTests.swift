@@ -265,6 +265,37 @@ final class RouteViewModelDraftTests: XCTestCase {
         XCTAssertEqual(store.savedDrafts, [draft([point(1, order: 0)], activityType: .walking)])
     }
 
+    func test_resetWithNoType_clearsAStoredRowWhoseReadFailed() async {
+        let store = FakeRouteDraftStore(stored: Self.storedPlan)
+        store.setLoadFailing(true)
+        let logger = FakeLogger()
+        let viewModel = makeSubject(store: store, logger: logger)
+        await waitUntil { !logger.messages.isEmpty && viewModel.startPoint != nil }
+        XCTAssertNil(viewModel.selectedActivityType)
+
+        viewModel.onResetClicked()
+
+        // A stored plan left after Reset comes back after a process death.
+        await waitUntil { store.storedDraft == nil }
+        XCTAssertNil(store.storedDraft)
+    }
+
+    func test_resetWithNoType_clearsAStoredPlanThatAChangeBeforeItsRestoreDropped() async {
+        let store = FakeRouteDraftStore(stored: Self.storedPlan)
+        store.holdLoad()
+        let viewModel = makeSubject(store: store)
+        await waitUntil { viewModel.startPoint != nil && store.loadCount == 1 }
+
+        viewModel.onMapTapped(RouteFixtures.waypoint(5))
+        store.releaseLoad()
+        await waitUntil { viewModel.waypoints == [point(5, order: 0)] }
+        XCTAssertNil(viewModel.selectedActivityType)
+        viewModel.onResetClicked()
+
+        await waitUntil { store.storedDraft == nil }
+        XCTAssertNil(store.storedDraft)
+    }
+
     func test_startTracking_keepsStoredPlanAndPlanOnScreen() async {
         let store = FakeRouteDraftStore(stored: Self.storedPlan)
         let viewModel = makeSubject(

@@ -71,6 +71,17 @@ extension RouteViewModel {
         )
     }
 
+    /// An empty plan, which clears the stored one whatever its type (`RouteDraftStore.save`).
+    var clearedPlan: StoredRouteDraft {
+        // An empty draft's type is not read, so any type stands in for a missing one.
+        StoredRouteDraft(
+            startPoint: nil,
+            waypoints: [],
+            generatedRoute: nil,
+            activityType: selectedActivityType ?? .running
+        )
+    }
+
     /// `StoredRouteDraft.isPlannedFromStart` of the plan on screen, also while no type is chosen.
     var isPlannedFromStart: Bool {
         // The rule stays in domain and does not read the type, so any type stands in for a missing one.

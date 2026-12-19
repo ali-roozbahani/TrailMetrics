@@ -234,8 +234,9 @@ public class RouteViewModel: ObservableObject {
         waypoints = []
         generatedRoute = nil
         userProfile = nil
-        // The chosen type stays (O2).
-        savePlan()
+        // The chosen type stays (O2). The stored plan is cleared also while no type is chosen: a row whose read failed,
+        // or a plan dropped by a change made before its restore, is still stored.
+        routeDraftKeeper.save(draft: clearedPlan)
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }

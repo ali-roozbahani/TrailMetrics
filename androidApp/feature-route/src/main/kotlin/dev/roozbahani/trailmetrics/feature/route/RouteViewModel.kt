@@ -178,8 +178,8 @@ class RouteViewModel(
     private fun reset() {
         cancelGeneration()
         // The theme is a setting, not part of the plan, and its flow does not send the same mode again. The chosen
-        // type stays (O2), and the stored plan is cleared (an empty draft). The refused permission is not the plan's:
-        // its banner stays until the location loads.
+        // type stays (O2), and the stored plan is cleared, also while no type is chosen. The refused permission is not
+        // the plan's: its banner stays until the location loads.
         _state.update {
             RouteState(
                 themeMode = it.themeMode,
@@ -187,7 +187,7 @@ class RouteViewModel(
                 isLocationPermissionOff = it.isLocationPermissionOff
             )
         }
-        routeDraftKeeper.savePlan(_state.value)
+        routeDraftKeeper.clearPlan()
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }
@@ -292,6 +292,22 @@ class RouteViewModel(
 /** Writes the plan of [state] once a type is chosen; a plan with no type is not stored (O5). */
 private fun RouteDraftKeeper.savePlan(state: RouteState) {
     state.toStoredDraft()?.let(::save)
+}
+
+/**
+ * Clears the stored plan whatever the type: with no type chosen there can still be one, a row whose read failed
+ * or a plan dropped by a change made before its restore. An empty draft clears the store and its type is not
+ * read ([dev.roozbahani.trailmetrics.domain.route.RouteDraftStore.save]), so any type will do.
+ */
+private fun RouteDraftKeeper.clearPlan() {
+    save(
+        StoredRouteDraft(
+            startPoint = null,
+            waypoints = emptyList(),
+            generatedRoute = null,
+            activityType = ActivityType.Walking
+        )
+    )
 }
 
 data class RouteState(
