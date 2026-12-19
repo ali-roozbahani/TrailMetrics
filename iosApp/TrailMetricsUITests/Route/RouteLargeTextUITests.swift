@@ -6,13 +6,14 @@
 import UIKit
 import XCTest
 
-// The Route panel at the largest accessibility text size, AX5 (design/route/spec.md, "Edge cases", large text: the
-// panel text wraps, the buttons grow in height, the panel scrolls if it exceeds half of the screen; epic route-redesign
-// D22). In every state the panel shows, it checks that the panel is at most half of the screen, that it leaves the
-// Google logo and the zoom buttons uncovered (D16), and that no label is cut or split inside a word: each text and
-// button is at least as wide as its longest word in its text style at AX5, which a label cut with "…" or broken inside
-// a word is not (an element's frame is as wide as the text it shows). Scenario GenerateTwice holds the directions call
-// until the probe's release, so route.generating stays on screen; NoConnectionThenRoute fails the first call.
+// The Route panel at the largest accessibility text size, AX5 (design/route/spec.md, "Edge cases", large text: no
+// label is cut off or split inside a word, the panel is capped at half of the screen and scrolls, and the logo and the
+// zoom buttons stay clear; epic route-redesign D22). In every state the panel shows, it checks that the panel is at
+// most half of the screen, that it leaves the Google logo and the zoom buttons uncovered (D16), and that no label is
+// cut or split inside a word: each text and button is at least as wide as its longest word in its text style at AX5,
+// which a label cut with "…" or broken inside a word is not (an element's frame is as wide as the text it shows).
+// Scenario GenerateTwice holds the directions call until the probe's release, so route.generating stays on screen;
+// NoConnectionThenRoute fails the first call.
 final class RouteLargeTextUITests: XCTestCase {
 
     private static let largeTextArguments = [
