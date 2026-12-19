@@ -65,7 +65,7 @@
 #   touches no protected path and no reviewer escalated it (`agent-loop`, `queue.md`); it keeps the entry's order,
 #   status, PR and branch.
 #
-# next prints exactly one line, from the file alone (no network, no git):
+# next prints one answer line, from the file alone (no network, no git), and then the lines of main_red_report (see below):
 #   PUSH <slug>                   nothing is pushed, the first open entry is `ready`, its parent (if
 #                                 any) is merged: gate, local review, push, PR against main
 #   FINISH_BUILD <slug>           an entry is `building` (it is finished before another starts)

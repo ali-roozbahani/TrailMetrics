@@ -163,7 +163,9 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 
 ## The gate's cost, as measured here
 
-- `--static` (the repo checks, the self-tests and the lint-type steps) took 13 to 60 s in the gates of 2026-12-09.
+- `--static` (the repo checks, the self-tests and the lint-type steps) took 13 to 60 s in the gates of 2026-12-09, before
+  `coverage verify (static)` (entry 424), which adds 10 to 13 s for a changed floored module whose unit tests rerun (core-ui,
+  warm daemon, 2026-12-19) and under 2 s when they are up to date.
 - In the gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
   the Android UI tests took 255 s of 313 s.
 - Heavy runs: one at a time on this Mac (16 GB: two concurrent Gradle or `xcodebuild` runs took twice

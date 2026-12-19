@@ -65,8 +65,11 @@
 # A failed `gh` call is retried: up to 3 failed reads in a row (one step of sleep between them, the
 # count resets on a success); the 4th in a row exits 2.
 #
-# Output on exit: one tab-separated line per check run (name, status, conclusion; `-` when none),
-# then one summary line, and the exit code:
+# Output on exit: one tab-separated line per check run (name, status, conclusion; `-` when none), then, when the wait has
+# ended (every summary line below but PENDING), the lines of main_red_report: `MAIN_RED <run line>` for each unacknowledged
+# red push run of main and a `MAIN_RED_HINT` line, or `MAIN_UNKNOWN <reason>` when main's runs cannot be read, nothing when
+# main has no unacknowledged red run (entry 425; the one-read probe, WAIT_FOR_CHECKS_MAX_SECONDS=0, reads nothing of main);
+# then one summary line, always the last, and the exit code, the summary line's:
 #   ALL_GREEN                       every run completed, all success or skipped          exit 0
 #   FAILED <names>[; still running: <names>][; missing: <names>]
 #                                   a check run is completed with a conclusion other than success
@@ -94,6 +97,7 @@
 # Environment (whole seconds), to shorten the wait for the self-test:
 #   WAIT_FOR_CHECKS_MAX_SECONDS (5400)  WAIT_FOR_CHECKS_FAST_SECONDS (300, length of the fast phase)
 #   WAIT_FOR_CHECKS_FAST_STEP (30)      WAIT_FOR_CHECKS_SLOW_STEP (300)
+#   WF_MAIN_CI_STATUS (scripts/main-ci-status.sh): the script that main_red_report reads main's runs with (the self-test's stub)
 #
 # --self-test runs every case in scripts/wait-for-checks-fixtures/ against a fake `gh` (no network):
 # a case directory holds `arg` (the argument), check-runs-N.json (the N-th read of the check runs;
