@@ -2,8 +2,9 @@
 //  RoutePanelLayout.swift
 //  Route
 //
-//  The Route panel's sizes at every text size (design/route/spec.md, "Edge cases", large text: the panel text wraps,
-//  the buttons grow in height, the panel scrolls if it exceeds half of the screen; epic route-redesign D22). The same
+//  The Route panel's sizes at every text size (design/route/spec.md, "Edge cases", large text: no label is cut off or
+//  split inside a word, Reset and the primary button stack when they do not fit side by side, the panel is capped at
+//  half of the screen and scrolls; epic route-redesign D22). The same
 //  rules as Android's `RouteButtonRow` and `RouteBottomStack` (feature-route). The views that use them are
 //  `PanelButtonRow` and `RoutePanel` (StartTrackingPanel.swift).
 //
