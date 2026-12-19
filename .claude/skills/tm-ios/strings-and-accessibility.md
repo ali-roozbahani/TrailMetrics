@@ -82,7 +82,8 @@ no code change.
   milliseconds) and formats none of them.
 - The iOS formatter of the metrics (distance, speed, calories, elapsed time) is `MetricsFormat(locale:)`
   in `DesignSystem`, for the app and the Live Activity widget alike: Foundation format styles with
-  `usage: .asProvided`, the units of the locale's measurement system (miles for the US and UK systems),
+  `usage: .asProvided`, the units of the locale's measurement system (miles for the US and UK systems:
+  `MetricsFormat.usesMiles(locale:)`, which the Route screen's one-decimal distance, `RouteSummary.distanceText`, uses too),
   and the placeholders ("-- km/h", "-- kcal") from DesignSystem's `Localizable.xcstrings`. The views build it
   from `@Environment(\.locale)`; `TrackingActivityAttributes.ContentState` formats with `shownDistance(locale:)`
   and `shownSpeed(locale:)`; the widget extension links `DesignSystem` (no `SharedKit`).

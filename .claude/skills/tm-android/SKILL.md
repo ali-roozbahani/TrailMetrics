@@ -172,13 +172,13 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   reviewer only. Severity: blocking for a new text.
 - Metric texts (the distance, speed, calories and elapsed time the user reads) come from `core-ui`'s
   `MetricTexts(locale, resources)` (`core/ui/format/`): the numbers from ICU `NumberFormat` for the locale, the unit
-  symbols and placeholders from `core-ui`'s `strings.xml`, metric or imperial from `unitSystemOf` (`UnitSystem.kt`:
+  symbols and placeholders from `core-ui`'s `strings.xml`, metric or imperial from `showsMiles` (`UnitSystem.kt`, over `unitSystemOf`:
   ICU on API 28 and above, CLDR's `measurementData` list on API 26 and 27). A screen gets it from
   `rememberMetricTexts()`, built for the composition's locale. `data`'s notifications reach it through the port
   `NotificationMetricTexts` (`data/src/androidMain/.../data/tracking/`), which `androidApp/app` binds to
   `MetricTextsNotificationAdapter` in `appModule`. A `MetricTexts` is not thread-safe (ICU's `NumberFormat`); the
   adapter builds one per call. The one exception is the Route screen's distance, one decimal at every length (epic
-  route-redesign D15): feature-route's `RouteDistanceText`.
+  route-redesign D15): feature-route's `RouteDistanceText`, whose unit comes from the same `showsMiles`.
 - Colors and typography come from `core-ui`'s `designsystem/theme`; no ad-hoc color
   literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
