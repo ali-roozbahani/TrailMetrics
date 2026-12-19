@@ -24,5 +24,5 @@ Once the last subtask is merged: `running-an-epic.md`, step 4 (take `main`, the 
 
 ## After the merge
 
-GitHub deletes the remote epic branch. The next run of the orchestrator (`pr-workflow`, "Before starting") prunes the merged local branches, deletes the epic's local branch and run record, and reads `scripts/main-ui-run.sh --status`: a merge of an epic
+GitHub deletes the remote epic branch. The next run of the orchestrator (`pr-workflow`, "Before starting") prunes the merged local branches (the subtask branches, which have no PR, included: their tips are on `origin/main`), deletes the epic's local branch and run record, and reads `scripts/main-ui-run.sh --status`: a merge of an epic
 changes code, so the full UI run is due and runs with an empty queue. Work that the plan names as starting after the epic (a board record with `After: <slug>`) is then free to start.

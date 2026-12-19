@@ -24,6 +24,11 @@
 #   - scripts/local-review-gate.sh does not allow the subtask branch's head (no recorded review, a blocking finding, an
 #     undisposed important finding).
 #
+# After the merge it deletes the subtask branch with `git branch -d` (subtask-merge.md, step 8), which refuses a branch that
+# is not merged into the integration branch or that a linked worktree holds: a refused delete is printed (`kept <branch>`)
+# and the merge still exits 0; nothing is forced. Why: the 12 subtask branches of the epic route-redesign stayed in the
+# clone after the epic's merge because the step was done by hand and skipped (2026-12-19).
+#
 # Exit: 0 merged, 1 refused, 2 usage error. Bash 3.2 compatible.
 set -u
 
@@ -78,6 +83,11 @@ merge() {
     git merge --no-ff "$branch" -m "$title (subtask $id)" -m "Epic-Subtask: $id" -m "$attribution" >/dev/null \
         || { git merge --abort 2>/dev/null; refuse "git merge failed (conflicts are a plan defect: two subtasks' allowed_paths overlapped)"; }
     echo "merged $branch as $(git rev-parse --short HEAD) (subtask $id), gate pass for ${gated:0:12}"
+    if out="$(git branch -d "$branch" 2>&1)"; then
+        echo "deleted the subtask branch $branch (merged into $current)"
+    else
+        echo "kept $branch: git branch -d refused it: $(printf '%s' "$out" | head -n 1)" >&2
+    fi
 }
 
 self_test() {
@@ -105,6 +115,7 @@ self_test() {
     pass="$repo/.git/.gate-passed-heads"
     check "usage error exits 2" "usage:" 2 bash "$SELF"
     check "no gate pass recorded is refused" "no green gate is recorded for exactly ${s1:0:12}" 1 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
+    check "a refused merge keeps the subtask branch" "$s1" 0 git -C "$repo" rev-parse --verify --quiet refs/heads/chore/demo-s1
     echo "$s2" > "$pass"
     check "a pass for another commit is refused" "no green gate is recorded for exactly ${s1:0:12}" 1 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
     echo "$s1" >> "$pass"
@@ -113,8 +124,11 @@ self_test() {
     check "a title that already holds the suffix is refused" "already holds '(subtask'" 1 run S1 chore/demo-s1 --title "chore(x): s1 (subtask S1)" --attribution "Co-Authored-By: T <t@x>"
     check "a title with another (subtask text is refused" "already holds '(subtask'" 1 run S1 chore/demo-s1 --title "chore(x): s1 (subtask other)" --attribution "Co-Authored-By: T <t@x>"
     check "a gated subtask merges" "merged chore/demo-s1" 0 run S1 chore/demo-s1 --title "chore(x): s1" --attribution "Co-Authored-By: T <t@x>"
+    check "its merge deletes the subtask branch" "deleted the subtask branch chore/demo-s1 (merged into feature/epic/demo)" 0 printf '%s' "$out"
+    check "the subtask branch is gone" "gone" 0 bash -c "git -C '$repo' rev-parse --verify --quiet refs/heads/chore/demo-s1 >/dev/null && echo there || echo gone"
     check "the merge commit's title has the suffix once" "1" 0 bash -c "git -C '$repo' log -1 --format=%s | grep -o '(subtask' | grep -c ''"
     check "the merge commit has the trailer" "Epic-Subtask: S1" 0 git -C "$repo" log -1 --format=%B
+    git -C "$repo" branch chore/demo-s1 "$s1"
     check "a merged subtask is refused a second time" "already merged" 1 run S1 chore/demo-s1 --title "t" --attribution "a"
     check "the integration tip must be in the subtask branch" "is not in chore/demo-s2" 1 run S2 chore/demo-s2 --title "t" --attribution "a"
     git -C "$repo" switch -q chore/demo-s2; git -C "$repo" merge -q --no-edit feature/epic/demo; git -C "$repo" switch -q feature/epic/demo
@@ -133,6 +147,14 @@ self_test() {
     check "the earlier half of a pair merges on the pass of the combination" "merged chore/demo-p1" 0 run P1 chore/demo-p1 --title "chore(x): p1" --attribution "a" --gated-at "$gated"
     git -C "$repo" switch -q chore/demo-p2; git -C "$repo" merge -q --no-edit feature/epic/demo; git -C "$repo" switch -q feature/epic/demo
     check "the later half, brought up, merges on the same pass: its tree is the combination's" "merged chore/demo-p2" 0 run P2 chore/demo-p2 --title "chore(x): p2" --attribution "a" --gated-at "$gated"
+    # A subtask branch that a linked worktree holds: the merge goes through, `git branch -d` refuses the delete, and the
+    # branch is kept (a refused delete is reported, never forced).
+    git -C "$repo" switch -q -c chore/demo-s4 feature/epic/demo; echo four > "$repo/s4.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m s4
+    git -C "$repo" switch -q feature/epic/demo; git -C "$repo" rev-parse chore/demo-s4 >> "$pass"; git -C "$repo" worktree add -q "$tmp/wt-s4" chore/demo-s4
+    check "a subtask held by a worktree merges" "merged chore/demo-s4" 0 run S4 chore/demo-s4 --title "chore(x): s4" --attribution "a"
+    check "and its branch is kept, with the reason" "kept chore/demo-s4: git branch -d refused it:" 0 printf '%s' "$out"
+    check "the held branch is still there" "there" 0 bash -c "git -C '$repo' rev-parse --verify --quiet refs/heads/chore/demo-s4 >/dev/null && echo there || echo gone"
+    git -C "$repo" worktree remove --force "$tmp/wt-s4"
     git -C "$repo" switch -q -c chore/demo-p3 feature/epic/demo; echo p3 > "$repo/p3.txt"; git -C "$repo" add -A; git -C "$repo" commit -q -m p3; git -C "$repo" switch -q feature/epic/demo
     check "a head with another tree is still refused on that pass" "and has another tree" 1 run P3 chore/demo-p3 --title "t" --attribution "a" --gated-at "$gated"
     echo dirty > "$repo/x.txt"

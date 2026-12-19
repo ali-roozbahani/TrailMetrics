@@ -5,19 +5,27 @@
 #   gh pr list --head <branch> --state all --json number,state
 #   - a MERGED PR (and no OPEN one): `git branch -D <branch>`. The repo squash-merges, so git
 #     never sees the branch as merged: `git branch -d` and `--merged` would keep it.
-#   - an OPEN PR, or no PR (a PR that was only closed counts as none): the branch is kept.
+#   - an OPEN PR: the branch is kept.
+#   - no PR (a PR that was only closed counts as none) and the branch's tip is an ancestor of `origin/main` (its work
+#     is on main, for example an epic subtask merged into the epic that is on main): `git branch -d <branch>` (never -D),
+#     printed as `NO_PR-on-main-deleted`. Why: the 12 subtask branches of the epic route-redesign have no PR and stayed
+#     as `NO_PR` after the epic's merge (2026-12-19).
+#   - no PR and a commit that is not on `origin/main`, or `origin/main` cannot be resolved: the branch is kept (`NO_PR`).
 #   - a MERGED PR whose branch is checked out in another linked worktree: kept (git refuses to
 #     delete it), printed as `<branch> MERGED-in-worktree <path>`, not counted as a merged
-#     branch left, and named in the summary. Removing that worktree is the human's call.
+#     branch left, and named in the summary. Removing that worktree is the human's call. The same for a no-PR branch on
+#     main (`NO_PR-on-main-in-worktree <path>`).
 #
-# Output: one line per branch, `<branch> <MERGED-deleted|MERGED-in-worktree <path>|OPEN #n|NO_PR>`, then
+# Output: one line per branch, `<branch> <MERGED-deleted|MERGED-in-worktree <path>|NO_PR-on-main-deleted|
+# NO_PR-on-main-in-worktree <path>|OPEN #n|NO_PR>`, then
 # one summary line.
 #
 # Usage:
 #   scripts/prune-merged-branches.sh [--check]
 #   scripts/prune-merged-branches.sh --self-test
 #
-# --check deletes nothing and prints the same lines, with `MERGED` in place of `MERGED-deleted`.
+# --check deletes nothing and prints the same lines, with `MERGED` and `NO_PR-on-main` in place of `MERGED-deleted` and
+# `NO_PR-on-main-deleted`; both count as a branch left.
 #
 # Exit codes:
 #   0  done (or, with --check, no merged branch is left)
@@ -119,6 +127,36 @@ STUB
     check "worktree branch is kept" has_branch wt-merged-b
     check "worktree branch is not reported deleted" bash -c '! printf "%s\n" "$1" | grep -q "wt-merged-b MERGED-deleted"' _ "$out"
 
+    # No PR, tip on origin/main: deleted with -d; a no-PR branch with a commit beyond origin/main is kept; one held by a
+    # worktree is kept; no origin/main: nothing of them is deleted.
+    git -C "$repo" worktree remove --force "$tmp/wt"
+    git -C "$repo" branch -D wt-merged-b >/dev/null
+    rm -f "$tmp/prs/wt-merged-b"
+    git -C "$repo" branch onmain-b main
+    git -C "$repo" switch -q -c ahead-b main; git -C "$repo" commit -q --allow-empty -m "not on main"; git -C "$repo" switch -q cur-b
+    run --check
+    check "no origin/main: a no-PR branch stays NO_PR" contains "onmain-b NO_PR"
+    check "no origin/main: the summary says so" bash -c 'printf "%s\n" "$1" | tail -n 1 | grep -q "origin/main not found"' _ "$out"
+    run
+    check "no origin/main: the no-PR branch is not deleted" has_branch onmain-b
+    git -C "$repo" update-ref refs/remotes/origin/main "$(git -C "$repo" rev-parse main)"
+    run --check
+    check "--check exits 1 with a no-PR branch on origin/main (got $rc)" test "$rc" = 1
+    check "--check names it NO_PR-on-main" contains "onmain-b NO_PR-on-main"
+    check "--check deletes nothing (no-PR on main)" has_branch onmain-b
+    check "a no-PR branch with a commit beyond origin/main is NO_PR" contains "ahead-b NO_PR"
+    run
+    check "run exits 0 (no-PR on main) (got $rc)" test "$rc" = 0
+    check "the no-PR branch on origin/main is reported deleted" contains "onmain-b NO_PR-on-main-deleted"
+    check "the no-PR branch on origin/main is gone" lacks_branch onmain-b
+    check "the no-PR branch with a commit beyond origin/main is kept" has_branch ahead-b
+    git -C "$repo" worktree add -q -b wt-onmain-b "$tmp/wt2" main
+    run
+    check "a no-PR branch on origin/main held by a worktree is kept" has_branch wt-onmain-b
+    check "and listed with its path" contains "wt-onmain-b NO_PR-on-main-in-worktree $(cd "$tmp/wt2" && pwd -P)"
+    git -C "$repo" worktree remove --force "$tmp/wt2"
+    git -C "$repo" branch -D wt-onmain-b ahead-b >/dev/null
+
     git -C "$repo" branch late-merged-b
     echo '[{"number":11,"state":"MERGED"}]' >"$tmp/prs/late-merged-b"
     STUB_GH_FAIL=1 run --check
@@ -171,6 +209,9 @@ WORKTREES="$(git worktree list --porcelain 2>/dev/null | awk '
     /^worktree / { path = substr($0, 10) }
     /^branch refs\/heads\// { print substr($0, 19) "\t" path }')" || fail "could not list the worktrees"
 
+# The branch tips of no-PR branches are compared with origin/main; when it cannot be resolved, none of them is deleted.
+ORIGIN_MAIN="$(git rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null)" || ORIGIN_MAIN=""
+
 merged=0
 kept=0
 in_worktree=""
@@ -186,18 +227,30 @@ while IFS= read -r branch; do
         elif any(.[]; .state == "MERGED") then "MERGED"
         else "NO_PR" end' 2>&1)" || fail "gh pr list gave unreadable output for $branch: $status"
 
+    # No PR, and the tip is on origin/main: the branch's work is on main (an epic subtask merged into the epic).
+    if [ "$status" = NO_PR ] && [ -n "$ORIGIN_MAIN" ] && git merge-base --is-ancestor "$branch" "$ORIGIN_MAIN" 2>/dev/null; then
+        status=NO_PR-on-main
+    fi
+
     wt_path=""
-    if [ "$status" = MERGED ]; then
+    if [ "$status" = MERGED ] || [ "$status" = NO_PR-on-main ]; then
         wt_path="$(printf '%s\n' "$WORKTREES" | awk -F '\t' -v b="$branch" '$1 == b { print $2; exit }')"
     fi
-    if [ "$status" = MERGED ] && [ -n "$wt_path" ]; then
-        status="MERGED-in-worktree $wt_path"
+    if { [ "$status" = MERGED ] || [ "$status" = NO_PR-on-main ]; } && [ -n "$wt_path" ]; then
+        status="$status-in-worktree $wt_path"
         in_worktree="$in_worktree${in_worktree:+, }$branch"
     elif [ "$status" = MERGED ]; then
         merged=$((merged + 1))
         if [ "$MODE" = prune ]; then
             deleted="$(git branch -D "$branch" 2>&1)" || fail "could not delete $branch: $deleted"
             status="MERGED-deleted"
+        fi
+    elif [ "$status" = NO_PR-on-main ]; then
+        merged=$((merged + 1))
+        if [ "$MODE" = prune ]; then
+            # -d, not -D: git checks once more that nothing on the branch is lost.
+            deleted="$(git branch -d "$branch" 2>&1)" || fail "could not delete $branch (no PR, on origin/main): $deleted"
+            status="NO_PR-on-main-deleted"
         fi
     else
         kept=$((kept + 1))
@@ -207,6 +260,7 @@ done <<<"$BRANCHES"
 
 wt_note=""
 [ -z "$in_worktree" ] || wt_note="; merged but checked out in a worktree, kept: $in_worktree"
+[ -n "$ORIGIN_MAIN" ] || wt_note="$wt_note; origin/main not found, so no branch without a PR was compared with it"
 if [ "$MODE" = check ]; then
     echo "prune-merged-branches: check: $merged merged branch(es) left, $kept kept$wt_note"
     [ "$merged" -eq 0 ] || exit 1
