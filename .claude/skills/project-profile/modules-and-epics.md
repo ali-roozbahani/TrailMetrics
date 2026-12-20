@@ -140,6 +140,22 @@ From `agent-loop`, `subagents.md`, word for word:
 A test name the plan writes is the
 name the test will have, or the plan marks it `(provisional)`; a native Kotlin test name, for one, cannot contain a comma.
 
+## Tests reached through a helper
+
+The epic route-redesign (2026-12-17) changed the preselected activity type of the route panel. Its plan named the tests that assert
+the type, but about 30 more reached it through helpers, and both panel subtasks stopped on red tests the plan did not name (the
+helpers as that run named them; some have changed since):
+
+- Android (`androidApp/feature-route` tests): `showRouteGenerating` of `RouteScreenTest`, the panel assertions of `RouteScreenRobot`
+  (`assertPanelShown`/`NotShown` then), and `generate()` and `generateRoute()`;
+- iOS (`iosApp/Packages/Route/Tests`, `iosApp/TrailMetricsUITests/Route`): `makeViewModelWithGeneratedRoute`, the unreadable-profile
+  helper of `RouteViewModelUnreadableProfileTests`, and `XCUIApplication+RouteMap`'s `addRouteWaypoints`;
+- a production file outside the subtasks' paths that used the default as a fallback.
+
+The owner then approved a change of the plan (commit 330e30b5 on the integration branch). The search of `plan-format.md`, "Existing
+tests", finds these helpers by what they set up and then their callers by name, for example `git grep -l showRouteGenerating -- androidApp`
+and `git grep -l makeViewModelWithGeneratedRoute -- iosApp`.
+
 ## The skills of a plan
 
 The plan's `skills` list names this project's skills, for example `skills: [tm-kmp-shared, tm-testing]` for a shared-layer subtask. The
@@ -162,7 +178,7 @@ subtask template of `epic-orchestration`, `plan-format.md`, as it was with this 
   waive:            # optional; only for a path rule this subtask's paths reach and that does not hold for it (see "Path rules")
     <rule id>: <why the rule does not hold for this subtask>
   removes:          # required when the subtask removes or renames a name (see "Removed names"); left out when it removes none
-    - name: "<a user-visible label, accessibility identifier, test tag or class name>"
+    - name: "<a user-visible label, accessibility identifier, test tag, class name or file name>"
       kept:         # optional: files outside allowed_paths that keep the name, each with why
         - <exact file path>: <why it keeps the name>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>

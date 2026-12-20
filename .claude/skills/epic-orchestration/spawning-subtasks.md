@@ -76,8 +76,8 @@ Never work around a hook (for example by touching the gate marker by hand, or pu
 
 ### What a subtask worker is told
 
-The worker's prompt is one line, `TASK_FILE: <path>`; the task is the file (`subtask-prompt.md`): the subtask's title, its worktree, its `allowed_paths` verbatim, its acceptance
-verbatim, the contract, what to read, the tests to run and the commit trailer. Write the epic block into the file itself: a worker starts with no memory of the
+The worker's prompt is one line, `TASK_FILE: <path>`; the task is the file (`subtask-prompt.md`): the subtask's title, its worktree, its `allowed_paths` verbatim with the files that hold a name it
+removes, its acceptance verbatim, the contract, what to read, the tests to run and the commit trailer. Write the epic block into the file itself: a worker starts with no memory of the
 planning conversation, and a hook blocks any command that merely contains the text of a push or of a PR creation, so a task is never spelled out in a command. The task file does not mention a PR: there is none for a subtask.
 
 Don't pass `model` overrides or extra tools beyond the defaults unless the human asks.

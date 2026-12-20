@@ -25,6 +25,12 @@ Started from: <the subtask's branch> at <sha that create printed>
 <the plan's allowed_paths, verbatim, one per line; a worker writes only inside them. If the task cannot be done inside them, or the contract has to change:
 STATUS: NEEDS_CONTRACT_CHANGE with the file and why. The plan changes only with the owner's approval.>
 
+**Names this subtask removes**
+<this subtask's `NAME <id>` lines of `scripts/epic/start-check.sh --plan <the plan file> --names`, one per line, or "none" when its
+`removes:` is empty. A file marked `inside` still holds a name you remove or rename, skills, docs, scripts and the board included:
+change it in your commits, so that no file inside your paths keeps the old name. A file marked `kept` keeps the name for the reason the
+plan gives: leave it.>
+
 ## Contract
 <the interfaces and signatures the plan fixes (the epic's design section), which the worker implements against and does not change>
 Duties of the old owner, for a subtask that moves a responsibility (the plan's `duties` for this subtask, with each one's proof line):
