@@ -13,10 +13,13 @@
 #   scripts/epic/start-check.sh --acceptance <file> <id>
 #                                                       read-only: `SLUG <slug>`, `BRANCH <branch>` and one
 #                                                       `ACCEPTANCE <item>` line per acceptance item of subtask <id> of the
-#                                                       plan <file>, read with the plan parser (no git, no settings); then
+#                                                       plan <file>, read with the plan parser (no git, no settings), one
+#                                                       `GATE_WITH <id> <branch>` line per partner of its integration unit
+#                                                       (its gate_with, and every subtask whose gate_with lists it); then
 #                                                       `START_CHECK ok`. A file that cannot be read, no Slug header, yaml
-#                                                       outside the subset, an id not named or named twice, a branch not in
-#                                                       its form or no acceptance items are a stop (exit 1); a wrong
+#                                                       outside the subset, an id (or a gate_with id) not named or named
+#                                                       twice, a branch not in its form, a gate_with that is no list or no
+#                                                       acceptance items are a stop (exit 1); a wrong
 #                                                       argument count or an id not [A-Za-z0-9_-]+ is a usage error (exit 2).
 #                                                       scripts/local-review-gate.sh calls it (python3 -I) for the
 #                                                       disposition `fixed in a later subtask of epic ...`

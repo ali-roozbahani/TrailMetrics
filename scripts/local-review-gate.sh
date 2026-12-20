@@ -32,8 +32,9 @@
 #
 # `fixed in a later subtask of epic <slug> subtask <id>: <phrase>` (owner decision of 2026-12-20, queue entry
 # review-later-subtask-disposition): a finding of a subtask's review that a later subtask of the same epic fixes, by the
-# words of that subtask's approved acceptance. The phrase is 15+ characters and starts with no space. Accepted only when all
-# hold (later_subtask_ok; anything that cannot be read is a refusal):
+# words of that subtask's acceptance as the plan on feature/epic/<slug> writes it. The phrase is 15+ characters, starts with
+# no space and holds no newline or carriage return. Accepted only when all hold (later_subtask_ok; anything that cannot be
+# read is a refusal):
 #   1. refs/heads/feature/epic/<slug> and origin/main resolve;
 #   2. the review was a subtask review run with --base feature/epic/<slug>: the review's must-read record (written by
 #      `record` from git) says `# required, base <B>` with B = merge-base(<sha>, the epic tip); at `disposition` also the
@@ -41,10 +42,15 @@
 #   3. <sha> is not on the epic branch (not the whole-branch review, not a commit already merged);
 #   4. the plan read with `git show feature/epic/<slug>:docs/epics/<slug>.md` (never the working tree) gives, through
 #      `python3 -I scripts/epic/start-check.py --acceptance <tmp> <id>`, exit 0 and exactly the lines `SLUG <slug>`,
-#      `BRANCH <branch>`, one or more `ACCEPTANCE <item>` and `START_CHECK ok` (a missing script or python3, another exit
-#      or empty output is a refusal);
+#      `BRANCH <branch>`, one or more `ACCEPTANCE <item>`, zero or more `GATE_WITH <id> <branch>` and `START_CHECK ok` (a
+#      missing script or python3, another exit or empty output is a refusal);
 #   5. the phrase is in the text of that subtask's acceptance items (the `ACCEPTANCE ` prefix stripped first), matched
 #      with grep -F, never against the whole plan or another subtask;
+#   5a. the named subtask and the reviewed one are not gate_with partners, in either direction (the mode's GATE_WITH lines:
+#      its own gate_with and every subtask whose gate_with lists it; owner decision of 2026-12-20): a partner's branch is
+#      not the review input's branch (at `disposition`) and does not contain <sha> (at both moments). Why: the halves of an
+#      integration unit are gated as one combination that holds both heads, so the full gate of the combination and
+#      merge-subtask.sh --gated-at would refuse by condition 6 what the review accepted;
 #   6. the subtask is later: no `Epic-Subtask: <id>` trailer in origin/main..<epic tip> (merged, its branch since
 #      deleted); a local branch of that name is not merged into the epic tip, does not contain <sha>, and at
 #      `disposition` is not the review input's branch (the subtask under review); a branch only on origin, or a ref that
@@ -54,6 +60,9 @@
 # subtask.sh before its merge, both while the subtask is not merged. After the merge the reviewed commit is on the epic
 # branch, so condition 3 refuses it; no step checks it then (the push of the integration branch checks its tip, reviewed by
 # the whole-branch review, where the form is refused by 2 and 3).
+# Its limit: it proves that a local feature/epic/<slug> exists whose plan holds the phrase, not that the epic is real or its
+# plan approved (as for the epic base of the must-read list, queue entry review-gate-epic-base-bound); the whole-branch
+# review checks each deferred finding against the code.
 #
 # The files to read (owner decision of 2026-12-16, queue entry reviewer-reads-code-before-cannot-judge). `record` also
 # writes <sha>/must-read, which it computes itself from git, never from what the session wrote: the first line is
@@ -305,15 +314,31 @@ later_subtask_ok() {
     rm -f -- "$plan"
     LATER_WHY="the output of start-check.py --acceptance is not in its form"
     [ -n "$out" ] || return 1
+    # SLUG, BRANCH, one or more ACCEPTANCE, zero or more GATE_WITH <id> <branch>, START_CHECK ok: in that order.
     printf '%s\n' "$out" | awk -v s="SLUG $slug" '
         NR == 1 { if ($0 != s) bad = 1; next }
         NR == 2 { if ($0 !~ /^BRANCH [^ ]+$/) bad = 1; next }
-        { last = $0; if (prev != "" && prev !~ /^ACCEPTANCE ./) bad = 1; prev = $0 }
-        END { if (bad || NR < 4 || last != "START_CHECK ok") exit 1 }' || return 1
+        { if (prev != "") {
+              if (prev ~ /^ACCEPTANCE ./) { if (gw) bad = 1; acc++ }
+              else if (prev ~ /^GATE_WITH [A-Za-z0-9_-]+ [^ ]+$/) gw = 1
+              else bad = 1 }
+          prev = $0; last = $0 }
+        END { if (bad || !acc || last != "START_CHECK ok") exit 1 }' || return 1
     branch="$(printf '%s\n' "$out" | sed -n '2s/^BRANCH //p')"
     items="$(printf '%s\n' "$out" | sed -n 's/^ACCEPTANCE //p')"
     LATER_WHY="the phrase is not in the acceptance of subtask $id"
     grep -qF -- "$phrase" <<<"$items" || return 1
+    # Not a gate_with partner of the reviewed subtask, in either direction (owner decision of 2026-12-20): the two halves
+    # of an integration unit are gated as one combination, which holds both heads, so a later step would refuse it.
+    local pid pbr
+    while read -r _ pid pbr; do
+        [ -n "$pid" ] || continue
+        LATER_WHY="subtask $id and the reviewed subtask are gate_with partners ($pid on $pbr): one integration unit is gated as one combination that holds both heads, so the form is not for a partner; give the finding another disposition"
+        [ "$under" != "$pbr" ] || return 1
+        if git show-ref --verify --quiet "refs/heads/$pbr"; then
+            git merge-base --is-ancestor "$sha" "refs/heads/$pbr" 2>/dev/null && return 1
+        fi
+    done <<<"$(printf '%s\n' "$out" | grep '^GATE_WITH ' || true)"
     LATER_WHY="the commits of feature/epic/$slug cannot be read"
     log="$(git log "refs/remotes/origin/main..$tip" --format=%B 2>/dev/null)" || return 1
     LATER_WHY="subtask $id is already merged into feature/epic/$slug (an Epic-Subtask: $id trailer)"
@@ -344,6 +369,9 @@ valid_disposition() {
         return 0
     elif [[ "$d" =~ ^queued\ ([a-z0-9]+(-[a-z0-9]+)*)$ ]]; then
         queue_entry_ok "${BASH_REMATCH[1]}"
+    elif [[ "$d" == "fixed in a later subtask"* && ( "$d" == *$'\n'* || "$d" == *$'\r'* ) ]]; then
+        LATER_WHY="the phrase holds a newline or a carriage return (grep -F would read it as several patterns)"
+        return 1
     elif [[ "$d" =~ $LATER_RE ]]; then
         later_subtask_ok "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}" "$2" "$3"
     elif [[ "$d" =~ ^fixed\ in\ a\ later\ subtask ]]; then
@@ -881,6 +909,26 @@ self_test() {
     lforge() { { echo "report $(sha256_of "$LOCAL_REVIEWS_DIR/$1/report")"; shift; printf '%s\n' "$@"; } >"$LOCAL_REVIEWS_DIR/$E1/dispositions"; }
     lforge "$E1" "$(L demo S2 "$P3")" "board record x"; run "later subtask: check blocks a forged phrase of another subtask" 1 chk "$E1"
     lforge "$E1" "$(L demo S2 "$P2")" "board record x"; run "later subtask: check allows a valid one (forged file)" 0 chk "$E1"
+    run "later subtask: a phrase with a newline" 1 disp "$E1" "$(L demo S2 "$P2")"$'\n'"e" "board record x"; says "later subtask: the newline is named" "a newline or a carriage return"
+    run "later subtask: a phrase with a carriage return" 1 disp "$E1" "$(L demo S2 "$P2")"$'\r' "board record x"
+    # gate_with partners, in either direction (owner decision of 2026-12-20): refused at disposition.
+    awk '{ print } $0 == "  branch: chore/demo-one" { print "  gate_with: [S2]" }' "$lp" >"$tmp/later-gw-a.md"
+    awk '{ print } $0 == "  branch: chore/demo-two" { print "  gate_with: [S1]" }' "$lp" >"$tmp/later-gw-b.md"
+    epic "$tmp/epic" "$tmp/later-gw-a.md"
+    run "later subtask: the reviewed subtask's gate_with lists the named one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the partners are named" "gate_with partners"
+    run "later subtask: a subtask outside the unit is still accepted" 0 disp "$E1" "$(L demo S3 "$P3")" "board record x"
+    epic "$tmp/epic" "$tmp/later-gw-b.md"
+    run "later subtask: the named subtask's gate_with lists the reviewed one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the reason is given" "the form is not for a partner"
+    # The integration-unit path, for that disposition that was never accepted (a hand-placed file): the combination, a
+    # merge of both halves on S2's branch, is what the gate checks each half of (gate_combination_reviewed calls check on
+    # each half's head) and what merge-subtask.sh --gated-at merges on; both refuse.
+    lforge "$E1" "$(L demo S2 "$P2")" "board record x"
+    git -C "$e" switch -q chore/demo-two && git -C "$e" merge -q --no-ff chore/demo-one -m "the combination of S1 and S2"
+    local EC
+    EC="$(git -C "$e" rev-parse HEAD)"; git -C "$e" switch -q feature/epic/demo
+    run "integration unit: the combination's gate (check of the half S1) refuses" 1 chk "$E1"; says "integration unit: the gate's refusal names the partners" "gate_with partners"
+    echo "$EC" >>"$e/.git/.gate-passed-heads"
+    run "integration unit: merge-subtask.sh --gated-at the combination refuses S1" 1 bash "$SCRIPT_DIR/epic/merge-subtask.sh" S1 chore/demo-one --title "chore(x): one" --attribution "Co-Authored-By: T <t@x>" --gated-at "$EC"; says "integration unit: merge-subtask.sh names the review" "no allowed local review"
     # An unreadable plan: none on the epic branch, then one the mode stops on.
     epic "$tmp/epic" -
     run "later subtask: no plan on the epic branch" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the plan is named" "cannot be read from feature/epic/demo"

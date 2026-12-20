@@ -949,25 +949,44 @@ def acceptance(path, sid):
     slug = slug[0].strip("`") if slug else ""
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug):
         raise Stop("the plan has no `Slug` header in its form")
-    found = [s for s in plan_yaml(text) if s.get("id") == sid]
-    if not found:
-        raise Stop(f"the plan names no subtask {sid}")
-    if len(found) > 1:
-        raise Stop(f"the plan names the subtask {sid} {len(found)} times")
-    s = found[0]
-    branch = s.get("branch")
-    if not isinstance(branch, str) or not re.fullmatch(r"(feature|bugfix|chore)/" + re.escape(slug) + r"-[a-z0-9][a-z0-9-]*",
-                                                       branch):
-        raise Stop(f"{sid}: branch {branch!r} is not <feature|bugfix|chore>/{slug}-<subtask-slug>")
+    subtasks = plan_yaml(text)
+
+    def one(i):
+        found = [s for s in subtasks if s.get("id") == i]
+        if not found:
+            raise Stop(f"the plan names no subtask {i}")
+        if len(found) > 1:
+            raise Stop(f"the plan names the subtask {i} {len(found)} times")
+        b = found[0].get("branch")
+        if not isinstance(b, str) or not re.fullmatch(r"(feature|bugfix|chore)/" + re.escape(slug) + r"-[a-z0-9][a-z0-9-]*", b):
+            raise Stop(f"{i}: branch {b!r} is not <feature|bugfix|chore>/{slug}-<subtask-slug>")
+        return found[0], b
+
+    def gate_with(s):
+        g = s.get("gate_with", [])
+        if not isinstance(g, list) or any(not isinstance(x, str) for x in g):
+            raise Stop(f"{s.get('id')}: `gate_with` is not a list of ids")
+        return g
+
+    s, branch = one(sid)
     items = s.get("acceptance")
     if not isinstance(items, list) or not items:
         raise Stop(f"{sid}: no `acceptance` list")
     if any(not isinstance(i, str) or not i.strip() or "\n" in i for i in items):
         raise Stop(f"{sid}: an acceptance item is empty")
+    # The partners of one integration unit, in either direction: the ids its gate_with lists, and every subtask whose
+    # gate_with lists it.
+    partners = []
+    for p in gate_with(s) + [o.get("id") for o in subtasks if sid in gate_with(o)]:
+        if p != sid and p not in partners:
+            partners.append(p)
+    lines = [f"GATE_WITH {p} {one(p)[1]}" for p in partners]
     print(f"SLUG {slug}")
     print(f"BRANCH {branch}")
     for i in items:
         print(f"ACCEPTANCE {i}")
+    for ln in lines:
+        print(ln)
 
 
 def main(argv):
@@ -1341,6 +1360,14 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         ["S2: branch ''"])
     acc("--acceptance: no Slug header", sub("- **Slug:** demo\n", ""), ["@PLAN@", "S2"], 1, ["no `Slug` header"])
     acc("--acceptance: an id twice", sub("- id: S3", "- id: S2"), ["@PLAN@", "S2"], 1, ["names the subtask S2 2 times"])
+    gw = sub("  depends_on: [S1]\n  allowed_paths:\n    - app-one/**", "  depends_on: [S1]\n  gate_with: [S3]\n  allowed_paths:\n"
+                                                                     "    - app-one/**")
+    acc("--acceptance: a partner the subtask's gate_with lists", gw, ["@PLAN@", "S2"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-one\nACCEPTANCE The label is gone.\nGATE_WITH S3 chore/demo-two\nSTART_CHECK ok\n")
+    acc("--acceptance: a partner whose gate_with lists the subtask", gw, ["@PLAN@", "S3"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-two\nACCEPTANCE The same.\nGATE_WITH S2 chore/demo-one\nSTART_CHECK ok\n")
+    acc("--acceptance: a gate_with id that is no subtask", sub("gate_with: []", "gate_with: [S9]"), ["@PLAN@", "S1"], 1,
+        ["names no subtask S9"])
     acc("--acceptance: a usage error", None, ["@PLAN@"], 2, ["usage:"])
     acc("--acceptance: an id not in its form", None, ["@PLAN@", "S 2"], 2, ["usage:"])
     # the start check
