@@ -252,6 +252,8 @@ def path_form_problem(entry):
     parts = body.split("/")
     if "" in parts:
         return "an empty path part"
+    if "." in parts:
+        return "a `.` path part"
     if ".." in parts:
         return "`..`"
     if ".git" in parts:
@@ -334,7 +336,8 @@ def read_plan_checks(tree_root):
         return dict(pairs)
 
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates)
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates,
+                          parse_constant=lambda name: (_ for _ in ()).throw(ValueError(f"{name} is not a JSON value")))
     except (OSError, ValueError) as e:
         raise Stop(f"{PLAN_CHECKS}: cannot be read: {e}")
     problems = plan_checks_problems(data)
@@ -368,7 +371,7 @@ def plan_checks_problems(data):
             continue
         if not isinstance(r["id"], str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", r["id"]) or r["id"] in seen:
             out.append(f"path_rules[{i}].id is not a new lowercase id")
-        seen.add(r.get("id"))
+        seen.add(r["id"] if isinstance(r.get("id"), str) else None)
         reaches = r["reaches"]
         if not isinstance(reaches, list) or not reaches or not all(
                 isinstance(x, str) and x.endswith("/") and not path_form_problem(x[:-1]) for x in reaches):
@@ -493,7 +496,12 @@ def plan_waves(text, rep):
         if not m:
             continue
         lead = re.match(r"^([A-Za-z][A-Za-z0-9]*(?:\s*(?:∥|\|\||,)\s*[A-Za-z][A-Za-z0-9]*)*)", m.group(1).strip())
-        waves.append([w for w in re.split(r"\s*(?:∥|\|\||,)\s*", lead.group(1)) if w] if lead else [])
+        if not lead:
+            rep.defect(f"Waves: `{line.strip()}` names no subtask id first (`- Wave <n>: <id> ∥ <id> ...`)")
+            continue
+        waves.append([w for w in re.split(r"\s*(?:∥|\|\||,)\s*", lead.group(1)) if w])
+    if not any(re.match(r"^- Wave [^:]+:", ln) for ln in body.split("\n")):
+        rep.defect("the `## Waves` section has no `- Wave <n>: ...` line")
     return waves
 
 
@@ -584,6 +592,16 @@ def reaches(entries, folder):
     return False
 
 
+def waive_block(rule_id, reason):
+    """The waiver as the plan writes it, under a subtask (two-space indent): a `waive:` block, never a flow map."""
+    return f"  waive:\n    {rule_id}: {reason}\n"
+
+
+def waive_hint(rule_id):
+    return "the lines `" + "` and `".join(x.strip() for x in waive_block(rule_id, "<reason>").strip("\n").split("\n")) + \
+        "` under the subtask"
+
+
 def check_path_rules(byid, rules, rep):
     ids = {r["id"] for r in rules}
     for sid, s in byid.items():
@@ -610,7 +628,7 @@ def check_path_rules(byid, rules, rep):
                 rep.note(f"WAIVED {sid} {r['id']}: {reason}")
             else:
                 rep.defect(f"{sid}: its allowed_paths reach {', '.join(hit)} and lack {r['requires']} "
-                           f"(path rule {r['id']}: {r['why']}); add it, or `waive: {{{r['id']}: <reason>}}`")
+                           f"(path rule {r['id']}: {r['why']}); add it, or waive the rule: {waive_hint(r['id'])}")
 
 
 def check_removes(byid, tree, rep, plan_files, names_only=False):
@@ -711,6 +729,9 @@ def check_edge_cases(text, byid, tree, rep):
         if rows is None:
             rep.defect(f"Edge cases: no `### {did}` table for design/{did}/spec.md")
             continue
+        if not rows:
+            rep.defect(f"Edge cases ({did}): the `### {did}` table is empty")
+            continue
         header, data = rows[0], rows[1:]
         cols = {}
         for pid in platforms:
@@ -775,7 +796,8 @@ def item_approved(slug, tree, owner_names):
     if path in board:
         return text, "BOARD a record points to the plan"
     source = (header_field(text, "Board records") or "") + " " + (header_field(text, "Source") or "")
-    if "BOARD.md" in source or (header_field(text, "Board records") or "none").lower().split()[0:1] not in (["none"], []):
+    records = (header_field(text, "Board records") or "").strip()
+    if "BOARD.md" in source or (records and not re.match(r"^\W*none\b", records, re.I)):
         return text, "BOARD no record points to the plan; its Source or Board records names the records it resolves"
     raise Stop("no board record points to the plan, and its Source names no board record")
 
@@ -909,6 +931,9 @@ def main(argv):
         return 1
     except Unknown as e:
         print(f"START_CHECK UNKNOWN {e}")
+        return 4
+    except Exception as e:  # a case the checks do not foresee: never a pass, never a bare traceback
+        print(f"START_CHECK UNKNOWN internal error: {type(e).__name__}: {e}")
         return 4
     print("START_CHECK ok")
     return 0
@@ -1117,6 +1142,11 @@ def self_test():
     case("a branch that exists locally", sub("chore/demo-two", "chore/demo-old"), 1, ["chore/demo-old exists locally"])
     case("a glob in another form", sub("    - app-two/**", "    - app-two/*.txt"), 1, ["a glob in another form"])
     case("a directory not written dir/**", sub("    - app-two/**", "    - app-two/"), 1, ["not written `dir/**`"])
+    case("a path with a . part", sub("    - app-two/**", "    - ./app-two/**"), 1, ["a `.` path part"])
+    case("a wave line with no id first", sub("- Wave 2: S2 ∥ S3", "- Wave 2: (S2 and S3)"), 1, ["names no subtask id first"])
+    case("a Waves section with no wave line", sub("- Wave 1: S1\n- Wave 2: S2 ∥ S3   (disjoint: two apps)\n", "S1, then S2 and S3\n"),
+         1, ["has no `- Wave <n>: ...` line"])
+    case("an empty edge-case table", lambda t: t.replace(edge_table(pids, good_edges), ""), 1, ["table is empty"])
     case("a path with ..", sub("    - app-two/**", "    - app-two/../x"), 1, ["`..`"])
     case("a path under .git", sub("    - app-two/**", "    - .git/config"), 1, ["under .git"])
     case("no ui_risk is a report line", sub("  ui_risk: none\n  acceptance:\n    - The same.", "  acceptance:\n"
@@ -1157,6 +1187,11 @@ def self_test():
     case("a path rule waived with a reason", sub("    - lib/src/main/Rule.txt\n    - dump/**\n",
                                                  "    - lib/src/main/Rule.txt\n  waive:\n    dump-rule: adds nothing\n"), 0,
          ["REPORT WAIVED S1 dump-rule: adds nothing"])
+    case("the waiver the hint names passes", sub("    - lib/src/main/Rule.txt\n    - dump/**\n",
+                                                 "    - lib/src/main/Rule.txt\n" + waive_block("dump-rule", "adds nothing")), 0,
+         ["REPORT WAIVED S1 dump-rule: adds nothing"])
+    case("the hint names the block form", sub("    - lib/src/main/Rule.txt\n    - dump/**\n", "    - lib/src/main/Rule.txt\n"), 1,
+         ["waive the rule: the lines `waive:` and `dump-rule: <reason>` under the subtask"])
     case("a waiver with no reason", sub("    - lib/src/main/Rule.txt\n    - dump/**\n",
                                         "    - lib/src/main/Rule.txt\n  waive:\n    dump-rule: \"\"\n"), 1,
          ["waive dump-rule has no reason"])
@@ -1194,6 +1229,9 @@ def self_test():
     case("start: all items pass", None, 0, ["CHECK 1.2 ok", "CHECK 1.3 ok: QUEUE WAIT x #- owner; waiting: waiting-one",
                                             "CHECK 1.4 ok", "CHECK 1.5 ok", "CHECK 1.6 ok: RUN new", "START_CHECK ok"],
          mode="start")
+    case("start: Board records `none.` names no record", lambda t: t.replace("- **Board records:** `demo-record`",
+                                                                             "- **Board records:** none."), 1,
+         ["no board record points to the plan"], mode="start")
     case("start: a pending approval", sub("the owner on 2026-12-20", "pending"), 1, ["waits for the owner"], mode="start")
     case("start: queue work open", None, 1, ["queue work is open: `BUILD x`"], mode="start", queue="BUILD x\n")
     case("start: a red run of main", None, 1, ["unacknowledged red run"], mode="start",
