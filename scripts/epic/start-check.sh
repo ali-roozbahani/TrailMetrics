@@ -14,8 +14,8 @@
 #                                                       read-only: `SLUG <slug>`, `BRANCH <branch>` and one
 #                                                       `ACCEPTANCE <item>` line per acceptance item of subtask <id> of the
 #                                                       plan <file>, read with the plan parser (no git, no settings), one
-#                                                       `GATE_WITH <id> <branch>` line per partner of its integration unit
-#                                                       (its gate_with, and every subtask whose gate_with lists it); then
+#                                                       `GATE_WITH <id> <branch>` line per other member of its integration
+#                                                       unit (the transitive closure over gate_with, both directions); then
 #                                                       `START_CHECK ok`. A file that cannot be read, no Slug header, yaml
 #                                                       outside the subset, an id (or a gate_with id) not named or named
 #                                                       twice, a branch not in its form, a gate_with that is no list or no

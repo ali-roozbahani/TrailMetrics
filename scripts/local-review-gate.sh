@@ -46,11 +46,12 @@
 #      missing script or python3, another exit or empty output is a refusal);
 #   5. the phrase is in the text of that subtask's acceptance items (the `ACCEPTANCE ` prefix stripped first), matched
 #      with grep -F, never against the whole plan or another subtask;
-#   5a. the named subtask and the reviewed one are not gate_with partners, in either direction (the mode's GATE_WITH lines:
-#      its own gate_with and every subtask whose gate_with lists it; owner decision of 2026-12-20): a partner's branch is
-#      not the review input's branch (at `disposition`) and does not contain <sha> (at both moments). Why: the halves of an
-#      integration unit are gated as one combination that holds both heads, so the full gate of the combination and
-#      merge-subtask.sh --gated-at would refuse by condition 6 what the review accepted;
+#   5a. the named subtask is no member of the reviewed subtask's integration unit (owner decisions of 2026-12-20): the
+#      mode's GATE_WITH lines are every other member of the named subtask's unit, the transitive closure over gate_with in
+#      both directions (a chain S1 -> S3 -> S2 is one unit); no member's branch is the review input's branch (at
+#      `disposition`) or contains <sha> (at both moments). Why: the members of an integration unit are gated as one
+#      combination that holds their heads, so the full gate of the combination and merge-subtask.sh --gated-at would
+#      refuse by condition 6 what the review accepted;
 #   6. the subtask is later: no `Epic-Subtask: <id>` trailer in origin/main..<epic tip> (merged, its branch since
 #      deleted); a local branch of that name is not merged into the epic tip, does not contain <sha>, and at
 #      `disposition` is not the review input's branch (the subtask under review); a branch only on origin, or a ref that
@@ -328,12 +329,12 @@ later_subtask_ok() {
     items="$(printf '%s\n' "$out" | sed -n 's/^ACCEPTANCE //p')"
     LATER_WHY="the phrase is not in the acceptance of subtask $id"
     grep -qF -- "$phrase" <<<"$items" || return 1
-    # Not a gate_with partner of the reviewed subtask, in either direction (owner decision of 2026-12-20): the two halves
-    # of an integration unit are gated as one combination, which holds both heads, so a later step would refuse it.
+    # Not a member of the reviewed subtask's integration unit (condition 5a): the members are gated as one combination,
+    # which holds their heads, so a later step would refuse it.
     local pid pbr
     while read -r _ pid pbr; do
         [ -n "$pid" ] || continue
-        LATER_WHY="subtask $id and the reviewed subtask are gate_with partners ($pid on $pbr): one integration unit is gated as one combination that holds both heads, so the form is not for a partner; give the finding another disposition"
+        LATER_WHY="subtask $id and the reviewed subtask are members of one integration unit (gate_with, in either direction and through other members; $pid on $pbr): the unit is gated as one combination that holds their heads, so the form is not for a member of the unit; give the finding another disposition"
         [ "$under" != "$pbr" ] || return 1
         if git show-ref --verify --quiet "refs/heads/$pbr"; then
             git merge-base --is-ancestor "$sha" "refs/heads/$pbr" 2>/dev/null && return 1
@@ -915,10 +916,13 @@ self_test() {
     awk '{ print } $0 == "  branch: chore/demo-one" { print "  gate_with: [S2]" }' "$lp" >"$tmp/later-gw-a.md"
     awk '{ print } $0 == "  branch: chore/demo-two" { print "  gate_with: [S1]" }' "$lp" >"$tmp/later-gw-b.md"
     epic "$tmp/epic" "$tmp/later-gw-a.md"
-    run "later subtask: the reviewed subtask's gate_with lists the named one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the partners are named" "gate_with partners"
+    run "later subtask: the reviewed subtask's gate_with lists the named one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the partners are named" "members of one integration unit"
     run "later subtask: a subtask outside the unit is still accepted" 0 disp "$E1" "$(L demo S3 "$P3")" "board record x"
     epic "$tmp/epic" "$tmp/later-gw-b.md"
-    run "later subtask: the named subtask's gate_with lists the reviewed one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the reason is given" "the form is not for a partner"
+    run "later subtask: the named subtask's gate_with lists the reviewed one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the reason is given" "the form is not for a member of the unit"
+    awk '{ print } $0 == "  branch: chore/demo-one" { print "  gate_with: [S3]" } $0 == "  branch: chore/demo-three" { print "  gate_with: [S2]" }' "$lp" >"$tmp/later-gw-c.md"
+    epic "$tmp/epic" "$tmp/later-gw-c.md"
+    run "later subtask: a chain S1 -> S3 -> S2 is one unit: S1 deferring to S2 is refused" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the chain's member is named" "S1 on chore/demo-one"
     # The integration-unit path, for that disposition that was never accepted (a hand-placed file): the combination, a
     # merge of both halves on S2's branch, is what the gate checks each half of (gate_combination_reviewed calls check on
     # each half's head) and what merge-subtask.sh --gated-at merges on; both refuse.
@@ -926,7 +930,7 @@ self_test() {
     git -C "$e" switch -q chore/demo-two && git -C "$e" merge -q --no-ff chore/demo-one -m "the combination of S1 and S2"
     local EC
     EC="$(git -C "$e" rev-parse HEAD)"; git -C "$e" switch -q feature/epic/demo
-    run "integration unit: the combination's gate (check of the half S1) refuses" 1 chk "$E1"; says "integration unit: the gate's refusal names the partners" "gate_with partners"
+    run "integration unit: the combination's gate (check of the half S1) refuses" 1 chk "$E1"; says "integration unit: the gate's refusal names the partners" "members of one integration unit"
     echo "$EC" >>"$e/.git/.gate-passed-heads"
     run "integration unit: merge-subtask.sh --gated-at the combination refuses S1" 1 bash "$SCRIPT_DIR/epic/merge-subtask.sh" S1 chore/demo-one --title "chore(x): one" --attribution "Co-Authored-By: T <t@x>" --gated-at "$EC"; says "integration unit: merge-subtask.sh names the review" "no allowed local review"
     # An unreadable plan: none on the epic branch, then one the mode stops on.

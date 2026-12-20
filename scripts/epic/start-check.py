@@ -974,12 +974,16 @@ def acceptance(path, sid):
         raise Stop(f"{sid}: no `acceptance` list")
     if any(not isinstance(i, str) or not i.strip() or "\n" in i for i in items):
         raise Stop(f"{sid}: an acceptance item is empty")
-    # The partners of one integration unit, in either direction: the ids its gate_with lists, and every subtask whose
-    # gate_with lists it.
-    partners = []
-    for p in gate_with(s) + [o.get("id") for o in subtasks if sid in gate_with(o)]:
-        if p != sid and p not in partners:
-            partners.append(p)
+    # Every other member of its integration unit: the transitive closure over gate_with in both directions (a subtask's
+    # gate_with lists it, or it lists the subtask), so a chain S1 -> S3 -> S2 makes S1 and S2 members of one unit.
+    partners, todo = [], [sid]
+    while todo:
+        cur = todo.pop(0)
+        cur_s = one(cur)[0]
+        for p in gate_with(cur_s) + [o.get("id") for o in subtasks if cur in gate_with(o)]:
+            if p != sid and p not in partners:
+                partners.append(p)
+                todo.append(p)
     lines = [f"GATE_WITH {p} {one(p)[1]}" for p in partners]
     print(f"SLUG {slug}")
     print(f"BRANCH {branch}")
@@ -1366,6 +1370,12 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         exact="SLUG demo\nBRANCH chore/demo-one\nACCEPTANCE The label is gone.\nGATE_WITH S3 chore/demo-two\nSTART_CHECK ok\n")
     acc("--acceptance: a partner whose gate_with lists the subtask", gw, ["@PLAN@", "S3"], 0, [],
         exact="SLUG demo\nBRANCH chore/demo-two\nACCEPTANCE The same.\nGATE_WITH S2 chore/demo-one\nSTART_CHECK ok\n")
+    chain = lambda t: t.replace("  gate_with: []", "  gate_with: [S3]", 1).replace(
+        "  depends_on: [S1]\n  allowed_paths:\n    - app-two/**", "  depends_on: [S1]\n  gate_with: [S2]\n  allowed_paths:\n"
+                                                                 "    - app-two/**", 1)
+    acc("--acceptance: a chain S1 -> S3 -> S2 is one unit", chain, ["@PLAN@", "S2"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-one\nACCEPTANCE The label is gone.\nGATE_WITH S3 chore/demo-two\n"
+              "GATE_WITH S1 chore/demo-shared\nSTART_CHECK ok\n")
     acc("--acceptance: a gate_with id that is no subtask", sub("gate_with: []", "gate_with: [S9]"), ["@PLAN@", "S1"], 1,
         ["names no subtask S9"])
     acc("--acceptance: a usage error", None, ["@PLAN@"], 2, ["usage:"])
