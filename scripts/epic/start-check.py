@@ -333,9 +333,15 @@ def platform_ids():
 def read_plan_checks(tree):
     """(rules, owner names, a line for the report), from the tree the plan is read from (origin/main at the start, the
     working tree in --plan). A missing file is no rule; an unreadable or invalid one is a stop."""
+    if tree.ref:
+        there = run(["git", "cat-file", "-e", f"{tree.ref}:{PLAN_CHECKS}"], check=False).returncode == 0
+    else:
+        there = os.path.lexists(PLAN_CHECKS)
+    if not there:
+        return [], [], f"path rules: not configured ({PLAN_CHECKS} not there)"
     text = tree.read(str(PLAN_CHECKS))
     if text is None:
-        return [], [], f"path rules: not configured ({PLAN_CHECKS} not there)"
+        raise Stop(f"{PLAN_CHECKS}: is there and cannot be read")
     def no_duplicates(pairs):
         if len({k for k, _ in pairs}) != len(pairs):
             raise ValueError("a key twice")
@@ -798,8 +804,14 @@ def item_approved(slug, tree, owner_names):
         raise Stop(f"{path} is not on origin/main (a plan in an open PR is not approved: it waits for the owner)")
     approved = header_field(text, "Approved by")
     owner = project_get("owner_login")
+    if not owner.strip():
+        raise Stop("owner_login of config/workflow/project.json is empty: no Approved by line can name the owner")
+
+    def names(name, where, flags=0):
+        return re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", where, flags) is not None
+
     if not approved or "pending" in approved.lower() or not DATE.search(approved) or not (
-            "the owner" in approved.lower() or owner in approved or any(n in approved for n in owner_names)):
+            names("the owner", approved, re.I) or names(owner, approved) or any(names(n, approved) for n in owner_names)):
         raise Stop(f"`Approved by` does not name the owner and a date: {approved!r} (it waits for the owner)")
     branch = (header_field(text, "Integration branch") or "").strip("` ")
     if branch.split()[0:1] != [f"feature/epic/{slug}"]:
@@ -1095,6 +1107,9 @@ def _self_test(tmp, pids, p1, p2, good_edges):
     env_base = dict(os.environ, START_CHECK_QUEUE=fake_q, START_CHECK_GH=fake_gh, FAKE_Q_NEXT=qn, FAKE_GH_LIST=gl,
                     FAKE_GH_ONE=go, START_CHECK_CLASSIFIER=CLASSIFIER, START_CHECK_CONFIG=CONFIG)
     script = str(HERE / "start-check.sh")
+    fake_config = os.path.join(tmp, "config.sh")
+    Path(fake_config).write_text(f'#!/bin/sh\nif [ "$*" = "--get owner_login" ]; then echo ""; exit 0; fi\nexec "{CONFIG}" "$@"\n')
+    Path(fake_config).chmod(0o755)
     failures = []
 
     def setup(queue="WAIT x #- owner\n", rulesets="[]", one="{}"):
@@ -1103,20 +1118,20 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         Path(go).write_text(one)
 
     def case(name, plan_change, want_exit, want, mode="plan", queue="WAIT x #- owner\n", rulesets="[]", one="{}",
-             files=None, extra_args=(), drop_checks=False, bad_checks=None):
+             files=None, extra_args=(), drop_checks=False, bad_checks=None, config=None):
         setup(queue, rulesets, one)
         text = BASE_PLAN.replace("{EDGE}", edge_table(pids, good_edges))
         text = plan_change(text) if plan_change else text
-        changed = []
-        for rel, content in (files or {}).items():
-            changed.append(rel)
-            w(rel, content)
         pc = Path(repo) / PLAN_CHECKS
         saved = pc.read_text()
         if drop_checks:
             pc.unlink()
         if bad_checks is not None:
             pc.write_text(bad_checks)
+        changed = []
+        for rel, content in (files or {}).items():
+            changed.append(rel)
+            w(rel, content)
         planfile = os.path.join(repo, "docs/epics/demo-draft.md")
         if mode == "plan":
             Path(planfile).write_text(text)
@@ -1132,19 +1147,22 @@ def _self_test(tmp, pids, p1, p2, good_edges):
             run(["git", "-C", repo, "push", "-q", "origin", "HEAD:main"])
             run(["git", "-C", repo, "fetch", "-q", "origin"])
             cmd = [script, "demo"]
-        p = subprocess.run(cmd, capture_output=True, text=True, cwd=repo, env=env_base)
+        env = dict(env_base, START_CHECK_CONFIG=config) if config else env_base
+        p = subprocess.run(cmd, capture_output=True, text=True, cwd=repo, env=env)
         out = p.stdout + p.stderr
         ok = p.returncode == want_exit and all(x in out for x in want)
         if not ok:
             failures.append(f"FAIL {name}: exit {p.returncode} (want {want_exit}), want {want}\n{out}")
         if mode == "plan":
             Path(planfile).unlink()
-        if drop_checks or bad_checks is not None:
-            pc.write_text(saved)
         for rel in changed:
             run(["git", "-C", repo, "checkout", "-q", "--", rel], check=False)
             if not run(["git", "-C", repo, "ls-files", "--error-unmatch", rel], check=False).returncode == 0:
                 (Path(repo) / rel).unlink()
+        if pc.is_dir():
+            shutil.rmtree(pc)
+        if drop_checks or bad_checks is not None:
+            pc.write_text(saved)
         print(("ok   " if ok else "FAIL ") + name)
 
     sub = lambda a, b: (lambda t: t.replace(a, b, 1))
@@ -1225,6 +1243,8 @@ def _self_test(tmp, pids, p1, p2, good_edges):
                                                                     "    - lib/src/test/**\n"), 0, ["START_CHECK ok"])
     case("a missing plan-checks.json passes", sub("    - dump/**\n", ""), 0,
          ["path rules: not configured"], drop_checks=True)
+    case("a plan-checks.json that cannot be read is a stop", None, 1, ["is there and cannot be read"], drop_checks=True,
+         files={str(PLAN_CHECKS) + "/x": "a directory in its place\n"})
     case("an invalid plan-checks.json is a stop", None, 1, ["plan-checks.json"], bad_checks='{"path_rules": [{"id": 1}]}')
     case("a removed name a test outside the paths holds", None, 1, ["removes `Old Label`, which app-two/Test.txt"],
          files={"app-two/Test.txt": "Old Label\n"}, extra_args=())
@@ -1259,6 +1279,10 @@ def _self_test(tmp, pids, p1, p2, good_edges):
     case("start: Board records `none.` names no record", lambda t: t.replace("- **Board records:** `demo-record`",
                                                                              "- **Board records:** none."), 1,
          ["no board record points to the plan"], mode="start")
+    case("start: `the owner` inside another word is no owner", sub("the owner on 2026-12-20", "the ownership group on 2026-12-20"),
+         1, ["does not name the owner"], mode="start")
+    case("start: an empty owner_login is a stop", None, 1, ["owner_login of config/workflow/project.json is empty"],
+         mode="start", config=fake_config)
     case("start: a pending approval", sub("the owner on 2026-12-20", "pending"), 1, ["waits for the owner"], mode="start")
     case("start: queue work open", None, 1, ["queue work is open: `BUILD x`"], mode="start", queue="BUILD x\n")
     case("start: a red run of main", None, 1, ["unacknowledged red run"], mode="start",
