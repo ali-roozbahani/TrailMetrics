@@ -102,7 +102,7 @@ a line names a file that does not exist. Each script's header says how to run it
 ## Subagents (the orchestrator's tools, `agent-loop`, "Subagents")
 
 - `scripts/subagent/worktree.sh`: creates an implementer's git worktree from a local branch with its allowed paths, takes its commits back into the task branch, removes it.
-- `scripts/subagent/guard.sh`: the implementer's own PreToolUse hook (its agent file names it): keeps it in its worktree and allowed paths, off push, `gh` and the orchestrator's scripts. Records every call and block in a log the orchestrator reads with `--log`.
+- `scripts/subagent/guard.sh`: the implementer's own PreToolUse hook (its agent file names it): keeps it in its worktree and allowed paths, away from the git commands that send, fetch or change config, `gh` and the orchestrator's scripts, also while the session is in the review tree; after a first block, the worker reads and writes only its own paths and runs only an allowlist of shell forms. Records every call and block in a log the orchestrator reads with `--log`.
 
 ## Claude Code hooks (named by `.claude/settings.json`)
 
