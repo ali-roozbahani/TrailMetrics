@@ -333,7 +333,7 @@ second_project() {
     commit_on feature/lantern-ok main src/lamp.js '// a dimmer later' || cannot "no branch in the second project"
     sha="$(pgit rev-parse HEAD)"
     push_hooks before "git push -u origin feature/lantern-ok"
-    if [ "$RC_REVIEW" = 2 ] && grep -qiF 'review' "$OUT_REVIEW" && [ "$RC_GATE" = 2 ] && grep -qF 'has not been run yet' "$OUT_GATE"; then
+    if [ "$RC_REVIEW" = 2 ] && grep -qiF 'review' "$OUT_REVIEW" && [ "$RC_GATE" = 2 ] && grep -qF 'has not passed on HEAD' "$OUT_GATE"; then
         ok "before the review and the gate, both push hooks block the push, each for its reason"
     else bad "a push before the review: review hook $RC_REVIEW, gate hook $RC_GATE" "$(cat "$OUT_REVIEW" "$OUT_GATE")"; fi
 
@@ -382,7 +382,7 @@ second_project() {
         ok "a red gate stops at the planted failure, runs no later step and records no pass"
     else bad "a red gate: exit $GATE_RC, steps '$(steps_of gate-red)'" "$(tail -n 12 "$GATE_OUT")"; fi
     push_hooks red "git push -u origin feature/lantern-red"
-    if [ "$RC_GATE" = 2 ] && grep -qE 'has not been run|a commit was made after the last successful' "$OUT_GATE"; then
+    if [ "$RC_GATE" = 2 ] && grep -qE 'has not passed on HEAD|is not for HEAD' "$OUT_GATE"; then
         ok "after a red gate the push hook blocks the push"
     else bad "a push after a red gate: gate hook $RC_GATE" "$(cat "$OUT_GATE")"; fi
 

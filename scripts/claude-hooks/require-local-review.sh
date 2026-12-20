@@ -338,10 +338,24 @@ pr_targets() {
 
 # Shell commands that would put a report in the records or call record themselves. The folder is `<state_dir>/local-reviews`
 # in every project, so its name is enough and no setting is read: this holds when the settings are broken too.
+# touches_records <text>: 0 when the text touches the records, with RECORDS_MATCH set to what it matched:
+#   write  a `record` call, a path into the records (named by its folder or by its full path), or a use of the records'
+#          variable: an expansion, an assignment, a declaration or export, or a read from the environment by name;
+#   name   the variable's name alone, as a word (a search pattern, a file's text), with none of the above.
+# Both block, as every mention of the name did before (queue entry push-hook-marker-and-block-message, owner choice A of
+# 2026-12-20: what blocks is unchanged); only a `name` block has an allowed form.
 touches_records() {
-    printf '%s\n' "$1" | grep -qE 'local-review-gate(\.sh)?[[:space:]]+record|local-reviews/|/local-reviews|LOCAL_REVIEWS_DIR' && return 0
-    [ -n "${LOCAL_REVIEWS_DIR:-}" ] || return 1
-    case "$1" in *"$LOCAL_REVIEWS_DIR"*) return 0 ;; esac
+    RECORDS_MATCH=""
+    if printf '%s\n' "$1" | grep -qE 'local-review-gate(\.sh)?[[:space:]]+record|local-reviews/|/local-reviews' \
+        || { [ -n "${LOCAL_REVIEWS_DIR:-}" ] && case "$1" in *"$LOCAL_REVIEWS_DIR"*) true ;; *) false ;; esac; } \
+        || printf '%s\n' "$1" | grep -qE '\$\{?[#!]?LOCAL_REVIEWS_DIR|LOCAL_REVIEWS_DIR[[:space:]]*\+?=|(export|declare|typeset|readonly|local|unset|env|printenv)([[:space:]]+-[^[:space:]]+)*[[:space:]]+LOCAL_REVIEWS_DIR|(environ|getenv|ENV|env)[^[:space:]]{0,8}LOCAL_REVIEWS_DIR'; then
+        RECORDS_MATCH=write
+        return 0
+    fi
+    if printf '%s\n' "$1" | grep -qF 'LOCAL_REVIEWS_DIR'; then
+        RECORDS_MATCH=name
+        return 0
+    fi
     return 1
 }
 
@@ -363,8 +377,15 @@ handle_pre_tool_use() {
     command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')"
     if touches_records "$command"; then
         read_settings "${cwd:-$PWD}" || REVIEWER=reviewer # blocked either way: only the name in the message needs them
-        echo "Blocked: the local review records are written by the reviewer's own report only (SubagentStop hook). Do not call 'local-review-gate.sh record' or touch the local-reviews directory; run the $REVIEWER instead. 'local-review-gate.sh disposition' and 'check' are allowed." >&2
+        echo "Blocked: the local review records are written by the reviewer's own report only (SubagentStop hook): no shell command calls 'local-review-gate.sh record' or touches the local-reviews directory; the $REVIEWER's report is what fills them. 'local-review-gate.sh disposition' and 'check' are allowed." >&2
         # disposition/check are the allowed uses of the script; they do not mention the directory.
+        if [ "$RECORDS_MATCH" = name ]; then
+            # The name alone, with no path into the records, no record call and no use of the variable: the command may
+            # only edit or search a file whose text names it. The file tools are checked by the file's path, so an edit of
+            # the records themselves stays blocked there.
+            echo "This command names the records' variable and nothing else of the records." >&2
+            ALLOWED_FORMS="when this command only edits or searches a file whose text names the records' variable (never a file of the records): the Edit tool for the edit, the Grep tool for the search; both are checked by the file's path."
+        fi
         return 2
     fi
     # targets ends its output with END; a run that died before that (unbound variable, bash 3.2
@@ -385,7 +406,19 @@ handle_pre_tool_use() {
     while IFS= read -r target; do
         [ -n "$target" ] || continue
         if [[ "$target" == BLOCK\ * ]]; then
-            echo "Blocked: ${target#BLOCK }." >&2
+            target="${target#BLOCK }"
+            # A reason that names the plain form of the same push or PR creation (". Run instead: <form>") has that form as
+            # its allowed form; a push inside a wrapper or a quoted string may also be text that runs no push.
+            if [[ "$target" == *". Run instead: "* ]]; then
+                echo "Blocked: ${target%%. Run instead: *}." >&2
+                ALLOWED_FORMS="${target#*. Run instead: }."
+                if [[ "$target" == "a push or PR creation inside a wrapper"* ]]; then
+                    ALLOWED_FORMS="$ALLOWED_FORMS
+when this command only holds a push or a PR creation as text and runs none (a file's text, a search pattern): the Edit or Write tool for the file's text, the Grep tool for a search."
+                fi
+            else
+                echo "Blocked: $target." >&2
+            fi
             return 2
         fi
         if [[ "$target" == BRANCH\ * ]]; then
@@ -395,8 +428,9 @@ handle_pre_tool_use() {
             reason="$(bash "$QUEUE" may-push "${target#BRANCH }" 2>&1)" || {
                 {
                     echo "Blocked by the queue: ${reason#REFUSE }."
-                    echo "A PR of the queue is pushed only when 'scripts/queue/queue.sh next' prints PUSH for it, after the previous PR of the queue is merged (agent-loop, section 9). Build it locally, wait for the merge, then push at PUSH. Do not work around this hook."
+                    echo "A PR of the queue is pushed only when 'scripts/queue/queue.sh next' prints PUSH for it, after the previous PR of the queue is merged (agent-loop, section 9)."
                 } >&2
+                ALLOWED_FORMS="this same command, unchanged, once 'scripts/queue/queue.sh next' prints PUSH for this branch; until then the entry is built locally."
                 return 2
             }
             continue
@@ -404,8 +438,9 @@ handle_pre_tool_use() {
         if ! reason="$(cd "$root" && "$GATE" check "$target" 2>&1 >/dev/null)"; then
             {
                 echo "$reason"
-                echo "No push and no PR until the local review of this exact commit allows it (pr-workflow, \"Push and PR\"): review the final commit, fix, review again, write the dispositions, then push. Do not work around this hook."
+                echo "No push and no PR until the local review of this exact commit allows it (pr-workflow, \"Push and PR\")."
             } >&2
+            ALLOWED_FORMS="the local review of this exact commit (review the final commit, fix, review again, write the dispositions with scripts/local-review-gate.sh disposition); then this same command, unchanged."
             return 2
         fi
     done <<<"$out"
@@ -605,13 +640,47 @@ self_test() {
         name="$1"; want="$2"; rc=0
         jq -n --arg c "$3" --arg d "$repo" '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
             | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
-        if [ "$rc" = "$want" ] && stop_sentence_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want (a block ends with the stop sentence), got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        if [ "$rc" = "$want" ] && last_line_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want (a block ends with one of the two last lines), got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
-    # stop_sentence_ok: after a block (rc 2) the message ends with the stop sentence and invites no rewording.
-    stop_sentence_ok() {
+    # last_line_ok: after a block (rc 2) the message ends with exactly one of the two last lines and invites no rewording.
+    # The stop sentence comes with no `Allowed form:` line; the allowed sentence comes right after one or more of them, and
+    # nowhere else is such a line.
+    local stop_line="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
+    local allowed_line="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the owner."
+    last_line_ok() {
         [ "$rc" = 2 ] || return 0
-        [ "$(tail -n 1 "$tmp/err")" = "Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner." ] \
-            && ! grep -Eqi 'rephrase|reword|differently' "$tmp/err"
+        local last forms tail_forms
+        last="$(tail -n 1 "$tmp/err")"
+        forms="$(grep -c '^Allowed form: ' "$tmp/err" || true)"
+        grep -Eqi 'rephrase|reword|differently' "$tmp/err" && return 1
+        [ "$(grep -cxF -e "$stop_line" -e "$allowed_line" "$tmp/err" || true)" = 1 ] || return 1
+        if [ "$last" = "$stop_line" ]; then
+            [ "$forms" = 0 ]
+        elif [ "$last" = "$allowed_line" ]; then
+            tail_forms="$(sed '$d' "$tmp/err" | tail -n "$forms" | grep -c '^Allowed form: ' || true)"
+            [ "$forms" -ge 1 ] && [ "$tail_forms" = "$forms" ]
+        else
+            return 1
+        fi
+    }
+    # form_is <name> stop|allowed [<text the allowed forms hold>]: the last block's kind of last line.
+    form_is() {
+        local got=stop
+        [ "$(tail -n 1 "$tmp/err")" = "$allowed_line" ] && got=allowed
+        if [ "$got" = "$2" ] && { [ -z "${3:-}" ] || grep '^Allowed form: ' "$tmp/err" | grep -qF -- "$3"; }; then
+            echo "ok   $1 ($got)"
+        else
+            echo "FAIL $1: expected a block with $2${3:+ naming '$3'}, got $got: $(tail -n 3 "$tmp/err" | tr '\n' '/')" >&2
+            fails=$((fails + 1))
+        fi
+    }
+    # file_tool <name> <want exit> <tool> <file> [<new text>]: a file tool's input on <file>.
+    file_tool() {
+        name="$1"; want="$2"; rc=0
+        jq -n --arg t "$3" --arg f "$4" --arg n "${5:-x}" --arg d "$repo" \
+            '{hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$f,old_string:"x",new_string:$n},cwd:$d}' \
+            | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
+        if [ "$rc" = "$want" ] && last_line_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
 
     expect "non-push command passes" 0 "git status"
@@ -736,6 +805,45 @@ self_test() {
     expect "a path into the records named by its folder blocks" 2 "cat ~/some-state/local-reviews/$sha/report"
     expect "a relative path into the records blocks" 2 "rm local-reviews/$sha/report"
     expect "the bare word local-reviews in a text passes" 0 "echo the word local-reviews is only a word"
+    # The records' variable (queue entry push-hook-marker-and-block-message, owner choice A of 2026-12-20): every command
+    # that names it still blocks. The name alone has an allowed form (the Edit tool, the Grep tool); a path into the
+    # records, their full path, a record call and a use of the variable have none.
+    expect "the incident of 2026-12-20, rebuilt: an in-place edit of local-review-gate.sh naming the variable blocks" 2 \
+        'sed -i '"''"' '"'"'s/expect "the gate refuses"/expect "the gate refuses without LOCAL_REVIEWS_DIR"/'"'"' scripts/local-review-gate.sh'
+    form_is "the incident's block names the Edit tool as its allowed form" allowed "the Edit tool for the edit"
+    expect "a search for the variable's name blocks" 2 'grep -n LOCAL_REVIEWS_DIR scripts/local-review-gate.sh'
+    form_is "a search for the name names the Grep tool" allowed "the Grep tool for the search"
+    expect "the command blocked on 2026-12-20 in this task (it expands the variable) blocks" 2 \
+        'echo "LOCAL_REVIEWS_DIR=${LOCAL_REVIEWS_DIR-<unset>}"; cd ~/.claude/projects/-demo-project/ && grep -l "written by the reviewer'"'"'s own report only" *.jsonl 2>/dev/null | xargs ls -t 2>/dev/null | head -5'
+    form_is "an expansion of the variable has no allowed form" stop
+    expect "a write through the expanded variable blocks" 2 'echo x > "$LOCAL_REVIEWS_DIR/0123/report"'
+    form_is "a write through the variable has no allowed form" stop
+    expect "a write through \${…} blocks" 2 'printf x > ${LOCAL_REVIEWS_DIR}/0123/report'
+    form_is "a write through \${…} has no allowed form" stop
+    expect "an assignment of the variable blocks" 2 'LOCAL_REVIEWS_DIR=/tmp/elsewhere scripts/local-review-gate.sh disposition 0123 x'
+    form_is "an assignment has no allowed form" stop
+    expect "an export of the variable blocks" 2 'export LOCAL_REVIEWS_DIR'
+    form_is "an export has no allowed form" stop
+    expect "a read of the variable from the environment blocks" 2 'python3 -c "import os; open(os.environ['"'"'LOCAL_REVIEWS_DIR'"'"'] + '"'"'/0123/report'"'"', '"'"'w'"'"')"'
+    form_is "a read from the environment has no allowed form" stop
+    expect "the name with a path into the records blocks" 2 'grep -n LOCAL_REVIEWS_DIR ~/some-state/local-reviews/0123/report'
+    form_is "the name with a path into the records has no allowed form" stop
+    expect "the name with the records' full path blocks" 2 "grep -n LOCAL_REVIEWS_DIR $LOCAL_REVIEWS_DIR"
+    form_is "the name with the full path has no allowed form" stop
+    expect "the name with a record call blocks" 2 'scripts/local-review-gate.sh record 0123 # LOCAL_REVIEWS_DIR'
+    form_is "the name with a record call has no allowed form" stop
+    expect "a record call blocks with no allowed form" 2 "scripts/local-review-gate.sh record $sha"
+    form_is "a record call has no allowed form" stop
+    expect "a path into the records blocks with no allowed form" 2 "cat ~/some-state/local-reviews/$sha/report"
+    form_is "a path into the records has no allowed form" stop
+    # The allowed form itself: the Edit tool on the file that names the variable passes; on a record it blocks, with no
+    # allowed form, so the message never offers the Edit tool for the records themselves.
+    file_tool "the Edit tool on local-review-gate.sh naming the variable passes" 0 Edit "$repo/scripts/local-review-gate.sh" \
+        'expect "the gate refuses" 2 "cat \"$LOCAL_REVIEWS_DIR/x\""'
+    file_tool "the Edit tool on a record blocks" 2 Edit "$tmp/reviews/$sha/report"
+    form_is "the Edit tool on a record has no allowed form" stop
+    file_tool "the Write tool into the records named by their folder blocks" 2 Write "$HOME/some-state/local-reviews/$sha/report"
+    form_is "the Write tool into the records has no allowed form" stop
     for tool in Write Edit MultiEdit NotebookEdit; do
         rc=0
         jq -n --arg t "$tool" --arg f "$tmp/reviews/$sha/report" --arg d "$repo" '{hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$f,notebook_path:$f},cwd:$d}' \
@@ -759,7 +867,7 @@ self_test() {
     nojq_expect() { # nojq_expect <name> <want exit> <json>
         name="$1"; want="$2"; rc=0
         printf '%s' "$3" | PATH="$nojq" "$BASH" "$hook" >/dev/null 2>"$tmp/err" || rc=$?
-        if [ "$rc" = "$want" ] && stop_sentence_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        if [ "$rc" = "$want" ] && last_line_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
     nojq_expect "no jq: a Write naming the records directory blocks" 2 "$(jq -n --arg f "$tmp/reviews/$sha/report" '{hook_event_name:"PreToolUse",tool_name:"Write",tool_input:{file_path:$f}}')"
     nojq_expect "no jq: a command naming the records directory blocks" 2 "$(jq -n --arg c "cat $tmp/reviews/$sha/report" '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c}}')"
@@ -935,7 +1043,7 @@ self_test() {
         expect "settings $mode: the repair of the file passes" 0 "git checkout -- config/workflow/project.json"
         unset LOCAL_REVIEWS_DIR
         expect "settings $mode: a command that names the records blocks" 2 "rm -r $tmp/demo-state/local-reviews"
-        says "settings $mode: it blocks as a command on the records" "local-reviews directory; run the reviewer instead"
+        says "settings $mode: it blocks as a command on the records" "local-reviews directory; the reviewer's report is what fills them"
         export LOCAL_REVIEWS_DIR="$records"
     done
     settings "$repo" 's/"demo-reviewer"/""/'
@@ -993,10 +1101,16 @@ if [ "${1:-}" = "--self-test" ]; then
     exit $?
 fi
 
-# Every block (exit 2) ends with this sentence and never invites a rewording (owner decision of 2026-12-15; queue entry
-# guard-blocks-by-subcommand-and-after-block). It is printed by the EXIT trap, so no block message can leave it out.
+# Every block (exit 2) ends with exactly one of two last lines and never invites a rewording (owner decisions of
+# 2026-12-15, queue entry guard-blocks-by-subcommand-and-after-block, and of 2026-12-20, queue entry
+# push-hook-marker-and-block-message; the same two lines as block-git-push.sh). A block that really has an allowed form
+# sets ALLOWED_FORMS, one form per line: the trap prints each as `Allowed form: <form>` and then ALLOWED_SENTENCE. Every
+# other block ends with STOP_SENTENCE and has no `Allowed form:` line. Both are printed by the EXIT trap, so no block
+# message can leave its last line out.
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
-trap 'rc=$?; [ "$rc" != 2 ] || printf "%s\n" "$STOP_SENTENCE" >&2; exit "$rc"' EXIT
+ALLOWED_SENTENCE="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the owner."
+ALLOWED_FORMS=""
+trap 'rc=$?; if [ "$rc" = 2 ]; then if [ -n "$ALLOWED_FORMS" ]; then printf "%s\n" "$ALLOWED_FORMS" | sed "s/^/Allowed form: /"; printf "%s\n" "$ALLOWED_SENTENCE"; else printf "%s\n" "$STOP_SENTENCE"; fi >&2; fi; exit "$rc"' EXIT
 
 INPUT="$(cat)"
 

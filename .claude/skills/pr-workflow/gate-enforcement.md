@@ -6,7 +6,8 @@ How it is enforced, and what that means for the order of operations:
 
 - A Claude Code `PreToolUse` hook (`.claude/settings.json` →
   `scripts/claude-hooks/block-git-push.sh`) blocks any Bash call containing `git push`
-  or `gh pr create` unless `.git/.pre-push-check-passed` is **newer than the last commit**. So the order is
+  or `gh pr create` unless `.git/.pre-push-check-passed` **holds HEAD's SHA** (the gate writes the commit it checked,
+  one line, only when HEAD is still that commit at its end; anything else in the file blocks). So the order is
   always **commit → `--static` → local review → run the gate → push** (the gate refuses to start without the
   review's verdict for HEAD: `agent-loop`, section 5). Any new commit (a fix, an amend, a review
   change) needs a fresh gate run before the next push.

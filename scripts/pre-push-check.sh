@@ -851,30 +851,33 @@ gate_finish_full() {
     echo "Logs of every step: $GATE_LOG_DIR"
     # --git-path resolves to this checkout's own git dir: .git/ in the main checkout,
     # .git/worktrees/<name>/ in a linked worktree (where .git is a file, not a directory).
-    # block-git-push.sh resolves the marker the same way.
+    # block-git-push.sh resolves the marker the same way. The marker holds the commit this run checked (GATE_HEAD), one
+    # line, and block-git-push.sh allows a push only of that commit. It is written only when HEAD is still GATE_HEAD: a run
+    # during which HEAD moved writes nothing and removes a marker an earlier run left (fail closed: one that cannot be
+    # removed fails the run as well).
+    marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
+        || { echo "!!  could not locate the pass marker; the push hook will block. Re-run once fixed."; exit 1; }
+    if [ "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" != "$GATE_HEAD" ]; then
+        rm -f "$marker" || echo "!!  could not remove the pass marker of an earlier run."
+        echo "!!  HEAD moved during the run: the pass is for $GATE_HEAD, which is no longer HEAD; run the gate again."
+        exit 1
+    fi
     if [ "$GATE_NARROWED" = true ]; then
         # A narrowed pass of an epic subtask (test-only, or a UI selection, classified from the integration tip):
         # recorded below for scripts/epic/merge-subtask.sh, but no push marker, and a marker an earlier run left is
         # removed, so no push rests on this run. Fail closed: a marker that cannot be removed fails the run.
         echo "All required checks of the ${GATE_NARROWED_KIND:-test-only class} passed for epic subtask $GATE_SUBTASK_LABEL."
         echo "Narrowed subtask pass: recorded for scripts/epic/merge-subtask.sh; no push marker written. A push needs a full gate."
-        marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
-            && rm -f "$marker" \
+        rm -f "$marker" \
             || { echo "!!  could not remove the push marker of an earlier run; this narrowed pass records nothing."; exit 1; }
     else
         echo "All required checks passed. Safe to commit/push."
-        marker="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .pre-push-check-passed)" \
-            && touch "$marker" \
+        printf '%s\n' "$GATE_HEAD" > "$marker" \
             || { echo "!!  could not write the pass marker; the push hook will block. Re-run once fixed."; exit 1; }
     fi
-    if [ "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" = "$GATE_HEAD" ]; then
-        passed="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .gate-passed-heads)" \
-            && echo "$GATE_HEAD" >> "$passed" \
-            || { echo "!!  could not record the gated commit; the epic merge step will refuse it."; exit 1; }
-    else
-        echo "!!  HEAD moved during the run: the pass is for $GATE_HEAD, which is no longer HEAD; run the gate again."
-        exit 1
-    fi
+    passed="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path .gate-passed-heads)" \
+        && echo "$GATE_HEAD" >> "$passed" \
+        || { echo "!!  could not record the gated commit; the epic merge step will refuse it."; exit 1; }
     GATE_FINISHED=true
     exit 0
 }
@@ -1516,11 +1519,11 @@ gate_self_test() {
     # what the step file's gate_self_test_conditions takes; with all three true every step is due. Output in
     # $ST_ROOT/<name>.out, steps in $ST_ROOT/<name>.steps,
     # each step's command as `<step>: <command>` in $ST_ROOT/<name>.args, exit code in $ST_ROOT/<name>.rc. A narrowed run
-    # starts with a push marker of an earlier run in place, to show that it is removed.
+    # starts with a push marker of an earlier run in place, to show that it is removed; so does a run with ST_OLD_MARKER set.
     st_run() {
         local name="$7"
         rm -f "$st_repo/.git/.pre-push-check-passed" "$st_repo/.git/.gate-passed-heads"
-        if [ "${10:-false}" = true ]; then touch "$st_repo/.git/.pre-push-check-passed"; fi
+        if [ "${10:-false}" = true ] || [ -n "${ST_OLD_MARKER:-}" ]; then touch "$st_repo/.git/.pre-push-check-passed"; fi
         : > "$ST_ROOT/$name.steps"
         : > "$ST_ROOT/$name.args"
         (
@@ -1528,7 +1531,8 @@ gate_self_test() {
             GATE_UI_CLASSES="${11:-}"; GATE_NARROWED_KIND="${12:-test-only class}"
             GATE_SUBTASK_LABEL="chore/demo-s1 of feature/epic/demo (tip 0123456789ab)"
             ST_STEPS="$ST_ROOT/$name.steps"; ST_ARGS="$ST_ROOT/$name.args"
-            REPO_ROOT="$st_repo"; GATE_HEAD="$st_sha"; BASE_REF="$st_sha"; UI_SCOPE=both
+            # ST_GATE_HEAD: the commit the run started on, when HEAD moved during it (HEAD stays $st_sha).
+            REPO_ROOT="$st_repo"; GATE_HEAD="${ST_GATE_HEAD:-$st_sha}"; BASE_REF="$st_sha"; UI_SCOPE=both
             GATE_SETTINGS_PROBLEM="${ST_SETTINGS_PROBLEM:-}" # ST_SETTINGS_PROBLEM: settings that could not be read at load
             gate_self_test_conditions "$3" "$4" "$5" "${8:-}" "${9:-}"
             # One self-test at a time, so the step lists below are exact; the parallel run has its own cases (2a).
@@ -1583,6 +1587,18 @@ gate_self_test() {
         && [ -e "$st_repo/.git/.pre-push-check-passed" ] && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null; then
         st_ok "a full pass ends with GATE_EXIT 0 and records the pass"
     else st_bad "a full pass: rc $(cat "$ST_ROOT/order.rc"), last line '$(st_last order)', or no record"; fi
+    # The pass marker holds the commit the run checked, one line, and nothing else (block-git-push.sh compares it with HEAD).
+    if [ "$(wc -l < "$st_repo/.git/.pre-push-check-passed" 2>/dev/null | tr -d ' ')" = 1 ] \
+        && [ "$(cat "$st_repo/.git/.pre-push-check-passed" 2>/dev/null)" = "$st_sha" ]; then
+        st_ok "the pass marker holds the gated commit's SHA, one line"
+    else st_bad "the pass marker holds '$(head -c 100 "$st_repo/.git/.pre-push-check-passed" 2>/dev/null)', not the line $st_sha"; fi
+    # HEAD moved during the run (the run started on another commit): no marker for the new HEAD, an old one is removed,
+    # no .gate-passed-heads line, exit 1.
+    ST_GATE_HEAD="$(printf '%040d' 7)" ST_OLD_MARKER=1 st_run full full true true true - head-moved
+    if [ "$(cat "$ST_ROOT/head-moved.rc")" = 1 ] && grep -qF 'HEAD moved during the run' "$ST_ROOT/head-moved.out" \
+        && [ ! -e "$st_repo/.git/.pre-push-check-passed" ] && [ ! -e "$st_repo/.git/.gate-passed-heads" ]; then
+        st_ok "HEAD moved during the run: no pass marker (the old one removed), no record, exit 1"
+    else st_bad "HEAD moved during the run: rc $(cat "$ST_ROOT/head-moved.rc"), marker $([ -e "$st_repo/.git/.pre-push-check-passed" ] && echo present || echo absent), output: $(tail -n 3 "$ST_ROOT/head-moved.out" | tr '\n' '/')"; fi
 
     # A failing cheap step stops the gate: no later step runs, no later marker, the stop line, exit 1, no record.
     st_run full full true true true "$static_last" stop-static
