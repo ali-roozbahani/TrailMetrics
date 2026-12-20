@@ -88,8 +88,14 @@
 # `agent-<agent id>.jsonl` or `<session>/subagents/agent-<agent id>.jsonl` next to the session's), never a path a call
 # names; the tests are the backticked commands of the task file's `## Tests to run` section as they were at that first
 # call, before any command of the agent ran. A transcript or task file that cannot be read gives the assignment
-# `worktree -`, and then every call after a block is refused. A call without an `agent_id` writes no record (the hook
-# input of this repository's runs carries it).
+# `worktree -`, and then every call after a block is refused. No assignment is made from the task file after the agent's
+# first call (its transcript then holds a tool result): a deleted one becomes `worktree -`, not a copy of a task file the
+# agent may have changed. In the mode the assignment counts only while it is not newer than the transcript's first tool
+# result and its worktree is still the prompt's; otherwise every call is refused. A real run (the probe of 2026-12-20)
+# gave the session's transcript as `.transcript_path` and an assignment with the worktree and the task file's test.
+# What stays: a write the guard cannot see (a path split by a variable or quotes, a redirect), which could also forge a
+# file's time, is the known limit of this guard (guard-sees-names-split-by-variables); `worktree.sh take` and the review
+# remain the check. A call without an `agent_id` writes no record (the hook input of this repository's runs carries it).
 #
 # Every block message ends with STOP_SENTENCE (owner decision of 2026-12-15): the worker does not run the call again in
 # other words, in pieces or with another command or tool, but stops that step and reports it. No message invites a
@@ -207,36 +213,73 @@ task_tests() {
     awk '/^## / { on = ($0 == "## Tests to run"); next } on' "$1" 2>/dev/null | grep -o '`[^`]*`' | sed 's/^`//; s/`$//' | grep -v '^[[:space:]]*$'
 }
 
+# agent_transcript <input>: the agent's own transcript, from `.transcript_path` (a real run gives the session's
+# `<session>.jsonl`, the agent's is `<session>/subagents/agent-<agent id>.jsonl`; the agent's own path is taken as it is).
+agent_transcript() {
+    local tp
+    tp="$(printf '%s' "$1" | jq -r '.transcript_path | strings' 2>/dev/null)"
+    case "$tp" in
+        */"agent-$AGENT_ID.jsonl") ;;
+        /*.jsonl) tp="${tp%.jsonl}/subagents/agent-$AGENT_ID.jsonl" ;;
+        *) return 1 ;;
+    esac
+    [ -f "$tp" ] && [ ! -L "$tp" ] && printf '%s\n' "$tp"
+}
+
+# prompt_task <transcript> <worktree folder, resolved>: the task file of the orchestrator's prompt `TASK_FILE: <path>`, the
+# first user message of the transcript, when it names `<worktree folder>/<name>.task.md` of an existing worktree.
+prompt_task() {
+    local line cand
+    [ -n "$2" ] || return 1
+    line="$(jq -rn 'first(inputs | select(.type? == "user" and .message.role? == "user") | .message.content
+        | if type == "string" then . elif type == "array" then (map(select(.type? == "text") | .text) | join("\n")) else empty end)' \
+        "$1" 2>/dev/null | head -n 1)"
+    [[ "$line" =~ ^TASK_FILE:\ (/[^[:space:]]+)\.task\.md$ ]] || return 1
+    cand="${BASH_REMATCH[1]}"
+    [[ "$(basename "$cand")" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$(cd "$(dirname "$cand")" 2>/dev/null && pwd -P)" = "$2" ] \
+        && [ -d "$cand" ] && [ ! -L "$cand" ] && [ -f "$cand.task.md" ] && [ ! -L "$cand.task.md" ] || return 1
+    printf '%s\n' "$2/$(basename "$cand").task.md"
+}
+
+# first_result <transcript>: the time (seconds since the epoch) of the transcript's first tool result, i.e. the end of the
+# agent's first call; nothing while it has none (its first call is still being judged).
+first_result() {
+    jq -rn 'first(inputs | select(.type? == "user" and (.message.content | type) == "array"
+        and any(.message.content[]; .type? == "tool_result")) | .timestamp | strings | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601)' \
+        "$1" 2>/dev/null | head -n 1
+}
+
 # take_assignment <input> <worktree folder, resolved, or empty>: once per agent, its assignment (header, "After a first
-# block"): `worktree <path>` or `worktree -`, then `test <command>` lines. An existing record is never replaced.
+# block"): `worktree <path>` or `worktree -`, then `test <command>` lines. An existing record is never replaced, and none is
+# made from the task file after the agent's first call (its transcript holds a tool result): a missing assignment is then
+# `worktree -`, so that a deleted one is not rebuilt from a task file the agent may have changed.
 take_assignment() {
-    local input="$1" wts="$2" file tp tr line cand task own=- tests=""
+    local input="$1" wts="$2" file tr task own=- tests=""
     [ -n "$AGENT_ID" ] && [ -n "$RECORD_DIR" ] || return 0
     file="$RECORD_DIR/$AGENT_ID.assignment"
     if [ -e "$file" ] || [ -L "$file" ]; then return 0; fi
-    tp="$(printf '%s' "$input" | jq -r '.transcript_path | strings' 2>/dev/null)"
-    case "$tp" in
-        */"agent-$AGENT_ID.jsonl") tr="$tp" ;;
-        /*.jsonl) tr="${tp%.jsonl}/subagents/agent-$AGENT_ID.jsonl" ;;
-        *) tr="" ;;
-    esac
-    if [ -n "$tr" ] && [ -f "$tr" ] && [ -n "$wts" ]; then
-        line="$(jq -rn 'first(inputs | select(.message.role? == "user") | .message.content
-            | if type == "string" then . elif type == "array" then (map(select(.type? == "text") | .text) | join("\n")) else empty end)' \
-            "$tr" 2>/dev/null | head -n 1)"
-        if [[ "$line" =~ ^TASK_FILE:\ (/[^[:space:]]+)\.task\.md$ ]]; then
-            cand="${BASH_REMATCH[1]}"
-            task="$cand.task.md"
-            if [[ "$(basename "$cand")" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$(cd "$(dirname "$cand")" 2>/dev/null && pwd -P)" = "$wts" ] \
-                && [ -d "$cand" ] && [ ! -L "$cand" ] && [ -f "$task" ] && [ ! -L "$task" ]; then
-                own="$wts/$(basename "$cand")"
-                tests="$(task_tests "$task")"
-            fi
-        fi
+    if tr="$(agent_transcript "$input")" && [ -z "$(first_result "$tr")" ] && task="$(prompt_task "$tr" "$wts")"; then
+        own="${task%.task.md}"
+        tests="$(task_tests "$task")"
     fi
     { mkdir -p "$RECORD_DIR" && [ ! -L "$RECORD_DIR" ]; } 2>/dev/null || return 0
     ( set -C; { printf 'worktree %s\n' "$own"; [ -z "$tests" ] || printf '%s\n' "$tests" | sed 's/^/test /'; } > "$file" ) 2>/dev/null
     return 0
+}
+
+# assignment_holds <input> <assignment file> <worktree folder>: the assignment is the one the guard made: not changed after
+# the agent's first call (its time is not later than the first tool result's), and its worktree is still the one of the
+# orchestrator's prompt.
+assignment_holds() {
+    local tr res mtime own task
+    tr="$(agent_transcript "$1")" || return 1
+    own="$(sed -n '1s/^worktree //p' "$2")"
+    task="$(prompt_task "$tr" "$3")" || return 1
+    [ "$own" = "${task%.task.md}" ] || return 1
+    res="$(first_result "$tr")"
+    [ -n "$res" ] || return 0
+    mtime="$(stat -f %m "$2" 2>/dev/null || stat -c %Y "$2" 2>/dev/null)" || return 1
+    [[ "$mtime" =~ ^[0-9]+$ ]] && [[ "$res" =~ ^[0-9]+$ ]] && [ "$mtime" -le "$res" ]
 }
 
 # main_clone <dir>: the top directory of the main clone <dir> belongs to (of a worktree: the clone it was made from).
@@ -474,12 +517,14 @@ own_test() {
 
 # after_block <tool> <input> <cwd root of a Bash call>: judges a call of an agent in the after-block mode and exits.
 after_block() {
-    local tool="$1" input="$2" bashroot="$3" afile own rec p g rest piece w
+    local tool="$1" input="$2" bashroot="$3" wts="$4" afile own rec p g rest piece w
     local mode="this $WORKER is in the after-block mode for the rest of its run, because a call of it was blocked earlier: it reads and writes only its own allowed paths in its own worktree, and the shell allows only the listed forms (scripts/subagent/guard.sh, header, \"After a first block\")"
     afile="$RECORD_DIR/$AGENT_ID.assignment"
     { [ -f "$afile" ] && [ ! -L "$afile" ]; } || deny "$mode; its assignment is not recorded, so every call is refused"
     own="$(sed -n '1s/^worktree //p' "$afile")"
     case "$own" in /*) ;; *) deny "$mode; its worktree could not be read from its task prompt when it started, so every call is refused" ;; esac
+    assignment_holds "$input" "$afile" "$wts" \
+        || deny "$mode; its assignment changed after its first call or no longer matches its task prompt, so every call is refused"
     rec="$(git -C "$own" rev-parse --path-format=absolute --git-path tm-subagent 2>/dev/null)"
     { [ -d "$own" ] && [ -f "$rec/allowed" ]; } || deny "$mode; its worktree $own has no tm-subagent record"
     case "$tool" in
@@ -632,7 +677,7 @@ guard() { # guard [--session-hook]
     fi
     # After a first block of this agent, only the after-block mode judges (it exits).
     if [ -n "$AGENT_ID" ] && [ -n "$RECORD_DIR" ] && { [ -e "$RECORD_DIR/$AGENT_ID" ] || [ -L "$RECORD_DIR/$AGENT_ID" ]; }; then
-        after_block "$tool" "$input" "$root"
+        after_block "$tool" "$input" "$root" "$(cd "${WF_WORKTREE_DIR:-$(main_clone "$root")/.claude/worktrees}" 2>/dev/null && pwd -P)"
     fi
 
     case "$tool" in
@@ -1004,8 +1049,51 @@ self_test() {
     agent "w2 cannot work in the worktree its blocked call named" 2 w2 Bash "$(bash_in "cd $wt2 && git status")" "its own worktree"
     agent "w2 works in its own" 0 w2 Bash "$(bash_in "cd $wt && git status")"
     transcript w2 "$tmp/wts/impl2.task.md"
-    agent "a changed transcript, a later call" 0 w2 Bash "$(bash_in "cd $wt && git status")"
+    agent "a transcript whose prompt no longer matches the assignment" 2 w2 Bash "$(bash_in "cd $wt && git status")" "no longer matches its task prompt"
     holds "an assignment is never replaced" "$tmp/blocked/w2.assignment" "worktree $wt"
+    # The agent's first call has ended once its transcript holds a tool result: no assignment is made from the task file
+    # after that, and one changed after that is not trusted (the owner's conditions on finding 1 of the first review).
+    result_at() { # result_at <agent id> <epoch seconds>: a tool result at that time in the agent's transcript
+        local ts
+        ts="$(date -u -r "$2" +%Y-%m-%dT%H:%M:%S 2>/dev/null || date -u -d "@$2" +%Y-%m-%dT%H:%M:%S)"
+        jq -nc --arg ts "$ts.000Z" '{type: "user", timestamp: $ts, message: {role: "user", content: [{type: "tool_result", content: "ok"}]}}' \
+            >> "$tmp/sess/subagents/agent-$1.jsonl"
+    }
+    set_time() { perl -e '$t = $ARGV[0]; utime $t, $t, $ARGV[1]' "$2" "$1"; } # set_time <file> <epoch seconds>
+    local now
+    now="$(date +%s)"
+    task_text > "$tmp/wts/impl.task.md"
+    transcript w6 "$tmp/wts/impl.task.md"
+    agent "w6's first call" 0 w6 Bash "$(bash_in "cd $wt && git status")"
+    holds "w6's assignment holds its worktree" "$tmp/blocked/w6.assignment" "worktree $wt"
+    result_at w6 "$now"
+    rm "$tmp/blocked/w6.assignment"
+    task_text '- `scripts/heavy-run.sh ./build evil`' > "$tmp/wts/impl.task.md"
+    agent "w6 after deleting its assignment and changing its task file" 0 w6 Bash "$(bash_in "cd $wt && git status")"
+    holds "a deleted assignment is not rebuilt: worktree -" "$tmp/blocked/w6.assignment" "worktree -"
+    if grep -q evil "$tmp/blocked/w6.assignment"; then echo "FAIL after-block: the changed task file reached the assignment" >&2; fails=$((fails + 1)); else echo "ok   after-block: the changed task file is not in the assignment"; fi
+    agent "w6 is blocked" 2 w6 Bash "$(bash_in "cd $wt && git push")" "pushes"
+    agent "w6 after the block: its added test is refused" 2 w6 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build evil")" "could not be read"
+    agent "w6 after the block: every call is refused" 2 w6 Bash "$(bash_in "cd $wt && git status")" "could not be read"
+    task_text > "$tmp/wts/impl.task.md"
+    transcript w7 "$tmp/wts/impl.task.md"
+    agent "w7's first call" 0 w7 Bash "$(bash_in "cd $wt && git status")"
+    result_at w7 "$now"
+    printf 'test scripts/heavy-run.sh ./build evil\n' >> "$tmp/blocked/w7.assignment"; set_time "$tmp/blocked/w7.assignment" "$((now + 120))"
+    agent "w7 is blocked" 2 w7 Bash "$(bash_in "cd $wt && git push")" "pushes"
+    agent "w7: a test added to the assignment after the first call is refused" 2 w7 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build evil")" "changed after its first call"
+    agent "w7: every call is refused with a changed assignment" 2 w7 Bash "$(bash_in "cd $wt && git status")" "changed after its first call"
+    transcript w8 "$tmp/wts/impl.task.md"
+    agent "w8's first call" 0 w8 Bash "$(bash_in "cd $wt && git status")"
+    result_at w8 "$((now + 300))"
+    printf 'worktree %s\ntest scripts/heavy-run.sh ./build test\n' "$wt2" > "$tmp/blocked/w8.assignment"; set_time "$tmp/blocked/w8.assignment" "$((now - 60))"
+    agent "w8 is blocked" 2 w8 Bash "$(bash_in "cd $wt && git push")" "pushes"
+    agent "w8: an assignment whose worktree was changed, with its old time, is refused" 2 w8 Bash "$(bash_in "cd $wt2 && git status")" "no longer matches its task prompt"
+    transcript w9 "$tmp/wts/impl.task.md"
+    agent "w9's first call" 0 w9 Bash "$(bash_in "cd $wt && git status")"
+    result_at w9 "$((now + 300))"
+    agent "w9 is blocked" 2 w9 Bash "$(bash_in "cd $wt && git push")" "pushes"
+    agent "w9: an unchanged assignment after the first call still works" 0 w9 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test")"
     # No readable assignment: every call after a block is refused.
     agent "w3 without a transcript, before a block" 0 w3 Bash "$(bash_in "cd $wt && git status")"
     holds "w3's assignment has no worktree" "$tmp/blocked/w3.assignment" "worktree -"
