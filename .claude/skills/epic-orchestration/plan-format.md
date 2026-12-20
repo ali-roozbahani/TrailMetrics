@@ -156,8 +156,9 @@ removes. The check searches the whole repository for it (tests of
 every module, settings, scripts and their fixtures, skills and docs; the plan's own file aside): a file that holds it outside the
 subtask's `allowed_paths` is a plan defect, unless its `kept:` lists the file with the reason. `--names` prints, for each name,
 every file that holds it and whether it is inside the paths, kept or outside, so the author can name each hit before approval. A
-file outside the code (a skill, a doc, a script, the board) that holds the name goes into the subtask's `allowed_paths`, and the
-worker changes it with the code; its subtask's task file lists it (`subtask-prompt.md`).
+file outside the code (a skill, a doc, a script, the board) that holds the name goes into the subtask's `allowed_paths` (a protected
+one that only a wide `dir/**` entry reaches also into its `protected_edits`: "Protected edits"), and the worker changes it with the
+code; its subtask's task file lists it (`subtask-prompt.md`).
 
 ## Edge cases per platform
 
