@@ -1,0 +1,12 @@
+{
+  "comment": "Read by scripts/epic/start-check.py (epic-orchestration, plan-format.md). path_rules: a subtask whose allowed_paths reach one of `reaches` must name `requires`, or waive the rule with a reason. owner_names: how an epic plan's `Approved by` line may name the owner besides `the owner` and owner_login.",
+  "path_rules": [
+    {
+      "id": "swift-api-dump",
+      "reaches": ["domain/src/commonMain/", "core/src/commonMain/", "shared/src/commonMain/", "shared/src/iosMain/"],
+      "requires": "config/swift-api/**",
+      "why": "these folders hold the declarations of the exported framework (shared/build.gradle.kts exports :domain and :core); the gate step swift api dump fails on a change of them until the dump in config/swift-api/ is written"
+    }
+  ],
+  "owner_names": ["Ali Roozbahani"]
+}

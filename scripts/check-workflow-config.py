@@ -13,6 +13,8 @@ The settings files, by name (FILES below). Any other file in config/workflow/ is
   scope.json          the classifier's rules. Nothing is said about it while neither the tree nor the base has it.
   gate-steps.sh       the project's gate steps. The same.
   neutral-files.txt   the list of the method's files, one per line, `#` for a comment. The same.
+  plan-checks.json    the plan checks of scripts/epic/start-check.py: `path_rules` (id, reaches, requires, why) and
+                      `owner_names`; any other key or shape is a problem. The same.
 
 A file that the base has must still be there: when it is gone, --base prints a WEAKER line and exits 1.
 
@@ -33,6 +35,7 @@ What --base calls weaker:
   gate-steps.sh       a function that is gone; a step that is gone or is called at fewer places. A step is a call of one of
                       STEP_CALLS with the step's name in quotes. Not: another command of a step that stays.
   neutral-files.txt   a line that is gone.
+  plan-checks.json    a path rule that is gone, a folder gone from its `reaches`, another `requires`, an owner name added.
 
 A new kind of file or rule joins in FILES: a function that returns the problems of its form, and one that yields
 `(what, old, new)` for each weakening between two valid versions.
@@ -406,6 +409,97 @@ def lines_weaker(old_path, new_path):
             yield "line removed", line, NONE
 
 
+# --- plan-checks.json -------------------------------------------------------------------------------------------------
+# The same rules as plan_checks_problems in scripts/epic/start-check.py, its reader: fail closed on any other key or shape.
+
+PLAN_CHECK_KEYS = ("path_rules", "owner_names", "comment")
+PATH_RULE_KEYS = ("id", "reaches", "requires", "why")
+
+
+def read_plan_checks(path):
+    def no_duplicates(pairs):
+        found = {}
+        for key, value in pairs:
+            if key in found:
+                raise Invalid(f"duplicate key {json.dumps(key, ensure_ascii=False)}")
+            found[key] = value
+        return found
+
+    def no_constant(name):
+        raise Invalid(f"malformed JSON: {name} is not a JSON value")
+
+    text = decoded(path)
+    if not text.strip():
+        raise Invalid("is empty")
+    try:
+        data = json.loads(text, object_pairs_hook=no_duplicates, parse_constant=no_constant)
+    except (ValueError, RecursionError) as error:
+        raise Invalid(f"malformed JSON: {error}")
+    if not isinstance(data, dict):
+        raise Invalid("is not an object")
+    return data
+
+
+def plan_checks_form(path):
+    data = read_plan_checks(path)
+    problems = [f"unknown key {key}" for key in data if key not in PLAN_CHECK_KEYS]
+    if "comment" in data and not (isinstance(data["comment"], str) and data["comment"].strip()):
+        problems.append("comment is not a text")
+    names = data.get("owner_names", [])
+    if not isinstance(names, list) or not all(isinstance(name, str) and name.strip() for name in names):
+        problems.append("owner_names is not a list of names")
+    rules = data.get("path_rules", [])
+    if not isinstance(rules, list):
+        return problems + ["path_rules is not a list"]
+    seen = set()
+    for index, rule in enumerate(rules):
+        where = f"path_rules[{index}]"
+        if not isinstance(rule, dict) or set(rule) != set(PATH_RULE_KEYS):
+            problems.append(f"{where} needs exactly {', '.join(PATH_RULE_KEYS)}")
+            continue
+        if not isinstance(rule["id"], str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", rule["id"]) or rule["id"] in seen:
+            problems.append(f"{where}.id is not a new lowercase id")
+        seen.add(rule["id"] if isinstance(rule["id"], str) else None)
+        reaches = rule["reaches"]
+        if not isinstance(reaches, list) or not reaches or not all(plan_folder(item) for item in reaches):
+            problems.append(f"{where}.reaches is not a list of folders written `dir/`")
+        if not isinstance(rule["requires"], str) or not plan_entry(rule["requires"]):
+            problems.append(f"{where}.requires is not an allowed_paths entry")
+        if not isinstance(rule["why"], str) or not rule["why"].strip():
+            problems.append(f"{where}.why is empty")
+    return problems
+
+
+def plan_entry(entry):
+    """A file path or a `dir/**`: no leading `/`, no other glob, no `..`, nothing under .git (start-check.py)."""
+    if not entry or entry.startswith("/"):
+        return False
+    body = entry[:-3] if entry.endswith("/**") else entry
+    parts = body.split("/")
+    return not any(c in body for c in "*?[") and ".." not in parts and ".git" not in parts and "" not in parts
+
+
+def plan_folder(folder):
+    return isinstance(folder, str) and folder.endswith("/") and plan_entry(folder[:-1])
+
+
+def plan_checks_weaker(old_path, new_path):
+    old, new = read_plan_checks(old_path), read_plan_checks(new_path)
+    now = {rule["id"]: rule for rule in new.get("path_rules", [])}
+    for rule in old.get("path_rules", []):
+        if rule["id"] not in now:
+            yield "path rule removed", rule["id"], NONE
+            continue
+        for folder in rule["reaches"]:
+            if folder not in now[rule["id"]]["reaches"]:
+                yield f"path rule {rule['id']}: reaches", folder, NONE
+        if now[rule["id"]]["requires"] != rule["requires"]:
+            yield f"path rule {rule['id']}: requires", rule["requires"], now[rule["id"]]["requires"]
+    for name in new.get("owner_names", []):
+        if name not in old.get("owner_names", []):
+            yield "owner_names", NONE, name
+
+
 # --- the files --------------------------------------------------------------------------------------------------------
 
 # name: (required in every project, the problems of its form, its weakenings)
@@ -414,6 +508,7 @@ FILES = {
     "scope.json": (False, scope_form, scope_weaker),
     "gate-steps.sh": (False, steps_form, steps_weaker),
     "neutral-files.txt": (False, lines_form, lines_weaker),
+    "plan-checks.json": (False, plan_checks_form, plan_checks_weaker),
 }
 
 

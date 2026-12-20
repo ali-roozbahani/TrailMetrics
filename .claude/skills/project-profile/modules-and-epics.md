@@ -80,6 +80,16 @@ word:
 - It is **a stop of this subtask** for any other reason: a destructive or unverified Room migration, an `@Throws` or SKIE change, a deleted or weakened test that the plan does not name, a rule-weakening line, a protected path outside the subtask's `allowed_paths`, a protected path that its `allowed_paths` reach only through a wide `dir/**` entry (for example `.claude/**`, `scripts/**` or `.github/**`: the owner's approval of the plan does not cover a folder that large) and that its `protected_edits` do not list exactly, `critical`, or `cannot judge`.
 - A subtask is scoped by its own diff (owner decision of 2026-12-12): the `test-only` class (`scripts/classify-changes.sh --test-scope`), the UI scope (`--ui-scope`) and whether the iOS steps run are taken from the integration tip the subtask was brought up to (step 2), not from `main`, so an Android-only subtask does not build iOS because a merged sibling changed it; the epic's final gate builds both: the gate finds that tip itself, from the subtask's branch name and the local `feature/epic/<slug>`, and a narrowed pass is recorded for step 7 but writes no push marker. The iOS UI selection (`scripts/classify-changes.sh --ui-select`) is taken from the same tip, in the same way.
 
+## The path rule of this project's plans
+
+`config/workflow/plan-checks.json` holds one path rule, `swift-api-dump` (`epic-orchestration`, `plan-format.md`, "Path rules"):
+a subtask whose `allowed_paths` reach `domain/src/commonMain/`, `core/src/commonMain/`, `shared/src/commonMain/` or
+`shared/src/iosMain/` names `config/swift-api/**`, or waives the rule with a reason (for example "adds nothing Swift sees"). These
+are the folders whose declarations the exported framework holds: `shared/build.gradle.kts` exports `:domain` and `:core`, and the
+framework is `:shared` itself; `:data` is not exported and `:shared-uitest` is the test variant. A change of them can change the
+dump that the gate step "swift api dump" (`scripts/check-swift-api.sh`) compares, and its fix writes the dump in
+`config/swift-api/`. Its `owner_names` lets an `Approved by` line name the owner as "Ali Roozbahani".
+
 ## A worker's tests
 
 From `epic-orchestration`, `subtask-prompt.md`, "Tests to run", word for word:
@@ -149,6 +159,12 @@ subtask template of `epic-orchestration`, `plan-format.md`, as it was with this 
       any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
   protected_edits:  # optional; only for protected files that a wide `dir/**` entry above reaches (see "Protected edits")
     - <exact file path>: <what changes in it>
+  waive:            # optional; only for a path rule this subtask's paths reach and that does not hold for it (see "Path rules")
+    <rule id>: <why the rule does not hold for this subtask>
+  removes:          # required when the subtask removes or renames a name (see "Removed names"); left out when it removes none
+    - name: "<a user-visible label, accessibility identifier, test tag or class name>"
+      kept:         # optional: files outside allowed_paths that keep the name, each with why
+        - <exact file path>: <why it keeps the name>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:

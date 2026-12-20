@@ -30,6 +30,8 @@ scripts/subagent/
 scripts/queue/
 scripts/epic/merge-subtask.sh
 scripts/epic/check-report.sh
+scripts/epic/start-check.sh
+scripts/epic/start-check.py
 scripts/prune-merged-branches.sh
 scripts/dev/clean-agent-workspace.sh
 

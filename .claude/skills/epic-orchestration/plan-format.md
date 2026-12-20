@@ -31,6 +31,12 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
       any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
   protected_edits:  # optional; only for protected files that a wide `dir/**` entry above reaches (see "Protected edits")
     - <exact file path>: <what changes in it>
+  waive:            # optional; only for a path rule this subtask's paths reach and that does not hold for it (see "Path rules")
+    <rule id>: <why the rule does not hold for this subtask>
+  removes:          # required when the subtask removes or renames a name (see "Removed names"); left out when it removes none
+    - name: "<a user-visible label, accessibility identifier, test tag or class name>"
+      kept:         # optional: files outside allowed_paths that keep the name, each with why
+        - <exact file path>: <why it keeps the name>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
@@ -43,6 +49,14 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
 
 - Wave 1: S1
 - Wave 2: S2 ∥ S3   (disjoint: <one line on why>)
+
+## Edge cases per platform (required when "Design ids" is not "none")
+
+### <design id>
+
+| Edge case | <platform id> | <platform id> |
+|---|---|---|
+| <the start of the edge case's text, as the spec writes it> | <subtask id(s)> | <subtask id(s), or `not on this platform: <the design's reason>`> |
 
 ## Responsibilities moved (required; "none" when no subtask moves one)
 
@@ -109,6 +123,43 @@ A protected file that a subtask may change and that only a wide entry reaches is
 each with what changes in it. Listing it has the same effect as naming the file exactly in `allowed_paths`: the local review's
 escalation for it is a note, not a stop (`subtask-merge.md`, step 5). A wide entry with no `protected_edits` is valid; its protected
 files stay a stop.
+
+## Waves, as the start check reads them
+
+Each wave is one line `- Wave <n>: <id> ∥ <id> ...`: the ids come first, separated by `∥` (or `||` or `,`), and anything after
+them (a parenthesis, a note) is not read. A wave whose first word is no subtask id is a plan defect.
+
+## The plan check before approval
+
+`scripts/epic/start-check.sh --plan <the plan file>` runs the checks of `running-an-epic.md`, step 1.4, on the plan file before
+it is approved, and the start check runs them again on `main`'s plan. A plan is shown for approval with no `DEFECT` line.
+
+## Path rules
+
+A project can name, in `config/workflow/plan-checks.json`, folders whose change needs another entry in the same subtask's
+`allowed_paths` (`path_rules`: `id`, `reaches`, `requires`, `why`; this project's: `project-profile`, `modules-and-epics.md`). A
+subtask whose `allowed_paths` reach one of a rule's folders (an entry under it, or a `dir/**` that holds it) names the rule's
+`requires` entry, or answers a false hit with `waive: {<rule id>: <reason>}` written as a block. A waiver with no reason, or for a
+rule that does not exist, is a plan defect; every waiver is named in the start report (`WAIVED`). A project without the file has
+no rule (`path rules: not configured`); a file that cannot be read, or has another form, is a stop.
+
+## Removed names
+
+Every user-visible label, accessibility identifier, test tag and class name that a subtask removes or renames (from its
+acceptance and from "Existing tests" below) is one `removes:` item. The check searches the whole repository for it (tests of
+every module, settings, scripts and their fixtures, skills and docs; the plan's own file aside): a file that holds it outside the
+subtask's `allowed_paths` is a plan defect, unless its `kept:` lists the file with the reason. `--names` prints, for each name,
+every file that holds it and whether it is inside the paths, kept or outside, so the author can name each hit before approval.
+
+## Edge cases per platform
+
+The edge cases of a design are the list items under the `## Edge cases` heading of its `design/<id>/spec.md` (as in
+`design/route/spec.md`), one per item. For each design that "Design ids" names, the plan has a table under `### <design id>` in
+"Edge cases per platform": one row per edge case, its first cell the start of the item's text as the spec writes it (enough words
+to tell it from the others), and one column per platform, headed with the platform's id from `platforms` in
+`config/workflow/project.json`. Each cell names the subtask or subtasks that build the edge case on that platform, or says
+`not on this platform: <the design's reason>`. An edge case with no row, a row that is no edge case of the spec, an empty cell or
+an id that is no subtask is a plan defect.
 
 ## New permanent gate steps (required; "none" when no subtask adds one)
 
