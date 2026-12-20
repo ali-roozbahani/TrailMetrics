@@ -16,7 +16,7 @@ step of the gate and of CI's `tooling` job.
    record that the project plans like one: `project-profile`, "Board"), it starts with the plan under `docs/epics/` for the human to
    approve, not with code. An epic whose approved plan is on `main` is run only on the owner's
    command "run the epic `<slug>`" (`epic-orchestration`, "The command"). A record of a roadmap step is taken only once
-   the owner has named the step to start (`agent-loop`, section 1: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming).
+   the owner has named the step to start (`agent-loop`, section 1: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry, the existence of a record or a named task that names it is no naming: `agent-loop`, "One task per run").
 1. **Add.** Everything this PR leaves for later that the sweep ("Docs follow the code you
    changed") does not fix goes somewhere, in every run, whether or not the task came from the
    board. A same-subject item within the bound is fixed, never left. Of the rest:

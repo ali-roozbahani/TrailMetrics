@@ -54,7 +54,7 @@ An epic plan names, for every UI step, `design/<feature>/spec.md#<state-id>` or 
 The order of a step's start is the project's roadmap file, `docs/roadmap.md`, "How a step starts" (owner decision of
 2026-12-16). Who does what:
 
-1. The owner names the step to start: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming. Nothing of the step starts before that.
+1. The owner names the step to start: the owner's own message names the step id, for example "start P2"; a board pick, a queue entry, the existence of a record or a named task that names it (`agent-loop`, "One task per run") is no naming. Nothing of the step starts before that.
 2. The designer writes the design and `design/<feature>/spec.md`. The spec's first lines name `design_id` (the folder name),
    `roadmap_step` (the step's id in `docs/roadmap.md`) and `board_records`: the names of the step's board records, which
    the designer chooses, because the agent never edits a file of `design/`.
