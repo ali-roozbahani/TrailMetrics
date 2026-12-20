@@ -56,6 +56,9 @@ missing; the agent never reads or creates it, and stops and reports instead.
 
 A named task skips only section 1: after "Before starting" and the work it goes through
 sections 3 to 9, Auto-merge, After-merge cleanup, Stop and Report exactly as a picked one.
+The one part of section 1 that still binds it: a named task that names a record of a roadmap step (its `Roadmap step`
+field in `BOARD.md`) is not the owner naming the step. The run does not start it until the owner's own message names that
+step id, and until then reports that it waits for the owner.
 
 The task is done when its PR and every PR queued from it are merged, handed to the owner, or left
 unpushed behind a PR handed to the owner. A run
@@ -78,7 +81,7 @@ scripts/check-board.sh --next
   command, report that the epic waits for it and do not start it.
 - A record that is unclear, or whose Done when contradicts the code: stop and report.
 - A record of a roadmap step (its step id is in `docs/roadmap.md`): only once the owner has named that step to start
-  (`docs/roadmap.md`, "How a step starts"; the owner's own message names the step id, for example "start P2"; a board pick, a queue entry or the existence of a record is no naming); until then report that it waits for the owner. The step's start is described
+  (`docs/roadmap.md`, "How a step starts"; the owner's own message names the step id, for example "start P2"; a board pick, a queue entry, the existence of a record or a named task that names it is no naming: "One task per run"); until then report that it waits for the owner. The step's start is described
   in `design-folder`, "A delivery for a roadmap step", and its end in `pr-workflow`, `board.md`, rule 2.
 - Otherwise the record is the task. Its Problem and Done when are what the PR description
   must cover; the reviewer's `TASK` is that description (section 4), and the `Board: -slug`
@@ -116,6 +119,13 @@ unrelated side effect.
 
 First the project's measurement check, when it has one (`project-profile`, "Performance"): when it calls for a measurement, make it
 now, as the project's performance doc says, so that a slowdown is found before the review and the gate.
+
+Before the first review of a diff that changes a line of a skill or of a `CLAUDE.md`, list every copy of the changed text:
+`grep -rn -F` of each changed sentence, or of a distinctive part of it, in `.claude/skills/` and every `CLAUDE.md` (the
+"word for word" copies are mostly in `project-profile`, and a method skill can repeat a sentence of another), and update
+every copy that must say the same before the review starts. The PR description names the copies found (or "none") next
+to the sweep of `pr-workflow`, "Docs follow the code you changed". Why: a copy found by the reviewer costs a fix commit
+and a second review. This step adds to the review and the sweep; it replaces neither.
 
 Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
 Draft the PR description first (`pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`

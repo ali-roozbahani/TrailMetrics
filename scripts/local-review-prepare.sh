@@ -173,8 +173,11 @@ $problems"
 # scripts/local-review-gate.sh must-read, the one that `record` writes with the report and `check` holds the report to.
 # "Try to get around the rule": only when the diff changes a script, a guard, a hook, the settings or a rule: a file
 # under scripts/, config/workflow/ or .claude/ (skills, agent files, settings; owner decision of 2026-12-16, queue entry
-# review-try-section-for-added-rule-lines: a rule that is only added counts too), any CLAUDE.md, or a rule line that
-# rule-changes lists.
+# review-try-section-for-added-rule-lines: a rule that is only added counts too), any CLAUDE.md, .github/CODEOWNERS (the
+# source of the protection, also when the diff unprotects it), any file that the review input's `protected` lists (queue
+# entry review-later-subtask-try-section-and-step-records, member 415: a rule file outside those folders, such as a workflow,
+# docs/architecture or a build file; the paths come from CODEOWNERS, not from a second list here; a `protected` file that
+# is missing or cannot be read adds the section), or a rule line that rule-changes lists.
 reading_sections() {
     local sha="$1" base="$2" in="$3" list rules
     list="$("$SCRIPT_DIR/local-review-gate.sh" must-read "$sha" "$base")" || return 1
@@ -183,7 +186,18 @@ reading_sections() {
     printf 'report. A protected path, an escalation or the size of the diff is no reason to skip one.\n\n'
     if [ -n "$list" ]; then printf '%s\n' "$list" | sed 's/^/- /'; else echo "none"; fi
     rules="$(git -c core.quotepath=off diff --name-only --no-renames "$base" "$sha" \
-        | grep -E '^(scripts/|config/workflow/|\.claude/)|(^|/)CLAUDE\.md$' || true)"
+        | grep -E '^(scripts/|config/workflow/|\.claude/|\.github/CODEOWNERS$)|(^|/)CLAUDE\.md$' || true)"
+    # Every protected file of the diff, from the review input's `protected` (the classification by .github/CODEOWNERS,
+    # so no second list of paths here). When that file is missing or its first line is not `protected` or
+    # `unprotected`, the section is added: more review, not less.
+    local first
+    first="$(sed -n 1p "$in/protected" 2>/dev/null || true)"
+    if [ "$first" = protected ]; then
+        rules="$(printf '%s\n%s\n' "$rules" "$(sed -n '2,$p' "$in/protected" | sed 's/  (.*)$//')" | grep -v '^$' | sort -u || true)"
+    elif [ "$first" != unprotected ]; then
+        rules="${rules:+$rules
+}(the protected files: the review input's protected file could not be read)"
+    fi
     if [ -s "$in/rule-changes" ] && ! sed -n 1p "$in/rule-changes" | grep -q '^none'; then
         rules="${rules:+$rules
 }(the rule lines that rule-changes lists)"
@@ -191,7 +205,7 @@ reading_sections() {
     [ -n "$rules" ] || return 0
     printf '\n## Try to get around the rule\n\n'
     printf '(Added by scripts/local-review-prepare.sh.) The diff changes a script, a guard, a hook, the settings, a skill,\n'
-    printf 'an agent file, a CLAUDE.md or a rule:\n\n'
+    printf 'an agent file, a CLAUDE.md, a protected file or a rule:\n\n'
     printf '%s\n' "$rules" | sed 's/^/- /'
     printf '\nFor each rule it adds or changes, try to get around it. The read side: can a call it allows read what it\n'
     printf 'should not? The write side: can a call it allows write or run what it should not? Each way found is a finding.\n'
@@ -497,6 +511,35 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     printf 'a new rule\n' >> "$repo/CLAUDE.md"; commit "docs: a rule in CLAUDE.md"
     run "$tmp/body.md" >/dev/null 2>&1 || true
     check "try section: a diff that changes a CLAUDE.md gets it" "- CLAUDE.md" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    # A protected file outside scripts/, config/workflow/ and .claude/ (member 415): the paths come from CODEOWNERS.
+    git -C "$repo" switch -q main
+    mkdir -p "$repo/.github/workflows"
+    printf '/scripts/ @owner\n/build.config @owner\n/.github/workflows/ @owner\n' > "$repo/.github/CODEOWNERS"
+    printf 'plugins {}\n' > "$repo/build.config"; printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
+    printf 'floor=10\n' > "$repo/floors.properties"
+    commit "chore: protect a build file and a workflow"
+    git -C "$repo" push -q origin main 2>/dev/null; git -C "$repo" fetch -q origin
+    git -C "$repo" switch -q -c chore/build-file main
+    printf 'plugins { id("x") }\n' > "$repo/build.config"; commit "chore: change a protected build file"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "try section: a protected build file gets it, naming the file" "- build.config" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    git -C "$repo" switch -q -c chore/workflow-file main
+    printf 'on: pull_request\n' > "$repo/.github/workflows/ci.yml"; commit "ci: change a protected workflow"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "try section: a protected workflow gets it, naming the file" "- .github/workflows/ci.yml" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    git -C "$repo" switch -q -c chore/codeowners-only main
+    printf '/scripts/ @owner\n' > "$repo/.github/CODEOWNERS"; commit "chore: unprotect the build file and the workflows"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "try section: a diff of CODEOWNERS alone gets it, also when it unprotects .github/" "- .github/CODEOWNERS" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    git -C "$repo" switch -q -c chore/floor-file main
+    printf 'floor=12\n' > "$repo/floors.properties"; commit "chore: an unprotected file"
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "try section: an unprotected file outside the folders gets none" "absent" 0 bash -c "grep -q '^## Try to get around the rule' '$in/message' && echo present || echo absent"
+    sections_here() { (cd "$repo" && reading_sections "$(cat "$in/head")" "$(cat "$in/base")" "$in"); }
+    rm -f -- "$in/protected"
+    check "try section: a missing protected file adds it" "the review input's protected file could not be read" 0 sections_here
+    printf 'check-protected-paths: an error\n' > "$in/protected"
+    check "try section: an unreadable protected file adds it" "the review input's protected file could not be read" 0 sections_here
     if [ "$fails" = 0 ]; then echo "local-review-prepare.sh self-test: all passed"; else echo "local-review-prepare.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
     exit $?
