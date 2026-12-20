@@ -514,15 +514,15 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     # A protected file outside scripts/, config/workflow/ and .claude/ (member 415): the paths come from CODEOWNERS.
     git -C "$repo" switch -q main
     mkdir -p "$repo/.github/workflows"
-    printf '/scripts/ @owner\n/build.gradle.kts @owner\n/.github/workflows/ @owner\n' > "$repo/.github/CODEOWNERS"
-    printf 'plugins {}\n' > "$repo/build.gradle.kts"; printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
+    printf '/scripts/ @owner\n/build.config @owner\n/.github/workflows/ @owner\n' > "$repo/.github/CODEOWNERS"
+    printf 'plugins {}\n' > "$repo/build.config"; printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
     printf 'floor=10\n' > "$repo/floors.properties"
     commit "chore: protect a build file and a workflow"
     git -C "$repo" push -q origin main 2>/dev/null; git -C "$repo" fetch -q origin
     git -C "$repo" switch -q -c chore/build-file main
-    printf 'plugins { id("x") }\n' > "$repo/build.gradle.kts"; commit "chore: change a protected build file"
+    printf 'plugins { id("x") }\n' > "$repo/build.config"; commit "chore: change a protected build file"
     run "$tmp/body.md" >/dev/null 2>&1 || true
-    check "try section: a protected build file gets it, naming the file" "- build.gradle.kts" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
+    check "try section: a protected build file gets it, naming the file" "- build.config" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
     git -C "$repo" switch -q -c chore/workflow-file main
     printf 'on: pull_request\n' > "$repo/.github/workflows/ci.yml"; commit "ci: change a protected workflow"
     run "$tmp/body.md" >/dev/null 2>&1 || true
