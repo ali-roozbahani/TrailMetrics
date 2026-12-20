@@ -199,7 +199,10 @@ reading it never counts as the owner naming the step. An epic with no step is no
 ### Workflow
 
 1. The orchestrator drafts the plan in chat or a scratch file and shows it to the human.
-   It doesn't create a branch or spawn anything yet.
+   It doesn't create a branch or spawn anything yet. Before it asks for the approval, it runs
+   `scripts/epic/start-check.sh --plan <the plan file>` and fixes every `DEFECT` line; with `--names` the script also lists,
+   for each name of `removes:`, every file that holds it (`plan-format.md`). The draft shown to the human quotes the
+   script's last line and its `REPORT` lines.
 2. The human reviews and approves it (or edits it). **No subtask starts before this.**
 3. The plan is merged into `main` by the human. On the command "run the epic `<slug>`" the
    orchestrator creates the integration branch (see Lifecycle).

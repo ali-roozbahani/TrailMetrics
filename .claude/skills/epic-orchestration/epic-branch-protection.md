@@ -16,33 +16,14 @@ job has blocks every PR for good. That risk is gone with the ruleset. It returns
 
 ## Pre-flight check
 
-Run by the orchestrator before it creates the integration branch (`running-an-epic.md`, step 1.5). It reads the rulesets and changes nothing.
+Run by the orchestrator before it creates the integration branch (`running-an-epic.md`, step 1.5), as item 5 of
+`scripts/epic/start-check.sh <slug>`. It reads the rulesets and changes nothing: the list of the repository's rulesets
+(`gh api repos/<repo>/rulesets`) and each active one (`gh api repos/<repo>/rulesets/<id>`). A ruleset applies when its target
+is `branch`, it is active, one of its `include` ref patterns matches `refs/heads/feature/epic/<slug>` (`~ALL`, or a GitHub ref
+pattern where `**` crosses slashes and `*` does not) and none of its `exclude` patterns does, and it holds a rule of type
+`pull_request`, `required_status_checks`, `update`, `required_linear_history` or `non_fast_forward`, a rule that could refuse a
+push or a PR update.
 
-```bash
-D="$(mktemp -d)"; REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"; SLUG=<slug>
-gh api repos/$REPO/rulesets --jq '.[] | select(.enforcement=="active") | .id' > "$D/ids.txt"
-while IFS= read -r id; do gh api repos/$REPO/rulesets/$id > "$D/r-$id.json"; done < "$D/ids.txt"
-python3 -I - "$D" "refs/heads/feature/epic/$SLUG" <<'PY'
-import glob, json, re, sys
-d, ref = sys.argv[1], sys.argv[2]
-def rx(g):  # a GitHub ref pattern: ** crosses slashes, * does not
-    return re.compile('^' + re.escape(g).replace(r'\*\*', '.*').replace(r'\*', '[^/]*') + '$')
-bad = []
-for f in sorted(glob.glob(d + '/r-*.json')):
-    r = json.load(open(f))
-    if r.get('target') != 'branch' or r.get('enforcement') != 'active':
-        continue
-    c = r.get('conditions', {}).get('ref_name', {})
-    inc = c.get('include', []); exc = c.get('exclude', [])
-    hit = any(g in ('~ALL',) or rx(g).match(ref) for g in inc) and not any(rx(g).match(ref) for g in exc)
-    kinds = [x['type'] for x in r.get('rules', []) if x['type'] in ('pull_request', 'required_status_checks', 'update', 'required_linear_history', 'non_fast_forward')]
-    if hit and kinds:
-        bad.append((r['id'], r['name'], kinds))
-for b in bad:
-    print('RULESET APPLIES:', b)
-print('ok' if not bad else 'STOP: the owner deletes the ruleset above')
-PY
-```
-
-The last line is `ok` when no active branch ruleset applies to the integration branch with a rule that could refuse a push or a PR update. Any other output is a stop: report the ruleset's id and name
+The check passes (`CHECK 1.5 ok: RULESET none applies`) when no ruleset applies. One that applies is a stop (`START_CHECK STOP
+a ruleset applies ...`, with its id, name and rule types): report the ruleset's id and name
 and tell the owner to delete it (Settings, Rules). A ruleset for `main` or another pattern does not match and is not a stop.

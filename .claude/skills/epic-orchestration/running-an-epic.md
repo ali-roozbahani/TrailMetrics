@@ -31,42 +31,44 @@ A run record that is lost does not lose the work (the branch has it); it loses t
 
 Stop at the first failed check and report it (what failed, the exact output, what the owner has to do). Nothing is created before all of them pass.
 
+Items 2 to 6 are one command, run in the main clone after item 1: `scripts/epic/start-check.sh <slug>`. It runs them in this
+order on the plan of `origin/main` and stops at the first item that fails; its last line is `START_CHECK ok`, `START_CHECK STOP
+<what>` (exit 1) or `START_CHECK UNKNOWN <what>` (exit 4: a fact it could not read, never a pass). Its `REPORT` lines go into the
+start report as they are, and the report quotes its `STOP` line, with every `DEFECT` line of item 4, when it stops. The items below
+say what each check means; the script is how they are run, and none of them is checked by hand or by eye.
+
 1. `pr-workflow`, "Before starting", and `agent-loop`, "Preconditions": identity, clean tree, `main` pulled, merged branches pruned, the recent runs of `main` (an unacknowledged red run stops the run), the workspace cleaner.
 2. **The plan is on `main` and approved.** `docs/epics/<slug>.md` exists on `origin/main`; its "Approved by" line names the owner and a date; its Integration branch is `feature/epic/<slug>`; the board record of the epic exists and points to the plan, or the epic has no record of its own and the plan's Source names the board records it resolves (owner decision of 2026-12-05; `pr-workflow`, `board.md`, rule 5: the board commit deletes the epic's own record "if the epic started from one"). A plan that is only in an open PR, or has `Approved by: pending`, is not approved: report that it waits for the owner and stop.
 3. **The queue is not in the way.** The first line of `scripts/queue/queue.sh next` is `DONE`, `WAIT <slug> #<n> owner` or `WAIT <slug> #- owner`. `WAIT <slug> #- owner` means every open entry waits for the owner (`agent-loop`, `queue.md`, "Waiting for the owner"; owner decision of 2026-12-19). A `MAIN_RED` line after the first line is an unacknowledged red run of `main`, the stop of item 1 (`agent-loop`, `queue.md`, "The cycle"). Any `BUILD`, `FINISH_BUILD`, `PUSH`, `HOLD` or `WAIT ... agent` means queue work is open: finish it first (`agent-loop`, section 9) and report. The start report lists the slugs of all waiting entries (`scripts/queue/queue.sh waiting`), or says there are none. While the epic runs the queue is not used (see "The queue and the epic").
 4. **The plan can be run.** Check the file, by commands, not by eye:
    - the `yaml` block parses by reading: ids are unique, every `depends_on` id exists, there is no cycle, and every subtask has `branch`, `skills`, `allowed_paths`, `acceptance` and `tier2`;
    - every branch is `<feature|bugfix|chore>/<slug>-<subtask-slug>`, the names are distinct, and none exists locally or on `origin` yet;
+     on a resume (item 6) a subtask branch that exists is a report line (`BRANCH_EXISTS`), not a stop, because a stopped subtask
+     keeps its branch;
    - every `allowed_paths` entry is a file path or a directory written `dir/**` (it becomes `--allow dir/` of `scripts/subagent/worktree.sh`), with no `..` and nothing under `.git`; a glob in any other form is a plan defect: stop;
    - every subtask has a `ui_risk` line (`plan-format.md`, "UI-risky subtasks"). A missing one is not a stop: that subtask's gate runs the UI tests, and the report says so;
    - every skill named exists under `.claude/skills/`;
-   - **the paths of each wave are disjoint**, checked on the tracked files and on the new paths the plan names:
-
-     ```bash
-     python3 -I - <<'EOF'
-     import subprocess
-     files = subprocess.check_output(['git', 'ls-files'], text=True).split('\n')
-     paths = {  # subtask id -> its allowed_paths, copied from the plan
-         'S1': ['<path>', '<dir>/**'],
-         'S3': ['<path>'],
-     }
-     waves = [('S1', 'S3')]  # the plan's waves
-     def match(g, f): return f.startswith(g[:-2]) if g.endswith('/**') else f == g
-     def tracked(s): return {f for f in files if any(match(g, f) for g in paths[s])}
-     for wave in waves:
-         for i, a in enumerate(wave):
-             for b in wave[i + 1:]:
-                 print(a, b, sorted(tracked(a) & tracked(b)))
-     EOF
-     ```
-
-     Any file printed is a plan defect: stop. Also compare the new file paths each subtask of a wave names.
+   - **the paths of each wave are disjoint**, checked on the tracked files and on the new paths the plan names: a file that two
+     subtasks of one wave both reach, or a new file one names that the other's paths reach, is a plan defect: stop. The waves are
+     read from the plan's `## Waves` lines, `- Wave <n>: <id> ∥ <id> ...` (`plan-format.md`);
    - **protected edits** (`plan-format.md`, "Protected edits"; owner decision of 2026-12-20): with `scripts/check-protected-paths.sh
      --files` on each `dir/**` entry, the tracked files under it and each `protected_edits` path, every `protected_edits` path is one
      file (no glob, no directory, no `..`), is protected, and lies under a wide entry of the same subtask; none is
      `.claude/settings.json` or `.github/workflows/pr-review.yml`, and none adds a `secrets` reference to a workflow file. Any other
      entry is a plan defect: stop. A wide entry with no `protected_edits` is not a stop: the start report names it, and its protected
      files stay a stop at `subtask-merge.md`, step 5.
+   - **path rules** (`plan-format.md`, "Path rules"): a subtask whose `allowed_paths` reach a folder of a rule of the project's
+     `config/workflow/plan-checks.json` (this project's rule: `project-profile`, `modules-and-epics.md`) names the rule's required
+     entry, or its `waive:` names the rule with a reason. Anything else is a plan defect: stop. Each waiver is named in the start
+     report. With no such file there is no rule and the report says `path rules: not configured`; a file that cannot be read or
+     has another form is a stop;
+   - **removed names** (`plan-format.md`, "Removed names"): a name in a subtask's `removes:` that a file outside its
+     `allowed_paths` and its `kept:` still holds is a plan defect: stop;
+   - **edge cases per platform** (`plan-format.md`, "Edge cases per platform"): each edge case of each spec the plan links has a
+     row with a subtask, or `not on this platform: <reason>`, for every platform. A missing row, an empty cell or an unknown id is
+     a plan defect: stop;
+   - a path in backticks in a subtask's `acceptance` that its `allowed_paths` do not hold is not a stop: the start report names it
+     (`ACCEPTANCE_PATH_OUTSIDE`), so the plan can be checked for a file the subtask needs.
 5. **No ruleset blocks the epic PR's fixes** (`epic-branch-protection.md`, "Pre-flight check"). An active ruleset that applies to `feature/epic/<slug>` and requires a pull request or status checks is a stop: the owner deletes it. The orchestrator never changes a ruleset.
 6. **The epic does not already run.** `git branch --list 'feature/epic/<slug>'` and `git ls-remote --heads origin 'feature/epic/<slug>'`: a local branch means this run is a resume (skip step 2, read the state in step 3.1); a branch on `origin` and none locally is a stop (someone pushed it; the orchestrator does not guess).
 
@@ -87,7 +89,7 @@ tail -n 20 <state_dir>/epics/<slug>/keep-run.log
 ```
 
 1. **Merged** subtasks are the ones whose id is in an `Epic-Subtask:` trailer on the integration branch. **Ready** subtasks have every `depends_on` id merged, no live branch and no live worker. A subtask with a branch but no merge is in flight: if its worktree has commits not taken, `take` them; if its branch has commits, continue at the integration steps of `subtask-merge.md`; if it has neither, start its worker again.
-2. **A wave** is the ready subtasks whose `allowed_paths` are pairwise disjoint (the check of step 1.4 again on the ready set), at most 2 workers writing at a time (`spawning-subtasks.md`, "Isolation"). When more are ready than the cap or the disjointness allows, the plan's order of ids decides which go first; the rest wait for the next pass. No instruction from the owner is needed or taken for this.
+2. **A wave** is the ready subtasks whose `allowed_paths` are pairwise disjoint (the check of step 1.4 again on the ready set: `scripts/epic/start-check.sh --plan docs/epics/<slug>.md --wave <id>,<id>...`), at most 2 workers writing at a time (`spawning-subtasks.md`, "Isolation"). When more are ready than the cap or the disjointness allows, the plan's order of ids decides which go first; the rest wait for the next pass. No instruction from the owner is needed or taken for this.
 3. **Per subtask** (`spawning-subtasks.md`, "Workers"; `subtask-merge.md`): create its branch from the integration branch, start its `implementer` in a worktree, take the commits in, then **integrate it**: bring the branch up to the integration tip, scope check, local review, gate, local merge. Integrations are **one at a time** (the heavy-run lock serializes gates anyway, and the merge result must equal the gated tree); the second worker keeps writing while the first is integrated.
 4. **A subtask that does not pass is stopped, and the run goes on without it.** A `[blocking]` finding still there after 2 review fix attempts, a gate that stays red after its 2 counted fix attempts (`pr-workflow`, "Retry budget"), or a local review that escalates for a reason the plan does not name (`subtask-merge.md`, step 5) is a stop of that subtask: log `stop` with the reasons, leave its branch as it is, and mark it stopped. The run continues with every subtask that does not depend on it, directly or through another; when nothing else is ready or in flight the run ends with the report, which says for each stopped subtask what the owner has to decide. The owner decides as "The owner's decisions at a stop" says.
 5. **A stop that belongs to the plan** (the plan's "Re-plan trigger", a subtask that needs a path outside its `allowed_paths`, a worker's `NEEDS_CONTRACT_CHANGE`, a flaw in the plan found while building): the same, for the subtasks that depend on the flaw. The plan changes only with the owner's approval, as a `chore(epic)` commit on the integration branch that travels in the epic PR.
