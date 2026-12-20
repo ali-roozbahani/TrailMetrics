@@ -13,6 +13,7 @@ scripts/check-workflow-config.sh too).
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -116,6 +117,8 @@ def parse_plan_yaml(text):
             if not m:
                 raise Stop(f"plan yaml not in the plan format's form: line {n} under `{key}`")
             pos[0] += 1
+            if m.group(1) in out:
+                raise Stop(f"plan yaml not in the plan format's form: `{m.group(1)}` twice under `{key}` (line {n})")
             out[m.group(1)] = _unquote(continuation(ind, m.group(2) or ""))
         return out
 
@@ -136,6 +139,8 @@ def parse_plan_yaml(text):
                 out[key] = _flow_list(value, f"line {n}")
             elif value.startswith("{"):
                 raise Stop(f"plan yaml not in the plan format's form: a flow map at line {n} (write `{key}:` as a block)")
+            elif value[:1] in ("|", ">"):
+                raise Stop(f"plan yaml not in the plan format's form: a block scalar at line {n} (write the text on the line)")
             elif value:
                 out[key] = _unquote(continuation(indent, value))
             elif nxt and nxt[0] > indent:
@@ -242,7 +247,7 @@ def covered(entries, path):
 
 
 def path_form_problem(entry):
-    if not entry or entry.startswith("/"):
+    if not entry or entry.startswith("/") or entry.startswith("-"):
         return "not a repository path"
     body = entry[:-3] if entry.endswith("/**") else entry
     if "*" in body or "?" in body or "[" in body:
@@ -325,10 +330,11 @@ def platform_ids():
     return [row.split("\t")[0] for row in run([CONFIG, "--list", "platforms"]).stdout.split("\n") if row.strip()]
 
 
-def read_plan_checks(tree_root):
-    """(rules, owner names, a line for the report). A missing file is no rule; an unreadable or invalid one is a stop."""
-    path = Path(tree_root) / PLAN_CHECKS
-    if not path.exists():
+def read_plan_checks(tree):
+    """(rules, owner names, a line for the report), from the tree the plan is read from (origin/main at the start, the
+    working tree in --plan). A missing file is no rule; an unreadable or invalid one is a stop."""
+    text = tree.read(str(PLAN_CHECKS))
+    if text is None:
         return [], [], f"path rules: not configured ({PLAN_CHECKS} not there)"
     def no_duplicates(pairs):
         if len({k for k, _ in pairs}) != len(pairs):
@@ -336,9 +342,9 @@ def read_plan_checks(tree_root):
         return dict(pairs)
 
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates,
+        data = json.loads(text, object_pairs_hook=no_duplicates,
                           parse_constant=lambda name: (_ for _ in ()).throw(ValueError(f"{name} is not a JSON value")))
-    except (OSError, ValueError) as e:
+    except ValueError as e:
         raise Stop(f"{PLAN_CHECKS}: cannot be read: {e}")
     problems = plan_checks_problems(data)
     if problems:
@@ -763,6 +769,12 @@ def check_edge_cases(text, byid, tree, rep):
                     if x not in byid:
                         rep.defect(f"Edge cases ({did}): \"{row[0]}\" on {pid} names {x}, which is no subtask")
         for r in data:
+            cell = r[0].strip("`\"' ") if r else ""
+            covers = [c for c in cases if cell and c.startswith(cell)]
+            if len(covers) > 1:
+                rep.defect(f"Edge cases ({did}): the row \"{r[0]}\" matches {len(covers)} edge cases; give enough words to "
+                           f"tell one from the others")
+        for r in data:
             if id(r) not in used:
                 rep.defect(f"Edge cases ({did}): the row \"{r[0] if r else ''}\" is no edge case of the spec")
 
@@ -859,7 +871,7 @@ def start(slug):
     root = run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
     os.chdir(root)
     tree = Tree("origin/main")
-    rules, owner_names, rules_line = read_plan_checks(root)
+    rules, owner_names, rules_line = read_plan_checks(tree)
     out = []
 
     def emit(item, line):
@@ -892,7 +904,7 @@ def plan_only(path, names, wave=None):
     slug = (header_field(text, "Slug") or "").split()[0:1]
     slug = slug[0].strip("`") if slug else ""
     tree = Tree(None)
-    rules, _, rules_line = read_plan_checks(root)
+    rules, _, rules_line = read_plan_checks(tree)
     rep = Report()
     rep.note(rules_line)
     if wave is not None:
@@ -1038,6 +1050,13 @@ def self_test():
     p1, p2 = pids[0], pids[1]
     good_edges = [["Large text", "S2", "S3"], ["Dark theme", "S2", "S3"]]
     tmp = tempfile.mkdtemp(prefix="start-check-")
+    try:
+        return _self_test(tmp, pids, p1, p2, good_edges)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _self_test(tmp, pids, p1, p2, good_edges):
     repo, bare = os.path.join(tmp, "repo"), os.path.join(tmp, "origin.git")
     real_root = run(["git", "rev-parse", "--show-toplevel"], cwd=str(HERE)).stdout.strip()
 
@@ -1142,6 +1161,11 @@ def self_test():
     case("a branch that exists locally", sub("chore/demo-two", "chore/demo-old"), 1, ["chore/demo-old exists locally"])
     case("a glob in another form", sub("    - app-two/**", "    - app-two/*.txt"), 1, ["a glob in another form"])
     case("a directory not written dir/**", sub("    - app-two/**", "    - app-two/"), 1, ["not written `dir/**`"])
+    case("a path that starts with -", sub("    - app-two/**", "    - -app-two/**"), 1, ["not a repository path"])
+    case("a block scalar", sub("  tier2: none, a demo\n\n- id: S2", "  tier2: |\n    none\n\n- id: S2"), 1,
+         ["a block scalar"])
+    case("a key twice in a map", sub("    - lib/src/main/Rule.txt\n    - dump/**\n", "    - lib/src/main/Rule.txt\n  waive:\n"
+                                     "    dump-rule: a\n    dump-rule: b\n"), 1, ["`dump-rule` twice"])
     case("a path with a . part", sub("    - app-two/**", "    - ./app-two/**"), 1, ["a `.` path part"])
     case("a wave line with no id first", sub("- Wave 2: S2 ∥ S3", "- Wave 2: (S2 and S3)"), 1, ["names no subtask id first"])
     case("a Waves section with no wave line", sub("- Wave 1: S1\n- Wave 2: S2 ∥ S3   (disjoint: two apps)\n", "S1, then S2 and S3\n"),
@@ -1217,6 +1241,9 @@ def self_test():
     case("an edge case not on a platform with a reason", lambda t: t.replace(
         edge_table(pids, good_edges), edge_table(pids, [["Large text", "S2", "not on this platform: the design says so"],
                                                         ["Dark theme", "S2", "S3"]])), 0, ["START_CHECK ok"])
+    case("a row that matches two edge cases", lambda t: t.replace(edge_table(pids, good_edges), edge_table(
+        pids, [["Dark", "S2", "S3"]])), 1, ["the row \"Dark\" matches 2 edge cases"],
+        files={"design/demo/spec.md": SPEC.replace("- Large text:", "- Dark large text:")})
     case("a missing edge-case row", lambda t: t.replace(edge_table(pids, good_edges),
                                                         edge_table(pids, [["Large text", "S2", "S3"]])), 1,
          ["no row for \"Dark theme"])
