@@ -29,6 +29,8 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
   allowed_paths:
     - <a file path, or a directory as `dir/**`; no other wildcard: the start check (`running-an-epic.md`, step 1.4) stops the run on
       any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
+  protected_edits:  # optional; only for protected files that a wide `dir/**` entry above reaches (see "Protected edits")
+    - <exact file path>: <what changes in it>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
@@ -93,6 +95,20 @@ on it. `ui_risk: <reason>` marks a subtask where that would cost most, and its g
 
 Otherwise write `ui_risk: none`. The gate reads the line from the plan on the integration branch, so a
 subtask cannot change its own mark. Without the line, or when it cannot read the plan, it runs the UI tests. When two subtasks are gated together (`gate_with`), they run when either one is marked.
+
+## Protected edits
+
+A `dir/**` entry of `allowed_paths` is one of two kinds, decided by `.github/CODEOWNERS` (owner decision of 2026-12-20):
+
+- **narrow**: `dir/` is one protected directory line of CODEOWNERS or lies inside one, no CODEOWNERS line lies below it, and it is
+  not `.github/` or inside it (for example `config/workflow/**`, `scripts/lib/**`, `scripts/check-board-fixtures/**`);
+- **wide**: any other `dir/**` that holds a protected file, tracked or named in the plan (for example `scripts/**`, `.claude/**`, and
+  `.github/**` with every folder in it, where the workflows and their `secrets` references are).
+
+A protected file that a subtask may change and that only a wide entry reaches is listed in its `protected_edits`, one exact file path
+each with what changes in it. Listing it has the same effect as naming the file exactly in `allowed_paths`: the local review's
+escalation for it is a note, not a stop (`subtask-merge.md`, step 5). A wide entry with no `protected_edits` is valid; its protected
+files stay a stop.
 
 ## New permanent gate steps (required; "none" when no subtask adds one)
 

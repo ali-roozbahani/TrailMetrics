@@ -61,6 +61,12 @@ Stop at the first failed check and report it (what failed, the exact output, wha
      ```
 
      Any file printed is a plan defect: stop. Also compare the new file paths each subtask of a wave names.
+   - **protected edits** (`plan-format.md`, "Protected edits"; owner decision of 2026-12-20): with `scripts/check-protected-paths.sh
+     --files` on each `dir/**` entry, the tracked files under it and each `protected_edits` path, every `protected_edits` path is one
+     file (no glob, no directory, no `..`), is protected, and lies under a wide entry of the same subtask; none is
+     `.claude/settings.json` or `.github/workflows/pr-review.yml`, and none adds a `secrets` reference to a workflow file. Any other
+     entry is a plan defect: stop. A wide entry with no `protected_edits` is not a stop: the start report names it, and its protected
+     files stay a stop at `subtask-merge.md`, step 5.
 5. **No ruleset blocks the epic PR's fixes** (`epic-branch-protection.md`, "Pre-flight check"). An active ruleset that applies to `feature/epic/<slug>` and requires a pull request or status checks is a stop: the owner deletes it. The orchestrator never changes a ruleset.
 6. **The epic does not already run.** `git branch --list 'feature/epic/<slug>'` and `git ls-remote --heads origin 'feature/epic/<slug>'`: a local branch means this run is a resume (skip step 2, read the state in step 3.1); a branch on `origin` and none locally is a stop (someone pushed it; the orchestrator does not guess).
 
