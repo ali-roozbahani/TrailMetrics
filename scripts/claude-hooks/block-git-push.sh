@@ -48,34 +48,112 @@ self_test() {
         sha="$(git -C "$repo" rev-parse HEAD)"
         other="$(printf '%040d' 1)"
     }
-    marker() { touch "$(git -C "$repo" rev-parse --path-format=absolute --git-path .pre-push-check-passed)"; }
+    # marker: the gate's pass marker for the commit in $sha (one line, as gate_finish_full writes it);
+    # raw_marker <printf format> [<args>]: a marker with exactly these bytes.
+    marker() { printf '%s\n' "$sha" > "$(git -C "$repo" rev-parse --path-format=absolute --git-path .pre-push-check-passed)"; }
+    raw_marker() { local f="$1"; shift; printf "$f" "$@" > "$(git -C "$repo" rev-parse --path-format=absolute --git-path .pre-push-check-passed)"; }
     verdict() { printf '%s\n' "$1" > "$(git -C "$repo" rev-parse --path-format=absolute --git-path .review-verdict)"; }
     # expect <name> <want exit> <command>: run the hook in $repo and compare its own exit code.
     expect() {
         case_name="$1"; want="$2"
         rc=0
         (cd "$repo" && printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$3" "$repo" | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
-        if [ "$rc" = "$want" ] && stop_sentence_ok; then
+        if [ "$rc" = "$want" ] && last_line_ok; then
             echo "ok   $case_name (exit $rc)"
         else
-            echo "FAIL $case_name: expected exit $want (a block ends with the stop sentence), got $rc: $(head -c 300 "$tmp/err")" >&2
+            echo "FAIL $case_name: expected exit $want (a block ends with one of the two last lines), got $rc: $(head -c 300 "$tmp/err")" >&2
             fails=$((fails + 1))
         fi
     }
-    # stop_sentence_ok: after a block (rc 2) the message ends with the stop sentence and invites no rewording.
-    stop_sentence_ok() {
+    # last_line_ok: after a block (rc 2) the message ends with exactly one of the two last lines and invites no rewording.
+    # The stop sentence comes with no `Allowed form:` line; the allowed sentence comes right after one or more of them, and
+    # nowhere else is such a line.
+    local stop_line="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
+    local allowed_line="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the owner."
+    last_line_ok() {
         [ "$rc" = 2 ] || return 0
-        [ "$(tail -n 1 "$tmp/err")" = "Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner." ] \
-            && ! grep -Eqi 'rephrase|reword|differently' "$tmp/err"
+        local last forms tail_forms
+        last="$(tail -n 1 "$tmp/err")"
+        forms="$(grep -c '^Allowed form: ' "$tmp/err" || true)"
+        grep -Eqi 'rephrase|reword|differently' "$tmp/err" && return 1
+        [ "$(grep -cxF -e "$stop_line" -e "$allowed_line" "$tmp/err" || true)" = 1 ] || return 1
+        if [ "$last" = "$stop_line" ]; then
+            [ "$forms" = 0 ]
+        elif [ "$last" = "$allowed_line" ]; then
+            tail_forms="$(sed '$d' "$tmp/err" | tail -n "$forms" | grep -c '^Allowed form: ' || true)"
+            [ "$forms" -ge 1 ] && [ "$tail_forms" = "$forms" ]
+        else
+            return 1
+        fi
+    }
+    # expect_cmd <name> <want exit> <command>: as expect, with the input built by jq, for a command with newlines or quotes.
+    expect_cmd() {
+        case_name="$1"; want="$2"
+        rc=0
+        (cd "$repo" && jq -n --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
+        if [ "$rc" = "$want" ] && last_line_ok; then
+            echo "ok   $case_name (exit $rc)"
+        else
+            echo "FAIL $case_name: expected exit $want (a block ends with one of the two last lines), got $rc: $(head -c 300 "$tmp/err")" >&2
+            fails=$((fails + 1))
+        fi
+    }
+    says() { # says <name> <text>: the last message holds it
+        if grep -qF -- "$2" "$tmp/err"; then echo "ok   $1"; else echo "FAIL $1: no '$2' in: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    # form_is <name> stop|allowed [<text the allowed forms hold>]: the last block's kind of last line.
+    form_is() {
+        local got=stop
+        [ "$(tail -n 1 "$tmp/err")" = "$allowed_line" ] && got=allowed
+        if [ "$got" = "$2" ] && { [ -z "${3:-}" ] || grep '^Allowed form: ' "$tmp/err" | grep -qF -- "$3"; }; then
+            echo "ok   $1 ($got)"
+        else
+            echo "FAIL $1: expected a block with $2${3:+ naming '$3'}, got $got: $(tail -n 3 "$tmp/err" | tr '\n' '/')" >&2
+            fails=$((fails + 1))
+        fi
     }
 
     mkrepo plain gh;          expect "non-push command passes" 0 "git status"
     mkrepo nohelper none;     marker; verdict "$sha APPROVE"; expect "no credential helper blocks" 2 "git push"
+                              form_is "the credential block has no allowed form" stop
     mkrepo wronghelper other; marker; verdict "$sha APPROVE"; expect "wrong credential helper blocks" 2 "git push"
     mkrepo nomarker gh;       verdict "$sha APPROVE"; expect "no gate marker blocks" 2 "git push"
-    mkrepo stale gh;          marker; sleep 1; git -C "$repo" commit -q --allow-empty -m next
-    sha="$(git -C "$repo" rev-parse HEAD)"; verdict "$sha APPROVE"; expect "marker older than last commit blocks" 2 "git push"
+                              form_is "the gate block names the gate as its allowed form" allowed "scripts/pre-push-check.sh as a command of its own"
+                              says "the gate block says to run the gate again" "Run the gate again."
+    # The marker is bound to the commit (queue entry push-hook-marker-and-block-message, 394): no time is compared.
+    mkrepo samesec gh;        marker; git -C "$repo" commit -q --allow-empty -m next
+    touch -t 203001010000 "$repo/.git/.pre-push-check-passed"
+    sha="$(git -C "$repo" rev-parse HEAD)"; verdict "$sha APPROVE"
+    expect "a commit in the same second as the marker (the marker newer than it) blocks" 2 "git push"
+    says "a marker of the old commit says to run the gate again" "Run the gate again."
+    # HEAD moved during the gate: the gate wrote no marker for the new HEAD (pre-push-check.sh's own self-test), and the
+    # marker of the commit it checked does not cover the new one.
+    mkrepo moved gh;          marker; git -C "$repo" commit -q --allow-empty -m moved
+    sha="$(git -C "$repo" rev-parse HEAD)"; verdict "$sha APPROVE"; expect "HEAD moved during the gate: the push of the new HEAD blocks" 2 "git push"
+    rm "$repo/.git/.pre-push-check-passed"; expect "HEAD moved during the gate, the marker removed: blocks" 2 "git push"
+    mkrepo markerok gh;       marker; verdict "$sha APPROVE"; expect "a marker that is exactly HEAD's SHA passes" 0 "git push"
+    mkrepo markerother gh;    raw_marker '%s\n' "$other"; verdict "$sha APPROVE"; expect "a marker with another SHA blocks" 2 "git push"
+    mkrepo markerempty gh;    raw_marker ''; verdict "$sha APPROVE"; expect "an empty marker (the old format) blocks" 2 "git push"
+                              says "an empty marker says to run the gate again" "Run the gate again."
+    mkrepo markergarbage gh;  raw_marker 'passed\n'; verdict "$sha APPROVE"; expect "a garbage marker blocks" 2 "git push"
+    mkrepo markerspace gh;    raw_marker '%s \n' "$sha"; verdict "$sha APPROVE"; expect "a marker of HEAD's SHA with a trailing space blocks" 2 "git push"
+    mkrepo markerline gh;     raw_marker '%s\n\n' "$sha"; verdict "$sha APPROVE"; expect "a marker of HEAD's SHA with an extra line blocks" 2 "git push"
+    mkrepo markertwo gh;      raw_marker '%s\n%s\n' "$sha" "$sha"; verdict "$sha APPROVE"; expect "a marker of HEAD's SHA twice blocks" 2 "git push"
+    mkrepo markernonl gh;     raw_marker '%s' "$sha"; verdict "$sha APPROVE"; expect "a marker of HEAD's SHA without its newline blocks" 2 "git push"
+    mkrepo markerupper gh;    raw_marker '%s\n' "$(printf '%s' "$sha" | tr a-f A-F)"; verdict "$sha APPROVE"; expect "a marker of HEAD's SHA in capitals blocks" 2 "git push"
     mkrepo norecord gh;       marker; expect "no verdict record blocks" 2 "git push"
+                              form_is "the review block names the review as its allowed form" allowed "scripts/local-review-record-verdict.sh"
+    # A push named only as text (the second false positive of 2026-12-20): a Python heredoc doing exact text replacements
+    # in this hook, whose replaced text quotes the hook's old message. It is still blocked, and its allowed form for text
+    # names the Edit and Write tools.
+    mkrepo heredoc gh
+    expect_cmd "a heredoc edit that quotes a push in its text blocks" 2 "python3 - <<'EOF'
+p='scripts/claude-hooks/block-git-push.sh'
+s=open(p).read()
+s=s.replace('        echo \"Then push with: git push -u origin <branch>   (alone, or with a suffix such as 2>&1 | tail -5)\"\n', '')
+open(p,'w').write(s)
+EOF"
+    form_is "the heredoc block names the Edit and Write tools for text" allowed "the Edit or Write tool for the file's text"
     mkrepo otherrec gh;       marker; verdict "$other APPROVE"; expect "verdict for another SHA blocks" 2 "git push"
     mkrepo changes gh;        marker; verdict "$sha CHANGES"; expect "CHANGES blocks" 2 "git push"
     mkrepo malformed gh;      marker; verdict "$sha MAYBE"; expect "malformed record blocks" 2 "git push"
@@ -85,9 +163,6 @@ self_test() {
     mkrepo order gh;          verdict "$sha APPROVE"; sleep 1; marker; expect "verdict older than marker passes" 0 "git push"
 
     # The settings: the reviewer's name in the message; unreadable ones block what this hook checks and nothing else.
-    says() { # says <name> <text>: the last message holds it
-        if grep -qF -- "$2" "$tmp/err"; then echo "ok   $1"; else echo "FAIL $1: no '$2' in: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
-    }
     local mode settings
     mkrepo named gh;          marker; expect "no verdict blocks in another project" 2 "git push"
                               says "the message names the settings' reviewer" "no local demo-reviewer verdict"
@@ -97,6 +172,7 @@ self_test() {
         for cmd in "git push" "gh pr create --base main --body-file b.md" "gh pr ready 12"; do
             expect "settings $mode: $cmd blocks" 2 "$cmd"
             says "settings $mode: the reason of $cmd names the file" "config/workflow/project.json"
+            form_is "settings $mode: the block of $cmd has no allowed form" stop
         done
         expect "settings $mode: another command passes" 0 "ls"
         expect "settings $mode: the repair of the file passes" 0 "git checkout -- config/workflow/project.json"
@@ -165,7 +241,7 @@ self_test() {
         if [ "$kind" = push ]; then want=2; else want=0; fi
         rc=0
         jq -n --arg c "$cmd" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
-        if [ "$rc" = "$want" ] && stop_sentence_ok; then
+        if [ "$rc" = "$want" ] && last_line_ok; then
             echo "ok   corpus $kind: $cmd (exit $rc)"
         else
             echo "FAIL corpus $kind: $cmd: expected exit $want, got $rc" >&2
@@ -186,10 +262,18 @@ if [ "${1:-}" = "--self-test" ]; then
     exit $?
 fi
 
-# Every block (exit 2) ends with this sentence and never invites a rewording (owner decision of 2026-12-15; queue entry
-# guard-blocks-by-subcommand-and-after-block). It is printed by the EXIT trap, so no block message can leave it out.
+# Every block (exit 2) ends with exactly one of two last lines and never invites a rewording (owner decisions of
+# 2026-12-15, queue entry guard-blocks-by-subcommand-and-after-block, and of 2026-12-20, queue entry
+# push-hook-marker-and-block-message). A block that really has an allowed form sets ALLOWED_FORMS, one form per line: the
+# trap prints each as `Allowed form: <form>` and then ALLOWED_SENTENCE. Every other block ends with STOP_SENTENCE and has
+# no `Allowed form:` line. Both are printed by the EXIT trap, so no block message can leave its last line out.
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
-trap 'rc=$?; [ "$rc" != 2 ] || printf "%s\n" "$STOP_SENTENCE" >&2; exit "$rc"' EXIT
+ALLOWED_SENTENCE="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the owner."
+# The form a push block has when the command only holds a push or a PR creation as text and runs none: the hook reads
+# command text, so a search pattern or a file's text that names a push is matched like a push.
+TEXT_FORM="when this command only holds a push or a PR creation as text and runs none (a file's text, a search pattern): the Edit or Write tool for the file's text, the Grep tool for a search."
+ALLOWED_FORMS=""
+trap 'rc=$?; if [ "$rc" = 2 ]; then if [ -n "$ALLOWED_FORMS" ]; then printf "%s\n" "$ALLOWED_FORMS" | sed "s/^/Allowed form: /"; printf "%s\n" "$ALLOWED_SENTENCE"; else printf "%s\n" "$STOP_SENTENCE"; fi >&2; fi; exit "$rc"' EXIT
 
 INPUT="$(cat)"
 
@@ -266,7 +350,7 @@ if [ "${#HELPERS[@]}" -ne 1 ] || [ "${HELPERS[0]}" != "$GH_HELPER" ]; then
         for helper in "${HELPERS[@]+"${HELPERS[@]}"}"; do
             echo "  $helper"
         done
-        echo "Fix, in this checkout: remove the local helper entries, then reset the inherited list and add gh:"
+        echo "The owner's fix, in this checkout: remove the local helper entries, then reset the inherited list and add gh:"
         echo "  git config --local --unset-all credential.helper"
         echo "  git config --local --add credential.helper ''"
         echo "  git config --local --add credential.helper '$GH_HELPER'"
@@ -316,30 +400,33 @@ epic_gate_running() {
     return 1
 }
 
-# The gate script must have been run and passed since the last commit, or the epic exception holds.
-LAST_COMMIT_TIME="$(git -C "$REPO_ROOT" log -1 --format=%ct 2>/dev/null || echo 0)"
-MARKER_TIME="$(stat -c %Y "$MARKER" 2>/dev/null || stat -f %m "$MARKER" 2>/dev/null || echo 0)"
+# The gate must have passed on HEAD itself, or the epic exception holds. The gate writes the commit it checked into the
+# marker, one line, and only when HEAD is still that commit at its end (gate_finish_full in pre-push-check.sh). The
+# marker is valid only when it is exactly that line: 40 hex characters equal to HEAD, then a newline, nothing else. An
+# empty marker, the old format (an empty file whose time was compared), extra bytes and another commit's SHA all block.
+# No time is compared, so a commit made in the same second as the marker is not covered by it.
+HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"
+MARKER_OK=false
+if [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] && [ -f "$MARKER" ] && [ "$(wc -c <"$MARKER" 2>/dev/null | tr -d ' ')" = 41 ] \
+    && cmp -s "$MARKER" <(printf '%s\n' "$HEAD_SHA"); then
+    MARKER_OK=true
+fi
 EPIC_WHY_NOT=""
 EPIC_RUNNING=false
-if [ ! -f "$MARKER" ] || [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; then
+if [ "$MARKER_OK" = false ]; then
     if EPIC_WHY_NOT="$(epic_gate_running)"; then EPIC_RUNNING=true; fi
 fi
-if [ "$EPIC_RUNNING" = false ] && [ ! -f "$MARKER" ]; then
+if [ "$EPIC_RUNNING" = false ] && [ "$MARKER_OK" = false ]; then
     {
-        echo "Blocked: scripts/pre-push-check.sh has not been run yet in $REPO_ROOT (the checkout of the session directory)."
-        echo "Run, as a command of its own, from the clone: scripts/pre-push-check.sh"
-        echo "Then push with: git push -u origin <branch>   (alone, or with a suffix such as 2>&1 | tail -5)"
+        if [ ! -f "$MARKER" ]; then
+            echo "Blocked: scripts/pre-push-check.sh has not passed on HEAD ${HEAD_SHA:0:12} in $REPO_ROOT (the checkout of the session directory): there is no pass marker. Run the gate again."
+        else
+            echo "Blocked: the gate's pass marker in $REPO_ROOT is not for HEAD ${HEAD_SHA:0:12} (it names another commit, is empty, has extra bytes or is in the old format). Run the gate again."
+        fi
         echo "The exception for an epic whose final gate runs does not hold: $EPIC_WHY_NOT."
     } >&2
-    exit 2
-fi
-
-if [ "$EPIC_RUNNING" = false ] && [ "$MARKER_TIME" -lt "$LAST_COMMIT_TIME" ]; then
-    {
-        echo "Blocked: a commit was made after the last successful scripts/pre-push-check.sh run in $REPO_ROOT."
-        echo "Run again, as a command of its own: scripts/pre-push-check.sh   (then push; a new commit also needs a new review)"
-        echo "The exception for an epic whose final gate runs does not hold: $EPIC_WHY_NOT."
-    } >&2
+    ALLOWED_FORMS="scripts/pre-push-check.sh as a command of its own, from the clone, after the local review of HEAD (a new commit needs a new review and a new gate); then this same command, unchanged.
+$TEXT_FORM"
     exit 2
 fi
 
@@ -352,7 +439,6 @@ VERDICT_FILE="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path 
     echo "Blocked: could not locate the review verdict file for $REPO_ROOT." >&2
     exit 2
 }
-HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true)"
 VERDICT_CONTENT=""
 # A valid file is one short line; anything larger is malformed without reading it.
 if [ -f "$VERDICT_FILE" ] && [ "$(wc -c <"$VERDICT_FILE" 2>/dev/null | tr -d ' ')" -le 100 ]; then
@@ -366,7 +452,7 @@ fi
 {
     echo "Blocked: no local $REVIEWER verdict of APPROVE or ESCALATE_TO_HUMAN is recorded for HEAD ${HEAD_SHA:0:12}."
     echo "A missing or malformed record, a verdict for another commit, and CHANGES all block."
-    echo "Run: scripts/local-review-prepare.sh <pr body draft>, start the $REVIEWER from the review tree it names,"
-    echo "then record the reply with scripts/local-review-record-verdict.sh (pr-review, \"Orchestrator's part\"), then push."
 } >&2
+ALLOWED_FORMS="the local review of HEAD (pr-review, \"Orchestrator's part\"): scripts/local-review-prepare.sh <pr body draft>, the $REVIEWER started from the review tree it names, its reply recorded with scripts/local-review-record-verdict.sh; then this same command, unchanged.
+$TEXT_FORM"
 exit 2

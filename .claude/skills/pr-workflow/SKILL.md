@@ -176,7 +176,7 @@ before every push, or the push hook refuses it (order `--static`, review, full g
 
 How it is enforced (the full text, with the exact shapes of the push and PR commands, is in `gate-enforcement.md`; read it before the first commit):
 
-- The `PreToolUse` hook blocks the push and the PR creation unless `.git/.pre-push-check-passed` is newer than the last commit: always **commit → `--static` → local review → run the gate → push**, and a new commit needs a fresh review and a fresh gate run. The one exception is an epic's integration branch, pushed as a draft PR while its final gate runs (`gate-enforcement.md`).
+- The `PreToolUse` hook blocks the push and the PR creation unless `.git/.pre-push-check-passed` holds HEAD's SHA (the commit the gate checked): always **commit → `--static` → local review → run the gate → push**, and a new commit needs a fresh review and a fresh gate run. The one exception is an epic's integration branch, pushed as a draft PR while its final gate runs (`gate-enforcement.md`).
 - The gate reads **committed** changes only. The hooks match on command text, so pass long text through a file (`git commit -F`, `--body-file`); the deny rules match the whole command text too (a command never names a secrets file of the project: `secret_files` in `config/workflow/project.json`, and the deny rules of `.claude/settings.json`).
 - Run the gate as `scripts/pre-push-check.sh` alone; push the branch with an absolute `cd` or `git -C` when not in the clone; run `scripts/prune-merged-branches.sh` as its own command before creating a branch.
 - A build tool's test task can run fewer tests than it seems to (this project's case: `project-profile`, `gate.md`); use the gate script and read counts as `test-counts.md` says.
