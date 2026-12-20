@@ -139,7 +139,8 @@ it is approved, and the start check runs them again on `main`'s plan. A plan is 
 A project can name, in `config/workflow/plan-checks.json`, folders whose change needs another entry in the same subtask's
 `allowed_paths` (`path_rules`: `id`, `reaches`, `requires`, `why`; this project's: `project-profile`, `modules-and-epics.md`). A
 subtask whose `allowed_paths` reach one of a rule's folders (an entry under it, or a `dir/**` that holds it) names the rule's
-`requires` entry, or answers a false hit with `waive: {<rule id>: <reason>}` written as a block. A waiver with no reason, or for a
+`requires` entry, or answers a false hit with a `waive:` block, the line `<rule id>: <reason>` under it (as in the template; the
+flow form `{...}` is not read). A waiver with no reason, or for a
 rule that does not exist, is a plan defect; every waiver is named in the start report (`WAIVED`). A project without the file has
 no rule (`path rules: not configured`); a file that cannot be read, or has another form, is a stop.
 
