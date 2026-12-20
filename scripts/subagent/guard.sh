@@ -60,17 +60,42 @@
 #   `scripts/set-pr-body.sh`, `scripts/pre-push-check.sh`, the gate); or a `cd`/`pushd` whose target
 #   leaves the worktree or cannot be read (`..`, `~`, `-`, a variable, an absolute path elsewhere).
 #   One exception to the gate: the command (after its leading `cd <worktree> && `) is exactly
-#   `scripts/heavy-run.sh scripts/pre-push-check.sh --static`, the static checks, which record no pass. The full gate,
-#   `--static` with any other argument or any other command next to it, and `--static` outside the lock stay refused.
+#   `scripts/heavy-run.sh scripts/pre-push-check.sh --static`, the static checks, which record no pass, or exactly that
+#   followed by ` > build/worker-logs/static.log 2>&1`, so that the worker reads the summary (the failing step and its
+#   failure block) with the Read tool inside its worktree instead of running the checks again (queue entry
+#   worker-static-output-in-worktree). That second form is refused when `build`, `build/worker-logs` or the log is a
+#   symbolic link. The full gate, `--static` with any other argument, file name or command next to it, and `--static`
+#   outside the lock stay refused; the gate's step logs in the state folder stay out of the worker's reach.
+#   Also refused: a command that names the guard's own records or a session transcript (`queue/subagent`, the record
+#   folder, `subagents/agent-`, `.claude/projects/`), so that the after-block mode below cannot be prepared by hand.
 #   The word match is on the text, so a harmless command that spells one of these (`git log --grep
 #   push`) is refused too.
+#
+# The review tree (queue entry review-tree-moves-worker-cwd). A subagent's `.cwd` is the orchestrator's current directory,
+# and the orchestrator enters the review tree, `<git dir of the main clone>/review-tree` (a repository of its own), to start
+# the reviewer. When `.cwd`, resolved (links and `..`), lies inside the git directory of the main clone of
+# $CLAUDE_PROJECT_DIR (resolved the same way), the call is judged exactly as if `.cwd` were that main clone; any other
+# directory, one that only looks like it included, is judged as before.
+#
+# After a first block (queue entry guard-after-block-mode-allowlist, the S6 case of epic neutral-workflow). When a call of
+# an agent with an `agent_id` is blocked, the guard writes the record `<record folder>/<agent id>` (the record folder is
+# WF_GUARD_RECORD_DIR, else `<state_dir>/queue/subagent/blocked`; scripts/dev/clean-agent-workspace.sh deletes a record
+# older than 3 days). From then on that agent is in the after-block mode for the rest of its run: it reads and writes only
+# its own allowed paths in its own worktree, and the shell is an allowlist (`after_block`). Its own worktree and its tests
+# are its assignment, `<record folder>/<agent id>.assignment`, made once, at the agent's first judged call, never
+# overwritten (created with noclobber): the worktree is the one of the orchestrator's prompt `TASK_FILE: <worktree
+# folder>/<name>.task.md`, the first user message of the agent's transcript (`.transcript_path`, the agent's own
+# `agent-<agent id>.jsonl` or `<session>/subagents/agent-<agent id>.jsonl` next to the session's), never a path a call
+# names; the tests are the backticked commands of the task file's `## Tests to run` section as they were at that first
+# call, before any command of the agent ran. A transcript or task file that cannot be read gives the assignment
+# `worktree -`, and then every call after a block is refused. A call without an `agent_id` writes no record (the hook
+# input of this repository's runs carries it).
 #
 # Every block message ends with STOP_SENTENCE (owner decision of 2026-12-15): the worker does not run the call again in
 # other words, in pieces or with another command or tool, but stops that step and reports it. No message invites a
 # rewording. Not done here, and queued as owner entries with a plan first: the git rule by subcommand with a list of
-# options per read-only subcommand (guard-git-rule-option-allowlist), names split by a variable, a glob or a
-# substitution (guard-sees-names-split-by-variables), and the after-block mode of the S6 case
-# (guard-after-block-mode-allowlist).
+# options per read-only subcommand (guard-git-rule-option-allowlist), and names split by a variable, a glob or a
+# substitution (guard-sees-names-split-by-variables).
 #
 # What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
 # script the implementer wrote and runs, or a path built from a variable is not seen, and a Bash call
@@ -119,6 +144,10 @@ SECRET_NAMES=""    # the secrets files' names, one per line
 SECRET_LABELS=""   # how a message names them: `<label>, <label>, `
 SETTINGS_PROBLEM="the project's settings were not read"
 GUARD_LOG="${WF_GUARD_LOG:-}"
+RECORD_DIR="${WF_GUARD_RECORD_DIR:-}" # the after-block records and assignments (header, "After a first block")
+AGENT_ID=""     # the call's agent_id when it is a plain name ([A-Za-z0-9_-], at most 64), else empty: no record
+# A revision the after-block mode accepts: HEAD, HEAD~n, HEAD^, and a range of them (never a blob or tree id).
+REV_RE='^HEAD([~^][0-9]*)*(\.\.\.?HEAD([~^][0-9]*)*)?$'
 LOG_PREFIX=""   # tool, agent_id, agent_type, input keys, cwd: set once the input is read
 LOG_BLOCKED=""  # the command or path of the call, for a BLOCK line
 
@@ -152,7 +181,63 @@ log_call() { # log_call <exit status of the guard> [<reason>]
 # Every block message ends with this sentence and never invites a rewording (owner decision of 2026-12-15).
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
 DENY_REASON=""
-deny() { DENY_REASON="$* $STOP_SENTENCE"; echo "$WORKER guard: $DENY_REASON" >&2; exit 2; }
+deny() { DENY_REASON="$* $STOP_SENTENCE"; echo "$WORKER guard: $DENY_REASON" >&2; mark_block; exit 2; }
+
+# mark_block: the record of a block of this agent (header, "After a first block"). Its failure never changes a decision.
+mark_block() {
+    [ -n "$AGENT_ID" ] && [ -n "$RECORD_DIR" ] || return 0
+    { mkdir -p "$RECORD_DIR" && [ ! -L "$RECORD_DIR" ] && : >> "$RECORD_DIR/$AGENT_ID"; } 2>/dev/null
+    return 0
+}
+
+# review_tree_cwd <cwd>: the main clone of $CLAUDE_PROJECT_DIR when <cwd>, resolved, lies inside that clone's own git
+# directory, resolved too (the review tree; header, "The review tree"); <cwd> unchanged otherwise.
+review_tree_cwd() {
+    local real proj projgit
+    if [ -n "$1" ] && [ -n "${CLAUDE_PROJECT_DIR:-}" ] && real="$(cd "$1" 2>/dev/null && pwd -P)" \
+        && proj="$(main_clone "$CLAUDE_PROJECT_DIR")" && [ -n "$proj" ] && [ -d "$proj/.git" ] && [ ! -L "$proj/.git" ] \
+        && projgit="$(cd "$proj/.git" 2>/dev/null && pwd -P)"; then
+        case "$real/" in "$projgit"/?*) (cd "$proj" && pwd -P); return 0 ;; esac
+    fi
+    printf '%s\n' "$1"
+}
+
+# task_tests <task file>: the backticked commands of its `## Tests to run` section, one per line.
+task_tests() {
+    awk '/^## / { on = ($0 == "## Tests to run"); next } on' "$1" 2>/dev/null | grep -o '`[^`]*`' | sed 's/^`//; s/`$//' | grep -v '^[[:space:]]*$'
+}
+
+# take_assignment <input> <worktree folder, resolved, or empty>: once per agent, its assignment (header, "After a first
+# block"): `worktree <path>` or `worktree -`, then `test <command>` lines. An existing record is never replaced.
+take_assignment() {
+    local input="$1" wts="$2" file tp tr line cand task own=- tests=""
+    [ -n "$AGENT_ID" ] && [ -n "$RECORD_DIR" ] || return 0
+    file="$RECORD_DIR/$AGENT_ID.assignment"
+    if [ -e "$file" ] || [ -L "$file" ]; then return 0; fi
+    tp="$(printf '%s' "$input" | jq -r '.transcript_path | strings' 2>/dev/null)"
+    case "$tp" in
+        */"agent-$AGENT_ID.jsonl") tr="$tp" ;;
+        /*.jsonl) tr="${tp%.jsonl}/subagents/agent-$AGENT_ID.jsonl" ;;
+        *) tr="" ;;
+    esac
+    if [ -n "$tr" ] && [ -f "$tr" ] && [ -n "$wts" ]; then
+        line="$(jq -rn 'first(inputs | select(.message.role? == "user") | .message.content
+            | if type == "string" then . elif type == "array" then (map(select(.type? == "text") | .text) | join("\n")) else empty end)' \
+            "$tr" 2>/dev/null | head -n 1)"
+        if [[ "$line" =~ ^TASK_FILE:\ (/[^[:space:]]+)\.task\.md$ ]]; then
+            cand="${BASH_REMATCH[1]}"
+            task="$cand.task.md"
+            if [[ "$(basename "$cand")" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$(cd "$(dirname "$cand")" 2>/dev/null && pwd -P)" = "$wts" ] \
+                && [ -d "$cand" ] && [ ! -L "$cand" ] && [ -f "$task" ] && [ ! -L "$task" ]; then
+                own="$wts/$(basename "$cand")"
+                tests="$(task_tests "$task")"
+            fi
+        fi
+    fi
+    { mkdir -p "$RECORD_DIR" && [ ! -L "$RECORD_DIR" ]; } 2>/dev/null || return 0
+    ( set -C; { printf 'worktree %s\n' "$own"; [ -z "$tests" ] || printf '%s\n' "$tests" | sed 's/^/test /'; } > "$file" ) 2>/dev/null
+    return 0
+}
 
 # main_clone <dir>: the top directory of the main clone <dir> belongs to (of a worktree: the clone it was made from).
 main_clone() {
@@ -177,6 +262,7 @@ read_settings() {
         SECRET_NAMES="$(printf '%s\n' "$rows" | cut -f3)"
         SECRET_LABELS="$(printf '%s\n' "$rows" | awk -F '\t' 'NF { printf "%s, ", $4 }')"
         GUARD_LOG="${GUARD_LOG:-$state/queue/subagent/guard.log}"
+        RECORD_DIR="${RECORD_DIR:-$state/queue/subagent/blocked}"
         SETTINGS_PROBLEM=""
         return 0
     fi
@@ -212,13 +298,245 @@ judged_in_session() {
         untyped) CALLER_PROBLEM="the hook input has an agent_id and no readable agent_type, so it is not known whether this is the worker"; return 0 ;;
         *) CALLER_PROBLEM="unreadable hook input"; return 0 ;;
     esac
-    read_settings "$(printf '%s' "$1" | jq -r '.cwd | strings' 2>/dev/null)" "${CLAUDE_PROJECT_DIR:-}" "$PWD" || return 0 # guard() blocks
+    read_settings "$(review_tree_cwd "$(printf '%s' "$1" | jq -r '.cwd | strings' 2>/dev/null)")" "${CLAUDE_PROJECT_DIR:-}" "$PWD" || return 0 # guard() blocks
     printf '%s' "$1" | jq -e --arg name "$WORKER" -f "$IS_AGENT" >/dev/null 2>&1 || rc=$?
     case "$rc" in
         0) return 0 ;;
         1) return 1 ;;
         *) CALLER_PROBLEM="$IS_AGENT could not compare the agent type with the worker's name"; return 0 ;;
     esac
+}
+
+# --- The after-block mode (header, "After a first block") ------------------------------------------------------------------
+# own_rel <absolute path> <own worktree>: the path relative to the worktree, its directories resolved with cd -P, or 1 when
+# it is not absolute, has a `.` or `..` component or resolves outside the worktree. The worktree itself is `.`.
+own_rel() {
+    local p="$1" own="$2" dir rest real
+    case "$p" in /*) ;; *) return 1 ;; esac
+    case "/$p/" in */../* | */./*) return 1 ;; esac
+    dir="$(dirname "$p")"; rest="$(basename "$p")"
+    while [ ! -d "$dir" ] && [ "$dir" != / ]; do rest="$(basename "$dir")/$rest"; dir="$(dirname "$dir")"; done
+    real="$(cd "$dir" 2>/dev/null && pwd -P)" || return 1
+    real="${real%/}/$rest"
+    [ -d "$real" ] && real="$(cd "$real" 2>/dev/null && pwd -P)"
+    [ "$real" = "$own" ] && { echo .; return 0; }
+    case "$real" in "$own"/*) printf '%s\n' "${real#"$own"/}" ;; *) return 1 ;; esac
+}
+
+# own_allowed <own worktree> <relative path> [dir]: an allowed path of the worktree's record; with `dir`, a directory
+# that an allowed directory entry covers whole.
+own_allowed() {
+    case "$2" in . | '') return 1 ;; esac
+    if [ "${3:-}" = dir ]; then bash "$WORKTREE" check-path "$1" "${2%/}/" 2>/dev/null; else bash "$WORKTREE" check-path "$1" "$2" 2>/dev/null; fi
+}
+
+# own_path_ok <own worktree> <absolute path> read|write|grep: the after-block rule for a path a tool names.
+own_path_ok() {
+    local own="$1" p="$2" how="$3" rel
+    [ ! -L "$p" ] || return 1
+    if [ "$how" = read ]; then
+        [ "$p" = "$own.task.md" ] && [ ! -L "$own.task.md" ] && return 0
+    fi
+    rel="$(own_rel "$p" "$own")" || return 1
+    if [ "$how" != write ]; then
+        case "$rel" in build/worker-logs/?*) [ ! -L "$own/build" ] && [ ! -L "$own/build/worker-logs" ] && return 0 ;; esac
+    fi
+    if [ "$how" = grep ] && [ -d "$own/$rel" ]; then own_allowed "$own" "$rel" dir; else own_allowed "$own" "$rel"; fi
+}
+
+# tokenize <piece>: the words of one simple command in TOKS, with TOKQ 1 for a quoted word. A bare word holds only
+# [A-Za-z0-9._/:@%+,=-] or is a revision of REV_RE; a quoted word is '...' or "..." without $, `, \ or ! and without a
+# line break; words are separated by spaces. Anything else (a redirect, pipe, `;`, glob, brace, tilde, substitution, an
+# unclosed quote, words glued to a quote) returns 1.
+tokenize() {
+    local s="$1" i=0 n="${#1}" c w q
+    TOKS=(); TOKQ=()
+    while [ "$i" -lt "$n" ]; do
+        c="${s:i:1}"
+        if [ "$c" = " " ]; then i=$((i + 1)); continue; fi
+        w=""; q=0
+        if [ "$c" = "'" ] || [ "$c" = '"' ]; then
+            q=1; i=$((i + 1))
+            while [ "$i" -lt "$n" ] && [ "${s:i:1}" != "$c" ]; do w="$w${s:i:1}"; i=$((i + 1)); done
+            [ "$i" -lt "$n" ] || return 1
+            i=$((i + 1))
+            case "$w" in *$'\n'* | *$'\r'*) return 1 ;; esac
+            if [ "$c" = '"' ]; then case "$w" in *'$'* | *'`'* | *'\'* | *'!'*) return 1 ;; esac; fi
+        else
+            while [ "$i" -lt "$n" ] && [ "${s:i:1}" != " " ]; do w="$w${s:i:1}"; i=$((i + 1)); done
+            [[ "$w" =~ ^[A-Za-z0-9._/:@%+,=-]+$ ]] || [[ "$w" =~ $REV_RE ]] || return 1
+        fi
+        [ "$i" -ge "$n" ] || [ "${s:i:1}" = " " ] || return 1
+        TOKS+=("$w"); TOKQ+=("$q")
+    done
+    [ "${#TOKS[@]}" -gt 0 ]
+}
+
+# own_word_path <own worktree> <word> <quoted flag> file|dir|mkdir: a path word of a shell form, relative to the worktree.
+own_word_path() {
+    local own="$1" w="$2" rel
+    [ "$3" = 0 ] || return 1
+    case "$w" in -* | /* | . | ./* | */. | */./* | .. | ../* | */.. | */../*) return 1 ;; esac
+    rel="$(own_rel "$own/$w" "$own")" || return 1
+    case "$4" in
+        mkdir)
+            case "$rel" in build | build/worker-logs | build/worker-logs/*) [ ! -L "$own/build" ] && [ ! -L "$own/build/worker-logs" ] && return 0 ;; esac
+            own_allowed "$own" "$rel" dir ;;
+        dir) own_allowed "$own" "$rel" dir ;;
+        *) if [ -d "$own/$rel" ]; then own_allowed "$own" "$rel" dir; else own_allowed "$own" "$rel"; fi ;;
+    esac
+}
+
+# own_piece <own worktree>: TOKS is one of the shell forms of the after-block mode.
+own_piece() {
+    local own="$1" n="${#TOKS[@]}" i t m=0 dd=0 paths=0 sub
+    case "${TOKS[0]}" in
+        pwd) [ "$n" = 1 ] && [ "${TOKQ[0]}" = 0 ]; return ;;
+        echo) for t in "${TOKS[@]:1}"; do case "$t" in -*) return 1 ;; esac; done; return 0 ;;
+        printf) [ "$n" -ge 2 ] || return 1; case "${TOKS[1]}" in -*) return 1 ;; esac; return 0 ;;
+        mkdir)
+            i=1; [ "${TOKS[1]:-}" = -p ] && [ "${TOKQ[1]:-1}" = 0 ] && i=2
+            [ "$i" -lt "$n" ] || return 1
+            while [ "$i" -lt "$n" ]; do own_word_path "$own" "${TOKS[$i]}" "${TOKQ[$i]}" mkdir || return 1; i=$((i + 1)); done
+            return 0 ;;
+        git) ;;
+        *) return 1 ;;
+    esac
+    for i in 0 1; do [ "${TOKQ[$i]:-1}" = 0 ] || return 1; done
+    sub="${TOKS[1]:-}"
+    case "$sub" in
+        status)
+            for t in "${TOKS[@]:2}"; do case "$t" in -s | --short | --porcelain | -b | --branch) ;; *) return 1 ;; esac; done
+            return 0 ;;
+        rev-parse)
+            case "${TOKS[*]:2}" in HEAD | "--short HEAD" | "--abbrev-ref HEAD") return 0 ;; *) return 1 ;; esac ;;
+        add)
+            i=2; [ "${TOKS[2]:-}" = -- ] && i=3
+            [ "$i" -lt "$n" ] || return 1
+            while [ "$i" -lt "$n" ]; do own_word_path "$own" "${TOKS[$i]}" "${TOKQ[$i]}" file || return 1; i=$((i + 1)); done
+            return 0 ;;
+        commit)
+            i=2
+            while [ "$i" -lt "$n" ]; do
+                [ "${TOKQ[$i]}" = 0 ] || return 1
+                case "${TOKS[$i]}" in
+                    -q | --quiet | -a) ;;
+                    -m) i=$((i + 1)); [ "$i" -lt "$n" ] || return 1; m=1 ;;
+                    *) return 1 ;;
+                esac
+                i=$((i + 1))
+            done
+            [ "$m" = 1 ]; return ;;
+        diff | log | show)
+            i=2
+            while [ "$i" -lt "$n" ]; do
+                t="${TOKS[$i]}"
+                [ "${TOKQ[$i]}" = 0 ] || return 1
+                if [ "$dd" = 1 ]; then
+                    own_word_path "$own" "$t" 0 file || return 1; paths=$((paths + 1))
+                elif [ "$t" = -- ]; then dd=1
+                elif [[ "$t" =~ $REV_RE ]]; then :
+                else
+                    case "$sub:$t" in
+                        *:--stat | *:--name-only | *:--name-status | *:--no-color | *:--shortstat | *:--numstat) ;;
+                        diff:--cached | diff:--staged) ;;
+                        log:--oneline | log:-p | log:--patch | show:--oneline | show:-p | show:--patch) ;;
+                        log:-n) i=$((i + 1)); [[ "${TOKS[$i]:-}" =~ ^[0-9]+$ ]] && [ "${TOKQ[$i]}" = 0 ] || return 1 ;;
+                        *)
+                            if [ "$sub" = log ] && [[ "$t" =~ ^-[0-9]+$ ]]; then :
+                            elif [ "$sub" = diff ] && [[ "$t" =~ ^-U[0-9]+$ ]]; then :
+                            else return 1; fi ;;
+                    esac
+                fi
+                i=$((i + 1))
+            done
+            [ "$paths" -ge 1 ]; return ;;
+    esac
+    return 1
+}
+
+# own_test <own worktree> <assignment file> <command after the cd>: one of the assignment's tests, alone, or followed by
+# exactly ` > build/worker-logs/<name>.log 2>&1` (no link on the way to the log).
+own_test() {
+    local own="$1" rest="$3" t name
+    while IFS= read -r t; do
+        [ -n "$t" ] || continue
+        [ "$rest" = "$t" ] && return 0
+        case "$rest" in
+            "$t > build/worker-logs/"*" 2>&1")
+                name="${rest#"$t > build/worker-logs/"}"; name="${name% 2>&1}"
+                [[ "$name" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*\.log$ ]] || continue
+                [ ! -L "$own/build" ] && [ ! -L "$own/build/worker-logs" ] && [ ! -L "$own/build/worker-logs/$name" ] && return 0 ;;
+        esac
+    done <<< "$(sed -n 's/^test //p' "$2")"
+    return 1
+}
+
+# after_block <tool> <input> <cwd root of a Bash call>: judges a call of an agent in the after-block mode and exits.
+after_block() {
+    local tool="$1" input="$2" bashroot="$3" afile own rec p g rest piece w
+    local mode="this $WORKER is in the after-block mode for the rest of its run, because a call of it was blocked earlier: it reads and writes only its own allowed paths in its own worktree, and the shell allows only the listed forms (scripts/subagent/guard.sh, header, \"After a first block\")"
+    afile="$RECORD_DIR/$AGENT_ID.assignment"
+    { [ -f "$afile" ] && [ ! -L "$afile" ]; } || deny "$mode; its assignment is not recorded, so every call is refused"
+    own="$(sed -n '1s/^worktree //p' "$afile")"
+    case "$own" in /*) ;; *) deny "$mode; its worktree could not be read from its task prompt when it started, so every call is refused" ;; esac
+    rec="$(git -C "$own" rev-parse --path-format=absolute --git-path tm-subagent 2>/dev/null)"
+    { [ -d "$own" ] && [ -f "$rec/allowed" ]; } || deny "$mode; its worktree $own has no tm-subagent record"
+    case "$tool" in
+        Read)
+            p="$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null)"
+            names_secret "$p" "$DOTENV_PATH_RE" && deny "'$p' names a git-ignored secrets file; it is not read"
+            own_path_ok "$own" "$p" read || deny "$mode; '$p' is not one of its own allowed paths in $own, its task file or its build/worker-logs"
+            ;;
+        Grep)
+            p="$(printf '%s' "$input" | jq -r '.tool_input.path // empty' 2>/dev/null)"
+            g="$(printf '%s' "$input" | jq -r '.tool_input.glob // empty' 2>/dev/null)"
+            names_secret "$p$g" "$DOTENV_PATH_RE" && deny "the search names a git-ignored secrets file; it is not read"
+            [ -n "$p" ] || deny "$mode; a search needs the absolute path of one of its own allowed paths"
+            case "$g" in /* | *..*) deny "$mode; the search's glob '$g' leaves the path" ;; esac
+            own_path_ok "$own" "$p" grep || deny "$mode; '$p' is not one of its own allowed paths in $own"
+            ;;
+        Glob)
+            p="$(printf '%s' "$input" | jq -r '.tool_input.pattern // empty' 2>/dev/null)"
+            g="$(printf '%s' "$input" | jq -r '.tool_input.path // empty' 2>/dev/null)"
+            case "$p" in /*) ;; *) [ -n "$g" ] && p="${g%/}/$p" ;; esac
+            names_secret "$p" "$DOTENV_PATH_RE" && deny "the pattern names a git-ignored secrets file; it is not read"
+            case "$p" in /*) ;; *) deny "$mode; a pattern needs the absolute path of one of its own allowed paths" ;; esac
+            case "$p" in *..*) deny "$mode; the pattern '$p' has '..'" ;; esac
+            w="${p%%[\*\?\[\{]*}"
+            if [ "$w" = "$p" ]; then
+                own_path_ok "$own" "$p" grep || deny "$mode; '$p' is not one of its own allowed paths in $own"
+            else
+                w="${w%/*}"
+                own_path_ok "$own" "$w" grep && [ -d "$w" ] || deny "$mode; the pattern '$p' reaches beyond its own allowed paths in $own"
+            fi
+            ;;
+        Write | Edit | MultiEdit | NotebookEdit)
+            p="$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null)"
+            own_path_ok "$own" "$p" write || deny "$mode; '$p' is not one of its own allowed paths in $own"
+            ;;
+        Bash)
+            p="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
+            case "$p" in *$'\n'* | *$'\r'*) deny "$mode; a command is one line" ;; esac
+            names_secret "$p" "$DOTENV_WORD_RE" && deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
+            [ "$bashroot" = "$own" ] || deny "$mode; a command begins with cd $own && (its own worktree), not with cd ${bashroot:-<another directory>}"
+            rest=""
+            if [[ "$p" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; else
+                read -r -a TOKS <<< "$p"; [ "${#TOKS[@]}" = 2 ] && [ "${TOKS[0]}" = cd ] && exit 0
+                deny "$mode; the command is not cd $own && <a listed form>"
+            fi
+            own_test "$own" "$afile" "$rest" && exit 0
+            while :; do
+                piece="${rest%% && *}"
+                tokenize "$piece" && own_piece "$own" \
+                    || deny "$mode; '$piece' is not one of the listed forms: git status, git add / git diff / git log / git show with -- and own paths, git commit with -m/-q/-a, git rev-parse HEAD, pwd, mkdir of own paths, echo, printf, a test of its task file (alone, optionally > build/worker-logs/<name>.log 2>&1), joined with && only"
+                [ "$piece" = "$rest" ] && break
+                rest="${rest#* && }"
+            done
+            ;;
+        *) deny "$mode; the tool $tool is not one of them" ;;
+    esac
+    exit 0
 }
 
 guard() { # guard [--session-hook]
@@ -232,17 +550,24 @@ guard() { # guard [--session-hook]
         read_settings "${CLAUDE_PROJECT_DIR:-}" "$PWD" # for the name and the log
         deny "jq is missing, so this hook cannot read the call"
     fi
-    [ -z "$SETTINGS_PROBLEM" ] \
-        || read_settings "$(printf '%s' "$input" | jq -r '.cwd | strings' 2>/dev/null)" "${CLAUDE_PROJECT_DIR:-}" "$PWD"
+    # The review tree is judged as the main clone (header, "The review tree"), the settings included.
+    mcwd="$(review_tree_cwd "$(printf '%s' "$input" | jq -r '.cwd | strings' 2>/dev/null)")"
+    [ -z "$SETTINGS_PROBLEM" ] || read_settings "$mcwd" "${CLAUDE_PROJECT_DIR:-}" "$PWD"
+    AGENT_ID="$(printf '%s' "$input" | jq -r '.agent_id | strings' 2>/dev/null)"
+    [[ "$AGENT_ID" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || AGENT_ID=""
     LOG_PREFIX="$(printf '%s' "$input" | jq -r '[.tool_name // "-", .agent_id // "-", .agent_type // "-", (keys | join(",")), .cwd // "-"] | @tsv' 2>/dev/null)" || LOG_PREFIX=""
     LOG_BLOCKED="$(printf '%s' "$input" | jq -r '.tool_input.command // .tool_input.file_path // .tool_input.notebook_path // .tool_input.path // .tool_input.pattern // empty' 2>/dev/null)" || LOG_BLOCKED=""
     [ -z "$CALLER_PROBLEM" ] || deny "$CALLER_PROBLEM"
     tool="$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null)" || deny "unreadable hook input"
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)" || deny "unreadable hook input"
     [ -n "$cwd" ] && [ -d "$cwd" ] || deny "the hook input has no readable working directory"
+    cwd="$mcwd"
     root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || deny "$cwd is not inside a git work tree"
     [ -z "$SETTINGS_PROBLEM" ] || deny "$SETTINGS_PROBLEM"
     root="$(cd "$root" && pwd -P)"
+    # The agent's assignment, once, before anything of this call can be blocked (header, "After a first block").
+    wts="$(cd "${WF_WORKTREE_DIR:-$(main_clone "$root")/.claude/worktrees}" 2>/dev/null && pwd -P)" || wts=""
+    take_assignment "$input" "$wts"
     gitdir="$(git -C "$root" rev-parse --path-format=absolute --git-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
     common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || deny "cannot read the git directory of $root"
     check_record=1
@@ -305,6 +630,10 @@ guard() { # guard [--session-hook]
         rec="$(git -C "$root" rev-parse --path-format=absolute --git-path tm-subagent 2>/dev/null)"
         [ -f "$rec/allowed" ] || deny "$root has no tm-subagent record: it was not created by scripts/subagent/worktree.sh"
     fi
+    # After a first block of this agent, only the after-block mode judges (it exits).
+    if [ -n "$AGENT_ID" ] && [ -n "$RECORD_DIR" ] && { [ -e "$RECORD_DIR/$AGENT_ID" ] || [ -L "$RECORD_DIR/$AGENT_ID" ]; }; then
+        after_block "$tool" "$input" "$root"
+    fi
 
     case "$tool" in
         Write | Edit | MultiEdit | NotebookEdit)
@@ -341,6 +670,19 @@ guard() { # guard [--session-hook]
             rest="$cmd"
             if [[ "$cmd" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; fi
             [ "$rest" = 'scripts/heavy-run.sh scripts/pre-push-check.sh --static' ] && static_gate=1
+            if [ "$rest" = 'scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1' ]; then
+                for p in "$root/build" "$root/build/worker-logs" "$root/build/worker-logs/static.log"; do
+                    [ ! -L "$p" ] || deny "'${p#"$root"/}' is a symbolic link: the static checks write their summary only into a real build/worker-logs/static.log of the worktree"
+                done
+                static_gate=1
+            fi
+            # The guard's own records and the session transcripts are not the worker's (header).
+            case "$cmd" in
+                *queue/subagent* | *subagents/agent-* | *.claude/projects/*) deny "the command names the guard's records or a session transcript: they are the guard's and the harness's, not the $WORKER's" ;;
+            esac
+            if [ -n "$RECORD_DIR" ]; then
+                case "$cmd" in *"$RECORD_DIR"*) deny "the command names the guard's records: they are the guard's, not the $WORKER's" ;; esac
+            fi
             if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git[^;&|]*[[:space:]](push|remote|config|credential|update-ref|worktree|fetch|pull)([[:space:]]|$)'; then
                 deny "a git command that pushes, changes remotes, config, refs or worktrees, or fetches is not allowed here; commit in this worktree and stop (the orchestrator takes the commits)."
             fi
@@ -354,7 +696,7 @@ guard() { # guard [--session-hook]
                 deny "gh, claude, curl, wget, ssh, scp and rsync are not allowed here: opening, reviewing or merging a PR and anything that leaves the machine is the orchestrator's"
             fi
             if [ "$static_gate" = 0 ] && printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|pre-push-check\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
-                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests through scripts/heavy-run.sh instead, and the static checks exactly as scripts/heavy-run.sh scripts/pre-push-check.sh --static"
+                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests through scripts/heavy-run.sh instead, and the static checks exactly as scripts/heavy-run.sh scripts/pre-push-check.sh --static, alone or followed by exactly > build/worker-logs/static.log 2>&1"
             fi
             # cd / pushd must stay inside the worktree.
             while IFS= read -r seg; do
@@ -378,7 +720,8 @@ self_test() {
     tmp="$(cd "$(mktemp -d)" && pwd -P)"
     TMP_ROOT="$tmp"
     trap 'rm -rf -- "$TMP_ROOT"' EXIT
-    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null WF_WORKTREE_DIR="$tmp/wts" WF_GUARD_LOG="$tmp/guard.log" \
+        WF_GUARD_RECORD_DIR="$tmp/blocked" CLAUDE_PROJECT_DIR="$tmp/repo"
     command -v jq >/dev/null 2>&1 || { echo "guard self-test: jq is needed" >&2; return 1; }
     repo="$tmp/repo"
     git init -q -b main "$repo"
@@ -518,6 +861,171 @@ self_test() {
     expect "a worktree without a record is refused" 2 "$tmp/plain" Write "$(file_in "$tmp/plain/src/x")" "tm-subagent record"
     expect "a directory outside git is refused" 2 "$other" Bash "$(bash_in 'ls')" "not inside a git work tree"
 
+    # The review tree (review-tree-moves-worker-cwd): `.cwd` is the orchestrator's directory, here the review tree, a
+    # repository of its own inside the clone's git directory. The worktree folder is found from the clone here
+    # (WF_WORKTREE_DIR empty), as in a real run.
+    local rt="$repo/.git/review-tree" far="$tmp/far-repo"
+    git init -q "$rt"; git init -q "$far"
+    # Both have the settings, as the real review tree has HEAD's: the refusal is then the one of the queue entry.
+    mkdir -p "$rt/config/workflow" "$far/config/workflow"
+    cp "$settings_file" "$rt/config/workflow/project.json"; cp "$settings_file" "$far/config/workflow/project.json"
+    mkdir -p "$repo/.claude"; ln -s "$tmp/wts" "$repo/.claude/worktrees"
+    ln -s "$far" "$repo/.git/looks-like"
+    WF_WORKTREE_DIR='' CLAUDE_PROJECT_DIR='' expect "review tree, as before the fix: the worker's command is refused (the queue entry's refusal)" 2 "$rt" Bash "$(bash_in "cd $wt && git status")" "has no worktree folder"
+    WF_WORKTREE_DIR='' expect "review tree: the worker's command is judged as from the main clone" 0 "$rt" Bash "$(bash_in "cd $wt && git status")"
+    WF_WORKTREE_DIR='' expect "review tree: the main clone's rules still hold (a push)" 2 "$rt" Bash "$(bash_in "cd $wt && git push")" "pushes"
+    WF_WORKTREE_DIR='' expect "review tree: a read stays inside the main clone" 2 "$rt" Read "$(file_in "/etc/hosts")" "outside the main clone"
+    WF_WORKTREE_DIR='' expect "review tree: a link inside the git directory to another repository is not it" 2 "$repo/.git/looks-like" Bash "$(bash_in "cd $wt && git status")" "has no worktree folder"
+    WF_WORKTREE_DIR='' expect "review tree: a path through the git directory that resolves elsewhere is not it" 2 "$rt/../../../far-repo" Bash "$(bash_in "cd $wt && git status")" "has no worktree folder"
+    WF_WORKTREE_DIR='' expect "review tree: another repository is judged as before" 2 "$far" Bash "$(bash_in "cd $wt && git status")" "has no worktree folder"
+    rm "$repo/.claude/worktrees" "$repo/.git/looks-like"
+
+    # The static checks with their summary inside the worktree (worker-static-output-in-worktree).
+    local slog='scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1'
+    expect "static: the summary into build/worker-logs/static.log" 0 "$repo" Bash "$(bash_in "cd $wt && $slog")"
+    expect "static: another log name" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/other.log 2>&1")" "orchestrator"
+    expect "static: an appended log" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static >> build/worker-logs/static.log 2>&1")" "orchestrator"
+    expect "static: the log and another command" 2 "$repo" Bash "$(bash_in "cd $wt && $slog; tail -n 5 build/worker-logs/static.log")" "orchestrator"
+    expect "static: the log form with another argument" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static --x > build/worker-logs/static.log 2>&1")" "orchestrator"
+    expect "static: the log form outside the lock" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1")" "orchestrator"
+    expect "static: the full gate into the log" 2 "$repo" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh > build/worker-logs/static.log 2>&1")" "orchestrator"
+    mkdir -p "$wt/build" "$tmp/outside-logs"; ln -s "$tmp/outside-logs" "$wt/build/worker-logs"
+    expect "static: a linked build/worker-logs folder" 2 "$repo" Bash "$(bash_in "cd $wt && $slog")" "symbolic link"
+    rm "$wt/build/worker-logs"; ln -s "$tmp/outside-logs" "$wt/build/b2"; rm -r "$wt/build"; ln -s "$tmp/outside-logs" "$wt/build"
+    expect "static: a linked build folder" 2 "$repo" Bash "$(bash_in "cd $wt && $slog")" "symbolic link"
+    rm "$wt/build"; mkdir -p "$wt/build/worker-logs"; ln -s "$tmp/outside.txt" "$wt/build/worker-logs/static.log"
+    expect "static: a linked log file" 2 "$repo" Bash "$(bash_in "cd $wt && $slog")" "symbolic link"
+    rm "$wt/build/worker-logs/static.log"
+    expect "static: the summary is read with the Read tool" 0 "$repo" Read "$(file_in "$wt/build/worker-logs/static.log")"
+    expect "the guard's records are not named in a command" 2 "$repo" Bash "$(bash_in "cd $wt && cat $tmp/blocked/x")" "guard's records"
+    expect "the queue's subagent folder is not named in a command" 2 "$repo" Bash "$(bash_in "cd $wt && echo x > ~/state/queue/subagent/blocked/w1.assignment")" "guard's records"
+    expect "a session transcript is not named in a command" 2 "$repo" Bash "$(bash_in "cd $wt && cat /h/.claude/projects/p/s/subagents/agent-w1.jsonl")" "transcript"
+
+    # After a first block (guard-after-block-mode-allowlist). The agent's calls come from the main clone with its agent_id
+    # and the session's transcript path; its own transcript holds the orchestrator's prompt.
+    local wt2="$tmp/wts/impl2" blob
+    (cd "$repo" && bash "$WORKTREE" create impl2 --from main --allow src) >/dev/null
+    task_text() { # task_text <extra test line>: a task file with two tests (and a backticked line outside the section)
+        printf '# Task\n\n## Tests to run\n- `scripts/heavy-run.sh ./build test`\n- `scripts/heavy-run.sh scripts/pre-push-check.sh --static`\n%s\n## Commit trailer\n- `not a test`\n' "${1:-}"
+    }
+    task_text > "$tmp/wts/impl.task.md"; task_text > "$tmp/wts/impl2.task.md"
+    mkdir -p "$tmp/sess/subagents" "$tmp/elsewhere"; task_text > "$tmp/elsewhere.task.md"
+    transcript() { # transcript <agent id> <task file>
+        jq -nc '{type: "attachment"}' > "$tmp/sess/subagents/agent-$1.jsonl"
+        jq -nc --arg c "TASK_FILE: $2" '{type: "user", message: {role: "user", content: $c}}' >> "$tmp/sess/subagents/agent-$1.jsonl"
+    }
+    agent() { # agent <description> <exit> <agent id> <tool> <json tool input> [<substring of the reason>]
+        local d="$1" want="$2" id="$3" tool="$4" ti="$5" sub="${6:-}" words_ok=1
+        jq -n --arg cwd "$repo" --arg tool "$tool" --argjson ti "$ti" --arg id "$id" --arg tp "$tmp/sess.jsonl" \
+            '{tool_name: $tool, tool_input: $ti, cwd: $cwd, agent_id: $id, agent_type: "demo-worker", transcript_path: $tp}' \
+            | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"; rc=$?
+        if [ "$want" = 2 ]; then grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0; fi
+        if [ "$rc" = "$want" ] && [ "$words_ok" = 1 ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   after-block: $d"; else
+            echo "FAIL after-block: $d: expected exit $want${sub:+ and '$sub'}, got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+    }
+    holds() { # holds <description> <file> <exact line>
+        if grep -qxF -- "$3" "$2" 2>/dev/null; then echo "ok   after-block: $1"; else
+            echo "FAIL after-block: $1: no line '$3' in $2: $(cat "$2" 2>&1 | head -n 5)" >&2; fails=$((fails + 1)); fi
+    }
+    local m="after-block mode"
+    transcript w1 "$tmp/wts/impl.task.md"
+    agent "w1's first call" 0 w1 Bash "$(bash_in "cd $wt && git status")"
+    holds "the assignment names the worktree of the orchestrator's prompt" "$tmp/blocked/w1.assignment" "worktree $wt"
+    holds "the assignment has the task file's first test" "$tmp/blocked/w1.assignment" "test scripts/heavy-run.sh ./build test"
+    holds "the assignment has the task file's static check" "$tmp/blocked/w1.assignment" "test scripts/heavy-run.sh scripts/pre-push-check.sh --static"
+    if grep -q 'not a test' "$tmp/blocked/w1.assignment"; then echo "FAIL after-block: a backticked line outside Tests to run is a test" >&2; fails=$((fails + 1)); else echo "ok   after-block: only the Tests to run section counts"; fi
+    if [ -e "$tmp/blocked/w1" ]; then echo "FAIL after-block: an allowed call wrote a block record" >&2; fails=$((fails + 1)); else echo "ok   after-block: no record before a block"; fi
+    agent "before a block, w1 may run ls" 0 w1 Bash "$(bash_in "cd $wt && ls")"
+    # The worker edits its task file (a redirect is not judged before a block): the added test is not in the assignment.
+    task_text '- `scripts/heavy-run.sh ./build evil`' > "$tmp/wts/impl.task.md"
+    agent "w1's first block" 2 w1 Bash "$(bash_in "cd $wt && git push")" "pushes"
+    if [ -f "$tmp/blocked/w1" ]; then echo "ok   after-block: the block is recorded"; else echo "FAIL after-block: no record of the block" >&2; fails=$((fails + 1)); fi
+    blob="$(git -C "$repo" rev-parse HEAD:docs/b.txt)"
+    local c
+    for c in "cd $wt" "cd $wt && git status" "cd $wt && git status --short" "cd $wt && git add src/a.txt && git commit -q -m 'a message'" \
+        "cd $wt && git add -- src/deep" "cd $wt && git commit -a -m \"fix: the thing\"" "cd $wt && git diff -- src" \
+        "cd $wt && git diff --cached --stat -- src/a.txt" "cd $wt && git diff -U3 HEAD -- src" "cd $wt && git log --oneline -n 3 -- src" \
+        "cd $wt && git log -5 HEAD~2..HEAD -- src" "cd $wt && git show --stat HEAD~1 -- src" "cd $wt && git rev-parse --short HEAD" \
+        "cd $wt && git rev-parse --abbrev-ref HEAD" "cd $wt && pwd" "cd $wt && mkdir -p src/new build/worker-logs" "cd $wt && echo done" \
+        "cd $wt && printf '%s\n' x" "cd $wt && scripts/heavy-run.sh ./build test" \
+        "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/unit.log 2>&1" \
+        "cd $wt && $slog" "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static"; do
+        agent "allowed: ${c#"cd $wt"}" 0 w1 Bash "$(bash_in "$c")"
+    done
+    for c in "cd $wt && scripts/heavy-run.sh ./build evil" "cd $wt && git show $blob -- src" "cd $wt && git log --cc -- src" \
+        "cd $wt && git commit -aF msg.txt" "cd $wt && git commit -a -F msg.txt" "cd $wt && git commit --amend -m x" "cd $wt && git commit -q" \
+        "cd $wt && git diff" "cd $wt && git diff -- docs/b.txt" "cd $wt && git diff HEAD:docs/b.txt -- src" "cd $wt && git show HEAD -- ." \
+        "cd $wt && git diff --output=/tmp/x -- src" "cd $wt && git diff --no-index -- src /etc/hosts" "cd $wt && git -C $wt2 status" \
+        "cd $wt && echo ../*" "cd $wt && echo x > src/a.txt" 'cd '"$wt"' && echo x > src/.?/x' "cd $wt && sort -o src/x src/a.txt" \
+        "cd $wt && grep -r x" "cd $wt && cat src/a.txt" "cd $wt && ls" "cd $wt && git add ." "cd $wt && git add docs/b.txt" \
+        "cd $wt && git add ../impl2/src/x" "cd $wt && git add 'src/a.txt'" "cd $wt && mkdir ../x" "cd $wt && mkdir -p docs/new" \
+        "cd $wt && git status; ls" "cd $wt && git status | cat" "cd $wt && git status || ls" 'cd '"$wt"' && echo $(id)' \
+        'cd '"$wt"' && echo "$(id)"' "cd $wt && echo {a,b}" "cd $wt && echo ~" "cd $wt && X=1 git status" "cd $wt && echo 'a'b" \
+        "cd $wt && echo -e x" "cd $wt && printf -v x y" "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/../x.log 2>&1" \
+        "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/u.log 2>&1 && ls" "cd $wt && scripts/heavy-run.sh ./build test; ls" \
+        "cd $wt && echo 'open"; do
+        agent "refused: ${c#"cd $wt"}" 2 w1 Bash "$(bash_in "$c")" "$m"
+    done
+    agent "refused: a command without the cd" 2 w1 Bash "$(bash_in "ls")" "begin every Bash command with cd"
+    agent "refused: a line break after the cd" 2 w1 Bash "$(bash_in "cd $wt"$'\n'"ls")" "one line"
+    agent "refused: a line break after an allowed form" 2 w1 Bash "$(bash_in "cd $wt && git status"$'\n'"ls")" "one line"
+    agent "refused: another worktree" 2 w1 Bash "$(bash_in "cd $wt2 && git status")" "its own worktree"
+    ln -s "$tmp/outside.txt" "$wt/build/worker-logs/link.log"
+    agent "refused: a test's log through a link" 2 w1 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/link.log 2>&1")" "$m"
+    agent "Read: its own allowed file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
+    agent "Read: its task file" 0 w1 Read "$(file_in "$tmp/wts/impl.task.md")"
+    agent "Read: its build/worker-logs" 0 w1 Read "$(file_in "$wt/build/worker-logs/unit.log")"
+    agent "Read: a file of its worktree outside its paths" 2 w1 Read "$(file_in "$wt/docs/b.txt")" "$m"
+    agent "Read: the main clone" 2 w1 Read "$(file_in "$repo/src/a.txt")" "$m"
+    agent "Read: another worktree" 2 w1 Read "$(file_in "$wt2/src/a.txt")" "$m"
+    agent "Read: another task file" 2 w1 Read "$(file_in "$tmp/wts/impl2.task.md")" "$m"
+    agent "Read: a link in its paths" 2 w1 Read "$(file_in "$wt/src/link.txt")" "$m"
+    agent "Read: a log that is a link" 2 w1 Read "$(file_in "$wt/build/worker-logs/link.log")" "$m"
+    agent "Read: a secrets file" 2 w1 Read "$(file_in "$wt/keys.local")" "secrets file"
+    agent "Grep: in its own directory" 0 w1 Grep "$(jq -n --arg p "$wt/src" '{pattern: "x", path: $p}')"
+    agent "Grep: without a path" 2 w1 Grep "$(jq -n '{pattern: "x"}')" "$m"
+    agent "Grep: the whole worktree" 2 w1 Grep "$(jq -n --arg p "$wt" '{pattern: "x", path: $p}')" "$m"
+    agent "Grep: the main clone" 2 w1 Grep "$(jq -n --arg p "$repo" '{pattern: "x", path: $p}')" "$m"
+    agent "Grep: a glob that leaves the path" 2 w1 Grep "$(jq -n --arg p "$wt/src" '{pattern: "x", path: $p, glob: "../*"}')" "$m"
+    agent "Glob: under its own directory" 0 w1 Glob "$(jq -n --arg p "$wt/src/**/*.kt" '{pattern: $p}')"
+    agent "Glob: relative, with its own path" 0 w1 Glob "$(jq -n --arg p "$wt/src" '{pattern: "*.kt", path: $p}')"
+    agent "Glob: a wildcard above its paths" 2 w1 Glob "$(jq -n --arg p "$wt/*/b.txt" '{pattern: $p}')" "$m"
+    agent "Glob: relative, without a path" 2 w1 Glob "$(jq -n '{pattern: "src/*"}')" "$m"
+    agent "Write: its own allowed path" 0 w1 Write "$(file_in "$wt/src/new.kt")"
+    agent "Write: another worktree's allowed path" 2 w1 Write "$(file_in "$wt2/src/x.kt")" "$m"
+    agent "Write: outside its paths" 2 w1 Write "$(file_in "$wt/docs/b.txt")" "$m"
+    agent "Write: its build/worker-logs" 2 w1 Write "$(file_in "$wt/build/worker-logs/x.log")" "$m"
+    holds "the assignment is unchanged after the block" "$tmp/blocked/w1.assignment" "worktree $wt"
+
+    # The worktree comes from the orchestrator's prompt, never from a call: w2's very first call is blocked and names impl2.
+    transcript w2 "$tmp/wts/impl.task.md"
+    agent "w2's first call names another worktree and is blocked" 2 w2 Write "$(file_in "$wt2/docs/x.txt")" "not one of the allowed paths"
+    holds "the assignment still holds w2's own worktree" "$tmp/blocked/w2.assignment" "worktree $wt"
+    agent "w2 cannot work in the worktree its blocked call named" 2 w2 Bash "$(bash_in "cd $wt2 && git status")" "its own worktree"
+    agent "w2 works in its own" 0 w2 Bash "$(bash_in "cd $wt && git status")"
+    transcript w2 "$tmp/wts/impl2.task.md"
+    agent "a changed transcript, a later call" 0 w2 Bash "$(bash_in "cd $wt && git status")"
+    holds "an assignment is never replaced" "$tmp/blocked/w2.assignment" "worktree $wt"
+    # No readable assignment: every call after a block is refused.
+    agent "w3 without a transcript, before a block" 0 w3 Bash "$(bash_in "cd $wt && git status")"
+    holds "w3's assignment has no worktree" "$tmp/blocked/w3.assignment" "worktree -"
+    agent "w3 is blocked" 2 w3 Bash "$(bash_in "cd $wt && git push")" "pushes"
+    agent "w3 after the block" 2 w3 Bash "$(bash_in "cd $wt && git status")" "could not be read"
+    agent "w3 after the block, a read" 2 w3 Read "$(file_in "$wt/src/a.txt")" "could not be read"
+    transcript w4 "$tmp/elsewhere.task.md"
+    agent "w4 whose prompt names a task file outside the worktree folder" 0 w4 Bash "$(bash_in "cd $wt && git status")"
+    holds "w4's assignment has no worktree" "$tmp/blocked/w4.assignment" "worktree -"
+    printf 'worktree %s\n' "$wt2" > "$tmp/blocked/w5.assignment"; transcript w5 "$tmp/wts/impl.task.md"
+    agent "w5, an assignment that exists already" 0 w5 Bash "$(bash_in "cd $wt2 && git status")"
+    holds "an existing assignment is not replaced by the transcript's" "$tmp/blocked/w5.assignment" "worktree $wt2"
+    # A block of a call without an agent_id writes no record.
+    local before
+    before="$(ls "$tmp/blocked" | wc -l | tr -d ' ')"
+    expect "a block without an agent_id" 2 "$repo" Bash "$(bash_in "cd $wt && git push")" "pushes"
+    if [ "$(ls "$tmp/blocked" | wc -l | tr -d ' ')" = "$before" ]; then echo "ok   after-block: no record without an agent_id"; else
+        echo "FAIL after-block: a call without an agent_id wrote a record" >&2; fails=$((fails + 1)); fi
+    rm -rf "$wt/build"
+
     # The guard log: what the hook received and every block, readable afterwards.
     local tab last
     tab="$(printf '\t')"
@@ -589,9 +1097,10 @@ self_test() {
     }
     local lines
     session "the worker is judged" 2 '.agent_type = "demo-worker" | .agent_id = "a1"' "demo-worker guard: a git command that pushes"
-    session "the worker of a plugin is judged" 2 '.agent_type = "some-plugin:demo-worker" | .agent_id = "a1"' "pushes"
+    session "the worker of a plugin is judged" 2 '.agent_type = "some-plugin:demo-worker" | .agent_id = "a3"' "pushes"
     session "the worker without an agent_id is judged" 2 '.agent_type = "demo-worker"' "pushes"
-    session "what the worker may do passes" 0 '.agent_type = "demo-worker" | .tool_input.command = "git status"'
+    # A fresh agent id: a1 is in the after-block mode now (its blocks above), with no assignment.
+    session "what the worker may do passes" 0 '.agent_type = "demo-worker" | .agent_id = "a2" | .tool_input.command = "git status"'
     lines="$(wc -l < "$tmp/guard.log")"
     session "the main session passes" 0 '.'
     session "another agent passes" 0 '.agent_type = "explorer" | .agent_id = "a1"'

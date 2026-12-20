@@ -57,7 +57,8 @@ the question of the pass marker per worktree (it is verified, see `worktree-isol
 - **The orchestrator's session stays in the main clone** (owner decision of 2026-12-12). It never changes its directory into a worker's worktree, with no
   exception: it reads a worker's files by absolute path or with `git -C <worktree>`. The one exception to staying in the main clone is entering the
   review tree to start the reviewer, with the return to the main clone as the next tool call of its own after the reviewer's start (`pr-review`,
-  "Orchestrator's part", step 2). Why: Claude Code tells a session that has entered a linked worktree not to `cd` back to the repository root, while the
+  "Orchestrator's part", step 2). A worker that runs meanwhile goes on: its guard judges its calls made while the session is in the
+  review tree as if the session were in the main clone (`scripts/subagent/guard.sh`, header, "The review tree"). Why: Claude Code tells a session that has entered a linked worktree not to `cd` back to the repository root, while the
   review record, the gate, the local merge and the push all have to run there, so the run stops and asks the owner. It stopped #609 and the epic
   `theme-tokens`. The review tree is a repository of its own and gives no such instruction. If the session has entered a worktree anyway, it returns to the
   main clone, as a tool call of its own, before the next of those steps.

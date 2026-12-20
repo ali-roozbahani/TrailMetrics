@@ -63,10 +63,13 @@ goes through the machine-wide lock: `scripts/heavy-run.sh <command>` (one heavy 
 a time on this Mac; you may wait). Use the test task the task file says: a similar one can run no tests. The
 project's build tools, commands and test tasks are in `.claude/skills/project-review/SKILL.md`, "For workers";
 read it before the first build or test run. When `Tests to run` names the static checks, run
-them first, exactly as `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (after `cd <Worktree> &&`),
-and fix what they find before you hand back: they are the gate's repo checks, self-tests and linters,
-and they record no pass. That command, with no other argument and nothing else in the same
-command, is the one part of the gate the guard allows you. You never run the gate itself
+them first, and fix what they find before you hand back: they are the gate's repo checks, self-tests and linters,
+and they record no pass. Run them in two commands: `cd <Worktree> && mkdir -p build/worker-logs`, then exactly
+`cd <Worktree> && scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1`,
+and read `<Worktree>/build/worker-logs/static.log` with the Read tool: its last lines name a failing step and its
+failure block, so you never run the checks a second time to find it. That command (or the same without the
+` > build/worker-logs/static.log 2>&1`), with no other argument, file name or command in it, is the one part of the
+gate the guard allows you; the guard refuses it when `build`, `build/worker-logs` or the log is a symbolic link. You never run the gate itself
 (`scripts/pre-push-check.sh` without `--static`), the queue, the review scripts or anything under
 `scripts/subagent/`: those are the orchestrator's.
 
@@ -77,6 +80,24 @@ folder yourself, the one place outside `Allowed paths` you may write to, and rea
 ```
 cd <Worktree> && mkdir -p build/worker-logs && scripts/heavy-run.sh <command> > build/worker-logs/<name>.log 2>&1; echo "exit $?"; tail -n 20 build/worker-logs/<name>.log
 ```
+
+## After a first block
+
+Once the guard has blocked one of your calls, it keeps you in its after-block mode for the rest of your run
+(`scripts/subagent/guard.sh`, header, "After a first block"). Your worktree is the one of your `TASK_FILE` line, whatever
+a call names. Then:
+
+- Read, Grep and Glob reach only your `Allowed paths` in that worktree, your task file and its `build/worker-logs/`. Grep
+  and Glob need the absolute path of one of them.
+- Write and Edit reach only your `Allowed paths` in that worktree.
+- A Bash command is `cd <Worktree> && ` followed by these forms, joined with `&&` only, with no redirect, pipe, `;`,
+  glob, brace, tilde or substitution: `git status`; `git add <your paths>`; `git commit -m '<message>'` (with `-q` or `-a`
+  only); `git diff`, `git log` or `git show` with listed options, `HEAD`-based revisions, then `--` and your paths;
+  `git rev-parse [--short | --abbrev-ref] HEAD`; `pwd`; `mkdir -p <your paths or build/worker-logs>`; `echo` and `printf`
+  with no option. A test is a command of your task file's `Tests to run` exactly as it was when you started, alone, or
+  followed by exactly ` > build/worker-logs/<name>.log 2>&1`; read its log with the Read tool.
+
+Anything else is refused. When you cannot finish within these forms, stop with `STATUS: BLOCKED` and name the block.
 
 ## Waiting
 

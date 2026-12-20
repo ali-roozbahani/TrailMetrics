@@ -43,7 +43,8 @@ covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHA
 - <anything else>
 
 ## Tests to run
-<for a subtask that changes code, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests and static checks; not a gate pass). Fix what it finds before you hand back.>
+<for a subtask that changes code, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests and static checks; not a gate pass), its summary written to `build/worker-logs/static.log` (`implementer.md`, "Tests"). Fix what it finds before you hand back.>
+<every command in backticks, exactly as the worker runs it after `cd <Worktree> && `: after a first block the guard allows only these as tests (`implementer.md`, "After a first block").>
 <then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh <the build tool's test task of the module>`>
 <and what the gate runs that a module's tests do not: the check of the dependency-injection graph for a new definition, the coverage verification for code in a module with a floor (this project's tasks, and the epic whose first full gate found all three: `project-profile`, `modules-and-epics.md`, "A worker's tests").>
 <for a subtask that adds or changes a UI test: that class alone, through `scripts/heavy-run.sh` and the platform's UI suite command (`ui_suites` in `config/workflow/project.json`) with a selection of the class. Its gate may run no UI suite, so this is its only run before the epic's final gate. Say in the hand-back which class ran and its result.>
