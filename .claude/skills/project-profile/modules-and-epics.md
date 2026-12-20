@@ -147,6 +147,8 @@ subtask template of `epic-orchestration`, `plan-format.md`, as it was with this 
   allowed_paths:
     - <a file path, or a directory as `dir/**`; no other wildcard: the start check (`running-an-epic.md`, step 1.4) stops the run on
       any other form, because `scripts/subagent/worktree.sh` takes a path or a directory and no glob>
+  protected_edits:  # optional; only for protected files that a wide `dir/**` entry above reaches (see "Protected edits")
+    - <exact file path>: <what changes in it>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
   ui_risk: <none, or the reason why this subtask's own gate runs the UI tests (see "UI-risky subtasks")>
   acceptance:
