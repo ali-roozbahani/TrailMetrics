@@ -10,7 +10,7 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
 - **Integration branch:** feature/epic/<epic-slug>
 - **Goal:** <one paragraph: what the user can do when this lands>
 - **Out of scope:** <explicit list>
-- **Approved by:** <human> on <YYYY-MM-DD>
+- **Approved by:** <the owner's name> on <YYYY-MM-DD>, or <the owner's name>, <YYYY-MM-DD>; a reason may follow (see "Approved by")
 - **Roadmap step:** <the step id of `docs/roadmap.md`, `P<n>` or `W<n>`, or "none">
 - **Design ids:** <the folder names under `design/` it implements, or "none">
 - **Board records:** <the records it is planned from, or "none">
@@ -137,6 +137,21 @@ them (a parenthesis, a note) is not read. A wave whose first word is no subtask 
 
 `scripts/epic/start-check.sh --plan <the plan file>` runs the checks of `running-an-epic.md`, step 1.4, on the plan file before
 it is approved, and the start check runs them again on `main`'s plan. A plan is shown for approval with no `DEFECT` line.
+
+## Approved by
+
+The start check (`running-an-epic.md`, step 1, item 2) reads the first line of `Approved by` and passes it only in this form:
+
+- the owner's name first: `the owner` (any case), the owner's login (`owner_login` in `config/workflow/project.json`) or a name
+  of `owner_names` in `config/workflow/plan-checks.json`;
+- then ` on ` or `, `, then the date of the approval as `YYYY-MM-DD`, a real calendar date;
+- then the end of the line, or a reason after a space or one of `:` `,` `.` `;` `(` `)`. For example `the owner on 2026-12-20`,
+  `the owner, 2026-12-20, by merging the PR that adds this plan.` or `<name> on 2026-12-20: D1 to D9 as written`.
+
+A line that holds a word that negates the approval is refused wherever the word stands, in any case: `not`, `never`, `pending`,
+`until`, `unless`, `yet`, `to be`, `without`, `denied`, `withdrawn`, `revoked`, `rejected`, `unapproved`, `tbd`, and every word
+that ends in `n't` (`hasn't`, `won't`). A reason leaves these words out; a word that only contains one (`notes`, `nothing`) is
+no negation, and neither is `no`. Any other line is a stop: the plan waits for the owner.
 
 ## Path rules
 

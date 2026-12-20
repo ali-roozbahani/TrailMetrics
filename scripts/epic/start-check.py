@@ -12,6 +12,7 @@ scripts/check-workflow-config.sh too).
 
 import json
 import os
+import datetime
 import re
 import shutil
 import subprocess
@@ -31,6 +32,12 @@ SCALAR_LISTS = {"skills", "depends_on", "gate_with", "duties", "allowed_paths", 
 MAPS = {"waive"}
 MAP_LISTS = {"removes"}
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# The words that negate an approval (plan-format.md, "Approved by"): each a whole word anywhere in the line, any case, and
+# every word that ends in n't. A word that only contains one (notes, nothing) is no negation; plain `no` is not one.
+NEGATIONS = ("not", "never", "pending", "until", "unless", "yet", "to be", "without", "denied", "withdrawn", "revoked",
+             "rejected", "unapproved", "tbd")
+NEGATION = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in NEGATIONS)
+                      + r")(?!\w)|\w+n['\u2019]t(?!\w)", re.I)
 KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 USAGE = ("usage: scripts/epic/start-check.sh <slug> | --plan <file> [--names | --wave <id>,<id>...] | --acceptance <file> <id>"
          " | --self-test")
@@ -798,6 +805,24 @@ def check_acceptance_paths(byid, rep):
 
 
 # ---------------------------------------------------------------------------------------------------------------- ITEMS
+def approval_problem(line, owner, owner_names):
+    """None when an `Approved by` line has the form of plan-format.md: the owner's name (`the owner` in any case,
+    owner_login, or a name of owner_names), then ` on ` or `, `, then a calendar date YYYY-MM-DD, then the end of the line
+    or a reason after a space or one of : , . ; ( ), and no word of NEGATIONS anywhere. Else what is wrong."""
+    neg = NEGATION.search(line)
+    if neg:
+        return f"holds `{neg.group(0)}`, which negates the approval"
+    who = "|".join(["(?i:the owner)", re.escape(owner)] + [re.escape(n) for n in owner_names if n])
+    m = re.match(r"(?:" + who + r")(?: on |, )(\d{4}-\d{2}-\d{2})(?=$|[\s:,.;()])", line)
+    if not m:
+        return "is not `<owner> on <YYYY-MM-DD>` or `<owner>, <YYYY-MM-DD>` (a reason may follow)"
+    try:
+        datetime.date.fromisoformat(m.group(1))
+    except ValueError:
+        return f"has {m.group(1)}, which is not a calendar date"
+    return None
+
+
 def item_approved(slug, tree, owner_names):
     path = f"docs/epics/{slug}.md"
     text = tree.read(path)
@@ -814,6 +839,10 @@ def item_approved(slug, tree, owner_names):
     if not approved or "pending" in approved.lower() or not DATE.search(approved) or not (
             names("the owner", approved, re.I) or names(owner, approved) or any(names(n, approved) for n in owner_names)):
         raise Stop(f"`Approved by` does not name the owner and a date: {approved!r} (it waits for the owner)")
+    # Only refuses more than the check above (start-check-approved-by-form): its form, a calendar date, no negation.
+    problem = approval_problem(approved, owner, owner_names)
+    if problem:
+        raise Stop(f"`Approved by` {problem}: {approved!r} (plan-format.md, \"Approved by\"; it waits for the owner)")
     branch = (header_field(text, "Integration branch") or "").strip("` ")
     if branch.split()[0:1] != [f"feature/epic/{slug}"]:
         raise Stop(f"`Integration branch` is {branch!r}, not feature/epic/{slug}")
@@ -1181,12 +1210,14 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         Path(go).write_text(one)
 
     def case(name, plan_change, want_exit, want, mode="plan", queue="WAIT x #- owner\n", rulesets="[]", one="{}",
-             files=None, extra_args=(), drop_checks=False, bad_checks=None, config=None):
+             files=None, extra_args=(), drop_checks=False, bad_checks=None, config=None, owner_names=None):
         setup(queue, rulesets, one)
         text = BASE_PLAN.replace("{EDGE}", edge_table(pids, good_edges))
         text = plan_change(text) if plan_change else text
         pc = Path(repo) / PLAN_CHECKS
         saved = pc.read_text()
+        if owner_names is not None:
+            bad_checks = json.dumps(dict(json.loads(saved), owner_names=owner_names))
         if drop_checks:
             pc.unlink()
         if bad_checks is not None:
@@ -1380,6 +1411,31 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         ["names no subtask S9"])
     acc("--acceptance: a usage error", None, ["@PLAN@"], 2, ["usage:"])
     acc("--acceptance: an id not in its form", None, ["@PLAN@", "S 2"], 2, ["usage:"])
+    # The form of the `Approved by` line, on the function alone (approval_problem; the start cases below run it whole).
+    for line, want in (
+            ("the owner on 2026-12-20", None), ("The owner on 2026-12-20", None), ("demo-owner on 2026-12-20", None),
+            ("Demo Person, 2026-12-20 (with D1 to D9 as written)", None),
+            ("the owner, 2026-12-17, by merging the PR that adds this plan (`/docs/epics/` is a protected path).", None),
+            ("the owner on 2026-12-20: D1 to D9 as written", None), ("the owner on 2026-12-20; no changes needed", None),
+            ("the owner on 2026-12-20, notes below and nothing else", None),
+            ("the owner on 2026-12-20, yetis and tobedone", None), ("the owner on 2028-02-29", None),
+            ("to be approved by the owner on 2026-12-20", "negates"), ("not the owner, 2026-12-20", "negates"),
+            ("the owner, 2026-12-20, not yet", "negates"), ("the owner on 2026-12-20, NOT for S3", "negates"),
+            ("the owner on 2026-12-20, until the answers come", "negates"),
+            ("the owner on 2026-12-20 (approval withdrawn)", "negates"), ("the owner on 2026-12-20; to be confirmed", "negates"),
+            ("the owner on 2026-12-20, he hasn't read S3", "negates"), ("the owner on 2026-12-20, he won\u2019t", "negates"),
+            ("the owner on 2026-12-20, without S3", "negates"), ("the owner on 2026-12-20, denied", "negates"),
+            ("the owner, 2026-12-20, not-yet", "negates"), ("Demo Person has not approved it, 2026-12-20", "negates"),
+            ("the owner 2026-12-20", "is not `<owner>"), ("the owner,2026-12-20", "is not `<owner>"),
+            ("the ownership group on 2026-12-20", "is not `<owner>"), ("someone else on 2026-12-20", "is not `<owner>"),
+            ("Demo-Person on 2026-12-20", "is not `<owner>"), ("the owner on 2026-12-200", "is not `<owner>"),
+            ("the owner on 2026-12-20x", "is not `<owner>"),
+            ("the owner on 2026-02-30", "not a calendar date"), ("the owner on 2026-13-45", "not a calendar date")):
+        got = approval_problem(line, "demo-owner", ["Demo Person"])
+        ok = got is None if want is None else (got is not None and want in got)
+        if not ok:
+            failures.append(f"FAIL Approved by {line!r}: got {got!r}, want {want or 'passes'}")
+        print(("ok   " if ok else "FAIL ") + f"Approved by {line!r}: " + ("passes" if want is None else want))
     # the start check
     case("start: all items pass", None, 0, ["CHECK 1.2 ok", "CHECK 1.3 ok: QUEUE WAIT x #- owner; waiting: waiting-one",
                                             "CHECK 1.4 ok", "CHECK 1.5 ok", "CHECK 1.6 ok: RUN new", "START_CHECK ok"],
@@ -1392,6 +1448,22 @@ def _self_test(tmp, pids, p1, p2, good_edges):
     case("start: an empty owner_login is a stop", None, 1, ["owner_login of config/workflow/project.json is empty"],
          mode="start", config=fake_config)
     case("start: a pending approval", sub("the owner on 2026-12-20", "pending"), 1, ["waits for the owner"], mode="start")
+    # The form of the line (start-check-approved-by-form): a negated line, a date that is no calendar date and a line
+    # without the form are stops; a reason after the date passes.
+    case("start: a negated approval", sub("the owner on 2026-12-20", "to be approved by the owner on 2026-12-20"), 1,
+         ["negates the approval", "waits for the owner"], mode="start")
+    case("start: a negation after the date", sub("the owner on 2026-12-20", "the owner, 2026-12-20, not yet"), 1,
+         ["negates the approval"], mode="start")
+    case("start: a date that is no calendar date", sub("the owner on 2026-12-20", "the owner on 2026-02-30"), 1,
+         ["is not a calendar date"], mode="start")
+    case("start: the owner's name without `on` or a comma", sub("the owner on 2026-12-20", "the owner 2026-12-20"), 1,
+         ["is not `<owner> on <YYYY-MM-DD>`"], mode="start")
+    case("start: a reason after the date passes",
+         sub("the owner on 2026-12-20", "the owner, 2026-12-20, by merging the PR that adds this plan (notes below)."), 0,
+         ["CHECK 1.2 ok", "START_CHECK ok"], mode="start")
+    case("start: a name of owner_names passes",
+         sub("the owner on 2026-12-20", "Demo Person on 2026-12-20: D1 as written"), 0, ["START_CHECK ok"], mode="start",
+         owner_names=["Demo Person"])
     case("start: queue work open", None, 1, ["queue work is open: `BUILD x`"], mode="start", queue="BUILD x\n")
     case("start: a red run of main", None, 1, ["unacknowledged red run"], mode="start",
          queue="WAIT x #- owner\nMAIN_RED 1 abc #1 failure\n")
