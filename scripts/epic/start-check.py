@@ -247,6 +247,8 @@ def path_form_problem(entry):
     body = entry[:-3] if entry.endswith("/**") else entry
     if "*" in body or "?" in body or "[" in body:
         return "a glob in another form than `dir/**`"
+    if entry.endswith("/") and not entry.endswith("/**"):
+        return "a directory not written `dir/**`"
     parts = body.split("/")
     if "" in parts:
         return "an empty path part"
@@ -254,8 +256,6 @@ def path_form_problem(entry):
         return "`..`"
     if ".git" in parts:
         return "a path under .git"
-    if entry.endswith("/") and not entry.endswith("/**"):
-        return "a directory not written `dir/**`"
     return None
 
 
@@ -1116,6 +1116,7 @@ def self_test():
     run(["git", "-C", repo, "branch", "chore/demo-old"])
     case("a branch that exists locally", sub("chore/demo-two", "chore/demo-old"), 1, ["chore/demo-old exists locally"])
     case("a glob in another form", sub("    - app-two/**", "    - app-two/*.txt"), 1, ["a glob in another form"])
+    case("a directory not written dir/**", sub("    - app-two/**", "    - app-two/"), 1, ["not written `dir/**`"])
     case("a path with ..", sub("    - app-two/**", "    - app-two/../x"), 1, ["`..`"])
     case("a path under .git", sub("    - app-two/**", "    - .git/config"), 1, ["under .git"])
     case("no ui_risk is a report line", sub("  ui_risk: none\n  acceptance:\n    - The same.", "  acceptance:\n"
