@@ -349,3 +349,42 @@ case: usage: both questions
 args: --validate --base BASE
 exit: 2
 stderr: usage:
+
+# --- plan-checks.json (scripts/epic/start-check.py) ---
+case: validate: plan-checks.json valid
+args: --validate
+head: write config/workflow/plan-checks.json {"comment": "c", "path_rules": [{"id": "dump", "reaches": ["lib/src/"], "requires": "dump/**", "why": "w"}], "owner_names": ["A Name"]}
+stdout: check-workflow-config: OK, plan-checks.json, project.json in config/workflow/
+
+case: validate: plan-checks.json with an unknown key and a rule of another shape
+args: --validate
+head: write config/workflow/plan-checks.json {"rules": [], "path_rules": [{"id": "dump", "reaches": ["lib/src"], "requires": "dump/*.txt", "why": "w"}, {"id": "x"}]}
+exit: 1
+stderr: config/workflow/plan-checks.json: unknown key rules
+stderr: config/workflow/plan-checks.json: path_rules[0].reaches is not a list of folders written `dir/`
+stderr: config/workflow/plan-checks.json: path_rules[0].requires is not an allowed_paths entry
+stderr: config/workflow/plan-checks.json: path_rules[1] needs exactly id, reaches, requires, why
+
+case: base: plan-checks.json, neutral edits
+base: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/"], "requires": "dump/**", "why": "w"}], "owner_names": ["A Name", "B Name"]}
+head: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/", "lib/ios/"], "requires": "dump/**", "why": "another why"}, {"id": "new", "reaches": ["x/"], "requires": "y/**", "why": "w"}], "owner_names": ["A Name"]}
+
+case: base: plan-checks.json, a path rule removed
+base: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/"], "requires": "dump/**", "why": "w"}]}
+head: write config/workflow/plan-checks.json {"path_rules": []}
+weaker: config/workflow/plan-checks.json: path rule removed: dump -> (none)
+
+case: base: plan-checks.json, a folder gone from reaches
+base: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/", "lib/ios/"], "requires": "dump/**", "why": "w"}]}
+head: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/"], "requires": "dump/**", "why": "w"}]}
+weaker: config/workflow/plan-checks.json: path rule dump: reaches: lib/ios/ -> (none)
+
+case: base: plan-checks.json, another requires
+base: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/"], "requires": "dump/**", "why": "w"}]}
+head: write config/workflow/plan-checks.json {"path_rules": [{"id": "dump", "reaches": ["lib/src/"], "requires": "dump/a.txt", "why": "w"}]}
+weaker: config/workflow/plan-checks.json: path rule dump: requires: dump/** -> dump/a.txt
+
+case: base: plan-checks.json, an owner name added
+base: write config/workflow/plan-checks.json {"owner_names": ["A Name"]}
+head: write config/workflow/plan-checks.json {"owner_names": ["A Name", "C Name"]}
+weaker: config/workflow/plan-checks.json: owner_names: (none) -> C Name
