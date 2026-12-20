@@ -278,7 +278,8 @@ assignment_holds() {
     [ "$own" = "${task%.task.md}" ] || return 1
     res="$(first_result "$tr")"
     [ -n "$res" ] || return 0
-    mtime="$(stat -f %m "$2" 2>/dev/null || stat -c %Y "$2" 2>/dev/null)" || return 1
+    # GNU stat first, as scripts/dev/clean-agent-workspace.sh does: GNU's `stat -f` is a file-system query.
+    if stat -c %Y / >/dev/null 2>&1; then mtime="$(stat -c %Y "$2" 2>/dev/null)"; else mtime="$(stat -f %m "$2" 2>/dev/null)"; fi
     [[ "$mtime" =~ ^[0-9]+$ ]] && [[ "$res" =~ ^[0-9]+$ ]] && [ "$mtime" -le "$res" ]
 }
 
