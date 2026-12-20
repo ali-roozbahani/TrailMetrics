@@ -34,7 +34,7 @@ plans (personal records on History) is in `project-profile`, `modules-and-epics.
   waive:            # optional; only for a path rule this subtask's paths reach and that does not hold for it (see "Path rules")
     <rule id>: <why the rule does not hold for this subtask>
   removes:          # required when the subtask removes or renames a name (see "Removed names"); left out when it removes none
-    - name: "<a user-visible label, accessibility identifier, test tag or class name>"
+    - name: "<a user-visible label, accessibility identifier, test tag, class name or file name>"
       kept:         # optional: files outside allowed_paths that keep the name, each with why
         - <exact file path>: <why it keeps the name>
   design: <UI subtasks: `design/<feature>/spec.md#<state-id>`, one or more, or "no design" (`design-folder`)>
@@ -83,8 +83,12 @@ worker's brief carries it, and the local review asks whether the diff covers eac
 
 The plan lists the existing tests that assert behavior the epic changes or removes, found by what they assert, not only by tests that
 name a changed symbol: search the tests for the behavior (the state a screen shows after an action, the sequence a fake records, the
-count of calls), in every module and platform the epic touches. Each entry: the test's full name, what it asserts, and what happens to
-it (kept, changed in a named way, deleted with the reason). A red test that the plan did not name is a stop of the subtask
+count of calls), in every module and platform the epic touches. Then search for the tests that reach the changed default or behavior
+through a shared helper (a test robot, a support function, a UI-test extension): first the helpers that set up the changed state, then
+every caller of each helper, found by a search of the helper's name, in the same modules and platforms. A production file that uses the
+changed default as a fallback is listed in the same way, with the subtask whose paths hold it. This project's example is in
+`project-profile`, `modules-and-epics.md`, "Tests reached through a helper". Each entry: the test's full name, what it asserts, and
+what happens to it (kept, changed in a named way, deleted with the reason). A red test that the plan did not name is a stop of the subtask
 (`running-an-epic.md`, "3. The wave loop", step 4), so a test the plan does not name costs a stop. The first epic's example is in `LEARNINGS.md`. A test name the plan writes is the
 name the test will have, or the plan marks it `(provisional)`; a test name that a platform compiles natively may not hold every
 character (this project's case: `project-profile`, `modules-and-epics.md`).
@@ -147,10 +151,13 @@ no rule (`path rules: not configured`); a file that cannot be read, or has anoth
 ## Removed names
 
 Every user-visible label, accessibility identifier, test tag and class name that a subtask removes or renames (from its
-acceptance and from "Existing tests" below) is one `removes:` item. The check searches the whole repository for it (tests of
+acceptance and from "Existing tests" above) is one `removes:` item, and so is the file name of every file it moves, renames or
+removes. The check searches the whole repository for it (tests of
 every module, settings, scripts and their fixtures, skills and docs; the plan's own file aside): a file that holds it outside the
 subtask's `allowed_paths` is a plan defect, unless its `kept:` lists the file with the reason. `--names` prints, for each name,
-every file that holds it and whether it is inside the paths, kept or outside, so the author can name each hit before approval.
+every file that holds it and whether it is inside the paths, kept or outside, so the author can name each hit before approval. A
+file outside the code (a skill, a doc, a script, the board) that holds the name goes into the subtask's `allowed_paths`, and the
+worker changes it with the code; its subtask's task file lists it (`subtask-prompt.md`).
 
 ## Edge cases per platform
 
