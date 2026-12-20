@@ -10,6 +10,16 @@
 #   scripts/epic/start-check.sh --plan <file> --wave <id>,<id>...
 #                                                       only the disjoint-paths check of item 4, on that set: the check of a
 #                                                       wave's ready set during a run (running-an-epic.md, step 3.2)
+#   scripts/epic/start-check.sh --acceptance <file> <id>
+#                                                       read-only: `SLUG <slug>`, `BRANCH <branch>` and one
+#                                                       `ACCEPTANCE <item>` line per acceptance item of subtask <id> of the
+#                                                       plan <file>, read with the plan parser (no git, no settings); then
+#                                                       `START_CHECK ok`. A file that cannot be read, no Slug header, yaml
+#                                                       outside the subset, an id not named or named twice, a branch not in
+#                                                       its form or no acceptance items are a stop (exit 1); a wrong
+#                                                       argument count or an id not [A-Za-z0-9_-]+ is a usage error (exit 2).
+#                                                       scripts/local-review-gate.sh calls it (python3 -I) for the
+#                                                       disposition `fixed in a later subtask of epic ...`
 #   scripts/epic/start-check.sh --self-test             the cases of start-check.py in a scratch repository
 #
 # Item 4 (the plan can be run): the yaml block in the plan format's subset (anything else is a stop), unique ids, every
