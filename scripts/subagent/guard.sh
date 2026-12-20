@@ -566,11 +566,18 @@ after_block() {
             case "$p" in *$'\n'* | *$'\r'*) deny "$mode; a command is one line" ;; esac
             names_secret "$p" "$DOTENV_WORD_RE" && deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
             [ "$bashroot" = "$own" ] || deny "$mode; a command begins with cd $own && (its own worktree), not with cd ${bashroot:-<another directory>}"
+            # The command's own cd target, resolved (links and `..`), must be its own worktree, whatever the hook's cwd is.
             rest=""
-            if [[ "$p" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; else
-                read -r -a TOKS <<< "$p"; [ "${#TOKS[@]}" = 2 ] && [ "${TOKS[0]}" = cd ] && exit 0
-                deny "$mode; the command is not cd $own && <a listed form>"
-            fi
+            if [[ "$p" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; read -r -a TOKS <<< "${p%% && *}"; else read -r -a TOKS <<< "$p"; fi
+            { [ "${#TOKS[@]}" = 2 ] && [ "${TOKS[0]}" = cd ]; } || deny "$mode; the command is not cd $own && <a listed form>"
+            case "${TOKS[1]}" in
+                /*) ;;
+                *) deny "$mode; a command begins with cd $own && (its own worktree, as an absolute path), not with cd ${TOKS[1]}" ;;
+            esac
+            case "${TOKS[1]}" in *'$'* | *'`'* | *'*'* | *'?'* | *'['* | *'{'* | *'~'*) deny "$mode; the command is not cd $own && <a listed form>" ;; esac
+            w="$(cd "${TOKS[1]}" 2>/dev/null && pwd -P)" && [ "$w" = "$own" ] \
+                || deny "$mode; a command begins with cd $own && (its own worktree), not with cd ${TOKS[1]}"
+            [ -n "$rest" ] || exit 0
             own_test "$own" "$afile" "$rest" && exit 0
             while :; do
                 piece="${rest%% && *}"
@@ -962,7 +969,7 @@ self_test() {
     }
     agent() { # agent <description> <exit> <agent id> <tool> <json tool input> [<substring of the reason>]
         local d="$1" want="$2" id="$3" tool="$4" ti="$5" sub="${6:-}" words_ok=1
-        jq -n --arg cwd "$repo" --arg tool "$tool" --argjson ti "$ti" --arg id "$id" --arg tp "$tmp/sess.jsonl" \
+        jq -n --arg cwd "${AGENT_CWD:-$repo}" --arg tool "$tool" --argjson ti "$ti" --arg id "$id" --arg tp "$tmp/sess.jsonl" \
             '{tool_name: $tool, tool_input: $ti, cwd: $cwd, agent_id: $id, agent_type: "demo-worker", transcript_path: $tp}' \
             | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"; rc=$?
         if [ "$want" = 2 ]; then grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0; fi
@@ -1016,6 +1023,17 @@ self_test() {
     agent "refused: a line break after the cd" 2 w1 Bash "$(bash_in "cd $wt"$'\n'"ls")" "one line"
     agent "refused: a line break after an allowed form" 2 w1 Bash "$(bash_in "cd $wt && git status"$'\n'"ls")" "one line"
     agent "refused: another worktree" 2 w1 Bash "$(bash_in "cd $wt2 && git status")" "its own worktree"
+    # The command's own cd target counts, whatever the hook's cwd is (finding 1 of the third review): here the cwd is
+    # already the worker's worktree, as when the orchestrator has entered it.
+    ln -s "$wt2" "$tmp/link-to-impl2"
+    AGENT_CWD="$wt" agent "cwd in its worktree: a cd to another repository" 2 w1 Bash "$(bash_in "cd $far && git add src/a.txt && git commit -q -m x")" "its own worktree"
+    AGENT_CWD="$wt" agent "cwd in its worktree: a cd through a link to another worktree" 2 w1 Bash "$(bash_in "cd $tmp/link-to-impl2 && git add src/a.txt && git commit -q -m x")" "its own worktree"
+    AGENT_CWD="$wt" agent "cwd in its worktree: a cd with a '..' path to another worktree" 2 w1 Bash "$(bash_in "cd $wt/../impl2 && git add src/a.txt && git commit -q -m x")" "its own worktree"
+    AGENT_CWD="$wt" agent "cwd in its worktree: a relative cd" 2 w1 Bash "$(bash_in "cd ../impl2 && git status")" "its own worktree"
+    AGENT_CWD="$wt" agent "cwd in its worktree: a cd alone to another repository" 2 w1 Bash "$(bash_in "cd $far")" "its own worktree"
+    AGENT_CWD="$wt" agent "cwd in its worktree: the own form still passes" 0 w1 Bash "$(bash_in "cd $wt && git add src/a.txt && git commit -q -m x")"
+    AGENT_CWD="$wt" agent "cwd in its worktree: a '..' path that resolves to its own worktree passes" 0 w1 Bash "$(bash_in "cd $wt/src/.. && git status")"
+    rm "$tmp/link-to-impl2"
     ln -s "$tmp/outside.txt" "$wt/build/worker-logs/link.log"
     agent "refused: a test's log through a link" 2 w1 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/link.log 2>&1")" "$m"
     agent "Read: its own allowed file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
