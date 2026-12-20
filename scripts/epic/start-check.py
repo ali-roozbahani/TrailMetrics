@@ -32,7 +32,8 @@ MAPS = {"waive"}
 MAP_LISTS = {"removes"}
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
-USAGE = "usage: scripts/epic/start-check.sh <slug> | --plan <file> [--names | --wave <id>,<id>...] | --self-test"
+USAGE = ("usage: scripts/epic/start-check.sh <slug> | --plan <file> [--names | --wave <id>,<id>...] | --acceptance <file> <id>"
+         " | --self-test")
 
 
 class Stop(Exception):
@@ -937,10 +938,72 @@ def plan_only(path, names, wave=None):
         raise Stop(f"the plan has {len(rep.defects)} defect(s)")
 
 
+def acceptance(path, sid):
+    """The read-only mode: the plan's slug, one subtask's branch and its acceptance items, read with the plan parser.
+    It reads the one file it is given (no git, no settings); scripts/local-review-gate.sh reads its output."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise Stop(f"the plan {path} cannot be read: {type(e).__name__}")
+    slug = (header_field(text, "Slug") or "").split()[0:1]
+    slug = slug[0].strip("`") if slug else ""
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug):
+        raise Stop("the plan has no `Slug` header in its form")
+    subtasks = plan_yaml(text)
+
+    def one(i):
+        found = [s for s in subtasks if s.get("id") == i]
+        if not found:
+            raise Stop(f"the plan names no subtask {i}")
+        if len(found) > 1:
+            raise Stop(f"the plan names the subtask {i} {len(found)} times")
+        b = found[0].get("branch")
+        if not isinstance(b, str) or not re.fullmatch(r"(feature|bugfix|chore)/" + re.escape(slug) + r"-[a-z0-9][a-z0-9-]*", b):
+            raise Stop(f"{i}: branch {b!r} is not <feature|bugfix|chore>/{slug}-<subtask-slug>")
+        return found[0], b
+
+    def gate_with(s):
+        g = s.get("gate_with", [])
+        if not isinstance(g, list) or any(not isinstance(x, str) for x in g):
+            raise Stop(f"{s.get('id')}: `gate_with` is not a list of ids")
+        return g
+
+    s, branch = one(sid)
+    items = s.get("acceptance")
+    if not isinstance(items, list) or not items:
+        raise Stop(f"{sid}: no `acceptance` list")
+    if any(not isinstance(i, str) or not i.strip() or "\n" in i for i in items):
+        raise Stop(f"{sid}: an acceptance item is empty")
+    # Every other member of its integration unit: the transitive closure over gate_with in both directions (a subtask's
+    # gate_with lists it, or it lists the subtask), so a chain S1 -> S3 -> S2 makes S1 and S2 members of one unit.
+    partners, todo = [], [sid]
+    while todo:
+        cur = todo.pop(0)
+        cur_s = one(cur)[0]
+        for p in gate_with(cur_s) + [o.get("id") for o in subtasks if cur in gate_with(o)]:
+            if p != sid and p not in partners:
+                partners.append(p)
+                todo.append(p)
+    lines = [f"GATE_WITH {p} {one(p)[1]}" for p in partners]
+    print(f"SLUG {slug}")
+    print(f"BRANCH {branch}")
+    for i in items:
+        print(f"ACCEPTANCE {i}")
+    for ln in lines:
+        print(ln)
+
+
 def main(argv):
     try:
         if len(argv) == 1 and argv[0] == "--self-test":
             return self_test()
+        if argv[:1] == ["--acceptance"]:
+            if len(argv) != 3 or not re.fullmatch(r"[A-Za-z0-9_-]+", argv[2]):
+                print(USAGE, file=sys.stderr)
+                return 2
+            acceptance(argv[1], argv[2])
+            print("START_CHECK ok")
+            return 0
         if argv[:1] == ["--plan"] and len(argv) in (2, 3) and (len(argv) == 2 or argv[2] == "--names"):
             plan_only(argv[1], len(argv) == 3)
         elif argv[:1] == ["--plan"] and len(argv) == 4 and argv[2] == "--wave" and argv[3].strip():
@@ -1272,6 +1335,51 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         ["names S9"])
     case("an acceptance path outside is a report line", sub("    - The same.", "    - Like `app-one/View.txt`."), 0,
          ["REPORT ACCEPTANCE_PATH_OUTSIDE S3 app-one/View.txt"])
+    # the read-only mode --acceptance (scripts/local-review-gate.sh reads it)
+    def acc(name, plan_change, args, want_exit, want, exact=None):
+        text = BASE_PLAN.replace("{EDGE}", edge_table(pids, good_edges))
+        text = plan_change(text) if plan_change else text
+        planfile = os.path.join(tmp, "acc-plan.md")
+        Path(planfile).write_text(text)
+        argv = [a.replace("@PLAN@", planfile) for a in args]
+        p = subprocess.run([script, "--acceptance"] + argv, capture_output=True, text=True, cwd=repo, env=env_base)
+        out = p.stdout + p.stderr
+        ok = p.returncode == want_exit and all(x in out for x in want) and (exact is None or p.stdout == exact)
+        if not ok:
+            failures.append(f"FAIL {name}: exit {p.returncode} (want {want_exit}), want {want}\n{out}")
+        Path(planfile).unlink()
+        print(("ok   " if ok else "FAIL ") + name)
+
+    acc("--acceptance prints the slug, the branch and the items", None, ["@PLAN@", "S2"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-one\nACCEPTANCE The label is gone.\nSTART_CHECK ok\n")
+    acc("--acceptance: a subtask the plan does not name", None, ["@PLAN@", "S9"], 1, ["names no subtask S9"])
+    acc("--acceptance: a missing plan file", None, [os.path.join(tmp, "none.md"), "S2"], 1, ["cannot be read"])
+    acc("--acceptance: two yaml blocks", lambda t: t + "\n```yaml\n- id: S4\n```\n", ["@PLAN@", "S2"], 1, ["2 ```yaml blocks"])
+    acc("--acceptance: yaml outside the subset", sub("  depends_on: [S1]\n  allowed_paths:\n    - app-one/**",
+                                                     "  depends_on: {a: b}\n  allowed_paths:\n    - app-one/**"),
+        ["@PLAN@", "S2"], 1, ["flow map"])
+    acc("--acceptance: no acceptance", sub("  acceptance:\n    - The label is gone.\n", ""), ["@PLAN@", "S2"], 1,
+        ["S2: no `acceptance` list"])
+    acc("--acceptance: an empty branch", sub("  branch: chore/demo-one\n", "  branch: \"\"\n"), ["@PLAN@", "S2"], 1,
+        ["S2: branch ''"])
+    acc("--acceptance: no Slug header", sub("- **Slug:** demo\n", ""), ["@PLAN@", "S2"], 1, ["no `Slug` header"])
+    acc("--acceptance: an id twice", sub("- id: S3", "- id: S2"), ["@PLAN@", "S2"], 1, ["names the subtask S2 2 times"])
+    gw = sub("  depends_on: [S1]\n  allowed_paths:\n    - app-one/**", "  depends_on: [S1]\n  gate_with: [S3]\n  allowed_paths:\n"
+                                                                     "    - app-one/**")
+    acc("--acceptance: a partner the subtask's gate_with lists", gw, ["@PLAN@", "S2"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-one\nACCEPTANCE The label is gone.\nGATE_WITH S3 chore/demo-two\nSTART_CHECK ok\n")
+    acc("--acceptance: a partner whose gate_with lists the subtask", gw, ["@PLAN@", "S3"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-two\nACCEPTANCE The same.\nGATE_WITH S2 chore/demo-one\nSTART_CHECK ok\n")
+    chain = lambda t: t.replace("  gate_with: []", "  gate_with: [S3]", 1).replace(
+        "  depends_on: [S1]\n  allowed_paths:\n    - app-two/**", "  depends_on: [S1]\n  gate_with: [S2]\n  allowed_paths:\n"
+                                                                 "    - app-two/**", 1)
+    acc("--acceptance: a chain S1 -> S3 -> S2 is one unit", chain, ["@PLAN@", "S2"], 0, [],
+        exact="SLUG demo\nBRANCH chore/demo-one\nACCEPTANCE The label is gone.\nGATE_WITH S3 chore/demo-two\n"
+              "GATE_WITH S1 chore/demo-shared\nSTART_CHECK ok\n")
+    acc("--acceptance: a gate_with id that is no subtask", sub("gate_with: []", "gate_with: [S9]"), ["@PLAN@", "S1"], 1,
+        ["names no subtask S9"])
+    acc("--acceptance: a usage error", None, ["@PLAN@"], 2, ["usage:"])
+    acc("--acceptance: an id not in its form", None, ["@PLAN@", "S 2"], 2, ["usage:"])
     # the start check
     case("start: all items pass", None, 0, ["CHECK 1.2 ok", "CHECK 1.3 ok: QUEUE WAIT x #- owner; waiting: waiting-one",
                                             "CHECK 1.4 ok", "CHECK 1.5 ok", "CHECK 1.6 ok: RUN new", "START_CHECK ok"],

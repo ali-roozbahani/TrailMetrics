@@ -137,7 +137,8 @@ reviewer's own report when it finishes and refuses `git push` and `gh pr create`
 of the commit that would be pushed has no `[blocking]` finding and a disposition for every
 `[important]` one: write them with `scripts/local-review-gate.sh disposition <sha> '<disposition>' ...`
 (one per finding, `fixed in <sha>` | `board record <slug>` | `queued <slug>` | `rejected: <reason>`,
-section 8's reason rule) before the push. A new commit needs a new review. A blocked push is reported with the hook's reason.
+section 8's reason rule; in an epic subtask's review also `fixed in a later subtask of epic <slug> subtask <id>: <phrase>`,
+`epic-orchestration`, `subtask-merge.md`, step 5) before the push. A new commit needs a new review. A blocked push is reported with the hook's reason.
 
 - `APPROVE`: continue.
 - `CHANGES`, or blocking findings under `ESCALATE_TO_HUMAN`: fix them as a new commit and

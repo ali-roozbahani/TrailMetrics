@@ -25,9 +25,45 @@
 # ESCALATE_TO_HUMAN, with zero [blocking] findings, and every [important] finding has a
 # disposition recorded for that report: `fixed in <sha>` (the reviewed commit or an ancestor of it,
 # not on origin/main), `board record <slug>`, `queued <slug>` (the slug names an entry of the PR queue
-# file, scripts/queue/queue.sh, whose status is not `dropped`) or `rejected: <reason>` (`human check`
-# is not one). Form and the existence of the queue entry are checked, not that the finding is handled.
+# file, scripts/queue/queue.sh, whose status is not `dropped`), `rejected: <reason>` (`human check`
+# is not one) or, in an epic subtask's review only, `fixed in a later subtask of epic <slug> subtask <id>: <phrase>`
+# (below). Form and the existence of the queue entry are checked, not that the finding is handled.
 # A review of another commit never counts.
+#
+# `fixed in a later subtask of epic <slug> subtask <id>: <phrase>` (owner decision of 2026-12-20, queue entry
+# review-later-subtask-disposition): a finding of a subtask's review that a later subtask of the same epic fixes, by the
+# words of that subtask's acceptance as the plan on feature/epic/<slug> writes it. The phrase is 15+ characters, starts with
+# no space and holds no newline or carriage return. Accepted only when all hold (later_subtask_ok; anything that cannot be
+# read is a refusal):
+#   1. refs/heads/feature/epic/<slug> and origin/main resolve;
+#   2. the review was a subtask review run with --base feature/epic/<slug>: the review's must-read record (written by
+#      `record` from git) says `# required, base <B>` with B = merge-base(<sha>, the epic tip); at `disposition` also the
+#      live review input: its head is <sha> and its base is B (at `check` the input may be another subtask's by then);
+#   3. <sha> is not on the epic branch (not the whole-branch review, not a commit already merged);
+#   4. the plan read with `git show feature/epic/<slug>:docs/epics/<slug>.md` (never the working tree) gives, through
+#      `python3 -I scripts/epic/start-check.py --acceptance <tmp> <id>`, exit 0 and exactly the lines `SLUG <slug>`,
+#      `BRANCH <branch>`, one or more `ACCEPTANCE <item>`, zero or more `GATE_WITH <id> <branch>` and `START_CHECK ok` (a
+#      missing script or python3, another exit or empty output is a refusal);
+#   5. the phrase is in the text of that subtask's acceptance items (the `ACCEPTANCE ` prefix stripped first), matched
+#      with grep -F, never against the whole plan or another subtask;
+#   5a. the named subtask is no member of the reviewed subtask's integration unit (owner decisions of 2026-12-20): the
+#      mode's GATE_WITH lines are every other member of the named subtask's unit, the transitive closure over gate_with in
+#      both directions (a chain S1 -> S3 -> S2 is one unit); no member's branch is the review input's branch (at
+#      `disposition`) or contains <sha> (at both moments). Why: the members of an integration unit are gated as one
+#      combination that holds their heads, so the full gate of the combination and merge-subtask.sh --gated-at would
+#      refuse by condition 6 what the review accepted;
+#   6. the subtask is later: no `Epic-Subtask: <id>` trailer in origin/main..<epic tip> (merged, its branch since
+#      deleted); a local branch of that name is not merged into the epic tip, does not contain <sha>, and at
+#      `disposition` is not the review input's branch (the subtask under review); a branch only on origin, or a ref that
+#      does not resolve, is a refusal; no branch at all counts as later, since the plan names the subtask. A new branch
+#      with no commit of its own reads as merged and is refused (fail closed).
+# Who calls `check` on a subtask's head: the full gate only for the halves of an integration unit, scripts/epic/merge-
+# subtask.sh before its merge, both while the subtask is not merged. After the merge the reviewed commit is on the epic
+# branch, so condition 3 refuses it; no step checks it then (the push of the integration branch checks its tip, reviewed by
+# the whole-branch review, where the form is refused by 2 and 3).
+# Its limit: it proves that a local feature/epic/<slug> exists whose plan holds the phrase, not that the epic is real or its
+# plan approved (as for the epic base of the must-read list, queue entry review-gate-epic-base-bound); the whole-branch
+# review checks each deferred finding against the code.
 #
 # The files to read (owner decision of 2026-12-16, queue entry reviewer-reads-code-before-cannot-judge). `record` also
 # writes <sha>/must-read, which it computes itself from git, never from what the session wrote: the first line is
@@ -246,15 +282,102 @@ queue_entry_ok() {
     awk -F '\t' -v s="$1" '!/^#/ && NF == 7 && $2 == s && $6 != "dropped" { found = 1 } END { exit !found }' "$qf"
 }
 
-# valid_disposition <disposition> <reviewed sha>
+# later_subtask_ok <slug> <id> <phrase> <reviewed sha> <disposition|check>: the six conditions of the header; on a
+# refusal LATER_WHY says which.
+LATER_RE='^fixed in a later subtask of epic ([a-z0-9]+(-[a-z0-9]+)*) subtask ([A-Za-z0-9_-]+): ([^ ].{14,})$'
+LATER_WHY=""
+later_subtask_ok() {
+    local slug="$1" id="$2" phrase="$3" sha="$4" moment="$5" tip mb in under="" plan out items log branch bt
+    LATER_WHY="feature/epic/$slug or origin/main does not resolve"
+    tip="$(git rev-parse --verify --quiet "refs/heads/feature/epic/$slug^{commit}" 2>/dev/null)" || return 1
+    git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}" >/dev/null 2>&1 || return 1
+    mb="$(git merge-base "$sha" "$tip" 2>/dev/null)" || { LATER_WHY="no merge-base of ${sha:0:12} and feature/epic/$slug"; return 1; }
+    LATER_WHY="the review of ${sha:0:12} was not run with --base feature/epic/$slug (its recorded base is not ${mb:0:12})"
+    [ "$(sed -n 1p "$REVIEWS_DIR/$sha/must-read" 2>/dev/null)" = "# required, base $mb" ] || return 1
+    if [ "$moment" = disposition ]; then
+        in="$(git rev-parse --path-format=absolute --git-path review-input 2>/dev/null)" || return 1
+        [ "$(cat "$in/head" 2>/dev/null)" = "$sha" ] && [ "$(cat "$in/base" 2>/dev/null)" = "$mb" ] || return 1
+        under="$(cat "$in/branch" 2>/dev/null)" || under=""
+        [ -n "$under" ] || { LATER_WHY="the review input names no branch"; return 1; }
+    fi
+    LATER_WHY="${sha:0:12} is already on feature/epic/$slug (the whole-branch review, or a merged subtask)"
+    ! git merge-base --is-ancestor "$sha" "$tip" 2>/dev/null || return 1
+    LATER_WHY="$SCRIPT_DIR/epic/start-check.py or python3 is missing"
+    [ -f "$SCRIPT_DIR/epic/start-check.py" ] && command -v python3 >/dev/null 2>&1 || return 1
+    LATER_WHY="the plan cannot be read from feature/epic/$slug:docs/epics/$slug.md"
+    plan="$(mktemp)" || return 1
+    if ! git show "refs/heads/feature/epic/$slug:docs/epics/$slug.md" >"$plan" 2>/dev/null || [ ! -s "$plan" ]; then
+        rm -f -- "$plan"; return 1
+    fi
+    out="$(python3 -I "$SCRIPT_DIR/epic/start-check.py" --acceptance "$plan" "$id" 2>&1)" || {
+        rm -f -- "$plan"; LATER_WHY="start-check.py --acceptance refused: $(printf '%s\n' "$out" | tail -n 1)"; return 1
+    }
+    rm -f -- "$plan"
+    LATER_WHY="the output of start-check.py --acceptance is not in its form"
+    [ -n "$out" ] || return 1
+    # SLUG, BRANCH, one or more ACCEPTANCE, zero or more GATE_WITH <id> <branch>, START_CHECK ok: in that order.
+    printf '%s\n' "$out" | awk -v s="SLUG $slug" '
+        NR == 1 { if ($0 != s) bad = 1; next }
+        NR == 2 { if ($0 !~ /^BRANCH [^ ]+$/) bad = 1; next }
+        { if (prev != "") {
+              if (prev ~ /^ACCEPTANCE ./) { if (gw) bad = 1; acc++ }
+              else if (prev ~ /^GATE_WITH [A-Za-z0-9_-]+ [^ ]+$/) gw = 1
+              else bad = 1 }
+          prev = $0; last = $0 }
+        END { if (bad || !acc || last != "START_CHECK ok") exit 1 }' || return 1
+    branch="$(printf '%s\n' "$out" | sed -n '2s/^BRANCH //p')"
+    items="$(printf '%s\n' "$out" | sed -n 's/^ACCEPTANCE //p')"
+    LATER_WHY="the phrase is not in the acceptance of subtask $id"
+    grep -qF -- "$phrase" <<<"$items" || return 1
+    # Not a member of the reviewed subtask's integration unit (condition 5a): the members are gated as one combination,
+    # which holds their heads, so a later step would refuse it.
+    local pid pbr
+    while read -r _ pid pbr; do
+        [ -n "$pid" ] || continue
+        LATER_WHY="subtask $id and the reviewed subtask are members of one integration unit (gate_with, in either direction and through other members; $pid on $pbr): the unit is gated as one combination that holds their heads, so the form is not for a member of the unit; give the finding another disposition"
+        [ "$under" != "$pbr" ] || return 1
+        if git show-ref --verify --quiet "refs/heads/$pbr"; then
+            git merge-base --is-ancestor "$sha" "refs/heads/$pbr" 2>/dev/null && return 1
+        fi
+    done <<<"$(printf '%s\n' "$out" | grep '^GATE_WITH ' || true)"
+    LATER_WHY="the commits of feature/epic/$slug cannot be read"
+    log="$(git log "refs/remotes/origin/main..$tip" --format=%B 2>/dev/null)" || return 1
+    LATER_WHY="subtask $id is already merged into feature/epic/$slug (an Epic-Subtask: $id trailer)"
+    ! grep -qxF "Epic-Subtask: $id" <<<"$log" || return 1
+    if git show-ref --verify --quiet "refs/heads/$branch"; then
+        LATER_WHY="the branch $branch of subtask $id does not resolve"
+        bt="$(git rev-parse --verify --quiet "refs/heads/$branch^{commit}" 2>/dev/null)" || return 1
+        LATER_WHY="$branch is merged into feature/epic/$slug (or has no commit of its own)"
+        ! git merge-base --is-ancestor "$bt" "$tip" 2>/dev/null || return 1
+        LATER_WHY="$branch contains ${sha:0:12} (the subtask under review)"
+        ! git merge-base --is-ancestor "$sha" "$bt" 2>/dev/null || return 1
+        [ "$under" != "$branch" ] || return 1
+    elif git show-ref --quiet "refs/remotes/origin/$branch"; then
+        LATER_WHY="$branch is on origin and not here"
+        return 1
+    fi
+    LATER_WHY=""
+    return 0
+}
+
+# valid_disposition <disposition> <reviewed sha> <disposition|check>
 valid_disposition() {
     local d="$1"
+    LATER_WHY=""
     if [[ "$d" =~ ^fixed\ in\ ([0-9a-f]{7,40})$ ]]; then
         fixed_in_ok "${BASH_REMATCH[1]}" "$2"
     elif [[ "$d" =~ ^board\ record\ [a-z0-9]+(-[a-z0-9]+)*$ ]]; then
         return 0
     elif [[ "$d" =~ ^queued\ ([a-z0-9]+(-[a-z0-9]+)*)$ ]]; then
         queue_entry_ok "${BASH_REMATCH[1]}"
+    elif [[ "$d" == "fixed in a later subtask"* && ( "$d" == *$'\n'* || "$d" == *$'\r'* ) ]]; then
+        LATER_WHY="the phrase holds a newline or a carriage return (grep -F would read it as several patterns)"
+        return 1
+    elif [[ "$d" =~ $LATER_RE ]]; then
+        later_subtask_ok "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}" "$2" "$3"
+    elif [[ "$d" =~ ^fixed\ in\ a\ later\ subtask ]]; then
+        LATER_WHY="not in the form 'fixed in a later subtask of epic <slug> subtask <id>: <phrase of 15+ characters>'"
+        return 1
     elif [[ "$d" =~ ^rejected:\ .{15,}$ ]]; then
         return 0
     else
@@ -273,7 +396,7 @@ cmd_disposition() {
     [ "$#" -eq "$imp" ] || die "disposition: the review of ${sha:0:12} has $imp [important] finding(s), got $# disposition(s)"
     for d in "$@"; do
         i=$((i + 1))
-        valid_disposition "$d" "$sha" || die "disposition $i is not 'fixed in <sha>' (the reviewed commit or an ancestor of it, not on origin/main), 'board record <slug>', 'queued <slug>' (an entry of the queue file that is not dropped) or 'rejected: <reason of 15+ characters>': $d"
+        valid_disposition "$d" "$sha" disposition || die "disposition $i is not 'fixed in <sha>' (the reviewed commit or an ancestor of it, not on origin/main), 'board record <slug>', 'queued <slug>' (an entry of the queue file that is not dropped), 'fixed in a later subtask of epic <slug> subtask <id>: <phrase of its acceptance>' (an epic subtask's review only) or 'rejected: <reason of 15+ characters>': $d${LATER_WHY:+ ($LATER_WHY)}"
     done
     {
         echo "report $(sha256_of "$dir/report")"
@@ -413,14 +536,14 @@ $why}"
         *) block "the list of the files to read of ${sha:0:12} is not in its form. Run the $(reviewer_name) again on this commit." ;;
     esac
     if [ "$imp" -gt 0 ]; then
-        [ -f "$dir/dispositions" ] || block "the local review of ${sha:0:12} has $imp [important] finding(s) and no dispositions are recorded. Run: scripts/local-review-gate.sh disposition ${sha} '<fixed in <sha> | board record <slug> | queued <slug> | rejected: <reason>>' ... ($imp arguments, in report order)."
+        [ -f "$dir/dispositions" ] || block "the local review of ${sha:0:12} has $imp [important] finding(s) and no dispositions are recorded. Run: scripts/local-review-gate.sh disposition ${sha} '<fixed in <sha> | board record <slug> | queued <slug> | fixed in a later subtask of epic <slug> subtask <id>: <phrase> | rejected: <reason>>' ... ($imp arguments, in report order)."
         want="report $(sha256_of "$report")"
         [ "$(sed -n 1p "$dir/dispositions")" = "$want" ] || block "the dispositions of ${sha:0:12} belong to an earlier report of that commit. Record them again for the latest review."
         lines="$(sed -n '2,$p' "$dir/dispositions")"
         while IFS= read -r line; do
             [ -n "$line" ] || continue
             n=$((n + 1))
-            valid_disposition "$line" "$sha" || block "disposition $n of ${sha:0:12} is not 'fixed in <sha>' (the reviewed commit or an ancestor of it, not on origin/main), 'board record <slug>', 'queued <slug>' (an entry of the queue file that is not dropped) or 'rejected: <reason>': $line"
+            valid_disposition "$line" "$sha" check || block "disposition $n of ${sha:0:12} is not 'fixed in <sha>' (the reviewed commit or an ancestor of it, not on origin/main), 'board record <slug>', 'queued <slug>' (an entry of the queue file that is not dropped), 'fixed in a later subtask of epic <slug> subtask <id>: <phrase of its acceptance>' (an epic subtask's review only) or 'rejected: <reason>': $line${LATER_WHY:+ ($LATER_WHY)}"
         done <<<"$lines"
         got="$n"
         [ "$got" -eq "$imp" ] || block "the review of ${sha:0:12} has $imp [important] finding(s) but $got disposition(s) are recorded."
@@ -701,6 +824,149 @@ self_test() {
     run "read rule: origin/main without the rule: a report without READ is allowed" 0 chk "$s2"
     case "$(sed -n 1p "$LOCAL_REVIEWS_DIR/$s2/must-read")" in "# not required"*) echo "ok   read rule: record says not required" ;;
         *) echo "FAIL read rule: not required expected: $(sed -n 1p "$LOCAL_REVIEWS_DIR/$s2/must-read")" >&2; fails=$((fails + 1)) ;; esac
+
+    # fixed in a later subtask of epic <slug> subtask <id>: <phrase> (queue entry review-later-subtask-disposition).
+    # epic <dir> [<plan file>|-]: a scratch epic demo. main has the settings, a CODEOWNERS and the review skill with the READ
+    # rule; feature/epic/demo adds the plan (none with -) and the merged subtask S4 (its trailer, its branch deleted); S1
+    # (chore/demo-one, under review: E1) and S2 (chore/demo-two: E2) branch from that tip (ET); S3 has no branch. The
+    # review input is a subtask review of E1 with --base feature/epic/demo, and a report of E1 with two [important]
+    # findings is recorded. The epic branch is checked out.
+    local e EM ET E1 E2 P2="removes the stale label" P3="adds the empty state" lp
+    lp="$tmp/later-plan.md"
+    printf '%s\n' '# Epic: demo' '' '- **Slug:** demo' '- **Integration branch:** feature/epic/demo' '' '## Subtasks' '' \
+        '```yaml' '- id: S1' '  branch: chore/demo-one' '  acceptance:' '    - The first subtask adds the one file.' \
+        '- id: S2' '  branch: chore/demo-two' '  acceptance:' '    - The second subtask removes the stale label from the panel.' \
+        '    - Its test covers the dark theme.' '- id: S3' '  branch: chore/demo-three' '  acceptance:' \
+        '    - The third subtask adds the empty state of the list.' '- id: S4' '  branch: chore/demo-four' '  acceptance:' \
+        '    - The fourth subtask renames the old setting key.' '```' >"$lp"
+    epic() {
+        e="$1"
+        rm -rf -- "$e"; git init -q -b main "$e"
+        git -C "$e" config user.email t@example.com; git -C "$e" config user.name t
+        mkdir -p "$e/config/workflow" "$e/.github" "$e/.claude/skills/pr-review" "$e/docs/epics"
+        sed 's#"/srv/demo-state"#"~/demo-state"#' "$SCRIPT_DIR/check-workflow-config-fixtures/project/project.json" >"$e/config/workflow/project.json"
+        printf '/scripts/ @owner\n' >"$e/.github/CODEOWNERS"
+        printf '# Review\n\n```\nVERDICT: <v>\nREVIEWED_SHA: <sha>\nPROTECTED: none\nREAD: none | <file>, <file>\n```\n' >"$e/.claude/skills/pr-review/SKILL.md"
+        echo a >"$e/a.txt"; git -C "$e" add -A && git -C "$e" commit -q -m base
+        EM="$(git -C "$e" rev-parse HEAD)"; git -C "$e" update-ref refs/remotes/origin/main "$EM"
+        git -C "$e" switch -q -c feature/epic/demo
+        if [ "${2:--}" = - ]; then echo x >"$e/docs/epics/other.md"; else cp "$2" "$e/docs/epics/demo.md"; fi
+        git -C "$e" add -A && git -C "$e" commit -q -m "chore(epic): the plan"
+        git -C "$e" switch -q -c chore/demo-four; echo 4 >"$e/four.txt"; git -C "$e" add -A && git -C "$e" commit -q -m four
+        git -C "$e" switch -q feature/epic/demo
+        git -C "$e" merge -q --no-ff chore/demo-four -m "chore(x): four (subtask S4)" -m "Epic-Subtask: S4" && git -C "$e" branch -q -d chore/demo-four
+        ET="$(git -C "$e" rev-parse HEAD)"
+        git -C "$e" switch -q -c chore/demo-one; echo 1 >"$e/one.txt"; git -C "$e" add -A && git -C "$e" commit -q -m one
+        E1="$(git -C "$e" rev-parse HEAD)"
+        git -C "$e" switch -q -c chore/demo-two "$ET"; echo 2 >"$e/two.txt"; git -C "$e" add -A && git -C "$e" commit -q -m two
+        E2="$(git -C "$e" rev-parse HEAD)"
+        git -C "$e" switch -q feature/epic/demo
+        cd "$e"
+        reset
+        einput "$E1" "$ET" chore/demo-one
+        erec "$E1" 2
+    }
+    einput() { mkdir -p "$e/.git/review-input"; echo "$1" >"$e/.git/review-input/head"; echo "$2" >"$e/.git/review-input/base"; echo "$3" >"$e/.git/review-input/branch"; }
+    erec() { # erec <sha> <number of [important] findings>: a report of <sha>, recorded by `record`
+        { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: none\n' "$1"
+          [ "$2" -lt 1 ] || printf '1. [important] one.txt (f): item 12: the panel keeps the stale label; fix\n'
+          [ "$2" -lt 2 ] || printf '2. [important] one.txt (g): item 13: no empty state; fix\n'
+          [ "$2" -ge 1 ] || printf 'No findings.\n'; } | bash "$SCRIPT_DIR/local-review-gate.sh" record "$1" >/dev/null
+    }
+    L() { printf 'fixed in a later subtask of epic %s subtask %s: %s' "$1" "$2" "$3"; }
+    epic "$tmp/epic" "$lp"
+    run "later subtask: the accepted form (a later branch, and a subtask with no branch yet)" 0 disp "$E1" "$(L demo S2 "$P2")" "$(L demo S3 "$P3")"
+    run "later subtask: check allows it" 0 chk "$E1"
+    run "later subtask: a subtask the plan does not name" 1 disp "$E1" "$(L demo S9 "$P2")" "board record x"; says "later subtask: the mode's stop is named" "names no subtask S9"
+    run "later subtask: an acceptance without the phrase" 1 disp "$E1" "$(L demo S2 "the stale label of the menu")" "board record x"
+    run "later subtask: a phrase under 15 characters" 1 disp "$E1" "$(L demo S2 "stale label")" "board record x"; says "later subtask: the short phrase is a form error" "not in the form"
+    run "later subtask: the phrase only in another subtask's acceptance" 1 disp "$E1" "$(L demo S2 "$P3")" "board record x"
+    run "later subtask: the ACCEPTANCE prefix is no part of the item" 1 disp "$E1" "$(L demo S2 "ACCEPTANCE The second")" "board record x"
+    run "later subtask: outside an epic (no feature/epic/<slug>)" 1 disp "$E1" "$(L other S2 "$P2")" "board record x"
+    run "later subtask: the subtask under review" 1 disp "$E1" "$(L demo S1 "adds the one file")" "board record x"
+    run "later subtask: an already merged subtask" 1 disp "$E1" "$(L demo S4 "renames the old setting key")" "board record x"; says "later subtask: the trailer is named" "Epic-Subtask: S4"
+    sed -i.bak 's/Its test covers the dark theme./Its test covers the dark theme and the missing key of the plan./' "$e/docs/epics/demo.md" && rm -f "$e/docs/epics/demo.md.bak"
+    run "later subtask: a plan edited only in the working tree" 1 disp "$E1" "$(L demo S2 "the missing key of the plan")" "board record x"
+    git -C "$e" checkout -q -- docs/epics/demo.md
+    einput "$E1" "$EM" chore/demo-one
+    run "later subtask: a review input without --base feature/epic/<slug>" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"
+    erec "$E1" 2
+    run "later subtask: a review recorded without --base feature/epic/<slug>" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the base is named" "not run with --base feature/epic/demo"
+    einput "$E1" "$ET" chore/demo-one; erec "$E1" 2
+    git -C "$e" branch -q chore/demo-three "$ET"
+    run "later subtask: a new branch with no commit of its own reads as merged" 1 disp "$E1" "$(L demo S3 "$P3")" "board record x"
+    git -C "$e" branch -q -D chore/demo-three
+    git -C "$e" update-ref refs/remotes/origin/chore/demo-three "$E2"
+    run "later subtask: a branch only on origin" 1 disp "$E1" "$(L demo S3 "$P3")" "board record x"
+    git -C "$e" update-ref -d refs/remotes/origin/chore/demo-three
+    git -C "$e" branch -q -f chore/demo-two "$E1"; git -C "$e" switch -q chore/demo-two; echo 2 >"$e/two.txt"; git -C "$e" add -A && git -C "$e" commit -q -m two-on-one; git -C "$e" switch -q feature/epic/demo
+    run "later subtask: a later branch that holds the reviewed commit" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"
+    git -C "$e" branch -q -f chore/demo-two "$E2"
+    # The integration branch's tip (the whole-branch review): base the merge-base with origin/main, the tip on the branch.
+    einput "$ET" "$EM" feature/epic/demo; erec "$ET" 1
+    run "later subtask: the integration branch's tip" 1 disp "$ET" "$(L demo S2 "$P2")"
+    # check re-validates a hand-placed dispositions file of E1 the same way.
+    einput "$E1" "$ET" chore/demo-one; erec "$E1" 2
+    lforge() { { echo "report $(sha256_of "$LOCAL_REVIEWS_DIR/$1/report")"; shift; printf '%s\n' "$@"; } >"$LOCAL_REVIEWS_DIR/$E1/dispositions"; }
+    lforge "$E1" "$(L demo S2 "$P3")" "board record x"; run "later subtask: check blocks a forged phrase of another subtask" 1 chk "$E1"
+    lforge "$E1" "$(L demo S2 "$P2")" "board record x"; run "later subtask: check allows a valid one (forged file)" 0 chk "$E1"
+    run "later subtask: a phrase with a newline" 1 disp "$E1" "$(L demo S2 "$P2")"$'\n'"e" "board record x"; says "later subtask: the newline is named" "a newline or a carriage return"
+    run "later subtask: a phrase with a carriage return" 1 disp "$E1" "$(L demo S2 "$P2")"$'\r' "board record x"
+    # gate_with partners, in either direction (owner decision of 2026-12-20): refused at disposition.
+    awk '{ print } $0 == "  branch: chore/demo-one" { print "  gate_with: [S2]" }' "$lp" >"$tmp/later-gw-a.md"
+    awk '{ print } $0 == "  branch: chore/demo-two" { print "  gate_with: [S1]" }' "$lp" >"$tmp/later-gw-b.md"
+    epic "$tmp/epic" "$tmp/later-gw-a.md"
+    run "later subtask: the reviewed subtask's gate_with lists the named one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the partners are named" "members of one integration unit"
+    run "later subtask: a subtask outside the unit is still accepted" 0 disp "$E1" "$(L demo S3 "$P3")" "board record x"
+    epic "$tmp/epic" "$tmp/later-gw-b.md"
+    run "later subtask: the named subtask's gate_with lists the reviewed one" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the reason is given" "the form is not for a member of the unit"
+    awk '{ print } $0 == "  branch: chore/demo-one" { print "  gate_with: [S3]" } $0 == "  branch: chore/demo-three" { print "  gate_with: [S2]" }' "$lp" >"$tmp/later-gw-c.md"
+    epic "$tmp/epic" "$tmp/later-gw-c.md"
+    run "later subtask: a chain S1 -> S3 -> S2 is one unit: S1 deferring to S2 is refused" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the chain's member is named" "S1 on chore/demo-one"
+    # The integration-unit path, for that disposition that was never accepted (a hand-placed file): the combination, a
+    # merge of both halves on S2's branch, is what the gate checks each half of (gate_combination_reviewed calls check on
+    # each half's head) and what merge-subtask.sh --gated-at merges on; both refuse.
+    lforge "$E1" "$(L demo S2 "$P2")" "board record x"
+    git -C "$e" switch -q chore/demo-two && git -C "$e" merge -q --no-ff chore/demo-one -m "the combination of S1 and S2"
+    local EC
+    EC="$(git -C "$e" rev-parse HEAD)"; git -C "$e" switch -q feature/epic/demo
+    run "integration unit: the combination's gate (check of the half S1) refuses" 1 chk "$E1"; says "integration unit: the gate's refusal names the partners" "members of one integration unit"
+    echo "$EC" >>"$e/.git/.gate-passed-heads"
+    run "integration unit: merge-subtask.sh --gated-at the combination refuses S1" 1 bash "$SCRIPT_DIR/epic/merge-subtask.sh" S1 chore/demo-one --title "chore(x): one" --attribution "Co-Authored-By: T <t@x>" --gated-at "$EC"; says "integration unit: merge-subtask.sh names the review" "no allowed local review"
+    # An unreadable plan: none on the epic branch, then one the mode stops on.
+    epic "$tmp/epic" -
+    run "later subtask: no plan on the epic branch" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the plan is named" "cannot be read from feature/epic/demo"
+    sed 's/^  branch: chore\/demo-two$/  branch: {a: b}/' "$lp" >"$tmp/later-bad.md"
+    epic "$tmp/epic" "$tmp/later-bad.md"
+    run "later subtask: a plan the mode stops on" 1 disp "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the mode's refusal is named" "flow map"
+    # A copy of the script directory without start-check.py, and one whose start-check.py prints nothing (no override).
+    epic "$tmp/epic" "$lp"
+    rm -rf -- "$tmp/sd"; cp -R "$SCRIPT_DIR" "$tmp/sd"; rm -f -- "$tmp/sd/epic/start-check.py"
+    run "later subtask: a missing start-check.py" 1 bash "$tmp/sd/local-review-gate.sh" disposition "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the missing script is named" "start-check.py or python3 is missing"
+    printf 'import sys\nsys.exit(0)\n' >"$tmp/sd/epic/start-check.py"
+    run "later subtask: empty output of the mode" 1 bash "$tmp/sd/local-review-gate.sh" disposition "$E1" "$(L demo S2 "$P2")" "board record x"; says "later subtask: the output's form is named" "not in its form"
+    rm -rf -- "$tmp/sd"
+
+    # The whole flow: the subtask review with a deferred finding, the disposition, check, merge-subtask.sh, then the
+    # whole-branch review and the push hook on the integration branch. Who checks what, and when, is in the header.
+    epic "$tmp/epic" "$lp"
+    run "flow: the deferred findings are disposed" 0 disp "$E1" "$(L demo S2 "$P2")" "$(L demo S3 "$P3")"
+    run "flow: check allows the subtask head" 0 chk "$E1"
+    einput "$E2" "$ET" chore/demo-two
+    run "flow: check still allows it after another subtask's review input" 0 chk "$E1"
+    echo "$E1" >>"$e/.git/.gate-passed-heads"
+    run "flow: merge-subtask.sh merges S1 (its own check of the head)" 0 bash "$SCRIPT_DIR/epic/merge-subtask.sh" S1 chore/demo-one --title "chore(x): one" --attribution "Co-Authored-By: T <t@x>"
+    local EW
+    EW="$(git -C "$e" rev-parse HEAD)"
+    run "flow: after the merge the subtask head is on the epic branch: check refuses it (no step of the flow asks)" 1 chk "$E1"
+    einput "$EW" "$EM" feature/epic/demo; erec "$EW" 0
+    run "flow: the whole-branch review of the tip allows" 0 chk "$EW"
+    local hk='{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"'"$e"'","tool_input":{"command":"git push -u origin feature/epic/demo"}}'
+    printf '' >"$QUEUE_FILE"
+    run "flow: the push hook allows the push of the integration branch (it checks the tip)" 0 bash -c "printf '%s' '$hk' | bash '$SCRIPT_DIR/claude-hooks/require-local-review.sh'"
+    erec "$EW" 1
+    run "flow: the form is refused in the whole-branch review" 1 disp "$EW" "$(L demo S2 "$P2")"
+    run "flow: the push hook blocks the tip with an undisposed finding" 2 bash -c "printf '%s' '$hk' | bash '$SCRIPT_DIR/claude-hooks/require-local-review.sh'"
     cd "$repo"
 
     if [ "$fails" -ne 0 ]; then

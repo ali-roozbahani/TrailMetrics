@@ -456,7 +456,11 @@ as part of that HEAD, not one by one.
    findings` (`pr-workflow`, "PR description", `commits-push-pr.md`), before the PR is merged: `fixed in <sha>` |
    `board record <slug>` (the record has its reason line) | `queued <slug>` (a PR of its own, an
    entry of the local queue; the gate checks that the entry exists, not that it fixes the finding)
-   | `rejected: <reason a human can check>`. Before the push, write the local ones with `scripts/local-review-gate.sh disposition
+   | `rejected: <reason a human can check>` | in an epic subtask's review only, `fixed in a later subtask of epic <slug>
+   subtask <id>: <phrase>` (the gate checks that the phrase is in that later subtask's acceptance as the plan on
+   `feature/epic/<slug>` writes it; not for any member of the reviewed subtask's integration unit, its `gate_with` partners in
+   either direction and through other members;
+   `epic-orchestration`, `subtask-merge.md`, step 5). Before the push, write the local ones with `scripts/local-review-gate.sh disposition
    <sha> '<disposition>' ...` (one argument per finding, in report order); the push hook needs
    them.
 6. Judge every `[note]` (owner decision of 2026-12-12). A plain fact needs nothing: an escalation

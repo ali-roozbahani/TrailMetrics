@@ -25,8 +25,9 @@ hold:
 
 A `rejected: <reason>` for an `[important]` finding needs a reason that shows the finding is
 wrong, not only that the task did not ask for it; otherwise the disposition is `fixed in <sha>`,
-`queued <slug>` (the agent fixes it in a queue entry and a PR of its own, `queue.sh add` first) or
-`board record <slug>` (only for the reasons of `pr-workflow`, "Board", rule 1).
+`queued <slug>` (the agent fixes it in a queue entry and a PR of its own, `queue.sh add` first),
+`board record <slug>` (only for the reasons of `pr-workflow`, "Board", rule 1) or, in an epic subtask's review,
+`fixed in a later subtask of epic <slug> subtask <id>: <phrase>` (`epic-orchestration`, `subtask-merge.md`, step 5).
 
 ### Checking the merge conditions
 

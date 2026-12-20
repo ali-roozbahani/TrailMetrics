@@ -7,7 +7,8 @@ Add these when they apply. Recent PRs use them consistently:
 - **Reviewer findings**: present when a reviewer report (local or CI) has an `[important]` finding,
   a `[blocking]` one that was fixed, or a `[note]` that is not a plain fact. One line per `[important]` finding, with its disposition:
   `fixed in <sha>` | `board record <slug>` | `queued <slug>` | `rejected: <reason a human can
-  check>` (`pr-review`, "Orchestrator's part", step 5); a fixed `[blocking]` finding is listed with its fix commit. One line per judged note, `note: fixed in <sha>` or
+  check>` | `fixed in a later subtask of epic <slug> subtask <id>: <phrase>` (an epic subtask only) (`pr-review`,
+  "Orchestrator's part", step 5); a fixed `[blocking]` finding is listed with its fix commit. One line per judged note, `note: fixed in <sha>` or
   `note: skipped, <reason>` (step 6 there).
 - **Responsibilities moved**: present when the change moves state, a decision, a side effect, a timer or an outside resource from one component or layer to another: the five questions and their one-line answers (`duty -> new owner -> proof`) of `epic-orchestration`, `plan-format.md`, "Responsibilities moved"; `pr-review`, item 16, checks the diff against them.
 - **Performance**: present when the project's measurement check calls for a measurement (`project-profile`, "Performance"): each
