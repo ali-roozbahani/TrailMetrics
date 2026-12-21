@@ -121,12 +121,14 @@ split_segments() {
 
 # Print the SHAs a push or PR creation needs reviewed, one per line, or "BLOCK <reason>".
 # resolve_commit <dir> <ref>
+# resolve_commit <dir> <ref> [<allowed form>]: the form named when <ref> does not resolve (entry 467: the hint became the
+# reason's allowed form); a push's by default, a PR creation names its own.
 resolve_commit() {
-    local sha
+    local sha form="${3:-git push -u origin <a local branch that exists>}"
     if sha="$(git_in "$1" rev-parse --verify --quiet "$2^{commit}" 2>/dev/null)"; then
         echo "$sha"
     else
-        echo "BLOCK cannot resolve '$2' to a commit, so the review of what would be pushed cannot be checked. Name a local branch that exists (git push -u origin <branch>) or HEAD"
+        echo "BLOCK cannot resolve '$2' to a commit, so the review of what would be pushed cannot be checked. Run instead: $form"
     fi
 }
 
@@ -206,7 +208,7 @@ targets() {
                         -C) dir2="${tokens[$((i + 1))]:-.}"; [ "${dir2#/}" != "$dir2" ] || dir2="$cur/$dir2"; i=$((i + 2)) ;;
                         -c) case "${tokens[$((i + 1))]:-}" in alias.*) echo "BLOCK git -c alias.* is not allowed"; found=1 ;; esac; i=$((i + 2)) ;;
                         --git-dir | --work-tree | --namespace | --config-env | --exec-path | --super-prefix)
-                            echo "BLOCK git ${tokens[$i]} <path> changes the repository the push runs in, which this hook cannot follow; run the push from that directory as a plain git push"
+                            echo "BLOCK git ${tokens[$i]} <path> changes the repository the push runs in, which this hook cannot follow. Run instead: cd <absolute path of the clone> && git push -u origin <branch>"
                             found=1; i=$((i + 2)) ;;
                         -*) i=$((i + 1)) ;;
                         *) break ;;
@@ -218,7 +220,7 @@ targets() {
                 if [ "$sub" != push ]; then
                     # A configured alias that runs a push is a push.
                     if git_in "$dir2" config --get "alias.$sub" 2>/dev/null | grep -qE '(^|[^[:alnum:]_-])push([^[:alnum:]_-]|$)'; then
-                        echo "BLOCK git alias '$sub' runs a push; use git push itself"
+                        echo "BLOCK git alias '$sub' runs a push, which this hook cannot resolve to one reviewed commit. Run instead: git push -u origin <branch>"
                         found=1
                     fi
                     continue
@@ -248,7 +250,7 @@ targets() {
                         *"/pulls "* | *"/pulls?"*)
                             case " ${tokens[*]:$i} " in
                                 *" -X POST "* | *" --method POST "* | *" -f "* | *" -F "* | *" --field "* | *" --raw-field "* | *" --input "*)
-                                    found=1; echo "BLOCK a pull request created through 'gh api' is not allowed; use gh pr create"
+                                    found=1; echo "BLOCK a pull request created through 'gh api' is not allowed. Run instead: gh pr create --base main --title '<PR title>' --body-file <file>"
                                     ;;
                             esac
                             ;;
@@ -267,7 +269,7 @@ push_targets() {
     while [ "$i" -lt "${#args[@]}" ]; do
         word="${args[$i]}"
         case "$word" in
-            --all | --mirror | --tags | --branches) echo "BLOCK 'git push $word' pushes refs this hook cannot resolve to one reviewed commit; push the branch by name"; return 0 ;;
+            --all | --mirror | --tags | --branches) echo "BLOCK 'git push $word' pushes refs this hook cannot resolve to one reviewed commit. Run instead: git push -u origin <branch>"; return 0 ;;
             --delete | -d) delete=1 ;;
             -o | --push-option | --repo | --receive-pack | --exec) i=$((i + 1)) ;;
             -*) ;;
@@ -331,7 +333,7 @@ pr_targets() {
     elif [[ "$head" == *:* ]]; then
         echo "BLOCK gh pr create --head $head names a branch of another owner; the review of its commit cannot be checked"
     else
-        resolve_commit "$dir" "$head"
+        resolve_commit "$dir" "$head" "gh pr create --base main --title '<PR title>' --body-file <file> --head <a local branch that exists>"
         dest_branch "$dir" "$head"
     fi
 }
@@ -765,6 +767,28 @@ self_test() {
     expect "gh api POST pulls blocks" 2 "gh api repos/o/r/pulls -f title=t"
     review "$other" APPROVE
     expect "push of another branch with its review allowed" 0 "git push origin other:branch"
+    # Entry 467 (owner's choice of 2026-12-21): the reasons that gave a hint name it as their allowed form, and each named
+    # form, run through this hook, is allowed; git -c alias.* and a --head of another owner end with the stop sentence.
+    expect "a ref that does not resolve (for the form)" 2 "git push origin nosuch:branch"
+    form_is "a ref that does not resolve names a push of an existing branch" allowed "git push -u origin <a local branch that exists>"
+    expect "gh pr create --head of a missing branch" 2 "gh pr create --base main --head nosuch --body-file b.md"
+    form_is "a PR head that does not resolve names a PR of an existing branch" allowed "gh pr create --base main --title '<PR title>' --body-file <file> --head <a local branch that exists>"
+    expect "git --git-dir (for the form)" 2 "git --git-dir x push origin HEAD"
+    form_is "git --git-dir names the push from the clone" allowed "cd <absolute path of the clone> && git push -u origin <branch>"
+    expect "git alias that pushes (for the form)" 2 "git sneak"
+    form_is "a git alias that pushes names git push itself" allowed "git push -u origin <branch>"
+    expect "gh api POST pulls (for the form)" 2 "gh api repos/o/r/pulls -f title=t"
+    form_is "a PR through gh api names gh pr create" allowed "gh pr create --base main --title '<PR title>' --body-file <file>"
+    expect "push --mirror (for the form)" 2 "git push --mirror origin"
+    form_is "push --mirror names the push of one branch" allowed "git push -u origin <branch>"
+    expect "the named form passes: git push -u origin <an existing reviewed branch>" 0 "git push -u origin main"
+    expect "the named form passes: cd <absolute path of the clone> && git push -u origin <branch>" 0 "cd $repo && git push -u origin main"
+    expect "the named form passes: gh pr create with its title and body file" 0 "gh pr create --base main --title 'T' --body-file b.md"
+    expect "the named form passes: gh pr create --head of an existing reviewed branch" 0 "gh pr create --base main --title 'T' --body-file b.md --head main"
+    expect "git -c alias (for the form)" 2 "git -c alias.p=push p"
+    form_is "git -c alias.* ends with the stop sentence alone" stop
+    expect "gh pr create --head of another owner (for the form)" 2 "gh pr create --head someone:branch"
+    form_is "a --head of another owner ends with the stop sentence alone" stop
     # The queue's push rule (queue.sh may-push): with every commit reviewed, a branch of a queue entry is
     # pushed only at PUSH or while its own PR is the open one; a branch outside the queue is not affected.
     export QUEUE_FILE="$tmp/queue/queue.tsv"
