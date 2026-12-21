@@ -91,7 +91,7 @@ Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route
 - [x] Both UI suites green on the merged commit. Owner checked it on a real device. (#661, 8433f7a1; the owner's check of 2026-12-18 was on the emulator and the simulator, and he had P1 ticked with it)
 
 ### P2 Directions by activity type
-Design: none needed. Board: none yet.
+Design: none needed. Board: `directions-mode-by-activity-type` (one task, no epic: owner decision of 2026-12-21).
 - [ ] First verify what the directions request sends today (`DirectionsRepositoryImpl.kt` sends no `mode`).
 - [ ] Run and walk use walking, cycling uses bicycling, on both platforms.
 - [ ] A "no route found" state is shown on both platforms with a clear message and a way to change points.
