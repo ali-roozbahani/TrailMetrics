@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.uitest
 
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.RouteDraft
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
@@ -49,7 +50,7 @@ class UiTestEntryTest {
             val offlineCalls = useUpOfflineDirectionsCall(scenario)
             assertEquals(
                 expectedRoute(scenario),
-                helper.generateClosedRouteUseCase().invoke(threeWaypointDraft()),
+                helper.generateClosedRouteUseCase().invoke(threeWaypointDraft(), ActivityType.Running),
                 "$scenario",
             )
             assertEquals(1 + offlineCalls, controls.directionsRequestCount, "$scenario: directions requests")
@@ -117,7 +118,7 @@ class UiTestEntryTest {
             val firstHistory = KoinHelper().getActivityHistoryRepository()
             firstHistory.saveActivity(newActivity)
             useUpOfflineDirectionsCall(scenario)
-            KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft())
+            KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft(), ActivityType.Running)
             stopKoin()
 
             val second = doInitKoinIosForUiTest(scenario)
@@ -193,7 +194,7 @@ class UiTestEntryTest {
     private suspend fun useUpOfflineDirectionsCall(scenario: UiTestScenario): Int {
         if (!scenario.firstDirectionsHasNoConnection) return 0
         assertFailsWith<RouteError.NoConnection>("$scenario: first directions call") {
-            KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft())
+            KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft(), ActivityType.Running)
         }
         return 1
     }

@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 class TravelModeTest {
 
     @Test
-    fun `running and walking are routed on foot, cycling by bicycle`() {
+    fun `running and walking are routed on foot and cycling by bicycle`() {
         assertEquals(
             mapOf(
                 ActivityType.Running to TravelMode.Walking,
