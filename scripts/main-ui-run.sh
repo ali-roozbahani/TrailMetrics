@@ -5,7 +5,8 @@
 #
 #   scripts/main-ui-run.sh --auto           run when due, else print why not (the form the agent loop calls)
 #   scripts/main-ui-run.sh --due            exit 0 and `DUE <reason>`, exit 3 and `NOT_DUE <reason>`
-#   scripts/main-ui-run.sh --status         the last full run and whether one is due (never fails the caller)
+#   scripts/main-ui-run.sh --status         the last full run and whether one is due for origin/main, from any
+#                                           branch (never fails the caller)
 #   scripts/main-ui-run.sh --state-file     print the path of the state file
 #   scripts/main-ui-run.sh --run            run now, due or not
 #   scripts/main-ui-run.sh --release        before a release: run when due, then exit 0 only when the full run
@@ -106,13 +107,22 @@ read_state() { # sets LAST_SHA, LAST_RESULT, LAST_TIME, LAST_PLATFORMS (empty wh
     read -r LAST_SHA LAST_RESULT LAST_TIME LAST_PLATFORMS < "$STATE" || true
 }
 
-# Decides whether a run is due. Needs a synced main. Prints `DUE <reason>` or `NOT_DUE <reason>`; returns 0, 3, or 2.
+# Decides whether a run is due. Prints `DUE <reason>` or `NOT_DUE <reason>`; returns 0, 3, or 2. Without an argument it
+# needs a synced main and judges HEAD (what --auto, --due and --release then run). With `--origin` (what --status uses)
+# it fetches and judges origin/main itself, whatever branch the clone is on and however its tree is, so the line of a
+# report written on a task's branch can be read (entry 462).
 decide() {
-    local head scope
+    local head scope line
+    local -a changed
     if [ -n "$SETTINGS_PROBLEM" ]; then echo "UNKNOWN $SETTINGS_PROBLEM"; return 2; fi
     if [ -z "$SUITES" ]; then echo "NOT_DUE the project's settings have no UI suite"; return 3; fi
-    require_synced_main || { echo "UNKNOWN $SYNC_PROBLEM"; return 2; }
-    head="$(git -C "$ROOT" rev-parse HEAD)"
+    if [ "${1:-}" = --origin ]; then
+        git -C "$ROOT" fetch -q origin main 2>/dev/null || { echo "UNKNOWN git fetch origin main failed"; return 2; }
+        head="$(git -C "$ROOT" rev-parse --verify -q origin/main)" || { echo "UNKNOWN origin/main cannot be read"; return 2; }
+    else
+        require_synced_main || { echo "UNKNOWN $SYNC_PROBLEM"; return 2; }
+        head="$(git -C "$ROOT" rev-parse HEAD)"
+    fi
     read_state
     if [ -z "$LAST_SHA" ]; then echo "DUE no full run is recorded"; return 0; fi
     if [ "$LAST_SHA" = "$head" ]; then
@@ -123,7 +133,15 @@ decide() {
         echo "DUE the last full run's commit $(short "$LAST_SHA") is not in this clone"
         return 0
     fi
-    scope="$("$SCRIPT_DIR/classify-changes.sh" --root "$ROOT" --ui-scope --base "$LAST_SHA" 2>/dev/null | head -n 1)"
+    if [ "${1:-}" = --origin ]; then
+        # The files from the last run to origin/main, as --base would list them up to HEAD.
+        changed=()
+        while IFS= read -r line; do changed+=("$line"); done \
+            < <(git -C "$ROOT" diff --name-only --no-renames "$LAST_SHA" "$head" 2>/dev/null)
+        scope="$("$SCRIPT_DIR/classify-changes.sh" --root "$ROOT" --ui-scope --files ${changed[@]+"${changed[@]}"} 2>/dev/null | head -n 1)"
+    else
+        scope="$("$SCRIPT_DIR/classify-changes.sh" --root "$ROOT" --ui-scope --base "$LAST_SHA" 2>/dev/null | head -n 1)"
+    fi
     case "$scope" in
         'ui-scope: none')
             echo "NOT_DUE only docs, skills, tooling scripts and workflow files changed since the last full run ($(short "$LAST_SHA"), $LAST_RESULT)"
@@ -303,7 +321,7 @@ cmd_status() {
     read_state
     if [ -n "$LAST_SHA" ]; then echo "last full UI run on main: $(short "$LAST_SHA") $LAST_RESULT at $LAST_TIME ($LAST_PLATFORMS)"
     else echo "last full UI run on main: none recorded"; fi
-    decide || true
+    decide --origin || true
     if [ -x "$SCRIPT_DIR/ui-flake.sh" ]; then
         local pending
         pending="$("$SCRIPT_DIR/ui-flake.sh" --pending-count 2>/dev/null)"
@@ -504,7 +522,15 @@ STUB
     t "--status reports the pending local flakes" 0 "local UI flakes not yet logged in CI_FLAKES.md: 2" "$run" --status
     git -C "$clone" switch -q -c topic
     t "not on main: exit 2" 2 "not on main" "$run" --run
-    git -C "$clone" switch -q main
+    # --status judges origin/main from a branch (entry 462): not UNKNOWN, and the branch's own code and tree do not count.
+    t "--status on a branch reads origin/main" 0 "NOT_DUE main is at the last full run" "$run" --status
+    commit androidApp/T.kt "code on the branch only"
+    echo dirty >> "$clone/README.md"
+    t "--status on a branch with its own code and a dirty tree still judges origin/main" 0 "NOT_DUE main is at the last full run" "$run" --status
+    git -C "$clone" checkout -q -- README.md
+    git -C "$clone" push -q origin topic:main 2>/dev/null
+    t "--status on a branch: code merged on origin/main since the run is due" 0 "DUE code changed since the last full run" "$run" --status
+    git -C "$clone" switch -q main && git -C "$clone" merge -q --ff-only origin/main
     echo dirty >> "$clone/README.md"
     t "a dirty tree: exit 2" 2 "not clean" "$run" --run
     git -C "$clone" checkout -q -- README.md
