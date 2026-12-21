@@ -511,7 +511,13 @@ STUB
     out="$(run "$verbose_ws" 2>&1)" && rc=0 || rc=$?
     check "summary only: --verbose prints the per-entry lines" grep -qxF "deleted commit-x.txt" <<<"$out"
     check "summary only: --verbose ends with the same summary" [ "$(printf '%s\n' "$out" | tail -n 1)" = "clean-agent-workspace: removed 7 files, 2 review records; kept 8 fresh or in use, 1 unknown" ]
-    check "summary only: both runs leave the same files" [ "$(cd "$plain_ws" && find . -path "./$cl" -prune -o -print | sort)" = "$(cd "$verbose_ws" && find . -path "./$cl" -prune -o -print | sort)" ]
+    # The two workspaces are two git repos, so their commits (and the review records named by them) get other SHAs when
+    # they fall in other seconds: a SHA-named entry is compared as one placeholder, and how many of them stay still counts.
+    left_files() { (cd "$1" && find . -path "./$cl" -prune -o -print) | sed -E 's/[0-9a-f]{64}|[0-9a-f]{40}/<sha>/g' | sort; }
+    check "summary only: both runs leave the same files" [ "$(left_files "$plain_ws")" = "$(left_files "$verbose_ws")" ]
+    echo extra > "$plain_ws/left-over.md"
+    check "summary only: a file only one run leaves is seen" [ "$(left_files "$plain_ws")" != "$(left_files "$verbose_ws")" ]
+    rm -f -- "$plain_ws/left-over.md"
 
     # 3. A gh failure keeps every record (old files still go).
     ws="$tmp/ws3"; make_ws "$ws"

@@ -23,6 +23,22 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 `local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`pr-workflow`, "Flake log",
 "Local UI flakes").
 
+## tooling-cleaner-summary-only-sha-names
+
+- Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`,
+  `scripts/dev/clean-agent-workspace.sh --self-test`, case "summary only: both runs leave the same files", first error line
+  "FAIL summary only: both runs leave the same files"
+- Count: 1
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `cleaner-self-test-sha-names` (the comparison replaces every SHA name with one placeholder)
+- Learned: two scratch workspaces made by the same helper are two git repos, so their SHAs differ whenever their commits
+  fall in other seconds; a case that compares them compares names that hold no meaning.
+- Occurrences:
+  - 2026-12-21, run 50860995346 (PR #692, head bf822649, android-ui-gate-keeps-device-log-from-start, which does not touch
+    the cleaner), re-run: yes (the re-run of the failed job passed).
+- Notes: the case came with #691 (entry 460). Locally it failed in 3 of 6 runs, and once in a `--static` of #692's branch,
+  which passed on the next run of the same commit. A diff of the two listings showed only `local-reviews/<sha>/` names.
+
 ## ios-package-wait-until-cancel-expected-failure-recording-stall
 
 - Signature: job `iOS build — lint, app build, package tests`, step `Run iOS package tests`, test
