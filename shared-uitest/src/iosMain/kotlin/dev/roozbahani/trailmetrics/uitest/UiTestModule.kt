@@ -9,11 +9,14 @@ import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import dev.roozbahani.trailmetrics.domain.util.Clock
+import dev.roozbahani.trailmetrics.domain.util.LocalTimeZone
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The bindings that replace the production ones in UI-test mode. With these eight overridden,
+ * The bindings that replace the production ones in UI-test mode. With these eight overridden (a streak
+ * scenario also fixes the wall clock and the time zone),
  * nothing resolves the Room database, the iOS location repository, the HTTP client or the
  * user-defaults storage, so Koin (whose singles are lazy) never creates them.
  *
@@ -51,6 +54,10 @@ internal fun uiTestOverrideModule(
         UiTestUserProfileRepository(initialProfile = if (scenario.seedsProfile) UiTestFixtures.profile else null)
     }
     single<ThemeModeRepository> { themeModeRepositoryOf(scenario, productionThemeModeRepository) }
+    if (scenario.streakLastActiveDaysAgo != null) {
+        single<Clock> { UiTestStreakClock() }
+        single<LocalTimeZone> { UiTestUtcTimeZone }
+    }
 }
 
 private fun themeModeRepositoryOf(

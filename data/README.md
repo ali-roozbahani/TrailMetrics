@@ -31,7 +31,8 @@ does not publish that target yet).
   `KeyValueStorage` (SharedPreferences vs NSUserDefaults), `PlatformHttpClient`
   engine, logger creation, `DatabaseBuilder`, and `SystemClock`'s monotonic
   source (`android.os.SystemClock.elapsedRealtime()` vs
-  `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)`, both counting deep sleep).
+  `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)`, both counting deep sleep), and
+  `SystemTimeZone` (`java.util.TimeZone` vs `NSTimeZone.localTimeZone`).
 - **Location & tracking** (`location/`, `tracking/`): Android's
   `AndroidLocationRepositoryImpl` (FusedLocationProviderClient, callback-
   based) vs iOS's `IosLocationRepositoryImpl` (CoreLocation, delegate-based

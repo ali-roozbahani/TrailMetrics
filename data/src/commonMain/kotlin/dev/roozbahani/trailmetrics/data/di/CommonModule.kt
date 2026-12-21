@@ -1,8 +1,10 @@
 package dev.roozbahani.trailmetrics.data.di
 
 import dev.roozbahani.trailmetrics.data.common.SystemClock
+import dev.roozbahani.trailmetrics.data.common.SystemTimeZone
 import dev.roozbahani.trailmetrics.data.common.createLogger
 import dev.roozbahani.trailmetrics.domain.util.Clock
+import dev.roozbahani.trailmetrics.domain.util.LocalTimeZone
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +17,7 @@ val ioDispatcherQualifier = named("ioDispatcher")
 
 val commonModule = module {
     single<Clock> { SystemClock() }
+    single<LocalTimeZone> { SystemTimeZone() }
     single<Logger> { createLogger() }
     single<CoroutineDispatcher>(ioDispatcherQualifier) { Dispatchers.IO }
 }

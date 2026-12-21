@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.data.di
 
+import dev.roozbahani.trailmetrics.data.common.SystemTimeZone
 import dev.roozbahani.trailmetrics.data.fakes.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.data.fakes.FakeClock
 import dev.roozbahani.trailmetrics.data.fakes.FakeDirectionsRepository
@@ -12,11 +13,13 @@ import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.ObserveStreakUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.Clock
+import dev.roozbahani.trailmetrics.domain.util.LocalTimeZone
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -39,6 +42,7 @@ class UseCaseModuleTest {
                 single<LocationRepository> { FakeLocationRepository(Result.success(location)) }
                 single<ActivityHistoryRepository> { FakeActivityHistoryRepository() }
                 single<Clock> { FakeClock() }
+                single<LocalTimeZone> { SystemTimeZone() }
             }
         )
     }
@@ -58,6 +62,7 @@ class UseCaseModuleTest {
         assertNotSame(koin.get<TrackingMetricsUseCase>(), koin.get<TrackingMetricsUseCase>())
         assertNotSame(koin.get<SaveActivityUseCase>(), koin.get<SaveActivityUseCase>())
         assertNotSame(koin.get<ObserveActivitiesUseCase>(), koin.get<ObserveActivitiesUseCase>())
+        assertNotSame(koin.get<ObserveStreakUseCase>(), koin.get<ObserveStreakUseCase>())
     }
 
     @Test

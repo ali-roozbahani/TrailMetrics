@@ -222,7 +222,20 @@ enum class UiTestScenario(
      * process left it: what a launch without arguments runs after [ThemeInUserDefaults] was launched with the
      * persist flag (the relaunch).
      */
-    StoredTheme(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false);
+    StoredTheme(seedsHistory = false, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /**
+     * Nothing held. The history has a chain of 5 active days whose last one is today by a wall clock fixed at
+     * [UiTestFixtures.STREAK_NOW_EPOCH_MILLIS] in UTC, so Route's streak pill reads "5 active days"
+     * (`design/route/spec.md`, "Streak").
+     */
+    StreakNotNear(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /** As [StreakNotNear], with the last active day 5 days ago: the pill adds "Ends tomorrow". */
+    StreakEndsTomorrow(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /** As [StreakNotNear], with the last active day 6 days ago: the pill adds "Ends today". */
+    StreakEndsToday(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false);
 
     /**
      * How many production (Room) stores this scenario clears or seeds at launch (see
@@ -256,7 +269,8 @@ enum class UiTestScenario(
             FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
-            RoomStoredRoutePlan, NoProfile, FailedThemeWrite -> null
+            RoomStoredRoutePlan, NoProfile, FailedThemeWrite, StreakNotNear, StreakEndsTomorrow,
+            StreakEndsToday -> null
         }
 
     /** The theme that cannot be stored; null when every choice is kept. */
@@ -277,7 +291,7 @@ enum class UiTestScenario(
             FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
-            FailedThemeWrite -> this
+            FailedThemeWrite, StreakNotNear, StreakEndsTomorrow, StreakEndsToday -> this
         }
 
     /**
@@ -294,6 +308,22 @@ enum class UiTestScenario(
 
     /** Whether the location fake's walk waits for the release of the held call; only [RouteEndReached]. */
     internal val holdsWalkUntilRelease: Boolean get() = this == RouteEndReached
+
+    /**
+     * How many days before today the last day of the seeded streak is; null in a scenario without a streak, which
+     * keeps the real clock and time zone.
+     */
+    internal val streakLastActiveDaysAgo: Int?
+        get() = when (this) {
+            StreakNotNear -> 0
+            StreakEndsTomorrow -> 5
+            StreakEndsToday -> 6
+            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
+            FinishTwice, RouteEndReached, RestoredPausedSession,
+            HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
+            PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
+            RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme -> null
+        }
 
     /** Whether the profile fake holds [UiTestFixtures.profile] from the start; every scenario but [NoProfile]. */
     internal val seedsProfile: Boolean get() = this != NoProfile
