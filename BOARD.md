@@ -145,6 +145,15 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Done when: `cold_start_first_frame_ms` has a baseline on a named real device of each platform (same test, same build as the emulator or simulator baseline, its runs recorded), or the owner decided not to take one.
 - Refs: `docs/performance/README.md`; `docs/performance/ios-cold-start.md`; `performance-baseline-remaining-metrics`.
 
+### flake-android-ui-minified-smoke-emulator-reboot
+- Type: task
+- Area: androidApp/benchmark (`MinifiedAppSmokeTest`), scripts (the gate's Android UI step)
+- Order: 700
+- Source: local gate on commit 90bc6364 (#685), 2026-12-21; escalated at count 3 from the entry `android-ui-minified-smoke-emulator-reboot` in `CI_FLAKES.md`
+- Problem: A flake at count 3 (`pr-workflow`, "Flake log"). The gate's Android UI step failed three times in the minified app's smoke step (`androidApp:benchmark:connectedBenchmarkAndroidTest`) with "com.android.ddmlib.AdbCommandRejectedException: device offline", and each time the next gate run on the same commit passed: 2026-12-07 (f205e7e0, #542), 2026-12-16 (a87697ee, #651) and 2026-12-21 (90bc6364, #685). The first two kept device logs start at a fresh boot (the emulator rebooted during the test); dropping the test's mock location (#544) did not stop it. On 2026-12-21 the 35 instrumented tests had all passed and the device went offline in the smoke step's `afterAll` (APK uninstall). The cause is not known.
+- Done when: the cause is named from a kept device log (`gate-logs/<run>/14-Android-UI-tests-logcat.log`) and fixed, or the step or the emulator setup is changed so the device cannot go offline in it, shown on 5 consecutive passing gate runs of the Android UI step (`scripts/ui-flake.sh` history). If it never recurs, the owner closes the record.
+- Refs: `CI_FLAKES.md` (`android-ui-minified-smoke-emulator-reboot`); `androidApp/benchmark` (`MinifiedAppSmokeTest`); `scripts/ui-flake.sh`; #544 (the mock location dropped).
+
 ### release-step-calls-main-ui-run
 - Type: task
 - Area: scripts, release

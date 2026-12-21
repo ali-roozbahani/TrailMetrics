@@ -860,8 +860,9 @@ run, and the jobs it hit are counted below.
 - Signature: job `local gate: Android UI tests`, step the minified app's smoke test (`androidApp:benchmark`
   `connectedBenchmarkAndroidTest`), test `MinifiedAppSmokeTest.theMinifiedAppStartsAndOpensRouteAndHistory` FAILED, first error
   line "com.android.ddmlib.AdbCommandRejectedException: device offline"; the kept device log starts at a fresh boot, no app crash
-- Count: 2
+- Count: 3
 - Status: open
+- escalated: flake-android-ui-minified-smoke-emulator-reboot
 - Occurrences:
   - 2026-12-07, local gate on commit f205e7e0 (#542, android-release-logging; failed 22:45:13Z, the next gate run on the same
     commit passed the Android UI tests at 22:53:52Z), re-run: no (`scripts/ui-flake.sh` id `20261207-225352-android`).
@@ -869,6 +870,12 @@ run, and the jobs it hit are counted below.
     19:40:48Z with "com.android.ddmlib.AdbCommandRejectedException: device offline" after "Starting 1 tests", the next gate run
     on the same commit passed the Android UI tests at 19:49:32Z), re-run: no (`scripts/ui-flake.sh` id `20261216-194932-android`).
     The kept device log is `gate-logs/20261216-203102-37087/16-Android-UI-tests-logcat.log` on the gate machine.
+  - 2026-12-21, local gate on commit 90bc6364 (#685, directions-zero-results-constant, a `data` refactor that does not touch
+    the test; failed 11:50:32Z: all 35 instrumented tests had passed, then "Finished 1 tests" in the smoke step and
+    "com.android.ddmlib.AdbCommandRejectedException: device offline" in `AndroidTestApkInstallerPlugin.afterAll`; the next gate
+    run on the same commit passed the Android UI tests at 11:55:48Z), re-run: no (`scripts/ui-flake.sh` id
+    `20261221-115548-android`). The kept device log is `gate-logs/20261221-124414-87283/14-Android-UI-tests-logcat.log` on the
+    gate machine.
 - Notes: the emulator rebooted during the test. A hand run of the same test on 2026-12-07 (about 19:46Z, before the test was in
   the gate) saw the same reboot ("Instrumentation did not complete", system_server's boot phases in the log). Both times the test
   added and removed the shell's `fused` and `gps` test location providers, the only system-level change it made. The fix
