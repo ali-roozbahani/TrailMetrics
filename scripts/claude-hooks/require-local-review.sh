@@ -120,9 +120,8 @@ split_segments() {
 }
 
 # Print the SHAs a push or PR creation needs reviewed, one per line, or "BLOCK <reason>".
-# resolve_commit <dir> <ref>
-# resolve_commit <dir> <ref> [<allowed form>]: the form named when <ref> does not resolve (entry 467: the hint became the
-# reason's allowed form); a push's by default, a PR creation names its own.
+# resolve_commit <dir> <ref> [<allowed form>]: <allowed form> is the reason's allowed form when <ref> does not resolve; a
+# push's by default, a PR creation names its own.
 resolve_commit() {
     local sha form="${3:-git push -u origin <a local branch that exists>}"
     if sha="$(git_in "$1" rev-parse --verify --quiet "$2^{commit}" 2>/dev/null)"; then
