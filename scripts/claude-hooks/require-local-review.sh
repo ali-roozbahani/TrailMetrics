@@ -409,11 +409,12 @@ handle_pre_tool_use() {
         if [[ "$target" == BLOCK\ * ]]; then
             target="${target#BLOCK }"
             # A reason that names the plain form of the same push or PR creation (". Run instead: <form>") has that form as
-            # its allowed form; a push inside a wrapper or a quoted string may also be text that runs no push.
+            # its allowed form; a push inside a wrapper or a quoted string, or behind a cd this hook cannot read (a heredoc after
+            # `cd ~/...`, a commit message that quotes such a form), may also be text that runs no push.
             if [[ "$target" == *". Run instead: "* ]]; then
                 echo "Blocked: ${target%%. Run instead: *}." >&2
                 ALLOWED_FORMS="${target#*. Run instead: }."
-                if [[ "$target" == "a push or PR creation inside a wrapper"* ]]; then
+                if [[ "$target" == "a push or PR creation inside a wrapper"* || "$target" == "a cd with a target this hook cannot read"* ]]; then
                     ALLOWED_FORMS="$ALLOWED_FORMS
 when this command only holds a push or a PR creation as text and runs none (a file's text, a search pattern): the Edit or Write tool for the file's text, the Grep tool for a search."
                 fi
@@ -675,11 +676,11 @@ self_test() {
             fails=$((fails + 1))
         fi
     }
-    # file_tool <name> <want exit> <tool> <file> [<new text>]: a file tool's input on <file>.
+    # file_tool <name> <want exit> <tool> <file> [<text>]: a file tool's input on <file>, <text> as its new text, content and pattern.
     file_tool() {
         name="$1"; want="$2"; rc=0
         jq -n --arg t "$3" --arg f "$4" --arg n "${5:-x}" --arg d "$repo" \
-            '{hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$f,old_string:"x",new_string:$n},cwd:$d}' \
+            '{hook_event_name:"PreToolUse",tool_name:$t,tool_input:{file_path:$f,old_string:"x",new_string:$n,content:$n,pattern:$n},cwd:$d}' \
             | bash "$hook" >/dev/null 2>"$tmp/err" || rc=$?
         if [ "$rc" = "$want" ] && last_line_ok; then echo "ok   $name (exit $rc)"; else echo "FAIL $name: expected exit $want, got $rc: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
@@ -784,6 +785,29 @@ self_test() {
     expect "the named form passes: cd <absolute path of the clone> && git push -u origin <branch>" 0 "cd $repo && git push -u origin main"
     expect "the named form passes: gh pr create with its title and body file" 0 "gh pr create --base main --title 'T' --body-file b.md"
     expect "the named form passes: gh pr create --head of an existing reviewed branch" 0 "gh pr create --base main --title 'T' --body-file b.md --head main"
+    # Entry 478 (owner's yes of 2026-12-21): the two blocks of that day whose command only held text, behind a cd this hook
+    # cannot read. Both name the file tools too, and every form they name, run through this hook, is allowed.
+    local text_form="the Edit or Write tool for the file's text, the Grep tool for a search"
+    expect "a commit message heredoc that quotes the PR form blocks" 2 "cd $repo && cat > msg.txt <<'EOF'
+chore(hooks): name the form
+
+The form is cd <absolute path of the clone> &&
+gh pr create --base main --title T --body-file b.md
+EOF"
+    form_is "the commit message block names the file tools for text" allowed "$text_form"
+    form_is "the commit message block still names the PR form" allowed "cd <absolute path of the clone> && gh pr create --base main --title '<PR title>' --body-file <file>"
+    expect "a cd ~/... edit whose text names a push blocks" 2 "cd ~/some-workspace && python3 - <<'EOF'
+s = s.replace('x', '''y
+git push -u origin main
+''')
+EOF"
+    form_is "the cd ~/... block names the file tools for text" allowed "$text_form"
+    form_is "the cd ~/... block still names the push form" allowed "cd <absolute path of the clone> && git push -u origin <branch>"
+    file_tool "the named form passes: the Write tool with a text that names a push" 0 Write "$tmp/msg.txt" "cd ~/x && git push -u origin main"
+    file_tool "the named form passes: the Edit tool with a text that names a PR creation" 0 Edit "$tmp/msg.txt" "cd ~/x && gh pr create --base main"
+    file_tool "the named form passes: the Grep tool with a pattern that names a push" 0 Grep "$tmp/msg.txt" "git push"
+    expect "the named form passes: git -C <absolute path> push -u origin <branch>" 0 "git -C $repo push -u origin main"
+    expect "the named form passes: cd <absolute path of the clone> && gh pr create with its title and body file" 0 "cd $repo && gh pr create --base main --title 'T' --body-file b.md"
     expect "git -c alias (for the form)" 2 "git -c alias.p=push p"
     form_is "git -c alias.* ends with the stop sentence alone" stop
     expect "gh pr create --head of another owner (for the form)" 2 "gh pr create --head someone:branch"
