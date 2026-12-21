@@ -55,16 +55,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ## Tasks
 
-### directions-mode-by-activity-type
-- Type: task
-- Area: domain, data, core, androidApp, iosApp
-- Order: 50
-- Source: owner, start of roadmap step P2 (2026-12-21)
-- Problem: The record of roadmap step P2, named by the owner when starting the step (reason for a record: the records of a roadmap step). The directions request sends no `mode`, so every route is planned for driving whatever the activity type, and a route the service cannot find becomes the generic `DirectionsApiError` with the banner "The route could not be generated."
-- Done when: run and walk request walking directions and cycling requests bicycling directions, on both platforms; "no route found" is its own result (`RouteError.NoRouteFound` with the travel mode) and both platforms show it in the Route error banner (`design/route/spec.md#route.error-offline`): "No cycling route found here." for cycling, "No walking route found here." for run and walk (owner decision), with Reset and Try again, the points kept; unit tests show the mode of the request for each activity type and the handling of the no-route result.
-- Refs: `docs/roadmap.md` (P2); `data/src/commonMain/kotlin/dev/roozbahani/trailmetrics/data/directions/DirectionsRepositoryImpl.kt`; `design/route/spec.md#route.error-offline`.
-- Roadmap step: P2
-
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
