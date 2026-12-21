@@ -491,12 +491,11 @@ class RouteViewModelTest {
             viewModel.onAction(RouteAction.ResetClicked)
             testScheduler.runCurrent()
             // Reset keeps the chosen type (O2).
-            val resetState = RouteState(startPoint = START, selectedActivityType = ActivityType.Running)
-            assertEquals(resetState, viewModel.state.value)
+            assertEquals(RouteState(START, selectedActivityType = ActivityType.Running), viewModel.state.value)
             gate.complete(Unit)
             testScheduler.runCurrent()
 
-            assertEquals(resetState, viewModel.state.value)
+            assertEquals(RouteState(START, selectedActivityType = ActivityType.Running), viewModel.state.value)
             assertTrue(events.isEmpty())
         }
 
