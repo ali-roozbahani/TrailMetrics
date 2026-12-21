@@ -3,6 +3,13 @@
 Read from `SKILL.md`, "The plan". The rules are there; this file holds the plan file's format. A worked example of this project's
 plans (personal records on History) is in `project-profile`, `modules-and-epics.md`, "A worked example of a plan".
 
+**A new kind of settings file needs a "checker first" PR.** A change that adds a new kind of file to `config/workflow/` is planned
+as two PRs: first the one that teaches `scripts/check-workflow-config.sh` the new file, then the one that adds the file. The local
+review's `config-changes` input runs the BASE commit's copy of that check (`scripts/local-review-prepare.sh`), and that copy refuses a
+settings file it does not know, so the checker that knows the file must be on `main` before the PR that adds it. Why: F1
+(`epic-start-check-script-and-plan-checks`) had to be split in the middle of its build into #675 (the checker) and F1, which cost two
+owner decisions.
+
 ````markdown
 # Epic: <title>
 
