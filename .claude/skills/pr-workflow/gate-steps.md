@@ -61,8 +61,9 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   does not fail the step and is for the reviewer (`config-changes` in the review input). That input runs the BASE commit's copy of
   the check, which refuses a settings file it does not know, so a task that adds a new kind of file to `config/workflow/` is two PRs:
   first the one that teaches the check the file, then the one that adds it (`epic-orchestration`, `plan-format.md`, "checker first").
-  Another step of (a), in every gate and every `--static` too, keeps the method neutral (`scripts/check-neutral.sh`; in this project the step `neutral check`): it fails on a term of
-  this project in a method file, and on a method script that the list of method files (`config/workflow/neutral-files.txt`) lacks.
+  Another step of (a), in every gate and every `--static` too, keeps the method neutral (`scripts/check-neutral.sh`; in this project
+  the step `neutral check`): it fails on a term of this project in a method file, and on a method script that the list of method files
+  (`config/workflow/neutral-files.txt`) lacks.
   Group (w) holds the checks that only a change of certain files calls for (`gate_diff_has` in the engine): `gate wiring`
   (`scripts/checks/gate-wiring.sh`, which plants one violation per repo check and static check in a scratch copy and fails when the gate
   does not stop on it) runs when the branch's own diff has a file that can disconnect a check (`GATE_WIRING_PATHS` in
