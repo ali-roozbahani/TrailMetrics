@@ -237,30 +237,31 @@ final class RouteViewModelTests: XCTestCase {
         XCTAssertEqual(activityType, .cycling)
     }
 
+    /// The start point, a profile and no point: everything Start without a route needs but the type, so only the type
+    /// guard keeps the first tap from navigating (a route cannot be generated without a type).
     func test_onStartTrackingClicked_withoutActivityType_doesNotNavigate() async {
         var viewModel = makeViewModel(
             userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70))
         )
         await waitUntil { viewModel.startPoint != nil }
-        tapWaypoints(3, on: viewModel)
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
         XCTAssertNil(viewModel.selectedActivityType)
+        XCTAssertTrue(viewModel.waypoints.isEmpty, "Start without a route needs no point")
+        XCTAssertNil(viewModel.generatedRoute)
 
         viewModel.onStartTrackingClicked()
         await waitUntilOnlyReference(&viewModel)
-        // The later tap with a type and its route is the barrier: anything the first tap emitted would come before
-        // its event.
+        // The later tap with a type is the barrier: anything the first tap emitted would come before its event.
         viewModel.onActivityTypeSelected(.walking)
-        viewModel.onGenerateRouteClicked()
-        await waitUntil { viewModel.generatedRoute != nil }
         viewModel.onStartTrackingClicked()
 
         await waitUntil { !recorder.events.isEmpty }
         XCTAssertEqual(recorder.events.count, 1, "the tap without a type emitted something, got \(recorder.events)")
-        guard case let .navigateToTracking(_, _, activityType) = recorder.events.first else {
+        guard case let .navigateToTracking(_, plannedRoutePoints, activityType) = recorder.events.first else {
             return XCTFail("Expected navigateToTracking, got \(recorder.events)")
         }
+        XCTAssertEqual(plannedRoutePoints, [])
         XCTAssertEqual(activityType, .walking)
     }
 
