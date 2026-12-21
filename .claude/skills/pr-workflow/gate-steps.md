@@ -28,9 +28,10 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   the other list, the platform list (a heavy file; its path is in `project-profile`, `gate.md`), when the script tests things of that platform only. Never into a
   build job that does not run what the script tests; a job's name states what the job runs. `scripts/checks/self-tests.sh --check` fails
   on a script that has a self-test and is on neither list, and on another group in the tooling list.
-- **A new self-test case that can flake runs 5 times before the first push** (owner decision of 2026-12-21). When a new or changed
+- **A new self-test case that can flake runs 5 times before the push that carries it** (owner decision of 2026-12-21). When a new or changed
   case of a script's `--self-test` compares two runs with each other, or depends on time, order, random values or ids (a commit's
-  SHA is one), run the self-test of that file 5 times, one run after another, before the branch's first push; all 5 must be green.
+  SHA is one), run the self-test of that file 5 times, one run after another, before every push whose commits add or
+  change such a case: the branch's first push and any later one (a fix after a review or a red CI run). All 5 must be green.
   Only the self-tests of the files with such a case are repeated, not the group's. A red run is a defect of the case: fix it and
   run the 5 again, never push on "it passed the next time". The PR's Tier 1 names the file and the 5 results. These runs come on
   top of the gate, which still runs every self-test. Why: a case that compared two workspaces named by commit SHA failed about half
