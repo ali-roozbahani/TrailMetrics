@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-19.
+Owner: Ali. Last updated: 2026-12-21.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,14 +57,15 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-19)
+## Where we stand (2026-12-21)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
 - The Route screen matches its design on both apps (P1, epic `route-redesign`, #661).
+- Directions use the activity type's travel mode, and "no route found" is its own banner on both apps (P2, #683).
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
-- Not started: P2 to P9. No Google Play Developer account yet. No physical Android phone yet.
+- Not started: P3 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
 ## Fixed decisions
 
@@ -92,10 +93,10 @@ Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route
 
 ### P2 Directions by activity type
 Design: none needed. Board: `directions-mode-by-activity-type` (one task, no epic: owner decision of 2026-12-21).
-- [ ] First verify what the directions request sends today (`DirectionsRepositoryImpl.kt` sends no `mode`).
-- [ ] Run and walk use walking, cycling uses bicycling, on both platforms.
-- [ ] A "no route found" state is shown on both platforms with a clear message and a way to change points.
-- [ ] Unit tests: request carries the right mode for each activity type; no-route result is handled.
+- [x] First verify what the directions request sends today (`DirectionsRepositoryImpl.kt` sends no `mode`). (#683)
+- [x] Run and walk use walking, cycling uses bicycling, on both platforms. (#683)
+- [x] A "no route found" state is shown on both platforms with a clear message and a way to change points. (#683)
+- [x] Unit tests: request carries the right mode for each activity type; no-route result is handled. (#683)
 
 ### P3 Streak
 Design: part of `design/route/` (pill). Board: none yet.
