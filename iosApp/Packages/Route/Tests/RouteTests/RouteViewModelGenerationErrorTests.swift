@@ -69,7 +69,9 @@ final class RouteViewModelGenerationErrorTests: XCTestCase {
     }
 
     func test_onGenerateRouteClicked_requestCarriesTheTravelModeOfTheChosenType() async {
-        let expected: [(ActivityType, TravelMode)] = [(.running, .walking), (.walking, .walking), (.cycling, .bicycling)]
+        let expected: [(ActivityType, TravelMode)] = [
+            (.running, .walking), (.walking, .walking), (.cycling, .bicycling)
+        ]
         for (activityType, travelMode) in expected {
             let directionsRepository = FakeDirectionsRepository(failure: Self.noConnection)
             let (_, recorder) = await makeFailedViewModel(
