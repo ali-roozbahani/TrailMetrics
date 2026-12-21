@@ -7,7 +7,7 @@
 # any time; only the rewrite of the two logs under queue/ is not (see below).
 #
 # Usage:
-#   scripts/dev/clean-agent-workspace.sh [--dry-run] [<workspace dir>]
+#   scripts/dev/clean-agent-workspace.sh [--dry-run] [--verbose] [<workspace dir>]
 #   scripts/dev/clean-agent-workspace.sh --self-test
 #
 # Run it in the project: in its main clone or a linked worktree of it. The settings of the project
@@ -69,10 +69,11 @@
 # goes with it), is deleted when it is older than 3 days and kept otherwise, like a loose file. Any other entry that is
 # not a SHA-named directory is kept as unknown.
 #
-# Output: `deleted <name>` (with --dry-run: `would delete <name>`) per deleted file or record,
-# `trimmed <log>: removed <n> lines older than 3 days` (`would trim` with --dry-run) per trimmed log,
-# `kept, unknown: <name>` per unknown entry, then one summary line (a deleted task text counts as a file,
-# a kept one as fresh or in use; trimmed lines are not in it):
+# Output: one summary line, and with --verbose before it one line per entry (owner decision of 2026-12-20, entry 460: a
+# start of a session once printed about 92 KB of `kept, unknown` lines and buried the line after it): `deleted <name>` (with
+# --dry-run: `would delete <name>`) per deleted file or record, `trimmed <log>: removed <n> lines older than 3 days` (`would
+# trim` with --dry-run) per trimmed log, `kept, unknown: <name>` per unknown entry. Errors go to stderr either way. The
+# summary line (a deleted task text counts as a file, a kept one as fresh or in use; trimmed lines are not in it):
 #   clean-agent-workspace: removed <n> files, <m> review records; kept <f> fresh or in use, <u> unknown
 # (`would remove` with --dry-run). --dry-run deletes nothing.
 #
@@ -99,6 +100,10 @@ else
     time_string() { date -r "$1" +%Y-%m-%dT%H:%M:%S; }
 fi
 
+# detail <line>: a line of one deleted, trimmed or unknown entry, printed only with --verbose (entry 460); the summary
+# line and every error are printed always.
+detail() { [ "$VERBOSE" = 0 ] || printf '%s\n' "$1"; }
+
 is_old() { # is_old <path>: older than MAX_AGE_SECONDS
     local m
     m="$(mtime_of "$1")" || return 1
@@ -117,9 +122,9 @@ record_is_old() { # the record dir and every entry directly in it are old
 
 remove() { # remove <path> <name> <kind: file|record>
     if [ "$DRY_RUN" = 1 ]; then
-        echo "would delete $2"
+        detail "would delete $2"
     elif rm -rf -- "$1"; then
-        echo "deleted $2"
+        detail "deleted $2"
     else
         echo "clean-agent-workspace: could not delete $2" >&2
         FAILED=1
@@ -169,14 +174,14 @@ clean_task_texts() { # clean_task_texts <tasks dir> <queue file>
         [ -e "$e" ] || [ -L "$e" ] || continue
         name="${e##*/}"
         if [ -L "$e" ] || [ ! -f "$e" ] || ! [[ "$name" =~ ^[a-z0-9]+(-[a-z0-9]+)*\.md$ ]]; then
-            echo "kept, unknown: queue/tasks/$name"
+            detail "kept, unknown: queue/tasks/$name"
             UNKNOWN=$((UNKNOWN + 1))
             continue
         fi
         slug="${name%.md}"
         st="$(queue_status_of "$qf" "$slug")"
         if [ -z "$st" ]; then
-            echo "kept, unknown: queue/tasks/$name"
+            detail "kept, unknown: queue/tasks/$name"
             UNKNOWN=$((UNKNOWN + 1))
         elif { [ "$st" = merged ] || [ "$st" = dropped ]; } && is_old "$e"; then
             remove "$e" "queue/tasks/$name" file
@@ -202,13 +207,13 @@ trim_log() {
     total="${counts% *}"; keep="${counts#* }"
     [ "$total" -gt "$keep" ] || return 0
     if [ "$DRY_RUN" = 1 ]; then
-        echo "would trim $name: removed $((total - keep)) lines older than 3 days"
+        detail "would trim $name: removed $((total - keep)) lines older than 3 days"
         return 0
     fi
     tmp="$(mktemp "$f.tmp.XXXXXX")" || { FAILED=1; return 0; }
     if awk -F '\t' -v c="$CUTOFF" '
         $1 >= c || $1 !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/ { print }' "$f" > "$tmp" && mv -f "$tmp" "$f"; then
-        echo "trimmed $name: removed $((total - keep)) lines older than 3 days"
+        detail "trimmed $name: removed $((total - keep)) lines older than 3 days"
     else
         rm -f -- "$tmp"
         echo "clean-agent-workspace: could not trim $name" >&2
@@ -226,7 +231,7 @@ clean_blocked() {
         [ -e "$e" ] || [ -L "$e" ] || continue
         name="${e##*/}"
         if [ -L "$e" ] || [ ! -f "$e" ]; then
-            echo "kept, unknown: queue/subagent/blocked/$name"
+            detail "kept, unknown: queue/subagent/blocked/$name"
             UNKNOWN=$((UNKNOWN + 1))
         elif is_old "$e"; then
             remove "$e" "queue/subagent/blocked/$name" file
@@ -260,7 +265,7 @@ clean_records() {
             continue
         fi
         if [ -L "$e" ] || [ ! -d "$e" ] || ! [[ "$name" =~ $SHA_RE ]]; then
-            echo "kept, unknown: local-reviews/$name"
+            detail "kept, unknown: local-reviews/$name"
             UNKNOWN=$((UNKNOWN + 1))
             continue
         fi
@@ -361,7 +366,7 @@ clean() {
                 *) if [ -f "$e" ]; then clean_loose_file "$e" "$name"; continue; fi ;;
             esac
         fi
-        echo "kept, unknown: $name"
+        detail "kept, unknown: $name"
         UNKNOWN=$((UNKNOWN + 1))
     done
     if [ "$STATE" != "$WS" ] && [ -d "$STATE" ] && [ ! -L "$STATE" ]; then
@@ -451,7 +456,9 @@ STUB
         touch -t "$OLD" "$w/local-reviews/$(printf 'b%.0s' $(seq 40))"
     }
     # run [--dry-run] <workspace dir>: in that workspace's clone
-    run() { (cd "${!#}/$cl" && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" "$@"); }
+    # The cases read the per-entry lines, so the runs are verbose; "Summary only" below runs without it.
+    run() { (cd "${!#}/$cl" && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" --verbose "$@"); }
+    run_plain() { (cd "${!#}/$cl" && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" "$@"); }
 
     # 1. A real run.
     ws="$tmp/ws1"; make_ws "$ws"
@@ -489,6 +496,22 @@ STUB
     check "--dry-run keeps old records" there "$ws/local-reviews/$sha_old"
     check "--dry-run prints would delete" grep -qxF "would delete gate-x.log" <<<"$out"
     check "--dry-run summary" grep -qxF "clean-agent-workspace: would remove 7 files, 2 review records; kept 8 fresh or in use, 1 unknown" <<<"$out"
+
+    # 2b. Summary only (entry 460): without --verbose a run prints its one summary line and removes exactly what a
+    # verbose run removes; with --dry-run too.
+    local plain_ws="$tmp/ws2b-plain" verbose_ws="$tmp/ws2b-verbose"
+    make_ws "$plain_ws"; make_ws "$verbose_ws"
+    out="$(run_plain --dry-run "$plain_ws" 2>&1)" && rc=0 || rc=$?
+    check "summary only: --dry-run prints one line" [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ]
+    check "summary only: --dry-run's line is its summary" grep -qxF "clean-agent-workspace: would remove 7 files, 2 review records; kept 8 fresh or in use, 1 unknown" <<<"$out"
+    out="$(run_plain "$plain_ws" 2>&1)" && rc=0 || rc=$?
+    check "summary only: a run exits 0" [ "$rc" = 0 ]
+    check "summary only: a run prints one line" [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ]
+    check "summary only: that line is the summary" grep -qxF "clean-agent-workspace: removed 7 files, 2 review records; kept 8 fresh or in use, 1 unknown" <<<"$out"
+    out="$(run "$verbose_ws" 2>&1)" && rc=0 || rc=$?
+    check "summary only: --verbose prints the per-entry lines" grep -qxF "deleted commit-x.txt" <<<"$out"
+    check "summary only: --verbose ends with the same summary" [ "$(printf '%s\n' "$out" | tail -n 1)" = "clean-agent-workspace: removed 7 files, 2 review records; kept 8 fresh or in use, 1 unknown" ]
+    check "summary only: both runs leave the same files" [ "$(cd "$plain_ws" && find . -path "./$cl" -prune -o -print | sort)" = "$(cd "$verbose_ws" && find . -path "./$cl" -prune -o -print | sort)" ]
 
     # 3. A gh failure keeps every record (old files still go).
     ws="$tmp/ws3"; make_ws "$ws"
@@ -732,7 +755,7 @@ STUB
     check "guard: no start-agent.sh exits 2" [ "$rc" = 2 ]
     check "guard: nothing deleted" there "$tmp/wrong/pr-body-x.md"
     # from_clone <clone> <args>: the script in a clone, for a workspace that clone is not in
-    from_clone() { (cd "$1" && shift && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" "$@"); }
+    from_clone() { (cd "$1" && shift && PATH="$stub:$PATH" STUB_GH_HEADS="$tmp/heads" bash "$script" --verbose "$@"); }
     echo x >"$tmp/wrong/start-agent.sh"
     out="$(from_clone "$ws/$cl" "$tmp/wrong" 2>&1)" && rc=0 || rc=$?
     check "guard: another clone of the same name exits 2" [ "$rc" = 2 ]
@@ -797,13 +820,15 @@ STUB
 }
 
 DRY_RUN=0
+VERBOSE=0
 WS=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --self-test) self_test; exit $? ;;
         --dry-run) DRY_RUN=1 ;;
-        -*) echo "usage: $0 [--dry-run] [<workspace dir>] | --self-test" >&2; exit 2 ;;
-        *) [ -z "$WS" ] || { echo "usage: $0 [--dry-run] [<workspace dir>] | --self-test" >&2; exit 2; }; WS="$1" ;;
+        --verbose) VERBOSE=1 ;;
+        -*) echo "usage: $0 [--dry-run] [--verbose] [<workspace dir>] | --self-test" >&2; exit 2 ;;
+        *) [ -z "$WS" ] || { echo "usage: $0 [--dry-run] [--verbose] [<workspace dir>] | --self-test" >&2; exit 2; }; WS="$1" ;;
     esac
     shift
 done
