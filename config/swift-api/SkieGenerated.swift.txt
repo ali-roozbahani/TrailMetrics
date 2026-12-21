@@ -165,6 +165,13 @@ public enum ActivityType : Swift.Hashable, Swift.CaseIterable, Swift._ObjectiveC
         return (self as _ObjectiveCType).ordinal
     }
 
+    /**
+     Running and walking are routed on foot, cycling by bicycle (roadmap step P2).
+     */
+    public var travelMode: TrailMetricsShared.TravelMode {
+        return (self as _ObjectiveCType).travelMode
+    }
+
     public static var companion: TrailMetricsShared.__ActivityType.Companion {
         return TrailMetricsShared.__ActivityType.Companion.shared
     }
@@ -233,9 +240,13 @@ import Foundation
 extension TrailMetricsShared.DirectionsRepository {
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
-    public func getClosedRoute(startPoint: TrailMetricsShared.Coordinates, waypoints: [TrailMetricsShared.Coordinates]) async throws -> Any? {
+    public func getClosedRoute(
+        startPoint: TrailMetricsShared.Coordinates,
+        waypoints: [TrailMetricsShared.Coordinates],
+        travelMode: TrailMetricsShared.TravelMode
+    ) async throws -> Any? {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__5__getClosedRoute(dispatchReceiver: self, startPoint: startPoint, waypoints: waypoints, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__5__getClosedRoute(dispatchReceiver: self, startPoint: startPoint, waypoints: waypoints, travelMode: travelMode, suspendHandler: $0)
         }
     }
 
@@ -259,9 +270,9 @@ import Foundation
 extension TrailMetricsShared.GenerateClosedRouteUseCase {
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
-    public func invoke(draft: TrailMetricsShared.RouteDraft) async throws -> TrailMetricsShared.Route {
+    public func invoke(draft: TrailMetricsShared.RouteDraft, activityType: TrailMetricsShared.ActivityType) async throws -> TrailMetricsShared.Route {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__22__invoke(dispatchReceiver: self, draft: draft, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__22__invoke(dispatchReceiver: self, draft: draft, activityType: activityType, suspendHandler: $0)
         }
     }
 
@@ -423,6 +434,7 @@ extension TrailMetricsShared.Skie.Domain.RouteError {
         case locationUnavailable(TrailMetricsShared.RouteError.LocationUnavailable)
         case missingLocationPermission(TrailMetricsShared.RouteError.MissingLocationPermission)
         case noConnection(TrailMetricsShared.RouteError.NoConnection)
+        case noRouteFound(TrailMetricsShared.RouteError.NoRouteFound)
 
     }
 
@@ -439,6 +451,8 @@ public func onEnum<__Sealed : TrailMetricsShared.RouteError>(of sealed: __Sealed
         return TrailMetricsShared.Skie.Domain.RouteError.__Sealed.missingLocationPermission(sealed)
     } else if let sealed = sealed as? TrailMetricsShared.RouteError.NoConnection {
         return TrailMetricsShared.Skie.Domain.RouteError.__Sealed.noConnection(sealed)
+    } else if let sealed = sealed as? TrailMetricsShared.RouteError.NoRouteFound {
+        return TrailMetricsShared.Skie.Domain.RouteError.__Sealed.noRouteFound(sealed)
     } else {
         fatalError("Unknown subtype \(sealed). This error should not happen under normal circumstances since SirClass: TrailMetricsShared.RouteError is sealed.")
     }
@@ -918,6 +932,82 @@ extension TrailMetricsShared.TrackingState {
      */
     public func sessionMetrics() -> TrailMetricsShared.TrackingMetrics? {
         return TrailMetricsShared.TrackingMetricsUseCaseKt.sessionMetrics(self)
+    }
+
+}
+// ==== generated/Domain/Domain.TravelMode.swift
+
+import Foundation
+
+@frozen
+public enum TravelMode : Swift.Hashable, Swift.CaseIterable, Swift._ObjectiveCBridgeable {
+
+    case walking
+    case bicycling
+
+    /**
+     How the directions service routes between the points: on foot or by bicycle.
+     */
+    public var name: Swift.String {
+        return (self as _ObjectiveCType).name
+    }
+
+    /**
+     How the directions service routes between the points: on foot or by bicycle.
+     */
+    public var ordinal: Swift.Int32 {
+        return (self as _ObjectiveCType).ordinal
+    }
+
+    public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared.__TravelMode, result: inout TrailMetricsShared.TravelMode?) -> Swift.Void {
+        result = fromObjectiveC(source)
+    }
+
+    public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared.__TravelMode, result: inout TrailMetricsShared.TravelMode?) -> Swift.Bool {
+        result = fromObjectiveC(source)
+        return true
+    }
+
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared.__TravelMode?) -> Self {
+        return fromObjectiveC(source)
+    }
+
+    public func _bridgeToObjectiveC() -> TrailMetricsShared.__TravelMode {
+        switch self {
+        case .walking: return TrailMetricsShared.__TravelMode.walking as TrailMetricsShared.__TravelMode
+        case .bicycling: return TrailMetricsShared.__TravelMode.bicycling as TrailMetricsShared.__TravelMode
+        }
+    }
+
+    private static func fromObjectiveC(_ source: TrailMetricsShared.__TravelMode?) -> Self {
+        guard let source = source else {
+            fatalError("Couldn't map value of \(Swift.String(describing: source)) to TrailMetricsShared.TravelMode")
+        }
+        if source == TrailMetricsShared.__TravelMode.walking as TrailMetricsShared.__TravelMode {
+            return .walking
+        } else if source == TrailMetricsShared.__TravelMode.bicycling as TrailMetricsShared.__TravelMode {
+            return .bicycling
+        } else {
+            fatalError("Couldn't map value of \(Swift.String(describing: source)) to TrailMetricsShared.__TravelMode")
+        }
+    }
+
+    public typealias _ObjectiveCType = TrailMetricsShared.__TravelMode
+
+}
+
+extension TrailMetricsShared.TravelMode {
+
+    public func toKotlinEnum() -> TrailMetricsShared.__TravelMode {
+        return _bridgeToObjectiveC()
+    }
+
+}
+
+extension TrailMetricsShared.__TravelMode {
+
+    public func toSwiftEnum() -> TrailMetricsShared.TravelMode {
+        return TrailMetricsShared.TravelMode._unconditionallyBridgeFromObjectiveC(self)
     }
 
 }

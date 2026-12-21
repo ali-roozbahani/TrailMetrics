@@ -82,10 +82,13 @@ socket 15 s, request 30 s) and retries a failed attempt at most twice, with a
 short backoff, only after a timeout, a connection failure or an HTTP 5xx
 (`NetworkPolicy.kt`, tested in `DirectionsNetworkPolicyTest`).
 
-`DirectionsRepositoryImpl` returns `RouteError.NoConnection` when the call got
+`DirectionsRepositoryImpl` sends the travel mode it is given (`mode=walking` or
+`mode=bicycling`). It returns `RouteError.NoRouteFound` with that mode when the
+service has no route (status `ZERO_RESULTS`, or `OK` with no routes),
+`RouteError.NoConnection` when the call got
 no response after those retries (a timeout or a connection failure), and
 `RouteError.DirectionsApiError` for every other directions failure: HTTP,
-response parsing or non-`OK` status (via `safeApiCall`), no routes, and a
+response parsing or any other non-`OK` status (via `safeApiCall`), and a
 malformed overview polyline
 (`decodePolyline` throws `IllegalArgumentException` for truncated input and
 for a character outside the encoded range `?`..`~`,

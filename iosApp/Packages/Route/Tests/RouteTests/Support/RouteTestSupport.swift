@@ -41,23 +41,20 @@ func makeViewModel(
     )
 }
 
-/// A ViewModel with its start point loaded, `activityType` chosen (none for nil), three waypoints tapped and a
-/// generated route.
+/// A ViewModel with its start point loaded, `activityType` chosen, three waypoints tapped and a generated route.
 @MainActor
 func makeViewModelWithGeneratedRoute(
     locationRepository: FakeLocationRepository = FakeLocationRepository(location: RouteFixtures.startPoint),
     userProfileRepository: FakeUserProfileRepository = FakeUserProfileRepository(),
-    activityType: ActivityType? = .running
+    activityType: ActivityType = .running
 ) async -> RouteViewModel {
     let viewModel = makeViewModel(
         locationRepository: locationRepository,
         userProfileRepository: userProfileRepository
     )
     await waitUntil { viewModel.startPoint != nil }
-    // The screen enables Generate and hands over to Tracking only with a chosen type.
-    if let activityType {
-        viewModel.onActivityTypeSelected(activityType)
-    }
+    // A route needs a chosen type: it decides the directions call's travel mode.
+    viewModel.onActivityTypeSelected(activityType)
     tapWaypoints(3, on: viewModel)
     viewModel.onGenerateRouteClicked()
     await waitUntil { viewModel.generatedRoute != nil }

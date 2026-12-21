@@ -167,7 +167,10 @@ final class RouteViewModelGenerationTests: XCTestCase {
         XCTAssertEqual(viewModel.selectedActivityType, .cycling)
         XCTAssertTrue(viewModel.isLoading)
         await waitUntil { self.directionsRepository.requests.count == 2 }
-        XCTAssertEqual(directionsRepository.requests.last, directionsRepository.requests.first, "the same points again")
+        let (first, last) = (directionsRepository.requests.first, directionsRepository.requests.last)
+        XCTAssertEqual(last?.startPoint, first?.startPoint, "the same points again")
+        XCTAssertEqual(last?.waypoints, first?.waypoints, "the same points again")
+        XCTAssertEqual(directionsRepository.requests.map(\.travelMode), [.walking, .bicycling])
 
         directionsRepository.release(requestAt: 1)
         await waitUntil { viewModel.generatedRoute != nil }
@@ -217,19 +220,18 @@ final class RouteViewModelGenerationTests: XCTestCase {
         return viewModel
     }
 
-    /// A ViewModel with its start point and three waypoints whose first Generate is held
+    /// A ViewModel with `activityType`, its start point and three waypoints whose first Generate is held
     /// in the directions fake, plus a recorder of its events.
     private func makeGeneratingViewModel(
         directionsRepository: FakeDirectionsRepository? = nil,
-        activityType: ActivityType? = nil
+        activityType: ActivityType = .running
     ) async -> (RouteViewModel, EventRecorder) {
         let directionsRepository = directionsRepository ?? self.directionsRepository
         let viewModel = makeViewModel(directionsRepository: directionsRepository)
         let recorder = EventRecorder(viewModel.makeEventsStream())
         await waitUntil { viewModel.startPoint != nil }
-        if let activityType {
-            viewModel.onActivityTypeSelected(activityType)
-        }
+        // A request needs a chosen type: it decides the travel mode.
+        viewModel.onActivityTypeSelected(activityType)
         tapWaypoints(3, on: viewModel)
         viewModel.onGenerateRouteClicked()
         await waitUntil { directionsRepository.requests.count == 1 }

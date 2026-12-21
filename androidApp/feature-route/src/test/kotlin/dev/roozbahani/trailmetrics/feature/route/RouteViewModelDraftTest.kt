@@ -257,7 +257,7 @@ class RouteViewModelDraftTest {
         viewModel.onAction(RouteAction.MapTapped(WP_B))
         viewModel.onAction(RouteAction.MapTapped(WP_C))
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.WaypointRemoved(b))
         testScheduler.runCurrent()

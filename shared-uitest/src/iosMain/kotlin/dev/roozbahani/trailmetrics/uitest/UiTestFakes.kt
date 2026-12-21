@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
@@ -144,7 +145,11 @@ internal class UiTestDirectionsRepository(
     private val scenario: UiTestScenario,
     private val controls: UiTestControls
 ) : DirectionsRepository {
-    override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> {
+    override suspend fun getClosedRoute(
+        startPoint: Coordinates,
+        waypoints: List<Coordinates>,
+        travelMode: TravelMode
+    ): Result<Route> {
         controls.countDirectionsRequest()
         controls.awaitReleaseIfHeld(UiTestHeldCall.Directions)
         controls.countDirectionsCompleted()

@@ -163,7 +163,7 @@ class RouteViewModelStartWithoutRouteTest {
             testScheduler.runCurrent()
             viewModel.onAction(RouteAction.ActivityTypeSelected(CHOSEN_TYPE))
             listOf(WP_A, WP_B, WP_C).forEach { viewModel.onAction(RouteAction.MapTapped(it)) }
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
             val gate = holdProfileReads()
             viewModel.tapStart()

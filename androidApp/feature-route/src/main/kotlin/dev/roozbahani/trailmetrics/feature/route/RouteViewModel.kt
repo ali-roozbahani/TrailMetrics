@@ -147,6 +147,8 @@ class RouteViewModel(
         if (generationJob?.isActive == true) return
         val state = _state.value
         val startPoint = state.startPoint ?: return
+        // The type decides the travel mode; Generate is disabled until one is chosen.
+        val activityType = state.selectedActivityType ?: return
 
         // Only RouteError is caught below, so cancellation always stops this coroutine before it
         // writes state or sends an event.
@@ -159,7 +161,7 @@ class RouteViewModel(
             )
 
             try {
-                val route = generateClosedRouteUseCase(draftRoute)
+                val route = generateClosedRouteUseCase(draftRoute, activityType)
                 _state.update { it.copy(isLoading = false, generatedRoute = route) }
                 routeDraftKeeper.savePlan(_state.value)
             } catch (error: RouteError) {

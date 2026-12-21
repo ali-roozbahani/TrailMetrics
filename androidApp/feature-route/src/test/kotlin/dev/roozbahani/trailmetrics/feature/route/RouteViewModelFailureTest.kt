@@ -126,7 +126,7 @@ class RouteViewModelFailureTest {
             val events = collectEvents(viewModel)
             testScheduler.runCurrent()
             viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
             userProfileRepository.getUserProfileFailure = IllegalStateException("database locked")
 
@@ -145,7 +145,7 @@ class RouteViewModelFailureTest {
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertEquals(emptyList(), events)
@@ -163,7 +163,7 @@ class RouteViewModelFailureTest {
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertEquals(emptyList(), events)

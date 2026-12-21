@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
@@ -89,8 +90,11 @@ class FakeLogger : Logger {
 
 /** Fails every call: only the wiring of a use case on it is tested. */
 class FakeDirectionsRepository : DirectionsRepository {
-    override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> =
-        Result.failure(IllegalStateException("not used"))
+    override suspend fun getClosedRoute(
+        startPoint: Coordinates,
+        waypoints: List<Coordinates>,
+        travelMode: TravelMode
+    ): Result<Route> = Result.failure(IllegalStateException("not used"))
 }
 
 /** Holds the activities in a flow; saving appends one with the next id. */

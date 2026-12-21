@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.calculateRouteProgress
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -111,8 +112,8 @@ class UiTestFakesTest {
         runTest {
             val launch = launchUiTest(UiTestScenario.NoConnectionThenRoute)
 
-            val first = launch.directions.getClosedRoute(UiTestFixtures.start, emptyList())
-            val second = launch.directions.getClosedRoute(UiTestFixtures.start, emptyList())
+            val first = launch.directions.getClosedRoute(UiTestFixtures.start, emptyList(), TravelMode.Walking)
+            val second = launch.directions.getClosedRoute(UiTestFixtures.start, emptyList(), TravelMode.Walking)
 
             assertIs<RouteError.NoConnection>(first.exceptionOrNull())
             assertEquals(UiTestFixtures.route, second.getOrNull())
@@ -125,7 +126,7 @@ class UiTestFakesTest {
             val launch = launchUiTest(UiTestScenario.RouteThroughPins)
             val pins = UiTestFixtures.route.points.drop(1).take(3).map { it.coordinates }
 
-            val call = async { launch.directions.getClosedRoute(UiTestFixtures.start, pins) }
+            val call = async { launch.directions.getClosedRoute(UiTestFixtures.start, pins, TravelMode.Walking) }
             testScheduler.runCurrent()
             assertFalse(call.isCompleted, "the directions call completed while held")
             launch.controls.releaseHeldCalls()
@@ -144,7 +145,7 @@ class UiTestFakesTest {
             .filterNot { it.firstDirectionsHasNoConnection || it.heldCall == UiTestHeldCall.Directions }
             .forEach { scenario ->
                 val launch = launchUiTest(scenario)
-                val first = launch.directions.getClosedRoute(UiTestFixtures.start, emptyList())
+                val first = launch.directions.getClosedRoute(UiTestFixtures.start, emptyList(), TravelMode.Walking)
                 assertEquals(UiTestFixtures.route, first.getOrNull(), "$scenario: first directions call")
                 stopKoin()
             }
@@ -203,8 +204,8 @@ class UiTestFakesTest {
     @Test
     fun `GenerateTwice counts both held directions requests and completes both after release`() = runTest {
         val launch = launchUiTest(UiTestScenario.GenerateTwice)
-        val first = async { launch.directions.getClosedRoute(UiTestFixtures.start, emptyList()) }
-        val second = async { launch.directions.getClosedRoute(UiTestFixtures.start, emptyList()) }
+        val first = async { launch.directions.getClosedRoute(UiTestFixtures.start, emptyList(), TravelMode.Walking) }
+        val second = async { launch.directions.getClosedRoute(UiTestFixtures.start, emptyList(), TravelMode.Walking) }
         testScheduler.runCurrent()
         assertEquals(2, launch.controls.directionsRequestCount)
         assertEquals(0, launch.controls.directionsCompletedCount)

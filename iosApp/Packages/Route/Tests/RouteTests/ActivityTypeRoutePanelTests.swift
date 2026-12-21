@@ -32,5 +32,11 @@ final class ActivityTypeRoutePanelTests: XCTestCase {
     func test_bannerText_isTheErrorsKey() {
         XCTAssertEqual(RouteGenerationError.noConnection.bannerText, Text("route_error_no_connection", bundle: .module))
         XCTAssertEqual(RouteGenerationError.other.bannerText, Text("route_error_other", bundle: .module))
+        XCTAssertEqual(
+            RouteGenerationError.noCyclingRoute.bannerText, Text("route_error_no_cycling_route", bundle: .module)
+        )
+        XCTAssertEqual(
+            RouteGenerationError.noWalkingRoute.bannerText, Text("route_error_no_walking_route", bundle: .module)
+        )
     }
 }

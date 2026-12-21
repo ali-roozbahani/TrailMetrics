@@ -78,7 +78,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         tapWaypoints(*waypoints)
         directionsRepository.gate = gate
-        onAction(RouteAction.GenerateRouteClicked)
+        clickGenerateRoute()
         testScheduler.runCurrent()
     }
 
@@ -184,7 +184,7 @@ class RouteViewModelTest {
         val viewModel = createViewModel()
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C, WP_D)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         assertEquals(GENERATED_ROUTE, viewModel.state.value.generatedRoute)
 
@@ -217,7 +217,7 @@ class RouteViewModelTest {
             val viewModel = createViewModel()
             testScheduler.runCurrent()
             viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
 
             viewModel.onAction(RouteAction.WaypointRemoved(RoutePoint(WP_D, 3)))
@@ -259,7 +259,7 @@ class RouteViewModelTest {
             assertEquals(listOf<RouteEvent>(withoutRoute), events)
 
             directionsRepository.closedRouteResult = Result.success(OTHER_ROUTE)
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
             viewModel.onAction(RouteAction.StartTrackingClicked)
             testScheduler.runCurrent()
@@ -300,7 +300,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertTrue(viewModel.state.value.isLoading)
@@ -323,7 +323,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertFalse(viewModel.state.value.isLoading)
@@ -338,7 +338,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertFalse(viewModel.state.value.isLoading)
@@ -354,7 +354,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertFalse(viewModel.state.value.isLoading)
@@ -380,7 +380,7 @@ class RouteViewModelTest {
                 testScheduler.runCurrent()
                 viewModel.tapWaypoints(WP_A, WP_B, WP_C)
 
-                viewModel.onAction(RouteAction.GenerateRouteClicked)
+                viewModel.clickGenerateRoute()
                 testScheduler.runCurrent()
 
                 assertEquals(generationError to emptyList(), viewModel.state.value.generationError to events, "$error")
@@ -394,11 +394,11 @@ class RouteViewModelTest {
         val viewModel = createViewModel()
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         directionsRepository.closedRouteResult = Result.success(GENERATED_ROUTE)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertEquals(GENERATED_ROUTE, viewModel.state.value.generatedRoute)
@@ -414,7 +414,7 @@ class RouteViewModelTest {
         val secondGate = CompletableDeferred<Unit>()
         tapAndGenerate(WP_A, WP_B, WP_C, gate = firstGate)
         directionsRepository.gate = secondGate
-        onAction(RouteAction.GenerateRouteClicked)
+        clickGenerateRoute()
         testScheduler.runCurrent()
         return firstGate to secondGate
     }
@@ -490,11 +490,12 @@ class RouteViewModelTest {
 
             viewModel.onAction(RouteAction.ResetClicked)
             testScheduler.runCurrent()
-            assertEquals(RouteState(startPoint = START), viewModel.state.value)
+            // Reset keeps the chosen type (O2).
+            assertEquals(RouteState(START, selectedActivityType = ActivityType.Running), viewModel.state.value)
             gate.complete(Unit)
             testScheduler.runCurrent()
 
-            assertEquals(RouteState(startPoint = START), viewModel.state.value)
+            assertEquals(RouteState(START, selectedActivityType = ActivityType.Running), viewModel.state.value)
             assertTrue(events.isEmpty())
         }
 
@@ -510,7 +511,7 @@ class RouteViewModelTest {
             val currentGate = CompletableDeferred<Unit>()
             directionsRepository.gate = currentGate
 
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
             cancelledGate.complete(Unit)
             testScheduler.runCurrent()
@@ -535,7 +536,7 @@ class RouteViewModelTest {
             assertEquals(GENERATED_ROUTE, viewModel.state.value.generatedRoute)
             directionsRepository.closedRouteResult = Result.success(OTHER_ROUTE)
 
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
 
             assertEquals(OTHER_ROUTE, viewModel.state.value.generatedRoute)
@@ -593,7 +594,7 @@ class RouteViewModelTest {
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         viewModel.onAction(RouteAction.StartTrackingClicked)
@@ -609,7 +610,7 @@ class RouteViewModelTest {
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Walking))
 
@@ -657,7 +658,7 @@ class RouteViewModelTest {
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         viewModel.onAction(RouteAction.StartTrackingClicked)
@@ -702,7 +703,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.UserProfileSaved(72.5))
         testScheduler.runCurrent()
@@ -729,7 +730,7 @@ class RouteViewModelTest {
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         userProfileRepository.userProfile = PROFILE
         assertNull(viewModel.state.value.userProfile)
@@ -779,7 +780,7 @@ class RouteViewModelTest {
             val viewModel = createViewModel()
             testScheduler.runCurrent()
             viewModel.tapWaypoints(WP_A, WP_B, WP_C)
-            viewModel.onAction(RouteAction.GenerateRouteClicked)
+            viewModel.clickGenerateRoute()
             testScheduler.runCurrent()
             viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))
             locationRepository.currentLocationResult = Result.success(OTHER_START)

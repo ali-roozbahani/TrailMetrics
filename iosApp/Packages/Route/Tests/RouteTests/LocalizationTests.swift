@@ -39,6 +39,12 @@ final class LocalizationTests: XCTestCase {
         LocalizationAssertions.assertResolves(
             key: "route_error_other", to: "The route could not be generated. Your points are kept.", in: .module
         )
+        LocalizationAssertions.assertResolves(
+            key: "route_error_no_cycling_route", to: "No cycling route found here.", in: .module
+        )
+        LocalizationAssertions.assertResolves(
+            key: "route_error_no_walking_route", to: "No walking route found here.", in: .module
+        )
         LocalizationAssertions.assertResolves(key: "Try again", to: "Try again", in: .module)
     }
 

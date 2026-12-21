@@ -18,6 +18,7 @@ import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -383,7 +384,11 @@ class RouteSpecScreenshotTest {
             gate.complete(Unit)
         }
 
-        override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> {
+        override suspend fun getClosedRoute(
+            startPoint: Coordinates,
+            waypoints: List<Coordinates>,
+            travelMode: TravelMode
+        ): Result<Route> {
             gate.await()
             if (failsWithNoConnection) return Result.failure(RouteError.NoConnection(IOException("UI test: offline")))
             val points = (listOf(startPoint) + waypoints + startPoint).mapIndexed { index, coordinates ->

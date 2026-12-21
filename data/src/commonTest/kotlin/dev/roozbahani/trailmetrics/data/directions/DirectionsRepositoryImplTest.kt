@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.data.common.mockHttpClient
 import dev.roozbahani.trailmetrics.data.common.respondJson
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteError
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -30,7 +31,7 @@ class DirectionsRepositoryImplTest {
             legDistances = listOf(1200, 800),
         )
 
-        val route = repository.getClosedRoute(start, waypoints).getOrThrow()
+        val route = repository.getClosedRoute(start, waypoints, TravelMode.Walking).getOrThrow()
 
         assertEquals(
             PolylineFixtures.REFERENCE_POINTS,
@@ -43,7 +44,7 @@ class DirectionsRepositoryImplTest {
     fun `truncated polyline returns DirectionsApiError`() = runTest {
         val repository = repositoryRespondingWith(polyline = PolylineFixtures.TRUNCATED)
 
-        val result = repository.getClosedRoute(start, waypoints)
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertTrue(result.isFailure)
         assertIs<RouteError.DirectionsApiError>(result.exceptionOrNull())
@@ -53,7 +54,7 @@ class DirectionsRepositoryImplTest {
     fun `polyline with an unterminated final chunk returns DirectionsApiError`() = runTest {
         val repository = repositoryRespondingWith(polyline = PolylineFixtures.UNTERMINATED)
 
-        val result = repository.getClosedRoute(start, waypoints)
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertTrue(result.isFailure)
         assertIs<RouteError.DirectionsApiError>(result.exceptionOrNull())
@@ -63,7 +64,7 @@ class DirectionsRepositoryImplTest {
     fun `polyline with a character outside the encoded range returns DirectionsApiError`() = runTest {
         val repository = repositoryRespondingWith(polyline = PolylineFixtures.BELOW_RANGE)
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints, TravelMode.Walking))
 
         assertIs<IllegalArgumentException>(cause)
     }
@@ -72,20 +73,19 @@ class DirectionsRepositoryImplTest {
     fun `empty polyline currently returns a successful route with no points`() = runTest {
         val repository = repositoryRespondingWith(polyline = "", legDistances = listOf(500))
 
-        val route = repository.getClosedRoute(start, waypoints).getOrThrow()
+        val route = repository.getClosedRoute(start, waypoints, TravelMode.Walking).getOrThrow()
 
         assertEquals(emptyList(), route.points)
         assertEquals(500.0, route.distanceMeters)
     }
 
     @Test
-    fun `ZERO_RESULTS status returns DirectionsApiError carrying the status`() = runTest {
+    fun `ZERO_RESULTS status returns NoRouteFound for the requested travel mode`() = runTest {
         val repository = repository { respondJson("""{"status":"ZERO_RESULTS","routes":[]}""") }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Bicycling)
 
-        assertIs<IllegalArgumentException>(cause)
-        assertEquals("API returned status: ZERO_RESULTS", cause.message)
+        assertEquals(RouteError.NoRouteFound(TravelMode.Bicycling), result.exceptionOrNull())
     }
 
     @Test
@@ -93,30 +93,28 @@ class DirectionsRepositoryImplTest {
         val body = """{"status":"REQUEST_DENIED","error_message":"The provided API key is invalid.","routes":[]}"""
         val repository = repository { respondJson(body) }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints, TravelMode.Walking))
 
         assertIs<IllegalArgumentException>(cause)
         assertEquals("API returned status: REQUEST_DENIED", cause.message)
     }
 
     @Test
-    fun `OK status with an empty routes list returns DirectionsApiError for no routes`() = runTest {
+    fun `OK status with an empty routes list returns NoRouteFound for the requested travel mode`() = runTest {
         val repository = repository { respondJson("""{"status":"OK","routes":[]}""") }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
-        assertIs<IllegalStateException>(cause)
-        assertEquals("No routes found", cause.message)
+        assertEquals(RouteError.NoRouteFound(TravelMode.Walking), result.exceptionOrNull())
     }
 
     @Test
-    fun `OK status without a routes key returns DirectionsApiError for no routes`() = runTest {
+    fun `OK status without a routes key returns NoRouteFound for the requested travel mode`() = runTest {
         val repository = repository { respondJson("""{"status":"OK"}""") }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Bicycling)
 
-        assertIs<IllegalStateException>(cause)
-        assertEquals("No routes found", cause.message)
+        assertEquals(RouteError.NoRouteFound(TravelMode.Bicycling), result.exceptionOrNull())
     }
 
     @Test
@@ -129,7 +127,7 @@ class DirectionsRepositoryImplTest {
         )
         val repository = repository { respondJson(body) }
 
-        val route = repository.getClosedRoute(start, waypoints).getOrThrow()
+        val route = repository.getClosedRoute(start, waypoints, TravelMode.Walking).getOrThrow()
 
         assertEquals(
             PolylineFixtures.REFERENCE_POINTS,
@@ -148,7 +146,7 @@ class DirectionsRepositoryImplTest {
             )
         }
 
-        val result = repository.getClosedRoute(start, waypoints)
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertIs<RouteError.DirectionsApiError>(result.exceptionOrNull())
     }
@@ -157,7 +155,7 @@ class DirectionsRepositoryImplTest {
     fun `malformed JSON body returns DirectionsApiError`() = runTest {
         val repository = repository { respondJson("""{"status":"OK","routes":[{"overview_polyline":""") }
 
-        val result = repository.getClosedRoute(start, waypoints)
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertIs<RouteError.DirectionsApiError>(result.exceptionOrNull())
     }
@@ -166,7 +164,7 @@ class DirectionsRepositoryImplTest {
     fun `exception thrown by the engine is returned as DirectionsApiError wrapping it`() = runTest {
         val repository = repository { throw IllegalStateException("network down") }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints, TravelMode.Walking))
 
         // Not assertSame: on the JVM, coroutines stack-trace recovery may rethrow a copy across the
         // suspend boundary inside Ktor.
@@ -178,7 +176,7 @@ class DirectionsRepositoryImplTest {
     fun `CancellationException thrown by the engine is rethrown instead of returned as a failure`() = runTest {
         val repository = repository { throw CancellationException("cancelled") }
 
-        assertFailsWith<CancellationException> { repository.getClosedRoute(start, waypoints) }
+        assertFailsWith<CancellationException> { repository.getClosedRoute(start, waypoints, TravelMode.Walking) }
     }
 
     @Test
@@ -211,6 +209,20 @@ class DirectionsRepositoryImplTest {
     }
 
     @Test
+    fun `request sends mode walking for the walking travel mode`() = runTest {
+        val request = captureRequest(waypoints, TravelMode.Walking)
+
+        assertEquals("walking", request.url.parameters["mode"])
+    }
+
+    @Test
+    fun `request sends mode bicycling for the bicycling travel mode`() = runTest {
+        val request = captureRequest(waypoints, TravelMode.Bicycling)
+
+        assertEquals("bicycling", request.url.parameters["mode"])
+    }
+
+    @Test
     fun `request sends the api key`() = runTest {
         val request = captureRequest(waypoints)
 
@@ -226,7 +238,7 @@ class DirectionsRepositoryImplTest {
         )
         val repository = repository { respondJson(body, status = HttpStatusCode.ServiceUnavailable) }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints, TravelMode.Walking))
 
         assertEquals("HTTP 503 Service Unavailable", cause.message)
     }
@@ -241,7 +253,7 @@ class DirectionsRepositoryImplTest {
             )
         }
 
-        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints))
+        val cause = apiErrorCause(repository.getClosedRoute(start, waypoints, TravelMode.Walking))
 
         assertEquals("HTTP 500 Internal Server Error", cause.message)
     }
@@ -261,7 +273,10 @@ class DirectionsRepositoryImplTest {
         return repository { respondJson(body) }
     }
 
-    private suspend fun captureRequest(waypoints: List<Coordinates>): HttpRequestData {
+    private suspend fun captureRequest(
+        waypoints: List<Coordinates>,
+        travelMode: TravelMode = TravelMode.Walking,
+    ): HttpRequestData {
         var captured: HttpRequestData? = null
         val body = DirectionsResponseFixtures.response(
             routes = listOf(DirectionsResponseFixtures.route(PolylineFixtures.REFERENCE)),
@@ -271,7 +286,7 @@ class DirectionsRepositoryImplTest {
             respondJson(body)
         }
 
-        repository.getClosedRoute(start, waypoints).getOrThrow()
+        repository.getClosedRoute(start, waypoints, travelMode).getOrThrow()
 
         return checkNotNull(captured) { "no request reached the engine" }
     }

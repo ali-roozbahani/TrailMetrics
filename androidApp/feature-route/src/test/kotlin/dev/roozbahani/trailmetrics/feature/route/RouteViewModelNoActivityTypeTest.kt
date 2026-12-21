@@ -108,15 +108,18 @@ class RouteViewModelNoActivityTypeTest {
     }
 
     @Test
-    fun `starting tracking with a profile and a route but no activity type emits nothing`() = runTest(testScheduler) {
+    fun `Generate with no activity type calls no directions, and Start then emits nothing`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
         testScheduler.runCurrent()
         viewModel.tapWaypoints(WP_A, WP_B, WP_C)
+
+        // The type decides the travel mode, so there is no request to make without one.
         viewModel.onAction(RouteAction.GenerateRouteClicked)
         testScheduler.runCurrent()
-        assertEquals(GENERATED_ROUTE, viewModel.state.value.generatedRoute)
+        assertTrue(directionsRepository.requests.isEmpty())
+        assertNull(viewModel.state.value.generatedRoute)
 
         viewModel.onAction(RouteAction.StartTrackingClicked)
         testScheduler.runCurrent()

@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.data.directions
 
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +13,10 @@ import kotlinx.coroutines.withContext
  * the repository from a real dispatcher, so this only puts the test back on real time.
  */
 class RealTimeDirectionsRepository(private val delegate: DirectionsRepository) : DirectionsRepository {
-    override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> =
-        withContext(Dispatchers.Default) { delegate.getClosedRoute(startPoint, waypoints) }
+    override suspend fun getClosedRoute(
+        startPoint: Coordinates,
+        waypoints: List<Coordinates>,
+        travelMode: TravelMode
+    ): Result<Route> =
+        withContext(Dispatchers.Default) { delegate.getClosedRoute(startPoint, waypoints, travelMode) }
 }
