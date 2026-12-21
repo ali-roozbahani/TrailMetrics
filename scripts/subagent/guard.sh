@@ -97,9 +97,10 @@
 # file's time, is the known limit of this guard (guard-sees-names-split-by-variables); `worktree.sh take` and the review
 # remain the check. A call without an `agent_id` writes no record (the hook input of this repository's runs carries it).
 #
-# Every block message ends with STOP_SENTENCE (owner decision of 2026-12-15): the worker does not run the call again in
-# other words, in pieces or with another command or tool, but stops that step and reports it. No message invites a
-# rewording. Not done here, and queued as owner entries with a plan first: the git rule by subcommand with a list of
+# Every block message ends with exactly one of two last lines (owner decisions of 2026-12-15 and 2026-12-21, entry 466): the
+# stop sentence, STOP_SENTENCE, or, where the block has a real next step, one `Allowed form: <form>` line per form and then
+# ALLOWED_SENTENCE. Either way the worker does not run the call again in other words, in pieces or with another command
+# or tool: it uses the named form or stops that step and reports it. No message invites a rewording. Not done here, and queued as owner entries with a plan first: the git rule by subcommand with a list of
 # options per read-only subcommand (guard-git-rule-option-allowlist), and names split by a variable, a glob or a
 # substitution (guard-sees-names-split-by-variables).
 #
@@ -184,10 +185,23 @@ log_call() { # log_call <exit status of the guard> [<reason>]
     return 0
 }
 
-# Every block message ends with this sentence and never invites a rewording (owner decision of 2026-12-15).
+# Every block message ends with exactly one of two last lines and never invites a rewording (owner decisions of 2026-12-15
+# and, for the two forms, of 2026-12-21, queue entry 466, as the push hooks have them). A block whose next step is a real
+# allowed form (deny_form) prints its reason, one `Allowed form: <form>` line per form and then ALLOWED_SENTENCE. Every
+# other block (deny), a deliberate no among them (a secrets file, the guard's records, a push, the orchestrator's tools),
+# prints its reason and then STOP_SENTENCE, with no `Allowed form:` line.
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
+ALLOWED_SENTENCE="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
 DENY_REASON=""
-deny() { DENY_REASON="$* $STOP_SENTENCE"; echo "$WORKER guard: $DENY_REASON" >&2; mark_block; exit 2; }
+deny() { DENY_REASON="$* $STOP_SENTENCE"; printf '%s\n%s\n' "$WORKER guard: $*" "$STOP_SENTENCE" >&2; mark_block; exit 2; }
+# deny_form <reason> <form>...: a block with one or more allowed forms.
+deny_form() {
+    local reason="$1" f
+    shift
+    DENY_REASON="$reason Allowed form: $* $ALLOWED_SENTENCE"
+    { printf '%s\n' "$WORKER guard: $reason"; for f in "$@"; do printf 'Allowed form: %s\n' "$f"; done; printf '%s\n' "$ALLOWED_SENTENCE"; } >&2
+    mark_block; exit 2
+}
 
 # mark_block: the record of a block of this agent (header, "After a first block"). Its failure never changes a decision.
 mark_block() {
@@ -538,7 +552,8 @@ after_block() {
             p="$(printf '%s' "$input" | jq -r '.tool_input.path // empty' 2>/dev/null)"
             g="$(printf '%s' "$input" | jq -r '.tool_input.glob // empty' 2>/dev/null)"
             names_secret "$p$g" "$DOTENV_PATH_RE" && deny "the search names a git-ignored secrets file; it is not read"
-            [ -n "$p" ] || deny "$mode; a search needs the absolute path of one of its own allowed paths"
+            [ -n "$p" ] || deny_form "$mode; a search needs the absolute path of one of its own allowed paths" \
+                "the same search with the absolute path of one of its own allowed paths in $own as its path"
             case "$g" in /* | *..*) deny "$mode; the search's glob '$g' leaves the path" ;; esac
             own_path_ok "$own" "$p" grep || deny "$mode; '$p' is not one of its own allowed paths in $own"
             ;;
@@ -547,7 +562,8 @@ after_block() {
             g="$(printf '%s' "$input" | jq -r '.tool_input.path // empty' 2>/dev/null)"
             case "$p" in /*) ;; *) [ -n "$g" ] && p="${g%/}/$p" ;; esac
             names_secret "$p" "$DOTENV_PATH_RE" && deny "the pattern names a git-ignored secrets file; it is not read"
-            case "$p" in /*) ;; *) deny "$mode; a pattern needs the absolute path of one of its own allowed paths" ;; esac
+            case "$p" in /*) ;; *) deny_form "$mode; a pattern needs the absolute path of one of its own allowed paths" \
+                "the same pattern as an absolute path inside one of its own allowed paths in $own" ;; esac
             case "$p" in *..*) deny "$mode; the pattern '$p' has '..'" ;; esac
             w="${p%%[\*\?\[\{]*}"
             if [ "$w" = "$p" ]; then
@@ -565,24 +581,27 @@ after_block() {
             p="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
             case "$p" in *$'\n'* | *$'\r'*) deny "$mode; a command is one line" ;; esac
             names_secret "$p" "$DOTENV_WORD_RE" && deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
-            [ "$bashroot" = "$own" ] || deny "$mode; a command begins with cd $own && (its own worktree), not with cd ${bashroot:-<another directory>}"
+            local cd_form="cd $own && <one of the listed forms of the after-block mode>"
+            [ "$bashroot" = "$own" ] || deny_form "$mode; a command begins with cd $own && (its own worktree), not with cd ${bashroot:-<another directory>}" "$cd_form"
             # The command's own cd target, resolved (links and `..`), must be its own worktree, whatever the hook's cwd is.
             rest=""
             if [[ "$p" =~ $CD_PREFIX_RE ]]; then rest="${BASH_REMATCH[1]}"; read -r -a TOKS <<< "${p%% && *}"; else read -r -a TOKS <<< "$p"; fi
-            { [ "${#TOKS[@]}" = 2 ] && [ "${TOKS[0]}" = cd ]; } || deny "$mode; the command is not cd $own && <a listed form>"
+            { [ "${#TOKS[@]}" = 2 ] && [ "${TOKS[0]}" = cd ]; } || deny_form "$mode; the command is not cd $own && <a listed form>" "$cd_form"
             case "${TOKS[1]}" in
                 /*) ;;
-                *) deny "$mode; a command begins with cd $own && (its own worktree, as an absolute path), not with cd ${TOKS[1]}" ;;
+                *) deny_form "$mode; a command begins with cd $own && (its own worktree, as an absolute path), not with cd ${TOKS[1]}" "$cd_form" ;;
             esac
-            case "${TOKS[1]}" in *'$'* | *'`'* | *'*'* | *'?'* | *'['* | *'{'* | *'~'*) deny "$mode; the command is not cd $own && <a listed form>" ;; esac
+            case "${TOKS[1]}" in *'$'* | *'`'* | *'*'* | *'?'* | *'['* | *'{'* | *'~'*) deny_form "$mode; the command is not cd $own && <a listed form>" "$cd_form" ;; esac
             w="$(cd "${TOKS[1]}" 2>/dev/null && pwd -P)" && [ "$w" = "$own" ] \
-                || deny "$mode; a command begins with cd $own && (its own worktree), not with cd ${TOKS[1]}"
+                || deny_form "$mode; a command begins with cd $own && (its own worktree), not with cd ${TOKS[1]}" "$cd_form"
             [ -n "$rest" ] || exit 0
             own_test "$own" "$afile" "$rest" && exit 0
             while :; do
                 piece="${rest%% && *}"
                 tokenize "$piece" && own_piece "$own" \
-                    || deny "$mode; '$piece' is not one of the listed forms: git status, git add / git diff / git log / git show with -- and own paths, git commit with -m/-q/-a, git rev-parse HEAD, pwd, mkdir of own paths, echo, printf, a test of its task file (alone, optionally > build/worker-logs/<name>.log 2>&1), joined with && only"
+                    || deny_form "$mode; '$piece' is not one of the listed forms" \
+                        "cd $own && one or more of: git status, git add / git diff / git log / git show with -- and own paths, git commit with -m/-q/-a, git rev-parse HEAD, pwd, mkdir of own paths, echo, printf, joined with && only" \
+                        "cd $own && a test of its task file, alone, optionally followed by exactly > build/worker-logs/<name>.log 2>&1"
                 [ "$piece" = "$rest" ] && break
                 rest="${rest#* && }"
             done
@@ -635,6 +654,8 @@ guard() { # guard [--session-hook]
         wts="${WF_WORKTREE_DIR:-$root/.claude/worktrees}"
         wts="$(cd "$wts" 2>/dev/null && pwd -P)" || deny "$root is the main clone and has no worktree folder: the $WORKER works only in its own worktree (scripts/subagent/worktree.sh create)"
         mainmsg="the shell of a subagent starts in the main clone $root every call: begin every Bash command with cd <your worktree> && and give Write and Edit the absolute path inside your worktree"
+        local bash_form="cd <the absolute path of your own worktree under $wts> && <the command>"
+        local write_form="the same call with the absolute path of the file inside your own worktree under $wts"
         case "$tool" in
             Read | Grep | Glob)
                 check_record=0
@@ -653,12 +674,12 @@ guard() { # guard [--session-hook]
                 ;;
             Write | Edit | MultiEdit | NotebookEdit)
                 p="$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null)"
-                case "$p" in /*) ;; *) deny "'$p' is not an absolute path. $mainmsg" ;; esac
+                case "$p" in /*) ;; *) deny_form "'$p' is not an absolute path. $mainmsg" "$write_form" ;; esac
                 case "/$p/" in */../*) deny "'$p' has a '..' component" ;; esac
                 dir="$(dirname "$p")"; rest="$(basename "$p")"
                 while [ ! -d "$dir" ] && [ "$dir" != / ]; do rest="$(basename "$dir")/$rest"; dir="$(dirname "$dir")"; done
                 real="$(cd "$dir" && pwd -P)/$rest"
-                case "$real" in "$wts"/*) ;; *) deny "'$p' is not inside a worktree under $wts" ;; esac
+                case "$real" in "$wts"/*) ;; *) deny_form "'$p' is not inside a worktree under $wts" "$write_form" ;; esac
                 target="${real#"$wts"/}"
                 target="${target%%/*}"
                 case "$target" in '' | *.task.md) deny "'$p' is not inside a worktree under $wts" ;; esac
@@ -668,11 +689,11 @@ guard() { # guard [--session-hook]
                 cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
                 first="$(printf '%s' "$cmd" | sed -E 's/(&&|\|\||;|\||&).*//' | head -n 1)"
                 read -r -a words <<< "$first"
-                { [ "${words[0]:-}" = cd ] && [ -n "${words[1]:-}" ]; } || deny "$mainmsg"
-                case "${words[1]}" in *'$'* | *'`'* | *'*'* | *'?'* | *'['* | '~'*) deny "$mainmsg" ;; esac
-                case "${words[1]}" in /*) ;; *) deny "cd '${words[1]}' is not an absolute path. $mainmsg" ;; esac
-                target="$(cd "${words[1]}" 2>/dev/null && pwd -P)" || deny "cd '${words[1]}': no such directory. $mainmsg"
-                case "$target" in "$wts"/*) case "${target#"$wts"/}" in */*) deny "cd '${words[1]}' is not the root of a worktree. $mainmsg" ;; esac ;; *) deny "cd '${words[1]}' is not one of the worktrees under $wts. $mainmsg" ;; esac
+                { [ "${words[0]:-}" = cd ] && [ -n "${words[1]:-}" ]; } || deny_form "$mainmsg" "$bash_form"
+                case "${words[1]}" in *'$'* | *'`'* | *'*'* | *'?'* | *'['* | '~'*) deny_form "$mainmsg" "$bash_form" ;; esac
+                case "${words[1]}" in /*) ;; *) deny_form "cd '${words[1]}' is not an absolute path. $mainmsg" "$bash_form" ;; esac
+                target="$(cd "${words[1]}" 2>/dev/null && pwd -P)" || deny_form "cd '${words[1]}': no such directory. $mainmsg" "$bash_form"
+                case "$target" in "$wts"/*) case "${target#"$wts"/}" in */*) deny_form "cd '${words[1]}' is not the root of a worktree. $mainmsg" "$bash_form" ;; esac ;; *) deny_form "cd '${words[1]}' is not one of the worktrees under $wts. $mainmsg" "$bash_form" ;; esac
                 root="$target"
                 cwd="$target"
                 ;;
@@ -749,7 +770,14 @@ guard() { # guard [--session-hook]
                 deny "gh, claude, curl, wget, ssh, scp and rsync are not allowed here: opening, reviewing or merging a PR and anything that leaves the machine is the orchestrator's"
             fi
             if [ "$static_gate" = 0 ] && printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|pre-push-check\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
-                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI); run the module's tests through scripts/heavy-run.sh instead, and the static checks exactly as scripts/heavy-run.sh scripts/pre-push-check.sh --static, alone or followed by exactly > build/worker-logs/static.log 2>&1"
+                # The gate run directly has a real allowed form, the static checks through the lock; the orchestrator's
+                # other scripts (worktrees, queue, review, PR text, CI) are a deliberate no and get the stop sentence alone.
+                if printf '%s' "$cmd" | grep -Eq 'scripts/pre-push-check\.sh'; then
+                    deny_form "the gate belongs to the orchestrator; the $WORKER runs only its static checks, through the lock" \
+                        "cd <your worktree> && scripts/heavy-run.sh scripts/pre-push-check.sh --static, alone or followed by exactly > build/worker-logs/static.log 2>&1" \
+                        "cd <your worktree> && scripts/heavy-run.sh <the module's test command of your task file>"
+                fi
+                deny "that script belongs to the orchestrator (worktrees, queue, review, gate, CI)"
             fi
             # cd / pushd must stay inside the worktree.
             while IFS= read -r seg; do
@@ -803,17 +831,39 @@ self_test() {
     run() { # run <cwd> <json tool input> <tool>: the guard's exit status
         jq -n --arg cwd "$1" --arg tool "$3" --argjson ti "$2" '{tool_name: $tool, tool_input: $ti, cwd: $cwd}' | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"
     }
+    # last_line_ok: after a block the message ends with exactly one of the two last lines (entry 466, as the push hooks
+    # check it) and invites no rewording. The stop sentence comes with no `Allowed form:` line; the allowed sentence comes
+    # right after one or more of them, and nowhere else is such a line.
+    last_line_ok() {
+        local last forms tail_forms
+        last="$(tail -n 1 "$tmp/err")"
+        forms="$(grep -c '^Allowed form: ' "$tmp/err" || true)"
+        grep -Eqi 'rephrase|reword|differently' "$tmp/err" && return 1
+        [ "$(grep -cxF -e "$STOP_SENTENCE" -e "$ALLOWED_SENTENCE" "$tmp/err" || true)" = 1 ] || return 1
+        if [ "$last" = "$STOP_SENTENCE" ]; then
+            [ "$forms" = 0 ]
+        elif [ "$last" = "$ALLOWED_SENTENCE" ]; then
+            tail_forms="$(sed '$d' "$tmp/err" | tail -n "$forms" | grep -c '^Allowed form: ' || true)"
+            [ "$forms" -ge 1 ] && [ "$tail_forms" = "$forms" ]
+        else
+            return 1
+        fi
+    }
+    # form_is <description> stop|allowed [<text the allowed forms hold>]: the kind of the last block's last line.
+    form_is() {
+        local got=stop
+        [ "$(tail -n 1 "$tmp/err")" = "$ALLOWED_SENTENCE" ] && got=allowed
+        if [ "$got" = "$2" ] && { [ -z "${3:-}" ] || grep '^Allowed form: ' "$tmp/err" | grep -qF -- "$3"; }; then echo "ok   $1 ($got)"; else
+            echo "FAIL $1: expected a block with $2${3:+ naming '$3'}, got $got: $(tail -n 3 "$tmp/err" | tr '\n' '/')" >&2; fails=$((fails + 1)); fi
+    }
     expect() { # expect <description> <exit> <cwd> <tool> <json tool input> [<substring of the reason>]
         local d="$1" want="$2" cwd="$3" tool="$4" ti="$5" sub="${6:-}"
         run "$cwd" "$ti" "$tool"; rc=$?
-        # Every block also ends with the stop sentence and never invites a rewording.
+        # Every block ends with one of the two last lines and never invites a rewording.
         local words_ok=1
-        if [ "$want" = 2 ]; then
-            grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0
-            ! grep -Eqi 'rephrase|reword|differently' "$tmp/err" || words_ok=0
-        fi
+        if [ "$want" = 2 ]; then last_line_ok || words_ok=0; fi
         if [ "$rc" = "$want" ] && [ "$words_ok" = 1 ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   $d"; else
-            echo "FAIL $d: expected exit $want${sub:+ and '$sub'} (a block with the stop sentence), got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
+            echo "FAIL $d: expected exit $want${sub:+ and '$sub'} (a block ends with one of the two last lines), got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
     bash_in() { jq -n --arg c "$1" '{command: $c}'; }
     file_in() { jq -n --arg p "$1" '{file_path: $p}'; }
@@ -850,11 +900,17 @@ self_test() {
     expect "git remote" 2 "$wt" Bash "$(bash_in 'git remote add x y')"
     expect "git fetch" 2 "$wt" Bash "$(bash_in 'git fetch origin')"
     expect "gh pr create" 2 "$wt" Bash "$(bash_in 'gh pr create --fill')" "orchestrator's"
+    form_is "gh is a deliberate no" stop
     expect "gh by its path" 2 "$wt" Bash "$(bash_in '/opt/homebrew/bin/gh pr merge 5')"
     expect "curl" 2 "$wt" Bash "$(bash_in 'curl https://example.com')"
     expect "the worktree script" 2 "$wt" Bash "$(bash_in 'scripts/subagent/worktree.sh take impl')" "orchestrator"
+    form_is "the worktree script is a deliberate no" stop
     expect "the gate" 2 "$wt" Bash "$(bash_in 'scripts/pre-push-check.sh')"
+    form_is "the gate run directly names the static checks through the lock" allowed "scripts/heavy-run.sh scripts/pre-push-check.sh --static"
+    expect "the gate's named form passes: the static checks through the lock, with the log" 0 "$wt" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1")"
+    expect "the gate's named form passes: a test through the lock" 0 "$wt" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test")"
     expect "the queue" 2 "$wt" Bash "$(bash_in 'scripts/queue/queue.sh show')"
+    form_is "the queue is a deliberate no" stop
     expect "the static checks through the lock" 0 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static')"
     expect "the full gate through the lock" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh')" "orchestrator"
     expect "--static with another argument" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static --self-test')" "orchestrator"
@@ -907,6 +963,20 @@ self_test() {
     expect "main clone: cd with a relative path" 2 "$repo" Bash "$(bash_in "cd .claude/worktrees/impl")" "not an absolute path"
     expect "main clone: cd somewhere else" 2 "$repo" Bash "$(bash_in 'cd /tmp && ls')" "not one of the worktrees"
     expect "main clone: a command that does not start with cd" 2 "$repo" Bash "$(bash_in "ls && cd $wt")" "begin every Bash command with cd"
+    # Entry 466: the main clone's blocks with a real next step name it, and the named form passes this guard.
+    form_is "main clone: a command without the cd names the cd form" allowed "cd <the absolute path of your own worktree under $tmp/wts> && <the command>"
+    expect "main clone: the named form passes (cd into the worktree, then the command)" 0 "$repo" Bash "$(bash_in "cd $wt && ls")"
+    expect "main clone: cd somewhere else (again)" 2 "$repo" Bash "$(bash_in 'cd /tmp && ls')" "not one of the worktrees"
+    form_is "main clone: cd somewhere else names the cd form" allowed "cd <the absolute path of your own worktree under"
+    expect "main clone: Write with a relative path (again)" 2 "$repo" Write "$(file_in "src/x")" "not an absolute path"
+    form_is "main clone: a relative Write names the worktree path" allowed "the absolute path of the file inside your own worktree under $tmp/wts"
+    expect "main clone: Write to the main clone itself (again)" 2 "$repo" Write "$(file_in "$repo/src/x")" "not inside a worktree"
+    form_is "main clone: a Write to the main clone names the worktree path" allowed "the absolute path of the file inside your own worktree"
+    expect "main clone: the named form passes (Write with the absolute path in the worktree)" 0 "$repo" Write "$(file_in "$wt/src/x")"
+    expect "main clone: Write of the task file (again)" 2 "$repo" Write "$(file_in "$tmp/wts/impl.task.md")" "not inside a worktree"
+    form_is "main clone: the task file is a deliberate no" stop
+    expect "main clone: a secrets file (again)" 2 "$repo" Read "$(file_in "$repo/keys.local")" "secrets file"
+    form_is "main clone: a secrets file is a deliberate no" stop
     expect "main clone: cd to a variable" 2 "$repo" Bash "$(bash_in 'cd $HOME')"
     expect "main clone: cd to a glob" 2 "$repo" Bash "$(bash_in 'cd *')"
     expect "main clone: cd to a worktree outside the folder" 2 "$repo" Bash "$(bash_in "cd $tmp/plain")" "not one of the worktrees"
@@ -972,7 +1042,7 @@ self_test() {
         jq -n --arg cwd "${AGENT_CWD:-$repo}" --arg tool "$tool" --argjson ti "$ti" --arg id "$id" --arg tp "$tmp/sess.jsonl" \
             '{tool_name: $tool, tool_input: $ti, cwd: $cwd, agent_id: $id, agent_type: "demo-worker", transcript_path: $tp}' \
             | bash "${BASH_SOURCE[0]}" 2>"$tmp/err"; rc=$?
-        if [ "$want" = 2 ]; then grep -qF -- "$STOP_SENTENCE" "$tmp/err" || words_ok=0; fi
+        if [ "$want" = 2 ]; then last_line_ok || words_ok=0; fi
         if [ "$rc" = "$want" ] && [ "$words_ok" = 1 ] && { [ -z "$sub" ] || grep -qF -- "$sub" "$tmp/err"; }; then echo "ok   after-block: $d"; else
             echo "FAIL after-block: $d: expected exit $want${sub:+ and '$sub'}, got exit $rc: $(cat "$tmp/err")" >&2; fails=$((fails + 1)); fi
     }
@@ -1019,6 +1089,25 @@ self_test() {
         "cd $wt && echo 'open"; do
         agent "refused: ${c#"cd $wt"}" 2 w1 Bash "$(bash_in "$c")" "$m"
     done
+    # Entry 466: each block with a real next step names it, and the named form, run through this guard, is allowed;
+    # a deliberate no names none.
+    agent "refused: a piece that is not listed" 2 w1 Bash "$(bash_in "cd $wt && ls")" "$m"
+    form_is "after-block: a piece that is not listed names the listed forms" allowed "cd $wt && one or more of: git status"
+    agent "the named form passes: a listed piece" 0 w1 Bash "$(bash_in "cd $wt && git status && pwd")"
+    agent "the named form passes: a test of its task file" 0 w1 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/unit.log 2>&1")"
+    agent "refused: a cd to another worktree" 2 w1 Bash "$(bash_in "cd $wt2 && git status")" "its own worktree"
+    form_is "after-block: a cd to another worktree names its own" allowed "cd $wt && <one of the listed forms"
+    agent "the named form passes: cd to its own worktree" 0 w1 Bash "$(bash_in "cd $wt && git status")"
+    agent "refused: a Grep without a path" 2 w1 Grep "$(jq -n '{pattern: "x"}')" "$m"
+    form_is "after-block: a Grep without a path names an own path" allowed "absolute path of one of its own allowed paths in $wt"
+    agent "the named form passes: a Grep of an own path" 0 w1 Grep "$(jq -n --arg p "$wt/src" '{pattern: "x", path: $p}')"
+    agent "refused: a relative Glob without a path" 2 w1 Glob "$(jq -n '{pattern: "src/*"}')" "$m"
+    form_is "after-block: a relative Glob names an absolute own pattern" allowed "as an absolute path inside one of its own allowed paths in $wt"
+    agent "the named form passes: an absolute Glob of an own path" 0 w1 Glob "$(jq -n --arg p "$wt/src/*.kt" '{pattern: $p}')"
+    agent "refused: a secrets file" 2 w1 Read "$(file_in "$wt/keys.local")" "secrets file"
+    form_is "after-block: a secrets file is a deliberate no" stop
+    agent "refused: a file outside its paths" 2 w1 Write "$(file_in "$wt/docs/b.txt")" "$m"
+    form_is "after-block: a path outside its own paths is a deliberate no" stop
     agent "refused: a command without the cd" 2 w1 Bash "$(bash_in "ls")" "begin every Bash command with cd"
     agent "refused: a line break after the cd" 2 w1 Bash "$(bash_in "cd $wt"$'\n'"ls")" "one line"
     agent "refused: a line break after an allowed form" 2 w1 Bash "$(bash_in "cd $wt && git status"$'\n'"ls")" "one line"
