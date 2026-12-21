@@ -100,9 +100,10 @@
 # Every block message ends with exactly one of two last lines (owner decisions of 2026-12-15 and 2026-12-21, entry 466): the
 # stop sentence, STOP_SENTENCE, or, where the block has a real next step, one `Allowed form: <form>` line per form and then
 # ALLOWED_SENTENCE. Either way the worker does not run the call again in other words, in pieces or with another command
-# or tool: it uses the named form or stops that step and reports it. No message invites a rewording. Not done here, and queued as owner entries with a plan first: the git rule by subcommand with a list of
-# options per read-only subcommand (guard-git-rule-option-allowlist), and names split by a variable, a glob or a
-# substitution (guard-sees-names-split-by-variables).
+# or tool: it uses the named form or stops that step and reports it. No message invites a rewording. Not done here, and
+# queued as owner entries with a plan first: the git rule by subcommand with a list of options per read-only subcommand
+# (guard-git-rule-option-allowlist), and names split by a variable, a glob or a substitution
+# (guard-sees-names-split-by-variables).
 #
 # What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
 # script the implementer wrote and runs, or a path built from a variable is not seen, and a Bash call
@@ -581,7 +582,7 @@ after_block() {
             p="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
             case "$p" in *$'\n'* | *$'\r'*) deny "$mode; a command is one line" ;; esac
             names_secret "$p" "$DOTENV_WORD_RE" && deny "the command names a git-ignored secrets file (${SECRET_LABELS}.env*): it is not read, printed or copied"
-            local cd_form="cd $own && <one of the listed forms of the after-block mode>"
+            local cd_form="cd $own && git status (or, after the same cd, another listed form of the after-block mode)"
             [ "$bashroot" = "$own" ] || deny_form "$mode; a command begins with cd $own && (its own worktree), not with cd ${bashroot:-<another directory>}" "$cd_form"
             # The command's own cd target, resolved (links and `..`), must be its own worktree, whatever the hook's cwd is.
             rest=""
@@ -1096,7 +1097,7 @@ self_test() {
     agent "the named form passes: a listed piece" 0 w1 Bash "$(bash_in "cd $wt && git status && pwd")"
     agent "the named form passes: a test of its task file" 0 w1 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/unit.log 2>&1")"
     agent "refused: a cd to another worktree" 2 w1 Bash "$(bash_in "cd $wt2 && git status")" "its own worktree"
-    form_is "after-block: a cd to another worktree names its own" allowed "cd $wt && <one of the listed forms"
+    form_is "after-block: a cd to another worktree names its own" allowed "cd $wt && git status (or, after the same cd,"
     agent "the named form passes: cd to its own worktree" 0 w1 Bash "$(bash_in "cd $wt && git status")"
     agent "refused: a Grep without a path" 2 w1 Grep "$(jq -n '{pattern: "x"}')" "$m"
     form_is "after-block: a Grep without a path names an own path" allowed "absolute path of one of its own allowed paths in $wt"
