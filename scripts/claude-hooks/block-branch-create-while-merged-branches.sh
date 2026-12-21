@@ -151,18 +151,51 @@ STUB
         case_name="$1"; want="$2"
         rc=0
         (cd "$repo" && printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$3" "$repo" | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
-        if [ "$rc" = "$want" ] && stop_sentence_ok; then
+        if [ "$rc" = "$want" ] && last_line_ok; then
             echo "ok   $case_name (exit $rc)"
         else
-            echo "FAIL $case_name: expected exit $want (a block ends with the stop sentence), got $rc: $(head -c 300 "$tmp/err")" >&2
+            echo "FAIL $case_name: expected exit $want (a block ends with one of the two last lines), got $rc: $(head -c 300 "$tmp/err")" >&2
             fails=$((fails + 1))
         fi
     }
-    # stop_sentence_ok: after a block (rc 2) the message ends with the stop sentence and invites no rewording.
-    stop_sentence_ok() {
+    # last_line_ok: after a block (rc 2) the message ends with exactly one of the two last lines and invites no rewording
+    # (entry 466, as the push hooks check it). The stop sentence comes with no `Allowed form:` line; the allowed sentence
+    # comes right after one or more of them, and nowhere else is such a line.
+    local stop_line="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
+    local allowed_line="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the owner."
+    last_line_ok() {
         [ "$rc" = 2 ] || return 0
-        [ "$(tail -n 1 "$tmp/err")" = "Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner." ] \
-            && ! grep -Eqi 'rephrase|reword|differently' "$tmp/err"
+        local last forms tail_forms
+        last="$(tail -n 1 "$tmp/err")"
+        forms="$(grep -c '^Allowed form: ' "$tmp/err" || true)"
+        grep -Eqi 'rephrase|reword|differently' "$tmp/err" && return 1
+        [ "$(grep -cxF -e "$stop_line" -e "$allowed_line" "$tmp/err" || true)" = 1 ] || return 1
+        if [ "$last" = "$stop_line" ]; then
+            [ "$forms" = 0 ]
+        elif [ "$last" = "$allowed_line" ]; then
+            tail_forms="$(sed '$d' "$tmp/err" | tail -n "$forms" | grep -c '^Allowed form: ' || true)"
+            [ "$forms" -ge 1 ] && [ "$tail_forms" = "$forms" ]
+        else
+            return 1
+        fi
+    }
+    # expect_last <name> stop|allowed: for a case run by hand into $tmp/err with its exit in $rc: a block, with that last line.
+    expect_last() {
+        if [ "$rc" = 2 ] && last_line_ok; then echo "ok   $1 ends with one of the two last lines"; else
+            echo "FAIL $1: expected a block (exit 2) that ends with one of the two last lines, got $rc: $(tail -n 2 "$tmp/err" | tr '\n' '/')" >&2
+            fails=$((fails + 1)); fi
+        form_is "$1 has the expected kind of last line" "$2"
+    }
+    # form_is <name> stop|allowed [<text the allowed forms hold>]: the last block's kind of last line.
+    form_is() {
+        local got=stop
+        [ "$(tail -n 1 "$tmp/err")" = "$allowed_line" ] && got=allowed
+        if [ "$got" = "$2" ] && { [ -z "${3:-}" ] || grep '^Allowed form: ' "$tmp/err" | grep -qF -- "$3"; }; then
+            echo "ok   $1 ($got)"
+        else
+            echo "FAIL $1: expected a block with $2${3:+ naming '$3'}, got $got: $(tail -n 3 "$tmp/err" | tr '\n' '/')" >&2
+            fails=$((fails + 1))
+        fi
     }
     creating=(
         "git switch -c new-b"
@@ -256,12 +289,37 @@ STUB
         fails=$((fails + 1))
     fi
     STUB_GH_FAIL=1 expect "reason (unknown)" 2 "git switch -c new-b"
-    if grep -q 'do not bypass' "$tmp/err"; then
-        echo "ok   unknown reason says to report and not bypass"
+    # Entry 466: an unknown answer has no allowed form, so it ends with the stop sentence alone (which says to report it).
+    form_is "unknown reason ends with the stop sentence, no allowed form" stop
+    if ! grep -q 'do not bypass' "$tmp/err"; then
+        echo "ok   unknown reason has no second report clause before the stop sentence"
     else
-        echo "FAIL unknown reason lacks the report instruction" >&2
+        echo "FAIL unknown reason still holds 'do not bypass'" >&2
         fails=$((fails + 1))
     fi
+    # The environment blocks end with the stop sentence alone too.
+    rc=0; (cd "$repo" && printf '{"tool_input":{"command":"git switch -c new-b"}}' | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
+    expect_last "missing cwd" stop
+    rc=0; (cd "$repo" && printf 'not json' | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
+    expect_last "malformed input" stop
+    rc=0; (cd "$repo" && printf '{"tool_input":{"command":"git switch -c new-b"},"cwd":"%s/missing"}' "$tmp" | bash "$hook" >/dev/null 2>"$tmp/err") || rc=$?
+    expect_last "unreadable cwd" stop
+    rc=0; (cd "$repo" && printf '{"tool_input":{"command":"git switch -c new-b"},"cwd":"%s"}' "$repo" | PATH="$nojq" "$nojq/bash" "$hook" >/dev/null 2>"$tmp/err") || rc=$?
+    expect_last "no jq" stop
+
+    # Entry 466: a merged branch left names the two forms, and each, run through this hook, is allowed: the prune alone
+    # passes the hook and runs, and then the branch creation in the next command passes.
+    expect "reason (merged), for the forms" 2 "git switch -c new-b"
+    form_is "merged branch left names the prune as its own command" allowed "scripts/prune-merged-branches.sh, as a command of its own."
+    form_is "merged branch left names the branch creation in the next command" allowed "git switch -c <feature|bugfix|chore>/<slug>, in the next command"
+    expect "the named form passes the hook: the prune alone" 0 "scripts/prune-merged-branches.sh"
+    if (cd "$repo" && bash "$PRUNE" >/dev/null 2>&1) && ! git -C "$repo" rev-parse -q --verify refs/heads/old-merged >/dev/null; then
+        echo "ok   the prune ran and deleted the merged branch"
+    else
+        echo "FAIL the prune did not delete old-merged" >&2
+        fails=$((fails + 1))
+    fi
+    expect "the named form passes the hook: the branch creation after the prune" 0 "git switch -c chore/new-slug"
 
     if [ "$fails" -ne 0 ]; then
         echo "block-branch-create-while-merged-branches.sh self-test: $fails failed" >&2
@@ -275,10 +333,15 @@ if [ "${1:-}" = "--self-test" ]; then
     exit $?
 fi
 
-# Every block (exit 2) ends with this sentence and never invites a rewording (owner decision of 2026-12-15; queue entry
-# guard-blocks-by-subcommand-and-after-block). It is printed by the EXIT trap, so no block message can leave it out.
+# Every block (exit 2) ends with exactly one of two last lines and never invites a rewording (owner decisions of
+# 2026-12-15, queue entry guard-blocks-by-subcommand-and-after-block, and of 2026-12-21, entry 466, as the push hooks have
+# them). A block that really has an allowed form sets ALLOWED_FORMS, one form per line: the trap prints each as
+# `Allowed form: <form>` and then ALLOWED_SENTENCE. Every other block ends with STOP_SENTENCE and has no `Allowed form:`
+# line. Both are printed by the EXIT trap, so no block message can leave its last line out.
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the owner."
-trap 'rc=$?; [ "$rc" != 2 ] || printf "%s\n" "$STOP_SENTENCE" >&2; exit "$rc"' EXIT
+ALLOWED_SENTENCE="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the owner."
+ALLOWED_FORMS=""
+trap 'rc=$?; if [ "$rc" = 2 ]; then if [ -n "$ALLOWED_FORMS" ]; then printf "%s\n" "$ALLOWED_FORMS" | sed "s/^/Allowed form: /"; printf "%s\n" "$ALLOWED_SENTENCE"; else printf "%s\n" "$STOP_SENTENCE"; fi >&2; fi; exit "$rc"' EXIT
 
 INPUT="$(cat)"
 
@@ -286,14 +349,14 @@ INPUT="$(cat)"
 # the hook blocks (fail closed) when the raw input mentions git, and passes otherwise.
 if ! command -v jq >/dev/null 2>&1; then
     if printf '%s' "$INPUT" | grep -q 'git'; then
-        echo "Blocked: jq is not installed, so the branch-create hook cannot read this command. Report this to the human and stop; do not bypass the hook." >&2
+        echo "Blocked: jq is not installed, so the branch-create hook cannot read this command." >&2
         exit 2
     fi
     exit 0
 fi
 # Input jq cannot parse also blocks: an unreadable command is unknown, not clean.
 if ! COMMAND="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)"; then
-    echo "Blocked: the hook input is not valid JSON, so the branch-create hook cannot read the command. Report this to the human and stop; do not bypass the hook." >&2
+    echo "Blocked: the hook input is not valid JSON, so the branch-create hook cannot read the command." >&2
     exit 2
 fi
 
@@ -303,12 +366,12 @@ creates_branch "$COMMAND" || exit 0
 # lives in. Without a readable cwd the right repo is unknown, so block rather than guess.
 HOOK_CWD="$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)"
 if [ -z "$HOOK_CWD" ]; then
-    echo "Blocked: the hook input has no readable session cwd, so the merged-branch check cannot tell which repo to look at. Report this to the human and stop; do not bypass the hook." >&2
+    echo "Blocked: the hook input has no readable session cwd, so the merged-branch check cannot tell which repo to look at." >&2
     exit 2
 fi
 
 if ! cd "$HOOK_CWD" 2>/dev/null; then
-    echo "Blocked: the session cwd ($HOOK_CWD) cannot be entered, so merged local branches cannot be checked. Report this to the human and stop; do not bypass the hook." >&2
+    echo "Blocked: the session cwd ($HOOK_CWD) cannot be entered, so merged local branches cannot be checked." >&2
     exit 2
 fi
 RC=0
@@ -320,20 +383,19 @@ case "$RC" in
         {
             echo "Blocked: a local branch whose PR is merged is still here, so no new branch can be created yet."
             echo "$OUTPUT"
-            echo "Run, as a command of its own (the hook checks before the whole command runs, so"
-            echo "'scripts/prune-merged-branches.sh && git switch -c ...' in one command is blocked too):"
-            echo "  scripts/prune-merged-branches.sh"
-            echo "It deletes the merged ones and keeps open or PR-less branches. Then create the branch in the next command:"
-            echo "  git switch -c <feature|bugfix|chore>/<slug>"
+            echo "scripts/prune-merged-branches.sh deletes the merged ones and keeps open or PR-less branches; the hook checks"
+            echo "before the whole command runs, so the two forms below joined in one command are blocked too."
             echo "Name the OPEN and NO_PR lines it prints in your report (pr-workflow, \"Before starting\")."
         } >&2
+        ALLOWED_FORMS="scripts/prune-merged-branches.sh, as a command of its own.
+git switch -c <feature|bugfix|chore>/<slug>, in the next command, once the prune has run."
         exit 2
         ;;
     *)
         {
             echo "Blocked: could not tell whether merged local branches are left (scripts/prune-merged-branches.sh --check exited $RC)."
             echo "$OUTPUT"
-            echo "Report this to the human and stop; do not bypass the hook (no other route to a new branch)."
+            echo "There is no other route to a new branch."
         } >&2
         exit 2
         ;;
