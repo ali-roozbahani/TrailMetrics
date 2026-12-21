@@ -43,7 +43,7 @@ Do the start-of-run steps of `pr-workflow`, "Before starting" (login, clean tree
 pulled, merged branches deleted, `fetch --prune`).
 
 Then, before any new work, run `scripts/dev/clean-agent-workspace.sh` and say in the report how many
-files it removed. It also runs by itself whenever `queue.sh set` records an entry as merged or dropped, so a
+files it removed: it prints its one summary line, and `--verbose` adds a line per deleted, trimmed or unknown entry. It also runs by itself whenever `queue.sh set` records an entry as merged or dropped, so a
 long queue session cleans as it goes; it deletes loose files of any name once they are over 3 days old, never
 state and never what an open entry uses (`clean-agent-workspace.sh`, header). A file you want kept for good
 starts with `keep-`.
