@@ -173,6 +173,8 @@ never pass a secret on a build tool's command line, and never read, print, creat
 at a time, through `scripts/heavy-run.sh`; the coverage verification, the project's schema and floor checks and the shallow-clone check
 are gate steps; the local reviewer's verdict for HEAD must be recorded before the full gate, which refuses to start without it, and
 before every push, or the push hook refuses it (order `--static`, review, full gate: `agent-loop`, section 5).
+A new or changed self-test case that compares two runs, or depends on time, order, random values or ids, is run 5 times before
+every push that carries it, a later push of the branch included (`gate-steps.md`, "A new self-test case that can flake").
 
 How it is enforced (the full text, with the exact shapes of the push and PR commands, is in `gate-enforcement.md`; read it before the first commit):
 
