@@ -6,7 +6,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
 @protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
 
@@ -1582,6 +1582,37 @@ __attribute__((swift_name("RouteError.NoConnection")))
 - (NSString *)description __attribute__((swift_name("description()")));
 @end
 
+
+/**
+ * The directions service answered, but has no route through the points for [travelMode]. The points can be
+ * changed or the type chosen again; trying again with the same input gives the same answer.
+ */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RouteError.NoRouteFound")))
+@interface TMSRouteErrorNoRouteFound : TMSRouteError
+@property (readonly) TMSTravelMode *travelMode __attribute__((swift_name("travelMode")));
+- (instancetype)initWithTravelMode:(TMSTravelMode *)travelMode __attribute__((swift_name("init(travelMode:)"))) __attribute__((objc_designated_initializer));
+- (TMSRouteErrorNoRouteFound *)doCopyTravelMode:(TMSTravelMode *)travelMode __attribute__((swift_name("doCopy(travelMode:)")));
+
+/**
+ * The directions service answered, but has no route through the points for [travelMode]. The points can be
+ * changed or the type chosen again; trying again with the same input gives the same answer.
+ */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/**
+ * The directions service answered, but has no route through the points for [travelMode]. The points can be
+ * changed or the type chosen again; trying again with the same input gives the same answer.
+ */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/**
+ * The directions service answered, but has no route through the points for [travelMode]. The points can be
+ * changed or the type chosen again; trying again with the same input gives the same answer.
+ */
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("RoutePoint")))
 @interface TMSRoutePoint : TMSBase
@@ -1893,6 +1924,22 @@ __attribute__((swift_name("TrackingStateTracking")))
 @end
 
 
+/** How the directions service routes between the points: on foot or by bicycle. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("TravelMode")))
+@interface TMSTravelMode : TMSKotlinEnum<TMSTravelMode *>
+@property (class, readonly) TMSTravelMode *walking __attribute__((swift_name("walking")));
+@property (class, readonly) TMSTravelMode *bicycling __attribute__((swift_name("bicycling")));
+@property (class, readonly) NSArray<TMSTravelMode *> *entries __attribute__((swift_name("entries")));
++ (instancetype)alloc __attribute__((unavailable));
+
+/** How the directions service routes between the points: on foot or by bicycle. */
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (TMSKotlinArray<TMSTravelMode *> *)values __attribute__((swift_name("values()")));
+@end
+
+
 /**
  * @note annotations
  *   kotlinx.serialization.Serializable
@@ -1953,7 +2000,7 @@ __attribute__((swift_name("DirectionsRepository")))
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
-- (void)getClosedRouteStartPoint:(TMSCoordinates *)startPoint waypoints:(NSArray<TMSCoordinates *> *)waypoints completionHandler:(void (^)(id _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("getClosedRoute(startPoint:waypoints:completionHandler:)")));
+- (void)getClosedRouteStartPoint:(TMSCoordinates *)startPoint waypoints:(NSArray<TMSCoordinates *> *)waypoints travelMode:(TMSTravelMode *)travelMode completionHandler:(void (^)(id _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("getClosedRoute(startPoint:waypoints:travelMode:completionHandler:)")));
 @end
 
 __attribute__((swift_name("LocationRepository")))
@@ -2486,7 +2533,7 @@ __attribute__((swift_name("GenerateClosedRouteUseCase")))
  * @note This method converts instances of RouteError, CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
-- (void)invokeDraft:(TMSRouteDraft *)draft completionHandler:(void (^)(TMSRoute * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("invoke(draft:completionHandler:)")));
+- (void)invokeDraft:(TMSRouteDraft *)draft activityType:(TMSActivityType *)activityType completionHandler:(void (^)(TMSRoute * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("invoke(draft:activityType:completionHandler:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))
@@ -2767,6 +2814,12 @@ __attribute__((swift_name("KoinHelper")))
 - (TMSActivitySummary *)toSummary __attribute__((swift_name("toSummary()")));
 @end
 
+@interface TMSActivityType (Extensions)
+@property (readonly) TMSTravelMode *travelMode __attribute__((swift_name("travelMode")));
+
+/** Running and walking are routed on foot, cycling by bicycle (roadmap step P2). */
+@end
+
 @interface TMSCoordinates (Extensions)
 - (double)distanceToTo:(TMSCoordinates *)to __attribute__((swift_name("distanceTo(to:)")));
 @end
@@ -2924,7 +2977,7 @@ __attribute__((swift_name("__SkieSuspendWrappersKt")))
 + (void)Skie_Suspend__1__getActivityDispatchReceiver:(id<TMSActivityHistoryRepository>)dispatchReceiver id:(int64_t)id suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__1__getActivity(dispatchReceiver:id:suspendHandler:)")));
 + (void)Skie_Suspend__20__loadDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__20__load(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__21__saveDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver session:(TMSStoredTrackingSession *)session suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__21__save(dispatchReceiver:session:suspendHandler:)")));
-+ (void)Skie_Suspend__22__invokeDispatchReceiver:(TMSGenerateClosedRouteUseCase *)dispatchReceiver draft:(TMSRouteDraft *)draft suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__invoke(dispatchReceiver:draft:suspendHandler:)")));
++ (void)Skie_Suspend__22__invokeDispatchReceiver:(TMSGenerateClosedRouteUseCase *)dispatchReceiver draft:(TMSRouteDraft *)draft activityType:(TMSActivityType *)activityType suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__invoke(dispatchReceiver:draft:activityType:suspendHandler:)")));
 + (void)Skie_Suspend__23__invokeDispatchReceiver:(TMSGetCurrentLocationUseCase *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__23__invoke(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__24__invokeDispatchReceiver:(TMSSaveActivityUseCase *)dispatchReceiver activityType:(TMSActivityType *)activityType plannedRoutePoints:(NSArray<TMSCoordinates *> *)plannedRoutePoints metrics:(TMSTrackingMetrics *)metrics weightKg:(double)weightKg startedAtEpochMillis:(int64_t)startedAtEpochMillis snapshotFilePath:(NSString * _Nullable)snapshotFilePath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__invoke(dispatchReceiver:activityType:plannedRoutePoints:metrics:weightKg:startedAtEpochMillis:snapshotFilePath:suspendHandler:)")));
 + (void)Skie_Suspend__25__deleteDispatchReceiver:(id<TMSSnapshotFileDeleter>)dispatchReceiver storedPath:(NSString * _Nullable)storedPath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__delete(dispatchReceiver:storedPath:suspendHandler:)")));
@@ -2932,7 +2985,7 @@ __attribute__((swift_name("__SkieSuspendWrappersKt")))
 + (void)Skie_Suspend__2__saveActivityDispatchReceiver:(id<TMSActivityHistoryRepository>)dispatchReceiver activity:(TMSActivityRecord *)activity suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__2__saveActivity(dispatchReceiver:activity:suspendHandler:)")));
 + (void)Skie_Suspend__3__collectDispatchReceiver:(id<TMSKotlinx_coroutines_coreFlow>)dispatchReceiver collector:(id<TMSKotlinx_coroutines_coreFlowCollector>)collector suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__3__collect(dispatchReceiver:collector:suspendHandler:)")));
 + (void)Skie_Suspend__4__emitDispatchReceiver:(id<TMSKotlinx_coroutines_coreFlowCollector>)dispatchReceiver value:(id _Nullable)value suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__4__emit(dispatchReceiver:value:suspendHandler:)")));
-+ (void)Skie_Suspend__5__getClosedRouteDispatchReceiver:(id<TMSDirectionsRepository>)dispatchReceiver startPoint:(TMSCoordinates *)startPoint waypoints:(NSArray<TMSCoordinates *> *)waypoints suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__5__getClosedRoute(dispatchReceiver:startPoint:waypoints:suspendHandler:)")));
++ (void)Skie_Suspend__5__getClosedRouteDispatchReceiver:(id<TMSDirectionsRepository>)dispatchReceiver startPoint:(TMSCoordinates *)startPoint waypoints:(NSArray<TMSCoordinates *> *)waypoints travelMode:(TMSTravelMode *)travelMode suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__5__getClosedRoute(dispatchReceiver:startPoint:waypoints:travelMode:suspendHandler:)")));
 + (void)Skie_Suspend__6__getCurrentLocationDispatchReceiver:(id<TMSLocationRepository>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__6__getCurrentLocation(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__7__setThemeModeDispatchReceiver:(id<TMSThemeModeRepository>)dispatchReceiver mode:(TMSThemeMode *)mode suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__7__setThemeMode(dispatchReceiver:mode:suspendHandler:)")));
 + (void)Skie_Suspend__8__getUserProfileDispatchReceiver:(id<TMSUserProfileRepository>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__8__getUserProfile(dispatchReceiver:suspendHandler:)")));
