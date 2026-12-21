@@ -773,7 +773,9 @@ guard() { # guard [--session-hook]
             if [ "$static_gate" = 0 ] && printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|pre-push-check\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
                 # The gate run directly has a real allowed form, the static checks through the lock; the orchestrator's
                 # other scripts (worktrees, queue, review, PR text, CI) are a deliberate no and get the stop sentence alone.
-                if printf '%s' "$cmd" | grep -Eq 'scripts/pre-push-check\.sh'; then
+                # A command that also names another of those scripts is that deliberate no, so it gets no form.
+                if printf '%s' "$cmd" | grep -Eq 'scripts/pre-push-check\.sh' \
+                    && ! printf '%s' "$cmd" | grep -Eq 'scripts/(subagent/worktree\.sh|queue/|local-review|set-pr-body\.sh|main-ci-status\.sh|wait-for-checks\.sh)'; then
                     deny_form "the gate belongs to the orchestrator; the $WORKER runs only its static checks, through the lock" \
                         "cd <your worktree> && scripts/heavy-run.sh scripts/pre-push-check.sh --static, alone or followed by exactly > build/worker-logs/static.log 2>&1" \
                         "cd <your worktree> && scripts/heavy-run.sh <the module's test command of your task file>"
@@ -912,6 +914,8 @@ self_test() {
     expect "the gate's named form passes: a test through the lock" 0 "$wt" Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test")"
     expect "the queue" 2 "$wt" Bash "$(bash_in 'scripts/queue/queue.sh show')"
     form_is "the queue is a deliberate no" stop
+    expect "the queue and the gate in one command" 2 "$wt" Bash "$(bash_in 'scripts/queue/queue.sh show && scripts/pre-push-check.sh')" "orchestrator"
+    form_is "the queue with the gate is still a deliberate no" stop
     expect "the static checks through the lock" 0 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static')"
     expect "the full gate through the lock" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh')" "orchestrator"
     expect "--static with another argument" 2 "$wt" Bash "$(bash_in 'scripts/heavy-run.sh scripts/pre-push-check.sh --static --self-test')" "orchestrator"
