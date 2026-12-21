@@ -28,6 +28,10 @@
 # `--logcat <file>` or, when TM_UI_STEP_LOG names the step's log (the gate sets it), `<that log without .log>-logcat.log`
 # next to it. A passing run writes nothing. The buffers hold the whole run (a full passing run's `logcat -d` measured
 # 15 MB, 107,510 lines, on 2026-12-04). The dump never changes the run's result: an adb that fails is a warning.
+# A dump after a reboot holds nothing from before it, so with the same file the run also streams the device log from the
+# emulator's start (`<file without .log>-stream.log`, attaching again after a reboot), and a run that does not pass also
+# keeps the emulator's own log (`-emulator.log`) and the device's boot reason and crash records (`-boot.log`); a passing
+# run deletes them ("The device log from the start of the run", below). None of it changes the result either.
 # No retries: the emulator is started once and the tests run once. Exit status is the tests' (1 for a failure of
 # either run), 2 for an environment problem (no SDK, the emulator did not boot).
 set -euo pipefail
@@ -67,6 +71,111 @@ keep_logcat_if_failed() {
     return 0
 }
 
+# The device log from the start of the run (owner entry android-ui-gate-keeps-device-log-from-start). The dump above is taken
+# after a failure, and when the emulator has rebooted by then it holds nothing from before the reboot. So, next to the dump:
+#   <dump without .log>-stream.log    `adb logcat -v threadtime -b all`, streamed from the emulator's start to the run's end;
+#                                     when the device goes away (a reboot) the stream waits for it and attaches again, each
+#                                     attach under its own header line, so the lines from before the reboot stay
+#   <dump without .log>-emulator.log  on a failure only: the emulator's own log of this run
+#   <dump without .log>-boot.log      on a failure only: the device's state, its boot-reason properties, the kernel's crash
+#                                     records (/sys/fs/pstore, readable or not), the dropbox entries of a boot, restart, kernel
+#                                     message or crash, and the crash buffer; each read bounded by scripts/run-limited.sh
+# A run that passes deletes all three. Nothing here changes the run's result: a capture that fails is a warning, and every
+# read is bounded, so a device that does not answer costs seconds, not the step's time limit.
+STREAM_PID=""
+EVIDENCE_READ_LIMIT="${TM_EVIDENCE_READ_LIMIT:-15}"
+evidence_path() { [ -n "$LOGCAT_FILE" ] && printf '%s-%s.log' "${LOGCAT_FILE%.log}" "$1"; }
+
+# stream_device_log: runs in the background until stop_device_log_stream ends it.
+stream_device_log() {
+    local n=0
+    while :; do
+        "$ADB" -s "$SERIAL" wait-for-device >/dev/null 2>&1 || sleep 2
+        n=$((n + 1))
+        echo "== adb logcat -v threadtime -b all, attach $n ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+        "$ADB" -s "$SERIAL" logcat -v threadtime -b all 2>&1 || true
+        echo "== the log stream ended ($(date -u +%Y-%m-%dT%H:%M:%SZ)): the device went away or adb stopped"
+        sleep 1
+    done
+}
+
+# start_device_log_stream: starts the stream when there is a file to keep it in (as for the dump). Never fails the run.
+start_device_log_stream() {
+    local file
+    file="$(evidence_path stream)" || return 0
+    if : > "$file" 2>/dev/null; then
+        stream_device_log >> "$file" 2>&1 &
+        STREAM_PID=$!
+    else
+        echo "android-ui-tests: warning: the device log stream could not be started ($file cannot be written)"
+    fi
+    return 0
+}
+
+# stop_device_log_stream: ends the stream and the adb it runs (the adb first, so the loop does not attach again).
+stop_device_log_stream() {
+    [ -n "$STREAM_PID" ] || return 0
+    kill -STOP "$STREAM_PID" 2>/dev/null || true
+    pkill -P "$STREAM_PID" 2>/dev/null || true
+    kill "$STREAM_PID" 2>/dev/null || true
+    kill -CONT "$STREAM_PID" 2>/dev/null || true
+    wait "$STREAM_PID" 2>/dev/null || true
+    STREAM_PID=""
+    return 0
+}
+
+# limited_adb <args>: one adb call, bounded.
+limited_adb() { "$ROOT/scripts/run-limited.sh" "$EVIDENCE_READ_LIMIT" "$ADB" -s "$SERIAL" "$@"; }
+
+# keep_boot_state <file>: the device's state, boot reason and crash records. Returns 1 when the device could not be read.
+keep_boot_state() {
+    local file="$1" state
+    {
+        echo "== the device after the failed run ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+        state="$(limited_adb get-state 2>&1 | tr -d '\r')" || true
+        echo "adb get-state: ${state:-no answer}"
+        [ "$state" = device ] || { echo "== the device is not available, so nothing more is read; the stream holds what it saw"; return 1; }
+        echo "== boot reason (getprop)"
+        limited_adb shell getprop 2>&1 | grep -E 'boot\.reason|bootreason|sys\.boot_completed|ro\.runtime\.firstboot' || true
+        echo "== kernel crash records (/sys/fs/pstore; an emulator image without root may refuse it)"
+        limited_adb shell 'ls -l /sys/fs/pstore 2>&1; for f in /sys/fs/pstore/*; do [ -f "$f" ] && { echo "-- $f"; cat "$f" 2>&1; }; done' 2>&1 || true
+        echo "== dropbox entries of a boot, a restart, a kernel message or a crash"
+        limited_adb shell 'for t in SYSTEM_BOOT SYSTEM_RESTART SYSTEM_LAST_KMSG SYSTEM_TOMBSTONE system_server_crash system_server_watchdog system_app_crash; do echo "-- $t"; dumpsys dropbox --print "$t" 2>&1; done' 2>&1 || true
+        echo "== the crash buffer (adb logcat -d -b crash)"
+        limited_adb logcat -d -b crash 2>&1 || true
+    } >> "$file" 2>&1
+}
+
+# finish_device_evidence <run status>: stops the stream; a passing run deletes the evidence, a failed one keeps it with the
+# emulator's log and the device's boot state, and names each kept file. Never fails and never changes the status.
+finish_device_evidence() {
+    local status="$1" stream emu boot size
+    stop_device_log_stream
+    stream="$(evidence_path stream)" || return 0
+    emu="$(evidence_path emulator)"; boot="$(evidence_path boot)"
+    if [ "$status" = 0 ]; then
+        rm -f -- "$stream" "$emu" "$boot" 2>/dev/null || true
+        return 0
+    fi
+    if [ -s "$stream" ]; then
+        size="$(wc -c < "$stream" | tr -d ' ')"
+        echo "android-ui-tests: the run failed: the device log from the start of the run kept: $stream ($size bytes)"
+    else
+        echo "android-ui-tests: warning: the device log stream holds nothing (${stream})"
+    fi
+    if [ -n "${EMULATOR_LOG:-}" ] && [ -f "$EMULATOR_LOG" ] && cp -- "$EMULATOR_LOG" "$emu" 2>/dev/null; then
+        echo "android-ui-tests: the emulator's own log kept: $emu"
+    else
+        echo "android-ui-tests: warning: the emulator's own log could not be kept (${EMULATOR_LOG:-no log})"
+    fi
+    if keep_boot_state "$boot"; then
+        echo "android-ui-tests: the device's boot reason and crash records kept: $boot"
+    else
+        echo "android-ui-tests: warning: the device could not be read after the failure; what was seen is in $boot"
+    fi
+    return 0
+}
+
 logcat_self_test() {
     local tmp fails=0 out
     tmp="$(mktemp -d)" || { echo "android-ui-tests self-test: no temp dir"; return 1; }
@@ -101,6 +210,70 @@ exit 1
     [ "$(logcat_path "" "/g/87-Android-UI-tests.log")" = "/g/87-Android-UI-tests-logcat.log" ] && ok "next to the gate's step log" || bad "path from TM_UI_STEP_LOG"
     [ "$(logcat_path "/x/a.log" "/g/87-Android-UI-tests.log")" = "/x/a.log" ] && ok "--logcat wins" || bad "--logcat path"
     [ -z "$(logcat_path "" "")" ] && ok "no file given: no path" || bad "a path without a file"
+
+    # The device log from the start of the run, with a fake adb that acts out a reboot: the first stream prints a line and
+    # ends (the device went away), the next attach prints one and stays until it is stopped.
+    printf '#!/bin/sh
+shift 2
+case "$1" in
+    wait-for-device) exit 0 ;;
+    get-state) echo device ;;
+    logcat)
+        if [ "$2" = -v ]; then
+            n=$(cat "$TM_FAKE_ATTACH" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$TM_FAKE_ATTACH"
+            if [ "$n" = 1 ]; then echo "line before the reboot"; exit 1; fi
+            echo "line after the reboot"; exec sleep 30
+        fi
+        [ "$2" = -d ] && [ "$3" = -b ] && { echo "crash buffer line"; exit 0; }
+        echo "FATAL EXCEPTION"; exit 0 ;;
+    shell)
+        case "$2" in
+            getprop) printf "[ro.boot.bootreason]: [kernel_panic]\\n[sys.boot.reason]: [watchdog]\\n" ;;
+            *pstore*) echo "-- /sys/fs/pstore/console-ramoops-0"; echo "Kernel panic - not syncing" ;;
+            *dropbox*) echo "-- SYSTEM_BOOT"; echo "boot entry" ;;
+        esac ;;
+esac
+' > "$tmp/adb-reboot"
+    chmod +x "$tmp/adb-reboot"
+    echo "emulator line" > "$tmp/emulator.log"
+    # run_stream <name>: a stream in $tmp/<name>, until it has attached again after the reboot (at most 10 s).
+    run_stream() {
+        ADB="$tmp/adb-reboot"; LOGCAT_FILE="$tmp/$1-logcat.log"; EMULATOR_LOG="$tmp/emulator.log"
+        export TM_FAKE_ATTACH="$tmp/$1-attach"
+        start_device_log_stream > /dev/null
+        local i=0
+        while [ "$i" -lt 20 ] && ! grep -q "line after the reboot" "$(evidence_path stream)" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+    }
+    local pid child
+    run_stream pass; pid="$STREAM_PID"; child="$(pgrep -P "$pid" | head -1)"
+    if grep -q "line before the reboot" "$(evidence_path stream)" && grep -q "line after the reboot" "$(evidence_path stream)" \
+        && grep -q "attach 2" "$(evidence_path stream)"; then ok "the stream keeps the lines from before a reboot and attaches again"
+    else bad "the stream: $(cat "$(evidence_path stream)" 2>&1)"; fi
+    out="$(finish_device_evidence 0)"
+    if [ -z "$out" ] && [ ! -e "$(evidence_path stream)" ] && [ ! -e "$(evidence_path emulator)" ] && [ ! -e "$(evidence_path boot)" ]; then
+        ok "a passing run deletes the stream and keeps nothing"
+    else bad "a passing run kept: $out $(ls "$tmp")"; fi
+    if ! kill -0 "$pid" 2>/dev/null && { [ -z "$child" ] || ! kill -0 "$child" 2>/dev/null; }; then ok "the stream and its adb are ended"
+    else bad "the stream ($pid) or its adb ($child) is still running"; fi
+
+    run_stream fail
+    out="$(finish_device_evidence 1)"; local rc=$?
+    case "$out" in *"device log from the start of the run kept: $(evidence_path stream)"*) ok "a failed run keeps the stream and names it" ;; *) bad "stream not named: $out" ;; esac
+    grep -q "emulator line" "$(evidence_path emulator)" 2>/dev/null && ok "a failed run keeps the emulator's own log" || bad "no emulator log: $out"
+    if grep -q "kernel_panic" "$(evidence_path boot)" && grep -q "Kernel panic - not syncing" "$(evidence_path boot)" \
+        && grep -q "SYSTEM_BOOT" "$(evidence_path boot)" && grep -q "crash buffer line" "$(evidence_path boot)"; then
+        ok "a failed run keeps the boot reason, the kernel crash records, the dropbox entries and the crash buffer"
+    else bad "the boot file: $(cat "$(evidence_path boot)" 2>&1)"; fi
+    [ "$rc" = 0 ] && ok "keeping the evidence never fails" || bad "finish_device_evidence returned $rc"
+
+    ADB="$tmp/adb-fail"; LOGCAT_FILE="$tmp/broken-logcat.log"; EMULATOR_LOG="$tmp/no-such-emulator.log"
+    start_device_log_stream > /dev/null; sleep 1
+    out="$(finish_device_evidence 1)"; rc=$?
+    case "$out" in *"warning: the device could not be read"*"warning"*|*"warning"*"warning: the device could not be read"*) ok "an adb that fails and a missing emulator log are warnings" ;; *) bad "failed captures printed: $out" ;; esac
+    [ "$rc" = 0 ] && ok "a failed capture does not fail the run" || bad "a failed capture returned $rc"
+    LOGCAT_FILE=""; STREAM_PID=""
+    start_device_log_stream > /dev/null
+    if [ -z "$STREAM_PID" ] && [ -z "$(finish_device_evidence 1)" ]; then ok "no file given: no stream and no evidence"; else bad "a stream without a file"; fi
     rm -rf -- "$tmp"
     if [ $fails -eq 0 ]; then echo "android-ui-tests self-test: all passed"; return 0; fi
     echo "android-ui-tests self-test: $fails failed"; return 1
@@ -115,14 +288,14 @@ while [ $# -gt 0 ]; do
         --keep-emulator) keep_emulator=1; shift ;;
         --logcat) logcat_arg="${2:?--logcat needs a file}"; shift 2 ;;
         --self-test) logcat_self_test; exit $? ;;
-        -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
+        -h|--help) awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0 ;;
         *) echo "android-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 
 fail_env() { echo "android-ui-tests: $*" >&2; exit 2; }
 LOGCAT_FILE="$(logcat_path "$logcat_arg" "${TM_UI_STEP_LOG:-}")"
-[ -z "$LOGCAT_FILE" ] || rm -f -- "$LOGCAT_FILE"
+[ -z "$LOGCAT_FILE" ] || rm -f -- "$LOGCAT_FILE" "$(evidence_path stream)" "$(evidence_path emulator)" "$(evidence_path boot)"
 
 [ -x "$EMULATOR" ] || fail_env "no emulator at $EMULATOR (set ANDROID_HOME)"
 [ -x "$ADB" ] || fail_env "no adb at $ADB (set ANDROID_HOME)"
@@ -170,7 +343,13 @@ fi
 create_avd
 
 emulator_pid=""
+EMULATOR_LOG=""
+# cleanup <exit status>: the device evidence first (it reads the emulator), then the emulator's end; the run exits with
+# the status it had, whatever a step here does.
 cleanup() {
+    local status="$1"
+    set +e
+    finish_device_evidence "$status"
     if [ "$keep_emulator" -eq 0 ] && [ -n "$emulator_pid" ]; then
         "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || true
         wait "$emulator_pid" 2>/dev/null || true
@@ -180,14 +359,18 @@ cleanup() {
             sleep 1
         done
     fi
+    exit "$status"
 }
-trap cleanup EXIT
+trap 'cleanup $?' EXIT
 
 LOG_DIR="${TMPDIR:-/tmp}/android-ui-tests"
 mkdir -p "$LOG_DIR"
+EMULATOR_LOG="$LOG_DIR/emulator.log"
 "$EMULATOR" -avd "$AVD_NAME" -port "$PORT" -no-window -no-audio -no-snapshot -wipe-data -no-boot-anim \
-    > "$LOG_DIR/emulator.log" 2>&1 &
+    > "$EMULATOR_LOG" 2>&1 &
 emulator_pid=$!
+# The device log from its first line: the stream waits for the device and attaches as soon as adb sees it.
+start_device_log_stream
 
 deadline=$(( $(date +%s) + BOOT_TIMEOUT_S ))
 until [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
