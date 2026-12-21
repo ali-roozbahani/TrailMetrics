@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.data.directions
 
 import dev.roozbahani.trailmetrics.data.common.GOOGLE_API_STATUS_OK
+import dev.roozbahani.trailmetrics.data.common.GOOGLE_API_STATUS_ZERO_RESULTS
 import dev.roozbahani.trailmetrics.data.common.isTransportFailure
 import dev.roozbahani.trailmetrics.data.common.safeApiCall
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -75,6 +76,6 @@ class DirectionsRepositoryImpl(
 
     private companion object {
         const val BASE_URL = "https://maps.googleapis.com/maps/api/directions/json"
-        val ACCEPTED_STATUSES = setOf(GOOGLE_API_STATUS_OK, "ZERO_RESULTS")
+        val ACCEPTED_STATUSES = setOf(GOOGLE_API_STATUS_OK, GOOGLE_API_STATUS_ZERO_RESULTS)
     }
 }
