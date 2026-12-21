@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.uitest
 
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
@@ -39,7 +40,8 @@ internal fun TestScope.startCall(
     runCatching {
         when (call) {
             UiTestHeldCall.Delete -> history.deleteActivity(UiTestFixtures.SEEDED_ACTIVITY_ID)
-            UiTestHeldCall.Directions -> directions.getClosedRoute(UiTestFixtures.start, emptyList()).getOrThrow()
+            UiTestHeldCall.Directions ->
+                directions.getClosedRoute(UiTestFixtures.start, emptyList(), TravelMode.Walking).getOrThrow()
             UiTestHeldCall.Save -> history.saveActivity(newActivity)
             UiTestHeldCall.Load -> KoinPlatform.getKoin().get<TrackingSessionStore>().load()
         }

@@ -114,6 +114,7 @@ final class RouteViewModelDisclosureTests: XCTestCase {
             locationDisclosure: consent
         )
         await waitUntil { viewModel.startPoint != nil }
+        viewModel.onActivityTypeSelected(.running)
         tapWaypoints(3, on: viewModel)
         viewModel.onGenerateRouteClicked()
         await waitUntil { viewModel.generatedRoute != nil }

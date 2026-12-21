@@ -6,6 +6,7 @@ import dev.roozbahani.trailmetrics.data.common.mockHttpClient
 import dev.roozbahani.trailmetrics.data.common.respondJson
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteError
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -48,7 +49,7 @@ class DirectionsNetworkPolicyTest {
             respondJson(okBody)
         }
 
-        repository.getClosedRoute(start, waypoints)
+        repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertEquals(10_000L, timeouts?.connectTimeoutMillis)
         assertEquals(15_000L, timeouts?.socketTimeoutMillis)
@@ -59,7 +60,7 @@ class DirectionsNetworkPolicyTest {
     fun `a server error is retried twice with a short backoff and then returns DirectionsApiError`() = runTest {
         val repository = repository { respondJson("{}", status = HttpStatusCode.ServiceUnavailable) }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertEquals(3, requests)
         val apiError = assertIs<RouteError.DirectionsApiError>(error)
@@ -82,7 +83,7 @@ class DirectionsNetworkPolicyTest {
             )
         }
 
-        repository.getClosedRoute(start, waypoints)
+        repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertEquals(3, requests)
         assertTrue(retryDelays[0] in 500L..750L, "first backoff ${retryDelays[0]} ms")
@@ -95,7 +96,7 @@ class DirectionsNetworkPolicyTest {
             if (requests == 1) respondJson("{}", status = HttpStatusCode.BadGateway) else respondJson(okBody)
         }
 
-        val result = repository.getClosedRoute(start, waypoints)
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertTrue(result.isSuccess)
         assertEquals(2, requests)
@@ -105,7 +106,7 @@ class DirectionsNetworkPolicyTest {
     fun `a client error is not retried`() = runTest {
         val repository = repository { respondJson("{}", status = HttpStatusCode.Forbidden) }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.DirectionsApiError>(error)
         assertEquals(1, requests)
@@ -116,7 +117,7 @@ class DirectionsNetworkPolicyTest {
         val denied = DirectionsResponseFixtures.response(status = "REQUEST_DENIED", routes = emptyList())
         val repository = repository { respondJson(denied) }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.DirectionsApiError>(error)
         assertEquals(1, requests)
@@ -126,7 +127,7 @@ class DirectionsNetworkPolicyTest {
     fun `a body the app cannot read is not retried`() = runTest {
         val repository = repository { respondJson("""{"status":"OK","routes":[{"overview_polyline":""") }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.DirectionsApiError>(error)
         assertEquals(1, requests)
@@ -136,7 +137,7 @@ class DirectionsNetworkPolicyTest {
     fun `a connection failure is retried twice and then returns NoConnection`() = runTest {
         val repository = repository { throw IOException("unreachable") }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<IOException>(assertIs<RouteError.NoConnection>(error).networkException)
         assertEquals(3, requests)
@@ -147,7 +148,7 @@ class DirectionsNetworkPolicyTest {
     fun `a connection failure followed by a success returns the route`() = runTest {
         val repository = repository { if (requests == 1) throw IOException("unreachable") else respondJson(okBody) }
 
-        val result = repository.getClosedRoute(start, waypoints)
+        val result = repository.getClosedRoute(start, waypoints, TravelMode.Walking)
 
         assertTrue(result.isSuccess)
         assertEquals(2, requests)
@@ -157,7 +158,7 @@ class DirectionsNetworkPolicyTest {
     fun `a connect timeout is retried twice and then returns NoConnection`() = runTest {
         val repository = repository { throw ConnectTimeoutException("connect timeout") }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.NoConnection>(error)
         assertEquals(3, requests)
@@ -172,7 +173,7 @@ class DirectionsNetworkPolicyTest {
             respondJson(okBody)
         }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.NoConnection>(error)
         assertEquals(3, requests)
@@ -184,7 +185,7 @@ class DirectionsNetworkPolicyTest {
             throw CancellationException("timed out", ConnectTimeoutException("connect timeout"))
         }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.NoConnection>(error)
         assertEquals(3, requests)
@@ -194,7 +195,7 @@ class DirectionsNetworkPolicyTest {
     fun `a cancellation is not retried and is rethrown`() = runTest {
         val repository = repository { throw CancellationException("cancelled") }
 
-        assertFailsWith<CancellationException> { repository.getClosedRoute(start, waypoints) }
+        assertFailsWith<CancellationException> { repository.getClosedRoute(start, waypoints, TravelMode.Walking) }
         assertEquals(1, requests)
     }
 
@@ -202,7 +203,7 @@ class DirectionsNetworkPolicyTest {
     fun `an engine failure that is not a network failure is not retried`() = runTest {
         val repository = repository { throw IllegalStateException("engine bug") }
 
-        val error = repository.getClosedRoute(start, waypoints).exceptionOrNull()
+        val error = repository.getClosedRoute(start, waypoints, TravelMode.Walking).exceptionOrNull()
 
         assertIs<RouteError.DirectionsApiError>(error)
         assertEquals(1, requests)

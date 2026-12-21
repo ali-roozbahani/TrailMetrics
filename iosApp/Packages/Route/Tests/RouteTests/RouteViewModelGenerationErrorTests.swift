@@ -42,6 +42,45 @@ final class RouteViewModelGenerationErrorTests: XCTestCase {
         await assertNoErrorEvent(viewModel, recorder)
     }
 
+    func test_onGenerateRouteClicked_noCyclingRoute_showsTheCyclingBannerAndKeepsThePoints() async {
+        let (viewModel, recorder) = await makeFailedViewModel(
+            failure: RouteError.NoRouteFound(travelMode: .bicycling), activityType: .cycling
+        )
+        defer { recorder.stop() }
+
+        XCTAssertEqual(viewModel.generationError, .noCyclingRoute)
+        XCTAssertFalse(viewModel.isLoading)
+        XCTAssertNil(viewModel.generatedRoute)
+        XCTAssertEqual(viewModel.waypoints.count, 3)
+        await assertNoErrorEvent(viewModel, recorder)
+    }
+
+    func test_onGenerateRouteClicked_noWalkingRoute_showsTheWalkingBannerForARunAndAWalk() async {
+        for activityType in [ActivityType.running, .walking] {
+            let (viewModel, recorder) = await makeFailedViewModel(
+                failure: RouteError.NoRouteFound(travelMode: .walking), activityType: activityType
+            )
+
+            XCTAssertEqual(viewModel.generationError, .noWalkingRoute, "\(activityType)")
+            XCTAssertEqual(viewModel.waypoints.count, 3, "\(activityType)")
+            await assertNoErrorEvent(viewModel, recorder)
+            recorder.stop()
+        }
+    }
+
+    func test_onGenerateRouteClicked_requestCarriesTheTravelModeOfTheChosenType() async {
+        let expected: [(ActivityType, TravelMode)] = [(.running, .walking), (.walking, .walking), (.cycling, .bicycling)]
+        for (activityType, travelMode) in expected {
+            let directionsRepository = FakeDirectionsRepository(failure: Self.noConnection)
+            let (_, recorder) = await makeFailedViewModel(
+                directionsRepository: directionsRepository, activityType: activityType
+            )
+            recorder.stop()
+
+            XCTAssertEqual(directionsRepository.requests.map(\.travelMode), [travelMode], "\(activityType)")
+        }
+    }
+
     // MARK: - Try again
 
     func test_tryAgain_succeeding_clearsTheBannerAndShowsTheRoute() async {
@@ -109,28 +148,38 @@ final class RouteViewModelGenerationErrorTests: XCTestCase {
 
     // MARK: - The mapping
 
-    func test_init_fromUiError_noConnectionIsItsOwnCaseAndTheRestAreOther() {
-        XCTAssertEqual(RouteGenerationError(RouteUiErrorNoConnection.shared), .noConnection)
-        XCTAssertEqual(RouteGenerationError(RouteUiErrorGeneral.shared), .other)
-        XCTAssertEqual(RouteGenerationError(RouteUiErrorLocationUnavailable.shared), .other)
-        XCTAssertEqual(RouteGenerationError(RouteUiErrorMissingLocationPermission.shared), .other)
+    func test_init_fromRouteError_noConnectionAndNoRouteAreTheirOwnCasesAndTheRestAreOther() {
+        XCTAssertEqual(RouteGenerationError(Self.noConnection), .noConnection)
+        XCTAssertEqual(RouteGenerationError(RouteError.NoRouteFound(travelMode: .bicycling)), .noCyclingRoute)
+        XCTAssertEqual(RouteGenerationError(RouteError.NoRouteFound(travelMode: .walking)), .noWalkingRoute)
+        XCTAssertEqual(RouteGenerationError(Self.apiError), .other)
+        XCTAssertEqual(RouteGenerationError(RouteError.InsufficientWaypoints(required: 3, actual: 1)), .other)
+        XCTAssertEqual(RouteGenerationError(RouteError.LocationUnavailable(ex: nil)), .other)
+        XCTAssertEqual(RouteGenerationError(RouteError.MissingLocationPermission()), .other)
+        XCTAssertEqual(RouteGenerationError(nil), .other)
     }
 
     // MARK: - Helpers
 
-    private func makeFailedViewModel(failure: RouteError) async -> (RouteViewModel, EventRecorder) {
-        await makeFailedViewModel(directionsRepository: FakeDirectionsRepository(failure: failure))
+    private func makeFailedViewModel(
+        failure: RouteError,
+        activityType: ActivityType = .running
+    ) async -> (RouteViewModel, EventRecorder) {
+        await makeFailedViewModel(
+            directionsRepository: FakeDirectionsRepository(failure: failure), activityType: activityType
+        )
     }
 
-    /// A ViewModel with a type, its start point and three waypoints whose first Generate failed, plus a recorder
-    /// of its events.
+    /// A ViewModel with `activityType` chosen, its start point and three waypoints whose first Generate failed, plus a
+    /// recorder of its events.
     private func makeFailedViewModel(
-        directionsRepository: FakeDirectionsRepository
+        directionsRepository: FakeDirectionsRepository,
+        activityType: ActivityType = .running
     ) async -> (RouteViewModel, EventRecorder) {
         let viewModel = makeViewModel(directionsRepository: directionsRepository)
         let recorder = EventRecorder(viewModel.makeEventsStream())
         await waitUntil { viewModel.startPoint != nil }
-        viewModel.onActivityTypeSelected(.running)
+        viewModel.onActivityTypeSelected(activityType)
         tapWaypoints(3, on: viewModel)
         viewModel.onGenerateRouteClicked()
         await waitUntil { directionsRepository.completedRequestCount >= 1 && !viewModel.isLoading }

@@ -8,6 +8,8 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
+import dev.roozbahani.trailmetrics.domain.model.travelMode
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
 import dev.roozbahani.trailmetrics.feature.route.fakes.FakeDirectionsRepository
@@ -70,12 +72,12 @@ class RouteViewModelGenerationErrorTest {
         return events
     }
 
-    /** Running chosen, three points placed and Generate tapped, the directions call answered at once. */
-    private fun RouteViewModel.generateWithThreePoints() {
+    /** [activityType] chosen, three points placed and Generate tapped, the directions call answered at once. */
+    private fun RouteViewModel.generateWithThreePoints(activityType: ActivityType = ActivityType.Running) {
         testScheduler.runCurrent()
-        onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
+        onAction(RouteAction.ActivityTypeSelected(activityType))
         listOf(WP_A, WP_B, WP_C).forEach { onAction(RouteAction.MapTapped(it)) }
-        onAction(RouteAction.GenerateRouteClicked)
+        clickGenerateRoute()
         testScheduler.runCurrent()
     }
 
@@ -120,6 +122,49 @@ class RouteViewModelGenerationErrorTest {
     }
 
     @Test
+    fun `the directions request carries the travel mode of the chosen type`() = runTest(testScheduler) {
+        val expected = mapOf(
+            ActivityType.Running to TravelMode.Walking,
+            ActivityType.Walking to TravelMode.Walking,
+            ActivityType.Cycling to TravelMode.Bicycling
+        )
+
+        expected.forEach { (activityType, travelMode) ->
+            directionsRepository.travelModes.clear()
+
+            createViewModel().generateWithThreePoints(activityType)
+
+            assertEquals(listOf(travelMode), directionsRepository.travelModes, "$activityType")
+        }
+    }
+
+    @Test
+    fun `no route found is its own error for the type's travel mode, keeps the points and sends no event`() =
+        runTest(testScheduler) {
+            val expected = mapOf(
+                ActivityType.Cycling to GenerationError.NoCyclingRoute,
+                ActivityType.Running to GenerationError.NoWalkingRoute,
+                ActivityType.Walking to GenerationError.NoWalkingRoute
+            )
+
+            expected.forEach { (activityType, generationError) ->
+                directionsRepository.closedRouteResult =
+                    Result.failure(RouteError.NoRouteFound(activityType.travelMode))
+                val viewModel = createViewModel()
+                val events = collectEvents(viewModel)
+
+                viewModel.generateWithThreePoints(activityType)
+
+                val state = viewModel.state.value
+                assertEquals(generationError, state.generationError, "$activityType")
+                assertEquals(PlanPhase.Failed, state.planPhase, "$activityType")
+                assertEquals(listOf(WP_A, WP_B, WP_C), state.waypoints.map { it.coordinates }, "$activityType")
+                assertFalse(state.isLoading, "$activityType")
+                assertTrue(events.isEmpty(), "$activityType: $events")
+            }
+        }
+
+    @Test
     fun `Try again clears the error while it runs and shows the route once it succeeds`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.generateWithThreePoints()
@@ -127,7 +172,7 @@ class RouteViewModelGenerationErrorTest {
         val gate = CompletableDeferred<Unit>()
         directionsRepository.gate = gate
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertNull(viewModel.state.value.generationError)
@@ -144,7 +189,7 @@ class RouteViewModelGenerationErrorTest {
         val viewModel = createViewModel()
         viewModel.generateWithThreePoints()
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertEquals(GenerationError.NoConnection, viewModel.state.value.generationError)
@@ -160,7 +205,7 @@ class RouteViewModelGenerationErrorTest {
         assertNull(viewModel.state.value.generationError)
         assertEquals(PlanPhase.Ready, viewModel.state.value.planPhase)
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
         viewModel.onAction(RouteAction.WaypointRemoved(RoutePoint(WP_D, order = 3)))
         assertNull(viewModel.state.value.generationError)

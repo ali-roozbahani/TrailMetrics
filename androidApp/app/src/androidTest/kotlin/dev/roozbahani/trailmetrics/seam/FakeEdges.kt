@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
@@ -66,7 +67,11 @@ class FakeLocationRepository(
 
 /** A closed route for any request: the start, the waypoints in order and the start again. */
 class FakeDirectionsRepository : DirectionsRepository {
-    override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> {
+    override suspend fun getClosedRoute(
+        startPoint: Coordinates,
+        waypoints: List<Coordinates>,
+        travelMode: TravelMode
+    ): Result<Route> {
         val points = (listOf(startPoint) + waypoints + startPoint).mapIndexed { index, coordinates ->
             RoutePoint(coordinates, index)
         }

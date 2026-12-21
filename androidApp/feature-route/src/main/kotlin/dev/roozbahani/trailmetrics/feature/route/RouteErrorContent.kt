@@ -88,5 +88,7 @@ private fun ErrorBanner(text: String, testTag: String = ROUTE_ERROR_BANNER_TAG) 
 private val GenerationError.textRes: Int
     get() = when (this) {
         GenerationError.NoConnection -> R.string.error_no_connection_points_kept
+        GenerationError.NoCyclingRoute -> R.string.error_no_cycling_route
+        GenerationError.NoWalkingRoute -> R.string.error_no_walking_route
         GenerationError.NotGenerated -> R.string.error_route_not_generated
     }

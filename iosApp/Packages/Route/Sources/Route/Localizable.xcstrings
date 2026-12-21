@@ -532,6 +532,28 @@
         }
       }
     },
+    "route_error_no_cycling_route" : {
+      "comment" : "The Route panel's banner after the directions service found no cycling route through the points; the points stay on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cycling route found here."
+          }
+        }
+      }
+    },
+    "route_error_no_walking_route" : {
+      "comment" : "The Route panel's banner after the directions service found no walking route through the points, for a run or a walk; the points stay on the map.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No walking route found here."
+          }
+        }
+      }
+    },
     "route_error_other" : {
       "comment" : "The Route panel's banner after a route could not be generated for any other reason; the points stay on the map.",
       "localizations" : {

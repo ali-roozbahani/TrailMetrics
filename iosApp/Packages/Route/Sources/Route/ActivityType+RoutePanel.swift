@@ -52,6 +52,8 @@ extension RouteGenerationError {
     var bannerText: Text {
         switch self {
         case .noConnection: Text("route_error_no_connection", bundle: .module)
+        case .noCyclingRoute: Text("route_error_no_cycling_route", bundle: .module)
+        case .noWalkingRoute: Text("route_error_no_walking_route", bundle: .module)
         case .other: Text("route_error_other", bundle: .module)
         }
     }

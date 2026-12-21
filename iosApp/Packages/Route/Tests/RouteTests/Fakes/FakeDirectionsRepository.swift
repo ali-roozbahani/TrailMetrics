@@ -11,6 +11,7 @@ final class FakeDirectionsRepository: NSObject, DirectionsRepository {
     struct Request: Equatable {
         let startPoint: Coordinates
         let waypoints: [Coordinates]
+        let travelMode: TravelMode
     }
 
     private let lock = NSLock()
@@ -76,9 +77,13 @@ final class FakeDirectionsRepository: NSObject, DirectionsRepository {
     }
 
     // swiftlint:disable:next identifier_name - SKIE-mandated name for Kotlin `suspend fun getClosedRoute`
-    func __getClosedRoute(startPoint: Coordinates, waypoints: [Coordinates]) async throws -> Any? {
+    func __getClosedRoute(
+        startPoint: Coordinates,
+        waypoints: [Coordinates],
+        travelMode: TravelMode
+    ) async throws -> Any? {
         let index = lock.withLock {
-            recordedRequests.append(Request(startPoint: startPoint, waypoints: waypoints))
+            recordedRequests.append(Request(startPoint: startPoint, waypoints: waypoints, travelMode: travelMode))
             return recordedRequests.count - 1
         }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

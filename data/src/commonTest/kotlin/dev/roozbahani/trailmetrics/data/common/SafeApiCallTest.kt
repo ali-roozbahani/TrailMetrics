@@ -30,6 +30,23 @@ class SafeApiCallTest {
     }
 
     @Test
+    fun `a status the caller accepts returns success`() = runTest {
+        val response = FakeResponse("ZERO_RESULTS")
+
+        val result = safeApiCall(acceptedStatuses = setOf("OK", "ZERO_RESULTS")) { response }
+
+        assertSame(response, result.getOrThrow())
+    }
+
+    @Test
+    fun `a status outside the accepted ones returns failure naming the status`() = runTest {
+        val result = safeApiCall(acceptedStatuses = setOf("OK", "ZERO_RESULTS")) { FakeResponse("REQUEST_DENIED") }
+
+        val error = assertIs<IllegalArgumentException>(result.exceptionOrNull())
+        assertEquals("API returned status: REQUEST_DENIED", error.message)
+    }
+
+    @Test
     fun `thrown exception is returned as the failure`() = runTest {
         val thrown = IllegalStateException("boom")
 

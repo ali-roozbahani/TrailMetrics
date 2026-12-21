@@ -14,6 +14,7 @@ import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
 import dev.roozbahani.trailmetrics.feature.route.RouteAction
 import dev.roozbahani.trailmetrics.feature.route.RouteState
 import dev.roozbahani.trailmetrics.feature.route.RouteViewModel
+import dev.roozbahani.trailmetrics.feature.route.clickGenerateRoute
 import dev.roozbahani.trailmetrics.feature.route.fakes.FakeDirectionsRepository
 import dev.roozbahani.trailmetrics.feature.route.fakes.inMemoryRouteDraftKeeper
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +78,7 @@ class RouteModuleTest {
         testScheduler.runCurrent()
         listOf(WP_A, WP_B, WP_C).forEach { viewModel.onAction(RouteAction.MapTapped(it)) }
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertEquals(listOf(START to listOf(WP_A, WP_B, WP_C)), directionsRepository.requests)

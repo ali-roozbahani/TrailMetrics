@@ -17,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
@@ -551,6 +552,39 @@ class RouteScreenTest {
             .assertErrorBannerNotShown()
             .assertReadyShown(4)
             .assertGenerateEnabled()
+    }
+
+    @Test
+    fun `no cycling route shows its banner with the points kept, and Try again asks again by bicycle`() {
+        directionsRepository.closedRouteResult = Result.failure(RouteError.NoRouteFound(TravelMode.Bicycling))
+
+        showRoute()
+            .selectActivityType(ActivityType.Cycling)
+            .tapMap(WP_A, WP_B, WP_C)
+            .clickGenerate()
+            .assertErrorBannerShown(R.string.error_no_cycling_route)
+            .assertPanelNotShown()
+            .assertNotLoading()
+            .assertPointsAndPreviewKept(3)
+
+        directionsRepository.closedRouteResult = Result.success(GENERATED_ROUTE)
+        robot.clickTryAgain()
+            .assertPanelShown()
+            .assertErrorBannerNotShown()
+        assertEquals(listOf(TravelMode.Bicycling, TravelMode.Bicycling), directionsRepository.travelModes)
+    }
+
+    @Test
+    fun `no walking route for a run shows the walking banner, and its Reset clears the points`() {
+        directionsRepository.closedRouteResult = Result.failure(RouteError.NoRouteFound(TravelMode.Walking))
+
+        showRouteGenerating(WP_A, WP_B, WP_C, gate = null)
+            .assertErrorBannerShown(R.string.error_no_walking_route)
+            .assertPointsAndPreviewKept(3)
+            .clickResetInPanel()
+            .assertErrorBannerNotShown()
+            .assertStartWithoutRouteShown(enabled = true)
+        assertEquals(listOf(TravelMode.Walking), directionsRepository.travelModes)
     }
 
     // endregion

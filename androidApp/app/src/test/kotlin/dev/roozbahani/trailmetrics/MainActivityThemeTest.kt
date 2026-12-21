@@ -21,6 +21,7 @@ import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
@@ -177,7 +178,11 @@ private class FakeGraphRule : ExternalResource() {
     private val locationRepository = FakeLocationRepository(Result.success(Coordinates(52.52, 13.405)))
 
     private val directionsRepository = object : DirectionsRepository {
-        override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> =
+        override suspend fun getClosedRoute(
+            startPoint: Coordinates,
+            waypoints: List<Coordinates>,
+            travelMode: TravelMode
+        ): Result<Route> =
             Result.failure(UnsupportedOperationException("not used"))
     }
 

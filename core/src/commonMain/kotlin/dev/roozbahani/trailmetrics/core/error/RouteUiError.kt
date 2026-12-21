@@ -15,5 +15,8 @@ fun RouteError?.toUiError(): RouteUiError = when (this) {
     is RouteError.LocationUnavailable -> RouteUiError.LocationUnavailable
     is RouteError.MissingLocationPermission -> RouteUiError.MissingLocationPermission
     is RouteError.NoConnection -> RouteUiError.NoConnection
-    null, is RouteError.InsufficientWaypoints, is RouteError.DirectionsApiError -> RouteUiError.General
+    // Route's banner words a missing route itself, from the RouteError and its travel mode (D2); elsewhere it is
+    // one more failure of the directions call.
+    null, is RouteError.InsufficientWaypoints, is RouteError.DirectionsApiError, is RouteError.NoRouteFound ->
+        RouteUiError.General
 }

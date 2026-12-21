@@ -110,6 +110,7 @@ final class RouteViewModelTests: XCTestCase {
     func test_canGenerateRoute_isFalseWhileGenerating() async {
         let viewModel = makeViewModel()
         await waitUntil { viewModel.startPoint != nil }
+        viewModel.onActivityTypeSelected(.running)
         tapWaypoints(3, on: viewModel)
 
         viewModel.onGenerateRouteClicked()
@@ -163,6 +164,7 @@ final class RouteViewModelTests: XCTestCase {
         let directionsRepository = FakeDirectionsRepository(route: RouteFixtures.route)
         let viewModel = makeViewModel(directionsRepository: directionsRepository)
         await waitUntil { viewModel.startPoint != nil }
+        viewModel.onActivityTypeSelected(.running)
         tapWaypoints(3, on: viewModel)
 
         viewModel.onGenerateRouteClicked()
@@ -173,8 +175,28 @@ final class RouteViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isLoading)
         XCTAssertEqual(
             directionsRepository.requests,
-            [.init(startPoint: RouteFixtures.startPoint, waypoints: (0..<3).map(RouteFixtures.waypoint))]
+            [
+                .init(
+                    startPoint: RouteFixtures.startPoint,
+                    waypoints: (0..<3).map(RouteFixtures.waypoint),
+                    travelMode: .walking
+                )
+            ]
         )
+    }
+
+    func test_onGenerateRouteClicked_withoutActivityType_sendsNoRequest() async {
+        let directionsRepository = FakeDirectionsRepository(route: RouteFixtures.route)
+        let viewModel = makeViewModel(directionsRepository: directionsRepository)
+        await waitUntil { viewModel.startPoint != nil }
+        tapWaypoints(3, on: viewModel)
+
+        // The type decides the travel mode, so there is no request to make without one.
+        viewModel.onGenerateRouteClicked()
+
+        XCTAssertFalse(viewModel.isLoading)
+        XCTAssertNil(viewModel.generatedRoute)
+        XCTAssertTrue(directionsRepository.requests.isEmpty)
     }
 
     // MARK: - Start tracking
@@ -216,18 +238,22 @@ final class RouteViewModelTests: XCTestCase {
     }
 
     func test_onStartTrackingClicked_withoutActivityType_doesNotNavigate() async {
-        var viewModel = await makeViewModelWithGeneratedRoute(
-            userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70)),
-            activityType: nil
+        var viewModel = makeViewModel(
+            userProfileRepository: FakeUserProfileRepository(profile: UserProfile(weightKg: 70))
         )
+        await waitUntil { viewModel.startPoint != nil }
+        tapWaypoints(3, on: viewModel)
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
         XCTAssertNil(viewModel.selectedActivityType)
 
         viewModel.onStartTrackingClicked()
         await waitUntilOnlyReference(&viewModel)
-        // The later tap with a type is the barrier: anything the first tap emitted would come before its event.
+        // The later tap with a type and its route is the barrier: anything the first tap emitted would come before
+        // its event.
         viewModel.onActivityTypeSelected(.walking)
+        viewModel.onGenerateRouteClicked()
+        await waitUntil { viewModel.generatedRoute != nil }
         viewModel.onStartTrackingClicked()
 
         await waitUntil { !recorder.events.isEmpty }

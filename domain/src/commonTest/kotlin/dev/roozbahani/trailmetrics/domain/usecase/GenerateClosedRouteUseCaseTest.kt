@@ -1,11 +1,13 @@
 package dev.roozbahani.trailmetrics.domain.usecase
 
 import dev.roozbahani.trailmetrics.domain.fakes.FakeDirectionsRepository
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteDraft
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +32,7 @@ class GenerateClosedRouteUseCaseTest {
 
         tooFew.forEach { waypoints ->
             val error = assertFailsWith<RouteError.InsufficientWaypoints> {
-                useCase(RouteDraft(start, waypoints))
+                useCase(RouteDraft(start, waypoints), ActivityType.Running)
             }
             assertEquals(RouteError.InsufficientWaypoints(required = 3, actual = waypoints.size), error)
         }
@@ -42,7 +44,7 @@ class GenerateClosedRouteUseCaseTest {
         val route = Route(points = listOf(start, waypoint1, waypoint2, waypoint3, start), distanceMeters = 4200.0)
         directionsRepository.closedRouteResult = Result.success(route)
 
-        val result = useCase(RouteDraft(start, listOf(waypoint1, waypoint2, waypoint3)))
+        val result = useCase(RouteDraft(start, listOf(waypoint1, waypoint2, waypoint3)), ActivityType.Running)
 
         assertSame(route, result)
         assertEquals(
@@ -55,7 +57,7 @@ class GenerateClosedRouteUseCaseTest {
     fun `more than three waypoints are all passed to the repository in draft order`() = runTest {
         directionsRepository.closedRouteResult = Result.success(Route(points = emptyList(), distanceMeters = 0.0))
 
-        useCase(RouteDraft(start, listOf(waypoint4, waypoint1, waypoint3, waypoint2)))
+        useCase(RouteDraft(start, listOf(waypoint4, waypoint1, waypoint3, waypoint2)), ActivityType.Running)
 
         assertEquals(
             listOf(
@@ -76,9 +78,35 @@ class GenerateClosedRouteUseCaseTest {
         directionsRepository.closedRouteResult = Result.failure(failure)
 
         val thrown = assertFailsWith<RouteError.DirectionsApiError> {
-            useCase(RouteDraft(start, listOf(waypoint1, waypoint2, waypoint3)))
+            useCase(RouteDraft(start, listOf(waypoint1, waypoint2, waypoint3)), ActivityType.Running)
         }
 
         assertSame(failure, thrown)
+    }
+
+    @Test
+    fun `the request carries the travel mode of the activity type`() = runTest {
+        directionsRepository.closedRouteResult = Result.success(Route(points = emptyList(), distanceMeters = 0.0))
+        val draft = RouteDraft(start, listOf(waypoint1, waypoint2, waypoint3))
+
+        useCase(draft, ActivityType.Running)
+        useCase(draft, ActivityType.Walking)
+        useCase(draft, ActivityType.Cycling)
+
+        assertEquals(
+            listOf(TravelMode.Walking, TravelMode.Walking, TravelMode.Bicycling),
+            directionsRepository.closedRouteTravelModes
+        )
+    }
+
+    @Test
+    fun `no route found is rethrown with its travel mode`() = runTest {
+        directionsRepository.closedRouteResult = Result.failure(RouteError.NoRouteFound(TravelMode.Bicycling))
+
+        val thrown = assertFailsWith<RouteError.NoRouteFound> {
+            useCase(RouteDraft(start, listOf(waypoint1, waypoint2, waypoint3)), ActivityType.Cycling)
+        }
+
+        assertEquals(RouteError.NoRouteFound(TravelMode.Bicycling), thrown)
     }
 }

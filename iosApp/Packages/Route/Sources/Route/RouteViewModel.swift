@@ -178,8 +178,8 @@ public class RouteViewModel: ObservableObject {
             return
         }
         routeDraftKeeper.onUserChange()
-        // A tap while a generation runs would only repeat the (paid) directions call.
-        guard generationTask == nil, let startPoint else { return }
+        // A tap while a generation runs would only repeat the (paid) directions call. The type decides the travel mode.
+        guard generationTask == nil, let startPoint, let selectedActivityType else { return }
 
         generationError = nil
         isLoading = true
@@ -192,7 +192,7 @@ public class RouteViewModel: ObservableObject {
         generationTask = Task {
             let route: Route
             do {
-                route = try await generateClosedRouteUseCase.invoke(draft: draft)
+                route = try await generateClosedRouteUseCase.invoke(draft: draft, activityType: selectedActivityType)
             } catch {
                 // Cancelled by cancelGeneration(): the input is stale, and a newer generation
                 // may already own `generationTask` and `isLoading`, so write nothing.
@@ -201,9 +201,7 @@ public class RouteViewModel: ObservableObject {
                 isLoading = false
                 if !(error is CancellationError) {
                     // Shown in the panel with the points (design/route/spec.md#route.error-offline), not as an event.
-                    generationError = RouteGenerationError(
-                        error.underlyingRouteError?.toUiError() ?? RouteUiErrorGeneral.shared
-                    )
+                    generationError = RouteGenerationError(error.underlyingRouteError)
                 }
                 return
             }

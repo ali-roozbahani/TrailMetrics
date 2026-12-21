@@ -77,7 +77,7 @@ class RouteViewModelRepeatedStartTrackingTest {
         testScheduler.runCurrent()
         onAction(RouteAction.ActivityTypeSelected(CHOSEN_TYPE))
         listOf(WP_A, WP_B, WP_C).forEach { onAction(RouteAction.MapTapped(it)) }
-        onAction(RouteAction.GenerateRouteClicked)
+        clickGenerateRoute()
         testScheduler.runCurrent()
     }
 

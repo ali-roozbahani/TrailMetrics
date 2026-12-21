@@ -66,7 +66,7 @@ class RouteViewModelTypeChangeTest {
         onAction(RouteAction.ActivityTypeSelected(ActivityType.Running))
         listOf(WP_A, WP_B, WP_C).forEach { onAction(RouteAction.MapTapped(it)) }
         if (generate) {
-            onAction(RouteAction.GenerateRouteClicked)
+            clickGenerateRoute()
             testScheduler.runCurrent()
         }
     }
@@ -77,7 +77,7 @@ class RouteViewModelTypeChangeTest {
         val viewModel = createViewModel().planWithRunning(generate = false)
         directionsRepository.gate = gate
 
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         assertEquals(PlanPhase.Generating, viewModel.state.value.planPhase)
@@ -147,7 +147,7 @@ class RouteViewModelTypeChangeTest {
         val gate = CompletableDeferred<Unit>()
         val viewModel = createViewModel().planWithRunning(generate = false)
         directionsRepository.gate = gate
-        viewModel.onAction(RouteAction.GenerateRouteClicked)
+        viewModel.clickGenerateRoute()
         testScheduler.runCurrent()
 
         viewModel.onAction(RouteAction.ActivityTypeSelected(ActivityType.Cycling))

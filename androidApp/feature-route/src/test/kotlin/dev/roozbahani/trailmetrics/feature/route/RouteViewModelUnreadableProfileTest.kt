@@ -74,7 +74,7 @@ class RouteViewModelUnreadableProfileTest {
     private fun RouteViewModel.generateRoute() {
         onAction(RouteAction.ActivityTypeSelected(CHOSEN_TYPE))
         listOf(WP_A, WP_B, WP_C).forEach { onAction(RouteAction.MapTapped(it)) }
-        onAction(RouteAction.GenerateRouteClicked)
+        clickGenerateRoute()
     }
 
     @Test

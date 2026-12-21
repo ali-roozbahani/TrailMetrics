@@ -13,6 +13,7 @@ import dev.roozbahani.trailmetrics.data.di.ioDispatcherQualifier
 import dev.roozbahani.trailmetrics.di.APPLICATION_SCOPE
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
+import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
@@ -66,7 +67,11 @@ class WarmUpTest {
 class WarmUpFirstScreensTest {
 
     private class Directions : DirectionsRepository {
-        override suspend fun getClosedRoute(startPoint: Coordinates, waypoints: List<Coordinates>): Result<Route> =
+        override suspend fun getClosedRoute(
+            startPoint: Coordinates,
+            waypoints: List<Coordinates>,
+            travelMode: TravelMode
+        ): Result<Route> =
             Result.failure(UnsupportedOperationException("not used"))
     }
 
