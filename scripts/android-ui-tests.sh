@@ -288,7 +288,7 @@ while [ $# -gt 0 ]; do
         --keep-emulator) keep_emulator=1; shift ;;
         --logcat) logcat_arg="${2:?--logcat needs a file}"; shift 2 ;;
         --self-test) logcat_self_test; exit $? ;;
-        -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
+        -h|--help) awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0 ;;
         *) echo "android-ui-tests: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
