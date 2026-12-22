@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-21.
+Owner: Ali. Last updated: 2026-12-22.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,15 +57,16 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-21)
+## Where we stand (2026-12-22)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
 - The Route screen matches its design on both apps (P1, epic `route-redesign`, #661).
 - Directions use the activity type's travel mode, and "no route found" is its own banner on both apps (P2, #683).
+- The streak of active days is counted by one tested rule and shown as a pill on the Route screen of both apps (P3, #696).
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
-- Not started: P3 to P9. No Google Play Developer account yet. No physical Android phone yet.
+- Not started: P4 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
 ## Fixed decisions
 
@@ -100,9 +101,9 @@ Design: none needed. Board: `directions-mode-by-activity-type` (one task, no epi
 
 ### P3 Streak
 Design: part of `design/route/` (pill). Board: `streak-rule-and-pill` (one task, no epic: owner decision of 2026-12-22).
-- [ ] Rule implemented as one tested function: last active day D; the streak is alive through D+6; on D+5 the pill is in warning with "Ends tomorrow"; on D+6 with "Ends today"; from D+7 the streak is 0 and the pill is hidden. The number is the count of active days in the chain.
-- [ ] Unit tests cover D+5, D+6, D+7, midnight boundaries, no activity at all, and two activities on one day.
-- [ ] Pill states match the spec on both platforms.
+- [x] Rule implemented as one tested function: last active day D; the streak is alive through D+6; on D+5 the pill is in warning with "Ends tomorrow"; on D+6 with "Ends today"; from D+7 the streak is 0 and the pill is hidden. The number is the count of active days in the chain. (#696)
+- [x] Unit tests cover D+5, D+6, D+7, midnight boundaries, no activity at all, and two activities on one day. (#696)
+- [x] Pill states match the spec on both platforms. (#696; the owner checked them on 2026-12-22 on the emulator, the simulator and an iPhone, and accepted three differences: the text size cap on iOS, the type style of the count and the corner radius)
 - [x] Spec updated: D+5 "Ends tomorrow", D+6 "Ends today".
 
 ### P6 History and Detail redesign
