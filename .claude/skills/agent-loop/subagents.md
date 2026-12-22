@@ -42,6 +42,7 @@ The procedure, for each implementer, all from the main clone with the task branc
    "Git-ignored files"). It prints the task file's path.
 2. Write the task file there with the Write tool, with the headings `implementer.md` defines
    (`Goal`, `Worktree`, `Allowed paths`, `Contract`, `Read first`, `Tests to run`, `Commit trailer`).
+   What `Tests to run` names in this project: `project-profile`, `modules-and-epics.md`, "A worker's tests".
    Under `Worktree` it carries, besides the path and the branch, the start SHA that `create` printed
    (`from <task branch> at <sha>`): the range `<sha>..<worktree branch>` is what `take` brings in and
    what a restore after an undone take (`remove --force`, `create` again from the new tip) has to
