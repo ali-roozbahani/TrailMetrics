@@ -135,6 +135,13 @@ each with what changes in it. Listing it has the same effect as naming the file 
 escalation for it is a note, not a stop (`subtask-merge.md`, step 5). A wide entry with no `protected_edits` is valid; its protected
 files stay a stop.
 
+What the line says changes in the file is a limit: the reviewer compares the file's diff with it, and a change beyond it stops the
+subtask (`pr-review`, item 3; `subtask-merge.md`, step 5; owner decision of 2026-12-22). So write the whole change, not its topic:
+"add the step `x` after `y` and its line in the header", not "wire the new step".
+
+The start check refuses two files here, the ones the owner changes alone (`running-an-epic.md`, step 1.4). The gate's and the hooks'
+own files may be listed: the owner's approval of the plan is enough for them (owner decision of 2026-12-22).
+
 ## Waves, as the start check reads them
 
 Each wave is one line `- Wave <n>: <id> ∥ <id> ...`: the ids come first, separated by `∥` (or `||` or `,`), and anything after

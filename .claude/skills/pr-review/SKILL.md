@@ -143,6 +143,12 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
    as one line `<file>:-: (front matter changed) <how>; ...`. Each such line is `ESCALATE_TO_HUMAN`
    with the reason `protected path` and a note saying it is a front-matter change: front matter can
    carry settings.
+   **A file that an epic subtask's `TASK` lists as a `protected_edits` line** ("Named by the plan": the file and what changes
+   in it): compare the file's whole diff with what the line says, and give the file a `protected path` finding of its
+   own that ends with exactly `only the described change` or `beyond the described change: <what>`. Anything the line does
+   not say counts as beyond it, a reworded comment too; when you cannot tell, it is beyond it. The verdict escalates either
+   way; the subtask's session stops on the second (`epic-orchestration`, `subtask-merge.md`, step 5; owner decision of
+   2026-12-22).
 4. **Bugfix: red test first** (the rule's home: `project-review`, item 4). A bugfix task
    (`bugfix/` branch, `fix` type, or a task that describes a defect) needs a test that
    reproduces the defect in the diff, in a commit before or the same as the fix (see
