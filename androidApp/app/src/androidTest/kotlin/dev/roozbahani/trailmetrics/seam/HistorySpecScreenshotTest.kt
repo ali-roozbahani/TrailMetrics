@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.seam
 
 import android.Manifest
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -191,6 +192,10 @@ class HistorySpecScreenshotTest {
         if (dark) {
             device.executeShellCommand("cmd uimode night yes")
             changedNight = true
+            eventually("the dark theme did not reach the app") {
+                val uiMode = instrumentation.targetContext.resources.configuration.uiMode
+                uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor(By.text("History"), "the tabs are not shown").click()
@@ -277,8 +282,8 @@ class HistorySpecScreenshotTest {
     }
 
     /**
-     * Whether the path is on the map and no ground without tiles is left. Before the map draws anything there is no such
-     * ground either, so the path is asked for too. The SDK's first, coarse tiles count as drawn.
+     * Whether the path is on the map and no ground without tiles is left. Before the map draws anything there is no
+     * such ground either, so the path is asked for too. The SDK's first, coarse tiles count as drawn.
      */
     private fun isMapDrawn(pixels: ScreenPixels, dark: Boolean): Boolean {
         val buttons = waitFor(By.desc("Delete activity"), "no Delete button").visibleBounds
