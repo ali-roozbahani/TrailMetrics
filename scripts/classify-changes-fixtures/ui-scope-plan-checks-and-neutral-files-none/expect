@@ -1,0 +1,4 @@
+args: --ui-scope --base {BASE}
+decision: ui-scope: none
+contains: config/workflow/plan-checks.json  (none)
+contains: config/workflow/neutral-files.txt  (none)
