@@ -181,8 +181,8 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   route-redesign D15): feature-route's `RouteDistanceText`, whose unit comes from the same `showsMiles`.
 - Colors and typography come from `core-ui`'s `designsystem/theme`; no ad-hoc color
   literals in features.
-- The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
-  type scale `design/tokens.json`. The colors and the type scale follow the tokens (`scripts/check-design-tokens.sh` compares
+- The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), of History and
+  Detail `design/history/spec.md` (visuals: `design/history/index.html`), the palette and type scale `design/tokens.json`. The colors and the type scale follow the tokens (`scripts/check-design-tokens.sh` compares
   the colors), and the Route layout follows its spec.
 
 ## Module boundaries
