@@ -6,7 +6,7 @@
 import Foundation
 
 /// The dates of History and Detail for one locale and one calendar (its time zone included). The order of the parts is
-/// the locale's own: "Sun 20 Dec · 09:14" in Ireland, "Sun, Dec 20 · 9:14 AM" in the US.
+/// the locale's own: "Sun, 20 Dec · 9:14" in Ireland, "Sun, Dec 20 · 9:14 AM" in the US.
 struct ActivityDateFormat {
     let locale: Locale
     let calendar: Calendar

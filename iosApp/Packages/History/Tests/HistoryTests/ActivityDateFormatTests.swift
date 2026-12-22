@@ -12,8 +12,8 @@ final class ActivityDateFormatTests: XCTestCase {
     func test_irishDates_haveTheDayBeforeTheMonth() throws {
         let format = try format(locale: "en_IE")
 
-        XCTAssertEqual(try normalized(format.cardText(morning())), "Sun 20 Dec · 09:14")
-        XCTAssertEqual(try normalized(format.detailText(morning())), "Sun 20 Dec 2026 · 09:14")
+        XCTAssertEqual(try normalized(format.cardText(morning())), "Sun, 20 Dec · 9:14")
+        XCTAssertEqual(try normalized(format.detailText(morning())), "Sun 20 Dec 2026 · 9:14")
         XCTAssertEqual(try format.monthText(morning()), "December 2026")
     }
 
@@ -27,7 +27,7 @@ final class ActivityDateFormatTests: XCTestCase {
     func test_theCalendarsTimeZone_decidesTheDay() throws {
         let format = try format(locale: "en_IE", timeZone: "Pacific/Auckland")
 
-        XCTAssertEqual(try normalized(format.cardText(date("2026-12-31T23:30:00Z"))), "Fri 1 Jan · 12:30")
+        XCTAssertEqual(try normalized(format.cardText(date("2026-12-31T23:30:00Z"))), "Fri, 1 Jan · 12:30")
         XCTAssertEqual(try format.monthText(date("2026-12-31T23:30:00Z")), "January 2027")
     }
 
