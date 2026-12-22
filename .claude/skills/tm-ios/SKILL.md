@@ -230,8 +230,8 @@ fails, so observe through a use case that turns the failure into a value on the 
   with an exhaustive `switch` in `handle(_:)`.
 - Colors come from `DesignSystem` (`TrailColor.primary`); no ad-hoc RGB literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
-  type scale `design/tokens.json`. The colors follow the tokens (`scripts/check-design-tokens.sh` compares them); the
-  Route layout does not follow its spec yet.
+  type scale `design/tokens.json`. The colors follow the tokens (`scripts/check-design-tokens.sh` compares them), and the
+  Route layout follows its spec.
 - No `accessibilityIdentifier` for UI tests where text finds the element; only where it cannot
   (image-only buttons, rows, changing labels), named `<screen>.<element>` (`tm-testing`, "XCUITest", `xcuitest-rules.md`).
 - Add a `#Preview` for new screens and reusable components. Today `ContentView` and

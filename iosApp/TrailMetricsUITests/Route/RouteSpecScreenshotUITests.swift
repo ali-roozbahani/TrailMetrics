@@ -6,7 +6,7 @@
 import XCTest
 
 // The screenshots of every state of design/route/spec.md on iOS, light and dark, and the large-text edge case at the
-// largest accessibility text size (no cap in the app, so AX5): screenshot-only, run on demand (epic route-redesign S2,
+// largest accessibility text size (AX5; only the streak pill stops growing before it): screenshot-only, run on demand (epic route-redesign S2,
 // D5, D18, D20). They are written as `ios-<theme>-<state>.png` and `ios-<theme>-large-<state>.png` (the state as the
 // spec's id, `route.routed`; the permission banner as `route.permission-off`) into the folder that the runner's
 // environment names; without it every test of the class skips itself, so the gate's suite and the full run on main
@@ -28,7 +28,7 @@ final class RouteSpecScreenshotUITests: XCTestCase {
 
     /// The runner's environment variable that names the output folder and turns the class on.
     private static let outputVariable = "ROUTE_SPEC_SCREENSHOTS_DIR"
-    /// The largest accessibility text size; the app sets no `dynamicTypeSize` limit.
+    /// The largest accessibility text size; of the screen only the streak pill has a `dynamicTypeSize` limit.
     private static let largeTextArguments = [
         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
     ]
