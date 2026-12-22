@@ -15,7 +15,7 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
 
 - **The task's own PR** is the queue's first entry: once its branch is committed and its PR
   description drafted, `scripts/queue/queue.sh add <slug> --branch <branch> --task <file> --kind agent|owner`
-  and `set <slug> status=ready`; it is then pushed when `next` says `PUSH`, like any entry. Add
+  and, once `--static` has passed on that commit ("The cycle", `BUILD`), `set <slug> status=ready`; it is then pushed when `next` says `PUSH`, like any entry. Add
   the follow-ups one at a time as they are found, and read the `next:` line that `add` and `set`
   print: after the first entry is `ready` it is `PUSH`, so the first PR is pushed before any
   follow-up is built (in the C3 dry run all four entries were built first and the first PR waited
@@ -95,7 +95,11 @@ Act on it: the scripts decide the order, not the plan you made earlier.
   for an entry with a parent, from the parent's local branch. Do the work as sections 2 and 3 say
   (code skills, sweep, board, protected paths), commit, draft its PR description with a line
   `Follow-up of #<parent PR>` under "What changed", then
-  `set <slug> status=ready`. No local review and no gate yet: they run once, at `PUSH`.
+  run `scripts/pre-push-check.sh --static` on the committed branch and fix what it finds, each fix a new commit and a new run.
+  An entry is marked ready only after `--static` has passed on its last commit (`STATIC_EXIT 0 HEAD <sha>`; owner decision of
+  2026-12-22: entry 464 was marked ready without it, and a check that fails in seconds stopped it only at its push). Then
+  `set <slug> status=ready`. No local review and no full gate yet: they run once, at `PUSH`, where `--static` runs again on
+  the commit that is reviewed.
 - `FINISH_BUILD <slug>`: the entry was left `building` (an earlier session, an interruption; its task is
   `queue.sh task <slug>`). Check
   out its branch, read what is committed, finish it as for `BUILD`.
