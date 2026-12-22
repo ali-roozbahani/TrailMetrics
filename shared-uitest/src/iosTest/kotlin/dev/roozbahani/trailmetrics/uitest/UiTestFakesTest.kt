@@ -186,6 +186,26 @@ class UiTestFakesTest {
         }
 
     @Test
+    fun `HistoryOverTwoMonths has a planned route on the first activity only and an image on all but the last`() =
+        runTest {
+            val launch = launchUiTest(UiTestScenario.HistoryOverTwoMonths)
+
+            val summaries = launch.history.observeActivities().take(1).toList().single()
+            val records = summaries.map { assertNotNull(launch.history.getActivity(it.id)) }
+
+            assertEquals(summaries.sortedByDescending { it.startedAtEpochMillis }, summaries, "newest first")
+            val (december, november) = records.partition { it.startedAtEpochMillis >= DECEMBER_2026_EPOCH_MILLIS }
+            assertEquals(listOf(2, 2), listOf(december.size, november.size), "activities per month")
+            assertEquals(listOf(true, false, false, false), records.map { it.plannedRoutePoints.isNotEmpty() })
+            val deleter = KoinPlatform.getKoin().get<SnapshotFileDeleter>()
+            val hasImage = records.map { record ->
+                deleter.resolve(record.snapshotFilePath)?.let { NSData.dataWithContentsOfFile(it) } != null
+            }
+            assertEquals(listOf(true, true, true, false), hasImage)
+            records.forEach { assertEquals(2, it.actualPathSegmentsToDraw.size, "lines of ${it.id}") }
+        }
+
+    @Test
     fun `DeleteTwice counts both held deletes of the same id and empties the history`() = runTest {
         val launch = launchUiTest(UiTestScenario.DeleteTwice)
         val first = async { launch.history.deleteActivity(UiTestFixtures.SEEDED_ACTIVITY_ID) }
@@ -360,5 +380,10 @@ class UiTestFakesTest {
         assertEquals(points.indices.toList(), points.map { it.order })
         assertEquals(UiTestFixtures.start, points.first().coordinates)
         assertEquals(UiTestFixtures.start, points.last().coordinates)
+    }
+
+    private companion object {
+        /** 2026-12-01 00:00 UTC. */
+        const val DECEMBER_2026_EPOCH_MILLIS = 1_796_083_200_000L
     }
 }

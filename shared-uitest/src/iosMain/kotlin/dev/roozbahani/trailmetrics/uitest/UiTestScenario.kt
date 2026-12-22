@@ -34,6 +34,13 @@ enum class UiTestScenario(
      */
     HistoryWithSnapshot(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
 
+    /**
+     * The history of design/history/spec.md ([UiTestFixtures.activitiesOverTwoMonths]): four activities, newest first,
+     * two in December and two in November 2026. The first has a planned route, the others none; the last has no image,
+     * the others one of a map ([UiTestFixtures.mapSnapshotFileName]), written at launch. Nothing is held.
+     */
+    HistoryOverTwoMonths(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
+
     /** Empty history; every `getClosedRoute` is held until release. */
     GenerateTwice(seedsHistory = false, heldCall = UiTestHeldCall.Directions, failsDelete = false, walksRoute = false),
 
@@ -266,7 +273,7 @@ enum class UiTestScenario(
             ThemeInUserDefaults -> UiTestProductionThemeMode.Cleared
             StoredTheme -> UiTestProductionThemeMode.AsStored
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, StreakNotNear, StreakEndsTomorrow,
@@ -288,7 +295,7 @@ enum class UiTestScenario(
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
             ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
             FailedThemeWrite, StreakNotNear, StreakEndsTomorrow, StreakEndsToday -> this
@@ -306,12 +313,25 @@ enum class UiTestScenario(
      */
     internal val seedsSnapshot: Boolean get() = this == HistoryWithSnapshot
 
+    /** Whether the history is [UiTestFixtures.activitiesOverTwoMonths]; only [HistoryOverTwoMonths]. */
+    internal val seedsTwoMonths: Boolean get() = this == HistoryOverTwoMonths
+
+    /**
+     * The wall clock of a scenario whose streak would otherwise depend on the day the test runs, in UTC; null in the
+     * others, which keep the real clock and time zone.
+     */
+    internal val fixedNowEpochMillis: Long?
+        get() = when {
+            streakLastActiveDaysAgo != null -> UiTestFixtures.STREAK_NOW_EPOCH_MILLIS
+            seedsTwoMonths -> UiTestFixtures.AFTER_TWO_MONTHS_EPOCH_MILLIS
+            else -> null
+        }
+
     /** Whether the location fake's walk waits for the release of the held call; only [RouteEndReached]. */
     internal val holdsWalkUntilRelease: Boolean get() = this == RouteEndReached
 
     /**
-     * How many days before today the last day of the seeded streak is; null in a scenario without a streak, which
-     * keeps the real clock and time zone.
+     * How many days before today the last day of the seeded streak is; null in a scenario without a streak.
      */
     internal val streakLastActiveDaysAgo: Int?
         get() = when (this) {
@@ -319,7 +339,7 @@ enum class UiTestScenario(
             StreakEndsTomorrow -> 5
             StreakEndsToday -> 6
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme -> null
