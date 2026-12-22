@@ -78,7 +78,18 @@ final class RouteSpecScreenshotUITests: XCTestCase {
     @MainActor
     func test_dark_profileSettings() throws { try profileSettings(dark: true) }
 
+    @MainActor
+    func test_light_streak() throws { try streak(dark: false) }
+
+    @MainActor
+    func test_dark_streak() throws { try streak(dark: true) }
+
     // MARK: - Large text
+
+    @MainActor
+    func test_light_large_streak() throws {
+        try streakShot("StreakEndsTomorrow", text: "5 active days, Ends tomorrow", dark: false, large: true)
+    }
 
     @MainActor
     func test_light_large_readyAndRouted() throws { try readyAndRouted(dark: false) }
@@ -125,6 +136,21 @@ final class RouteSpecScreenshotUITests: XCTestCase {
         try shot(app, dark: dark, state: "route.generating", settleAbovePanelOnly: true)
 
         try routed(app, dark: dark, state: "route.routed")
+    }
+
+    /// The streak pill's three states on route.empty-no-type.
+    @MainActor
+    private func streak(dark: Bool) throws {
+        try streakShot("StreakNotNear", text: "5 active days", dark: dark)
+        try streakShot("StreakEndsTomorrow", text: "5 active days, Ends tomorrow", dark: dark)
+        try streakShot("StreakEndsToday", text: "5 active days, Ends today", dark: dark)
+    }
+
+    @MainActor
+    private func streakShot(_ scenario: String, text: String, dark: Bool, large: Bool = false) throws {
+        let app = launchedRoute(scenario, dark: dark, large: large)
+        XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 10), "No streak pill '\(text)'")
+        try shot(app, dark: dark, state: "route.streak-\(scenario)", large: large)
     }
 
     /// route.ready-no-type: three points and no type.

@@ -9,6 +9,8 @@ import XCTest
 // No directions request is expected here, so the held call is never reached. With a type and no point the Route panel
 // offers Start (design/route/spec.md#route.empty-type), which opens Tracking with no planned route (D4); the first
 // point takes it away. Start is found by its identifier: the Tracking screen has a "Start" too (D6).
+// The streak pill's states are here as well: it shows on this screen before anything is chosen or planned (scenarios
+// Streak*, five active days under a fixed clock).
 final class RouteStartWithoutRouteUITests: XCTestCase {
 
     private static let startWithoutRouteIdentifier = "route.startWithoutRouteButton"
@@ -28,6 +30,7 @@ final class RouteStartWithoutRouteUITests: XCTestCase {
         // route.empty-no-type: Start is shown disabled, and Generate is not shown at all (D10).
         XCTAssertTrue(start.waitForExistence(timeout: 10), "Start not shown with no type and no point")
         XCTAssertFalse(generate.exists, "Generate is shown with no type and no point (D10)")
+        XCTAssertFalse(app.staticTexts["route.streakPill"].exists, "A streak pill without any saved activity")
         app.chooseRouteActivityType("Running")
 
         XCTAssertTrue(
@@ -67,6 +70,38 @@ final class RouteStartWithoutRouteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Tracking did not start")
 
         XCTAssertEqual(try UITestProbe(app: app).refreshedCounters().directions, 0, "A route was requested")
+    }
+
+    @MainActor
+    func test_streakPill_notNearItsEnd_showsTheDaysAndStaysAfterReset() throws {
+        let app = launchedRouteScenario("StreakNotNear")
+        let pill = app.staticTexts["5 active days"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "No streak pill with no type chosen")
+
+        app.buttons["uitest.probe.addWaypoint"].tap()
+        let reset = app.buttons["route.resetButton"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 10), "No Reset after the first point")
+        reset.tap()
+        XCTAssertTrue(
+            app.buttons[Self.startWithoutRouteIdentifier].waitForExistence(timeout: 10), "Reset did not clear the plan"
+        )
+        XCTAssertTrue(pill.exists, "Reset took the streak pill away")
+    }
+
+    @MainActor
+    func test_streakPill_theDayBeforeItsEnd_warnsInOneElement() throws {
+        let app = launchedRouteScenario("StreakEndsTomorrow")
+        XCTAssertTrue(
+            app.staticTexts["5 active days, Ends tomorrow"].waitForExistence(timeout: 10), "No warning in the pill"
+        )
+    }
+
+    @MainActor
+    func test_streakPill_onItsLastDay_warnsInOneElement() throws {
+        let app = launchedRouteScenario("StreakEndsToday")
+        XCTAssertTrue(
+            app.staticTexts["5 active days, Ends today"].waitForExistence(timeout: 10), "No warning in the pill"
+        )
     }
 
     /// Waits up to 10 s until `element` matches the predicate `format`.

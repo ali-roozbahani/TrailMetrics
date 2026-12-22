@@ -1,6 +1,6 @@
 //
 //  FakeClock.swift
-//  TrackingTests
+//  TestSupport
 //
 
 import Foundation
@@ -11,32 +11,32 @@ import SharedKit
 /// then advances it by `stepMillis`; `setElapsedRealtimeMillis(_:)` sets it. A non-zero step gives
 /// the real TrackingSessionManager increasing readings (so elapsed time and average speed become
 /// non-zero) without the test knowing how many times it reads the clock.
-final class FakeClock: NSObject, Clock {
+public final class FakeClock: NSObject, Clock {
 
     private let lock = NSLock()
     private var wallClockMillis: Int64
     private var currentElapsedRealtimeMillis: Int64
     private let stepMillis: Int64
 
-    init(nowMillis: Int64, elapsedRealtimeMillis: Int64 = 0, stepMillis: Int64 = 0) {
+    public init(nowMillis: Int64, elapsedRealtimeMillis: Int64 = 0, stepMillis: Int64 = 0) {
         self.wallClockMillis = nowMillis
         self.currentElapsedRealtimeMillis = elapsedRealtimeMillis
         self.stepMillis = stepMillis
     }
 
-    func setNowMillis(_ millis: Int64) {
+    public func setNowMillis(_ millis: Int64) {
         lock.withLock { wallClockMillis = millis }
     }
 
-    func setElapsedRealtimeMillis(_ millis: Int64) {
+    public func setElapsedRealtimeMillis(_ millis: Int64) {
         lock.withLock { currentElapsedRealtimeMillis = millis }
     }
 
-    func nowMillis() -> Int64 {
+    public func nowMillis() -> Int64 {
         lock.withLock { wallClockMillis }
     }
 
-    func elapsedRealtimeMillis() -> Int64 {
+    public func elapsedRealtimeMillis() -> Int64 {
         lock.withLock {
             defer { currentElapsedRealtimeMillis += stepMillis }
             return currentElapsedRealtimeMillis
