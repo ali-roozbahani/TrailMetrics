@@ -18,8 +18,8 @@ struct ActivityMonthSection: Identifiable, Equatable {
     var id: Date { monthStart }
 }
 
-/// One section per month that has an activity, in the order in which the months first appear in `activities`, so a list
-/// that is newest first gives sections that are newest first. The month is the one of `calendar`, its time zone included.
+/// One section per month that has an activity, in the order in which the months first appear in `activities`, so a
+/// list that is newest first gives sections that are newest first. The month is the one of `calendar`, its time zone included.
 func activityMonthSections(of activities: [ActivitySummary], calendar: Calendar) -> [ActivityMonthSection] {
     var months: [Date] = []
     var activitiesByMonth: [Date: [ActivitySummary]] = [:]

@@ -9,8 +9,8 @@ import XCTest
 // largest accessibility text size (AX5): screenshot-only, run on demand, as `RouteSpecScreenshotUITests`, whose header
 // explains the variable, the hidden probe and the way the dark theme is chosen. They are written as
 // `ios-<theme>-<state>.png` and `ios-<theme>-large-<state>.png` (the state as the spec's id, `history.list`) into the
-// folder that the runner's environment names; without it every test of the class skips itself. From the repository root:
-//
+// folder that the runner's environment names; without it every test of the class skips itself. From the repository
+// root: 
 //   TEST_RUNNER_HISTORY_SPEC_SCREENSHOTS_DIR="$PWD/build/history-spec-screenshots/ios" \
 //     scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/HistorySpecScreenshotUITests
 //

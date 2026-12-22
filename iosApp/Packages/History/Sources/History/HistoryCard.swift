@@ -7,8 +7,8 @@ import DesignSystem
 import SharedKit
 import SwiftUI
 
-/// One activity of the History list (design/history/spec.md, "History card"): the map image under the type, the date and
-/// the values. It grows with its text.
+/// One activity of the History list (design/history/spec.md, "History card"): the map image under the type, the date
+/// and the values. It grows with its text.
 struct HistoryCard: View {
     private static let shape = RoundedRectangle(cornerRadius: TrailRadius.radiusLg)
 

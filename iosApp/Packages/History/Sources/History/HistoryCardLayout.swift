@@ -19,8 +19,8 @@ enum HistoryCardLayout {
     private static let imageCenter: CGFloat = 0.38
     private static let overlayFade: CGFloat = 0.32
 
-    /// The box the image fills, in the card's coordinates. Its centre is at 38 % of the card's height and it reaches the
-    /// card's bottom, so an image of any shape that fills the box leaves no gap; what stands out of the card is cut.
+    /// The box the image fills, in the card's coordinates. Its centre is at 38 % of the card's height and it reaches
+    /// the card's bottom, so an image of any shape that fills the box leaves no gap; what stands out of the card is cut.
     static func imageFrame(cardSize: CGSize) -> CGRect {
         let halfHeight = cardSize.height * (1 - imageCenter)
         return CGRect(
