@@ -36,8 +36,9 @@ final class HistoryScreensUITests: XCTestCase {
             let title = bar.staticTexts["History"]
             XCTAssertTrue(title.waitForExistence(timeout: 10), "\(scenario): no title in the navigation bar")
             // A bar row is 44 pt high (54 pt since iOS 26); the large title used to start under it.
-            XCTAssertLessThan(title.frame.midY, bar.frame.minY + 44, "\(scenario): title \(title.frame), bar \(bar.frame)")
-            XCTAssertLessThan(title.frame.minX, 32, "\(scenario): the title is not at the leading edge: \(title.frame)")
+            let place = "\(scenario): title \(title.frame), bar \(bar.frame)"
+            XCTAssertLessThan(title.frame.midY, bar.frame.minY + 44, place)
+            XCTAssertLessThan(title.frame.minX, 32, place)
         }
     }
 
