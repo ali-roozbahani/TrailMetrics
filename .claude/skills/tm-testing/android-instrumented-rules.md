@@ -46,3 +46,8 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - **No retries**: no `@Ignore`, no `assumeTrue` to skip, no Orchestrator or Gradle retry. Red is red; a failure
   without a related change is logged in `CI_FLAKES.md` (`pr-workflow`, "Flake log"): a run that fails and then
   passes is detected and counted by `scripts/ui-flake.sh` ("Local UI flakes").
+- **On-demand screenshot class: the one exception to "no `assumeTrue` to skip"** (owner decision of 2026-12-22, which
+  weakens that rule). A class that only takes screenshots and is run on demand (`RouteSpecScreenshotTest`) may skip
+  itself as a whole, in its outermost rule (`order = 0`), unless its explicit flag is set: an instrumentation argument
+  that only an on-demand run sets. Never a skip of single tests, never one that depends on a test's result or on the
+  state of the device or emulator, and never in a class that checks behavior for the gate.
