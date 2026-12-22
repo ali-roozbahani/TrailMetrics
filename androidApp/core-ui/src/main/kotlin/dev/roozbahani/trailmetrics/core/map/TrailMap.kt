@@ -67,7 +67,7 @@ fun TrailGoogleMap(
  * the centre of the part its padding leaves free, and it keeps the target when the padding is set: a new map, which has
  * no padding yet, would show the place elsewhere and then jump.
  */
-private fun CameraPosition.withoutPadding(
+internal fun CameraPosition.withoutPadding(
     padding: PaddingValues,
     density: Density,
     direction: LayoutDirection
