@@ -6,11 +6,12 @@
 import XCTest
 
 // The screenshots of every state of design/route/spec.md on iOS, light and dark, and the large-text edge case at the
-// largest accessibility text size (AX5; only the streak pill stops growing before it): screenshot-only, run on demand (epic route-redesign S2,
-// D5, D18, D20). They are written as `ios-<theme>-<state>.png` and `ios-<theme>-large-<state>.png` (the state as the
-// spec's id, `route.routed`; the permission banner as `route.permission-off`) into the folder that the runner's
-// environment names; without it every test of the class skips itself, so the gate's suite and the full run on main
-// (which never set it) run none of it. On demand, from the repository root:
+// largest accessibility text size (AX5; only the streak pill stops growing before it): screenshot-only, run on demand
+// (epic route-redesign S2, D5, D18, D20). They are written as `ios-<theme>-<state>.png` and
+// `ios-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
+// `route.permission-off`) into the folder that the runner's environment names; without it every test of the class
+// skips itself, so the gate's suite and the full run on main (which never set it) run none of it. On demand, from the
+// repository root:
 //
 //   TEST_RUNNER_ROUTE_SPEC_SCREENSHOTS_DIR="$PWD/build/route-spec-screenshots/ios" \
 //     scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/RouteSpecScreenshotUITests
