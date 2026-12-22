@@ -308,6 +308,17 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun `clicking Go to Route emits NavigateToRoute`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        val events = collectEvents(viewModel)
+
+        viewModel.onAction(HistoryAction.GoToRouteClicked)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf<HistoryEvent>(HistoryEvent.NavigateToRoute), events)
+    }
+
+    @Test
     fun `clicks before anyone collects are delivered in order once a collector subscribes`() =
         runTest(testScheduler) {
             val viewModel = createViewModel()

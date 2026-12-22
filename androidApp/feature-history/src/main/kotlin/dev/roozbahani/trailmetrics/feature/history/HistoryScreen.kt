@@ -4,38 +4,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,31 +29,27 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
-import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
-import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
 import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import java.text.DateFormat
-import java.util.Date
+import java.util.TimeZone
 
 @Composable
 fun HistoryRoot(
     onActivityClicked: (activityId: Long) -> Unit,
+    onGoToRouteClicked: () -> Unit,
     bottomBar: @Composable () -> Unit = {}
 ) {
     val viewModel: HistoryViewModel = koinViewModel()
@@ -77,11 +57,13 @@ fun HistoryRoot(
     val snackBarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val currentOnActivityClicked by rememberUpdatedState(onActivityClicked)
+    val currentOnGoToRouteClicked by rememberUpdatedState(onGoToRouteClicked)
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is HistoryEvent.NavigateToDetails -> currentOnActivityClicked(event.activityId)
+                HistoryEvent.NavigateToRoute -> currentOnGoToRouteClicked()
                 is HistoryEvent.ShowError -> {
                     // A child of this effect, so the next event is not held until the snackbar is
                     // dismissed; SnackbarHostState still shows queued messages one at a time, in order.
@@ -107,12 +89,9 @@ fun HistoryScreen(
     bottomBar: @Composable () -> Unit = {}
 ) {
     var activityPendingDelete by remember { mutableStateOf<ActivitySummary?>(null) }
-    // One formatter per screen, not one per row and recomposition (tm-robustness P2).
-    val startTimeFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    // The same for the metrics: one per screen, built again only when the composition's locale changes.
-    val metricTexts = rememberMetricTexts()
 
     Scaffold(
+        topBar = { HistoryTitle() },
         bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackBarHostState) }
     ) { innerPadding ->
@@ -123,203 +102,123 @@ fun HistoryScreen(
                 }
 
                 state.isEmpty -> {
-                    Text(
-                        text = stringResource(R.string.msg_no_activities),
-                        modifier = Modifier.align(Alignment.Center).padding(innerPadding),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    HistoryEmptyState(
+                        onGoToRouteClicked = { onAction(HistoryAction.GoToRouteClicked) },
+                        modifier = Modifier.padding(innerPadding)
                     )
                 }
 
                 else -> {
-                    LazyColumn(
-                        // The insets are the list's content padding, so it scrolls under the bars.
-                        contentPadding = listContentPadding(innerPadding),
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            items = state.activities,
-                            key = { activity -> activity.id }
-                        ) { activity ->
-                            ActivityRow(
-                                activity = activity,
-                                startTimeFormat = startTimeFormat,
-                                metricTexts = metricTexts,
-                                onClick = { onAction(HistoryAction.ActivityClicked(activity.id)) },
-                                onDeleteClicked = { activityPendingDelete = activity }
-                            )
-                        }
-                    }
+                    ActivityList(
+                        activities = state.activities,
+                        pendingDeleteId = activityPendingDelete?.id,
+                        onActivityClicked = { onAction(HistoryAction.ActivityClicked(it.id)) },
+                        onDeleteRequested = { activityPendingDelete = it },
+                        insets = innerPadding
+                    )
                 }
             }
         }
     }
 
-    activityPendingDelete?.let { activity ->
-        AlertDialog(
-            onDismissRequest = { activityPendingDelete = null },
-            title = { Text(stringResource(R.string.dialog_delete_activity_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_activity_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onAction(HistoryAction.DeleteConfirmed(activity))
-                    activityPendingDelete = null
-                }) {
-                    Text(stringResource(R.string.dialog_delete_activity_confirm))
-                }
+    if (activityPendingDelete != null) {
+        DeleteActivityDialog(
+            onConfirm = {
+                // Read here and cleared first: a second tap before the dialog is gone finds nothing to delete.
+                val confirmed = activityPendingDelete
+                activityPendingDelete = null
+                if (confirmed != null) onAction(HistoryAction.DeleteConfirmed(confirmed))
             },
-            dismissButton = {
-                TextButton(onClick = { activityPendingDelete = null }) {
-                    Text(stringResource(R.string.dialog_delete_activity_dismiss))
-                }
-            }
+            onDismiss = { activityPendingDelete = null }
         )
     }
+}
+
+/** The title stays while the list scrolls under it (`design/history/index.html`, `.title`). */
+@Composable
+private fun HistoryTitle() {
+    Text(
+        text = stringResource(R.string.title_history),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(horizontal = TrailSpacing.space4, vertical = TrailSpacing.space2)
+            .semantics { heading() },
+        style = MaterialTheme.typography.titleLarge
+    )
+}
+
+/** The activities under a header per month (`design/history/spec.md#history.list`). */
+@Composable
+private fun ActivityList(
+    activities: List<ActivitySummary>,
+    pendingDeleteId: Long?,
+    onActivityClicked: (ActivitySummary) -> Unit,
+    onDeleteRequested: (ActivitySummary) -> Unit,
+    insets: PaddingValues
+) {
+    val timeZone = TimeZone.getDefault()
+    val sections = remember(activities, timeZone) { monthSections(activities, timeZone.toZoneId()) }
+    val dateTexts = rememberActivityDateTexts(timeZone)
+    val metricTexts = rememberMetricTexts()
+    val texts = remember(dateTexts, metricTexts) { ActivityTexts(dates = dateTexts, metrics = metricTexts) }
+
+    LazyColumn(
+        // The insets are the list's content padding, so it scrolls under the bars.
+        contentPadding = listContentPadding(insets),
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(TrailSpacing.space3)
+    ) {
+        sections.forEach { section ->
+            item(key = section.month.toString(), contentType = ListItemType.MonthHeader) {
+                MonthHeader(text = dateTexts.month(section.activities.first().startedAtEpochMillis))
+            }
+            items(
+                items = section.activities,
+                key = { activity -> activity.id },
+                contentType = { ListItemType.Activity }
+            ) { activity ->
+                SwipeToDelete(
+                    isDeletePending = pendingDeleteId == activity.id,
+                    onDeleteRequested = { onDeleteRequested(activity) },
+                    shape = ActivityCardShape
+                ) {
+                    ActivityCard(
+                        activity = activity,
+                        texts = texts,
+                        onClick = { onActivityClicked(activity) },
+                        onDeleteRequested = { onDeleteRequested(activity) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class ListItemType { MonthHeader, Activity }
+
+@Composable
+private fun MonthHeader(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .padding(start = TrailSpacing.space1, top = TrailSpacing.space2, end = TrailSpacing.space1)
+            .semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
 private fun listContentPadding(insets: PaddingValues): PaddingValues {
     val direction = LocalLayoutDirection.current
     return PaddingValues.Absolute(
-        left = insets.calculateLeftPadding(direction) + LIST_PADDING,
-        top = insets.calculateTopPadding() + LIST_PADDING,
-        right = insets.calculateRightPadding(direction) + LIST_PADDING,
-        bottom = insets.calculateBottomPadding() + LIST_PADDING
+        left = insets.calculateLeftPadding(direction) + TrailSpacing.space4,
+        top = insets.calculateTopPadding() + TrailSpacing.space2,
+        right = insets.calculateRightPadding(direction) + TrailSpacing.space4,
+        bottom = insets.calculateBottomPadding() + TrailSpacing.space4
     )
-}
-
-private val LIST_PADDING = 16.dp
-
-@Composable
-private fun ActivityRow(
-    activity: ActivitySummary,
-    startTimeFormat: DateFormat,
-    metricTexts: MetricTexts,
-    onClick: () -> Unit,
-    onDeleteClicked: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val startedAt = remember(activity.startedAtEpochMillis, startTimeFormat) {
-        startTimeFormat.format(Date(activity.startedAtEpochMillis))
-    }
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Box {
-            if (!activity.snapshotFilePath.isNullOrBlank()) {
-                AsyncImage(
-                    model = activity.snapshotFilePath,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = iconFor(activity.activityType),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.size(4.dp))
-                Text(
-                    text = labelFor(activity.activityType),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-
-            Text(
-                text = startedAt,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelSmall
-            )
-
-            FilledIconButton(
-                onClick = onDeleteClicked,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.cd_delete_activity),
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MetricCell(
-                label = stringResource(CoreStrings.label_distance),
-                value = metricTexts.distance(activity.distanceMeters),
-                icon = Icons.Filled.Route,
-                modifier = Modifier.weight(1f)
-            )
-            MetricCell(
-                label = stringResource(CoreStrings.label_duration),
-                value = metricTexts.elapsedTime(activity.durationMillis),
-                icon = Icons.Filled.Timer,
-                modifier = Modifier.weight(1f)
-            )
-            MetricCell(
-                label = stringResource(CoreStrings.label_calories),
-                value = metricTexts.calories(activity.calories),
-                icon = Icons.Filled.LocalFireDepartment,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-private fun iconFor(activityType: ActivityType): ImageVector =
-    when (activityType) {
-        ActivityType.Running -> Icons.AutoMirrored.Filled.DirectionsRun
-        ActivityType.Cycling -> Icons.AutoMirrored.Filled.DirectionsBike
-        ActivityType.Walking -> Icons.AutoMirrored.Filled.DirectionsWalk
-    }
-
-@Composable
-private fun labelFor(type: ActivityType): String = when (type) {
-    ActivityType.Running -> stringResource(CoreStrings.activity_type_running)
-    ActivityType.Cycling -> stringResource(CoreStrings.activity_type_cycling)
-    ActivityType.Walking -> stringResource(CoreStrings.activity_type_walking)
 }
 
 // Detekt counts private @Preview functions as unused; they are only used by the IDE preview.

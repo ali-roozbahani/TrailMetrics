@@ -56,12 +56,19 @@ class HistoryViewModel(
         when (action) {
             is HistoryAction.ActivityClicked -> openDetails(action.activityId)
             is HistoryAction.DeleteConfirmed -> deleteActivity(action.activity)
+            HistoryAction.GoToRouteClicked -> openRoute()
         }
     }
 
     private fun openDetails(activityId: Long) {
         viewModelScope.launch {
             _events.send(HistoryEvent.NavigateToDetails(activityId))
+        }
+    }
+
+    private fun openRoute() {
+        viewModelScope.launch {
+            _events.send(HistoryEvent.NavigateToRoute)
         }
     }
 
@@ -92,9 +99,11 @@ data class HistoryState(
 sealed interface HistoryAction {
     data class ActivityClicked(val activityId: Long) : HistoryAction
     data class DeleteConfirmed(val activity: ActivitySummary) : HistoryAction
+    data object GoToRouteClicked : HistoryAction
 }
 
 sealed interface HistoryEvent {
     data class NavigateToDetails(val activityId: Long) : HistoryEvent
+    data object NavigateToRoute : HistoryEvent
     data class ShowError(val error: RouteUiError) : HistoryEvent
 }

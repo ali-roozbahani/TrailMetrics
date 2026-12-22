@@ -14,6 +14,7 @@ import com.google.android.gms.maps.internal.IUiSettingsDelegate
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
 import org.robolectric.annotation.Implementation
@@ -33,6 +34,7 @@ import java.lang.reflect.Proxy
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
  * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled].
+ * [cameraFits] and [cameraPointZooms] are the camera updates a screen built while this map was [current].
  * An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
  */
 class FakeGoogleMap {
@@ -65,6 +67,12 @@ class FakeGoogleMap {
     var cameraMoves: Int = 0
         private set
 
+    /** Each camera update built to fit bounds in a given size (`newLatLngBounds`), in call order. */
+    val cameraFits = mutableListOf<CameraFit>()
+
+    /** The zoom of each camera update built for one point (`newLatLngZoom`), in call order. */
+    val cameraPointZooms = mutableListOf<Pair<LatLng, Float>>()
+
     /** The map's last padding in pixels, as `setPadding` takes it (left, top, right, bottom); null until it is set. */
     var padding: List<Int>? = null
         private set
@@ -93,6 +101,18 @@ class FakeGoogleMap {
             }
         }
     )
+
+    private fun recordCameraUpdate(name: String, args: Array<out Any?>) {
+        when (name) {
+            "newLatLngBoundsWithSize" -> cameraFits += CameraFit(
+                bounds = args[0] as LatLngBounds,
+                width = args[1] as Int,
+                height = args[2] as Int,
+                padding = args[3] as Int
+            )
+            "newLatLngZoom" -> cameraPointZooms += (args[0] as LatLng) to (args[1] as Float)
+        }
+    }
 
     private fun addPolyline(method: Method, options: PolylineOptions): Any {
         polylinePoints += options.points
@@ -169,7 +189,12 @@ class FakeGoogleMap {
          * renders the map; the factories are static, so [uninstallFactories] undoes it.
          */
         fun installFactories() {
-            CameraUpdateFactory.zza(fakeDelegate(ICameraUpdateFactoryDelegate::class.java) { _, _ -> null })
+            CameraUpdateFactory.zza(
+                fakeDelegate(ICameraUpdateFactoryDelegate::class.java) { method, args ->
+                    current?.recordCameraUpdate(method.name, args.orEmpty())
+                    null
+                }
+            )
             // Its setter takes an obfuscated interface type: find it by its signature.
             val setter = BitmapDescriptorFactory::class.java.methods.single {
                 it.name == "zza" && it.parameterTypes.size == 1 && it.parameterTypes[0].isInterface
@@ -197,6 +222,9 @@ class FakeGoogleMap {
         }
     }
 }
+
+/** A camera update that fits [bounds] into [width] by [height] pixels, [padding] pixels from each edge. */
+data class CameraFit(val bounds: LatLngBounds, val width: Int, val height: Int, val padding: Int)
 
 /** A line on a [FakeGoogleMap]; [color] is an ARGB value. */
 class FakePolyline(color: Int) {

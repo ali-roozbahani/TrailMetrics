@@ -97,12 +97,15 @@ class DetailsScreenTest {
     }
 
     @Test
-    fun `an unknown id shows not found`() {
+    fun `an unknown id shows not found with a way back`() {
         activityHistoryRepository.setActivities(listOf(FIRST))
 
         showDetails(activityId = 99L)
             .assertNotLoading()
             .assertNotFoundShown()
+            .clickBack()
+
+        assertEquals(1, navigateBackCalls)
     }
 
     @Test

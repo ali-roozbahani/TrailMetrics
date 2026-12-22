@@ -1,24 +1,15 @@
 package dev.roozbahani.trailmetrics.feature.history
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -28,10 +19,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -39,23 +30,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.rememberCameraPositionState
-import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
-import dev.roozbahani.trailmetrics.core.map.RoutePolyline
-import dev.roozbahani.trailmetrics.core.map.RoutePolylines
-import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
-import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
-import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -104,185 +93,114 @@ fun DetailsScreen(
 ) {
     val activity = state.activity
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var panelHeightPx by remember { mutableIntStateOf(0) }
+    val panelHeight = with(LocalDensity.current) { panelHeightPx.toDp() }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackBarHostState) }
+        snackbarHost = {
+            // Above the panel; with no panel (loading, not found) at the bottom.
+            val panelSpace = if (panelHeightPx > 0) panelHeight + PANEL_BOTTOM_MARGIN else 0.dp
+            SnackbarHost(hostState = snackBarHostState, modifier = Modifier.padding(bottom = panelSpace))
+        }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             when {
                 state.isLoading -> {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
 
                 activity != null -> {
-                    ActivityDetailsContent(
+                    // Drawn once the panel is measured: the map then starts with its padding and its camera in place.
+                    if (panelHeightPx > 0) {
+                        DetailsMap(
+                            activity = activity,
+                            size = IntSize(constraints.maxWidth, constraints.maxHeight),
+                            coveredByScreen = coveredByScreen(innerPadding, panelHeight)
+                        )
+                    }
+                    DetailsPanel(
                         activity = activity,
-                        onBackClicked = onNavigateBack,
-                        onDeleteClicked = { showDeleteConfirmation = true }
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(innerPadding)
+                            .padding(start = PANEL_SIDE_MARGIN, end = PANEL_SIDE_MARGIN, bottom = PANEL_BOTTOM_MARGIN)
+                            .heightIn(max = maxHeight / 2)
+                            .onSizeChanged { panelHeightPx = it.height }
+                    )
+                    CornerButton(
+                        icon = Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.cd_delete_activity),
+                        contentColor = MaterialTheme.colorScheme.error,
+                        onClick = { showDeleteConfirmation = true },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(innerPadding)
                     )
                 }
 
                 else -> {
                     Text(
-                        text = stringResource(R.string.msg_activity_not_found)
+                        text = stringResource(R.string.msg_activity_not_found),
+                        modifier = Modifier.align(Alignment.Center).padding(innerPadding)
                     )
                 }
+            }
+            if (!state.isLoading) {
+                CornerButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.cd_navigate_back),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onClick = onNavigateBack,
+                    modifier = Modifier.align(Alignment.TopStart).padding(innerPadding)
+                )
             }
         }
     }
 
     if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text(stringResource(R.string.dialog_delete_activity_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_activity_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirmation = false
-                    onAction(DetailsAction.DeleteConfirmed)
-                }) {
-                    Text(stringResource(R.string.dialog_delete_activity_confirm))
-                }
+        DeleteActivityDialog(
+            onConfirm = {
+                showDeleteConfirmation = false
+                onAction(DetailsAction.DeleteConfirmed)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) {
-                    Text(stringResource(R.string.dialog_delete_activity_dismiss))
-                }
-            }
+            onDismiss = { showDeleteConfirmation = false }
         )
     }
 }
 
+/** What covers the map's edges: the bars, the buttons at the top and the panel at the bottom, each with its margin. */
 @Composable
-private fun ActivityDetailsContent(
-    activity: ActivityRecord,
-    onBackClicked: () -> Unit,
-    onDeleteClicked: () -> Unit
+private fun coveredByScreen(bars: PaddingValues, panelHeight: Dp): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues.Absolute(
+        left = bars.calculateLeftPadding(direction) + PANEL_SIDE_MARGIN,
+        top = bars.calculateTopPadding() + CORNER_BUTTON_TOP + TrailSpacing.touchAndroid + TrailSpacing.space2,
+        right = bars.calculateRightPadding(direction) + PANEL_SIDE_MARGIN,
+        bottom = bars.calculateBottomPadding() + PANEL_BOTTOM_MARGIN + panelHeight + TrailSpacing.space2
+    )
+}
+
+/** A round button over a top corner of the map (`design/history/spec.md`, "Detail panel"). */
+@Composable
+private fun CornerButton(
+    icon: ImageVector,
+    contentDescription: String,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val cameraPositionState = rememberCameraPositionState()
-    val metricTexts = rememberMetricTexts()
-
-    LaunchedEffect(activity.actualPath) {
-        val boundsPoints = activity.actualPath.ifEmpty { activity.plannedRoutePoints }
-        if (boundsPoints.isNotEmpty()) {
-            val bounds = LatLngBounds.builder().apply {
-                boundsPoints.forEach { include(LatLng(it.latitude, it.longitude)) }
-            }.build()
-            cameraPositionState.position =
-                CameraPosition.fromLatLngZoom(bounds.center, DEFAULT_ZOOM)
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            TrailGoogleMap(
-                cameraPositionState = cameraPositionState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-            ) {
-                if (activity.plannedRoutePoints.isNotEmpty()) {
-                    RoutePolyline(
-                        points = activity.plannedRoutePoints,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-                // One line per segment of the recorded path: nothing is drawn across a Pause.
-                RoutePolylines(
-                    segments = activity.actualPathSegmentsToDraw,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                val startPoint = activity.plannedRoutePoints.firstOrNull()
-                    ?: activity.actualPath.firstOrNull()
-                startPoint?.let {
-                    StartFinishMarker(
-                        coordinates = it,
-                        title = stringResource(CoreStrings.marker_title_start_finish)
-                    )
-                }
-            }
-
-            FilledIconButton(
-                onClick = onBackClicked,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(16.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_navigate_back)
-                )
-            }
-
-            FilledIconButton(
-                onClick = onDeleteClicked,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.cd_delete_activity),
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
-        }
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Column(modifier = Modifier.padding(8.dp)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MetricCell(
-                        icon = Icons.Filled.Route,
-                        label = stringResource(CoreStrings.label_distance),
-                        value = metricTexts.distance(activity.distanceMeters),
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricCell(
-                        icon = Icons.Filled.Timer,
-                        label = stringResource(CoreStrings.label_duration),
-                        value = metricTexts.elapsedTime(activity.durationMillis),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MetricCell(
-                        icon = Icons.Filled.Speed,
-                        label = stringResource(CoreStrings.label_average_speed),
-                        value = metricTexts.speed(activity.averageSpeedMetersPerSecond),
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricCell(
-                        icon = Icons.Filled.LocalFireDepartment,
-                        label = stringResource(CoreStrings.label_calories),
-                        value = metricTexts.calories(activity.calories),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
+    FilledIconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = contentColor
+        ),
+        modifier = modifier
+            .padding(horizontal = TrailSpacing.space4)
+            .padding(top = CORNER_BUTTON_TOP)
+            // elevation-1 of design/tokens.json is Material 3's level 1.
+            .shadow(elevation = 1.dp, shape = CircleShape)
+            .size(TrailSpacing.touchAndroid)
+    ) {
+        Icon(imageVector = icon, contentDescription = contentDescription)
     }
 }
 
@@ -322,4 +240,6 @@ private fun DetailsScreenPreview() {
     }
 }
 
-private const val DEFAULT_ZOOM = 15f
+private val PANEL_SIDE_MARGIN = TrailSpacing.space3
+private val PANEL_BOTTOM_MARGIN = TrailSpacing.space4
+private val CORNER_BUTTON_TOP = TrailSpacing.space3

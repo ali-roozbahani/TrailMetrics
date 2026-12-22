@@ -62,7 +62,7 @@ class MinifiedAppSmokeTest {
 
         // History: the activities list from Room, empty after the fresh start.
         waitFor(By.text("History"), "the tabs are not shown").click()
-        waitFor(By.text("No Activities yet"), "History did not open")
+        waitFor(By.text("No activities yet"), "History did not open")
 
         // And back: the bottom bar's navigation restores Route.
         waitFor(By.text("Route"), "the Route tab is not shown").click()

@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="msg_no_activities">No Activities yet</string>
+    <string name="title_history">History</string>
+    <string name="msg_no_activities">No activities yet</string>
+    <string name="msg_no_activities_hint">Your runs, rides and walks appear here after you finish them.</string>
+    <string name="btn_go_to_route">Go to Route</string>
     <string name="msg_activity_not_found">Activity Not Found</string>
+    <!-- When an activity started: %1$s is the day, %2$s the time, both already formatted for the locale. -->
+    <string name="activity_date_and_time">%1$s · %2$s</string>
+    <string name="action_delete">Delete</string>
+    <string name="legend_recorded_path">Your path</string>
+    <string name="legend_planned_route">Planned route</string>
+    <string name="btn_repeat_route">Repeat route</string>
     <string name="dialog_delete_activity_title">Delete this activity?</string>
     <string name="dialog_delete_activity_message">This will permanently delete the activity and its route data. This cannot be undone.</string>
     <string name="dialog_delete_activity_confirm">Delete</string>
