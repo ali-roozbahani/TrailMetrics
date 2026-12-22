@@ -61,6 +61,16 @@
     <string name="hint_start_needs_location">Start needs your location.</string>
     <string name="btn_privacy_policy">Privacy Policy</string>
     <string name="msg_privacy_policy_no_browser">No app can open the link. The privacy policy is at %1$s</string>
+    <!-- The streak pill, next to the profile button: decorative, a screen reader skips it. -->
+    <string name="streak_emoji" translatable="false">🔥</string>
+    <!-- The streak pill: the count of active days in the chain. -->
+    <plurals name="streak_active_days">
+        <item quantity="one">%1$d active day</item>
+        <item quantity="other">%1$d active days</item>
+    </plurals>
+    <!-- The streak pill, under the count: the chain ends after tomorrow, or after today, without an activity. -->
+    <string name="streak_ends_tomorrow">Ends tomorrow</string>
+    <string name="streak_ends_today">Ends today</string>
     <string name="cd_user_profile">User Profile</string>
     <string name="cd_waypoint_marker">Waypoint, tap to remove</string>
     <!-- The number on a waypoint pin on the map, 1 for the first point. -->

@@ -17,8 +17,10 @@ import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
+import dev.roozbahani.trailmetrics.domain.streak.Streak
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.ObserveStreakUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -35,7 +37,8 @@ class RouteViewModel(
     private val generateClosedRouteUseCase: GenerateClosedRouteUseCase,
     private val userProfileRepository: UserProfileRepository,
     private val themeModeRepository: ThemeModeRepository,
-    private val routeDraftKeeper: RouteDraftKeeper
+    private val routeDraftKeeper: RouteDraftKeeper,
+    observeStreakUseCase: ObserveStreakUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RouteState())
@@ -55,7 +58,8 @@ class RouteViewModel(
         state = _state,
         events = _events,
         scope = viewModelScope,
-        loadCurrentLocation = ::loadCurrentLocation
+        loadCurrentLocation = ::loadCurrentLocation,
+        restartStreak = StreakObserver(_state, viewModelScope, observeStreakUseCase)::restart
     )
 
     init {
@@ -181,12 +185,14 @@ class RouteViewModel(
         cancelGeneration()
         // The theme is a setting, not part of the plan, and its flow does not send the same mode again. The chosen
         // type stays (O2), and the stored plan is cleared, also while no type is chosen. The refused permission is not
-        // the plan's: its banner stays until the location loads.
+        // the plan's: its banner stays until the location loads. The streak depends on the saved activities only, and
+        // its flow does not send the same one again.
         _state.update {
             RouteState(
                 themeMode = it.themeMode,
                 selectedActivityType = it.selectedActivityType,
-                isLocationPermissionOff = it.isLocationPermissionOff
+                isLocationPermissionOff = it.isLocationPermissionOff,
+                streak = it.streak
             )
         }
         routeDraftKeeper.clearPlan()
@@ -334,7 +340,9 @@ data class RouteState(
      * explanation, and the panel's banner with Settings (`design/route/spec.md`, "Edge cases"). Cleared once the
      * location loads; checked again each time the screen resumes.
      */
-    val isLocationPermissionOff: Boolean = false
+    val isLocationPermissionOff: Boolean = false,
+    /** The streak of the saved activities, which the pill shows; null hides it. */
+    val streak: Streak? = null
 ) {
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading

@@ -300,6 +300,17 @@ fun RouteScreen(
                 )
             }
 
+            state.streak?.let { streak ->
+                StreakPill(
+                    streak = streak,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(TrailSpacing.space4)
+                        // Next to the profile button, space-2 from it.
+                        .padding(start = TrailSpacing.touchAndroid + TrailSpacing.space2)
+                )
+            }
+
             RouteBottomStack(
                 state = state,
                 onAction = onAction,

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.route.di
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.core.testing.noStreak
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
@@ -45,6 +46,7 @@ class RouteModuleTest {
         single<UserProfileRepository> { userProfileRepository }
         single<ThemeModeRepository> { FakeThemeModeRepository() }
         single { inMemoryRouteDraftKeeper(testScheduler) }
+        factory { noStreak() }
     }
 
     private val koin = koinApplication { modules(routeModule, collaboratorsModule) }.koin

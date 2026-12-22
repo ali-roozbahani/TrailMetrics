@@ -10,12 +10,14 @@ production APK graph. `:androidApp:app` consumes it the same way, through `testI
 
 ## What lives here
 
-- `FakeActivityHistoryRepository`: used by `feature-history` and `feature-tracking`.
+- `FakeActivityHistoryRepository`: used by `feature-history`, `feature-tracking` and `feature-route`.
 - `FakeLocationRepository`: used by `feature-route` and `feature-tracking`.
 - `FakeUserProfileRepository`: used by `feature-route` and `feature-tracking`.
 - `FakeThemeModeRepository`: used by `feature-route` and `app`.
 - `FakeClock`, `FakeLogger`, `FakeTrackingServiceLauncher`, `FakeTrackingSessionStore`: used by
   `feature-tracking` and `app`.
+- `noStreak()` (the real `ObserveStreakUseCase` over an empty history) and `FakeLocalTimeZone`: used by `feature-route`
+  and `app`.
 - `FakeGoogleMap` and `ShadowMapView`: a rendered `GoogleMap` over fake delegates (it records lines, markers, their
   colors, the map style and the camera moves, and holds `snapshot` callbacks), for a test class with `@Config(shadows = [ShadowMapView::class])`; used by
   `feature-tracking`, `feature-history`, `feature-route` and `app`.

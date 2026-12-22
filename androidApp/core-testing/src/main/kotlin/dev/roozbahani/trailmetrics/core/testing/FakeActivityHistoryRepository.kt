@@ -45,6 +45,10 @@ class FakeActivityHistoryRepository : ActivityHistoryRepository {
     /** When set, [deleteActivity] throws it (after the gate) instead of deleting. */
     var deleteActivityFailure: Throwable? = null
 
+    /** How many collectors [observeActivities] has now. */
+    val observerCount: Int
+        get() = activities.subscriptionCount.value
+
     val requestedIds = mutableListOf<Long>()
     val deletedIds = mutableListOf<Long>()
 

@@ -18,6 +18,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
+import dev.roozbahani.trailmetrics.core.testing.noStreak
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
@@ -193,6 +194,7 @@ private class FakeGraphRule : ExternalResource() {
         single { GetCurrentLocationUseCase(locationRepository) }
         single { GenerateClosedRouteUseCase(directionsRepository) }
         single { RouteDraftKeeper(RouteDraftSaver(FakeRouteDraftStore(), FakeLogger(), scope)) }
+        factory { noStreak() }
         single {
             TrackingSessionManager(
                 locationRepository = locationRepository,
