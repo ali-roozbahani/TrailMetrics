@@ -113,6 +113,10 @@ public struct RouteView: View {
                 handle(event)
             }
         }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await viewModel.observeStreak()
+        }
         // Back from Settings, where the user may have turned the location permission on.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { viewModel.onAppBecameActive() }
@@ -137,7 +141,8 @@ public struct RouteView: View {
     }
 
     private var topBar: some View {
-        HStack {
+        // Top: a pill that grows with the text size leaves the profile button where it is.
+        HStack(alignment: .top, spacing: TrailSpacing.space2) {
             Button {
                 showProfileSheet = true
             } label: {
@@ -148,8 +153,15 @@ public struct RouteView: View {
             }
             .accessibilityLabel(Text("User Profile", bundle: .module))
 
+            if let streak = viewModel.streak {
+                StreakPill(streak: streak)
+                    // Above it no room is left between the profile button, the zoom buttons and the half-screen panel:
+                    // the pill would leave the screen or cover them. A long press shows its text large instead.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+
             // No Reset here: it lives in the panel (design/route/spec.md, "Layout (both platforms)").
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 

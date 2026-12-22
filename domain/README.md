@@ -16,7 +16,7 @@ Compose, or any platform framework.
   the contract.
 - **Use cases** (`usecase/`): single-purpose orchestration classes
   (`GetCurrentLocationUseCase`, `GenerateClosedRouteUseCase`,
-  `SaveActivityUseCase`, `TrackingMetricsUseCase`). A use case exists when it combines more than one
+  `SaveActivityUseCase`, `TrackingMetricsUseCase`, `ObserveStreakUseCase`). A use case exists when it combines more than one
   repository call or applies business rules on top of a raw repository
   method — a thin passthrough to a single repository call is usually not
   worth a use case.
@@ -30,10 +30,13 @@ Compose, or any platform framework.
   restore, and conflated writes off the caller's thread) and `RouteDraftKeeper`
   (one per route screen: when the plan is written and when a restored one is
   dropped), which both platforms' route screens use.
+- **Streak** (`streak/`): `calculateStreak`, the one rule of the active-days chain both
+  platforms show; `ObserveStreakUseCase` runs it on the saved activities.
 - **Utilities** (`util/`): `CalorieCalculator`, `Clock` (injectable time
   source for testability: `nowMillis()` is wall-clock epoch time for stored or
   shown timestamps, `elapsedRealtimeMillis()` is the monotonic clock that
-  session durations are measured with).
+  session durations are measured with), `LocalTimeZone` (the phone's offset from UTC,
+  for a rule on local calendar days).
 
 ## What does NOT belong here
 

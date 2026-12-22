@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.core.testing.noStreak
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
@@ -62,7 +63,8 @@ class RouteViewModelRepeatedStartTrackingTest {
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = userProfileRepository,
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler)
+        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler),
+        observeStreakUseCase = noStreak()
     )
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement

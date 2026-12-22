@@ -105,6 +105,25 @@ internal object UiTestFixtures {
         "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAGklEQVR42mPQqzWiCmIYNWjUoFGDRg2iDAEA" +
             "ZtxLkNhn+AEAAAAASUVORK5CYII="
 
+    /** 2025-10-15 12:00 UTC: the wall clock of the streak scenarios. */
+    const val STREAK_NOW_EPOCH_MILLIS = 1_760_529_600_000L
+
+    private const val MILLIS_PER_DAY = 86_400_000L
+
+    /** The days of the seeded chain, counted back from its last one: 5 active days with days off between them. */
+    private val streakDaysBeforeLast = listOf(0, 2, 3, 8, 14)
+
+    /** The history of a streak scenario: one activity on each day of the chain that ended [lastActiveDaysAgo]. */
+    fun streakActivities(lastActiveDaysAgo: Int): List<ActivityRecord> =
+        streakDaysBeforeLast.mapIndexed { index, days ->
+            val startedAt = STREAK_NOW_EPOCH_MILLIS - (lastActiveDaysAgo + days) * MILLIS_PER_DAY
+            seededActivity.copy(
+                id = SEEDED_ACTIVITY_ID + index,
+                startedAtEpochMillis = startedAt,
+                endedAtEpochMillis = startedAt + SEEDED_DURATION_MILLIS
+            )
+        }
+
     /** Speed and accuracy of each walked location update (accurate enough to be used). */
     const val WALK_SPEED_METERS_PER_SECOND = 1.5f
     const val WALK_ACCURACY_METERS = 5f

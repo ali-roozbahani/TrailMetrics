@@ -6,6 +6,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeRouteDraftStore
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.core.testing.noStreak
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
@@ -70,6 +71,7 @@ class RouteScreenNoRouteTest {
                     factory { GetCurrentLocationUseCase(FakeLocationRepository(Result.success(START))) }
                     factory { GenerateClosedRouteUseCase(directionsRepository) }
                     single { inMemoryRouteDraftKeeper(testScheduler, FakeRouteDraftStore()) }
+                    factory { noStreak() }
                 }
             )
         }

@@ -99,7 +99,7 @@ Design: none needed. Board: `directions-mode-by-activity-type` (one task, no epi
 - [x] Unit tests: request carries the right mode for each activity type; no-route result is handled. (#683)
 
 ### P3 Streak
-Design: part of `design/route/` (pill). Board: none yet.
+Design: part of `design/route/` (pill). Board: `streak-rule-and-pill` (one task, no epic: owner decision of 2026-12-22).
 - [ ] Rule implemented as one tested function: last active day D; the streak is alive through D+6; on D+5 the pill is in warning with "Ends tomorrow"; on D+6 with "Ends today"; from D+7 the streak is 0 and the pill is hidden. The number is the count of active days in the chain.
 - [ ] Unit tests cover D+5, D+6, D+7, midnight boundaries, no activity at all, and two activities on one day.
 - [ ] Pill states match the spec on both platforms.

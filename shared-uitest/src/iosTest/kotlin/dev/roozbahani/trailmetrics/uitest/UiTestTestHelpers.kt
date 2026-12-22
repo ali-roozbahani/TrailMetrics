@@ -13,6 +13,8 @@ import org.koin.mp.KoinPlatform
 
 internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> = when {
     scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
+    scenario.streakLastActiveDaysAgo != null ->
+        UiTestFixtures.streakActivities(checkNotNull(scenario.streakLastActiveDaysAgo))
     scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)
     else -> emptyList()
 }

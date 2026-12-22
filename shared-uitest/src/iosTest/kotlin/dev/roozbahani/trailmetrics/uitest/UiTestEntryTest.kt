@@ -10,6 +10,8 @@ import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
+import dev.roozbahani.trailmetrics.domain.streak.Streak
+import dev.roozbahani.trailmetrics.domain.streak.StreakDeadline
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.shared.di.KoinHelper
@@ -65,6 +67,23 @@ class UiTestEntryTest {
             assertThemeModeRepositoryBinding(scenario, helper.themeModeRepository)
             stopKoin()
         }
+    }
+
+    @Test
+    fun `each streak scenario shows its streak and the others show none`() = runTest {
+        val streaks = UiTestScenario.entries.associateWith { scenario ->
+            doInitKoinIosForUiTest(scenario)
+            KoinHelper().observeStreakUseCase().first().also { stopKoin() }
+        }
+
+        assertEquals(
+            mapOf(
+                UiTestScenario.StreakNotNear to Streak(activeDays = 5, deadline = StreakDeadline.NotNear),
+                UiTestScenario.StreakEndsTomorrow to Streak(activeDays = 5, deadline = StreakDeadline.EndsTomorrow),
+                UiTestScenario.StreakEndsToday to Streak(activeDays = 5, deadline = StreakDeadline.EndsToday)
+            ),
+            streaks.filterValues { it != null }
+        )
     }
 
     @OptIn(KoinInternalApi::class)
@@ -225,6 +244,7 @@ class UiTestEntryTest {
         helper.clock()
         helper.routeDraftKeeper()
         helper.themeModeRepository
+        helper.observeStreakUseCase
         val koin = KoinPlatform.getKoin()
         koin.get<LocationRepository>()
         koin.get<TrackingServiceLauncher>()

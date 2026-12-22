@@ -601,6 +601,114 @@ extension TrailMetricsShared.__SpeedKind {
     }
 
 }
+// ==== generated/Domain/Domain.StreakDeadline.swift
+
+import Foundation
+
+@frozen
+public enum StreakDeadline : Swift.Hashable, Swift.CaseIterable, Swift._ObjectiveCBridgeable {
+
+    /**
+     D to D+4.
+     */
+    case notNear
+    /**
+     D+5.
+     */
+    case endsTomorrow
+    /**
+     D+6, the last day the chain can be continued.
+     */
+    case endsToday
+
+    /**
+     How close the chain is to its end, by the days since the last active day D.
+     */
+    public var name: Swift.String {
+        return (self as _ObjectiveCType).name
+    }
+
+    /**
+     How close the chain is to its end, by the days since the last active day D.
+     */
+    public var ordinal: Swift.Int32 {
+        return (self as _ObjectiveCType).ordinal
+    }
+
+    public static func _forceBridgeFromObjectiveC(_ source: TrailMetricsShared.__StreakDeadline, result: inout TrailMetricsShared.StreakDeadline?) -> Swift.Void {
+        result = fromObjectiveC(source)
+    }
+
+    public static func _conditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared.__StreakDeadline, result: inout TrailMetricsShared.StreakDeadline?) -> Swift.Bool {
+        result = fromObjectiveC(source)
+        return true
+    }
+
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: TrailMetricsShared.__StreakDeadline?) -> Self {
+        return fromObjectiveC(source)
+    }
+
+    public func _bridgeToObjectiveC() -> TrailMetricsShared.__StreakDeadline {
+        switch self {
+        case .notNear: return TrailMetricsShared.__StreakDeadline.notNear as TrailMetricsShared.__StreakDeadline
+        case .endsTomorrow: return TrailMetricsShared.__StreakDeadline.endsTomorrow as TrailMetricsShared.__StreakDeadline
+        case .endsToday: return TrailMetricsShared.__StreakDeadline.endsToday as TrailMetricsShared.__StreakDeadline
+        }
+    }
+
+    private static func fromObjectiveC(_ source: TrailMetricsShared.__StreakDeadline?) -> Self {
+        guard let source = source else {
+            fatalError("Couldn't map value of \(Swift.String(describing: source)) to TrailMetricsShared.StreakDeadline")
+        }
+        if source == TrailMetricsShared.__StreakDeadline.notNear as TrailMetricsShared.__StreakDeadline {
+            return .notNear
+        } else if source == TrailMetricsShared.__StreakDeadline.endsTomorrow as TrailMetricsShared.__StreakDeadline {
+            return .endsTomorrow
+        } else if source == TrailMetricsShared.__StreakDeadline.endsToday as TrailMetricsShared.__StreakDeadline {
+            return .endsToday
+        } else {
+            fatalError("Couldn't map value of \(Swift.String(describing: source)) to TrailMetricsShared.__StreakDeadline")
+        }
+    }
+
+    public typealias _ObjectiveCType = TrailMetricsShared.__StreakDeadline
+
+}
+
+extension TrailMetricsShared.StreakDeadline {
+
+    public func toKotlinEnum() -> TrailMetricsShared.__StreakDeadline {
+        return _bridgeToObjectiveC()
+    }
+
+}
+
+extension TrailMetricsShared.__StreakDeadline {
+
+    public func toSwiftEnum() -> TrailMetricsShared.StreakDeadline {
+        return TrailMetricsShared.StreakDeadline._unconditionallyBridgeFromObjectiveC(self)
+    }
+
+}
+// ==== generated/Domain/Domain.StreakKt.swift
+
+import Foundation
+
+/**
+ The streak at [nowMillis] of activities that started at [startedAtEpochMillis] (in any order); null when there is
+ none (`docs/roadmap.md`, P3).
+
+ An activity counts for the local day on which it started, in the zone the phone is set to now. Each active day of the
+ chain is at most [MAX_DAYS_BETWEEN_ACTIVE_DAYS] after the one before it, and today is at most that many days after
+ the last one. A day after today (the phone's clock was set back) is ignored until it comes.
+ */
+public func calculateStreak(
+    startedAtEpochMillis: [TrailMetricsShared.KotlinLong],
+    nowMillis: Swift.Int64,
+    timeZone: TrailMetricsShared.LocalTimeZone
+) -> TrailMetricsShared.Streak? {
+    return TrailMetricsShared.StreakKt.calculateStreak(startedAtEpochMillis: startedAtEpochMillis, nowMillis: nowMillis, timeZone: timeZone)
+}
 // ==== generated/Domain/Domain.ThemeMode.swift
 
 import Foundation

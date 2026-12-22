@@ -183,7 +183,7 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
   type scale `design/tokens.json`. The colors and the type scale follow the tokens (`scripts/check-design-tokens.sh` compares
-  the colors); the Route layout does not follow its spec yet.
+  the colors), and the Route layout follows its spec.
 
 ## Module boundaries
 

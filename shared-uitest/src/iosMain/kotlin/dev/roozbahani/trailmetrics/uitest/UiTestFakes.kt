@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.uitest
 
+import dev.roozbahani.trailmetrics.data.common.SystemClock
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -20,6 +21,9 @@ import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import dev.roozbahani.trailmetrics.domain.util.Clock
+import dev.roozbahani.trailmetrics.domain.util.LocalTimeZone
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.awaitCancellation
@@ -38,7 +42,6 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.writeToFile
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Reports [UiTestFixtures.start] as the current location. The update stream stays open like a
@@ -173,7 +176,7 @@ internal class UiTestActivityHistoryRepository(
     private val controls: UiTestControls
 ) : ActivityHistoryRepository {
     private val activities = MutableStateFlow(
-        when {
+        scenario.streakLastActiveDaysAgo?.let { UiTestFixtures.streakActivities(it) } ?: when {
             scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
             scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)
             else -> emptyList()
@@ -269,4 +272,13 @@ internal fun writeSeededSnapshotFile() {
     check(data.writeToFile("$directory/${UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME}", atomically = true)) {
         "The seeded snapshot could not be written"
     }
+}
+
+/** The wall clock stands at [UiTestFixtures.STREAK_NOW_EPOCH_MILLIS]; elapsed time is the real one. */
+internal class UiTestStreakClock : Clock by SystemClock() {
+    override fun nowMillis(): Long = UiTestFixtures.STREAK_NOW_EPOCH_MILLIS
+}
+
+internal object UiTestUtcTimeZone : LocalTimeZone {
+    override fun utcOffsetMillisAt(epochMillis: Long): Long = 0L
 }

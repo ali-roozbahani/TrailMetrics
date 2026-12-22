@@ -90,6 +90,32 @@ final class RouteLargeTextUITests: XCTestCase {
         ])
     }
 
+    /// The pill grows up to the first accessibility size (AX1), whose texts it holds whole: not off the screen, not
+    /// over a button or the panel, which grow to AX5.
+    @MainActor
+    func test_streakPill_atTheLargestTextSize_staysOnTheScreenAndClearOfTheControls() throws {
+        let app = launchedLargeText("StreakEndsTomorrow")
+        let pill = app.staticTexts["5 active days, Ends tomorrow"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "No streak pill")
+
+        XCTAssertTrue(app.frame.contains(pill.frame), "The pill leaves the screen: \(pill.frame) in \(app.frame)")
+        for (text, style) in [("Ends tomorrow", UIFont.TextStyle.caption1), ("5 active days", .subheadline)] {
+            let wordWidth = Self.longestWordWidth(of: text, style: style, category: .accessibilityMedium)
+            XCTAssertGreaterThanOrEqual(pill.frame.width, wordWidth, "'\(text)' is split inside a word")
+        }
+        let others = [
+            ("the profile button", app.buttons["User Profile"]), ("Zoom in", app.buttons["Zoom in"]),
+            ("Zoom out", app.buttons["Zoom out"]), ("the panel", app.routePanel)
+        ]
+        for (name, other) in others {
+            XCTAssertTrue(other.exists, "\(name) not found")
+            XCTAssertFalse(
+                pill.frame.intersects(other.frame), "The pill at \(pill.frame) covers \(name) at \(other.frame)"
+            )
+        }
+        app.assertRoutePanelLeavesMapControlsUncovered(state: "streak")
+    }
+
     // MARK: - Steps
 
     /// A text of the panel: the element that shows it, the text and its text style.
@@ -148,9 +174,11 @@ final class RouteLargeTextUITests: XCTestCase {
         }
     }
 
-    /// The width of the widest word of `text` in `style` at AX5, the app's text size in these tests.
-    private static func longestWordWidth(of text: String, style: UIFont.TextStyle) -> CGFloat {
-        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+    /// The width of the widest word of `text` in `style`, by default at AX5, the app's text size in these tests.
+    private static func longestWordWidth(
+        of text: String, style: UIFont.TextStyle, category: UIContentSizeCategory = .accessibilityExtraExtraExtraLarge
+    ) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: category)
         let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
         return text.split(separator: " ")
             .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }

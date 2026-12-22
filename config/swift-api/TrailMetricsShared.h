@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStreakKt, TMSStreakDeadline, TMSStreak, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveStreakUseCase, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
+@protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSLocalTimeZone, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -2229,6 +2229,45 @@ __attribute__((swift_name("StoredRouteDraft")))
 @end
 
 
+/** A chain of active days that is still alive; no streak is a null [Streak]. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("Streak")))
+@interface TMSStreak : TMSBase
+@property (readonly) int32_t activeDays __attribute__((swift_name("activeDays")));
+@property (readonly) TMSStreakDeadline *deadline __attribute__((swift_name("deadline")));
+- (instancetype)initWithActiveDays:(int32_t)activeDays deadline:(TMSStreakDeadline *)deadline __attribute__((swift_name("init(activeDays:deadline:)"))) __attribute__((objc_designated_initializer));
+- (TMSStreak *)doCopyActiveDays:(int32_t)activeDays deadline:(TMSStreakDeadline *)deadline __attribute__((swift_name("doCopy(activeDays:deadline:)")));
+
+/** A chain of active days that is still alive; no streak is a null [Streak]. */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/** A chain of active days that is still alive; no streak is a null [Streak]. */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/** A chain of active days that is still alive; no streak is a null [Streak]. */
+- (NSString *)description __attribute__((swift_name("description()")));
+
+/** The count of the chain's active days, at least 1; the days without an activity between them do not count. */
+@end
+
+
+/** How close the chain is to its end, by the days since the last active day D. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("StreakDeadline")))
+@interface TMSStreakDeadline : TMSKotlinEnum<TMSStreakDeadline *>
+@property (class, readonly) TMSStreakDeadline *notnear __attribute__((swift_name("notnear")));
+@property (class, readonly) TMSStreakDeadline *endstomorrow __attribute__((swift_name("endstomorrow")));
+@property (class, readonly) TMSStreakDeadline *endstoday __attribute__((swift_name("endstoday")));
+@property (class, readonly) NSArray<TMSStreakDeadline *> *entries __attribute__((swift_name("entries")));
++ (instancetype)alloc __attribute__((unavailable));
+
+/** How close the chain is to its end, by the days since the last active day D. */
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (TMSKotlinArray<TMSStreakDeadline *> *)values __attribute__((swift_name("values()")));
+@end
+
+
 /**
  * Switches location updates that keep arriving while the app is in the background on or off.
  *
@@ -2566,6 +2605,22 @@ __attribute__((swift_name("ObserveActivitiesUseCase")))
 - (id<TMSKotlinx_coroutines_coreFlow>)invoke __attribute__((swift_name("invoke()")));
 @end
 
+
+/**
+ * The streak of the saved activities, null when there is none. It is calculated again when an activity is saved or
+ * deleted and at each local midnight.
+ *
+ * The wait for midnight does not count the time the device sleeps, and does not see a change of the clock or the time
+ * zone: a screen that comes back to the foreground collects a new flow. A history that cannot be read gives null (the
+ * History screen shows that error), so the flow never fails, which Swift needs ([ObserveActivitiesUseCase]).
+ */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("ObserveStreakUseCase")))
+@interface TMSObserveStreakUseCase : TMSBase
+- (instancetype)initWithObserveActivitiesUseCase:(TMSObserveActivitiesUseCase *)observeActivitiesUseCase clock:(id<TMSClock>)clock timeZone:(id<TMSLocalTimeZone>)timeZone __attribute__((swift_name("init(observeActivitiesUseCase:clock:timeZone:)"))) __attribute__((objc_designated_initializer));
+- (id<TMSKotlinx_coroutines_coreFlow>)invoke __attribute__((swift_name("invoke()")));
+@end
+
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("SaveActivityUseCase")))
 @interface TMSSaveActivityUseCase : TMSBase
@@ -2686,6 +2741,16 @@ __attribute__((swift_name("Clock")))
 - (int64_t)nowMillis __attribute__((swift_name("nowMillis()")));
 @end
 
+
+/** The time zone the phone is set to now; a change of it shows in the next call. */
+__attribute__((swift_name("LocalTimeZone")))
+@protocol TMSLocalTimeZone
+@required
+
+/** What to add to UTC to get the local time at [epochMillis], daylight saving time included. */
+- (int64_t)utcOffsetMillisAtEpochMillis:(int64_t)epochMillis __attribute__((swift_name("utcOffsetMillisAt(epochMillis:)")));
+@end
+
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("LocationSample")))
 @interface TMSLocationSample : TMSBase
@@ -2792,6 +2857,7 @@ __attribute__((swift_name("Koin_coreKoinComponent")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KoinHelper")))
 @interface TMSKoinHelper : TMSBase <TMSKoin_coreKoinComponent>
+@property (readonly) TMSObserveStreakUseCase *observeStreakUseCase __attribute__((swift_name("observeStreakUseCase")));
 @property (readonly) id<TMSThemeModeRepository> themeModeRepository __attribute__((swift_name("themeModeRepository")));
 - (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
 + (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
@@ -2942,6 +3008,21 @@ __attribute__((swift_name("ShownSpeedKt")))
  * or no time yet.
  */
 + (TMSShownSpeed * _Nullable)shownSpeed:(id<TMSTrackingState>)receiver __attribute__((swift_name("shownSpeed(_:)")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("StreakKt")))
+@interface TMSStreakKt : TMSBase
+
+/**
+ * The streak at [nowMillis] of activities that started at [startedAtEpochMillis] (in any order); null when there is
+ * none (`docs/roadmap.md`, P3).
+ *
+ * An activity counts for the local day on which it started, in the zone the phone is set to now. Each active day of the
+ * chain is at most [MAX_DAYS_BETWEEN_ACTIVE_DAYS] after the one before it, and today is at most that many days after
+ * the last one. A day after today (the phone's clock was set back) is ignored until it comes.
+ */
++ (TMSStreak * _Nullable)calculateStreakStartedAtEpochMillis:(NSArray<TMSLong *> *)startedAtEpochMillis nowMillis:(int64_t)nowMillis timeZone:(id<TMSLocalTimeZone>)timeZone __attribute__((swift_name("calculateStreak(startedAtEpochMillis:nowMillis:timeZone:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))

@@ -110,6 +110,7 @@ final class RouteViewModelUnreadableProfileTests: XCTestCase {
             ),
             userProfileRepository: repository,
             themeModeRepository: FakeThemeModeRepository(),
+            observeStreakUseCase: makeObserveStreakUseCase(),
             routeDraftKeeper: makeRouteDraftKeeper(),
             locationDisclosure: FakeLocationDisclosureConsent(isAccepted: true)
         )

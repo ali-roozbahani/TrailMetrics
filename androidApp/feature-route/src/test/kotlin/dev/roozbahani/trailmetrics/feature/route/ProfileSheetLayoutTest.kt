@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.core.testing.noStreak
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
@@ -76,6 +77,7 @@ class ProfileSheetLayoutTest {
                         )
                     }
                     single { inMemoryRouteDraftKeeper(testScheduler) }
+                    factory { noStreak() }
                 }
             )
         }

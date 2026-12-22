@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +14,8 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.roozbahani.trailmetrics.MainActivity
+import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
@@ -21,9 +24,13 @@ import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.streak.StreakDeadline
+import dev.roozbahani.trailmetrics.domain.util.Clock
+import dev.roozbahani.trailmetrics.domain.util.LocalTimeZone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.FixMethodOrder
@@ -54,7 +61,7 @@ import kotlin.test.fail
  * `additionalTestOutputDir`), which Gradle copies to
  * `androidApp/app/build/outputs/connected_android_test_additional_output/` as `android-<theme>-<state>.png` and
  * `android-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
- * `route.permission-off`).
+ * `route.permission-off`, the streak pill as `route.empty-type-streak`, with `-ends-tomorrow` or `-ends-today`).
  *
  * The app runs on [FakeEdgesRule]'s graph. The directions fake answers with the loop through the request's own points
  * ([PinRouteDirections]), held until the test releases it, so route.generating can be taken and the routed line runs
@@ -151,6 +158,77 @@ class RouteSpecScreenshotTest {
 
     @Test
     fun gDarkLargeErrorOffline() = errorOffline(dark = true, large = true)
+
+    @Test
+    fun hLightStreakNotNear() = streak(dark = false, StreakDeadline.NotNear)
+
+    @Test
+    fun hDarkStreakNotNear() = streak(dark = true, StreakDeadline.NotNear)
+
+    @Test
+    fun hLightStreakEndsTomorrow() = streak(dark = false, StreakDeadline.EndsTomorrow)
+
+    @Test
+    fun hDarkStreakEndsTomorrow() = streak(dark = true, StreakDeadline.EndsTomorrow)
+
+    @Test
+    fun hLightStreakEndsToday() = streak(dark = false, StreakDeadline.EndsToday)
+
+    @Test
+    fun hDarkStreakEndsToday() = streak(dark = true, StreakDeadline.EndsToday)
+
+    @Test
+    fun iLightLargeStreakEndsTomorrow() = streak(dark = false, StreakDeadline.EndsTomorrow, large = true)
+
+    @Test
+    fun iDarkLargeStreakEndsTomorrow() = streak(dark = true, StreakDeadline.EndsTomorrow, large = true)
+
+    /**
+     * The streak pill ("Streak") on route.empty-type: five active days, the last one as many days before the fixed
+     * clock's today as [deadline] says.
+     */
+    private fun streak(dark: Boolean, deadline: StreakDeadline, large: Boolean = false) {
+        val (daysSinceLast, warning, state) = when (deadline) {
+            StreakDeadline.NotNear -> Triple(0, null, "route.empty-type-streak")
+            StreakDeadline.EndsTomorrow -> Triple(5, "Ends tomorrow", "route.empty-type-streak-ends-tomorrow")
+            StreakDeadline.EndsToday -> Triple(6, "Ends today", "route.empty-type-streak-ends-today")
+        }
+        // Before the Activity starts, so the use case is built on the fixed clock and zone.
+        loadKoinModules(
+            module {
+                single<Clock> { FixedClock }
+                single<LocalTimeZone> { Utc }
+            }
+        )
+        runBlocking {
+            repeat(STREAK_DAYS) { day ->
+                fakeEdges.edges.activityHistory.saveActivity(activityDaysAgo(daysSinceLast + day))
+            }
+        }
+        onRouteScreen(dark, large) {
+            chooseRunning()
+            waitFor(By.text("$STREAK_DAYS active days"), "no streak pill")
+            if (warning != null) waitFor(By.text(warning), "no warning \"$warning\" in the streak pill")
+            shot(dark, state, large = large)
+        }
+    }
+
+    private fun activityDaysAgo(days: Int): ActivityRecord {
+        val startedAt = FixedClock.nowMillis() - days * DAY_MILLIS
+        return ActivityRecord(
+            id = 0L,
+            activityType = ActivityType.Running,
+            startedAtEpochMillis = startedAt,
+            endedAtEpochMillis = startedAt + ACTIVITY_MILLIS,
+            distanceMeters = ROUTE_DISTANCE_METERS,
+            durationMillis = ACTIVITY_MILLIS,
+            averageSpeedMetersPerSecond = null,
+            calories = null,
+            plannedRoutePoints = emptyList(),
+            actualPath = emptyList(),
+            snapshotFilePath = null
+        )
+    }
 
     /** route.empty-no-type, route.empty-type, route.placing (2 of 3 points), route.ready, route.generating, routed. */
     private fun planningStates(dark: Boolean) = onRouteScreen(dark, large = false) {
@@ -406,6 +484,16 @@ class RouteSpecScreenshotTest {
         override fun observeLocationUpdates(): Flow<LocationUpdate> = emptyFlow()
     }
 
+    /** Noon of one day, whenever the class runs. */
+    private object FixedClock : Clock {
+        override fun nowMillis(): Long = 20_454 * DAY_MILLIS + DAY_MILLIS / 2
+        override fun elapsedRealtimeMillis(): Long = SystemClock.elapsedRealtime()
+    }
+
+    private object Utc : LocalTimeZone {
+        override fun utcOffsetMillisAt(epochMillis: Long): Long = 0L
+    }
+
     private companion object {
         const val ON_DEMAND_ARGUMENT = "routeSpecScreenshots"
         const val OUTPUT_ARGUMENT = "additionalTestOutputDir"
@@ -418,6 +506,9 @@ class RouteSpecScreenshotTest {
         const val MIN_LINE_COVERAGE = 0.9
         const val PERCENT = 100
         const val ROUTE_DISTANCE_METERS = 4_200.0
+        const val STREAK_DAYS = 5
+        const val DAY_MILLIS = 86_400_000L
+        const val ACTIVITY_MILLIS = 1_500_000L
         val LOCATION_PERMISSIONS = listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION

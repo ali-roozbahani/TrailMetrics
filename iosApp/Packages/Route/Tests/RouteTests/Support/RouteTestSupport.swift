@@ -22,12 +22,25 @@ func makeRouteDraftKeeper(
     RouteDraftKeeper(saver: RouteDraftSaver(store: store, logger: logger, scope: scope))
 }
 
+/// The real use case over a fake history, in UTC; without activities there is no streak.
+func makeObserveStreakUseCase(
+    repository: FakeActivityHistoryRepository = FakeActivityHistoryRepository(emissions: [[]]),
+    clock: FakeClock = FakeClock(nowMillis: 0)
+) -> ObserveStreakUseCase {
+    ObserveStreakUseCase(
+        observeActivitiesUseCase: ObserveActivitiesUseCase(activityHistoryRepository: repository),
+        clock: clock,
+        timeZone: FakeLocalTimeZone()
+    )
+}
+
 @MainActor
 func makeViewModel(
     locationRepository: FakeLocationRepository = FakeLocationRepository(location: RouteFixtures.startPoint),
     directionsRepository: FakeDirectionsRepository = FakeDirectionsRepository(route: RouteFixtures.route),
     userProfileRepository: FakeUserProfileRepository = FakeUserProfileRepository(),
     themeModeRepository: FakeThemeModeRepository = FakeThemeModeRepository(),
+    observeStreakUseCase: ObserveStreakUseCase = makeObserveStreakUseCase(),
     routeDraftKeeper: RouteDraftKeeper = makeRouteDraftKeeper(),
     locationDisclosure: LocationDisclosureConsent = FakeLocationDisclosureConsent(isAccepted: true)
 ) -> RouteViewModel {
@@ -36,6 +49,7 @@ func makeViewModel(
         generateClosedRouteUseCase: GenerateClosedRouteUseCase(directionsRepository: directionsRepository),
         userProfileRepository: userProfileRepository,
         themeModeRepository: themeModeRepository,
+        observeStreakUseCase: observeStreakUseCase,
         routeDraftKeeper: routeDraftKeeper,
         locationDisclosure: locationDisclosure
     )

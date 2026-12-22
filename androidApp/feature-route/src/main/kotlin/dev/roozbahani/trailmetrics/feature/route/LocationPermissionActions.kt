@@ -13,12 +13,14 @@ sealed interface LocationPermissionAction : RouteAction
  * [RouteViewModel]'s handling of [LocationPermissionAction]: the system's answer after the disclosure, the Settings of
  * the panel's permission banner, and the screen's resume, after which the use site asks the system again (nothing is
  * cached: [RouteState.isLocationPermissionOff] is the last answer the screen shows, cleared once the location loads).
+ * The resume also restarts the streak ([StreakObserver]), whatever the permission.
  */
 internal class LocationPermissionActions(
     private val state: MutableStateFlow<RouteState>,
     private val events: SendChannel<RouteEvent>,
     private val scope: CoroutineScope,
-    private val loadCurrentLocation: () -> Unit
+    private val loadCurrentLocation: () -> Unit,
+    private val restartStreak: () -> Unit
 ) {
     fun onAction(action: LocationPermissionAction) {
         when (action) {
@@ -29,8 +31,11 @@ internal class LocationPermissionActions(
             // The system's answer after the disclosure: the panel's banner offers Settings.
             RouteAction.LocationPermissionRefused -> state.update { it.copy(isLocationPermissionOff = true) }
             RouteAction.LocationSettingsClicked -> scope.launch { events.send(RouteEvent.OpenAppSettings) }
-            // Back from the settings, where the user may have allowed location.
-            RouteAction.ScreenResumed -> if (state.value.isLocationPermissionOff) loadCurrentLocation()
+            RouteAction.ScreenResumed -> {
+                restartStreak()
+                // Back from the settings, where the user may have allowed location.
+                if (state.value.isLocationPermissionOff) loadCurrentLocation()
+            }
         }
     }
 }

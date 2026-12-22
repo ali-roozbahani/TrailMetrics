@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
+import dev.roozbahani.trailmetrics.core.testing.noStreak
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
@@ -56,7 +57,8 @@ class RouteViewModelThemeModeTest {
         ),
         userProfileRepository = userProfileRepository,
         themeModeRepository = themeModeRepository,
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler)
+        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler),
+        observeStreakUseCase = noStreak()
     ).also { testScheduler.runCurrent() }
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement

@@ -6,11 +6,12 @@
 import XCTest
 
 // The screenshots of every state of design/route/spec.md on iOS, light and dark, and the large-text edge case at the
-// largest accessibility text size (no cap in the app, so AX5): screenshot-only, run on demand (epic route-redesign S2,
-// D5, D18, D20). They are written as `ios-<theme>-<state>.png` and `ios-<theme>-large-<state>.png` (the state as the
-// spec's id, `route.routed`; the permission banner as `route.permission-off`) into the folder that the runner's
-// environment names; without it every test of the class skips itself, so the gate's suite and the full run on main
-// (which never set it) run none of it. On demand, from the repository root:
+// largest accessibility text size (AX5; only the streak pill stops growing before it): screenshot-only, run on demand
+// (epic route-redesign S2, D5, D18, D20). They are written as `ios-<theme>-<state>.png` and
+// `ios-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
+// `route.permission-off`) into the folder that the runner's environment names; without it every test of the class
+// skips itself, so the gate's suite and the full run on main (which never set it) run none of it. On demand, from the
+// repository root:
 //
 //   TEST_RUNNER_ROUTE_SPEC_SCREENSHOTS_DIR="$PWD/build/route-spec-screenshots/ios" \
 //     scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/RouteSpecScreenshotUITests
@@ -28,7 +29,7 @@ final class RouteSpecScreenshotUITests: XCTestCase {
 
     /// The runner's environment variable that names the output folder and turns the class on.
     private static let outputVariable = "ROUTE_SPEC_SCREENSHOTS_DIR"
-    /// The largest accessibility text size; the app sets no `dynamicTypeSize` limit.
+    /// The largest accessibility text size; of the screen only the streak pill has a `dynamicTypeSize` limit.
     private static let largeTextArguments = [
         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
     ]
@@ -78,7 +79,18 @@ final class RouteSpecScreenshotUITests: XCTestCase {
     @MainActor
     func test_dark_profileSettings() throws { try profileSettings(dark: true) }
 
+    @MainActor
+    func test_light_streak() throws { try streak(dark: false) }
+
+    @MainActor
+    func test_dark_streak() throws { try streak(dark: true) }
+
     // MARK: - Large text
+
+    @MainActor
+    func test_light_large_streak() throws {
+        try streakShot("StreakEndsTomorrow", text: "5 active days, Ends tomorrow", dark: false, large: true)
+    }
 
     @MainActor
     func test_light_large_readyAndRouted() throws { try readyAndRouted(dark: false) }
@@ -125,6 +137,21 @@ final class RouteSpecScreenshotUITests: XCTestCase {
         try shot(app, dark: dark, state: "route.generating", settleAbovePanelOnly: true)
 
         try routed(app, dark: dark, state: "route.routed")
+    }
+
+    /// The streak pill's three states on route.empty-no-type.
+    @MainActor
+    private func streak(dark: Bool) throws {
+        try streakShot("StreakNotNear", text: "5 active days", dark: dark)
+        try streakShot("StreakEndsTomorrow", text: "5 active days, Ends tomorrow", dark: dark)
+        try streakShot("StreakEndsToday", text: "5 active days, Ends today", dark: dark)
+    }
+
+    @MainActor
+    private func streakShot(_ scenario: String, text: String, dark: Bool, large: Bool = false) throws {
+        let app = launchedRoute(scenario, dark: dark, large: large)
+        XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 10), "No streak pill '\(text)'")
+        try shot(app, dark: dark, state: "route.streak-\(scenario)", large: large)
     }
 
     /// route.ready-no-type: three points and no type.

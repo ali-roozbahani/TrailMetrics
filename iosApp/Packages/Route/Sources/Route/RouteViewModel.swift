@@ -30,6 +30,8 @@ public class RouteViewModel: ObservableObject {
     /// The system refused the location after the disclosure: the panel's banner offers Settings
     /// (design/route/spec.md#route.error-offline). Checked again each time the app becomes active.
     @Published public private(set) var isLocationPermissionOff = false
+    /// Nil hides the pill. Only `observeStreak()` writes it; Reset leaves it.
+    @Published public internal(set) var streak: Streak?
 
     public var canGenerateRoute: Bool {
         selectedActivityType != nil && startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
@@ -66,6 +68,7 @@ public class RouteViewModel: ObservableObject {
     private let generateClosedRouteUseCase: GenerateClosedRouteUseCase
     private let userProfileRepository: UserProfileRepository
     private let themeModeRepository: ThemeModeRepository
+    let observeStreakUseCase: ObserveStreakUseCase
     private let routeDraftKeeper: RouteDraftKeeper
     private let locationDisclosure: LocationDisclosureConsent
 
@@ -74,6 +77,7 @@ public class RouteViewModel: ObservableObject {
         generateClosedRouteUseCase: GenerateClosedRouteUseCase = KoinHelper().generateClosedRouteUseCase(),
         userProfileRepository: UserProfileRepository = KoinHelper().userProfileRepository(),
         themeModeRepository: ThemeModeRepository = KoinHelper().themeModeRepository,
+        observeStreakUseCase: ObserveStreakUseCase = KoinHelper().observeStreakUseCase,
         routeDraftKeeper: RouteDraftKeeper = KoinHelper().routeDraftKeeper(),
         locationDisclosure: LocationDisclosureConsent = UserDefaultsLocationDisclosureConsent()
     ) {
@@ -82,6 +86,7 @@ public class RouteViewModel: ObservableObject {
         self.userProfileRepository = userProfileRepository
         self.themeModeRepository = themeModeRepository
         themeMode = themeModeRepository.themeMode.value ?? .system
+        self.observeStreakUseCase = observeStreakUseCase
         self.routeDraftKeeper = routeDraftKeeper
         self.locationDisclosure = locationDisclosure
 

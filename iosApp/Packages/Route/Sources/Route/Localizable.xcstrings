@@ -608,6 +608,51 @@
           }
         }
       }
+    },
+    "streak_active_days %lld" : {
+      "comment" : "The Route screen's streak pill; the argument is the number of active days in the chain.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld active day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld active days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Ends tomorrow" : {
+      "comment" : "The streak pill's warning on the day before the last one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends tomorrow"
+          }
+        }
+      }
+    },
+    "Ends today" : {
+      "comment" : "The streak pill's warning on the last day to keep the streak.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends today"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
