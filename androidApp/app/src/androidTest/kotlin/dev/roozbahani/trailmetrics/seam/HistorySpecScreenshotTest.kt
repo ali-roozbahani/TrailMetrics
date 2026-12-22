@@ -204,8 +204,6 @@ class HistorySpecScreenshotTest {
     private fun openDetail(distance: String) {
         card(distance).click()
         waitFor(By.desc("Delete activity"), "Detail is not shown")
-        val screen = Rect(0, 0, device.displayWidth, device.displayHeight)
-        eventually("the map's tiles were not drawn") { capture().share(MAP_WITHOUT_TILES, screen) < TILES_MISSING_SHARE }
     }
 
     /**
@@ -265,16 +263,16 @@ class HistorySpecScreenshotTest {
         device.executeShellCommand("screencap -p $folder/$name.png")
     }
 
-    /** Three captures in a row with the same pixels. */
+    /** Three captures in a row with the same pixels, and none of them a map that still waits for its tiles. */
     private fun awaitSettledPicture(name: String) {
         val screen = Rect(0, 0, device.displayWidth, device.displayHeight)
         var last = capture()
         var sameInARow = 0
-        eventually("$name: the picture did not settle") {
+        eventually("$name: the picture did not settle, or the map's tiles were not drawn") {
             val next = capture()
             sameInARow = if (next.isSame(last, screen)) sameInARow + 1 else 0
             last = next
-            sameInARow >= 2
+            sameInARow >= 2 && next.share(MAP_WITHOUT_TILES, screen) < TILES_MISSING_SHARE
         }
     }
 
