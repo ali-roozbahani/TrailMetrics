@@ -64,12 +64,12 @@ final class HistoryLayoutTests: XCTestCase {
 
     // MARK: - Detail
 
-    func test_mapInsets_areWhatTheButtonsAndThePanelCover() {
+    func test_mapInsets_areWhatTheButtonsAndThePanelCoverAndAGapForTheLogo() {
         let mapFrame = CGRect(x: 0, y: 0, width: 402, height: 874)
 
         let insets = DetailsMapInsets(mapFrame: mapFrame, topBarMaxY: 106, panelMinY: 560)
 
-        XCTAssertEqual(insets, DetailsMapInsets(top: 106, bottom: 314))
+        XCTAssertEqual(insets, DetailsMapInsets(top: 106, bottom: 322))
     }
 
     func test_mapInsets_areNilUntilEveryEdgeIsMeasured() {

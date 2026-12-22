@@ -11,6 +11,9 @@ import DesignSystem
 /// How much of the map's edges the round buttons (top) and the panel (bottom) cover: the map's padding, inside which the
 /// camera fits the route and the SDK draws its logo.
 struct DetailsMapInsets: Equatable {
+    /// Between the SDK's logo and the panel, as on the Route screen: the logo's touch area is lower than its picture.
+    private static let gapAbovePanel = TrailSpacing.space2
+
     let top: CGFloat
     let bottom: CGFloat
 
@@ -22,7 +25,10 @@ struct DetailsMapInsets: Equatable {
     /// The three edges are in one coordinate space. Nil until each of them is measured.
     init?(mapFrame: CGRect, topBarMaxY: CGFloat?, panelMinY: CGFloat?) {
         guard mapFrame.height > 0, let topBarMaxY, let panelMinY else { return nil }
-        self.init(top: max(0, topBarMaxY - mapFrame.minY), bottom: max(0, mapFrame.maxY - panelMinY))
+        self.init(
+            top: max(0, topBarMaxY - mapFrame.minY),
+            bottom: max(0, mapFrame.maxY - panelMinY + Self.gapAbovePanel)
+        )
     }
 }
 
