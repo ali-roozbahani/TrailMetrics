@@ -35,7 +35,8 @@ internal fun StreakPill(streak: Streak, modifier: Modifier = Modifier) {
         modifier = modifier
             .heightIn(min = TrailSpacing.touchAndroid)
             .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(TrailRadius.radiusFull),
+        // Fully round at the default height; radius-full would cut into the texts of a tall pill at large text.
+        shape = RoundedCornerShape(TrailRadius.radiusXl),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         // elevation-1 of design/tokens.json is Material 3's level 1.

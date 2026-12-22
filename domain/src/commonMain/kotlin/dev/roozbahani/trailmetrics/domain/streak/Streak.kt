@@ -36,8 +36,8 @@ fun calculateStreak(startedAtEpochMillis: List<Long>, nowMillis: Long, timeZone:
         .filter { it <= today }
         .distinct()
         .sortedDescending()
-    val lastActiveDay = activeDays.firstOrNull() ?: return null
-    val deadline = when (today - lastActiveDay) {
+    if (activeDays.isEmpty()) return null
+    val deadline = when (today - activeDays.first()) {
         in 0 until MAX_DAYS_BETWEEN_ACTIVE_DAYS - 1 -> StreakDeadline.NotNear
         MAX_DAYS_BETWEEN_ACTIVE_DAYS - 1 -> StreakDeadline.EndsTomorrow
         MAX_DAYS_BETWEEN_ACTIVE_DAYS -> StreakDeadline.EndsToday
