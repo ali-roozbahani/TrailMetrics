@@ -30,10 +30,10 @@ internal class ActivityDateTexts(
     /** A month header: "December 2026". */
     fun month(epochMillis: Long): String = monthFormat.format(Date(epochMillis))
 
-    /** A History card: "Sun 20 Dec · 09:14". */
+    /** A History card: "Sun, 20 Dec · 09:14" in Ireland. */
     fun dayAndTime(epochMillis: Long): String = withTime(dayFormat, epochMillis)
 
-    /** Detail: "Sun 20 Dec 2026 · 09:14". */
+    /** Detail: "Sun 20 Dec 2026 · 09:14" in Ireland. */
     fun dayWithYearAndTime(epochMillis: Long): String = withTime(dayWithYearFormat, epochMillis)
 
     private fun withTime(format: DateFormat, epochMillis: Long): String {

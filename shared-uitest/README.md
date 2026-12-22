@@ -21,6 +21,8 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   replace again.
 - **`UiTestScenario.kt`**: the scripted situations (`FailedDelete`,
   `DeleteTwice`, `HistoryWithSnapshot` (which writes its snapshot file into Application Support at launch),
+  `HistoryOverTwoMonths` (four activities over two months for the History and Detail spec, their map images written at launch
+  as well, under a fixed wall clock in UTC),
   `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
   `NoConnectionThenRoute`, `RouteThroughPins` (each directions request answered with a route through its own points,
   for the Route spec's screenshot classes), `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
@@ -41,11 +43,11 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
 - **`UiTestPreparedRouteDraftStore.kt`** (`internal`): the same for the production route-draft store of
   `PlannedRouteInRoomStore` and `ClearedRoomSessionStore`: before the first call of a launch it clears what is
   stored.
-- **`UiTestFakes.kt`**, **`UiTestFixtures.kt`**, **`UiTestModule.kt`**
+- **`UiTestFakes.kt`**, **`UiTestFixtures.kt`**, **`UiTestMapImage.kt`**, **`UiTestModule.kt`**
   (`internal`): in-memory fakes of `LocationRepository`,
   `TrackingServiceLauncher`, `DirectionsRepository`,
-  `ActivityHistoryRepository`, `UserProfileRepository` and `ThemeModeRepository`, their fixed data,
-  and the Koin module that binds them.
+  `ActivityHistoryRepository`, `UserProfileRepository` and `ThemeModeRepository`, their fixed data, the drawn map image of `HistoryOverTwoMonths`,
+  and the Koin module that binds them (with a fixed clock, `UiTestFixedClock`, for a scenario that has a `fixedNowEpochMillis`).
 
 Swift sees exactly `doInitKoinIosForUiTest(scenario:)`, `UiTestScenario` and
 `UiTestControls` (plain, non-suspend members) of the seam; everything else is

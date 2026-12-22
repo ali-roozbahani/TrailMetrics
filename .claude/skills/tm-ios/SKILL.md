@@ -206,7 +206,7 @@ fails, so observe through a use case that turns the failure into a value on the 
   `AppRouteActivityDetails`) is the single source of destinations and their data. Never
   define a Swift-only route enum.
 - Each tab owns a `NavigationStack(path:)` with a `NavigationPath` in `ContentView.swift`.
-  Feature views request navigation through a closure parameter (`HistoryView(onActivitySelected:)`,
+  Feature views request navigation through a closure parameter (`HistoryView(onActivitySelected:onGoToRoute:)`,
   `RouteView { startPoint, plannedRoutePoints, activityType in ... }`). They don't push
   onto the path themselves.
 - Don't push a bridged `AppRoute` value directly. Wrap it in a private UUID-keyed
@@ -223,7 +223,7 @@ fails, so observe through a use case that turns the failure into a value on the 
 - The View owns its ViewModel as `@StateObject private var viewModel`. When the ViewModel
   needs init arguments, use `_viewModel = StateObject(wrappedValue: ...)` in the View's
   `init` (see `DetailsView`, `TrackingView`). Don't pass a ViewModel down the view tree.
-  Child views get plain values and closures (`ActivityRow(activity:onDeleteClicked:)`).
+  Child views get plain values and closures (`HistoryCard(activity:snapshotURL:)`).
 - `@State` is only for view-local UI state (a pending-delete alert target, a local
   `NavigationPath`), not application state.
 - Consume events in `.task { for await event in viewModel.makeEventsStream() { handle(event) } }`
