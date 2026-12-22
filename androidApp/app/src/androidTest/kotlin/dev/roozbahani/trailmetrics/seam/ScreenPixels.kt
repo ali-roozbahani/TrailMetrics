@@ -33,9 +33,9 @@ data class FoundPin(val minX: Int, val maxX: Int, val minY: Int, val maxY: Int, 
 }
 
 /**
- * The pixels of a screenshot, read by the screenshot classes of the design specs: whether the picture has
- * settled, and where the pins, the route line and a color are. [density] is pixels per dp; rectangles and points are in pixels unless a
- * name says dp.
+ * The pixels of a screenshot, read by the screenshot classes of the design specs: whether the picture has settled, and
+ * where the pins, the route line and a color are. [density] is pixels per dp; rectangles and points are in pixels
+ * unless a name says dp.
  */
 class ScreenPixels(bitmap: Bitmap, private val density: Float) {
     val width: Int = bitmap.width
