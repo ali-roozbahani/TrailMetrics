@@ -35,7 +35,7 @@ final class DetailsDeleteTwiceUITests: XCTestCase {
         _ = try probe.releasedCounters()
 
         // Positive signal first: the delete finished and the Details screen was left.
-        let emptyState = app.staticTexts["No Activities yet"]
+        let emptyState = app.staticTexts["No activities yet"]
         XCTAssertTrue(emptyState.waitForExistence(timeout: 10), "History empty state not shown after the delete")
         XCTAssertFalse(activityRow.exists, "Deleted activity row still shown")
 

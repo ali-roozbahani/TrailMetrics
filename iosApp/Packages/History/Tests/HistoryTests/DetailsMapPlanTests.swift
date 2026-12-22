@@ -57,7 +57,7 @@ final class DetailsMapPlanTests: XCTestCase {
         XCTAssertEqual(plan.startPoint, planned[0])
     }
 
-    func test_detailsMapBounds_coverEverySegmentAndStartAtTheFirstPoint() {
+    func test_detailsMapBounds_coverEverySegmentAndThePlan_andStartAtTheFirstRecordedPoint() {
         let activity = ActivityRecord.fixture(
             id: 1,
             plannedRoutePoints: planned,
@@ -66,7 +66,28 @@ final class DetailsMapPlanTests: XCTestCase {
         )
         let plan = DetailsMapPlan(activity: activity)
 
-        XCTAssertEqual(plan.boundsPoints, beforePause + afterPause)
+        XCTAssertEqual(plan.boundsPoints, beforePause + afterPause + planned)
         XCTAssertEqual(plan.startPoint, beforePause[0])
+        XCTAssertTrue(plan.fitsCamera)
+    }
+
+    func test_detailsMapCamera_isNotFittedToOnePlaceAlone() {
+        let onePoint = ActivityRecord.fixture(id: 1, actualPath: [beforePause[0]])
+        let standingStill = ActivityRecord.fixture(id: 1, actualPath: [beforePause[0], beforePause[0]])
+        let nothing = ActivityRecord.fixture(id: 1)
+
+        for activity in [onePoint, standingStill, nothing] {
+            XCTAssertFalse(DetailsMapPlan(activity: activity).fitsCamera)
+        }
+        XCTAssertEqual(DetailsMapPlan(activity: onePoint).startPoint, beforePause[0])
+        XCTAssertNil(DetailsMapPlan(activity: nothing).startPoint)
+    }
+
+    func test_legend_isShownOnlyWithAPlannedRoute() {
+        let withPlan = ActivityRecord.fixture(id: 1, plannedRoutePoints: planned, actualPath: beforePause)
+        let withoutPlan = ActivityRecord.fixture(id: 1, actualPath: beforePause)
+
+        XCTAssertTrue(DetailsMapPlan(activity: withPlan).showsLegend)
+        XCTAssertFalse(DetailsMapPlan(activity: withoutPlan).showsLegend)
     }
 }

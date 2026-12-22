@@ -33,7 +33,7 @@ final class ReleaseSmokeUITests: XCTestCase {
 
         app.tabBars.buttons["History"].tap()
         XCTAssertTrue(
-            app.staticTexts["No Activities yet"].waitForExistence(timeout: 10),
+            app.staticTexts["No activities yet"].waitForExistence(timeout: 10),
             "History did not show its empty state"
         )
 

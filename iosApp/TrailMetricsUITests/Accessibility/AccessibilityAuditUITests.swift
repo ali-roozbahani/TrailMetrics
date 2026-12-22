@@ -87,6 +87,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     }
 
     @MainActor
+    func test_emptyHistory_passesTheAccessibilityAudit() throws {
+        let app = XCUIApplication.launched(scenario: "GenerateTwice")
+        app.openHistoryTab()
+        XCTAssertTrue(app.buttons["Go to Route"].waitForExistence(timeout: 10), "Empty History not shown")
+
+        try audit(app, screen: "Empty History")
+    }
+
+    @MainActor
     func test_trackingScreen_passesTheAccessibilityAudit() throws {
         let app = XCUIApplication.launched(scenario: "RestoredPausedSession")
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "Tracking screen not shown")

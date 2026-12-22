@@ -14,10 +14,29 @@ struct TokenColor: CustomStringConvertible {
 
     /// `hex` as the tokens file writes it, "#1b6d24".
     init(hex: String) {
-        let value = Int(hex.dropFirst(), radix: 16) ?? 0
-        red = (value >> 16) & 0xff
-        green = (value >> 8) & 0xff
-        blue = value & 0xff
+        self.init(rgb: Int(hex.dropFirst(), radix: 16) ?? 0)
+    }
+
+    /// `rgb` as 0xRRGGBB.
+    init(rgb: Int) {
+        red = (rgb >> 16) & 0xff
+        green = (rgb >> 8) & 0xff
+        blue = rgb & 0xff
+    }
+
+    /// The contrast ratio of WCAG 2, from 1 to 21.
+    func contrast(with other: TokenColor) -> Double {
+        let lighter = max(luminance, other.luminance)
+        let darker = min(luminance, other.luminance)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    private var luminance: Double {
+        func linear(_ channel: Int) -> Double {
+            let value = Double(channel) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
     var description: String { String(format: "#%02x%02x%02x", red, green, blue) }
@@ -144,6 +163,24 @@ struct ScreenPixels {
             if hasColor(color, near: point, radius: radius) { hits += 1 }
         }
         return Double(hits) / Double(samples)
+    }
+
+    /// The most frequent color in `rect` (points), and the color in it that contrasts most with that one: a surface and
+    /// the text or icon on it. Nil when `rect` has no pixel of the screen.
+    func surfaceAndContent(in rect: CGRect) -> (surface: TokenColor, content: TokenColor)? {
+        let bounds = pixelBounds(of: rect)
+        var counts: [Int: Int] = [:]
+        for row in bounds.rows {
+            for column in bounds.columns {
+                let index = (row * width + column) * 4
+                let value = Int(bytes[index]) << 16 | Int(bytes[index + 1]) << 8 | Int(bytes[index + 2])
+                counts[value, default: 0] += 1
+            }
+        }
+        guard let surface = counts.max(by: { $0.value < $1.value }).map({ TokenColor(rgb: $0.key) }) else { return nil }
+        let content = counts.keys.map { TokenColor(rgb: $0) }
+            .max { $0.contrast(with: surface) < $1.contrast(with: surface) }
+        return content.map { (surface, $0) }
     }
 
     private func hasColor(_ color: TokenColor, near point: CGPoint, radius: CGFloat) -> Bool {
