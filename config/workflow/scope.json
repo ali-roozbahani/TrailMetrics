@@ -135,6 +135,11 @@
         "scope": "none",
         "reason": "The coverage floor files. A floor changes no app, so no UI test can see it; the decision stays full, so the tests and the coverage checks run (owner decision of 2026-12-12, W2 of docs/epics/workflow-speed-and-rules.md)."
       },
+      {
+        "paths": ["config/workflow/plan-checks.json", "config/workflow/neutral-files.txt"],
+        "scope": "none",
+        "reason": "Two settings that only the workflow's own checks read: the epic start check's path rules and the list of the method's files. No app and no UI-test step reads them, so no UI test can see a change; the decision stays full, so every other step runs (owner decision of 2026-12-22, which weakens the gate by exactly this). Every other file of config/workflow/ stays both."
+      },
       { "when": "light", "scope": "none", "reason": "Docs, design/, skills and tooling scripts." },
       {
         "paths": [".github/workflows/*.yml", ".github/workflows/*.yaml"],

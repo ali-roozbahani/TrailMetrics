@@ -1,0 +1,4 @@
+args: --ui-scope --base {BASE}
+decision: ui-scope: both
+contains: config/workflow/neutral-files.txt  (none)
+contains: config/workflow/gate-steps.sh  (both)
