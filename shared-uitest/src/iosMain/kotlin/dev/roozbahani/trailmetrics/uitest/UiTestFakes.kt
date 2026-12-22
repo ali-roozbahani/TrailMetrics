@@ -264,7 +264,7 @@ internal fun writeSeededSnapshotFile() {
     writeSnapshotFile(data, UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME)
 }
 
-/** Writes [UiTestMapImage] under the snapshot name of each of [activities] that has one, as [writeSeededSnapshotFile]. */
+/** Writes [UiTestMapImage] under the snapshot name of each of [activities] with one, as [writeSeededSnapshotFile]. */
 internal fun writeMapSnapshotFiles(activities: List<ActivityRecord>) {
     val image = UiTestMapImage.png()
     activities.mapNotNull { it.snapshotFilePath }.forEach { fileName -> writeSnapshotFile(image, fileName) }

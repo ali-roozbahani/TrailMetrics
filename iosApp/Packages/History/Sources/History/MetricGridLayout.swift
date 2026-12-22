@@ -20,8 +20,8 @@ struct MetricGridLayout {
     }
 
     /// One frame per metric, in their order. The cells of a row share the whole width equally, those of an unfilled
-    /// last row too, so that they stay centred; a row is as tall as its tallest cell. `height` gives a metric's height at a
-    /// width.
+    /// last row too, so that they stay centred; a row is as tall as its tallest cell. `height` gives a
+    /// metric's height at a width.
     func frames(
         width: CGFloat, idealWidths: [CGFloat], height: (_ index: Int, _ width: CGFloat) -> CGFloat
     ) -> [CGRect] {
