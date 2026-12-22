@@ -39,6 +39,11 @@ decisions D5 to D7 are in `docs/epics/ios-ui-tests.md`.
   run takes over about 10 minutes. Why, in `xcuitest.md`, "Shards and CI timing".
 - **Flakes (D6).** No retries, no `-retry-tests-on-failure`, no `XCTSkip`: red is red, and a
   failure without a related change is logged in `CI_FLAKES.md` (`pr-workflow`, "Flake log").
+- **On-demand screenshot class: the one exception to "no `XCTSkip`"** (owner decision of 2026-12-22, which weakens that
+  rule). A class that only takes screenshots and is run on demand (`RouteSpecScreenshotUITests`) may skip itself as a
+  whole, in `setUpWithError`, unless its explicit flag is set: an environment variable of the runner that only an
+  on-demand run sets. Never a skip of single tests, never one that depends on a test's result or on the state of the
+  device or simulator, and never in a class that checks behavior for the gate.
 - **Identifiers (D7).** Find elements by their text first; a View gets an
   `accessibilityIdentifier` (`<screen>.<element>`, e.g. `details.deleteButton`) only where text
   cannot find it (image-only buttons, rows, a label that changes).
