@@ -83,9 +83,12 @@ preloaded skill seems to cover it.
    area the diff touches, Read that skill's `.claude/skills/<name>/SKILL.md` and the pages of that skill that describe
    the code, setting or file the diff changes. Do this before you judge items 2, 9 and 15: a skill you did not open is
    one you cannot say the diff keeps up to date.
-2a. **Read the files to read, line by line.** Read every file that the message's section "Files to read line by line"
-   lists (`scripts/local-review-prepare.sh` writes it: the protected files of the diff and every changed file under
-   `scripts/`, `.claude/` and `config/workflow/`), in full, line by line, with its diff. A protected path, an escalation,
+2a. **Read the files to read, line by line.** The message's section "Files to read line by line"
+   (`scripts/local-review-prepare.sh` writes it) lists every file of the diff that is not deleted, in two parts. Read every
+   file of "In full" (the protected files of the diff and every changed file under
+   `scripts/`, `.claude/` and `config/workflow/`), in full, line by line, with its diff, and of every file of "Every line of
+   the diff" each line of its diff (owner decision of 2026-12-22: an unread file makes the review no verdict). An image
+   has no diff lines: open it with Read, and it counts as read. A protected path, an escalation,
    the size of the diff or the owner's later look is no reason to skip one. When the message also has the section "Try
    to get around the rule" (a change under `scripts/`, `config/workflow/` or `.claude/`, any `CLAUDE.md`, or a rule line
    that `rule-changes` lists), try each rule the diff adds or changes on the read side (can a call it allows read what it
@@ -217,7 +220,8 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
     corrected); the verdict escalates either way. The list is the input as given: a line the
     script missed is still judged under items 1 and 2. Quote each line whole as `("<listed text>")`, also when it holds
     the words "cannot judge": the gate leaves that quote out of its `cannot judge` check, and only that quote ("Verdict
-    rules").
+    rules"). Nothing stands between the closing quote and `): `; a remark about the quote comes after it, in your own
+    words (owner decision of 2026-12-22: with a remark there the gate takes the quote for your words and blocks the push).
 11. **Tier 2: automated tests for user-visible behavior** (`pr-workflow`, "Tier 2: what
     automated tests cannot show"; the text is in `.claude/skills/pr-workflow/tier2.md`, which you
     Read). If the diff changes user-visible behavior (a screen, the state
@@ -348,9 +352,10 @@ READ: none | <file>, <file>, ...
 ```
 
 `READ:` names, separated by `, `, every file of the message's section "Files to read line by line" that you read line by
-line (Procedure, step 2a), or `none` when the section lists none. A file of that section that you cannot open is not in
+line (Procedure, step 2a; of the second part, its diff), or `none` when the section lists none. A file of that section that you cannot open is not in
 it but in a `cannot judge` finding ("Verdict rules"). `scripts/local-review-gate.sh check` blocks a report without this
-line or with a file of the section in neither place, once this rule is on origin/main.
+line or with a file of the section in neither place, once this rule is on origin/main, and
+`scripts/local-review-record-verdict.sh` writes no verdict for it, so the full gate does not start.
 
 Then numbered findings, blocking first, then important, then notes, or the single line
 `No findings.`. A finding has one of three tags:
@@ -449,7 +454,8 @@ as part of that HEAD, not one by one.
 
    which reads the report the hook recorded for HEAD (a report in a file, or `-` for stdin, is the
    argument for a headless run), checks its format (line 1 `VERDICT: ` with one of the three values,
-   line 2 `REVIEWED_SHA: <full sha>` equal to HEAD; a `NO_VERDICT:` line refuses) and writes
+   line 2 `REVIEWED_SHA: <full sha>` equal to HEAD; a `NO_VERDICT:` line refuses, and so does an `APPROVE` or
+   `ESCALATE_TO_HUMAN` that does not name every file it had to read: `agent-loop`, section 4) and writes
    `<sha> <VERDICT>` to the git dir next to `.pre-push-check-passed`; it is never committed. Do not
    copy the verdict by hand. `scripts/pre-push-check.sh` refuses to start
    without it (`APPROVE` or `ESCALATE_TO_HUMAN` for HEAD) and prints it again at its end (report only).

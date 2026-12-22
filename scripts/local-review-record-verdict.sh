@@ -8,7 +8,9 @@
 #
 # The report must be the reviewer's own: line 1 `VERDICT: APPROVE|CHANGES|ESCALATE_TO_HUMAN`, line 2
 # `REVIEWED_SHA: <full sha>`, and that sha is HEAD. A `NO_VERDICT:` line, another sha, a malformed
-# line 1 or 2, or no recorded report refuses (exit 1, nothing written). On success it writes
+# line 1 or 2, or no recorded report refuses (exit 1, nothing written). So does an APPROVE or ESCALATE_TO_HUMAN that does
+# not name every file of the diff the reviewer had to read (scripts/local-review-gate.sh read-check; owner decision of
+# 2026-12-22): an incomplete review is no verdict, and the full gate does not start on it. On success it writes
 # `<sha> <VERDICT>` to the git dir's `.review-verdict` (never committed) and prints it. This only
 # writes the older push hook's record; the push is allowed by the hook's own check of the recorded
 # report and dispositions (scripts/local-review-gate.sh check), which this script does not replace.
@@ -64,6 +66,11 @@ record() {
     [[ "$l2" =~ ^REVIEWED_SHA:\ ([0-9a-f]{40}|[0-9a-f]{64})$ ]] || refuse "line 2 is not 'REVIEWED_SHA: <full sha>' (got '${l2:0:60}')"
     reviewed="${BASH_REMATCH[1]}"
     [ "$reviewed" = "$head" ] || refuse "the report is for ${reviewed:0:12}, HEAD is ${head:0:12}; review the current commit"
+    # CHANGES allows nothing: its findings are fixed first, and the next review is held to the whole list.
+    if [ "$verdict" != CHANGES ]; then
+        why="$(LOCAL_REVIEWS_DIR="$REVIEWS_DIR" bash "$(dirname "$SELF")/local-review-gate.sh" read-check "$head" ${src:+"$file"} 2>&1)" \
+            || refuse "the review is incomplete, so it is no verdict: ${why#Blocked: }"
+    fi
     out="$(git rev-parse --path-format=absolute --git-path .review-verdict)"
     printf '%s %s\n' "$head" "$verdict" > "$out"
     echo "$head $verdict"
@@ -87,6 +94,7 @@ self_test() {
     settings
     git -C "$repo" commit -q --allow-empty -m init
     sha="$(git -C "$repo" rev-parse HEAD)"
+    git -C "$repo" update-ref refs/remotes/origin/main "$sha" # it has no review skill, so no READ line is required yet
     check() { # check <description> <expected substring> <expected exit> <command...>
         local d="$1" want="$2" wantrc="$3"
         shift 3
@@ -142,6 +150,28 @@ self_test() {
     rm -f "$repo/.git/.review-not-recorded"
     mkdir -p "$tmp/home/demo-state/local-reviews/$sha" && cp "$tmp/approve" "$tmp/home/demo-state/local-reviews/$sha/report"
     check "the report in the settings' state folder is used" "$sha APPROVE" 0 home_run
+    # An incomplete review (queue entry review-unread-diff-files-no-verdict): origin/main has the READ rule, and HEAD changes
+    # two files outside the protected folders.
+    mkdir -p "$repo/.claude/skills/pr-review" "$repo/app"
+    printf 'READ: none | <file>, <file>\n' > "$repo/.claude/skills/pr-review/SKILL.md"
+    git -C "$repo" add -A && git -C "$repo" commit -q -m rule
+    git -C "$repo" update-ref refs/remotes/origin/main "$(git -C "$repo" rev-parse HEAD)"
+    echo a > "$repo/app/a.kt"; echo b > "$repo/app/b.kt"
+    git -C "$repo" add -A && git -C "$repo" commit -q -m change
+    sha="$(git -C "$repo" rev-parse HEAD)"
+    report() { printf 'VERDICT: %s\nREVIEWED_SHA: %s\nPROTECTED: none\n%s\nNo findings.\n' "$1" "$sha" "$2"; }
+    rm -f "$vfile"
+    report APPROVE "READ: app/a.kt" > "$tmp/partial"
+    check "a report that leaves out a changed file refuses, naming it" "does not name app/b.kt" 1 run "$tmp/partial"
+    report ESCALATE_TO_HUMAN "1. [note] protected path: x" > "$tmp/noread"
+    check "a report without a READ line refuses" "the review is incomplete, so it is no verdict" 1 run "$tmp/noread"
+    mkdir -p "$LOCAL_REVIEWS_DIR/$sha" && cp "$tmp/partial" "$LOCAL_REVIEWS_DIR/$sha/report"
+    check "the recorded report is held to the list too" "does not name app/b.kt" 1 run
+    check "nothing was written by an incomplete review" "absent" 0 sh -c "[ ! -e '$vfile' ] && echo absent"
+    report CHANGES "READ: app/a.kt" > "$tmp/partial-changes"
+    check "an incomplete CHANGES is written (it allows nothing)" "$sha CHANGES" 0 run "$tmp/partial-changes"
+    report APPROVE "READ: app/a.kt, app/b.kt" > "$tmp/whole"
+    check "a report that names every changed file is written" "$sha APPROVE" 0 run "$tmp/whole"
     check "usage error exits 2" "usage:" 2 bash "$SELF" a b
     if [ "$fails" = 0 ]; then echo "local-review-record-verdict.sh self-test: all passed"; else echo "local-review-record-verdict.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]
