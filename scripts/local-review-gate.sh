@@ -487,10 +487,10 @@ reading_ok() {
 }
 
 cmd_read_check() {
-    local sha="${1:-}" report="${2:-}" list verdict
+    local sha="${1:-}" report="${2:-}" verdict
     [[ "$sha" =~ $SHA_RE ]] && [ "$#" -le 2 ] || die "read-check: usage: read-check <full sha> [<report file>]"
     need_reviews_dir || block "$SETTINGS_PROBLEM"
-    list="$(mktemp)"
+    list="$(mktemp)" # not local: the trap reads it after this function returned
     trap 'rm -f -- "$list"' EXIT
     if [ -z "$report" ] && [ -f "$REVIEWS_DIR/$sha/must-read" ]; then
         cp -- "$REVIEWS_DIR/$sha/must-read" "$list"
@@ -786,21 +786,35 @@ self_test() {
           printf '%s\n' "${2:-1. [note] protected path: scripts/new.sh: the owner merges}"; } \
             | bash "$SCRIPT_DIR/local-review-gate.sh" record "$s2" >/dev/null
     }
-    local all=".claude/skills/s.md, config/workflow/x.json, scripts/new.sh"
+    local full=".claude/skills/s.md, config/workflow/x.json, scripts/new.sh"
+    local all="$full, docs/a.md"
     reset; rd "READ: $all"
     run "read rule: READ names every must-read file: allowed" 0 chk "$s2"
     case "$(cat "$LOCAL_REVIEWS_DIR/$s2/must-read")" in
-        "# required, base "*$'\n.claude/skills/s.md\nconfig/workflow/x.json\nscripts/new.sh') echo "ok   read rule: record lists the protected and scripts/.claude/config files itself, not a deleted file or a doc" ;;
+        "# required, base "*$'\n.claude/skills/s.md\nconfig/workflow/x.json\ndocs/a.md\nscripts/new.sh') echo "ok   read rule: record lists every changed file itself, a doc too, not a deleted file" ;;
         *) echo "FAIL read rule: the recorded list is: $(cat "$LOCAL_REVIEWS_DIR/$s2/must-read")" >&2; fails=$((fails + 1)) ;; esac
+    case "$(bash "$SCRIPT_DIR/local-review-gate.sh" must-read-full "$s2" "$(git -C "$r2" rev-parse origin/main)")" in
+        $'.claude/skills/s.md\nconfig/workflow/x.json\nscripts/new.sh') echo "ok   read rule: must-read-full lists the protected and scripts/.claude/config files only" ;;
+        *) echo "FAIL read rule: must-read-full printed another list" >&2; fails=$((fails + 1)) ;; esac
+    # Every changed file, not only the protected ones (queue entry review-unread-diff-files-no-verdict).
+    rdc() { bash "$SCRIPT_DIR/local-review-gate.sh" read-check "$@"; }
+    run "read rule: read-check allows the full list" 0 rdc "$s2"
+    reset; rd "READ: $full"
+    run "read rule: an unprotected file missing from READ: blocked" 1 chk "$s2"; says "read rule: the unprotected file is named" "does not name docs/a.md"
+    run "read rule: read-check blocks it too" 1 rdc "$s2"; says "read rule: read-check names the file" "does not name docs/a.md"
+    cp "$LOCAL_REVIEWS_DIR/$s2/report" "$tmp/r2-report"; reset
+    run "read rule: read-check of a report in a file, with nothing recorded" 1 rdc "$s2" "$tmp/r2-report"; says "read rule: the file's gap is named" "does not name docs/a.md"
+    run "read rule: read-check with no report" 1 rdc "$s2"; says "read rule: the missing report is named" "there is no report"
+    run "read rule: read-check without a full sha refuses" 1 rdc abc; says "read rule: read-check's usage is named" "usage: read-check <full sha>"
     reset; rd "1. [note] protected path: scripts/new.sh: the owner merges" "No findings."
     run "read rule: no READ line: blocked" 1 chk "$s2"; says "read rule: the reason names the READ line" "no 'READ: <file>, <file>, ...' line"
-    reset; rd "READ: .claude/skills/s.md, scripts/new.sh"
+    reset; rd "READ: .claude/skills/s.md, docs/a.md, scripts/new.sh"
     run "read rule: a must-read file missing from READ: blocked" 1 chk "$s2"; says "read rule: the missing file is named" "does not name config/workflow/x.json"
-    reset; rd "READ: .claude/skills/s.md, scripts/new.sh" "1. [note] cannot judge: config/workflow/x.json: binary file: Read returned no text"
+    reset; rd "READ: .claude/skills/s.md, docs/a.md, scripts/new.sh" "1. [note] cannot judge: config/workflow/x.json: binary file: Read returned no text"
     run "read rule: cannot judge with a file and a listed reason: allowed" 0 chk "$s2"
-    reset; rd "READ: .claude/skills/s.md, scripts/new.sh" "1. [note] cannot judge: the protected-path escalation hands it to the human"
+    reset; rd "READ: .claude/skills/s.md, docs/a.md, scripts/new.sh" "1. [note] cannot judge: the protected-path escalation hands it to the human"
     run "read rule: cannot judge without a file: blocked" 1 chk "$s2"; says "read rule: the reason names the form" "in another form than"
-    reset; rd "READ: .claude/skills/s.md, scripts/new.sh" "1. [note] cannot judge: config/workflow/x.json: did not read it: too long"
+    reset; rd "READ: .claude/skills/s.md, docs/a.md, scripts/new.sh" "1. [note] cannot judge: config/workflow/x.json: did not read it: too long"
     run "read rule: cannot judge with another reason: blocked" 1 chk "$s2"
     reset; rd "READ: $all" "1. [note] cannot judge: scripts/new.sh: binary file: Read returned no text"
     run "read rule: cannot judge for a file in READ: blocked" 1 chk "$s2"; says "read rule: both are named" "both in its READ line and as cannot judge"
@@ -838,10 +852,10 @@ self_test() {
     run "read rule: 'can judge' (no negation) is not taken for cannot judge" 0 chk "$s2"
     reset; rd "READ: $all" "1. [note] critical: scripts/new.sh: a significant judgement call"
     run "read rule: 'significant judgement' is not taken for cannot judge" 0 chk "$s2"
-    reset; rd "READ: .claude/skills/s.md, scripts/new.sh" '1. [note] rule-weakened: .claude/skills/s.md ("1. [note] cannot judge: config/workflow/x.json: binary file: x"): same force'
+    reset; rd "READ: .claude/skills/s.md, docs/a.md, scripts/new.sh" '1. [note] rule-weakened: .claude/skills/s.md ("1. [note] cannot judge: config/workflow/x.json: binary file: x"): same force'
     run "read rule: a quoted fixed-form cannot judge does not excuse a file" 1 chk "$s2"; says "read rule: the unexcused file is named" "does not name config/workflow/x.json"
     # The local review of dd97bb13: cannot judge escalates; a path git would quote; an origin/main that cannot be read.
-    reset; { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: .claude/skills/s.md, scripts/new.sh\n' "$s2"
+    reset; { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: .claude/skills/s.md, docs/a.md, scripts/new.sh\n' "$s2"
              printf '1. [note] cannot judge: config/workflow/x.json: binary file: Read returned no text\n'; } \
         | bash "$SCRIPT_DIR/local-review-gate.sh" record "$s2" >/dev/null
     run "read rule: cannot judge under APPROVE: blocked" 1 chk "$s2"; says "read rule: the reason names the verdict" "cannot judge is an escalation"
@@ -906,8 +920,10 @@ self_test() {
         erec "$E1" 2
     }
     einput() { mkdir -p "$e/.git/review-input"; echo "$1" >"$e/.git/review-input/head"; echo "$2" >"$e/.git/review-input/base"; echo "$3" >"$e/.git/review-input/branch"; }
-    erec() { # erec <sha> <number of [important] findings>: a report of <sha>, recorded by `record`
-        { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: none\n' "$1"
+    erec() { # erec <sha> <number of [important] findings>: a report of <sha> that read its whole diff, recorded by `record`
+        local files
+        files="$(bash "$SCRIPT_DIR/local-review-gate.sh" must-read "$1" "$(cat "$e/.git/review-input/base")" | paste -sd, - | sed 's/,/, /g')"
+        { printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: %s\n' "$1" "${files:-none}"
           [ "$2" -lt 1 ] || printf '1. [important] one.txt (f): item 12: the panel keeps the stale label; fix\n'
           [ "$2" -lt 2 ] || printf '2. [important] one.txt (g): item 13: no empty state; fix\n'
           [ "$2" -ge 1 ] || printf 'No findings.\n'; } | bash "$SCRIPT_DIR/local-review-gate.sh" record "$1" >/dev/null
@@ -1021,6 +1037,7 @@ case "${1:-}" in
     disposition) shift; cmd_disposition "$@" ;;
     check) shift; cmd_check "$@" ;;
     not-recorded) shift; cmd_not_recorded "$@" ;;
-    must-read) shift; cmd_must_read "$@" ;;
-    *) echo "usage: $0 record <run-on-sha> | disposition <sha> <disp>... | check <sha> | not-recorded <sha|-> <reason> | must-read <sha> <base> | --self-test" >&2; exit 2 ;;
+    must-read | must-read-full) cmd_must_read "$@" ;;
+    read-check) shift; cmd_read_check "$@" ;;
+    *) echo "usage: $0 record <run-on-sha> | disposition <sha> <disp>... | check <sha> | not-recorded <sha|-> <reason> | must-read <sha> <base> | must-read-full <sha> <base> | read-check <sha> [<report file>] | --self-test" >&2; exit 2 ;;
 esac

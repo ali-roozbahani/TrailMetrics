@@ -44,8 +44,8 @@ records your report records it only for a review run there).
 
 Rules you never break:
 
-- Read every file of the message's section "Files to read line by line" in full, line by line, with its diff, before
-  you write the report, and name each in the report's `READ:` line (`pr-review`, "Report format"). A protected path, an
+- Read every file of the message's section "Files to read line by line" before you write the report: those of its part
+  "In full" in full, line by line, with their diff, those of "Every line of the diff" each line of their diff, and name each in the report's `READ:` line (`pr-review`, "Report format"). A protected path, an
   escalation, the size of the diff or the owner's later look is no reason to skip one.
 
 - Judge only from git data and the files: the review input files, the repository's files

@@ -170,7 +170,9 @@ $problems"
 
 # reading_sections <sha> <base> <input dir>: the two sections appended to the reviewer's message (owner decision of
 # 2026-12-16, queue entry reviewer-reads-code-before-cannot-judge). "Files to read line by line": the list of
-# scripts/local-review-gate.sh must-read, the one that `record` writes with the report and `check` holds the report to.
+# scripts/local-review-gate.sh must-read, the one that `record` writes with the report and `check` holds the report to:
+# every changed file that is not deleted, in two parts, the files of `must-read-full` ("In full") and the others ("Every
+# line of the diff"; owner decision of 2026-12-22, queue entry review-unread-diff-files-no-verdict).
 # "Try to get around the rule": only when the diff changes a script, a guard, a hook, the settings or a rule: a file
 # under scripts/, config/workflow/ or .claude/ (skills, agent files, settings; owner decision of 2026-12-16, queue entry
 # review-try-section-for-added-rule-lines: a rule that is only added counts too), any CLAUDE.md, .github/CODEOWNERS (the
@@ -179,12 +181,19 @@ $problems"
 # docs/architecture or a build file; the paths come from CODEOWNERS, not from a second list here; a `protected` file that
 # is missing or cannot be read adds the section), or a rule line that rule-changes lists.
 reading_sections() {
-    local sha="$1" base="$2" in="$3" list rules
+    local sha="$1" base="$2" in="$3" list full rest rules
     list="$("$SCRIPT_DIR/local-review-gate.sh" must-read "$sha" "$base")" || return 1
+    full="$("$SCRIPT_DIR/local-review-gate.sh" must-read-full "$sha" "$base")" || return 1
+    rest="$list"
+    [ -z "$full" ] || rest="$(printf '%s\n' "$list" | grep -vxF -e "$full" || true)"
     printf '\n## Files to read line by line\n\n'
-    printf '(Added by scripts/local-review-prepare.sh.) Read each file below in full, line by line, with its diff, before the\n'
-    printf 'report. A protected path, an escalation or the size of the diff is no reason to skip one.\n\n'
-    if [ -n "$list" ]; then printf '%s\n' "$list" | sed 's/^/- /'; else echo "none"; fi
+    printf '(Added by scripts/local-review-prepare.sh.) Before the report, read each file of the first part in full, line by\n'
+    printf 'line, with its diff, and of each file of the second part every line of its diff. Name the files of both parts in\n'
+    printf 'the READ line. A protected path, an escalation or the size of the diff is no reason to skip one.\n'
+    printf '\n### In full\n\n'
+    if [ -n "$full" ]; then printf '%s\n' "$full" | sed 's/^/- /'; else echo "none"; fi
+    printf '\n### Every line of the diff\n\n'
+    if [ -n "$rest" ]; then printf '%s\n' "$rest" | sed 's/^/- /'; else echo "none"; fi
     rules="$(git -c core.quotepath=off diff --name-only --no-renames "$base" "$sha" \
         | grep -E '^(scripts/|config/workflow/|\.claude/|\.github/CODEOWNERS$)|(^|/)CLAUDE\.md$' || true)"
     # Every protected file of the diff, from the review input's `protected` (the classification by .github/CODEOWNERS,
@@ -484,9 +493,12 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     mkdir -p "$repo/.claude/agents"; printf '#!/bin/bash\n' > "$repo/scripts/new-tool.sh"; printf 'agent\n' > "$repo/.claude/agents/y.md"
     mkdir -p "$repo/docs"; printf 'doc\n' > "$repo/docs/x.md"; commit "chore: a script, an agent, a doc, a deleted skill page"
     run "$tmp/body.md" >/dev/null 2>&1 || true
-    check "must-read: the section lists the .claude file" "- .claude/agents/y.md" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
-    check "must-read: the section lists the script" "- scripts/new-tool.sh" 0 sed -n '/^## Files to read line by line$/,/^## Try/p' "$in/message"
-    check "must-read: not a deleted file, not a doc" "absent" 0 bash -c "sed -n '/^## Files to read line by line\$/,/^## Try/p' '$in/message' | grep -E 'OLD.md|docs/x.md' >/dev/null && echo present || echo absent"
+    check "must-read: the first part lists the .claude file" "- .claude/agents/y.md" 0 sed -n '/^### In full$/,/^### Every/p' "$in/message"
+    check "must-read: the first part lists the script" "- scripts/new-tool.sh" 0 sed -n '/^### In full$/,/^### Every/p' "$in/message"
+    check "must-read: the first part does not list the doc" "absent" 0 bash -c "sed -n '/^### In full\$/,/^### Every/p' '$in/message' | grep -F 'docs/x.md' >/dev/null && echo present || echo absent"
+    check "must-read: the second part lists the doc" "- docs/x.md" 0 sed -n '/^### Every line of the diff$/,/^## Try/p' "$in/message"
+    check "must-read: the second part lists no file of the first" "absent" 0 bash -c "sed -n '/^### Every line of the diff\$/,/^## Try/p' '$in/message' | grep -E 'y.md|new-tool' >/dev/null && echo present || echo absent"
+    check "must-read: not a deleted file" "absent" 0 bash -c "sed -n '/^## Files to read line by line\$/,/^## Try/p' '$in/message' | grep -F 'OLD.md' >/dev/null && echo present || echo absent"
     check "must-read: a script in the diff gets the section to get around the rule" "- scripts/new-tool.sh" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/message"
     git -C "$repo" switch -q -c chore/hook main
     mkdir -p "$repo/scripts/claude-hooks"; printf '#!/bin/bash\n' > "$repo/scripts/claude-hooks/h.sh"; commit "chore: a hook"
@@ -496,7 +508,8 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     git -C "$repo" switch -q -c chore/docs main
     printf 'doc\n' > "$repo/docs.md"; commit "docs: a doc only"
     run "$tmp/body.md" >/dev/null 2>&1 || true
-    check "must-read: a docs-only diff gets an empty list" "none" 0 bash -c "sed -n '/^## Files to read line by line\$/,\$p' '$in/message' | tail -n 1"
+    check "must-read: a docs-only diff has nothing to read in full" "none" 0 bash -c "sed -n '/^### In full\$/,/^### Every/p' '$in/message' | sed -n 3p"
+    check "must-read: a docs-only diff lists the doc" "- docs.md" 0 bash -c "sed -n '/^### Every line of the diff\$/,\$p' '$in/message' | tail -n 1"
     check "must-read: a docs-only diff gets no section to get around the rule" "absent" 0 bash -c "grep -q '^## Try to get around the rule' '$in/message' && echo present || echo absent"
     # A rule that is only added (queue entry review-try-section-for-added-rule-lines).
     git -C "$repo" switch -q -c chore/skill-add main

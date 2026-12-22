@@ -152,6 +152,10 @@ section 8's reason rule; in an epic subtask's review also `fixed in a later subt
 - `ESCALATE_TO_HUMAN` with no blocking findings: continue; the human decides.
 - `NO_VERDICT` is never recorded: fix the cause and ask again. Environment problems are not
   attempts.
+- An incomplete review is no verdict either (owner decision of 2026-12-22): `scripts/local-review-record-verdict.sh` refuses an
+  `APPROVE` or `ESCALATE_TO_HUMAN` that does not name every changed file as read or as `cannot judge`, and names the first one
+  missing. Ask the reviewer again on the same commit; it is not a review fix attempt. After 2 incomplete reviews of one
+  commit: stop, don't push, report the files that stayed unread.
 
 ## 5. Gate, push, PR
 
