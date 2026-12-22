@@ -55,7 +55,8 @@ Two coverage runs per package gave identical numbers (deterministic); a third ru
 | TestSupport | not measured | | | no: test fakes and wait helpers, no `Tests/`; its quality is judged under review item 5, not by coverage |
 
 "View files" are the files that declare a SwiftUI view or a `UIViewRepresentable` (`some View`, `UIViewRepresentable`):
-History's `HistoryView`, `DetailsView`, `DetailsMapView`, `HistoryMetricCell`; Route's `RouteView`, `StartTrackingPanel`,
+History's `HistoryView`, `DetailsView`, `DetailsMapView`, `HistoryMetricCell`, `HistoryCard`, `HistoryEmptyView`,
+`HistorySurfaces`, `DetailsPanel`; Route's `RouteView`, `StartTrackingPanel`,
 `RouteMapView`, `UserProfileSheet`, `LocationDisclosureSheet`, `RouteMapUnavailableView`; Tracking's `TrackingView`,
 `TrackingMapView`, `MetricsDisplay`. The package tests never render them (0 % in every one); they are exercised by the
 app's UI tests. So a whole-package number mixes two things: it moves when a view grows, whatever the tests do. The logic

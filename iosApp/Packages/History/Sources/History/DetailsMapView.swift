@@ -111,7 +111,7 @@ struct DetailsMapView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, GMSMapViewDelegate {
+    final class Coordinator: NSObject, @preconcurrency GMSMapViewDelegate {
         var shownColorScheme: ColorScheme?
         var shownInsets: DetailsMapInsets?
         var onTilesRendered: () -> Void = {}
