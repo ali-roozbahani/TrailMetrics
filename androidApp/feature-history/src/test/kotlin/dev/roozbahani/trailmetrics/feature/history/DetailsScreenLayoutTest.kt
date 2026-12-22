@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
@@ -41,6 +44,10 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.PI
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.tan
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -161,6 +168,54 @@ class DetailsScreenLayoutTest {
     }
 
     @Test
+    fun `the map is created at the route, between the buttons and the panel, not at the world view`() {
+        show(PLANNED_RUN)
+
+        assertCreatedAtRoute(PLANNED_RUN)
+    }
+
+    @Test
+    fun `the route stays where it is when the new map gets its padding`() {
+        show(PLANNED_RUN)
+
+        val created = positionsOnMap(PLANNED_RUN, assertNotNull(fakeMap.createdWithCamera), screenRect().center)
+        // The SDK puts the target of a padded map at the centre of what the padding leaves free.
+        val padded = positionsOnMap(PLANNED_RUN, fakeMap.cameraPositions.first(), freeAreaDp().center)
+        created.zip(padded).forEach { (before, after) ->
+            assertEquals(before.x, after.x, 1f)
+            assertEquals(before.y, after.y, 1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rIE-w891dp-h411dp-land")
+    fun `in landscape the map is created at the route too`() {
+        show(PLANNED_RUN, fontScale = 2f)
+
+        assertCreatedAtRoute(PLANNED_RUN)
+    }
+
+    @Test
+    fun `the map of a route across the date line is created at the route`() {
+        val acrossTheDateLine = PLANNED_RUN.copy(
+            plannedRoutePoints = emptyList(),
+            actualPath = listOf(Coordinates(-17.00, 179.98), Coordinates(-16.98, -179.98))
+        )
+        show(acrossTheDateLine)
+
+        assertCreatedAtRoute(acrossTheDateLine)
+    }
+
+    @Test
+    fun `the map of an activity of one single point is created there with the default zoom`() {
+        val point = PLANNED_RUN.copy(plannedRoutePoints = emptyList(), actualPath = listOf(Coordinates(52.5, 13.4)))
+        show(point)
+
+        assertEquals(15f, assertNotNull(fakeMap.createdWithCamera).zoom)
+        assertInFreeArea(point)
+    }
+
+    @Test
     fun `an activity of one single point keeps the default zoom`() {
         show(PLANNED_RUN.copy(plannedRoutePoints = emptyList(), actualPath = listOf(Coordinates(52.5, 13.4))))
 
@@ -195,6 +250,54 @@ class DetailsScreenLayoutTest {
         val freeWidth = fit.width - padding[LEFT] - padding[RIGHT]
         val freeHeight = fit.height - padding[TOP] - padding[BOTTOM]
         assertTrue(fit.padding * 2 < minOf(freeWidth, freeHeight), "$fit leaves room in $freeWidth x $freeHeight")
+    }
+
+    /** The first camera shows the whole route in the free area, as large as fits: one more zoom level is too much. */
+    private fun assertCreatedAtRoute(activity: ActivityRecord) {
+        val positions = assertInFreeArea(activity)
+        val free = freeAreaDp()
+        val width = positions.maxOf { it.x } - positions.minOf { it.x }
+        val height = positions.maxOf { it.y } - positions.minOf { it.y }
+        val margins = 2 * 44
+        assertTrue(
+            width * 2 > free.width - margins || height * 2 > free.height - margins,
+            "the route takes $width x $height of $free"
+        )
+    }
+
+    private fun assertInFreeArea(activity: ActivityRecord): List<Offset> {
+        val camera = assertNotNull(fakeMap.createdWithCamera, "the map is created with a camera")
+        val free = freeAreaDp()
+        return positionsOnMap(activity, camera, screenRect().center).onEach { position ->
+            assertTrue(free.contains(position), "a point is at $position, outside of $free")
+        }
+    }
+
+    /** Where [camera], its target at [targetAt], puts the activity's points, in dp from the map's top left corner. */
+    private fun positionsOnMap(activity: ActivityRecord, camera: CameraPosition, targetAt: Offset): List<Offset> {
+        val worldSize = 256 * 2.0.pow(camera.zoom.toDouble())
+        return (activity.actualPath + activity.plannedRoutePoints).map { point ->
+            // The shorter way around the world, as the map draws a point next to the date line.
+            val degreesEast = (point.longitude - camera.target.longitude + 540) % 360 - 180
+            val south = (mercatorY(camera.target.latitude) - mercatorY(point.latitude)) / (2 * PI)
+            targetAt + Offset((degreesEast / 360 * worldSize).toFloat(), (south * worldSize).toFloat())
+        }
+    }
+
+    private fun mercatorY(latitude: Double) = ln(tan(PI / 4 + Math.toRadians(latitude) / 2))
+
+    private fun screenRect() = Rect(0f, 0f, screen().width.value, screen().height.value)
+
+    private fun freeAreaDp(): Rect {
+        val padding = assertNotNull(fakeMap.padding)
+        return with(composeRule.density) {
+            Rect(
+                left = padding[LEFT].toDp().value,
+                top = padding[TOP].toDp().value,
+                right = screen().width.value - padding[RIGHT].toDp().value,
+                bottom = screen().height.value - padding[BOTTOM].toDp().value
+            )
+        }
     }
 
     private fun assertPaddingClearsButtonsAndPanel() {

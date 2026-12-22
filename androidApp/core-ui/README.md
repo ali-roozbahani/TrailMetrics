@@ -27,6 +27,7 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
   for a composition's locale, and `UnitSystem.kt` (metric or imperial for a locale). `data`'s notifications use it
   through the `NotificationMetricTexts` port, bound in `androidApp/app`.
 - **`map/`**: Google Maps Compose components — `TrailGoogleMap`,
+  `MapWorldPoint` (where a point is on the map's Mercator world, to place a camera before a map exists),
   `RoutePolyline`, `RoutePolylines` (one line per segment of a recorded path), `CurrentLocationMarker`, `StartFinishMarker`. These wrap
   `com.google.maps.android.compose`, which has no iOS equivalent (iOS map
   UI is implemented natively in Swift, in the relevant `iosApp/Packages/*`

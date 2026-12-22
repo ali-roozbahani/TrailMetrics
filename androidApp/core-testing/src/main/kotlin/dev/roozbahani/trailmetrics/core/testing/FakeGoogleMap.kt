@@ -1,11 +1,13 @@
 package dev.roozbahani.trailmetrics.core.testing
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Bundle
 import com.google.android.gms.dynamic.IObjectWrapper
 import com.google.android.gms.dynamic.ObjectWrapper
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.GoogleMapOptions
 import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.internal.ICameraUpdateFactoryDelegate
@@ -19,7 +21,10 @@ import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowViewGroup
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -34,7 +39,8 @@ import java.lang.reflect.Proxy
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
  * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled].
- * [cameraFits] and [cameraPointZooms] are the camera updates a screen built while this map was [current].
+ * [createdWithCamera] is what the map shows before a screen can move it; [cameraFits], [cameraPositions] and
+ * [cameraPointZooms] are the camera updates a screen built while this map was [current].
  * An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
  */
 class FakeGoogleMap {
@@ -63,12 +69,19 @@ class FakeGoogleMap {
     var mapColorScheme: Int? = null
         private set
 
+    /** The camera in the options the `MapView` was created with; null when they name none (the SDK shows the world). */
+    var createdWithCamera: CameraPosition? = null
+        internal set
+
     /** How often the camera was moved or animated. */
     var cameraMoves: Int = 0
         private set
 
     /** Each camera update built to fit bounds in a given size (`newLatLngBounds`), in call order. */
     val cameraFits = mutableListOf<CameraFit>()
+
+    /** The position of each camera update built from one (`newCameraPosition`), in call order. */
+    val cameraPositions = mutableListOf<CameraPosition>()
 
     /** The zoom of each camera update built for one point (`newLatLngZoom`), in call order. */
     val cameraPointZooms = mutableListOf<Pair<LatLng, Float>>()
@@ -110,6 +123,7 @@ class FakeGoogleMap {
                 height = args[2] as Int,
                 padding = args[3] as Int
             )
+            "newCameraPosition" -> cameraPositions += args[0] as CameraPosition
             "newLatLngZoom" -> cameraPointZooms += (args[0] as LatLng) to (args[1] as Float)
         }
     }
@@ -245,6 +259,21 @@ class FakeMarker(val title: String?, icon: Bitmap?) {
  */
 @Implements(MapView::class)
 class ShadowMapView : ShadowViewGroup() { // A shadow extends the shadow of its class's superclass chain.
+
+    @RealObject
+    private val realMapView: MapView? = null
+
+    @Implementation
+    @Suppress("FunctionName", "TestFunctionName") // Robolectric's name for a constructor.
+    fun __constructor__(context: Context, options: GoogleMapOptions?) {
+        FakeGoogleMap.current?.createdWithCamera = options?.camera
+        Shadow.invokeConstructor(
+            MapView::class.java,
+            realMapView,
+            ClassParameter.from(Context::class.java, context),
+            ClassParameter.from(GoogleMapOptions::class.java, options)
+        )
+    }
 
     @Implementation
     fun getMapAsync(callback: OnMapReadyCallback) {

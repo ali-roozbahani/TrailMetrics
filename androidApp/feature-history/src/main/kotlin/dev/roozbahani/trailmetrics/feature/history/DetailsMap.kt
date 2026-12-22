@@ -7,12 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.CameraUpdate
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.rememberCameraPositionState
@@ -36,13 +33,18 @@ internal fun DetailsMap(
     coveredByScreen: PaddingValues,
     modifier: Modifier = Modifier
 ) {
-    val cameraPositionState = rememberCameraPositionState()
     val direction = LocalLayoutDirection.current
-    val (freeSize, fitPadding) = with(LocalDensity.current) {
-        val horizontal =
-            coveredByScreen.calculateLeftPadding(direction) + coveredByScreen.calculateRightPadding(direction)
-        val vertical = coveredByScreen.calculateTopPadding() + coveredByScreen.calculateBottomPadding()
-        IntSize(size.width - horizontal.roundToPx(), size.height - vertical.roundToPx()) to FIT_PADDING.roundToPx()
+    val density = LocalDensity.current
+    val space = with(density) {
+        val left = coveredByScreen.calculateLeftPadding(direction).roundToPx()
+        val top = coveredByScreen.calculateTopPadding().roundToPx()
+        val right = size.width - coveredByScreen.calculateRightPadding(direction).roundToPx()
+        val bottom = size.height - coveredByScreen.calculateBottomPadding().roundToPx()
+        DetailsMapSpace(size = size, free = IntRect(left, top, right, bottom))
+    }
+    val fitPadding = with(density) { FIT_PADDING.roundToPx() }
+    val cameraPositionState = rememberCameraPositionState {
+        space.fittingCameraPosition(activity, fitPadding, density)?.let { position = it }
     }
 
     TrailGoogleMap(
@@ -64,8 +66,8 @@ internal fun DetailsMap(
         // Inside the map's content, not next to the map: CameraUpdateFactory throws until a map exists, and the map
         // has its new padding, which the camera is centred in, before this effect runs.
         @OptIn(MapsComposeExperimentalApi::class) // MapEffect has no stable replacement.
-        MapEffect(activity, size, freeSize, fitPadding) {
-            cameraFor(activity, size, freeSize, fitPadding)?.let { cameraPositionState.move(it) }
+        MapEffect(activity, space, fitPadding) {
+            space.fittingCamera(activity, fitPadding)?.let { cameraPositionState.move(it) }
         }
     }
 }
@@ -74,34 +76,7 @@ internal fun DetailsMap(
 @Composable
 internal fun plannedRouteColor() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PLANNED_ROUTE_ALPHA)
 
-/**
- * The camera that shows the whole recorded path and the whole planned route in [freeSize], the uncovered part of the
- * map, [fitPadding] from its edges, less where the space is small so that the padding always leaves room. The SDK gets
- * the whole [mapSize]: it takes the map's own padding off itself, and off [freeSize] it would be taken twice. One
- * single point has no extent to fit and gets the default zoom. Null when there is nothing to show or no space to show
- * it in.
- */
-private fun cameraFor(
-    activity: ActivityRecord,
-    mapSize: IntSize,
-    freeSize: IntSize,
-    fitPadding: Int
-): CameraUpdate? {
-    val points = activity.actualPath + activity.plannedRoutePoints
-    if (points.isEmpty() || freeSize.width <= 0 || freeSize.height <= 0) return null
-    val bounds = LatLngBounds.builder()
-        .apply { points.forEach { include(LatLng(it.latitude, it.longitude)) } }
-        .build()
-    if (bounds.southwest == bounds.northeast) return CameraUpdateFactory.newLatLngZoom(bounds.center, DEFAULT_ZOOM)
-    val padding = minOf(fitPadding, minOf(freeSize.width, freeSize.height) / SMALLEST_PADDED_PART)
-    return CameraUpdateFactory.newLatLngBounds(bounds, mapSize.width, mapSize.height, padding)
-}
-
-private const val DEFAULT_ZOOM = 15f
 private const val PLANNED_ROUTE_ALPHA = 0.6f
-
-/** The padding takes at most this part of the free width and height at each side, so half of both stays free. */
-private const val SMALLEST_PADDED_PART = 4
 
 /** Room for the start marker, which stands 43 dp above its point. */
 private val FIT_PADDING = 44.dp
