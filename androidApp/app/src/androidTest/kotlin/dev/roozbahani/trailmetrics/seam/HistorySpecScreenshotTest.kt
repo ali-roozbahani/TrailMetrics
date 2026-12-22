@@ -160,7 +160,7 @@ class HistorySpecScreenshotTest {
     /** history.detail and history.detail-delete-confirm. */
     private fun detail(dark: Boolean) = onHistory(dark) {
         openDetail(PLANNED_DISTANCE)
-        shot(dark, "history.detail")
+        shot(dark, "history.detail", showsMap = true)
         assertPathIsInFreeArea(dark, type = "Running")
         waitFor(By.desc("Delete activity"), "no Delete button").click()
         waitFor(By.text("Delete this activity?"), "no confirmation")
@@ -169,7 +169,7 @@ class HistorySpecScreenshotTest {
 
     private fun detailNoPlan(dark: Boolean) = onHistory(dark) {
         openDetail(UNPLANNED_DISTANCE)
-        shot(dark, "history.detail-no-plan")
+        shot(dark, "history.detail-no-plan", showsMap = true)
         assertPathIsInFreeArea(dark, type = "Cycling")
     }
 
@@ -180,10 +180,10 @@ class HistorySpecScreenshotTest {
         onHistory(dark) {
             shot(dark, "history.list", large = true)
             openDetail(PLANNED_DISTANCE)
-            shot(dark, "history.detail", large = true)
+            shot(dark, "history.detail", large = true, showsMap = true)
             assertPathIsInFreeArea(dark, type = "Running")
             scrollPanelToEnd()
-            shot(dark, "history.detail-end", large = true)
+            shot(dark, "history.detail-end", large = true, showsMap = true)
         }
     }
 
@@ -253,27 +253,38 @@ class HistorySpecScreenshotTest {
         }
     }
 
-    /** Waits until the picture has settled, then writes it with `screencap`. */
-    private fun shot(dark: Boolean, state: String, large: Boolean = false) {
+    /** Waits until the picture has settled, with [showsMap] also until the map is drawn; writes it with `screencap`. */
+    private fun shot(dark: Boolean, state: String, large: Boolean = false, showsMap: Boolean = false) {
         val name = "android-${if (dark) "dark" else "light"}-${if (large) "large-" else ""}$state"
-        awaitSettledPicture(name)
+        awaitSettledPicture(name) { !showsMap || isMapDrawn(it, dark) }
         val folder = InstrumentationRegistry.getArguments().getString(OUTPUT_ARGUMENT)
         assertNotNull(folder, "no $OUTPUT_ARGUMENT argument: Gradle copies nothing back")
         device.executeShellCommand("mkdir -p $folder")
         device.executeShellCommand("screencap -p $folder/$name.png")
     }
 
-    /** Three captures in a row with the same pixels, and none of them a map that still waits for its tiles. */
-    private fun awaitSettledPicture(name: String) {
+    /** Three captures in a row with the same pixels, the last one [ready]. */
+    private fun awaitSettledPicture(name: String, ready: (ScreenPixels) -> Boolean) {
         val screen = Rect(0, 0, device.displayWidth, device.displayHeight)
         var last = capture()
         var sameInARow = 0
-        eventually("$name: the picture did not settle, or the map's tiles were not drawn") {
+        eventually("$name: the picture did not settle, or its map was not drawn") {
             val next = capture()
             sameInARow = if (next.isSame(last, screen)) sameInARow + 1 else 0
             last = next
-            sameInARow >= 2 && next.share(MAP_WITHOUT_TILES, screen) < TILES_MISSING_SHARE
+            sameInARow >= 2 && ready(next)
         }
+    }
+
+    /**
+     * Whether the path is on the map and no ground without tiles is left. Before the map draws anything there is no such
+     * ground either, so the path is asked for too. The SDK's first, coarse tiles count as drawn.
+     */
+    private fun isMapDrawn(pixels: ScreenPixels, dark: Boolean): Boolean {
+        val buttons = waitFor(By.desc("Delete activity"), "no Delete button").visibleBounds
+        val mapPart = Rect(0, buttons.bottom, pixels.width, (pixels.height * MAP_PART).toInt())
+        return pixels.share(TokenColor.primary(dark), mapPart) > 0 &&
+            pixels.share(MAP_WITHOUT_TILES, Rect(0, 0, pixels.width, pixels.height)) < TILES_MISSING_SHARE
     }
 
     private fun capture(): ScreenPixels =
@@ -388,6 +399,9 @@ class HistorySpecScreenshotTest {
         /** The ground the Maps SDK shows where it has no tile yet; no color of the app or of a drawn map. */
         val MAP_WITHOUT_TILES = TokenColor(0xFFDED7D6.toInt())
         const val TILES_MISSING_SHARE = 0.01
+
+        /** The part of the screen's height that no panel covers: a panel takes at most half of it. */
+        const val MAP_PART = 0.45
         const val MILLIS_PER_SECOND = 1_000
         val CENTER = Coordinates(47.0502, 8.3093)
         const val LOOP_POINTS = 60
