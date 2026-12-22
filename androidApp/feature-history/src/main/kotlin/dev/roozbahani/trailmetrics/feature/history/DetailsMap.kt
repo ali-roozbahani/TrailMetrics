@@ -64,8 +64,8 @@ internal fun DetailsMap(
         // Inside the map's content, not next to the map: CameraUpdateFactory throws until a map exists, and the map
         // has its new padding, which the camera is centred in, before this effect runs.
         @OptIn(MapsComposeExperimentalApi::class) // MapEffect has no stable replacement.
-        MapEffect(activity, freeSize, fitPadding) {
-            cameraFor(activity, freeSize, fitPadding)?.let { cameraPositionState.move(it) }
+        MapEffect(activity, size, freeSize, fitPadding) {
+            cameraFor(activity, size, freeSize, fitPadding)?.let { cameraPositionState.move(it) }
         }
     }
 }
@@ -75,11 +75,18 @@ internal fun DetailsMap(
 internal fun plannedRouteColor() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PLANNED_ROUTE_ALPHA)
 
 /**
- * The camera that shows the whole recorded path and the whole planned route in [freeSize], [fitPadding] from its edges,
- * less where the space is small: the SDK throws when the padding leaves nothing. One single point has no extent to
- * fit and gets the default zoom. Null when there is nothing to show or no space to show it in.
+ * The camera that shows the whole recorded path and the whole planned route in [freeSize], the uncovered part of the
+ * map, [fitPadding] from its edges, less where the space is small so that the padding always leaves room. The SDK gets
+ * the whole [mapSize]: it takes the map's own padding off itself, and off [freeSize] it would be taken twice. One
+ * single point has no extent to fit and gets the default zoom. Null when there is nothing to show or no space to show
+ * it in.
  */
-private fun cameraFor(activity: ActivityRecord, freeSize: IntSize, fitPadding: Int): CameraUpdate? {
+private fun cameraFor(
+    activity: ActivityRecord,
+    mapSize: IntSize,
+    freeSize: IntSize,
+    fitPadding: Int
+): CameraUpdate? {
     val points = activity.actualPath + activity.plannedRoutePoints
     if (points.isEmpty() || freeSize.width <= 0 || freeSize.height <= 0) return null
     val bounds = LatLngBounds.builder()
@@ -87,7 +94,7 @@ private fun cameraFor(activity: ActivityRecord, freeSize: IntSize, fitPadding: I
         .build()
     if (bounds.southwest == bounds.northeast) return CameraUpdateFactory.newLatLngZoom(bounds.center, DEFAULT_ZOOM)
     val padding = minOf(fitPadding, minOf(freeSize.width, freeSize.height) / SMALLEST_PADDED_PART)
-    return CameraUpdateFactory.newLatLngBounds(bounds, freeSize.width, freeSize.height, padding)
+    return CameraUpdateFactory.newLatLngBounds(bounds, mapSize.width, mapSize.height, padding)
 }
 
 private const val DEFAULT_ZOOM = 15f

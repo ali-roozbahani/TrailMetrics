@@ -34,7 +34,9 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -159,6 +161,7 @@ class HistorySpecScreenshotTest {
     private fun detail(dark: Boolean) = onHistory(dark) {
         openDetail(PLANNED_DISTANCE)
         shot(dark, "history.detail")
+        assertPathIsInFreeArea(dark, type = "Running")
         waitFor(By.desc("Delete activity"), "no Delete button").click()
         waitFor(By.text("Delete this activity?"), "no confirmation")
         shot(dark, "history.detail-delete-confirm")
@@ -167,6 +170,7 @@ class HistorySpecScreenshotTest {
     private fun detailNoPlan(dark: Boolean) = onHistory(dark) {
         openDetail(UNPLANNED_DISTANCE)
         shot(dark, "history.detail-no-plan")
+        assertPathIsInFreeArea(dark, type = "Cycling")
     }
 
     /** The list, Detail and the end of Detail's panel at font scale 2. */
@@ -177,7 +181,8 @@ class HistorySpecScreenshotTest {
             shot(dark, "history.list", large = true)
             openDetail(PLANNED_DISTANCE)
             shot(dark, "history.detail", large = true)
-            scrollToEnd()
+            assertPathIsInFreeArea(dark, type = "Running")
+            scrollPanelToEnd()
             shot(dark, "history.detail-end", large = true)
         }
     }
@@ -199,17 +204,44 @@ class HistorySpecScreenshotTest {
     private fun openDetail(distance: String) {
         card(distance).click()
         waitFor(By.desc("Delete activity"), "Detail is not shown")
+        val screen = Rect(0, 0, device.displayWidth, device.displayHeight)
+        eventually("the map's tiles were not drawn") { capture().share(MAP_WITHOUT_TILES, screen) < TILES_MISSING_SHARE }
     }
 
-    /** Scrolls the one scrollable of the screen until it says that it cannot scroll further. */
-    private fun scrollToEnd() {
-        eventually("the content did not scroll to its end") {
-            device.waitForIdle()
-            val root = instrumentation.uiAutomation.rootInActiveWindow
-            val scrollable = root?.let { findScrollable(it) }
-            scrollable != null && !scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        }
+    /**
+     * The recorded path is between the corner buttons and the panel (design/history/spec.md, "Detail panel"): its color
+     * is in the free area, and neither beside the buttons nor in the strip above the panel's [type] chip.
+     */
+    private fun assertPathIsInFreeArea(dark: Boolean, type: String) {
+        val buttons = waitFor(By.desc("Delete activity"), "no Delete button").visibleBounds
+        val chip = waitFor(By.text(type), "no $type chip").visibleBounds
+        val stripTop = chip.top - (STRIP_ABOVE_CHIP_DP * density).toInt()
+        val pixels = capture()
+        val primary = TokenColor.primary(dark)
+        val width = device.displayWidth
+        assertTrue(pixels.share(primary, Rect(0, buttons.bottom, width, stripTop)) > 0, "the path is not on the map")
+        assertEquals(0.0, pixels.share(primary, Rect(0, stripTop, width, chip.top)), "the path runs under the panel")
+        val besideButtons = Rect(0, buttons.top, width, buttons.bottom)
+        assertEquals(0.0, pixels.share(primary, besideButtons), "the path runs beside the buttons")
     }
+
+    /** Scrolls the list until it says that it cannot scroll further. */
+    private fun scrollToEnd() = eventually("the content did not scroll to its end") {
+        device.waitForIdle()
+        shownScrollable()?.let(::isAtEnd) == true
+    }
+
+    /** As [scrollToEnd], for Detail's panel: one that fits is not scrollable, and its end is already shown. */
+    private fun scrollPanelToEnd() = eventually("the panel did not scroll to its end") {
+        device.waitForIdle()
+        shownScrollable()?.let(::isAtEnd) ?: device.hasObject(By.text("Repeat route"))
+    }
+
+    private fun shownScrollable(): AccessibilityNodeInfo? =
+        instrumentation.uiAutomation.rootInActiveWindow?.let(::findScrollable)
+
+    private fun isAtEnd(scrollable: AccessibilityNodeInfo): Boolean =
+        !scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
 
     private fun findScrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         if (node.isScrollable) return node
@@ -351,6 +383,13 @@ class HistorySpecScreenshotTest {
         /** Past half of the 96 dp action, and less than the action: the swipe rests open. */
         const val SWIPE_DP = 85
         const val SWIPE_STEPS = 60
+
+        /** The panel's padding and the chip's, and a part of the gap that the camera fit leaves above the panel. */
+        const val STRIP_ABOVE_CHIP_DP = 48
+
+        /** The ground the Maps SDK shows where it has no tile yet; no color of the app or of a drawn map. */
+        val MAP_WITHOUT_TILES = TokenColor(0xFFDED7D6.toInt())
+        const val TILES_MISSING_SHARE = 0.01
         const val MILLIS_PER_SECOND = 1_000
         val CENTER = Coordinates(47.0502, 8.3093)
         const val LOOP_POINTS = 60

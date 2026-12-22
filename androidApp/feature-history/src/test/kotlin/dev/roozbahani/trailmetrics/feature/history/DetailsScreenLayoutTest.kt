@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.width
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.testing.CameraFit
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
@@ -155,13 +156,7 @@ class DetailsScreenLayoutTest {
         val fit = fakeMap.cameraFits.last()
         // The path's south-west corner and the plan's north-east one: neither route alone has these bounds.
         assertEquals(LatLngBounds(LatLng(52.50, 13.40), LatLng(52.56, 13.48)), fit.bounds)
-        val padding = assertNotNull(fakeMap.padding)
-        val (width, height) = with(composeRule.density) {
-            screen().width.roundToPx() to screen().height.roundToPx()
-        }
-        assertEquals(width - padding[LEFT] - padding[RIGHT], fit.width)
-        assertEquals(height - padding[TOP] - padding[BOTTOM], fit.height)
-        assertTrue(fit.padding * 2 < minOf(fit.width, fit.height), "the padding leaves room: $fit")
+        assertFitLeavesRoom(fit)
         assertPaddingClearsButtonsAndPanel()
     }
 
@@ -189,6 +184,19 @@ class DetailsScreenLayoutTest {
         assertPaddingClearsButtonsAndPanel()
     }
 
+    /**
+     * The SDK takes the map's own padding off the size a fit is given. So the size is the whole map's: a size without
+     * the padding loses it twice, and when nothing is left of the height the SDK fits the width alone.
+     */
+    private fun assertFitLeavesRoom(fit: CameraFit) {
+        val padding = assertNotNull(fakeMap.padding)
+        val mapSize = with(composeRule.density) { screen().width.roundToPx() to screen().height.roundToPx() }
+        assertEquals(mapSize, fit.width to fit.height, "the size of the camera fit is the map's")
+        val freeWidth = fit.width - padding[LEFT] - padding[RIGHT]
+        val freeHeight = fit.height - padding[TOP] - padding[BOTTOM]
+        assertTrue(fit.padding * 2 < minOf(freeWidth, freeHeight), "$fit leaves room in $freeWidth x $freeHeight")
+    }
+
     private fun assertPaddingClearsButtonsAndPanel() {
         val padding = assertNotNull(fakeMap.padding)
         val back = composeRule.onNodeWithContentDescription(string(R.string.cd_navigate_back)).getBoundsInRoot()
@@ -213,6 +221,7 @@ class DetailsScreenLayoutTest {
         assertTrue(panel().height <= screen().height / 2 + 1.dp, "the panel is ${panel().height}")
         composeRule.assertTextsAreWhole(hasAnyAncestor(hasTestTag(DETAILS_PANEL_TAG)))
         assertPaddingClearsButtonsAndPanel()
+        assertFitLeavesRoom(fakeMap.cameraFits.last())
         composeRule.onNodeWithText("Repeat route").performScrollTo().assertIsDisplayed()
     }
 
@@ -221,8 +230,7 @@ class DetailsScreenLayoutTest {
     fun `in landscape the camera fit leaves room inside its padding`() {
         show(PLANNED_RUN, fontScale = 2f)
 
-        val fit = fakeMap.cameraFits.last()
-        assertTrue(fit.height > 0 && fit.padding * 2 < fit.height, "$fit")
+        assertFitLeavesRoom(fakeMap.cameraFits.last())
     }
 
     @Test
