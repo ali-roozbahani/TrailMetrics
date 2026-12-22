@@ -23,6 +23,12 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 `local gate: <platform> UI tests` or `local main run: <platform> UI tests` (`pr-workflow`, "Flake log",
 "Local UI flakes").
 
+> **Not a flake, not counted: the local main run of 2026-12-17** (`scripts/ui-flake.sh` id `20261217-130035-ios`, commit 5da09d68).
+> The script reported the iOS UI tests as failed at 12:58:42Z and passed at 13:00:35Z. That was a false detection: the pass was
+> the iOS Release smoke test's, another suite. Since #672 the script compares a run with runs of the same suite only.
+> The failure was real and was never explained: the UI-test run hit its time limit after all 23 tests had passed (#672 read
+> its log), and why it did not end in time is not known. It has no entry and adds to no count.
+
 ## tooling-cleaner-summary-only-sha-names
 
 - Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`,
