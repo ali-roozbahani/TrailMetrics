@@ -100,6 +100,11 @@ From `epic-orchestration`, `subtask-prompt.md`, "Tests to run", word for word:
 <and what the gate runs that a module's tests do not: for a Koin definition, `:shared:allTests` (the graph check, `KoinGraphAndroidTest`); for code in a module with a Kover floor, `:<module>:koverVerify`. In the session-ended epic, S3's list had neither (nor detekt) and its first full gate found all three.>
 <for a subtask that adds or changes a UI test: that class alone, e.g. `scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/<Class>`. Its gate may run no UI suite, so this is its only run before the epic's final gate. Say in the hand-back which class ran and its result.>
 
+**A task file that names `detekt` names `detektTyped` next to it** (owner decision of 2026-12-22), for a single task's worker and an
+epic's alike, in one command: `scripts/heavy-run.sh ./gradlew :<module>:detekt :<module>:detektTyped`. Why: the plain task has no type
+resolution, so it passes code that the gate's typed run fails (`tm-robustness`, "Mechanical rules"); in the streak task (#696) that
+finding in `Streak.kt` came late and left a worker `BLOCKED`. The `--static` run above holds both.
+
 ## The epic run on this machine
 
 From `epic-orchestration`, `running-an-epic.md` and `spawning-subtasks.md`, word for word: the sentences that name this project's

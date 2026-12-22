@@ -177,4 +177,4 @@ The escalation reasons are a closed list, the ones named above: `protected path`
 
 - Every Gradle or `xcodebuild` run goes through the machine-wide lock: `scripts/heavy-run.sh ./gradlew :<module>:<task>`.
 - `./gradlew test` alone runs no KMP tests: use the module's `allTests`/`testDebugUnitTest` as the task file says.
-- The gate's static checks include detekt, Android lint and SwiftLint.
+- The gate's static checks include detekt (the plain `detekt` and the typed `detektTyped`), Android lint and SwiftLint.

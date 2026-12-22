@@ -25,7 +25,7 @@ entry with its `reason`) and `gate-steps.sh` (the gate's steps, one function per
 | `test-counts.md` | the PR's Tier 1 gives test counts: this project's tasks, folders and the commands that read them |
 | `tier2.md` | a PR lists a human check: what no automated test can observe in this app, and the test targets it does not have yet |
 | `github.md` | the required checks, the build jobs, CI's triggers, branch protection and the repository's settings as the owner read them, this repository's history before the rules |
-| `modules-and-epics.md` | a task crosses modules, or an epic is planned or run: the module map's place, the boundaries, the seams and hotspots, a worked example of a plan, the epic run on this machine |
+| `modules-and-epics.md` | a task crosses modules, or an epic is planned or run: the module map's place, the boundaries, the seams and hotspots, a worked example of a plan, a worker's tests, the epic run on this machine |
 | `dependency-bump.md` | a version in `gradle/libs.versions.toml` or an SPM dependency changes |
 | `design.md` | UI work: this app's tokens, its designed features and the rules of its two platforms |
 | `history.md` | a method rule's example names a PR of this repository |
