@@ -87,7 +87,8 @@ preloaded skill seems to cover it.
    (`scripts/local-review-prepare.sh` writes it) lists every file of the diff that is not deleted, in two parts. Read every
    file of "In full" (the protected files of the diff and every changed file under
    `scripts/`, `.claude/` and `config/workflow/`), in full, line by line, with its diff, and of every file of "Every line of
-   the diff" each line of its diff (owner decision of 2026-12-22: an unread file makes the review no verdict). A protected path, an escalation,
+   the diff" each line of its diff (owner decision of 2026-12-22: an unread file makes the review no verdict). An image
+   has no diff lines: open it with Read, and it counts as read. A protected path, an escalation,
    the size of the diff or the owner's later look is no reason to skip one. When the message also has the section "Try
    to get around the rule" (a change under `scripts/`, `config/workflow/` or `.claude/`, any `CLAUDE.md`, or a rule line
    that `rule-changes` lists), try each rule the diff adds or changes on the read side (can a call it allows read what it
