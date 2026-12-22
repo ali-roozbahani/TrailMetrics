@@ -60,7 +60,8 @@ public struct HistoryView: View {
             }
         }
         .navigationTitle(Text("History", bundle: .module))
-        .navigationBarTitleDisplayMode(.large)
+        // Not `.large`: it keeps an empty bar row above the title (owner decision of 2026-12-22).
+        .toolbarTitleDisplayMode(.inlineLarge)
         .task {
             await viewModel.observe()
         }

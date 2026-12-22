@@ -25,6 +25,22 @@ final class HistoryScreensUITests: XCTestCase {
         XCTAssertTrue(november.waitForExistence(timeout: 10), "No header for November")
     }
 
+    /// Owner decision of 2026-12-22: no empty bar row above the title.
+    @MainActor
+    func test_title_isInTheTopLeadingCorner() {
+        for scenario in ["HistoryOverTwoMonths", "GenerateTwice"] {
+            let app = XCUIApplication.launched(scenario: scenario)
+            app.openHistoryTab()
+
+            let bar = app.navigationBars.firstMatch
+            let title = bar.staticTexts["History"]
+            XCTAssertTrue(title.waitForExistence(timeout: 10), "\(scenario): no title in the navigation bar")
+            // A bar row is 44 pt high (54 pt since iOS 26); the large title used to start under it.
+            XCTAssertLessThan(title.frame.midY, bar.frame.minY + 44, "\(scenario): title \(title.frame), bar \(bar.frame)")
+            XCTAssertLessThan(title.frame.minX, 32, "\(scenario): the title is not at the leading edge: \(title.frame)")
+        }
+    }
+
     @MainActor
     func test_emptyState_goToRoute_showsTheRouteTab() {
         let app = XCUIApplication.launched(scenario: "GenerateTwice")
