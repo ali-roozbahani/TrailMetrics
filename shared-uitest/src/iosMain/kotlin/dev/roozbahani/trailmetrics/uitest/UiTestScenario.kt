@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.uitest
 
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 
@@ -40,6 +41,15 @@ enum class UiTestScenario(
      * the others one of a map ([UiTestFixtures.mapSnapshotFileName]), written at launch. Nothing is held.
      */
     HistoryOverTwoMonths(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /**
+     * As [HistoryOverTwoMonths], whose location updates never come ("Finding your location…" for a repeated route), but
+     * each location collection emits one fix at [UiTestFixtures.start], on the lines of the seeded activities.
+     */
+    RepeatRouteNear(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
+
+    /** As [RepeatRouteNear], with the fix at [UiTestFixtures.farFromEveryRoute], more than 200 m from those lines. */
+    RepeatRouteTooFar(seedsHistory = true, heldCall = null, failsDelete = false, walksRoute = false),
 
     /** Empty history; every `getClosedRoute` is held until release. */
     GenerateTwice(seedsHistory = false, heldCall = UiTestHeldCall.Directions, failsDelete = false, walksRoute = false),
@@ -273,7 +283,7 @@ enum class UiTestScenario(
             ThemeInUserDefaults -> UiTestProductionThemeMode.Cleared
             StoredTheme -> UiTestProductionThemeMode.AsStored
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, StreakNotNear, StreakEndsTomorrow,
@@ -295,7 +305,7 @@ enum class UiTestScenario(
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
             ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
             FailedThemeWrite, StreakNotNear, StreakEndsTomorrow, StreakEndsToday -> this
@@ -313,8 +323,22 @@ enum class UiTestScenario(
      */
     internal val seedsSnapshot: Boolean get() = this == HistoryWithSnapshot
 
-    /** Whether the history is [UiTestFixtures.activitiesOverTwoMonths]; only [HistoryOverTwoMonths]. */
-    internal val seedsTwoMonths: Boolean get() = this == HistoryOverTwoMonths
+    /** Whether the history is [UiTestFixtures.activitiesOverTwoMonths]. */
+    internal val seedsTwoMonths: Boolean
+        get() = this == HistoryOverTwoMonths || this == RepeatRouteNear || this == RepeatRouteTooFar
+
+    /** The one fix each location collection emits; null in the scenarios that emit none or walk the route. */
+    internal val onlyFix: Coordinates?
+        get() = when (this) {
+            RepeatRouteNear -> UiTestFixtures.start
+            RepeatRouteTooFar -> UiTestFixtures.farFromEveryRoute
+            FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
+            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
+            PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
+            RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme, StreakNotNear,
+            StreakEndsTomorrow, StreakEndsToday -> null
+        }
 
     /**
      * The wall clock of a scenario whose streak would otherwise depend on the day the test runs, in UTC; null in the
@@ -339,7 +363,7 @@ enum class UiTestScenario(
             StreakEndsTomorrow -> 5
             StreakEndsToday -> 6
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached, RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme -> null

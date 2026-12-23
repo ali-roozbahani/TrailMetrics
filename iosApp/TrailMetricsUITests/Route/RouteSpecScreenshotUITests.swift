@@ -5,7 +5,8 @@
 
 import XCTest
 
-// The screenshots of every state of design/route/spec.md on iOS, light and dark, and the large-text edge case at the
+// The screenshots of every state of design/route/spec.md and design/repeat-route/spec.md
+// on iOS, light and dark, and the large-text edge case at the
 // largest accessibility text size (AX5; only the streak pill stops growing before it): screenshot-only, run on demand
 // (epic route-redesign S2, D5, D18, D20). They are written as `ios-<theme>-<state>.png` and
 // `ios-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
@@ -85,7 +86,16 @@ final class RouteSpecScreenshotUITests: XCTestCase {
     @MainActor
     func test_dark_streak() throws { try streak(dark: true) }
 
+    @MainActor
+    func test_light_repeatedRoute() throws { try repeatedRoute(dark: false) }
+
+    @MainActor
+    func test_dark_repeatedRoute() throws { try repeatedRoute(dark: true) }
+
     // MARK: - Large text
+
+    @MainActor
+    func test_light_large_repeat() throws { try repeatShot("RepeatRouteTooFar", state: "repeat.too-far", large: true) }
 
     @MainActor
     func test_light_large_streak() throws {
@@ -137,6 +147,27 @@ final class RouteSpecScreenshotUITests: XCTestCase {
         try shot(app, dark: dark, state: "route.generating", settleAbovePanelOnly: true)
 
         try routed(app, dark: dark, state: "route.routed")
+    }
+
+    /// The states of a repeated route; HistoryOverTwoMonths has no location update, so it stays in repeat.locating.
+    @MainActor
+    private func repeatedRoute(dark: Bool) throws {
+        let app = try repeatShot("RepeatRouteNear", dark: dark, state: "repeat.near")
+        app.buttons["Cycling"].firstMatch.tap()
+        try shot(app, dark: dark, state: "repeat.type-changed")
+        try repeatShot("RepeatRouteTooFar", dark: dark, state: "repeat.too-far")
+        try repeatShot("HistoryOverTwoMonths", dark: dark, state: "repeat.locating")
+    }
+
+    @MainActor
+    @discardableResult
+    private func repeatShot(_ scenario: String, dark: Bool = false, state: String, large: Bool = false) throws
+        -> XCUIApplication {
+        let app = launchedRoute(scenario, dark: dark, large: large)
+        app.repeatRouteOfHistoryCard(at: 0)
+        app.expectRepeatState(state)
+        try shot(app, dark: dark, state: state, large: large)
+        return app
     }
 
     /// The streak pill's three states on route.empty-no-type.

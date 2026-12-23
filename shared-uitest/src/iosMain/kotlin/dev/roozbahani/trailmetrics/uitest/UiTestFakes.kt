@@ -50,12 +50,14 @@ import platform.Foundation.writeToFile
  * [reportsIssueFirst], it first emits [ISSUE_UPDATES] unavailable updates (a location issue), records the issue in
  * [controls], and then emits one fix at the route's second point. When [holdsWalkUntilRelease], the walk waits for
  * [UiTestControls.releaseHeldCalls] first (through the scenario's held call), so a test chooses when the route ends.
+ * With [onlyFix], it emits that one fix.
  */
 internal class UiTestLocationRepository(
     private val walksRoute: Boolean,
     private val controls: UiTestControls,
     private val reportsIssueFirst: Boolean = false,
-    private val holdsWalkUntilRelease: Boolean = false
+    private val holdsWalkUntilRelease: Boolean = false,
+    private val onlyFix: Coordinates? = null
 ) : LocationRepository {
     override suspend fun getCurrentLocation(): Result<Coordinates> = Result.success(UiTestFixtures.start)
 
@@ -63,28 +65,21 @@ internal class UiTestLocationRepository(
         if (reportsIssueFirst) {
             repeat(ISSUE_UPDATES) { emit(LocationUpdate.Unavailable(RouteError.LocationUnavailable())) }
             controls.markLocationIssueReported()
-            emit(
-                LocationUpdate.Success(
-                    coordinates = UiTestFixtures.route.points[1].coordinates,
-                    speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
-                    accuracyMeters = UiTestFixtures.WALK_ACCURACY_METERS
-                )
-            )
+            emit(fixAt(UiTestFixtures.route.points[1].coordinates))
         }
+        onlyFix?.let { emit(fixAt(it)) }
         if (walksRoute) {
             if (holdsWalkUntilRelease) controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
-            UiTestFixtures.route.points.dropLast(1).forEach { point ->
-                emit(
-                    LocationUpdate.Success(
-                        coordinates = point.coordinates,
-                        speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
-                        accuracyMeters = UiTestFixtures.WALK_ACCURACY_METERS
-                    )
-                )
-            }
+            UiTestFixtures.route.points.dropLast(1).forEach { point -> emit(fixAt(point.coordinates)) }
         }
         awaitCancellation()
     }
+
+    private fun fixAt(coordinates: Coordinates) = LocationUpdate.Success(
+        coordinates = coordinates,
+        speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
+        accuracyMeters = UiTestFixtures.WALK_ACCURACY_METERS
+    )
 
     private companion object {
         /** TrackingSessionManager reports a location issue after this many unavailable updates in a row. */

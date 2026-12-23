@@ -328,6 +328,24 @@ class UiTestFakesTest {
         }
 
     @Test
+    fun `the Repeat route scenarios emit their one fix and stay open`() = runTest {
+        mapOf(
+            UiTestScenario.RepeatRouteNear to UiTestFixtures.start,
+            UiTestScenario.RepeatRouteTooFar to UiTestFixtures.farFromEveryRoute
+        ).forEach { (scenario, fix) ->
+            val launch = launchUiTest(scenario)
+            val updates = mutableListOf<LocationUpdate>()
+
+            val collector = backgroundScope.launch { launch.location.observeLocationUpdates().toList(updates) }
+            testScheduler.runCurrent()
+
+            assertEquals(fix, assertIs<LocationUpdate.Success>(updates.single()).coordinates, "$scenario")
+            assertTrue(collector.isActive, "$scenario: the location flow completed")
+            stopKoin()
+        }
+    }
+
+    @Test
     fun `FinishTwice walks the route point by point to its second-to-last point and stays open`() = runTest {
         val launch = launchUiTest(UiTestScenario.FinishTwice)
         val points = UiTestFixtures.route.points
@@ -358,7 +376,9 @@ class UiTestFakesTest {
 
     @Test
     fun `scenarios that do not walk emit no location update and stay open`() = runTest {
-        UiTestScenario.entries.filterNot { it.walksRoute || it.reportsLocationIssueFirst }.forEach { scenario ->
+        val silent = UiTestScenario.entries
+            .filterNot { it.walksRoute || it.reportsLocationIssueFirst || it.onlyFix != null }
+        silent.forEach { scenario ->
             val launch = launchUiTest(scenario)
             val updates = mutableListOf<LocationUpdate>()
 

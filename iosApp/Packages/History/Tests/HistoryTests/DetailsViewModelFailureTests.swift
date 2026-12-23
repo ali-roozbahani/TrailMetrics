@@ -19,7 +19,8 @@ final class DetailsViewModelFailureTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: 42,
             activityHistoryRepository: repository,
-            snapshotFileDeleter: FakeSnapshotFileDeleter()
+            snapshotFileDeleter: FakeSnapshotFileDeleter(),
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
 
         await waitUntil { !viewModel.isLoading }
@@ -94,7 +95,8 @@ final class DetailsViewModelFailureTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: activityId,
             activityHistoryRepository: repository,
-            snapshotFileDeleter: deleter
+            snapshotFileDeleter: deleter,
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
         await waitUntil { !viewModel.isLoading }
         return viewModel

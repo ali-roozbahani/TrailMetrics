@@ -21,6 +21,18 @@ func isPlanFitNeeded(waypoints: [RoutePoint], planAlreadySeen: Bool) -> Bool {
     !planAlreadySeen && waypoints.count >= minimumWaypointsToFit
 }
 
+/// When the camera fits a repeated route (design/repeat-route/spec.md, "Behaviour"): once when it opens, and again when
+/// the panel's height changes the area above it, until the user moves the map.
+struct RepeatedRouteFit {
+    let fitted: Int?
+    let isPaddingChanged: Bool
+    let isCameraWhereFitLeftIt: Bool
+
+    func isNeeded(for shown: Int) -> Bool {
+        fitted != shown || (isPaddingChanged && isCameraWhereFitLeftIt)
+    }
+}
+
 func planPoints(startPoint: Coordinates?, waypoints: [RoutePoint], generatedRoute: Route?) -> [Coordinates] {
     (startPoint.map { [$0] } ?? []) + waypoints.map(\.coordinates) + (generatedRoute?.points.map(\.coordinates) ?? [])
 }

@@ -40,7 +40,8 @@ internal fun uiTestOverrideModule(
             walksRoute = scenario.walksRoute,
             controls = controls,
             reportsIssueFirst = scenario.reportsLocationIssueFirst,
-            holdsWalkUntilRelease = scenario.holdsWalkUntilRelease
+            holdsWalkUntilRelease = scenario.holdsWalkUntilRelease,
+            onlyFix = scenario.onlyFix
         )
     }
     single<TrackingServiceLauncher> { UiTestTrackingServiceLauncher() }

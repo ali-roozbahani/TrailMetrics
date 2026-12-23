@@ -10,16 +10,16 @@ import SharedKit
 public class RouteViewModel: ObservableObject {
     static let minWaypoints = 3
 
-    @Published public private(set) var startPoint: Coordinates?
-    @Published public private(set) var waypoints: [RoutePoint] = []
-    @Published public private(set) var generatedRoute: Route?
+    @Published public internal(set) var startPoint: Coordinates?
+    @Published public internal(set) var waypoints: [RoutePoint] = []
+    @Published public internal(set) var generatedRoute: Route?
     @Published public private(set) var userProfile: UserProfile?
     /// The stored theme choice; `.system` when it was not read before this ViewModel was created.
     @Published public private(set) var themeMode: ThemeMode
     /// Why the last theme choice could not be stored; nil once another is made or the profile sheet is closed.
     @Published public private(set) var themeModeError: (any RouteUiError)?
     /// Nil until the user picks one: nothing is preselected, and a plan without a type is not stored.
-    @Published public private(set) var selectedActivityType: ActivityType?
+    @Published public internal(set) var selectedActivityType: ActivityType?
     @Published public private(set) var isLoading = false
     /// The failure of the last generation, kept with the points until Try again, Reset or a change of the points.
     @Published public private(set) var generationError: RouteGenerationError?
@@ -29,9 +29,10 @@ public class RouteViewModel: ObservableObject {
     @Published public private(set) var isRoutePlanningOff = false
     /// The system refused the location after the disclosure: the panel's banner offers Settings
     /// (design/route/spec.md#route.error-offline). Checked again each time the app becomes active.
-    @Published public private(set) var isLocationPermissionOff = false
+    @Published public internal(set) var isLocationPermissionOff = false
     /// Nil hides the pill. Only `observeStreak()` writes it; Reset leaves it.
     @Published public internal(set) var streak: Streak?
+    @Published var repeatState = RepeatedRouteState()
 
     public var canGenerateRoute: Bool {
         selectedActivityType != nil && startPoint != nil && waypoints.count >= Self.minWaypoints && !isLoading
@@ -63,14 +64,16 @@ public class RouteViewModel: ObservableObject {
     private var startTrackingTask: Task<Void, Never>?
     /// The last theme choice's write, which the next one waits for.
     private var themeModeTask: Task<Void, Never>?
+    private var repeatRequestsTask: Task<Void, Never>?
 
     private let getCurrentLocationUseCase: GetCurrentLocationUseCase
     private let generateClosedRouteUseCase: GenerateClosedRouteUseCase
     private let userProfileRepository: UserProfileRepository
     private let themeModeRepository: ThemeModeRepository
     let observeStreakUseCase: ObserveStreakUseCase
-    private let routeDraftKeeper: RouteDraftKeeper
-    private let locationDisclosure: LocationDisclosureConsent
+    let routeDraftKeeper: RouteDraftKeeper
+    let locationDisclosure: LocationDisclosureConsent
+    let repeatRoute: RepeatRouteSource
 
     public init(
         getCurrentLocationUseCase: GetCurrentLocationUseCase = KoinHelper().getCurrentLocationUseCase(),
@@ -79,7 +82,8 @@ public class RouteViewModel: ObservableObject {
         themeModeRepository: ThemeModeRepository = KoinHelper().themeModeRepository,
         observeStreakUseCase: ObserveStreakUseCase = KoinHelper().observeStreakUseCase,
         routeDraftKeeper: RouteDraftKeeper = KoinHelper().routeDraftKeeper(),
-        locationDisclosure: LocationDisclosureConsent = UserDefaultsLocationDisclosureConsent()
+        locationDisclosure: LocationDisclosureConsent = UserDefaultsLocationDisclosureConsent(),
+        repeatRoute: RepeatRouteSource = RepeatRouteSource()
     ) {
         self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.generateClosedRouteUseCase = generateClosedRouteUseCase
@@ -89,11 +93,17 @@ public class RouteViewModel: ObservableObject {
         self.observeStreakUseCase = observeStreakUseCase
         self.routeDraftKeeper = routeDraftKeeper
         self.locationDisclosure = locationDisclosure
+        self.repeatRoute = repeatRoute
 
+        repeatRequestsTask = Self.followRepeatRequests(repeatRoute.requests, for: self)
         restorePlan()
         isDisclosurePresented = !locationDisclosure.isAccepted
         loadCurrentLocation()
         getAndUpdateUserProfile()
+    }
+
+    deinit {
+        repeatRequestsTask?.cancel()
     }
 
     /// Once, at creation: the stored plan, unless the user changed the plan first (RouteDraftKeeper).
@@ -117,7 +127,7 @@ public class RouteViewModel: ObservableObject {
 
     /// Writes the plan on screen (off the main actor, latest wins); an empty plan clears the stored one. Writes
     /// nothing while no type is chosen: the points placed before the first choice are not kept (O5).
-    private func savePlan() {
+    func savePlan() {
         guard let plan else { return }
         routeDraftKeeper.save(draft: plan)
     }
@@ -166,8 +176,8 @@ public class RouteViewModel: ObservableObject {
     }
 
     public func onMapTapped(_ coordinates: Coordinates) {
-        // Planning is off until the disclosure is accepted; the screen says so (`isRoutePlanningOff`).
-        guard locationDisclosure.isAccepted else { return }
+        // Planning is off until the disclosure is accepted (`isRoutePlanningOff`), and Reset ends a repeated route.
+        guard locationDisclosure.isAccepted, !isRepeatedRoute else { return }
         routeDraftKeeper.onUserChange()
         cancelGeneration()
         let waypoint = RoutePoint(coordinates: coordinates, order: Int32(waypoints.count))
@@ -223,7 +233,7 @@ public class RouteViewModel: ObservableObject {
 
     /// A cancelled generation writes nothing, so loading is turned off here. The points changed, so the last failure
     /// no longer describes them.
-    private func cancelGeneration() {
+    func cancelGeneration() {
         generationTask?.cancel()
         generationTask = nil
         isLoading = false
@@ -233,6 +243,7 @@ public class RouteViewModel: ObservableObject {
     public func onResetClicked() {
         routeDraftKeeper.onUserChange()
         cancelGeneration()
+        forgetRepeatPosition()
         startPoint = nil
         waypoints = []
         generatedRoute = nil
@@ -282,12 +293,13 @@ public class RouteViewModel: ObservableObject {
         isDisclosurePresented = true
     }
 
-    /// Locked while a route is generated (design/route/spec.md#route.generating). A shown route followed the old type:
-    /// another type clears it, the dashed preview shows, and the route is generated again at once ("Edge cases").
+    /// Locked while a route is generated (design/route/spec.md#route.generating). A generated route followed the old
+    /// type: another type clears it and generates it again at once ("Edge cases"). A repeated route stays.
     public func onActivityTypeSelected(_ activityType: ActivityType) {
         guard !isLoading else { return }
         routeDraftKeeper.onUserChange()
-        let regenerates = generatedRoute != nil && selectedActivityType.map { $0 != activityType } ?? false
+        let isOtherType = selectedActivityType.map { $0 != activityType } ?? false
+        let regenerates = generatedRoute != nil && !isRepeatedRoute && isOtherType
         selectedActivityType = activityType
         if regenerates { generatedRoute = nil }
         savePlan()
@@ -360,20 +372,15 @@ public class RouteViewModel: ObservableObject {
             }
 
             // Tracking needs a type and a start point; with waypoints it waits for their route.
-            guard let startPoint, let plannedRoutePoints = plannedRoutePointsToTrack,
-                  let selectedActivityType else {
-                return
-            }
+            guard let start = trackingStart, let selectedActivityType else { return }
 
             // The stored plan stays: the screen keeps showing the plan, so it survives the session and a
             // process death; only Reset clears it.
-            emit(
-                .navigateToTracking(
-                    startPoint: startPoint,
-                    plannedRoutePoints: plannedRoutePoints,
-                    activityType: selectedActivityType
-                )
-            )
+            emit(.navigateToTracking(
+                startPoint: start.startPoint,
+                plannedRoutePoints: start.plannedRoutePoints,
+                activityType: selectedActivityType
+            ))
         }
     }
 

@@ -18,6 +18,9 @@ internal object UiTestFixtures {
     /** The current location every scenario reports. */
     val start = Coordinates(latitude = 52.52, longitude = 13.405)
 
+    /** About 2 km south of every seeded route. */
+    val farFromEveryRoute = Coordinates(latitude = 52.496, longitude = 13.405)
+
     /** The saved user profile, so Start Tracking never asks for one. */
     val profile = UserProfile(weightKg = 70.0)
 

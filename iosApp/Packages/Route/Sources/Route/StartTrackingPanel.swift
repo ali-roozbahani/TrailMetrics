@@ -59,6 +59,7 @@ struct RoutePanel<Content: View>: View {
 
 /// The panel's content once a route exists (design/route/spec.md#route.routed): Reset, and Start with the play icon.
 struct StartTrackingPanel: View {
+    let canStart: Bool
     let onResetClicked: () -> Void
     let onStartTrackingClicked: () -> Void
 
@@ -69,6 +70,7 @@ struct StartTrackingPanel: View {
                 Label { Text("Start", bundle: .module) } icon: { Image(systemName: "play.fill") }
             }
             .buttonStyle(PanelButtonStyle(kind: .primary))
+            .disabled(!canStart)
             // The Tracking screen has a "Start" too (D6).
             .accessibilityIdentifier("route.startButton")
         }

@@ -22,6 +22,21 @@ func makeRouteDraftKeeper(
     RouteDraftKeeper(saver: RouteDraftSaver(store: store, logger: logger, scope: scope))
 }
 
+/// The real position use case over `locationRepository`, and `requests` as the app's one holder.
+func makeRepeatRouteSource(
+    requests: RepeatRouteRequests = RepeatRouteRequests(),
+    locationRepository: FakeLocationRepository
+) -> RepeatRouteSource {
+    RepeatRouteSource(
+        requests: requests,
+        observePosition: ObserveRepeatPositionUseCase(
+            locationRepository: locationRepository,
+            logger: FakeLogger(),
+            defaultDispatcher: SwiftTestScope().dispatcher
+        )
+    )
+}
+
 /// The real use case over a fake history, in UTC; without activities there is no streak.
 func makeObserveStreakUseCase(
     repository: FakeActivityHistoryRepository = FakeActivityHistoryRepository(emissions: [[]]),
@@ -42,7 +57,8 @@ func makeViewModel(
     themeModeRepository: FakeThemeModeRepository = FakeThemeModeRepository(),
     observeStreakUseCase: ObserveStreakUseCase = makeObserveStreakUseCase(),
     routeDraftKeeper: RouteDraftKeeper = makeRouteDraftKeeper(),
-    locationDisclosure: LocationDisclosureConsent = FakeLocationDisclosureConsent(isAccepted: true)
+    locationDisclosure: LocationDisclosureConsent = FakeLocationDisclosureConsent(isAccepted: true),
+    repeatRequests: RepeatRouteRequests = RepeatRouteRequests()
 ) -> RouteViewModel {
     RouteViewModel(
         getCurrentLocationUseCase: GetCurrentLocationUseCase(locationRepository: locationRepository),
@@ -51,7 +67,8 @@ func makeViewModel(
         themeModeRepository: themeModeRepository,
         observeStreakUseCase: observeStreakUseCase,
         routeDraftKeeper: routeDraftKeeper,
-        locationDisclosure: locationDisclosure
+        locationDisclosure: locationDisclosure,
+        repeatRoute: makeRepeatRouteSource(requests: repeatRequests, locationRepository: locationRepository)
     )
 }
 

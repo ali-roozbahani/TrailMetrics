@@ -45,6 +45,8 @@ public struct RouteView: View {
                 generatedRoute: viewModel.generatedRoute,
                 onMapTapped: viewModel.onMapTapped,
                 onWaypointTapped: viewModel.onWaypointRemoved,
+                shownRepeatedRoute: viewModel.shownRepeatedRoute,
+                showsCurrentLocation: viewModel.showsCurrentLocation,
                 bottomPadding: routeMapBottomPadding(mapMaxY: mapMaxY, panelMinY: panelMinY),
                 mapView: $mapView,
                 isMapLoaded: $isMapLoaded
@@ -116,6 +118,11 @@ public struct RouteView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await viewModel.observeStreak()
+        }
+        // Ends when another screen or tab covers Route or the app leaves the foreground, and starts again after.
+        .task(id: scenePhase == .active ? viewModel.observedRepeatedRoute : nil) {
+            guard scenePhase == .active else { return }
+            await viewModel.observeRepeatPosition()
         }
         // Back from Settings, where the user may have turned the location permission on.
         .onChange(of: scenePhase) { _, phase in
@@ -206,7 +213,11 @@ public struct RouteView: View {
                 if let routeSummary = viewModel.routeSummary {
                     RouteSummaryStats(summary: routeSummary)
                 }
+                if let notice = viewModel.repeatRouteNotice {
+                    RepeatRouteNoticeView(notice: notice)
+                }
                 StartTrackingPanel(
+                    canStart: viewModel.canStartRoute,
                     onResetClicked: viewModel.onResetClicked,
                     onStartTrackingClicked: viewModel.onStartTrackingClicked
                 )
@@ -321,41 +332,6 @@ struct GenerationErrorPanelContent: View {
                 .accessibilityIdentifier("route.tryAgainButton")
             }
         }
-    }
-}
-
-/// The location permission is off (design/route/spec.md#route.error-offline, "Edge cases"): the error banner, then
-/// Settings, which opens the app's page in the Settings app.
-struct LocationPermissionOffBanner: View {
-    let onSettingsClicked: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: TrailSpacing.space3) {
-            PanelErrorBanner(text: Text("route_error_location_permission_off", bundle: .module))
-            Button(action: onSettingsClicked) {
-                Text("Settings", bundle: .module)
-            }
-            .buttonStyle(PanelButtonStyle(kind: .primary))
-            .accessibilityIdentifier("route.settingsButton")
-        }
-    }
-}
-
-/// The panel's error banner: `error-container`, `radius-lg`. No line limit: the texts fit in two lines at the default
-/// size (the spec's "two lines at most"), and with large text the whole text wraps, never cut short (D21).
-struct PanelErrorBanner: View {
-    let text: Text
-
-    var body: some View {
-        text
-            .font(TrailFont.bodyMedium)
-            .foregroundStyle(TrailColor.onErrorContainer)
-            // The panel scrolls when it grows past half of the screen, so the banner takes the height its text needs.
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, TrailSpacing.space4)
-            .padding(.vertical, TrailSpacing.space3)
-            .background(TrailColor.errorContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusLg))
     }
 }
 

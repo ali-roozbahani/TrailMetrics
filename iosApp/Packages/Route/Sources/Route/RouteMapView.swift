@@ -19,6 +19,10 @@ struct RouteMapView: UIViewRepresentable {
     let generatedRoute: Route?
     let onMapTapped: (Coordinates) -> Void
     let onWaypointTapped: (RoutePoint) -> Void
+    /// `RouteViewModel.shownRepeatedRoute`.
+    let shownRepeatedRoute: Int?
+    /// Google Maps' own location dot. It asks for the permission when the app has none.
+    let showsCurrentLocation: Bool
     /// Keeps the SDK's logo and controls above the panel (`routeMapBottomPadding`).
     let bottomPadding: CGFloat
     @Binding var mapView: GMSMapView?
@@ -48,10 +52,26 @@ struct RouteMapView: UIViewRepresentable {
 
         let coordinator = context.coordinator
 
-        if mapView.padding.bottom != bottomPadding {
+        if mapView.isMyLocationEnabled != showsCurrentLocation {
+            mapView.isMyLocationEnabled = showsCurrentLocation
+        }
+        // Compared before the padding changes, which moves the camera too.
+        let repeatedRouteFit = RepeatedRouteFit(
+            fitted: coordinator.fittedRepeatedRoute,
+            isPaddingChanged: mapView.padding.bottom != bottomPadding,
+            isCameraWhereFitLeftIt: coordinator.fittedCamera == mapView.camera
+        )
+        if repeatedRouteFit.isPaddingChanged {
             mapView.padding = UIEdgeInsets(top: 0, left: 0, bottom: bottomPadding, right: 0)
         }
-        updateCamera(mapView, coordinator: coordinator)
+        if let shownRepeatedRoute {
+            if repeatedRouteFit.isNeeded(for: shownRepeatedRoute) {
+                fitRepeatedRoute(shownRepeatedRoute, on: mapView, coordinator: coordinator)
+            }
+        } else {
+            coordinator.fittedRepeatedRoute = nil
+            updateCamera(mapView, coordinator: coordinator)
+        }
 
         let content = RouteMapContent(
             startPoint: startPoint,
@@ -133,19 +153,37 @@ struct RouteMapView: UIViewRepresentable {
         return path
     }
 
+    private func fitRepeatedRoute(_ shown: Int, on mapView: GMSMapView, coordinator: Coordinator) {
+        coordinator.fittedRepeatedRoute = shown
+        // Reset goes to the current location, also when the camera was there before the repeated route.
+        coordinator.lastCameraCoordinates = nil
+        let points = planPoints(startPoint: nil, waypoints: [], generatedRoute: generatedRoute)
+        fit(points, on: mapView) { [weak coordinator] camera in coordinator?.fittedCamera = camera }
+    }
+
+    /// On the next main-actor turn: the map has no size before its first layout, as on the tracking map.
+    private func fit(
+        _ points: [Coordinates],
+        on mapView: GMSMapView,
+        completion: @escaping @MainActor (GMSCameraPosition) -> Void = { _ in }
+    ) {
+        var bounds = GMSCoordinateBounds()
+        for point in points {
+            bounds = bounds.includingCoordinate(point.locationCoordinate)
+        }
+        Task { @MainActor [weak mapView] in
+            guard let mapView else { return }
+            mapView.moveCamera(GMSCameraUpdate.fit(bounds, withPadding: Self.fitPadding))
+            completion(mapView.camera)
+        }
+    }
+
     private func updateCamera(_ mapView: GMSMapView, coordinator: Coordinator) {
         let isFitNeeded = isPlanFitNeeded(waypoints: waypoints, planAlreadySeen: coordinator.planAlreadySeen)
         if !waypoints.isEmpty { coordinator.planAlreadySeen = true }
         if isFitNeeded {
-            // A restored plan: all of it in view, once. The map has no size before its first layout, so
-            // the fit runs on the next main-actor turn, as on the tracking map.
-            var bounds = GMSCoordinateBounds()
-            for point in planPoints(startPoint: startPoint, waypoints: waypoints, generatedRoute: generatedRoute) {
-                bounds = bounds.includingCoordinate(point.locationCoordinate)
-            }
-            Task { @MainActor [weak mapView] in
-                mapView?.moveCamera(GMSCameraUpdate.fit(bounds, withPadding: Self.fitPadding))
-            }
+            // A restored plan: all of it in view, once.
+            fit(planPoints(startPoint: startPoint, waypoints: waypoints, generatedRoute: generatedRoute), on: mapView)
             coordinator.lastCameraCoordinates = startPoint
         } else if let startPoint, coordinator.lastCameraCoordinates != startPoint {
             mapView.showLocation(startPoint.locationCoordinate, zoom: Self.defaultZoom)
@@ -163,6 +201,9 @@ struct RouteMapView: UIViewRepresentable {
         /// True once non-empty waypoints were handled (`isPlanFitNeeded(waypoints:planAlreadySeen:)`). Not
         /// kept across launches: after process death the restored plan is fitted.
         var planAlreadySeen = false
+        /// The repeated route the camera was fitted to last, and where that left the camera.
+        var fittedRepeatedRoute: Int?
+        var fittedCamera: GMSCameraPosition?
         /// What the map shows now, and the objects that draw it, so an update touches only what changed.
         var shown: RouteMapContent?
         var startMarker: GMSMarker?
@@ -206,6 +247,7 @@ struct RouteMapView: UIViewRepresentable {
 
         /// A tap adds a point (O1); a tap on a pin goes to `didTap marker` instead, and a long press adds nothing.
         func mapView(_ mapView: GMSMapView, didTapAt coordinate: CLLocationCoordinate2D) {
+            guard parent.shownRepeatedRoute == nil else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             parent.onMapTapped(Coordinates(latitude: coordinate.latitude, longitude: coordinate.longitude))
         }

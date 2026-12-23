@@ -12,7 +12,11 @@ public struct DetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showDeleteConfirmation = false
 
-    public init(activityId: Int64) {
+    private let onRepeatRoute: () -> Void
+
+    /// `onRepeatRoute` opens the Route screen, which then shows this activity's route.
+    public init(activityId: Int64, onRepeatRoute: @escaping () -> Void) {
+        self.onRepeatRoute = onRepeatRoute
         _viewModel = StateObject(wrappedValue: DetailsViewModel(activityId: activityId))
     }
 
@@ -48,7 +52,8 @@ public struct DetailsView: View {
                 DetailsContent(
                     activity: activity,
                     onBackClicked: { dismiss() },
-                    onDeleteClicked: { showDeleteConfirmation = true }
+                    onDeleteClicked: { showDeleteConfirmation = true },
+                    onRepeatRouteClicked: { viewModel.onRepeatRouteClicked(onReady: onRepeatRoute) }
                 )
             } else {
                 ActivityNotFound(onBackClicked: { dismiss() })
@@ -78,6 +83,7 @@ private struct DetailsContent: View {
     let activity: ActivityRecord
     let onBackClicked: () -> Void
     let onDeleteClicked: () -> Void
+    let onRepeatRouteClicked: () -> Void
     /// The map's frame (the whole screen) and the edges of what covers it, all in the global space, for the map's
     /// padding (`DetailsMapInsets`) and the panel's largest height.
     @State private var mapFrame: CGRect = .zero
@@ -106,7 +112,8 @@ private struct DetailsContent: View {
                 DetailsPanel(
                     activity: activity,
                     showsLegend: plan.showsLegend,
-                    maxHeight: DetailsPanelLayout.maxHeight(screenHeight: mapFrame.height)
+                    maxHeight: DetailsPanelLayout.maxHeight(screenHeight: mapFrame.height),
+                    onRepeatRouteClicked: onRepeatRouteClicked
                 )
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelMinY = $0 }
                 .padding(.horizontal, TrailSpacing.space3)

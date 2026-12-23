@@ -653,6 +653,26 @@
           }
         }
       }
+    },
+    "Finding your location…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding your location…"
+          }
+        }
+      }
+    },
+    "You're too far from this route. Move closer to start." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're too far from this route. Move closer to start."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

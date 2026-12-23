@@ -71,6 +71,8 @@ final class RouteMapColorsTests: XCTestCase {
             generatedRoute: nil,
             onMapTapped: { _ in },
             onWaypointTapped: { _ in },
+            shownRepeatedRoute: nil,
+            showsCurrentLocation: false,
             bottomPadding: 0,
             mapView: .constant(nil),
             isMapLoaded: .constant(false)
