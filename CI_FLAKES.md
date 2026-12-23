@@ -352,7 +352,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 25 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 22 (the current name of the first two jobs' merged job)
+- Count: 26 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 23 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -465,6 +465,10 @@ run, and the jobs it hit are counted below.
     (`scripts/main-ui-run.sh --run`) passed the Android suite and all 23 iOS UI tests, but its iOS step was cut by
     `IOS_UI_LIMIT` during teardown, three seconds after the last test, so the run is red and could not acknowledge this one. The
     owner acknowledged it as a runner shortage (`scripts/main-ci-status.sh --ack 50046713789`).
+  - 2026-12-23, run 51222490422 (push to `main`, merge of #704, 500f7d4c), the same job and the same lines (0 steps), re-run: no;
+    it waited 01:52:19Z to 02:07:20Z. Android and tooling passed. The full UI run of `main` on 500f7d4c itself
+    (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent acknowledged the
+    run itself (`scripts/main-ci-status.sh --ack 51222490422`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
@@ -676,6 +680,21 @@ run, and the jobs it hit are counted below.
   `scripts/pre-push-check.sh` is a heavy script). The other 11 tests of the suite passed in the same run. The screen the test opens after the
   History list is Details; it was not on screen when the test looked. Not shown: whether the History row was not tapped or the navigation was
   slow, and no cause line is in the log.
+
+## ios-ui-a11y-audit-history-tab-tap-lost
+
+- Signature: job `local gate: iOS UI tests`, step `Run iOS UI tests`, test
+  `AccessibilityAuditUITests.test_historyAndDetailsScreens_passTheAccessibilityAudit`, first error line
+  "XCTAssertTrue failed - Seeded activity row not found" (`AccessibilityAuditUITests.swift`, the failure took 26.0 s)
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-23, local gate on commit ddf188d0, #704 (failed 00:44:36Z; the next gate run on the same commit passed at 01:11:14Z), re-run: no
+    (a new gate run; the failure is `scripts/ui-flake.sh` id `20261223-011114-ios`)
+- Notes: the test tapped the History tab 14 s after the launch, and the view hierarchy saved at the failure still has the Route tab
+  selected: the tap was lost and History was never drawn, so the History changes of #704 are not involved. The other 84 tests of the
+  run did not fail. Why the tap was lost is not shown. `ios-ui-details-failed-delete-row-not-found` has the same message in another
+  test; whether its tap was lost too is not known.
 
 ## ios-framework-gradle-wrapper-unknown-host
 
