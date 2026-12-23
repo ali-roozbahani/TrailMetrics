@@ -782,25 +782,61 @@ run_limited() {
 # changes the step's result. The runner gets the step's log as TM_UI_STEP_LOG: scripts/ios-ui-tests.sh keeps the
 # simulator's log of a run that did not pass next to it (`<step log without .log>-simulator.log`),
 # scripts/android-ui-tests.sh the device log (`<step log without .log>-logcat.log`). An iOS run of an epic subtask's
-# selection (GATE_UI_CLASSES, gate_ui_select) is recorded with --selected, so ui-flake.sh never takes its pass as the
-# pass of a flake.
+# selection (GATE_UI_CLASSES, gate_ui_select) and a run of the basic tests are recorded with --selected, so ui-flake.sh
+# never takes such a pass as the pass of a flake. A run of the basic tests that passed fails here when one of them did not
+# run (ui_basic_tests_ran).
 ui_tests_step() {
-    local label="$1" platform="$2" limit="$3" started=$SECONDS status log result
+    local label="$1" platform="$2" limit="$3" started=$SECONDS status log result basic
     local -a selected=()
     shift 3
     log="$(mktemp)"
+    basic="$(gate_ui_basic_tests "$platform")"
+    # The results of an earlier run must not count for this one.
+    if [ -n "$basic" ] && [ "$platform" = android ]; then rm -f "$ANDROID_UI_RESULTS"/TEST-*.xml; fi
     TM_UI_STEP_LOG="$GATE_STEP_LOG" run_limited "$limit" "$@" 2>&1 | tee "$log"
     status=${PIPESTATUS[0]}
     if [ $status -eq 124 ]; then
         echo "$label: timeout, the step was killed at the limit of ${limit} s"
     fi
     echo "$label: $((SECONDS - started)) s (limit ${limit} s)"
+    if [ $status -eq 0 ] && [ -n "$basic" ] && ! ui_basic_tests_ran "$platform" "$log" "$basic"; then status=1; fi
     result=fail
     [ $status -eq 0 ] && result=pass
-    if [ "$platform" = ios ] && [ -n "${GATE_UI_CLASSES:-}" ]; then selected=(--selected); fi
+    if [ -n "$basic" ] || { [ "$platform" = ios ] && [ -n "${GATE_UI_CLASSES:-}" ]; }; then selected=(--selected); fi
     gate_ui_flake_record --platform "$platform" --result "$result" --log "$log" --context gate ${selected[@]+"${selected[@]}"} || true
     rm -f "$log"
     return $status
+}
+# ui_basic_tests_ran <platform> <log of the run> <tests, one per line>: 0 when every one of these classes had a test that ran
+# and passed in this run (owner decision of 2026-12-23: a green exit code alone does not show that a test ran). A skipped
+# test does not count, and a result that cannot be read is a no. iOS: the lines `Test Case '-[<target>.<Class> <test>]'
+# passed` of the log. Android: Gradle's result files, which the step removed before the run.
+ANDROID_UI_RESULTS="androidApp/app/build/outputs/androidTest-results/connected/debug"
+ui_basic_tests_ran() {
+    local platform="$1" log="$2" tests="$3" test passed missing=0
+    case "$platform" in
+        ios) passed="$(sed -n "s/^Test Case '-\[\([A-Za-z0-9_]*\)\.\([A-Za-z0-9_]*\) [^]]*\]' passed .*/\1\/\2/p" "$log")" ;;
+        android) passed="$(android_ui_tests_passed)" ;;
+        *) passed="" ;;
+    esac
+    while IFS= read -r test; do
+        if grep -qxF -- "$test" <<< "$passed"; then
+            echo "basic UI test ran and passed: $test"
+        else
+            echo "!! basic UI test did not run: $test"
+            missing=1
+        fi
+    done <<< "$tests"
+    return $missing
+}
+# android_ui_tests_passed: the classes of Gradle's result files that have a passed test, one per line.
+android_ui_tests_passed() {
+    python3 -I -S -c '
+import sys, xml.etree.ElementTree as tree
+for path in sys.argv[1:]:
+    for case in tree.parse(path).getroot().iter("testcase"):
+        if not any(part.tag in ("skipped", "failure", "error") for part in case):
+            print(case.get("classname"))' "$ANDROID_UI_RESULTS"/TEST-*.xml 2>/dev/null
 }
 # gate_ui_flake_record <args>: records a UI-test run with scripts/ui-flake.sh. Its own function so the self-test can
 # see the arguments.
@@ -819,6 +855,8 @@ ui_suite_not_run() {
 }
 
 gate_ui_tests() {
+    local basic test tests=""
+    local -a named=()
     if [ "$DECISION" = test-only ]; then
         echo "==> Android UI tests"
         echo "    skipped: test-only diff (scripts/classify-changes.sh --test-scope): no UI suite runs"
@@ -828,8 +866,16 @@ gate_ui_tests() {
     fi
     # The Android UI tests: the full instrumented suite on the dedicated AVD (scripts/android-ui-tests.sh boots
     # it, prints the emulator, image, API and ABI it ran on, and goes through heavy-run like every Gradle run).
+    # With basic tests (gate_ui_basic_tests) only those run: the runner's filter takes several classes, separated by commas.
     if gate_ui_due android; then
-        run_step "Android UI tests" ui_tests_step "Android UI tests" android "$ANDROID_UI_LIMIT" scripts/android-ui-tests.sh
+        basic="$(gate_ui_basic_tests android)"
+        if [ -n "$basic" ]; then
+            tests="${basic//$'\n'/,}"
+            echo "==> Android UI tests: the basic tests only (scripts/classify-changes.sh --ui-basic)"
+            run_step "Android UI tests" ui_tests_step "Android UI tests" android "$ANDROID_UI_LIMIT" scripts/android-ui-tests.sh --tests "$tests"
+        else
+            run_step "Android UI tests" ui_tests_step "Android UI tests" android "$ANDROID_UI_LIMIT" scripts/android-ui-tests.sh
+        fi
     else
         ui_suite_not_run "Android UI tests"
     fi
@@ -839,9 +885,14 @@ gate_ui_tests() {
     # next to the step's log). Only when the branch's UI scope includes iOS.
     # Last: `--variant uitest` leaves the test-only framework at the debug path, and a normal build after it
     # rebuilds the production one. On an epic subtask with an iOS UI selection (gate_ui_select), only the selected
-    # classes run, in the same one run of the script.
+    # classes run, in the same one run of the script, and so do the basic tests.
     if [ "$RUN_IOS_STEPS" = true ] && gate_ui_due ios; then
-        if [ -n "${GATE_UI_CLASSES:-}" ]; then
+        basic="$(gate_ui_basic_tests ios)"
+        if [ -n "$basic" ]; then
+            while IFS= read -r test; do named+=(--tests "$test"); done <<< "$basic"
+            echo "==> iOS UI tests: the basic tests only (scripts/classify-changes.sh --ui-basic)"
+            run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh "${named[@]}"
+        elif [ -n "${GATE_UI_CLASSES:-}" ]; then
             local class
             local -a selected=()
             for class in $GATE_UI_CLASSES; do selected+=(--tests "$class"); done
@@ -1127,6 +1178,18 @@ gate_project_self_test() {
         st_ok "a failed selected iOS UI step stops the gate and records no pass"
     else st_bad "a failed selected iOS UI step: rc $(cat "$ST_ROOT/ui-select-fail.rc")"; fi
 
+    # P4b. The basic UI tests (gate_ui_basic decides, with its own cases in the engine's self-test): each runner gets only the
+    # named tests, the steps and their order stay, and the pass is a full one with a push marker.
+    local bt_ios=TrailMetricsUITests/LaunchUITests bt_android=dev.roozbahani.trailmetrics.WaypointMarkerContentDescriptionTest
+    ST_UI_BASIC="android: $bt_android"$'\n'"android: a.B"$'\n'"ios: $bt_ios"$'\n'"ios: TrailMetricsUITests/C" \
+        st_run full full true true true - ui-basic
+    if [ "$(st_steps ui-basic)" = "$full" ] \
+        && grep -qxF "Android UI tests: ui_tests_step Android UI tests android 1 scripts/android-ui-tests.sh --tests $bt_android,a.B" "$ST_ROOT/ui-basic.args" \
+        && grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh --tests $bt_ios --tests TrailMetricsUITests/C" "$ST_ROOT/ui-basic.args" \
+        && [ "$(st_last ui-basic)" = "GATE_EXIT 0 HEAD $st_sha" ] && [ "$(cat "$st_repo/.git/.pre-push-check-passed" 2>/dev/null)" = "$st_sha" ]; then
+        st_ok "basic UI tests: both UI steps run the named tests only, every other step stays, and the pass allows a push"
+    else st_bad "basic UI tests: $(st_steps ui-basic), $(grep 'UI tests:' "$ST_ROOT/ui-basic.args" | tr '\n' '/'), $(st_last ui-basic)"; fi
+
     # P5. A static pass that is taken over still clears Room's stale schema output.
     # The folder is made after the --static run, which clears it as well.
     rm -f "$st_repo/.git/.static-passed"
@@ -1331,4 +1394,40 @@ CASES
     if grep -qxF "log-ios step log: $ST_ROOT/rec-step.log" <<< "$rec_out" && grep -qxF "log-android step log: $ST_ROOT/rec-step.log" <<< "$rec_out"; then
         st_ok "both UI runners get the path of the step's log, where they keep the simulator's or the device's log"
     else st_bad "the step's log for the UI runners: $(printf '%s' "$rec_out" | grep '^log-')"; fi
+
+    # P9. A step of the basic UI tests fails when one of them did not run, although the runner ended green. bt_step <platform>
+    # <what the runner prints, or the Android result file it writes>: `<exit code> <recorded result> <--selected or nothing>`.
+    # An Android result file of an earlier run is there before each run.
+    local bt_got bt_name bt_want bt_run bt_case="Test Case '-[TrailMetricsUITests"
+    bt_step() {
+        (
+            GATE_STEP_LOG="$ST_ROOT/bt-step.log"
+            GATE_UI_BASIC="android: a.B"$'\n'"android: a.C"$'\n'"ios: TrailMetricsUITests/B"$'\n'"ios: TrailMetricsUITests/C"
+            ANDROID_UI_RESULTS="$ST_ROOT/bt-results"
+            mkdir -p "$ANDROID_UI_RESULTS"
+            echo '<testsuites><testcase classname="a.B"/><testcase classname="a.C"/></testsuites>' > "$ANDROID_UI_RESULTS/TEST-old.xml"
+            run_limited() {
+                if [ "$2" = android ]; then [ -z "$3" ] || printf '%s\n' "$3" > "$ANDROID_UI_RESULTS/TEST-new.xml"; else printf '%s\n' "$3"; fi
+            }
+            gate_ui_flake_record() { echo "$4 ${*##*gate}" > "$ST_ROOT/bt.record"; case "$*" in *--selected) echo "$4 selected" > "$ST_ROOT/bt.record" ;; esac; }
+            ui_tests_step "UI tests" "$1" 1 "$1" "$2" > "$ST_ROOT/bt.out"
+            echo "$? $(cat "$ST_ROOT/bt.record")"
+        )
+    }
+    while IFS='=' read -r bt_want bt_name bt_run; do
+        bt_got="$(bt_step "${bt_name%% *}" "$(printf '%b' "$bt_run")")"
+        if [ "$bt_got" = "$bt_want" ]; then st_ok "basic UI tests, $bt_name: $bt_want"
+        else st_bad "basic UI tests, $bt_name: $bt_got, wanted $bt_want: $(tr '\n' '/' < "$ST_ROOT/bt.out")"; fi
+    done <<CASES
+0 pass selected=ios with both classes passed=$bt_case.B test_a]' passed (1.0 seconds).\n$bt_case.C test_b]' passed (2.0 seconds).
+1 fail selected=ios with one class that did not run=$bt_case.B test_a]' passed (1.0 seconds).
+1 fail selected=ios with one class only skipped=$bt_case.B test_a]' passed (1.0 seconds).\n$bt_case.C test_b]' skipped (0.1 seconds).
+1 fail selected=ios with a class of a longer name only=$bt_case.B test_a]' passed (1.0 seconds).\n$bt_case.CD test_b]' passed (2.0 seconds).
+1 fail selected=ios with no test at all=Executed 0 tests, with 0 failures
+0 pass selected=android with both classes passed=<testsuites><testsuite><testcase classname="a.B" name="x"/><testcase classname="a.C" name="y"/></testsuite></testsuites>
+1 fail selected=android with one class that did not run=<testsuites><testcase classname="a.B" name="x"/></testsuites>
+1 fail selected=android with one class only skipped=<testsuites><testcase classname="a.B" name="x"/><testcase classname="a.C" name="y"><skipped/></testcase></testsuites>
+1 fail selected=android with a result file that cannot be read=<testsuites>
+1 fail selected=android with only the results of an earlier run=
+CASES
 }

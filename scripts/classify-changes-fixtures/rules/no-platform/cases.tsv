@@ -11,3 +11,4 @@
 --github docs/a.md	light	decision=light
 --github docs/a.md	light	No changed file can affect the build or tests
 --github src/a.c	full	decision=full
+--ui-basic --files src/a.c	full	src/a.c  (full)

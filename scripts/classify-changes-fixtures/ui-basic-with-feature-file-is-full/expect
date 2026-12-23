@@ -1,0 +1,4 @@
+args: --ui-basic --base {BASE}
+decision: full
+contains: iosApp/Packages/Route/Sources/Route/A.swift  (full)
+absent: ios: 

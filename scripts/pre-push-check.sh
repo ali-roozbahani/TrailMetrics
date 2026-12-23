@@ -55,6 +55,8 @@
 #   gate_read_test_scope <answer>      0 and the project's test-only variables for a usable answer of the classifier, else 1
 #   gate_static_taken_over             what has to happen although a noted --static pass replaces (a) and (b)
 #   gate_scope_report, gate_branch_reports, gate_test_only_report    lines of the report before the first step
+#   gate_ui_tests                      also runs what gate_ui_basic_tests <platform> prints, when it prints something, and fails
+#                                      when one of those tests did not run
 #   gate_read_ui_select <answer>       0 and GATE_UI_CLASSES for a usable selection, else 1; only with GATE_UI_SELECT_PLATFORM
 # and this data, all optional: GATE_EMPTY_GROUPS (the groups without a step, by their function's name), GATE_UI_SELECT_PLATFORM,
 # GATE_LIGHT_TEXT, GATE_FAILURE_LINES, GATE_FAILURE_BLOCK_START and GATE_FAILURE_BLOCK_END (gate_failure_excerpt).
@@ -103,9 +105,14 @@
 # way, when the UI suite of the platform GATE_UI_SELECT_PLATFORM runs anyway, scripts/classify-changes.sh --ui-select maps
 # the changed paths since that tip to UI-test classes, and that platform's UI step runs only those. The gate prints
 # the selection and the paths behind it. Any other path, a mixed diff, an error, no integration branch or an answer
-# gate_read_ui_select does not accept is the full suite; an ordinary branch and the integration branch always run the
-# full suite, and no other platform's suite is ever narrowed. A pass with a selection is a narrowed pass as above: recorded,
+# gate_read_ui_select does not accept is the full suite; an ordinary branch and the integration branch get no selection,
+# and no other platform's suite is ever narrowed. A pass with a selection is a narrowed pass as above: recorded,
 # no push marker.
+# Basic UI tests (owner decision of 2026-12-23): on an ordinary branch whose UI scope is every platform,
+# scripts/classify-changes.sh --ui-basic says whether the diff has only the gate's own scripts, tooling and settings. Then
+# each platform's UI step runs the few tests that answer names, and the step fails unless each of them ran and passed (the
+# step file's part). The pass is a full one: it writes the push marker. An epic subtask, an epic's integration branch, any
+# other diff, an error, or an answer without a test for every platform keeps the full suites (gate_ui_basic).
 # CI's order is its own (ci.yml); this order is local only. The self-test pins the order: a change of it changes
 # the step file's expected list (gate_expected_steps) in the same diff.
 set -uo pipefail
@@ -1099,6 +1106,57 @@ gate_ui_select() {
     fi
 }
 
+# gate_classify_ui_basic <base>: the classifier's --ui-basic answer for the diff from <base> to HEAD. Its own function so the
+# self-test can give a fixed answer.
+gate_classify_ui_basic() {
+    "$GATE_SCRIPTS_DIR/classify-changes.sh" --ui-basic --base "$1" 2>&1
+}
+
+# gate_ui_basic: do the UI steps run a few basic tests only (header, "Basic UI tests")? Sets GATE_UI_BASIC, one line
+# `<platform id>: <test>` per test, or leaves it empty: the full suites. Only when the decision is full, every platform's
+# suite is due, and HEAD is on a branch that is neither an epic subtask nor under feature/epic/. A usable answer has the
+# first line `basic`, only well formed tests of known platforms, and at least one for every platform. UI_BASIC_OUT keeps
+# the answer and UI_BASIC_NOTE says what was decided, for the report.
+gate_ui_basic() {
+    local platform branch line test found="" out
+    GATE_UI_BASIC=""
+    UI_BASIC_OUT=""
+    UI_BASIC_NOTE=""
+    [ "$DECISION" = full ] && [ "$UI_SCOPE" = both ] && [ -z "${GATE_SUBTASK_LABEL:-}" ] && [ -z "$GATE_SETTINGS_PROBLEM" ] \
+        && [ "$BASE_REF" != HEAD~1 ] && [ -n "$GATE_PLATFORMS" ] || return 0
+    branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)" || return 0
+    case "$branch" in feature/epic/*) return 0 ;; esac
+    for platform in $GATE_PLATFORMS; do gate_ui_due "$platform" || return 0; done
+    out="$(gate_classify_ui_basic "$BASE_REF")" && [ "${out%%$'\n'*}" = basic ] || return 0
+    while IFS= read -r line; do
+        for platform in $GATE_PLATFORMS; do
+            case "$line" in
+                "$platform: "*)
+                    test="${line#"$platform: "}"
+                    [[ "$test" =~ ^[A-Za-z0-9_][A-Za-z0-9_./-]*$ ]] || return 0
+                    found="$found${found:+$'\n'}$platform: $test"
+                    ;;
+            esac
+        done
+    done <<< "$out"
+    GATE_UI_BASIC="$found"
+    for platform in $GATE_PLATFORMS; do
+        [ -n "$(gate_ui_basic_tests "$platform")" ] || { GATE_UI_BASIC=""; return 0; }
+    done
+    UI_BASIC_OUT="$out"
+    UI_SELECT_NOTE="" # it says that the full suite runs
+    UI_BASIC_NOTE="only the gate's own scripts, tooling and settings changed: each UI step runs the basic tests below, not the full suite, and fails when one of them did not run"
+}
+
+# gate_ui_basic_tests <platform id>: the basic tests of that platform in this run, one per line; nothing when it runs its
+# full suite.
+gate_ui_basic_tests() {
+    local line
+    while IFS= read -r line; do
+        case "$line" in "$1: "*) printf '%s\n' "${line#"$1: "}" ;; esac
+    done <<< "${GATE_UI_BASIC:-}"
+}
+
 # >>> changed files: BASE_REF, CHANGED_FILES, CHANGED_PATHS, GATE_CHANGES_PROBLEM (begin) >>>
 # gate_read_changes: the base every check of the branch is compared with, and the branch's changed files: BASE_REF (the
 # merge-base with origin/main), CHANGED_PATHS (an array, one path each) and CHANGED_FILES (the same, one per line, for the
@@ -1528,6 +1586,7 @@ gate_self_test() {
         : > "$ST_ROOT/$name.args"
         (
             GATE_MODE="$1"; DECISION="$2"; ST_FAIL_STEP="$6"; GATE_NARROWED="${10:-false}"
+            GATE_UI_BASIC="${ST_UI_BASIC:-}" # ST_UI_BASIC: the basic UI tests of the run, as gate_ui_basic sets them
             GATE_UI_CLASSES="${11:-}"; GATE_NARROWED_KIND="${12:-test-only class}"
             GATE_SUBTASK_LABEL="chore/demo-s1 of feature/epic/demo (tip 0123456789ab)"
             ST_STEPS="$ST_ROOT/$name.steps"; ST_ARGS="$ST_ROOT/$name.args"
@@ -2023,6 +2082,51 @@ CASES
             if [ "$rk_got" = "true|true|false|" ]; then st_ok "$rk_branch is no subtask: its UI suites run"
             else st_bad "$rk_branch is no subtask: $rk_got"; fi
         done
+        # The basic UI tests (gate_ui_basic). ub_decide <branch> <answer> [<exit> [<assignments>]]: `<GATE_UI_BASIC, one line>|
+        # <the base the classifier got>`; the assignments change the good state.
+        local ub_good ub_got ub_name ub_edit ub_answer
+        ub_good='basic'$'\n''one: a.B'$'\n''one: a.C'$'\n''two: t/D'$'\n''x.sh  (basic)'
+        ub_decide() {
+            rk_git switch -q "$1" || return 1
+            rm -f "$ST_ROOT/basic.base"
+            (
+                REPO_ROOT="$rk"; BASE_REF=0123456789abcdef; GATE_PLATFORMS="one two"; GATE_UI_PLATFORMS="one two"
+                DECISION=full; UI_SCOPE=both; GATE_SUBTASK_LABEL=""; GATE_SETTINGS_PROBLEM=""
+                ST_ANSWER="$2"; ST_ANSWER_RC="${3:-0}"
+                eval "${4:-}"
+                gate_classify_ui_basic() { echo "$1" > "$ST_ROOT/basic.base"; printf '%s\n' "$ST_ANSWER"; return "$ST_ANSWER_RC"; }
+                gate_ui_basic
+                echo "$(tr '\n' ',' <<< "$GATE_UI_BASIC")|$(cat "$ST_ROOT/basic.base" 2>/dev/null)|${UI_BASIC_NOTE:+note}|$(gate_ui_basic_tests one | tr '\n' ' ')"
+            )
+        }
+        ub_got="$(ub_decide chore/plain "$ub_good")"
+        if [ "$ub_got" = "one: a.B,one: a.C,two: t/D,|0123456789abcdef|note|a.B a.C " ]; then
+            st_ok "basic UI tests: an ordinary branch with only the gate's own files gets the named tests of every platform"
+        else st_bad "basic UI tests, a good answer: $ub_got"; fi
+        ub_got="$(ub_decide feature/epic/demo "$ub_good")"
+        if [ "$ub_got" = ",|||" ]; then st_ok "basic UI tests: an epic's integration branch runs the full suites"
+        else st_bad "basic UI tests on an integration branch: $ub_got"; fi
+        while IFS='=' read -r ub_name ub_edit; do
+            ub_got="$(ub_decide chore/plain "$ub_good" 0 "${ub_edit//:=/=}")"
+            if [ "$ub_got" = ",|||" ]; then st_ok "the full suites, the classifier is not asked: $ub_name"
+            else st_bad "basic UI tests, $ub_name: $ub_got"; fi
+        done <<'CASES'
+an epic subtask=GATE_SUBTASK_LABEL:=x
+one platform's scope=UI_SCOPE:=one
+a suite that is not due=GATE_UI_PLATFORMS:=one
+a light diff=DECISION:=light
+settings that cannot be read=GATE_SETTINGS_PROBLEM:=x
+no merge-base=BASE_REF:=HEAD~1
+CASES
+        for ub_answer in "full"$'\n'"x.sh  (full)" "basic" "" "Basic${ub_good#basic}" "basic"$'\n'"one: a.B" "basic"$'\n'"one: a.B"$'\n'"two: " \
+            "basic"$'\n'"one: a.B;rm -rf x"$'\n'"two: t/D" "basic"$'\n'"one: a.B"$'\n'"two: -t/D" "basic"$'\n'"one: a.B"$'\n'"three: t/D"; do
+            ub_got="$(ub_decide chore/plain "$ub_answer")"
+            if [ "$ub_got" = ",|0123456789abcdef||" ]; then st_ok "not basic, the full suites: '$(tr '\n' '/' <<< "$ub_answer")'"
+            else st_bad "a full or malformed --ui-basic answer '$(tr '\n' '/' <<< "$ub_answer")' gave: $ub_got"; fi
+        done
+        ub_got="$(ub_decide chore/plain "$ub_good" 1)"
+        if [ "$ub_got" = ",|0123456789abcdef||" ]; then st_ok "a classifier error is the full suites, whatever it printed"
+        else st_bad "basic UI tests, a classifier error: $ub_got"; fi
         # The mark is read from the integration tip: a subtask that edits or deletes the plan changes nothing.
         rk_git switch -q chore/demo-s2 && sed 's/  ui_risk: the app start changes/  ui_risk: none/' "$rk/docs/epics/demo.md" > "$rk/plan.new" \
             && mv "$rk/plan.new" "$rk/docs/epics/demo.md" && rk_git commit -q -a -m "own mark"
@@ -2243,6 +2347,12 @@ UI_SELECT_OUT=""
 UI_SELECT_NOTE=""
 gate_ui_select
 
+# The basic UI tests of a diff with only the gate's own files (gate_ui_basic); the full suites otherwise.
+GATE_UI_BASIC=""
+UI_BASIC_OUT=""
+UI_BASIC_NOTE=""
+gate_ui_basic
+
 # Each platform and whether its UI suite runs, for the report.
 UI_DUE_TEXT=""
 for platform in $GATE_PLATFORMS; do
@@ -2290,6 +2400,11 @@ fi
 if [ -n "$UI_RISK_NOTE" ]; then
     echo "==> UI suites of this epic subtask (docs/epics plan, ui_risk)"
     echo "    $UI_RISK_NOTE"
+fi
+if [ -n "$UI_BASIC_NOTE" ]; then
+    echo "==> basic UI tests, base $BASE_REF"
+    echo "    $UI_BASIC_NOTE"
+    echo "$UI_BASIC_OUT" | tail -n +2 | sed 's/^/    /'
 fi
 # Report only: the UI selection and the paths behind it (gate_ui_select), whenever that UI suite runs.
 if [ -n "$UI_SELECT_NOTE" ]; then

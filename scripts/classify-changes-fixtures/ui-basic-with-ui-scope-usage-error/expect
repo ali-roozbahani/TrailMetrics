@@ -1,0 +1,4 @@
+args: --ui-basic --ui-scope --files a
+exit: 2
+decision: full
+contains: usage error: --ui-basic with --ui-scope

@@ -1,0 +1,4 @@
+M	scripts/pre-push-check.sh
+M	config/workflow/gate-steps.sh
+M	config/detekt/detekt.yml
+A	docs/a.md

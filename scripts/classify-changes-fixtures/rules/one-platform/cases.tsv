@@ -33,3 +33,8 @@
 --ui-select --files app/cart/a.ts	select	class: e2e/PayFlow
 --ui-select --files app/search/a.ts	select	app/search/a.ts  (Search: its page)
 --ui-select --files app/cart/a.ts app/a.ts	full	app/a.ts  (no map entry: the full suite)
+--ui-basic --files tools/gate.sh ci/a docs/a.md	basic	web: smoke/Pay
+--ui-basic --files ci/a	basic	ci/a  (basic)
+--ui-basic --files ci/a tools/build.sh	full	tools/build.sh  (full)
+--ui-basic --files docs/a.md	full	docs/a.md  (none)
+--ui-basic --files ci/a app/a.ts	full	app/a.ts  (full)

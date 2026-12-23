@@ -1,0 +1,7 @@
+args: --ui-basic --base {BASE}
+decision: basic
+contains: android: dev.roozbahani.trailmetrics.seam.HistoryToDetailsFlowTest
+contains: ios: TrailMetricsUITests/LaunchUITests
+contains: scripts/pre-push-check.sh  (basic)
+contains: docs/a.md  (none)
+absent: (full)

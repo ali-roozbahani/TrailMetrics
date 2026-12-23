@@ -26,6 +26,8 @@
 #                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
 #   --ui-select    (before --base or --files) print which UI-test classes an epic subtask's diff maps to, instead
 #                  of light or full (see "UI selection" below); not with --ui-scope, --test-scope or --github
+#   --ui-basic     (before --base or --files) print whether the diff has only files that call for a few basic UI tests,
+#                  and which, instead of light or full (see "Basic UI tests" below); with no other mode
 #   --root <dir>   (first) the repository to classify, instead of the one found as "Which project" says
 #
 # --base compares two trees (`<ref>` and HEAD), so <ref> is the merge-base (the gate) or the
@@ -65,6 +67,7 @@
 #   ui_scope, ci_platform     { "rules": [...] }, see "UI scope" and "CI platform"
 #   test_scope                { "runners": [...], "rules": [...] }, see "Test scope"
 #   ui_selection              see "UI selection"
+#   ui_basic                  see "Basic UI tests"
 # The three heavy lists have to be there (they may be empty): a lost one would make a heavy file light. Without one of the
 # others the answer is the strict one, both or full. An entry of the first four lists is a text or { "path": <text> } in
 # one of three forms, compared literally:
@@ -136,6 +139,18 @@
 # safe as the other modes: an error, an unreadable or empty list is `full`. Callers treat anything but exit 0 with a first
 # line of exactly `select` and well formed `class:` lines (those of `always` among them) as `full`.
 #
+# Basic UI tests (`--ui-basic`, read by the gate for a branch whose UI scope is `both`; owner decision of 2026-12-23). The
+# first line is `basic` or `full`.
+#   basic: every changed file is an entry of the rules' `paths` (the gate's own scripts, tooling and settings) or has the UI
+#     scope `none`, and at least one is such an entry. Then one line per UI test to run, `<platform id>: <test>`, for every
+#     platform of the project, then one line per file as `<file>  (basic)` or `<file>  (none)`.
+#   full: one line per file as `<file>  (<basic|none|full>)`, or one line `(no file list: <reason>)`.
+# The rules have `paths` (entries in the form of the allowlist's) and `tests`: for every platform of the project a list of at
+# least one test, as that platform's runner takes it. A file that is no entry and has another UI scope than `none`, a script
+# that runs the UI tests among them, makes the answer `full`. Fail safe as the other modes: an error, an unreadable or empty
+# list, or no `ui_basic` in the rules is `full`. Callers treat anything but exit 0 with a first line of exactly `basic` and at
+# least one well formed test for every platform as `full`.
+#
 # Bash 3.2 (macOS /bin/bash) compatible; needs git and python3 (standard library only).
 set -uo pipefail
 
@@ -152,6 +167,7 @@ CLASSIFY_FOR=gate
 UI_SCOPE_MODE=0
 CI_PLATFORM_MODE=0
 TEST_SCOPE_MODE=0
+UI_BASIC_MODE=0
 UI_SELECT_MODE=0
 
 # The program that reads and checks the rules and answers for one list of files. Arguments: the rules file, its name in a
@@ -166,6 +182,7 @@ import json, os, re, sys
 NOTES = ("reason", "why", "comment")
 NAME = re.compile(r"[A-Za-z0-9_-]+")
 WORD = re.compile(r"[A-Za-z0-9_.:-]+")
+UI_TEST = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 HOLE = re.compile(r"\{([a-z]+)\}")
 EMPTY = "full\n(no file list: the list of changed files is empty)\n"
@@ -345,6 +362,20 @@ def selection_rules(data):
     return dict(rules, features=features)
 
 
+def basic_rules(data, platforms):
+    """The entries, and the tests of each platform; without them no diff is basic."""
+    if "ui_basic" not in data:
+        return [], {}
+    rules, tests = data["ui_basic"], {}
+    fields(rules, "ui_basic", ("paths", "tests"))
+    items(rules["paths"], "ui_basic.paths", False)
+    fields(rules["tests"], "ui_basic.tests", platforms)
+    for platform in platforms:
+        where = "ui_basic.tests." + platform
+        tests[platform] = [text(item, at, UI_TEST, "a UI test") for at, item in items(rules["tests"][platform], where, False)]
+    return [entry(item, where, "basic") for where, item in items(rules["paths"], "ui_basic.paths")], tests
+
+
 def no_duplicates(pairs):
     found = {}
     for key, value in pairs:
@@ -376,7 +407,7 @@ class Rules:
             raise Bad("malformed JSON: " + str(error))
         # A missing heavy list would make a heavy file light, so these have to be there.
         fields(data, "", ("heavy_scripts", "gate_only_heavy_scripts", "heavy_files"),
-               ("allowlist", "ui_scope", "ci_platform", "test_scope", "ui_selection"))
+               ("allowlist", "ui_scope", "ci_platform", "test_scope", "ui_selection", "ui_basic"))
         for platform in platforms:
             if platform in ("both", "none", "light", "full"):
                 raise Bad("cannot be used: a platform of the project has the id " + platform + ", a word of the answers")
@@ -389,6 +420,7 @@ class Rules:
                        "ci-platform": scope_rules(data, "ci_platform", platforms)}
         self.runners, self.tests = test_rules(data)
         self.selection = selection_rules(data)
+        self.basic, self.basic_tests = basic_rules(data, platforms)
 
 
 # --- matching
@@ -487,23 +519,42 @@ def one_word(scopes, platforms):
     return needed.pop() if len(needed) == 1 and len(platforms) > 1 else "both"
 
 
+def file_scope(rules, mode, path, heavy, allowed):
+    """The scope of one file, by the first rule that matches."""
+    for paths, when, scope in rules.scopes[mode]:
+        if when == "heavy":
+            hit = heavy is not None
+        elif when == "light":
+            hit = heavy is None and allowed is not None
+        else:
+            hit = first_match(paths, path) is not None
+        if hit:
+            return scope
+    return "both"
+
+
 def scope_answer(rules, mode, files):
     lines, scopes = [], set()
     for path, heavy, _, allowed in files:
-        scope = "both"
-        for paths, when, answer in rules.scopes[mode]:
-            if when == "heavy":
-                hit = heavy is not None
-            elif when == "light":
-                hit = heavy is None and allowed is not None
-            else:
-                hit = first_match(paths, path) is not None
-            if hit:
-                scope = answer
-                break
+        scope = file_scope(rules, mode, path, heavy, allowed)
         scopes.add(scope)
         lines.append(path + "  (" + one_word([scope], rules.platforms) + ")\n")
     return mode + ": " + one_word(scopes, rules.platforms) + "\n" + "".join(lines)
+
+
+def basic_answer(rules, files):
+    lines, kinds = [], set()
+    for path, heavy, _, allowed in files:
+        if file_scope(rules, "ui-scope", path, heavy, allowed) == "none":
+            kind = "none"
+        else:
+            kind = "full" if first_entry(rules.basic, path) is None else "basic"
+        kinds.add(kind)
+        lines.append(path + "  (" + kind + ")\n")
+    if "full" in kinds or "basic" not in kinds or not rules.basic_tests:
+        return "full\n" + "".join(lines)
+    tests = [platform + ": " + test + "\n" for platform in rules.platforms for test in dict.fromkeys(rules.basic_tests[platform])]
+    return "basic\n" + "".join(tests + lines)
 
 
 def test_answer(rules, paths):
@@ -614,6 +665,8 @@ def answer(rules, mode, paths, reader, root):
         return decision(classified(rules, paths, reader))
     if mode in rules.scopes:
         return scope_answer(rules, mode, classified(rules, paths, reader))
+    if mode == "ui-basic":
+        return basic_answer(rules, classified(rules, paths, reader))
     if mode == "test-scope":
         return test_answer(rules, paths)
     if mode == "ui-select":
@@ -697,6 +750,7 @@ current_mode() {
     elif [ "$CI_PLATFORM_MODE" -eq 1 ]; then echo ci-platform
     elif [ "$TEST_SCOPE_MODE" -eq 1 ]; then echo test-scope
     elif [ "$UI_SELECT_MODE" -eq 1 ]; then echo ui-select
+    elif [ "$UI_BASIC_MODE" -eq 1 ]; then echo ui-basic
     else echo decision
     fi
 }
@@ -1289,6 +1343,7 @@ rules_unread() {
 --ci-platform --files docs/a.md	ci-platform: both
 --test-scope --files app/cart/a.test.ts	full
 --ui-select --files app/cart/a.ts	full
+--ui-basic --files tools/gate.sh	full
 --github docs/a.md	full
 EOT
 }
@@ -1474,7 +1529,7 @@ self_test() {
 
 usage_error() {
     printf 'full\n(no file list: usage error: %s)\n' "$1"
-    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --ci-platform | --test-scope | --ui-select] (--base <ref> | --files <path>... | --github | --self-test)" >&2
+    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --ci-platform | --test-scope | --ui-select | --ui-basic] (--base <ref> | --files <path>... | --github | --self-test)" >&2
     exit 2
 }
 
@@ -1499,6 +1554,15 @@ ui_scope_wrap() {
         out="$("$@")"
         case "${out%%$'\n'*}" in
             select | full) printf '%s\n' "$out" ;;
+            *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
+        esac
+        return
+    fi
+    # With --ui-basic the same: a first line that is neither `basic` nor `full` is `full`.
+    if [ "$UI_BASIC_MODE" -eq 1 ]; then
+        out="$("$@")"
+        case "${out%%$'\n'*}" in
+            basic | full) printf '%s\n' "$out" ;;
             *) printf 'full\n(no file list: unexpected answer: %s)\n' "${out%%$'\n'*}" ;;
         esac
         return
@@ -1558,6 +1622,10 @@ main() {
                 UI_SELECT_MODE=1
                 shift
                 ;;
+            --ui-basic)
+                UI_BASIC_MODE=1
+                shift
+                ;;
             --base)
                 [ $# -ge 2 ] && [ -n "$2" ] || usage_error "--base needs a ref"
                 mode=base
@@ -1592,6 +1660,11 @@ main() {
         [ "$UI_SCOPE_MODE$TEST_SCOPE_MODE$UI_SELECT_MODE" = 000 ] \
             || usage_error "--ci-platform with --ui-scope, --test-scope or --ui-select"
         case "$mode" in github | self-test) usage_error "--ci-platform with --$mode" ;; esac
+    fi
+    if [ "$UI_BASIC_MODE" -eq 1 ]; then
+        [ "$UI_SCOPE_MODE$TEST_SCOPE_MODE$UI_SELECT_MODE$CI_PLATFORM_MODE" = 0000 ] \
+            || usage_error "--ui-basic with --ui-scope, --test-scope, --ui-select or --ci-platform"
+        case "$mode" in github | self-test) usage_error "--ui-basic with --$mode" ;; esac
     fi
     [ "$root_given" -eq 1 ] || ROOT="$(default_root)"
     case "$mode" in

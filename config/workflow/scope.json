@@ -146,6 +146,72 @@
         "scope": "none",
         "reason": "A workflow directly in that folder cannot change what the local UI tests do: CI is not part of them. Only this answer says so: the light or full decision of such a file is not touched (ci.yml is full), and a secrets reference is the workflow guard's business (scripts/check-workflow-guard.sh), not the UI scope's. A file in a subfolder stays both."
       },
+      {
+        "paths": [
+          "androidApp/app/src/test/**",
+          "androidApp/core-ui/src/test/**",
+          "androidApp/feature-route/src/test/**",
+          "androidApp/feature-tracking/src/test/**",
+          "androidApp/feature-history/src/test/**",
+          "androidApp/core-testing/**",
+          "iosApp/Packages/*/Tests/**",
+          "iosApp/Packages/TestSupport/**"
+        ],
+        "scope": "none",
+        "reason": "Unit tests and what only they use (core-testing is a testImplementation dependency, TestSupport a dependency of the packages' test targets): no UI suite builds or runs them. The decision stays as it is, so those tests run (owner decision of 2026-12-23)."
+      },
+      {
+        "paths": [
+          "domain/src/commonTest/**",
+          "domain/src/iosTest/**",
+          "domain/src/iosArm64Test/**",
+          "domain/src/iosSimulatorArm64Test/**",
+          "domain/src/appleTest/**",
+          "domain/src/nativeTest/**",
+          "domain/src/androidHostTest/**"
+        ],
+        "scope": "none",
+        "reason": "The unit tests of the shared Kotlin module domain, as the line above. Device-test source sets are not named: they stay both."
+      },
+      {
+        "paths": [
+          "core/src/commonTest/**",
+          "core/src/iosTest/**",
+          "core/src/iosArm64Test/**",
+          "core/src/iosSimulatorArm64Test/**",
+          "core/src/appleTest/**",
+          "core/src/nativeTest/**",
+          "core/src/androidHostTest/**"
+        ],
+        "scope": "none",
+        "reason": "The unit tests of the shared Kotlin module core, as the line above. Device-test source sets are not named: they stay both."
+      },
+      {
+        "paths": [
+          "data/src/commonTest/**",
+          "data/src/iosTest/**",
+          "data/src/iosArm64Test/**",
+          "data/src/iosSimulatorArm64Test/**",
+          "data/src/appleTest/**",
+          "data/src/nativeTest/**",
+          "data/src/androidHostTest/**"
+        ],
+        "scope": "none",
+        "reason": "The unit tests of the shared Kotlin module data, as the line above. Device-test source sets are not named: they stay both."
+      },
+      {
+        "paths": [
+          "shared/src/commonTest/**",
+          "shared/src/iosTest/**",
+          "shared/src/iosArm64Test/**",
+          "shared/src/iosSimulatorArm64Test/**",
+          "shared/src/appleTest/**",
+          "shared/src/nativeTest/**",
+          "shared/src/androidHostTest/**"
+        ],
+        "scope": "none",
+        "reason": "The unit tests of the shared Kotlin module shared, as the line above. Device-test source sets are not named: they stay both."
+      },
       { "paths": ["androidApp/**"], "scope": "android", "reason": "The Android app." },
       { "paths": ["iosApp/**", "shared-uitest/**"], "scope": "ios", "reason": "The iOS app, and the framework variant that only the iOS UI tests use." }
     ]
@@ -229,6 +295,51 @@
         "reason": "The Kotlin Multiplatform modules with an Android host-test target (`withHostTestBuilder`), so both `allTests` (every target's tests, iOS simulator included) and `testAndroidHostTest` exist; shared-uitest is an exception. Device-test source sets are not on the list: they are instrumented tests (full)."
       }
     ]
+  },
+
+  "ui_basic": {
+    "reason": [
+      "Which files call for a few basic UI tests on both platforms, and which tests (owner decision of 2026-12-23; before it such a diff ran both full suites). It weakens the gate: a change of the gate itself is tried with these tests only, and the gate fails when one of them did not run.",
+      "The files are the gate's own scripts, tooling and settings that no app and no UI test reads. A diff is basic only when every file is one of them or has the UI scope none; with any other file the UI scope decides as before.",
+      "Not here, so everything runs: the scripts that run the UI tests (android-ui-tests.sh, ios-ui-tests.sh, build-kmp-framework.sh, check-variant-api.sh, run-limited.sh, heavy-run.sh, filter-xcode-log.sh, scrub-env.sh, ui-flake.sh), config/ui-test-limits.properties (the time limits of the full suites), and any path not named.",
+      "The tests: the start of the app and one screen of each kind, short and with no flake in CI_FLAKES.md. Android's runner takes a class with its package, the iOS one <target>/<class>."
+    ],
+    "paths": [
+      { "path": "scripts/pre-push-check.sh", "reason": "The gate's engine." },
+      { "path": "config/workflow/gate-steps.sh", "reason": "The gate's steps." },
+      { "path": "config/workflow/project.json", "reason": "The project's settings." },
+      { "path": "config/workflow/scope.json", "reason": "The rules of the classifier, these among them." },
+      { "path": "scripts/classify-changes.sh", "reason": "The classifier." },
+      { "path": "scripts/lib/**", "reason": "The reader of the settings." },
+      { "path": "scripts/ci/**", "reason": "The base commit of CI's classification." },
+      { "path": "scripts/checks/**", "reason": "The runner of the self-tests, its lists and the gate's checks of itself." },
+      { "path": "scripts/check-heavy-scripts.sh", "reason": "The check of the heavy lists." },
+      { "path": "scripts/check-heavy-scripts.py", "reason": "Its program." },
+      { "path": "scripts/check-ui-emulator-free.sh", "reason": "The gate's look for a stray emulator before the long steps: it runs no UI test." },
+      { "path": "scripts/check-production-framework.sh", "reason": "A check of the built framework." },
+      { "path": "scripts/check-swift-api.sh", "reason": "A check of the framework's Swift API." },
+      { "path": "scripts/check-no-analytics-linked.sh", "reason": "A check of the built apps." },
+      { "path": "scripts/check-room-schema.sh", "reason": "A check of the exported schemas." },
+      { "path": "scripts/check-room-schema.py", "reason": "Its program." },
+      { "path": "scripts/check-ios-coverage.sh", "reason": "The coverage check of the iOS packages." },
+      { "path": "scripts/check-ios-coverage.py", "reason": "Its program." },
+      { "path": "scripts/check-localized-strings.sh", "reason": "A lint rule." },
+      { "path": "scripts/check-localized-strings-fixtures/**", "reason": "The files of its self-test." },
+      { "path": "scripts/check-optional-try.sh", "reason": "A lint rule." },
+      { "path": "scripts/check-optional-try-fixtures/**", "reason": "The files of its self-test." },
+      { "path": "scripts/swiftlint-pin.sh", "reason": "The check of SwiftLint's version." },
+      { "path": "config/swiftlint.pin", "reason": "SwiftLint's version." },
+      { "path": "config/detekt/**", "reason": "detekt's rules." },
+      { "path": "config/swift-api/**", "reason": "The recorded Swift API that check-swift-api.sh compares with." }
+    ],
+    "tests": {
+      "android": [
+        "dev.roozbahani.trailmetrics.seam.HistoryToDetailsFlowTest",
+        "dev.roozbahani.trailmetrics.ExternalStopIntentLeavesSessionTest",
+        "dev.roozbahani.trailmetrics.WaypointMarkerContentDescriptionTest"
+      ],
+      "ios": ["TrailMetricsUITests/LaunchUITests", "TrailMetricsUITests/AverageSpeedUITests", "TrailMetricsUITests/HistoryRowSnapshotUITests"]
+    }
   },
 
   "ui_selection": {
