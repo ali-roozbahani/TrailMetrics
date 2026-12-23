@@ -2,7 +2,11 @@
 # Runs the Android instrumented tests (androidApp/app/src/androidTest) on a dedicated emulator.
 #
 #   scripts/android-ui-tests.sh [--tests <class-or-method>] [--keep-emulator] [--logcat <file>]
-#   scripts/android-ui-tests.sh --self-test    the device log's keep rule, with a fake adb
+#   scripts/android-ui-tests.sh --self-test    the device log's keep rule, with a fake adb, and the Maps key check
+#
+# It stops before the emulator starts when MAPS_API_KEY in local.properties is empty or missing (owner decision of
+# 2026-12-23): the app is then built without a Maps key, and the tests that need the map fail minutes later with nothing
+# that names the cause. The check answers only "there is a value" or not; it never prints, logs or stores the value.
 #
 # The emulator is an AVD of this script's own, TrailMetrics_UITest, on its own console port. The
 # developer's own AVDs (Pixel_10 and any other) are never started, wiped, copied or installed on:
@@ -36,7 +40,7 @@
 # keeps the emulator's own log (`-emulator.log`) and the device's boot reason and crash records (`-boot.log`); a passing
 # run deletes them ("The device log from the start of the run", below). None of it changes the result either.
 # No retries: the emulator is started once and the tests run once. Exit status is the tests' (1 for a failure of
-# either run), 2 for an environment problem (no SDK, the emulator did not boot).
+# either run), 2 for an environment problem (no Maps key, no SDK, the emulator did not boot).
 set -euo pipefail
 
 AVD_NAME="TrailMetrics_UITest"
@@ -51,6 +55,13 @@ EMULATOR="$SDK/emulator/emulator"
 ADB="${TM_ADB:-$SDK/platform-tools/adb}"   # the self-test gives a fake one
 AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# has_maps_key <properties file>: 0 when MAPS_API_KEY has a value there (the last line of that name counts, as in Gradle).
+# The value stays inside awk: no output, no shell variable and no argument holds it, so a trace (bash -x) has nothing to show.
+has_maps_key() {
+    awk '/^[ \t\f]*MAPS_API_KEY[ \t\f]*([=:]|$)/ { sub(/^[ \t\f]*MAPS_API_KEY[ \t\f]*[=:]?/, ""); gsub(/[ \t\f\r]/, ""); found = ($0 != "") }
+        END { exit !found }' "$1" 2>/dev/null
+}
 
 # logcat_path <--logcat value> <TM_UI_STEP_LOG value>: the device log's file, or nothing (no dump).
 logcat_path() {
@@ -300,6 +311,31 @@ esac
     LOGCAT_FILE=""; STREAM_PID=""
     start_device_log_stream > /dev/null
     if [ -z "$STREAM_PID" ] && [ -z "$(finish_device_evidence 1)" ]; then ok "no file given: no stream and no evidence"; else bad "a stream without a file"; fi
+
+    # The Maps key check, on a copy of this script in a tree of its own: with a key the run goes on to the next check, the
+    # emulator, which this tree does not have. Each run is traced, and the made-up value must be in no output.
+    local value=made-up-maps-value props="$tmp/tree/local.properties" no_key="no Maps key: MAPS_API_KEY"
+    mkdir -p "$tmp/tree/scripts" && cp "${BASH_SOURCE[0]}" "$tmp/tree/scripts/android-ui-tests.sh"
+    # key_run <name> <no-key|key> [<content of the properties file>]
+    key_run() {
+        local want="$no_key"
+        [ "$2" = no-key ] || want="no emulator at $tmp/no-sdk/"
+        rm -f "$props"
+        [ $# -lt 3 ] || printf '%b' "$3" > "$props"
+        out="$(ANDROID_HOME="$tmp/no-sdk" TM_UI_STEP_LOG="" bash -x "$tmp/tree/scripts/android-ui-tests.sh" 2>&1)" && rc=0 || rc=$?
+        case "$out" in *"$value"*) bad "$1: the key's value is in the output"; return ;; esac
+        if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -v '^+' | grep -qF "$want"; then ok "$1"
+        else bad "$1: exit $rc, $(printf '%s\n' "$out" | grep -v '^+')"; fi
+    }
+    key_run "no properties file: the run stops" no-key
+    key_run "a file without the key: the run stops" no-key "sdk.dir=/x\n"
+    key_run "an empty key: the run stops" no-key "sdk.dir=/x\nMAPS_API_KEY=\n"
+    key_run "a key of spaces: the run stops" no-key "MAPS_API_KEY =  \r\n"
+    key_run "a key in a comment: the run stops" no-key "#MAPS_API_KEY=$value\n"
+    key_run "a key of another name: the run stops" no-key "OLD_MAPS_API_KEY=$value\nMAPS_API_KEY_OLD=$value\n"
+    key_run "an empty key after one with a value: the run stops" no-key "MAPS_API_KEY=$value\nMAPS_API_KEY=\n"
+    key_run "a key: the run goes on" key "sdk.dir=/x\nMAPS_API_KEY=$value\n"
+    key_run "a key with spaces around it: the run goes on" key " MAPS_API_KEY : $value"
     rm -rf -- "$tmp"
     if [ $fails -eq 0 ]; then echo "android-ui-tests self-test: all passed"; return 0; fi
     echo "android-ui-tests self-test: $fails failed"; return 1
@@ -320,6 +356,8 @@ while [ $# -gt 0 ]; do
 done
 
 fail_env() { echo "android-ui-tests: $*" >&2; exit 2; }
+has_maps_key "$ROOT/local.properties" \
+    || fail_env "no Maps key: MAPS_API_KEY is empty or missing in $ROOT/local.properties, so the map would stay empty and its tests would fail. Set it (README, \"Android\") and run again."
 LOGCAT_FILE="$(logcat_path "$logcat_arg" "${TM_UI_STEP_LOG:-}")"
 [ -z "$LOGCAT_FILE" ] || rm -f -- "$LOGCAT_FILE" "$(evidence_path stream)" "$(evidence_path emulator)" "$(evidence_path boot)"
 

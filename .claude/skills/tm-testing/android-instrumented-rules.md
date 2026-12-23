@@ -9,6 +9,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   never started, wiped or installed on; never run `connectedDebugAndroidTest` by hand against whatever device
   is attached.
   The script switches the Play Store off on its own emulator: a Play services update during the tests ends the app's process.
+  It stops with exit 2 before the emulator starts when `MAPS_API_KEY` is empty or missing, and never prints the key.
 - **Names** are camelCase, not backtick sentences (a name with a space does not dex below API 30; `minSdk` is 26).
   Other naming as elsewhere.
 - **Find nodes by visible text** (`By.text`, `By.textContains`, `By.desc`). A `testTag` is a production
