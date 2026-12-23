@@ -52,7 +52,9 @@ struct TrackingMapView: UIViewRepresentable {
             longitude: startPoint.longitude,
             zoom: Self.defaultZoom
         )
-        return GMSMapView(options: options)
+        let mapView = GMSMapView(options: options)
+        mapView.delegate = context.coordinator
+        return mapView
     }
 
     func updateUIView(_ mapView: GMSMapView, context: Context) {
@@ -75,9 +77,16 @@ struct TrackingMapView: UIViewRepresentable {
 
         // The request handling (once per id, the write off the main actor, a dropped result for a request that is no
         // longer current, the reset after delivery) is `MapSnapshotRequestHandler`'s, so a package test drives it.
-        context.coordinator.snapshotRequests.handle(
+        let path = recordedPath
+        let drawnWait = coordinator.drawnWait
+        coordinator.snapshotRequests.handle(
             requestID: snapshotRequestID,
-            render: { renderMapSnapshot(mapView) },
+            // Neither closure keeps the map alive: the screen can close during the wait.
+            prepare: { [weak mapView] in
+                guard mapView.map({ Self.showWholePath(path, on: $0) }) == true else { return }
+                await drawnWait.wait(atMost: FinishSnapshotCamera.drawLimit)
+            },
+            render: { [weak mapView] in mapView.map { renderMapSnapshot($0) } },
             resetRequest: { snapshotRequestID = nil },
             deliver: onSnapshotReady
         )
@@ -186,6 +195,28 @@ struct TrackingMapView: UIViewRepresentable {
         }
     }
 
+    /// Moves the camera so that all of `path` is in the free box. False when it did not move: there is no path or no
+    /// size, or a Finish before this one moved it already.
+    private static func showWholePath(_ path: [Coordinates], on mapView: GMSMapView) -> Bool {
+        let mapSize = mapView.bounds.size
+        let box = FinishSnapshotCamera.freeBox(mapSize: mapSize)
+        guard !path.isEmpty, box != .zero else { return false }
+        // The box is around the picture's centre; with the safe area as padding, the camera's centre is another one.
+        mapView.paddingAdjustmentBehavior = .never
+        var bounds = GMSCoordinateBounds()
+        for point in path {
+            bounds = bounds.includingCoordinate(point.locationCoordinate)
+        }
+        let vertical = (mapSize.height - box.height) / 2
+        let horizontal = (mapSize.width - box.width) / 2
+        let insets = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        guard let fitted = mapView.camera(for: bounds, insets: insets) else { return false }
+        let camera = GMSCameraPosition(target: fitted.target, zoom: min(fitted.zoom, FinishSnapshotCamera.maxZoom))
+        guard camera != mapView.camera else { return false }
+        mapView.camera = camera
+        return true
+    }
+
     static func dismantleUIView(_ mapView: GMSMapView, coordinator: Coordinator) {
         coordinator.snapshotRequests.cancel()
     }
@@ -195,7 +226,7 @@ struct TrackingMapView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator {
+    final class Coordinator: NSObject, @preconcurrency GMSMapViewDelegate {
         var lastCameraCoordinates: Coordinates?
         /// True once a non-empty recorded path was handled (`cameraPlan(for:pathAlreadySeen:)`).
         var pathAlreadySeen = false
@@ -207,6 +238,11 @@ struct TrackingMapView: UIViewRepresentable {
         var recordedLines: [GMSPolyline] = []
         var marker: GMSMarker?
         let snapshotRequests = MapSnapshotRequestHandler()
+        let drawnWait = MapDrawnWait()
+
+        func mapViewSnapshotReady(_ mapView: GMSMapView) {
+            drawnWait.mapWasDrawn()
+        }
 
         func recolor(with colors: TrackingMapColors) {
             plannedLine?.strokeColor = colors.plannedLine

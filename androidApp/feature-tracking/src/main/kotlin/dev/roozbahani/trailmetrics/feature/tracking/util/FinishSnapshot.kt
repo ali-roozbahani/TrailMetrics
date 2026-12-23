@@ -1,0 +1,82 @@
+package dev.roozbahani.trailmetrics.feature.tracking.util
+
+import android.graphics.Bitmap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The picture of a finished activity, with the whole [path] inside [box] around its centre ([finishSnapshotBox]); null
+ * when the map gives none. Without a network the map's tiles may never come: after [MAP_DRAW_LIMIT] the picture is
+ * taken of what the map shows then. The camera stays where the picture was taken. Call it on the main thread.
+ */
+internal suspend fun GoogleMap.finishSnapshot(path: List<Coordinates>, box: IntSize): Bitmap? {
+    if (path.isNotEmpty() && box.width > 0 && box.height > 0) {
+        showWholePath(path, box)
+        withTimeoutOrNull(MAP_DRAW_LIMIT) { awaitLoaded() }
+    }
+    return suspendCancellableCoroutine { continuation ->
+        snapshot { bitmap -> continuation.resume(bitmap) }
+    }
+}
+
+private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize) {
+    val bounds = LatLngBounds.builder().apply {
+        path.forEach { include(LatLng(it.latitude, it.longitude)) }
+    }.build()
+    moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, box.width, box.height, 0))
+    if (cameraPosition.zoom > MAX_ZOOM) moveCamera(CameraUpdateFactory.zoomTo(MAX_ZOOM))
+}
+
+private suspend fun GoogleMap.awaitLoaded() = suspendCancellableCoroutine { continuation ->
+    setOnMapLoadedCallback { if (continuation.isActive) continuation.resume(Unit) }
+    continuation.invokeOnCancellation { setOnMapLoadedCallback(null) }
+}
+
+/**
+ * The part of the map's picture, around its centre, that stays free on the History card (`ActivityCard`,
+ * `design/history/spec.md`): the card crops the picture, and the chips at its top and the values at its bottom cover
+ * it.
+ */
+internal fun finishSnapshotBox(mapSize: IntSize, density: Density): IntSize = with(density) {
+    if (mapSize.width == 0 || mapSize.height == 0) return IntSize.Zero
+    // As `CardImageScale`: the picture fills the card's width, or the height the card gives it when that needs more.
+    val cardScale = max(
+        (mapSize.width - CARD_SIDE_MARGINS.toPx()) / mapSize.width,
+        CARD_IMAGE_HEIGHT.toPx() / mapSize.height
+    )
+    // The shorter side: a picture taken in landscape is cut at its sides on a card in portrait.
+    val width = min(mapSize.width, mapSize.height) - PATH_SIDE_MARGINS.toPx()
+    return IntSize(
+        width = width.roundToInt().coerceAtLeast(1),
+        height = (CARD_FREE_HEIGHT.toPx() / cardScale).roundToInt().coerceAtLeast(1)
+    )
+}
+
+private val CARD_SIDE_MARGINS = 32.dp
+
+/** The image's height on a card of 200 dp whose image has its centre at 38 % of the height and reaches the bottom. */
+private val CARD_IMAGE_HEIGHT = 248.dp
+
+/** Around the image's centre, 76 dp under the card's top: the chips end at about 40 dp, the values begin at 122. */
+private val CARD_FREE_HEIGHT = 64.dp
+
+/** Room for the position dot and the card's round corners. */
+private val PATH_SIDE_MARGINS = 48.dp
+
+/** A short path is not shown closer than the live map shows it. */
+private const val MAX_ZOOM = 15f
+
+internal val MAP_DRAW_LIMIT = 3.seconds
