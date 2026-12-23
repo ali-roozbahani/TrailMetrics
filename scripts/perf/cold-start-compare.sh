@@ -262,7 +262,8 @@ step_device() {
 
 # set_iterations <ColdStartBenchmark.kt>: BLOCK_LAUNCHES iterations; fails when the file has no such constant.
 set_iterations() {
-    sed -i '' "s/const val ITERATIONS = [0-9]*\$/const val ITERATIONS = $BLOCK_LAUNCHES/" "$1" \
+    # No `sed -i`: its form differs between macOS and the Linux of CI, which runs the self-test.
+    sed "s/const val ITERATIONS = [0-9]*\$/const val ITERATIONS = $BLOCK_LAUNCHES/" "$1" >"$1.new" && mv "$1.new" "$1" \
         && grep -q "const val ITERATIONS = $BLOCK_LAUNCHES\$" "$1" || { echo "the launches of a block could not be set in $1" >&2; return 1; }
 }
 
