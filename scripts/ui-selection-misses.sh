@@ -63,11 +63,15 @@ recent_misses() {
     awk -F '\t' -v from="$(($(now) - DAYS * 86400))" 'NF != 5 || $1 !~ /^[0-9]+$/ { bad = 1 } $1 >= from { n++ } END { if (bad) exit 1; print n + 0 }' "$MISSES" 2>/dev/null
 }
 
-# selects_for <commit> <platform>: did the rules of that commit have a selection for the platform?
+# selects_for <commit> <platform>: did the rules of that commit have a selection for the platform? 0 yes, 1 no, 2 not known.
 selects_for() {
     git -C "$ROOT" show "$1:config/workflow/scope.json" 2>/dev/null | python3 -I -S -c '
 import json, sys
-sys.exit(json.load(sys.stdin).get("ui_selection", {}).get("platform") != sys.argv[1])' "$2" 2>/dev/null
+try:
+    platform = json.load(sys.stdin).get("ui_selection", {}).get("platform")
+except Exception:
+    sys.exit(2)
+sys.exit(platform != sys.argv[1])' "$2" 2>/dev/null
 }
 
 # failed_classes <log>: `<target>/<Class>` of every test that failed, once each.
@@ -76,7 +80,7 @@ failed_classes() {
 }
 
 cmd_record() {
-    local platform="" log="" since="" failed commits commit answer class subject pr classes="" prs="" count path
+    local platform="" log="" since="" failed commits commit answer class subject pr classes="" prs="" count path rc
     local -a files
     while [ $# -gt 0 ]; do
         [ $# -ge 2 ] || usage
@@ -84,19 +88,30 @@ cmd_record() {
         shift 2
     done
     [ -n "$platform" ] && [ -n "$log" ] || usage
-    selects_for HEAD "$platform" || { echo "no selection for the UI tests of $platform: nothing can be missed"; return 0; }
+    selects_for HEAD "$platform"; rc=$?
+    case "$rc" in
+        0) ;;
+        1) echo "no selection for the UI tests of $platform: nothing can be missed"; return 0 ;;
+        *) unknown "whether the selection missed something: the rules of HEAD (config/workflow/scope.json) cannot be read" ;;
+    esac
     failed="$(failed_classes "$log")"
     [ -n "$failed" ] || unknown "whether the selection missed something: the log names no failed test"
     commits="$(git -C "$ROOT" rev-list --first-parent --no-merges "$since..HEAD" 2>/dev/null)" && [ -n "$since" ] \
         || unknown "whether the selection missed something: the commits since the last green run cannot be read"
     for commit in $commits; do
-        selects_for "$commit" "$platform" || continue
+        selects_for "$commit" "$platform"; rc=$?
+        [ "$rc" -ne 1 ] || continue
+        [ "$rc" -eq 0 ] || unknown "whether the selection missed something: the rules of ${commit:0:8} cannot be read"
         files=()
         while IFS= read -r -d '' path; do files+=("$path"); done \
             < <(git -C "$ROOT" diff --no-ext-diff --no-renames --name-only -z "$commit^" "$commit" 2>/dev/null)
         [ "${#files[@]}" -gt 0 ] || continue
         answer="$("$SCRIPT_DIR/classify-changes.sh" --root "$ROOT" --ui-select --files "${files[@]}" 2>/dev/null)"
-        [ "${answer%%$'\n'*}" = select ] || continue
+        case "${answer%%$'\n'*}" in
+            select) ;;
+            full) continue ;;
+            *) unknown "whether the selection missed something: ${commit:0:8} cannot be classified" ;;
+        esac
         subject="$(git -C "$ROOT" show -s --format=%s "$commit")"
         pr="$(sed -n 's/.*(#\([0-9][0-9]*\))$/#\1/p' <<< "$subject")"
         pr="${pr:-${commit:0:8}}"
@@ -208,6 +223,15 @@ self_test() {
     cp "$tmp/old-rules" "$repo/config/workflow/scope.json"; save app/cart/e.ts "before the selection (#11)"
     git -C "$repo" show HEAD~1:config/workflow/scope.json > "$repo/config/workflow/scope.json"; save docs.md "the selection comes (#12)"
     t "a commit whose rules had no selection ran everything" 0 "no new miss of the selection" "$SELF" --record --platform web --log "$tmp/log" --since "$base"
+    base="$(git -C "$repo" rev-parse HEAD)"
+    cp "$repo/config/workflow/scope.json" "$tmp/good-rules"
+    echo '{' > "$repo/config/workflow/scope.json"; save app/cart/f.ts "broken rules (#13)"
+    t "rules of HEAD that cannot be read: not known" 2 "the rules of HEAD" "$SELF" --record --platform web --log "$tmp/log" --since "$base"
+    cp "$tmp/good-rules" "$repo/config/workflow/scope.json"; save docs.md "the rules are back (#14)"
+    t "rules of a commit that cannot be read: not known" 2 "the rules of $(git -C "$repo" rev-parse --short=8 HEAD~1) cannot be read" "$SELF" --record --platform web --log "$tmp/log" --since "$base"
+    mkdir -p "$tmp/copy/lib" && cp "$SELF" "$tmp/copy/" && cp "$SCRIPT_DIR"/lib/* "$tmp/copy/lib/"
+    printf '#!/usr/bin/env bash\nexit 2\n' > "$tmp/copy/classify-changes.sh"; chmod +x "$tmp/copy/classify-changes.sh"
+    t "a classifier without an answer: not known" 2 "cannot be classified" "$tmp/copy/ui-selection-misses.sh" --record --platform web --log "$tmp/log" --since "$(git -C "$repo" rev-parse HEAD~1)"
     echo garbage > "$tmp/state/misses.tsv"
     t "records that cannot be read: not allowed" 2 "UNKNOWN" "$SELF" --allowed
     echo '{' > "$repo/config/workflow/project.json"

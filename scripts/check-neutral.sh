@@ -239,7 +239,7 @@ def scope_paths(node, in_allowlist=False):
         for key, value in node.items():
             if key in ("reason", "comment", "label", "why", "values"):
                 continue
-            if key in ("path", "paths", "folder", "target", "class_files", "classes", "always", "never"):
+            if key in ("path", "paths", "folder", "target", "classes", "always", "never"):
                 for item in (value if isinstance(value, list) else [value]):
                     if isinstance(item, str) and not in_allowlist:
                         for path in expand(item, values):

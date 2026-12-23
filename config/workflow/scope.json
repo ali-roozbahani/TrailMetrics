@@ -109,6 +109,7 @@
       "reason": "The gate's iOS UI test steps: the gate runs it. Its self-test, of the simulator log capture, is a `tooling` one."
     },
     { "path": "scripts/ui-flake.sh", "reason": "The gate records every UI-test step with it (self-test: `tooling`)." },
+    { "path": "scripts/ui-selection-misses.sh", "reason": "The gate asks it whether it may narrow a UI suite (self-test: `tooling`)." },
     {
       "path": "scripts/check-ui-emulator-free.sh",
       "reason": "The gate's check for a stray UI-test emulator before its long steps (self-test: `tooling`)."
