@@ -45,6 +45,7 @@ import dev.roozbahani.trailmetrics.feature.tracking.TrackingRoot
 import dev.roozbahani.trailmetrics.navigation.CoordinatesNavType
 import dev.roozbahani.trailmetrics.navigation.PlannedRoutePointsNavType
 import dev.roozbahani.trailmetrics.navigation.TrailMetricsBottomBar
+import dev.roozbahani.trailmetrics.navigation.navigateToTab
 import kotlin.reflect.typeOf
 import kotlinx.coroutines.flow.Flow
 import org.koin.androidx.compose.koinViewModel
@@ -259,6 +260,7 @@ fun TrailMetricsNavHost(
                 onActivityClicked = { activityId ->
                     navController.navigate(AppRoute.ActivityDetails(activityId))
                 },
+                onGoToRouteClicked = { navController.navigateToTab(AppRoute.RoutePlanning) },
                 bottomBar = { TrailMetricsBottomBar(navController) }
             )
         }

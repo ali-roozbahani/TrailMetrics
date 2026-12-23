@@ -58,7 +58,7 @@ class DetailsScreenMapThemeTest {
         val colors = assertNotNull(colorScheme)
         assertEquals(mapColorScheme, fakeMap.mapColorScheme)
         assertEquals(
-            listOf(colors.outline.toArgb(), colors.primary.toArgb()),
+            listOf(colors.onSurfaceVariant.copy(alpha = 0.6f).toArgb(), colors.primary.toArgb()),
             fakeMap.polylines.map { it.color },
             "the planned route, then the recorded path"
         )

@@ -42,30 +42,27 @@ fun TrailMetricsBottomBar(
     NavigationBar(modifier = modifier) {
         NavigationBarItem(
             selected = currentDestination.isRouteSelected<AppRoute.RoutePlanning>(),
-            onClick = {
-                navController.navigate(AppRoute.RoutePlanning) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onClick = { navController.navigateToTab(AppRoute.RoutePlanning) },
             icon = { Icon(Icons.Filled.Map, contentDescription = null) },
             label = { Text(stringResource(R.string.tab_route)) },
             colors = selectedTabColors
         )
         NavigationBarItem(
             selected = currentDestination.isRouteSelected<AppRoute.History>(),
-            onClick = {
-                navController.navigate(AppRoute.History) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onClick = { navController.navigateToTab(AppRoute.History) },
             icon = { Icon(Icons.Filled.History, contentDescription = null) },
             label = { Text(stringResource(R.string.tab_history)) },
             colors = selectedTabColors
         )
+    }
+}
+
+/** Opens a tab of the bottom bar: one entry per tab on the back stack, each tab's own state kept and restored. */
+internal fun NavHostController.navigateToTab(tab: AppRoute) {
+    navigate(tab) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

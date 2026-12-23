@@ -33,9 +33,9 @@ data class FoundPin(val minX: Int, val maxX: Int, val minY: Int, val maxY: Int, 
 }
 
 /**
- * The pixels of a screenshot, read by the screenshot class of the Route spec: whether the picture has settled, and
- * where the pins and the route line are. [density] is pixels per dp; rectangles and points are in pixels unless a
- * name says dp.
+ * The pixels of a screenshot, read by the screenshot classes of the design specs: whether the picture has settled, and
+ * where the pins, the route line and a color are. [density] is pixels per dp; rectangles and points are in pixels
+ * unless a name says dp.
  */
 class ScreenPixels(bitmap: Bitmap, private val density: Float) {
     val width: Int = bitmap.width
@@ -101,6 +101,14 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         return hits.toDouble() / SAMPLES
     }
 
+    /** The share of the pixels inside [area] that have [color], from 0 to 1. */
+    fun share(color: TokenColor, area: Rect): Double {
+        val rows = area.top.coerceIn(0, height) until area.bottom.coerceIn(0, height)
+        val columns = area.left.coerceIn(0, width) until area.right.coerceIn(0, width)
+        val hits = rows.sumOf { row -> columns.count { column -> matches(column, row, color, SHARE_TOLERANCE) } }
+        return hits.toDouble() / (rows.count() * columns.count()).coerceAtLeast(1)
+    }
+
     private fun hasColor(color: TokenColor, centerX: Float, centerY: Float, radius: Float): Boolean {
         val reach = radius.toInt()
         for (row in centerY.toInt() - reach..centerY.toInt() + reach) {
@@ -123,6 +131,7 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         const val HALF = 0.5f
         const val PIN_TOLERANCE = 40
         const val LINE_TOLERANCE = 28
+        const val SHARE_TOLERANCE = 2
         const val PIN_MIN_CELLS = 200
         val PIN_WIDTH_DP = 16..44
         val PIN_HEIGHT_DP = 24..52

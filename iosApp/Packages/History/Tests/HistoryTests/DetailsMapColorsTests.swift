@@ -20,7 +20,7 @@ final class DetailsMapColorsTests: XCTestCase {
         for (scheme, style) in [(ColorScheme.light, UIUserInterfaceStyle.light), (.dark, .dark)] {
             let colors = DetailsMapColors(colorScheme: scheme)
 
-            XCTAssertEqual(colors.plannedLine, resolved(.outline, style))
+            XCTAssertEqual(colors.plannedLine, resolved(.onSurfaceVariant, style).withAlphaComponent(0.6))
             XCTAssertEqual(colors.recordedLine, resolved(.primary, style))
             XCTAssertEqual(colors.startPin, resolved(.primary, style))
         }

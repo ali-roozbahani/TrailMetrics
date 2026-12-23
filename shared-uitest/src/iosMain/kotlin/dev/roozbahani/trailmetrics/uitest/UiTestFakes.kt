@@ -178,6 +178,7 @@ internal class UiTestActivityHistoryRepository(
     private val activities = MutableStateFlow(
         scenario.streakLastActiveDaysAgo?.let { UiTestFixtures.streakActivities(it) } ?: when {
             scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
+            scenario.seedsTwoMonths -> UiTestFixtures.activitiesOverTwoMonths
             scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)
             else -> emptyList()
         }
@@ -186,6 +187,7 @@ internal class UiTestActivityHistoryRepository(
 
     init {
         if (scenario.seedsSnapshot) writeSeededSnapshotFile()
+        if (scenario.seedsTwoMonths) writeMapSnapshotFiles(UiTestFixtures.activitiesOverTwoMonths)
     }
 
     @Throws(Exception::class, CancellationException::class)
@@ -253,30 +255,40 @@ internal class UiTestDeleteFailedException : Exception("UI test scenario FailedD
  * launch's file. A failure stops the launch: a scenario that cannot seed its file would make the UI test's red mean
  * nothing.
  */
-// createDirectoryAtPath takes the error out-parameter; NSData's base64 initializer is a beta interop API
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+@OptIn(BetaInteropApi::class) // NSData's base64 initializer
 internal fun writeSeededSnapshotFile() {
-    val directory = (NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask)
-        .firstOrNull() as? NSURL)?.path
-    checkNotNull(directory) { "No Application Support directory for the seeded snapshot" }
     val encoded = UiTestFixtures.SEEDED_SNAPSHOT_PNG_BASE64
     val data = checkNotNull(NSData.create(base64EncodedString = encoded, options = 0u)) {
         "The seeded snapshot is not valid base64"
     }
+    writeSnapshotFile(data, UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME)
+}
+
+/** Writes [UiTestMapImage] under the snapshot name of each of [activities] with one, as [writeSeededSnapshotFile]. */
+internal fun writeMapSnapshotFiles(activities: List<ActivityRecord>) {
+    val image = UiTestMapImage.png()
+    activities.mapNotNull { it.snapshotFilePath }.forEach { fileName -> writeSnapshotFile(image, fileName) }
+}
+
+@OptIn(ExperimentalForeignApi::class) // createDirectoryAtPath takes the error out-parameter
+private fun writeSnapshotFile(data: NSData, fileName: String) {
+    val directory = (NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask)
+        .firstOrNull() as? NSURL)?.path
+    checkNotNull(directory) { "No Application Support directory for the seeded snapshot" }
     NSFileManager.defaultManager.createDirectoryAtPath(
         directory,
         withIntermediateDirectories = true,
         attributes = null,
         error = null
     )
-    check(data.writeToFile("$directory/${UiTestFixtures.SEEDED_SNAPSHOT_FILE_NAME}", atomically = true)) {
-        "The seeded snapshot could not be written"
+    check(data.writeToFile("$directory/$fileName", atomically = true)) {
+        "The seeded snapshot $fileName could not be written"
     }
 }
 
-/** The wall clock stands at [UiTestFixtures.STREAK_NOW_EPOCH_MILLIS]; elapsed time is the real one. */
-internal class UiTestStreakClock : Clock by SystemClock() {
-    override fun nowMillis(): Long = UiTestFixtures.STREAK_NOW_EPOCH_MILLIS
+/** The wall clock stands at [nowEpochMillis]; elapsed time is the real one. */
+internal class UiTestFixedClock(private val nowEpochMillis: Long) : Clock by SystemClock() {
+    override fun nowMillis(): Long = nowEpochMillis
 }
 
 internal object UiTestUtcTimeZone : LocalTimeZone {

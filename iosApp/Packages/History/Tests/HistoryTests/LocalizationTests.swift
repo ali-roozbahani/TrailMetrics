@@ -13,7 +13,7 @@ final class LocalizationTests: XCTestCase {
         LocalizationAssertions.assertResolves(
             key: "delete_activity_title", to: "Delete this activity?", in: .module)
         LocalizationAssertions.assertResolves(
-            key: "No Activities yet", to: "No Activities yet", in: .module)
+            key: "No activities yet", to: "No activities yet", in: .module)
     }
 
     func test_stringLocalizedWithPackageBundle_returnsCatalogValue() {

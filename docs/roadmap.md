@@ -107,8 +107,8 @@ Design: part of `design/route/` (pill). Board: `streak-rule-and-pill` (one task,
 - [x] Spec updated: D+5 "Ends tomorrow", D+6 "Ends today".
 
 ### P6 History and Detail redesign
-Design: to be made (History list, Detail, Repeat route button). Board: none yet.
-- [ ] Design delivered and approved by owner.
+Design: `design/history/` (delivered). Board: none (one task, no epic: owner decision of 2026-12-22).
+- [x] Design delivered and approved by owner. (2026-12-22)
 - [ ] History and Detail match the design on both platforms, including empty state.
 - [ ] Detail has a "Repeat route" button (behaviour is P4).
 - [ ] Both UI suites green. Owner checked it on a real device.

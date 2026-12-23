@@ -105,6 +105,82 @@ internal object UiTestFixtures {
         "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAGklEQVR42mPQqzWiCmIYNWjUoFGDRg2iDAEA" +
             "ZtxLkNhn+AEAAAAASUVORK5CYII="
 
+    /** The file of an activity's image in the Application Support directory ([UiTestScenario.HistoryOverTwoMonths]). */
+    fun mapSnapshotFileName(activityId: Long): String = "uitest_history_map_$activityId.png"
+
+    /** The planned route of the first of [activitiesOverTwoMonths]: about 1.5 km across, its corners off the path. */
+    private val plannedOverTwoMonths = listOf(
+        Coordinates(52.5200, 13.4050),
+        Coordinates(52.5290, 13.4110),
+        Coordinates(52.5270, 13.4230),
+        Coordinates(52.5180, 13.4260),
+        Coordinates(52.5140, 13.4140),
+        Coordinates(52.5200, 13.4050)
+    )
+
+    /** The recorded path of each of [activitiesOverTwoMonths], cut in two segments by a Pause at [PAUSED_AT_INDEX]. */
+    private val pathOverTwoMonths = listOf(
+        Coordinates(52.5200, 13.4050),
+        Coordinates(52.5240, 13.4060),
+        Coordinates(52.5275, 13.4130),
+        Coordinates(52.5265, 13.4200),
+        Coordinates(52.5230, 13.4245),
+        Coordinates(52.5185, 13.4235),
+        Coordinates(52.5160, 13.4150),
+        Coordinates(52.5190, 13.4070)
+    )
+    private const val PAUSED_AT_INDEX = 4
+
+    /**
+     * Newest first, the values of design/history/index.html, the times in UTC: Sun 20 Dec 09:14, Sat 12 Dec 14:02,
+     * Fri 27 Nov 18:40 and Sun 15 Nov 2026 08:55. The third has no calories.
+     */
+    val activitiesOverTwoMonths = listOf(
+        activityOverTwoMonths(
+            id = 1L, startedAt = 1_797_758_040_000L, distanceMeters = 5_230.0, durationSeconds = 1_868L,
+            calories = 412.0
+        ).copy(plannedRoutePoints = plannedOverTwoMonths),
+        activityOverTwoMonths(
+            id = 2L, startedAt = 1_797_084_120_000L, distanceMeters = 21_400.0, durationSeconds = 3_891L,
+            calories = 655.0
+        ).copy(activityType = ActivityType.Cycling),
+        activityOverTwoMonths(
+            id = 3L, startedAt = 1_795_804_800_000L, distanceMeters = 2_810.0, durationSeconds = 2_302L,
+            calories = null
+        ).copy(activityType = ActivityType.Walking),
+        activityOverTwoMonths(
+            id = 4L, startedAt = 1_794_732_900_000L, distanceMeters = 7_020.0, durationSeconds = 2_650L,
+            calories = 540.0
+        ).copy(snapshotFilePath = null)
+    )
+
+    /** 2027-01-31 12:00 UTC: long enough after [activitiesOverTwoMonths] that Route shows no streak. */
+    const val AFTER_TWO_MONTHS_EPOCH_MILLIS = 1_801_396_800_000L
+
+    private const val MILLIS_PER_SECOND = 1_000L
+
+    /** A run with an image and no planned route. */
+    private fun activityOverTwoMonths(
+        id: Long,
+        startedAt: Long,
+        distanceMeters: Double,
+        durationSeconds: Long,
+        calories: Double?
+    ) = ActivityRecord(
+        id = id,
+        activityType = ActivityType.Running,
+        startedAtEpochMillis = startedAt,
+        endedAtEpochMillis = startedAt + durationSeconds * MILLIS_PER_SECOND,
+        distanceMeters = distanceMeters,
+        durationMillis = durationSeconds * MILLIS_PER_SECOND,
+        averageSpeedMetersPerSecond = (distanceMeters / durationSeconds).toFloat(),
+        calories = calories,
+        plannedRoutePoints = emptyList(),
+        actualPath = pathOverTwoMonths,
+        snapshotFilePath = mapSnapshotFileName(id),
+        actualPathSegmentStarts = listOf(PAUSED_AT_INDEX)
+    )
+
     /** 2025-10-15 12:00 UTC: the wall clock of the streak scenarios. */
     const val STREAK_NOW_EPOCH_MILLIS = 1_760_529_600_000L
 

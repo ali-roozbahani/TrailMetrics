@@ -8,22 +8,29 @@ import GoogleMaps
 import SharedKit
 import SwiftUI
 
-/// A static, non-interactive counterpart to `Tracking`'s `TrackingMapView`: the same
-/// dual-polyline idea (planned route vs. actual/traveled path), but rendered once for a
-/// completed activity rather than updated live — no current-location marker, no
-/// snapshot-request plumbing, just a single start/finish marker and a camera fit to the
-/// recorded path's bounds. Only the theme can change while it is shown.
+/// A static counterpart to `Tracking`'s `TrackingMapView`: the same dual-polyline idea
+/// (planned route vs. actual/traveled path), but drawn once for a completed activity rather
+/// than updated live: no current-location marker, no snapshot-request plumbing, just a single
+/// start/finish marker and a camera that fits the recorded path and the plan. Only the theme and
+/// the insets can change while it is shown.
 struct DetailsMapView: UIViewRepresentable {
     private static let defaultZoom: Float = 15
-    private static let boundsPadding: CGFloat = 48
+    /// Around the fitted points, inside the insets: the start pin, about 40 pt tall, stays clear of the buttons.
+    private static let boundsPadding = TrailSpacing.space7
+    // design/history/index.html.
+    private static let recordedLineWidth: CGFloat = 6
+    private static let plannedLineWidth: CGFloat = 5
 
     let plan: DetailsMapPlan
+    /// What covers the map's edges; nil until it is measured, and then the camera is not fitted yet.
+    let insets: DetailsMapInsets?
+    /// Set once the map has rendered its tiles for the first time.
+    @Binding var isMapLoaded: Bool
     /// The app's effective theme, which can differ from the system's.
     @Environment(\.colorScheme) private var colorScheme
 
     func makeUIView(context: Context) -> GMSMapView {
-        let boundsPoints = plan.boundsPoints
-        let initialCoordinate = boundsPoints.first?.locationCoordinate ?? kCLLocationCoordinate2DInvalid
+        let initialCoordinate = plan.startPoint?.locationCoordinate ?? kCLLocationCoordinate2DInvalid
 
         let options = GMSMapViewOptions()
         options.frame = .zero
@@ -32,6 +39,9 @@ struct DetailsMapView: UIViewRepresentable {
             zoom: Self.defaultZoom
         )
         let mapView = GMSMapView(options: options)
+        mapView.delegate = context.coordinator
+        // The insets are measured from the map's own edges, under the bars: they hold the safe area.
+        mapView.paddingAdjustmentBehavior = .never
 
         if !plan.plannedLine.isEmpty {
             let path = GMSMutablePath()
@@ -39,7 +49,7 @@ struct DetailsMapView: UIViewRepresentable {
                 path.add(point.locationCoordinate)
             }
             let polyline = GMSPolyline(path: path)
-            polyline.strokeWidth = 4
+            polyline.strokeWidth = Self.plannedLineWidth
             polyline.map = mapView
             context.coordinator.plannedLine = polyline
         }
@@ -51,7 +61,8 @@ struct DetailsMapView: UIViewRepresentable {
                 path.add(point.locationCoordinate)
             }
             let polyline = GMSPolyline(path: path)
-            polyline.strokeWidth = 4
+            polyline.strokeWidth = Self.recordedLineWidth
+            polyline.zIndex = 1
             polyline.map = mapView
             context.coordinator.recordedLines.append(polyline)
         }
@@ -63,31 +74,36 @@ struct DetailsMapView: UIViewRepresentable {
             context.coordinator.startMarker = marker
         }
 
-        // Deferred to the next run loop turn: `mapView`'s frame is still `.zero` here,
-        // before SwiftUI's own layout pass has sized it to the `.frame(height:)` applied
-        // where this view is embedded — fitting bounds against a zero-sized view produces
-        // a degenerate camera. Same "wait out the current update pass" idiom already used
-        // for the snapshot-reset in `TrackingMapView.updateUIView`.
-        if boundsPoints.count > 1 {
-            DispatchQueue.main.async {
-                var bounds = GMSCoordinateBounds()
-                for point in boundsPoints {
-                    bounds = bounds.includingCoordinate(point.locationCoordinate)
-                }
-                mapView.moveCamera(.fit(bounds, withPadding: Self.boundsPadding))
-            }
-        }
-
         return mapView
     }
 
-    /// Runs right after `makeUIView` too, which leaves the colors to it.
+    /// Runs right after `makeUIView` too, which leaves the colors and the camera to it.
     func updateUIView(_ mapView: GMSMapView, context: Context) {
         let coordinator = context.coordinator
-        guard coordinator.shownColorScheme != colorScheme else { return }
-        coordinator.shownColorScheme = colorScheme
-        mapView.overrideUserInterfaceStyle = UIUserInterfaceStyle(colorScheme)
-        coordinator.recolor(with: DetailsMapColors(colorScheme: colorScheme))
+        coordinator.onTilesRendered = { if !isMapLoaded { isMapLoaded = true } }
+        if coordinator.shownColorScheme != colorScheme {
+            coordinator.shownColorScheme = colorScheme
+            mapView.overrideUserInterfaceStyle = UIUserInterfaceStyle(colorScheme)
+            coordinator.recolor(with: DetailsMapColors(colorScheme: colorScheme))
+        }
+        if let insets, coordinator.shownInsets != insets {
+            coordinator.shownInsets = insets
+            fitCamera(of: mapView, in: insets)
+        }
+    }
+
+    private func fitCamera(of mapView: GMSMapView, in insets: DetailsMapInsets) {
+        mapView.padding = UIEdgeInsets(top: insets.top, left: 0, bottom: insets.bottom, right: 0)
+        guard plan.fitsCamera else { return }
+        var bounds = GMSCoordinateBounds()
+        for point in plan.boundsPoints {
+            bounds = bounds.includingCoordinate(point.locationCoordinate)
+        }
+        // On the next main-actor turn: the map may not have its size yet in this update pass, and fitting
+        // bounds against a zero-sized view gives a degenerate camera (as `RouteMapView`).
+        Task { @MainActor [weak mapView] in
+            mapView?.moveCamera(.fit(bounds, withPadding: Self.boundsPadding))
+        }
     }
 
     func makeCoordinator() -> Coordinator {
@@ -95,8 +111,10 @@ struct DetailsMapView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator {
+    final class Coordinator: NSObject, @preconcurrency GMSMapViewDelegate {
         var shownColorScheme: ColorScheme?
+        var shownInsets: DetailsMapInsets?
+        var onTilesRendered: () -> Void = {}
         var plannedLine: GMSPolyline?
         var recordedLines: [GMSPolyline] = []
         var startMarker: GMSMarker?
@@ -111,6 +129,10 @@ struct DetailsMapView: UIViewRepresentable {
                 line.strokeColor = colors.recordedLine
             }
             startMarker?.icon = pinImage(colors.startPin)
+        }
+
+        func mapViewDidFinishTileRendering(_ mapView: GMSMapView) {
+            onTilesRendered()
         }
     }
 }

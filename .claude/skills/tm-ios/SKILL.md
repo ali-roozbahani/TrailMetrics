@@ -206,7 +206,7 @@ fails, so observe through a use case that turns the failure into a value on the 
   `AppRouteActivityDetails`) is the single source of destinations and their data. Never
   define a Swift-only route enum.
 - Each tab owns a `NavigationStack(path:)` with a `NavigationPath` in `ContentView.swift`.
-  Feature views request navigation through a closure parameter (`HistoryView(onActivitySelected:)`,
+  Feature views request navigation through a closure parameter (`HistoryView(onActivitySelected:onGoToRoute:)`,
   `RouteView { startPoint, plannedRoutePoints, activityType in ... }`). They don't push
   onto the path themselves.
 - Don't push a bridged `AppRoute` value directly. Wrap it in a private UUID-keyed
@@ -223,14 +223,14 @@ fails, so observe through a use case that turns the failure into a value on the 
 - The View owns its ViewModel as `@StateObject private var viewModel`. When the ViewModel
   needs init arguments, use `_viewModel = StateObject(wrappedValue: ...)` in the View's
   `init` (see `DetailsView`, `TrackingView`). Don't pass a ViewModel down the view tree.
-  Child views get plain values and closures (`ActivityRow(activity:onDeleteClicked:)`).
+  Child views get plain values and closures (`HistoryCard(activity:snapshotURL:)`).
 - `@State` is only for view-local UI state (a pending-delete alert target, a local
   `NavigationPath`), not application state.
 - Consume events in `.task { for await event in viewModel.makeEventsStream() { handle(event) } }`
   with an exhaustive `switch` in `handle(_:)`.
 - Colors come from `DesignSystem` (`TrailColor.primary`); no ad-hoc RGB literals in features.
-- The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), the palette and
-  type scale `design/tokens.json`. The colors follow the tokens (`scripts/check-design-tokens.sh` compares them), and the
+- The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), of History and
+  Detail `design/history/spec.md` (visuals: `design/history/index.html`), the palette and type scale `design/tokens.json`. The colors follow the tokens (`scripts/check-design-tokens.sh` compares them), and the
   Route layout follows its spec.
 - No `accessibilityIdentifier` for UI tests where text finds the element; only where it cannot
   (image-only buttons, rows, changing labels), named `<screen>.<element>` (`tm-testing`, "XCUITest", `xcuitest-rules.md`).

@@ -51,9 +51,7 @@ public struct DetailsView: View {
                     onDeleteClicked: { showDeleteConfirmation = true }
                 )
             } else {
-                Text("Activity Not Found", bundle: .module)
-                    .font(.body)
-                    .foregroundStyle(TrailColor.onSurfaceVariant)
+                ActivityNotFound(onBackClicked: { dismiss() })
             }
         }
         // No system nav bar here: Back and Delete are both custom circular buttons
@@ -75,83 +73,89 @@ public struct DetailsView: View {
     }
 }
 
+/// The activity on a full-screen map with the panel over it (design/history/spec.md, "Detail panel").
 private struct DetailsContent: View {
     let activity: ActivityRecord
     let onBackClicked: () -> Void
     let onDeleteClicked: () -> Void
-    /// The metrics follow the locale SwiftUI hands down (the system's, or the one a scene or a test sets).
-    @Environment(\.locale) private var locale
+    /// The map's frame (the whole screen) and the edges of what covers it, all in the global space, for the map's
+    /// padding (`DetailsMapInsets`) and the panel's largest height.
+    @State private var mapFrame: CGRect = .zero
+    @State private var topBarMaxY: CGFloat?
+    @State private var panelMinY: CGFloat?
+    @State private var safeAreaBottom: CGFloat = 0
+    @State private var isMapLoaded = false
 
     var body: some View {
-        let format = MetricsFormat(locale: locale)
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                DetailsMapView(plan: DetailsMapPlan(activity: activity))
-                .frame(height: 280)
+        let plan = DetailsMapPlan(activity: activity)
+        ZStack {
+            DetailsMapView(
+                plan: plan,
+                insets: DetailsMapInsets(mapFrame: mapFrame, topBarMaxY: topBarMaxY, panelMinY: panelMinY),
+                isMapLoaded: $isMapLoaded
+            )
+            // Measured inside `ignoresSafeArea`: outside it the frame ends at the safe area.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { mapFrame = $0 }
+            .ignoresSafeArea()
+            .accessibilityIdentifier(isMapLoaded ? "details.map.loaded" : "details.map")
 
-                topBar
-                    .padding()
+            VStack(spacing: 0) {
+                DetailsTopBar(onBackClicked: onBackClicked, onDeleteClicked: onDeleteClicked)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { topBarMaxY = $0 }
+                Spacer(minLength: 0)
+                DetailsPanel(
+                    activity: activity,
+                    showsLegend: plan.showsLegend,
+                    maxHeight: DetailsPanelLayout.maxHeight(screenHeight: mapFrame.height)
+                )
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelMinY = $0 }
+                .padding(.horizontal, TrailSpacing.space3)
+                .padding(.bottom, DetailsPanelLayout.bottomPadding(safeAreaBottom: safeAreaBottom))
             }
-
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    HistoryMetricCell(
-                        label: Text("metric_distance", bundle: .module),
-                        value: format.distance(meters: activity.distanceMeters),
-                        systemImage: "point.topleft.down.curvedto.point.bottomright.up"
-                    )
-                    HistoryMetricCell(
-                        label: Text("metric_duration", bundle: .module),
-                        value: format.elapsedTime(milliseconds: activity.durationMillis),
-                        systemImage: "timer"
-                    )
-                }
-                HStack(spacing: 8) {
-                    HistoryMetricCell(
-                        label: Text("Avg. Speed", bundle: .module),
-                        value: format.speed(
-                            metersPerSecond: activity.averageSpeedMetersPerSecond.map { Double($0.floatValue) }
-                        ),
-                        systemImage: "speedometer"
-                    )
-                    HistoryMetricCell(
-                        label: Text("metric_calories", bundle: .module),
-                        value: format.calories(kilocalories: activity.calories?.doubleValue),
-                        systemImage: "flame"
-                    )
-                }
-            }
-            .padding(12)
-            .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: 16))
-            .padding(12)
-
-            Spacer()
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeAreaBottom = $0 }
         }
     }
+}
 
-    // Mirrors Route's `topBar` (RouteView.swift): an HStack of circular
-    // buttons with a Spacer between, so Back and Delete share one
-    // padding value and land in the same row by construction.
-    private var topBar: some View {
+/// Back and, with an activity, Delete, in one row so that they line up by construction.
+private struct DetailsTopBar: View {
+    let onBackClicked: () -> Void
+    var onDeleteClicked: (() -> Void)?
+
+    var body: some View {
         HStack {
-            Button(action: onBackClicked) {
-                Image(systemName: "chevron.left")
-                    .foregroundStyle(TrailColor.onSurface)
-                    .padding(12)
-                    .background(TrailColor.surface, in: Circle())
-            }
-            .accessibilityLabel(Text("Back", bundle: .module))
-
+            RoundMapButton(
+                label: Text("Back", bundle: .module),
+                systemImage: "chevron.left",
+                iconColor: TrailColor.onSurface,
+                action: onBackClicked
+            )
             Spacer()
-
-            Button(action: onDeleteClicked) {
-                Image(systemName: "trash")
-                    .foregroundStyle(TrailColor.error)
-                    .padding(12)
-                    .background(TrailColor.surface, in: Circle())
+            if let onDeleteClicked {
+                RoundMapButton(
+                    label: Text("delete_button", bundle: .module),
+                    systemImage: "trash",
+                    iconColor: TrailColor.error,
+                    action: onDeleteClicked
+                )
+                .accessibilityIdentifier("details.deleteButton")
             }
-            .accessibilityLabel(Text("delete_button", bundle: .module))
-            .accessibilityIdentifier("details.deleteButton")
+        }
+        .padding(.horizontal, TrailSpacing.space4)
+    }
+}
+
+/// The fallback for an activity that cannot be loaded: never a dead end (design/history/spec.md, "Unchanged").
+private struct ActivityNotFound: View {
+    let onBackClicked: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Text("Activity Not Found", bundle: .module)
+                .font(.body)
+                .foregroundStyle(TrailColor.onSurfaceVariant)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            DetailsTopBar(onBackClicked: onBackClicked)
         }
     }
 }

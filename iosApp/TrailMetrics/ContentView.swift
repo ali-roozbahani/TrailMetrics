@@ -74,7 +74,7 @@ struct ContentView: View {
                 }
                 .tag(AppTab.route)
 
-            HistoryTab()
+            HistoryTab(onGoToRoute: { selectedTab = .route })
                 .tabItem {
                     Label { Text("History", bundle: .main) } icon: { Image(systemName: "clock.arrow.circlepath") }
                 }
@@ -170,18 +170,23 @@ private struct TrackingDestination: Hashable {
 
 private struct HistoryTab: View {
     @State private var path = NavigationPath()
+    let onGoToRoute: () -> Void
 
     var body: some View {
         NavigationStack(path: $path) {
-            HistoryView { activityId in
-                path.append(
-                    ActivityDetailsDestination(
-                        route: AppRouteActivityDetails(activityId: activityId)
+            HistoryView(
+                onActivitySelected: { activityId in
+                    path.append(
+                        ActivityDetailsDestination(
+                            route: AppRouteActivityDetails(activityId: activityId)
+                        )
                     )
-                )
-            }
+                },
+                onGoToRoute: onGoToRoute
+            )
             .navigationDestination(for: ActivityDetailsDestination.self) { destination in
                 DetailsView(activityId: destination.route.activityId)
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
     }

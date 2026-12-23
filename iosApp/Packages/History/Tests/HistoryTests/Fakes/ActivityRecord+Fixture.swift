@@ -9,6 +9,7 @@ import SharedKit
 extension ActivityRecord {
     static func fixture(
         id: Int64,
+        startedAtEpochMillis: Int64 = 1_000,
         snapshotFilePath: String? = nil,
         plannedRoutePoints: [Coordinates] = [],
         actualPath: [Coordinates] = [],
@@ -17,8 +18,8 @@ extension ActivityRecord {
         ActivityRecord(
             id: id,
             activityType: .running,
-            startedAtEpochMillis: 1_000,
-            endedAtEpochMillis: 61_000,
+            startedAtEpochMillis: startedAtEpochMillis,
+            endedAtEpochMillis: startedAtEpochMillis + 60_000,
             distanceMeters: 250,
             durationMillis: 60_000,
             averageSpeedMetersPerSecond: KotlinFloat(value: 4.2),

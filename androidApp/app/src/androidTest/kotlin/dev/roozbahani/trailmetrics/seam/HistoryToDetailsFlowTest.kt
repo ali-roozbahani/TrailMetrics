@@ -17,8 +17,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.text.DateFormat
-import java.util.Date
 import kotlin.test.assertNotNull
 
 /**
@@ -48,10 +46,9 @@ class HistoryToDetailsFlowTest {
 
     @Test
     fun tappingTheSeededHistoryRowOpensItsDetails() {
-        // The texts as the screens format them, in the device's locale (its units and date format).
+        // The texts as the screens format them, in the device's locale.
         val metricTexts = MetricTexts(context.resources.configuration.locales[0], context.resources)
-        val startedAt = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-            .format(Date(SEEDED.startedAtEpochMillis))
+        val distance = metricTexts.distance(SEEDED.distanceMeters)
         // Only Details shows the average speed; the History row does not.
         val averageSpeed = metricTexts.speed(SEEDED.averageSpeedMetersPerSecond)
 
@@ -63,13 +60,13 @@ class HistoryToDetailsFlowTest {
             historyTab.click()
 
             val row = assertNotNull(
-                device.wait(Until.findObject(By.pkg(packageName).textContains(startedAt)), WAIT_MS),
-                "the History list does not show the seeded activity's row (its start time \"$startedAt\")"
+                device.wait(Until.findObject(By.pkg(packageName).textContains(distance)), WAIT_MS),
+                "the History list does not show the seeded activity's row (its distance \"$distance\")"
             )
             row.click()
 
             assertNotNull(
-                device.wait(Until.findObject(By.pkg(packageName).text(averageSpeed)), WAIT_MS),
+                device.wait(Until.findObject(By.pkg(packageName).textContains(averageSpeed)), WAIT_MS),
                 "the Details screen of the seeded activity is not shown (no average speed \"$averageSpeed\")"
             )
         }

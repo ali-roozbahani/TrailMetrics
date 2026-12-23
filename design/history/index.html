@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailMetrics History and Detail design</title>
+<meta name="claude:search" content="Design of the History list and the activity Detail screen of the TrailMetrics app. Every state on phone frames, switchable between Android and iOS and between light and dark themes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root,[data-theme=light]{--primary:#1b6d24;--on-primary:#ffffff;--primary-container:#a3f69c;--on-primary-container:#002204;--secondary:#52634f;--on-secondary:#ffffff;--secondary-container:#d6e8ce;--on-secondary-container:#111f0f;--tertiary:#38656a;--on-tertiary:#ffffff;--tertiary-container:#bcebf0;--on-tertiary-container:#002023;--error:#ba1a1a;--on-error:#ffffff;--error-container:#ffdad6;--on-error-container:#410002;--background:#fcfdf6;--on-background:#1a1c19;--surface:#fcfdf6;--on-surface:#1a1c19;--surface-variant:#dee5d8;--on-surface-variant:#424940;--outline:#72796f;--outline-variant:#c2c9bd;--inverse-surface:#2f312d;--inverse-on-surface:#f0f1eb;--inverse-primary:#88d982;--surface-container-lowest:#ffffff;--surface-container-low:#f3f4ee;--surface-container:#eeeee8;--surface-container-high:#e8e9e2;--surface-container-highest:#e2e3dd;--warning:#f4bf2a;--on-warning:#3f2e00;--warning-container:#ffdf99;--on-warning-container:#251a00;--waypoint:#c62828;--scrim:#000000;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--touch-android:48px;--touch-ios:44px;--radius-xs:4px;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:28px;--radius-full:9999px;--elevation-1:0 1px 3px 1px rgba(0,0,0,0.15), 0 1px 2px 0 rgba(0,0,0,0.30);--elevation-2:0 2px 6px 2px rgba(0,0,0,0.15), 0 1px 2px 0 rgba(0,0,0,0.30);--elevation-3:0 4px 8px 3px rgba(0,0,0,0.15), 0 1px 3px 0 rgba(0,0,0,0.30);}
+[data-theme=dark]{--primary:#88d982;--on-primary:#003909;--primary-container:#005312;--on-primary-container:#a3f69c;--secondary:#baccb3;--on-secondary:#253423;--secondary-container:#3b4b38;--on-secondary-container:#d6e8ce;--tertiary:#a0cfd4;--on-tertiary:#00363b;--tertiary-container:#1f4d52;--on-tertiary-container:#bcebf0;--error:#ffb4ab;--on-error:#690005;--error-container:#93000a;--on-error-container:#ffb4ab;--background:#1a1c19;--on-background:#e2e3dd;--surface:#1a1c19;--on-surface:#e2e3dd;--surface-variant:#424940;--on-surface-variant:#c2c9bd;--outline:#8c9388;--outline-variant:#424940;--inverse-surface:#e2e3dd;--inverse-on-surface:#2f312d;--inverse-primary:#1b6d24;--surface-container-lowest:#0c0f0c;--surface-container-low:#1a1c19;--surface-container:#1e201d;--surface-container-high:#282b27;--surface-container-highest:#333531;--warning:#f4bf2a;--on-warning:#3f2e00;--warning-container:#5a4300;--on-warning-container:#ffdf99;--waypoint:#c62828;--scrim:#000000;}
+:root{--map-bg:#E9EBE3;--map-road:#fff;--map-park:#CFE8CF;--map-water:#BFD9EC}
+[data-theme=dark]{--map-bg:#2B2E2A;--map-road:#454A43;--map-park:#26402A;--map-water:#1F3A4D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-container-low);color:var(--on-surface);font-family:Roboto,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--outline-variant);padding:12px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+header h1{font-size:18px;line-height:24px;margin:0 16px 0 0;font-weight:500}
+.tg{display:flex;border:1px solid var(--outline);border-radius:var(--radius-full);overflow:hidden}
+.tg button{border:0;background:transparent;color:var(--on-surface);font:500 14px/20px Roboto,system-ui,sans-serif;padding:8px 16px;cursor:pointer}
+.tg button+button{border-left:1px solid var(--outline)}
+.tg button[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+.lbl{font-size:12px;color:var(--on-surface-variant);margin-right:-8px}
+main{padding:24px;display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+figure{margin:0}
+figcaption{margin-top:12px;font-size:13px;line-height:18px;color:var(--on-surface-variant)}
+figcaption b{display:block;font-size:14px;color:var(--on-surface);font-weight:500}
+figcaption code{font-size:12px;background:var(--surface-container-high);padding:1px 6px;border-radius:var(--radius-xs)}
+.phone{position:relative;overflow:hidden;background:var(--map-bg);box-shadow:var(--elevation-3);border-radius:36px;color:var(--on-surface)}
+.ios{font-family:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif}
+.abs{position:absolute}
+.sb{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:0 28px;align-items:center;font-size:14px;font-weight:500;color:#1B1C18}
+[data-theme=dark] .sb{color:#fff}
+.fab{position:absolute;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-full);background:var(--surface);color:var(--primary);box-shadow:var(--elevation-1)}
+.stack{position:absolute;left:12px;right:12px;display:flex;flex-direction:column;gap:12px}
+.mrow{display:flex;justify-content:space-between;align-items:flex-end}
+.logo{font:500 15px/16px Roboto,system-ui,sans-serif;color:var(--on-surface-variant);padding:0 4px;text-shadow:0 0 3px var(--map-bg),0 0 3px var(--map-bg)}
+.zoom{display:flex;flex-direction:column;border-radius:var(--radius-lg);overflow:hidden;background:var(--surface);box-shadow:var(--elevation-1)}
+.zoom button{border:0;background:transparent;color:var(--on-surface);display:flex;align-items:center;justify-content:center}
+.zoom button+button{border-top:1px solid var(--outline-variant)}
+.panel{background:var(--surface-container);border-radius:var(--radius-xl);padding:16px;box-shadow:var(--elevation-2);display:flex;flex-direction:column;gap:12px}
+.cap{font-size:12px;line-height:16px;color:var(--on-surface-variant);margin-bottom:8px}
+.seg{display:flex}
+.android .seg{border:1px solid var(--outline);border-radius:var(--radius-full);overflow:hidden}
+.android .seg button{flex:1;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;color:var(--on-surface);font:500 14px/20px Roboto,system-ui,sans-serif}
+.android .seg button+button{border-left:1px solid var(--outline)}
+.ios .seg{background:var(--surface-variant);border-radius:var(--radius-full);padding:4px;gap:4px}
+.ios .seg button{flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:var(--radius-full);background:transparent;color:var(--on-surface);font:500 12px/16px -apple-system,"SF Pro Text",system-ui,sans-serif}
+.seg button[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+.android .seg.tonal{border:0;border-radius:var(--radius-full);overflow:visible;background:var(--surface-variant);padding:4px;gap:4px}
+.android .seg.tonal button{height:52px;flex-direction:column;gap:2px;border-radius:var(--radius-full);font-size:12px;line-height:16px}
+.android .seg.tonal button+button{border-left:0}
+.dim{opacity:.5}
+.hint{font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+.btn{border:0;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center;gap:8px;font:500 16px/24px Roboto,system-ui,sans-serif;width:100%}
+.android .btn{height:48px}.ios .btn{height:50px;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif}
+.pri{background:var(--primary);color:var(--on-primary)}
+.ton{background:var(--secondary-container);color:var(--on-secondary-container)}
+.out{background:transparent;color:var(--on-surface);border:1px solid var(--outline)}
+.dis{background:color-mix(in srgb,var(--on-surface) 12%,transparent);color:color-mix(in srgb,var(--on-surface) 38%,transparent)}
+.row{display:flex;gap:8px}.row .grow{flex:2}.row .one{flex:1}
+.cnt{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;line-height:24px;font-weight:500}
+.cnt span+span{font-size:13px;line-height:18px;font-weight:400;color:var(--on-surface-variant)}
+.bars{display:flex;gap:6px}.bars i{flex:1;height:4px;border-radius:var(--radius-xs);background:var(--outline-variant)}.bars i.on{background:var(--primary)}
+.stat{display:flex;gap:32px}.stat b{display:block;font-size:28px;line-height:34px;font-weight:500}.stat span{font-size:12px;line-height:16px;color:var(--on-surface-variant)}
+.err{background:var(--error-container);color:var(--on-error-container);border-radius:var(--radius-lg);padding:12px 16px;font-size:14px;line-height:20px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.spin{display:flex;align-items:center;gap:12px;height:52px;font-size:16px;line-height:24px}
+.streak{position:absolute;display:flex;align-items:center;gap:8px;padding:0 16px;border-radius:var(--radius-full);background:var(--surface);box-shadow:var(--elevation-1)}
+.streak small{display:inline-block;font-size:12px;line-height:16px;font-weight:500;padding:0 8px;border-radius:var(--radius-full);background:var(--warning-container);color:var(--on-warning-container)}
+.streak span.n{display:block;font-size:15px;line-height:20px;font-weight:500}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--surface-container);display:flex}
+.nav button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--on-surface-variant);font:500 12px/16px Roboto,system-ui,sans-serif}
+.nav .pill{width:64px;height:32px;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center}
+.nav button[aria-current=page]{color:var(--on-surface)}
+.nav button[aria-current=page] .pill{background:var(--secondary-container);color:var(--on-secondary-container)}
+.tab{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;width:300px;height:64px;border-radius:var(--radius-full);background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(16px);box-shadow:var(--elevation-3);display:flex;padding:4px;gap:4px}
+.tab button{flex:1;border:0;border-radius:var(--radius-full);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--on-surface-variant);font:500 11px/14px -apple-system,"SF Pro Text",system-ui,sans-serif}
+.tab button[aria-current=page]{background:var(--primary-container);color:var(--on-primary-container)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface-container-low);display:flex;flex-direction:column}
+.android .sheet{border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:12px 24px 28px;gap:16px;box-shadow:var(--elevation-3)}
+.ios .sheet{border-radius:38px 38px 0 0;padding:8px 16px 34px;gap:16px;background:var(--surface)}
+.grab{width:32px;height:4px;border-radius:2px;background:var(--outline-variant);margin:0 auto}
+.ios .grab{width:36px;background:var(--outline)}
+.stitle{font-size:24px;line-height:32px;font-weight:400}
+.field{position:relative;border:1px solid var(--outline);border-radius:var(--radius-sm);height:56px;padding:8px 16px;display:flex;flex-direction:column;justify-content:center}
+.field small{position:absolute;top:-9px;left:12px;background:var(--surface-container-low);padding:0 4px;font-size:12px;line-height:16px;color:var(--primary)}
+.field span{font-size:16px;line-height:24px}
+.helper{font-size:12px;line-height:16px;color:var(--on-surface-variant);margin:-8px 16px 0}
+.lrow{display:flex;justify-content:space-between;align-items:center;height:48px;font-size:16px}
+.sbar{display:flex;justify-content:space-between;align-items:center;font-size:17px;height:44px}
+.sbar b{font-weight:600}.sbar span{color:var(--primary)}
+.grp{background:var(--surface-container-high);border-radius:var(--radius-lg);padding:0 16px}
+.grp .lrow{height:52px}.grp .lrow+.lrow,.grp .lrow+div{border-top:1px solid var(--outline-variant)}
+.sec{font-size:13px;line-height:18px;color:var(--on-surface-variant);padding:0 16px;margin-bottom:-8px;text-transform:uppercase;letter-spacing:.3px}
+.android .seg.sm button{height:40px}
+.ios .seg.sm button{height:36px;flex-direction:row;gap:0}
+.txt{background:transparent;border:0;color:var(--primary);font:500 14px/20px Roboto,system-ui,sans-serif;padding:10px 12px}
+.pill-btn{border:0;border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);font:500 14px/20px Roboto,system-ui,sans-serif;padding:10px 24px}
+.note{max-width:720px;font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+
+.scr{background:var(--background)}
+.title{position:absolute;left:16px;right:16px;font-size:22px;line-height:28px;font-weight:400}
+.ios .title{font-size:34px;line-height:41px;font-weight:700}
+.list{position:absolute;left:0;right:0;bottom:0;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:12px}
+.month{font-size:14px;line-height:20px;font-weight:500;color:var(--on-surface-variant);padding:8px 4px 0}
+.card{position:relative;flex:none;height:200px;border-radius:var(--radius-lg);overflow:hidden;background:var(--surface-container-highest);box-shadow:var(--elevation-1)}
+.card>svg{position:absolute;inset:0}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface);color:var(--on-surface);border-radius:var(--radius-full);padding:4px 12px 4px 8px;font-size:12px;line-height:16px;font-weight:500}
+.chip svg{color:var(--primary)}
+.card .chip{position:absolute;left:8px;top:8px}
+.info{position:absolute;left:0;right:0;bottom:0;padding:32px 8px 10px;background:linear-gradient(to bottom,color-mix(in srgb,var(--surface-container-highest) 0%,transparent),color-mix(in srgb,var(--surface-container-highest) 90%,transparent) 32%,var(--surface-container-highest))}
+.date{position:absolute;right:8px;top:8px;background:var(--surface);border-radius:var(--radius-full);padding:4px 12px;font-size:14px;line-height:20px;font-weight:500}
+.card .chip{font-size:14px;line-height:20px}
+.mets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.met{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.met span{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--on-surface-variant)}
+.met b{font-size:18px;line-height:24px;font-weight:700}
+.nomap{position:absolute;left:0;right:0;top:34px;display:flex;justify-content:center;color:var(--on-surface-variant)}
+.swiped{position:relative;flex:none;height:200px;border-radius:var(--radius-lg);overflow:hidden;background:var(--error)}
+.swiped .card{transform:translateX(-96px);border-radius:var(--radius-lg)}
+.del{position:absolute;right:0;top:0;bottom:0;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--on-error);font-size:12px;font-weight:500}
+.empty{position:absolute;left:32px;right:32px;top:250px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.empty .ring{width:96px;height:96px;border-radius:50%;background:var(--primary-container);color:var(--on-primary-container);display:flex;align-items:center;justify-content:center}
+.empty h2{margin:8px 0 0;font-size:22px;line-height:28px;font-weight:400}
+.empty p{margin:0 0 12px;font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+.dlg{position:absolute;left:32px;right:32px;top:300px;background:var(--surface-container-high);border-radius:var(--radius-xl);padding:24px;box-shadow:var(--elevation-3)}
+.dlg h2{margin:0 0 16px;font-size:24px;line-height:32px;font-weight:400}
+.dlg p{margin:0 0 24px;font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px}
+.dlg .acts .danger{color:var(--error)}
+.ios .dlg{left:56px;right:56px;border-radius:34px;padding:20px 16px 16px}
+.ios .dlg h2{font-size:17px;line-height:22px;font-weight:600;margin-bottom:8px;text-align:center}
+.ios .dlg p{text-align:center;font-size:13px;line-height:18px;margin-bottom:16px}
+.ios .dlg .acts{gap:8px}.ios .dlg .acts button{flex:1;height:48px;border:0;border-radius:var(--radius-full);background:var(--surface-variant);font:600 17px/22px -apple-system,system-ui,sans-serif;color:var(--on-surface)}
+.ios .dlg .acts .danger{color:var(--error)}
+.dpanel{position:absolute;left:12px;right:12px;gap:16px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.head .chip{background:var(--secondary-container);color:var(--on-secondary-container)}
+.head .chip svg{color:inherit}
+.head .d{font-size:16px;line-height:24px;font-weight:500}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid .met b{font-size:24px;line-height:30px}
+.head .d{margin-left:auto;text-align:right}
+.legend{display:flex;gap:16px;font-size:12px;line-height:16px;color:var(--on-surface-variant)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:20px;height:4px;border-radius:2px;background:var(--primary)}
+.legend .p i{background:var(--on-surface-variant);opacity:.6}
+</style>
+</head>
+<body>
+<header>
+<h1>History and Detail</h1>
+<span class="lbl">Platform</span>
+<div class="tg" id="tp"><button data-v="android" aria-pressed="true">Android</button><button data-v="ios" aria-pressed="false">iOS</button></div>
+<span class="lbl">Theme</span>
+<div class="tg" id="tt"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div>
+</header>
+<main id="m"></main>
+<script>
+const I={run:'<circle cx="14" cy="4" r="2"/><path d="M4 22l4-8 4 3v5M8 14l3-5 4 2 3 3h3M11 9l-4 1"/>',
+bike:'<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17L9 8h6l3.5 9M9 8H7M12 17l3-9"/>',
+walk:'<circle cx="13" cy="4" r="2"/><path d="M10 22l2-7-3-3 1-5 3-1 2 4h3M12 15l3 3v4M10 7L7 12"/>',
+map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+hist:'<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/>',
+trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+back:'<path d="M15 5l-7 7 7 7"/>',dist:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8"/>',timer:'<circle cx="12" cy="14" r="7"/><path d="M12 14v-4M9 3h6"/>',speed:'<path d="M4 18a9 9 0 1 1 16 0M12 14l4-4"/>',flame:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 3 2 3 4 1-2 2-5 1-9z"/>',arrow:'<path d="M20 12H4M11 5l-7 7 7 7"/>'};
+const ic=(n,s=24)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${I[n]}</svg>`;
+const TY={run:'Running',bike:'Cycling',walk:'Walking'};
+const PATHS=[[[70,70],[150,30],[260,45],[300,95],[210,110],[120,105]],[[40,95],[90,45],[170,65],[230,25],[320,55],[280,100],[160,115]],[[110,90],[140,40],[220,35],[250,85],[180,100]]];
+const d=p=>'M'+p.map(q=>q.join(' ')).join(' L')+'Z';
+const thumb=i=>`<svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 358 200" preserveAspectRatio="xMidYMid slice"><rect width="358" height="200" fill="var(--map-bg)"/><path d="M230 0H358V80Q300 90 250 50Z" fill="var(--map-water)"/><path d="M0 110Q60 90 100 130L80 200H0Z" fill="var(--map-park)"/><g stroke="var(--map-road)" fill="none" stroke-width="8"><path d="M-5 60L363 40M-5 130L363 110M70 -5L100 205M250 -5L230 205"/></g><path transform="translate(54 14) scale(.7 .78)" d="${d(PATHS[i])}" fill="none" stroke="var(--primary)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const met=(i,v,l)=>`<div class="met"><span>${ic(i,14)}${l}</span><b>${v}</b></div>`;
+function card(a){return `<div class="card" role="button" aria-label="${TY[a.t]}, ${a.when}, ${a.km}, ${a.dur}">${a.p===null?`<div class="nomap">${ic('map',32)}</div>`:thumb(a.p)}<span class="chip">${ic(a.t,16)}${TY[a.t]}</span><span class="date">${a.when}</span><div class="info"><div class="mets">${met('dist',a.km,'Distance')}${met('timer',a.dur,'Duration')}${met('flame',a.kcal,'Calories')}</div></div></div>`}
+const A=[{t:'run',p:0,when:'Sun 20 Dec · 09:14',km:'5.23 km',dur:'31:08',kcal:'412 kcal'},{t:'bike',p:1,when:'Sat 12 Dec · 14:02',km:'21.40 km',dur:'1:04:51',kcal:'655 kcal'},{t:'walk',p:2,when:'Fri 27 Nov · 18:40',km:'2.81 km',dur:'38:22',kcal:'-- kcal'},{t:'run',p:null,when:'Sun 15 Nov · 08:55',km:'7.02 km',dur:'44:10',kcal:'540 kcal'}];
+function nav(ios){const items=[['map','Route'],['hist','History']];
+ return ios?`<div class="tab">${items.map(([i,l],n)=>`<button ${n?'aria-current="page"':''}>${ic(i,22)}${l}</button>`).join('')}</div>`
+ :`<div class="nav">${items.map(([i,l],n)=>`<button ${n?'aria-current="page"':''}><span class="pill">${ic(i)}</span>${l}</button>`).join('')}</div>`}
+function status(ios){return `<div class="sb" style="height:${ios?54:40}px;color:var(--on-surface)"><span>9:41</span><span aria-hidden="true">●●● ▮</span></div>`}
+function dialog(ios){return `<div class="scrim"></div><div class="dlg" role="alertdialog" aria-label="Delete this activity?"><h2>Delete this activity?</h2><p>This will permanently delete the activity and its route data. This cannot be undone.</p><div class="acts">${ios?'<button>Cancel</button><button class="danger">Delete</button>':'<button class="txt">Cancel</button><button class="txt danger">Delete</button>'}</div></div>`}
+function history(st,ios){
+ const top=ios?64:48, ltop=ios?116:92;
+ let body='';
+ if(st==='empty') body=`<div class="empty"><div class="ring">${ic('hist',44)}</div><h2>No activities yet</h2><p>Your runs, rides and walks appear here after you finish them.</p><button class="pill-btn">Go to Route</button></div>`;
+ else{const rows=[`<div class="month">December 2026</div>`,st==='list'?card(A[0]):`<div class="swiped"><div class="del">${ic('trash')}Delete</div>${card(A[0])}</div>`,card(A[1]),`<div class="month">November 2026</div>`,card(A[2]),card(A[3])];
+  body=`<div class="list" style="top:${ltop}px">${rows.join('')}</div>`}
+ return status(ios)+`<div class="title" style="top:${top}px">History</div>`+body+nav(ios)+(st==='confirm'?dialog(ios):'');
+}
+function detail(st,ios,W,H){
+ const s=ios?44:48, top=ios?62:52;
+ const back=`<button class="fab" aria-label="Back" style="left:16px;top:${top}px;width:${s}px;height:${s}px;color:var(--on-surface)">${ic(ios?'back':'arrow')}</button>`;
+ const planned=st!=='noplan';
+ const map=`<svg class="abs" style="left:0;top:0" width="${W}" height="${H}" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="390" height="844" fill="var(--map-bg)"/><path d="M0 90Q70 60 150 100L190 170 40 210 0 190Z" fill="var(--map-park)"/><path d="M270 330Q340 300 390 340V520H290Z" fill="var(--map-water)"/><g stroke="var(--map-road)" fill="none"><path d="M-10 250L400 200" stroke-width="16"/><path d="M-10 430L400 385" stroke-width="12"/><path d="M90-10L120 850" stroke-width="12"/><path d="M300-10L275 850" stroke-width="16"/></g>${planned?'<path d="M100 190L250 130 320 270 220 390 90 330Z" fill="none" stroke="var(--on-surface-variant)" stroke-opacity=".6" stroke-width="5" stroke-linejoin="round"/>':''}<path d="M100 190C130 160 200 150 250 134S330 220 314 268 260 380 216 386 90 370 94 326 80 230 100 190Z" fill="none" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round"/><circle cx="100" cy="190" r="11" fill="var(--primary)" stroke="#fff" stroke-width="4"/></svg>`;
+ const grid=`<div class="grid">${met('dist','5.23 km','Distance')}${met('timer','31:08','Duration')}${met('speed','10.1 km/h','Avg. speed')}${met('flame','412 kcal','Calories')}</div>`;
+ const panel=`<div class="panel dpanel" style="bottom:${ios?34:16}px"><div class="head"><span class="chip">${ic('run',16)}Running</span><span class="d">Sun 20 Dec 2026 · 09:14</span></div>${grid}${planned?'<div class="legend"><span><i></i>Your path</span><span class="p"><i></i>Planned route</span></div>':''}<button class="btn pri">Repeat route</button></div>`;
+ return map+status(ios)+back+`<button class="fab" aria-label="Delete activity" style="right:16px;top:${top}px;width:${s}px;height:${s}px;color:var(--error)">${ic('trash')}</button>`+panel+(st==='confirm'?dialog(ios):'');
+}
+const S=[['history.list','History','Grouped by month. The last card has no map image.',(i)=>history('list',i)],
+['history.swipe','History: swipe to delete','Swipe a card to the left.',(i)=>history('swipe',i)],
+['history.delete-confirm','History: confirm delete','After the swipe action.',(i)=>history('confirm',i)],
+['history.empty','History: empty','The button opens Route.',(i)=>history('empty',i)],
+['history.detail','Detail','Recorded path and planned route.',(i,W,H)=>detail('plan',i,W,H)],
+['history.detail-no-plan','Detail: no planned route','No legend.',(i,W,H)=>detail('noplan',i,W,H)],
+['history.detail-delete-confirm','Detail: confirm delete','Delete stays here as a button.',(i,W,H)=>detail('confirm',i,W,H)]];
+let plat='android',theme='light';
+function draw(){const ios=plat==='ios',W=ios?402:390,H=ios?874:844;
+ document.documentElement.dataset.theme=theme;
+ document.getElementById('m').innerHTML=S.map(([id,n,note,f])=>`<figure style="width:${W}px"><div class="phone scr ${plat}" style="width:${W}px;height:${H}px">${f(ios,W,H)}</div><figcaption><b>${n}</b>${note} <code>${id}</code></figcaption></figure>`).join('');}
+for(const [g,set] of [['tp',v=>plat=v],['tt',v=>theme=v]]) document.getElementById(g).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.v);for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);draw()});
+const q=new URLSearchParams(location.search);plat=q.get('p')||plat;theme=q.get('t')||theme;for(const b of document.querySelectorAll('.tg button'))b.setAttribute('aria-pressed',b.dataset.v===plat||b.dataset.v===theme);draw();
+</script>
+</body>
+</html>
