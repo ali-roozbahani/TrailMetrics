@@ -23,6 +23,8 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   `DeleteTwice`, `HistoryWithSnapshot` (which writes its snapshot file into Application Support at launch),
   `HistoryOverTwoMonths` (four activities over two months for the History and Detail spec, their map images written at launch
   as well, under a fixed wall clock in UTC),
+  `RepeatRouteNear` and `RepeatRouteTooFar` (the same history with one location fix, on the planned route's first point or
+  far from every route; `HistoryOverTwoMonths` itself has none, so a repeated route stays at "Finding your location…"),
   `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
   `NoConnectionThenRoute`, `RouteThroughPins` (each directions request answered with a route through its own points,
   for the Route spec's screenshot classes), `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
@@ -56,7 +58,7 @@ Swift sees exactly `doInitKoinIosForUiTest(scenario:)`, `UiTestScenario` and
 The module also holds the Kotlin test support of the Swift package tests
 (`iosApp/Packages/*/Tests`), in `testsupport/SwiftTestSupport.kt`:
 `SwiftTestFlow<T>` (a cold `Flow` over fixed values), `SwiftFailingTestFlow<T>`,
-`SwiftTestScope` (a cancellable `CoroutineScope` with production's context) and
+`SwiftTestScope` (a cancellable `CoroutineScope` with production's context, and its dispatcher for a use case) and
 `SwiftTestResult` (boxed `kotlin.Result` values for fakes of
 `suspend fun ...: Result<T>` members) and `SwiftTestRepositories` (a real
 `UserProfileRepository` on `NSUserDefaults`: the production framework does not
