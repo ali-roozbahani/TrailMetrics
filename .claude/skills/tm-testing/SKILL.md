@@ -90,7 +90,7 @@ platform a branch touches, on an epic subtask none unless its plan marks it with
 (`scripts/classify-changes.sh --ui-scope`:
 `androidApp/` Android, `iosApp/` and `shared-uitest/` iOS, `domain`, `data`, `core`, `shared` and the root Gradle
 and catalog files both, unit tests, docs, skills, tooling scripts and workflow files none; for a diff of only gate scripts, tooling and
-settings a few basic tests on both, `--ui-basic`); the gate prints the AVD, simulator, runtime and
+settings a few basic tests on both, `--ui-basic`; when only iOS features changed, the iOS classes that use their screens, `--ui-select`); the gate prints the AVD, simulator, runtime and
 Xcode versions it ran on. CI runs no UI tests, on either platform: they run in the gate and in the full run on `main`.
 
 ## Coroutines / Flow

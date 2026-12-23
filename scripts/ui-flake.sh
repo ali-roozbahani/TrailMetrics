@@ -30,7 +30,7 @@
 # branch, is not a flake: the script says why. A flake is added to the pending list with the evidence for
 # CI_FLAKES.md; `--record` never changes the test result: exit 0 unless the
 # usage is wrong or the settings cannot be read (2; nothing is recorded then). Its callers go on whatever it answers.
-# A selected run (`--selected`: the gate ran only the UI classes an epic subtask's changed feature maps to,
+# A selected run (`--selected`: the gate ran only the UI classes the changed features map to, or a few basic ones,
 # scripts/classify-changes.sh --ui-select) is recorded with `selected` in a 7th column (a line without it is a full
 # run). A selected pass is never the pass of a flake: the test that failed before may not have run. So:
 #   - a selected failure followed by a full pass is compared like any failure (a flake if nothing in that platform's

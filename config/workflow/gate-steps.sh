@@ -1025,10 +1025,13 @@ gate_project_self_test() {
     printf '%s\n' '#!/bin/bash' 'echo "$*" >> "$ST_WC_ARGS"' '[ "$1" != "$ST_WC_FAIL" ]' > "$wc_root/scripts/check-workflow-config.sh"
     st_wc_expect "a script that cannot be started fails" "1||scripts/check-workflow-config.sh is missing or not executable" abc -
     chmod +x "$wc_root/scripts/check-workflow-config.sh"
-    st_wc_expect "both questions, against the merge-base" "0|--validate;--base abc;|" abc -
+    # The question for the lists of UI-test classes goes to the classifier; its fake records it in the same way.
+    cp "$wc_root/scripts/check-workflow-config.sh" "$wc_root/scripts/classify-changes.sh"
+    st_wc_expect "both questions, against the merge-base" "0|--validate;--ui-classes;--base abc;|" abc -
+    st_wc_expect "a UI-test class in no list fails" "1|--validate;--ui-classes;|" abc --ui-classes
     st_wc_expect "invalid settings fail" "1|--validate;|" abc --validate
-    st_wc_expect "a comparison that fails is a failure" "1|--validate;--base abc;|" abc --base
-    st_wc_expect "no merge-base fails" "1|--validate;|no merge-base with origin/main: nothing to compare the settings with" HEAD~1 -
+    st_wc_expect "a comparison that fails is a failure" "1|--validate;--ui-classes;--base abc;|" abc --base
+    st_wc_expect "no merge-base fails" "1|--validate;--ui-classes;|no merge-base with origin/main: nothing to compare the settings with" HEAD~1 -
 
     # P3. The test-only class (D6 of docs/epics/gate-speed-and-live-activity-flake.md): one sequence for each kind of
     # test-only diff, the tasks and packages it passes, the steps it skips with their reason, and its pass records.
@@ -1156,7 +1159,7 @@ gate_project_self_test() {
         else st_bad "a selection for $us_in: $us_got"; fi
     done <<'CASES'
 an epic's integration branch==ST_BRANCH:=feature/epic/demo
-no branch==ST_BRANCH:=
+no branch==ST_BRANCH:=""
 no merge-base==BASE_REF:=HEAD~1
 settings that cannot be read==GATE_SETTINGS_PROBLEM:=x
 the selection switched off==ST_ALLOWED:=3

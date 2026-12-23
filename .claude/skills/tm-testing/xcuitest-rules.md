@@ -10,6 +10,8 @@ When you write or change an XCUITest, a `UiTestScenario` or a fake in `shared-ui
 The iOS UI tests are `iosApp/TrailMetricsUITests` (XCTest, no other library); the plan and its
 decisions D5 to D7 are in `docs/epics/ios-ui-tests.md`.
 
+- **A new, renamed or removed class changes the lists of `ui_selection`** in `config/workflow/scope.json` in the same PR: list it under every
+  feature whose screen it uses (`project-profile`, `gate.md`, "iOS UI selection"). The gate fails while a class is in no list.
 - **Run.** Scheme `TrailMetricsUITests` (⌘U in Xcode, or the `xcodebuild test` command in `tm-ios`,
   "Build configurations and schemes", piped through `../scripts/filter-xcode-log.sh`). With an empty
   Maps key the Route UI tests that need the map fail.

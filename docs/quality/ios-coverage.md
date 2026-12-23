@@ -106,7 +106,7 @@ run; a cold run (a fresh DerivedData) was not measured separately, and the first
    the tooling list (no Xcode). A test-only gate run that tests only some packages checks only those packages' floors.
 5. **The app target's UI tests stay outside.** They run the `Debug-UITest` configuration, which links the test-only
    variant of the framework (ADR-002) and the app's launch seam; they are not the production build, and they are already
-   the gate's most expensive step (760 s in the gate of #570), whose classes an epic subtask may narrow (`--ui-select`), so
+   the gate's most expensive step (760 s in the gate of #570), whose classes a selection may narrow (`--ui-select`), so
    their coverage would change with the selection. View coverage through them was not measured here; it could be a
    report-only number later, never a floor.
 6. **Rollout:** one PR, protected (the gate, CI and a new script): the step change, the script and its self-test, the
