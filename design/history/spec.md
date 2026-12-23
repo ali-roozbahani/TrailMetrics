@@ -73,7 +73,7 @@ The fallback for an activity that cannot be loaded ("Activity Not Found") is not
 
 ## Repeat route
 
-The button's behaviour is roadmap P4. Until P4 is built the button is shown disabled.
+The button's behaviour is roadmap P4: `design/repeat-route/spec.md`. It opens the Route tab with the activity's route; History keeps its place. It is disabled for an activity whose line has fewer than 2 points.
 
 ## Large text
 
@@ -90,4 +90,4 @@ History and Detail are built as above on both platforms.
 - iOS swipe: the system's destructive style was kept because the label on `error` was hard to read in dark (1.70:1 against 3.43:1; light 3.57:1).
 - The History title and the Android map were corrected after the owner's check (decisions of 2026-12-22).
 
-Not built yet (owner decision of 2026-12-22, its own queued task): the map image saved at Finish shows the whole route, inside the part of the History card that the overlay does not cover. Images already saved stay as they are.
+The map image saved at Finish shows the whole route, inside the part of the History card that the overlay does not cover (#708). Images saved before stay as they are.

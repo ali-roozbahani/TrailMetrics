@@ -67,7 +67,8 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - History and Detail match their design on both apps (P6, #704). Open in P6: the owner's check on a physical device.
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
-- Not started: P4, P5 and P7 to P9. No Google Play Developer account yet. No physical Android phone yet.
+- Repeat route (P4) is started: its design is delivered in `design/repeat-route/`.
+- Not started: P5 and P7 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
 ## Fixed decisions
 
@@ -116,17 +117,19 @@ Design: `design/history/` (delivered). Board: none (one task, no epic: owner dec
 - [ ] Owner checked it on a real device. (Checked by the owner on 2026-12-23 on the Android emulator and the iOS simulator, not on physical devices.)
 
 ### P4 Repeat route
-Design: part of P6 and the Route design. Depends on P6. Board: none yet.
+Design: `design/repeat-route/` (delivered). Depends on P6. Board: `repeat-route` (one task, no epic: owner decision of 2026-12-23).
 - [ ] "Repeat route" in Detail opens Route showing the planned route line if the activity has one, otherwise the recorded path.
 - [ ] The activity type is preselected from the original; the user can change it.
 - [ ] The user can start tracking from it.
+- [ ] Start is enabled only within 200 m of the nearest point of the route; farther away it is disabled and a warning says why (owner decision of 2026-12-23).
 - [ ] No pins in phase 1 (pins are not stored; storing them needs a database schema change and is out of scope).
 - [ ] Tests: planned route preferred over recorded path; type preselected; both platforms.
 
 ### P5 Tracking redesign, 2D/3D, landscape
-Design: to be made (tracking screen, 2D/3D switch, landscape as its own design item). Board: `android-tracking-service-restart-and-battery-killing` is related. Depends on P1.
+Design: to be made (tracking screen, 2D/3D switch, the Stop/Save/Discard flow, landscape as its own design item). Board: `android-tracking-service-restart-and-battery-killing` is related. Depends on P1.
 - [ ] Design delivered and approved by owner, including landscape.
 - [ ] Tracking screen matches the design on both platforms, in portrait and landscape (the iOS portrait lock is lifted for it).
+- [ ] The user can finish and save any session, with or without a route, completed or not (owner decision of 2026-12-23; today only a completed route can be saved, and Stop discards the session).
 - [ ] 2D/3D switch works on both platforms, 2D is the default, heading is computed from consecutive points.
 - [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here. 3D stays optional unless the owner decides otherwise.
 - [ ] Both UI suites green.
