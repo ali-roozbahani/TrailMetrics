@@ -153,6 +153,10 @@ State, as the owner reported it on 2026-12-11:
     `X-Ios-Bundle-Identifier` (`PlatformHttpClient.ios.kt`; before it, the restricted key refused every request); a
     request without the header is refused.
   - So the Directions API (Legacy) does check both app restrictions, which Google's pages left open (below).
+- The **Maps SDK keys** are other keys, restricted too, as the owner showed on 2026-12-23:
+  - iOS key: the Maps SDK for iOS alone; iOS apps, bundle id `dev.roozbahani.TrailMetrics`.
+  - Android key: the Maps SDK for Android alone; Android apps, package `dev.roozbahani.trailmetrics` with one SHA-1
+    fingerprint. Adding the release SHA-1 is still open (below).
 - An application restriction only checks headers the caller sends. Anyone who extracts a key from a build can send the
   same package, SHA-1 or bundle id, so the daily quota and the budget alert remain the real defence.
 - **Before the first Android release** (`android-play-console.md`, section 5): the Android key's restriction holds the
