@@ -31,6 +31,10 @@
       { "paths": ["{part}/checks/**"], "values": { "part": ["api", "jobs"] }, "run": { "smoke": ["{part}"], "npm": ["all"] }, "label": "checks of {part}" }
     ]
   },
+  "ui_basic": {
+    "paths": ["tools/gate.sh", { "path": "ci/**", "reason": "Settings." }],
+    "tests": { "web": ["smoke/Start", "smoke/Start", "smoke/Pay"] }
+  },
   "ui_selection": {
     "target": "e2e",
     "folder": "e2e/tests",

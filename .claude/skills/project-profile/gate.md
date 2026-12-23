@@ -102,8 +102,22 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   the classes in `Route/`, `iosApp/Packages/Tracking/**` those in `Tracking/`, `iosApp/Packages/History/**` the two
   `Details*` classes, and `AccessibilityAuditUITests` and `LaunchUITests` in every selection. Any other path, and a
   diff that mixes a mapped and an unmapped path, runs the full suite; the Android suite is not narrowed. An ordinary
-  branch and the integration branch run the full suite, and a narrowed pass writes no push marker.
+  branch (the basic UI tests below aside) and the integration branch run the full suite, and a narrowed pass writes no push marker.
   The map is `ui_selection` of `config/workflow/scope.json`.
+- **Unit-test files call for no UI suite** (owner decision of 2026-12-23). The `src/test/` folders of the Android modules, `androidApp/core-testing/`,
+  `iosApp/Packages/*/Tests/`, `iosApp/Packages/TestSupport/` and the unit-test source sets of `domain`, `data`, `core` and `shared` have the
+  UI scope `none`: no UI suite builds or runs them. With other changed files, those files decide which suites run.
+- **Basic UI tests for a diff of only gate scripts, tooling and settings** (owner decision of 2026-12-23; it weakens the gate, which ran both full
+  suites for such a diff before). On an ordinary branch whose every changed file is listed in `ui_basic` of
+  `config/workflow/scope.json` or has the UI scope `none`, `scripts/classify-changes.sh --ui-basic` names a few tests per platform: both UI steps
+  still run, with these tests only, and the pass allows a push. A UI step fails when one of these classes had no test that ran and passed
+  in that run (a skipped test does not count), so a green runner that tested nothing stops the gate. The Android run then has no
+  process-death test and no minified-app smoke test. A script that runs the UI tests (`android-ui-tests.sh`, `ios-ui-tests.sh` and the
+  scripts they and the framework build go through), `config/ui-test-limits.properties` and any path that is not listed run everything, and so do
+  an epic's integration branch, a diff that cannot be read and an unusable answer. Tier 1 names the classes that ran.
+- **The Android UI suite stays full for feature changes** (owner decision of 2026-12-23): choosing its classes by feature would save about 12
+  minutes a month. **Revisit it when the time inside its tests grows past about 5 minutes** (76 s in December 2026, of a step of about
+  220 s; the rest is the emulator, the builds and the smoke test, which a selection does not save): report it to the owner then.
 - **`--static`.** `scripts/pre-push-check.sh --static` runs only the repo checks, the self-tests and the
   static checks, with the gate's commands, under the same lock, and stops at the first failure. It is
   not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, and neither the

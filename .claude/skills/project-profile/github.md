@@ -40,7 +40,8 @@ Word for word from `pr-workflow`, `enforcement-and-history.md`, as it was before
   CI (the two iOS UI jobs, `ios-build-ui` and `ios-ui`, left CI in the cleanup of the owner's step 5:
   `git log -S ios-build-ui -- .github/workflows/ci.yml` finds the commit): for a diff whose UI scope
   (`scripts/classify-changes.sh --ui-scope`) includes iOS the gate runs ALL iOS UI tests on its pinned
-  simulator, and for one that includes Android all Android UI tests on its dedicated AVD, and
+  simulator, and for one that includes Android all Android UI tests on its dedicated AVD (a few basic tests on both for a diff of only
+  gate scripts, tooling and settings, `gate.md`), and
   `scripts/main-ui-run.sh` runs both suites on `main` when it is due. CI's `android-build` job runs on Ubuntu,
   where the iOS simulator tests are skipped; they run in `ios-build`, `domain`'s and `data`'s since #34,
   `shared`'s since S3 of `protected-paths-review-2`. The `ios` job is the aggregator that carries the check

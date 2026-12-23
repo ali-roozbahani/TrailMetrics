@@ -1,0 +1,9 @@
+args: --ui-scope --base {BASE}
+decision: ui-scope: both
+contains: androidApp/app/src/androidTest/kotlin/A.kt  (android)
+contains: iosApp/TrailMetricsUITests/LaunchUITests.swift  (ios)
+contains: data/src/androidDeviceTest/kotlin/B.kt  (both)
+contains: shared-uitest/src/iosTest/kotlin/C.kt  (ios)
+contains: androidApp/app/src/testing/D.kt  (android)
+contains: iosApp/Packages/Route/Sources/Route/Tests.swift  (ios)
+absent: (none)

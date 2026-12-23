@@ -1,0 +1,3 @@
+args: --ui-scope --base {BASE}
+decision: ui-scope: ios
+contains: domain/src/commonTest/kotlin/E.kt  (none)

@@ -37,3 +37,8 @@ a selection without its folder	"folder": "e2e/tests",	-	ui_selection.folder is m
 a selection without a class	["cart/PayFlow"]	[]	ui_selection.features[0].classes is an empty list
 a class that is no name	"cart/PayFlow"	"cart/Pay Flow"	ui_selection.features[0].classes[0] is not a class file below the folder: "cart/Pay Flow"
 a feature that is there twice	"name": "Search"	"name": "Cart"	ui_selection.features[1].name is there twice: "Cart"
+ui_basic without the tests of a platform	"tests": { "web": ["smoke/Start", "smoke/Start", "smoke/Pay"] }	"tests": {}	ui_basic.tests.web is missing
+ui_basic with an empty list of tests	["smoke/Start", "smoke/Start", "smoke/Pay"]	[]	ui_basic.tests.web is an empty list
+ui_basic with the tests of an unknown platform	"tests": { "web"	"tests": { "desk": ["a"], "web"	ui_basic.tests.desk is an unknown key
+ui_basic with no test	"smoke/Pay"	"-x;y"	is not a UI test
+ui_basic with no paths	["tools/gate.sh", { "path": "ci/**", "reason": "Settings." }]	[]	ui_basic.paths is an empty list

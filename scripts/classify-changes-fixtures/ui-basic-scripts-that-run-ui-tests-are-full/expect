@@ -1,0 +1,13 @@
+args: --ui-basic --base {BASE}
+decision: full
+contains: scripts/android-ui-tests.sh  (full)
+contains: scripts/ios-ui-tests.sh  (full)
+contains: scripts/build-kmp-framework.sh  (full)
+contains: scripts/check-variant-api.sh  (full)
+contains: scripts/run-limited.sh  (full)
+contains: scripts/heavy-run.sh  (full)
+contains: scripts/filter-xcode-log.sh  (full)
+contains: scripts/scrub-env.sh  (full)
+contains: scripts/ui-flake.sh  (full)
+contains: config/ui-test-limits.properties  (full)
+contains: scripts/pre-push-check.sh  (basic)

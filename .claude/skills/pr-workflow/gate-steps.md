@@ -86,8 +86,13 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
 - **UI selection on an epic subtask.** When the UI suite of the platform the step file names (`GATE_UI_SELECT_PLATFORM`) runs on an epic
   subtask's gate, `scripts/classify-changes.sh --ui-select` maps the changed paths to that suite's classes (`ui_selection` of
   `config/workflow/scope.json`, with the classes that are in every selection). Any other path, and a diff that mixes a mapped and an
-  unmapped path, runs the full suite; no other platform's suite is narrowed. An ordinary branch and the integration branch run the full
-  suite, and a narrowed pass writes no push marker.
+  unmapped path, runs the full suite; no other platform's suite is narrowed. An ordinary branch (the basic UI tests below aside) and the integration
+  branch run the full suite, and a narrowed pass writes no push marker.
+- **Basic UI tests for a diff of only the gate's own files.** On an ordinary branch whose every changed file is a gate script, tooling or a
+  setting that `ui_basic` of `config/workflow/scope.json` lists (or has the UI scope `none`), `scripts/classify-changes.sh --ui-basic` names
+  a few tests for every platform. Each UI step then runs these tests only and fails when one of them did not run and pass; the pass allows a push.
+  A script that runs the UI tests, any path that is not listed, an epic subtask, an epic's integration branch and an unusable answer are
+  not basic. Tier 1 names the tests that ran.
 - **`--static`.** `scripts/pre-push-check.sh --static` runs only the repo checks, the self-tests and the
   static checks, with the gate's commands, under the same lock, and stops at the first failure. It is
   not a gate pass: its last line is `STATIC_EXIT <n> HEAD <sha>`, and neither the
