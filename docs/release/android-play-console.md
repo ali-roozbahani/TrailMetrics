@@ -129,7 +129,9 @@ Inputs from the code:
   5. Play Console: create the release on the internal testing track, upload the bundle (the first upload enrols the
      app in Play App Signing with the upload key's certificate), and upload `mapping.txt` as its deobfuscation file.
   6. Run the final smoke test (below).
-- [ ] **Maps API key restriction**: in Google Cloud Console, restrict the key to Android apps with package name
+- [ ] **Maps API key restriction**: set, shown by the owner on 2026-12-23: the Android key is restricted to the Maps SDK for
+  Android alone and to Android apps with the package `dev.roozbahani.trailmetrics` and one SHA-1 fingerprint. Still open:
+  the release SHA-1 (the next item). The rule: in Google Cloud Console, restrict the key to Android apps with package name
   `dev.roozbahani.trailmetrics` and the SHA-1 of each certificate that signs a build using it: the app signing key
   (Play Console, the App signing page of App integrity), the upload key if uploaded builds are installed directly,
   and the debug key for development; restrict its APIs to Maps SDK for Android
@@ -139,8 +141,8 @@ Inputs from the code:
   lists (https://support.google.com/googleplay/android-developer/answer/9842756).
 - [ ] **Release SHA-1 on both keys, before the first release**: the Android directions key (`DIRECTIONS_API_KEY_ANDROID`)
   is restricted to Android apps with the debug SHA-1 only (owner, 2026-12-11), so a release build is refused by it; the
-  Maps SDK key needs the same release SHA-1 (the item above). Add the SHA-1 of the Play App Signing key (the App
-  signing page, as above), and of the upload key if upload-signed builds are installed directly, to both keys. Put the
+  Maps SDK key holds one SHA-1 fingerprint (owner, 2026-12-23) and needs the same release SHA-1 (the item above). Add
+  the SHA-1 of the Play App Signing key (the App signing page, as above), and of the upload key if upload-signed builds are installed directly, to both keys. Put the
   same value in `local.properties` as `ANDROID_CERT_SHA1_RELEASE`: the release build sends it as `X-Android-Cert` on the
   directions request, while the debug and benchmark builds (signed with the debug key) send `ANDROID_CERT_SHA1`
   (`androidApp/app/build.gradle.kts`).
