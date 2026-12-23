@@ -3,6 +3,7 @@
 //  Route
 //
 
+import CoreLocation
 import DesignSystem
 import GoogleMaps
 import SharedKit
@@ -21,7 +22,7 @@ struct RouteMapView: UIViewRepresentable {
     let onWaypointTapped: (RoutePoint) -> Void
     /// `RouteViewModel.shownRepeatedRoute`.
     let shownRepeatedRoute: Int?
-    /// Google Maps' own location dot. It asks for the permission when the app has none.
+    /// Google Maps' own location dot, shown only with the permission: without it the SDK would ask the user.
     let showsCurrentLocation: Bool
     /// Keeps the SDK's logo and controls above the panel (`routeMapBottomPadding`).
     let bottomPadding: CGFloat
@@ -52,8 +53,9 @@ struct RouteMapView: UIViewRepresentable {
 
         let coordinator = context.coordinator
 
-        if mapView.isMyLocationEnabled != showsCurrentLocation {
-            mapView.isMyLocationEnabled = showsCurrentLocation
+        let showsDot = showsCurrentLocation && coordinator.mayReadLocation
+        if mapView.isMyLocationEnabled != showsDot {
+            mapView.isMyLocationEnabled = showsDot
         }
         // Compared before the padding changes, which moves the camera too.
         let repeatedRouteFit = RepeatedRouteFit(
@@ -210,6 +212,12 @@ struct RouteMapView: UIViewRepresentable {
         var waypointMarkers: [RoutePoint: GMSMarker] = [:]
         var routeLine: GMSPolyline?
         var previewLine: GMSPolyline?
+        private let locationManager = CLLocationManager()
+
+        /// The system's answer now; reading it never asks.
+        var mayReadLocation: Bool {
+            [.authorizedWhenInUse, .authorizedAlways].contains(locationManager.authorizationStatus)
+        }
 
         init(parent: RouteMapView) {
             self.parent = parent

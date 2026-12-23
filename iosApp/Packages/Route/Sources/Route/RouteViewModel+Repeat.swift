@@ -66,7 +66,7 @@ extension RouteViewModel {
     /// Start of the routed panel: a repeated route needs the user near it, a generated one starts where it was planned.
     public var canStartRoute: Bool { !isRepeatedRoute || locationNearRepeatedRoute != nil }
 
-    /// The map's location dot. A known location proves the permission, without which the dot would ask for it.
+    /// The map's location dot, once the location is known.
     public var showsCurrentLocation: Bool {
         guard observedRepeatedRoute != nil else { return false }
         switch onEnum(of: repeatState.position) {

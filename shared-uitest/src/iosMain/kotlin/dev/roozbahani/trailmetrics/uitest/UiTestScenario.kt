@@ -283,7 +283,8 @@ enum class UiTestScenario(
             ThemeInUserDefaults -> UiTestProductionThemeMode.Cleared
             StoredTheme -> UiTestProductionThemeMode.AsStored
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
+            RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, StreakNotNear, StreakEndsTomorrow,
@@ -305,7 +306,8 @@ enum class UiTestScenario(
             PlannedRouteInRoomStore -> RoomStoredRoutePlan
             ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
+            RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
             FailedThemeWrite, StreakNotNear, StreakEndsTomorrow, StreakEndsToday -> this
@@ -363,7 +365,8 @@ enum class UiTestScenario(
             StreakEndsTomorrow -> 5
             StreakEndsToday -> 6
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
+            RestoredPausedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme -> null
