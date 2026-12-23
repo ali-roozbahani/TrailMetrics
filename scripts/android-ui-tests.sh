@@ -11,6 +11,9 @@
 #   - every adb and Gradle call is pinned with ANDROID_SERIAL=$SERIAL, so a second device that is attached
 #     (the developer's emulator, a phone) is never a target;
 #   - if $SERIAL is already attached, the script refuses instead of reusing it (it may not be ours).
+# Right after the boot it switches the emulator's Play Store app off. The Play Store would update Google Play services
+# during the tests, and Google's library then ends the app's process, which the run reports as "Process crashed"
+# (CI_FLAKES.md, android-ui-process-death-phase2-crashed). A Play Store that cannot be switched off is a warning.
 # It prints the pins the run used (emulator version, image, API level, ABI) so a gate log says on what it ran.
 # The Gradle call goes through scripts/heavy-run.sh (one heavy run at a time on this Mac).
 # Three runs on that one emulator, in order. First the normal instrumented tests through Gradle, which leave out the
@@ -176,6 +179,17 @@ finish_device_evidence() {
     return 0
 }
 
+# switch_off_play_store: `pm` exits 0 also for some failures, so the new state is read from what it prints. Never fails the run.
+switch_off_play_store() {
+    local out
+    out="$("$ADB" -s "$SERIAL" shell pm disable-user --user 0 com.android.vending 2>&1 | tr -d '\r')" || true
+    case "$out" in
+        *"new state: disabled-user"*) echo "android-ui-tests: the emulator's Play Store is off (no update during the tests)" ;;
+        *) echo "android-ui-tests: warning: the emulator's Play Store could not be switched off: $out" ;;
+    esac
+    return 0
+}
+
 logcat_self_test() {
     local tmp fails=0 out
     tmp="$(mktemp -d)" || { echo "android-ui-tests self-test: no temp dir"; return 1; }
@@ -210,6 +224,18 @@ exit 1
     [ "$(logcat_path "" "/g/87-Android-UI-tests.log")" = "/g/87-Android-UI-tests-logcat.log" ] && ok "next to the gate's step log" || bad "path from TM_UI_STEP_LOG"
     [ "$(logcat_path "/x/a.log" "/g/87-Android-UI-tests.log")" = "/x/a.log" ] && ok "--logcat wins" || bad "--logcat path"
     [ -z "$(logcat_path "" "")" ] && ok "no file given: no path" || bad "a path without a file"
+
+    printf '#!/bin/sh
+[ "$*" = "-s %s shell pm disable-user --user 0 com.android.vending" ] || exit 9
+echo "Package com.android.vending new state: disabled-user"
+' "$SERIAL" > "$tmp/adb-pm"
+    chmod +x "$tmp/adb-pm"
+    ADB="$tmp/adb-pm"
+    case "$(switch_off_play_store)" in *"Play Store is off"*) ok "the Play Store is switched off on this script's emulator" ;; *) bad "the Play Store is not switched off" ;; esac
+    ADB="$tmp/adb-fail"
+    if out="$(switch_off_play_store)"; then
+        case "$out" in *"warning: the emulator's Play Store could not be switched off"*) ok "a Play Store that stays on is a warning" ;; *) bad "Play Store failure printed: $out" ;; esac
+    else bad "a Play Store that stays on failed the run"; fi
 
     # The device log from the start of the run, with a fake adb that acts out a reboot: the first stream prints a line and
     # ends (the device went away), the next attach prints one and stays until it is stopped.
@@ -383,6 +409,8 @@ api="$("$ADB" -s "$SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
 abi="$("$ADB" -s "$SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')"
 emu_version="$("$EMULATOR" -version 2>/dev/null | sed -n 's/.*emulator version \([0-9.]*\).*/\1/p' | head -1)"
 echo "android-ui-tests: AVD $AVD_NAME on $SERIAL, image $SYSTEM_IMAGE, API $api, ABI $abi, emulator $emu_version"
+
+switch_off_play_store
 
 export ANDROID_SERIAL="$SERIAL"
 APP_PACKAGE="dev.roozbahani.trailmetrics"

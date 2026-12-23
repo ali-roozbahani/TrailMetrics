@@ -1211,3 +1211,12 @@ empty build folder. So `scripts/ios-ui-tests.sh --release-smoke` now builds into
 folder first (a whole run takes about 2 minutes), and the release steps clean before the Archive
 (`docs/release/ios-app-store.md`, section 5). To tell the two apart: compare the dates and the content of
 `<Products>/<Package>_<Target>.bundle` and of the copy inside the `.app`.
+
+## The Play Store updates Play services during a UI run (2026-12-23)
+
+The Android UI tests start their emulator from wiped data on an image with the Play Store. The Play Store then updates Google Play
+services by itself, in the runs of 2026-12-23 about a minute after the boot. The Maps SDK loads its code from Play services: after the
+update its loader ends the app's process (`DynamiteLoaderV2Impl: Module config changed, forcing restart`, then
+`Sending signal. PID: <app> SIG: 9`), and the test run says only "Process crashed", with no exception of the app. It looks like a crash
+of the change under test. So `scripts/android-ui-tests.sh` switches the Play Store off right after the boot, as
+`scripts/perf/android-tracking-2h.sh` does. To tell the two apart, search the kept device log for `forcing restart`.

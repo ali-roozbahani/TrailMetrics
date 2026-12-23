@@ -861,7 +861,10 @@ run, and the jobs it hit are counted below.
   `scripts/android-ui-tests.sh`), test `ProcessDeathPlanPhase2Test`, first error line
   "INSTRUMENTATION_RESULT: shortMsg=Process crashed." (`INSTRUMENTATION_CODE: 0`; phase 1 passed, `OK (1 test)`)
 - Count: 2
-- Status: open
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `android-ui-no-play-store-update` (the script switches the emulator's Play Store off after the boot)
+- Learned: an emulator with the Play Store and wiped data updates Play services during the tests; `LEARNINGS.md`, "The Play Store
+  updates Play services during a UI run".
 - Occurrences:
   - 2026-12-04, local main run on commit 52c778a1 (#479; failed 08:00:17Z, `scripts/main-ui-run.sh`, which added the queue entry
     `main-ui-red-52c778a`), re-run: no (red is red; no pass on that commit yet, so no `scripts/ui-flake.sh` id). The iOS UI
@@ -880,6 +883,9 @@ run, and the jobs it hit are counted below.
   (`TestRunner: finished`), the app's Maps module loader killed its own process (`DynamiteLoaderV2Impl: Module config
   changed, forcing restart`, then `Sending signal. PID: 7801 SIG: 9`), which the instrumentation reports as "Process
   crashed.". Whether the occurrence of 2026-12-04 had the same cause is not known (no logcat).
+  2026-12-23, by hand and not counted (one test of the normal run, `SessionEndedNotificationOpensFinishCardTest`, so another
+  signature): 3 runs in a row ended with "Process crashed". The log of the second shows this same cause, the log of the third the
+  same update; with the Play Store off the next 2 runs passed.
 
 ## ios-package-route-completion-discard-progress-race
 

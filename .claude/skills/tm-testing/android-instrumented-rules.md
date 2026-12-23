@@ -8,6 +8,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   headless, its own port, `ANDROID_SERIAL` pinned). The developer's emulator (`Pixel_10` or any other) is
   never started, wiped or installed on; never run `connectedDebugAndroidTest` by hand against whatever device
   is attached.
+  The script switches the Play Store off on its own emulator: a Play services update during the tests ends the app's process.
 - **Names** are camelCase, not backtick sentences (a name with a space does not dex below API 30; `minSdk` is 26).
   Other naming as elsewhere.
 - **Find nodes by visible text** (`By.text`, `By.textContains`, `By.desc`). A `testTag` is a production
