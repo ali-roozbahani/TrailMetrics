@@ -52,7 +52,9 @@ struct TrackingMapView: UIViewRepresentable {
             longitude: startPoint.longitude,
             zoom: Self.defaultZoom
         )
-        return GMSMapView(options: options)
+        let mapView = GMSMapView(options: options)
+        mapView.delegate = context.coordinator
+        return mapView
     }
 
     func updateUIView(_ mapView: GMSMapView, context: Context) {
@@ -75,9 +77,16 @@ struct TrackingMapView: UIViewRepresentable {
 
         // The request handling (once per id, the write off the main actor, a dropped result for a request that is no
         // longer current, the reset after delivery) is `MapSnapshotRequestHandler`'s, so a package test drives it.
-        context.coordinator.snapshotRequests.handle(
+        let path = recordedPath
+        let drawnWait = coordinator.drawnWait
+        coordinator.snapshotRequests.handle(
             requestID: snapshotRequestID,
-            render: { renderMapSnapshot(mapView) },
+            // Neither closure keeps the map alive: the screen can close during the wait.
+            prepare: { [weak mapView] in
+                guard mapView.map({ FinishSnapshotCamera.show(path, on: $0) }) == true else { return }
+                await drawnWait.wait(atMost: FinishSnapshotCamera.drawLimit)
+            },
+            render: { [weak mapView] in mapView.map { renderMapSnapshot($0) } },
             resetRequest: { snapshotRequestID = nil },
             deliver: onSnapshotReady
         )
@@ -195,7 +204,7 @@ struct TrackingMapView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator {
+    final class Coordinator: NSObject, @preconcurrency GMSMapViewDelegate {
         var lastCameraCoordinates: Coordinates?
         /// True once a non-empty recorded path was handled (`cameraPlan(for:pathAlreadySeen:)`).
         var pathAlreadySeen = false
@@ -207,6 +216,11 @@ struct TrackingMapView: UIViewRepresentable {
         var recordedLines: [GMSPolyline] = []
         var marker: GMSMarker?
         let snapshotRequests = MapSnapshotRequestHandler()
+        let drawnWait = MapDrawnWait()
+
+        func mapViewSnapshotReady(_ mapView: GMSMapView) {
+            drawnWait.mapWasDrawn()
+        }
 
         func recolor(with colors: TrackingMapColors) {
             plannedLine?.strokeColor = colors.plannedLine
