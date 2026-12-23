@@ -22,6 +22,8 @@ import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.core.testing.noStreak
+import dev.roozbahani.trailmetrics.core.testing.repeatPositionFrom
+import dev.roozbahani.trailmetrics.core.testing.repeatRouteInto
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
@@ -29,6 +31,7 @@ import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftSaver
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
@@ -93,6 +96,9 @@ class HistoryGoToRouteTest {
                         RouteDraftKeeper(RouteDraftSaver(FakeRouteDraftStore(), FakeLogger(), TestScope(dispatcher)))
                     }
                     factory { noStreak() }
+                    single { RepeatRouteRequests() }
+                    factory { repeatPositionFrom() }
+                    factory { repeatRouteInto(requests = get()) }
                 }
             )
         }

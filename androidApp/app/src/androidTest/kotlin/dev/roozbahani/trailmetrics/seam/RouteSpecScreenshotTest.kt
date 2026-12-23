@@ -25,6 +25,7 @@ import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.streak.StreakDeadline
+import dev.roozbahani.trailmetrics.domain.usecase.RepeatRouteUseCase
 import dev.roozbahani.trailmetrics.domain.util.Clock
 import dev.roozbahani.trailmetrics.domain.util.LocalTimeZone
 import kotlinx.coroutines.CompletableDeferred
@@ -40,6 +41,7 @@ import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import org.junit.runners.model.Statement
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import java.io.IOException
@@ -61,7 +63,9 @@ import kotlin.test.fail
  * `additionalTestOutputDir`), which Gradle copies to
  * `androidApp/app/build/outputs/connected_android_test_additional_output/` as `android-<theme>-<state>.png` and
  * `android-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
- * `route.permission-off`, the streak pill as `route.empty-type-streak`, with `-ends-tomorrow` or `-ends-today`).
+ * `route.permission-off`, the streak pill as `route.empty-type-streak`, with `-ends-tomorrow` or `-ends-today`). The
+ * four states of design/repeat-route/spec.md are taken too, by their own ids (`repeat.near`); the SDK's dot in them is
+ * the emulator's location, not the fake's, so it can be out of the picture.
  *
  * The app runs on [FakeEdgesRule]'s graph. The directions fake answers with the loop through the request's own points
  * ([PinRouteDirections]), held until the test releases it, so route.generating can be taken and the routed line runs
@@ -182,6 +186,45 @@ class RouteSpecScreenshotTest {
 
     @Test
     fun iDarkLargeStreakEndsTomorrow() = streak(dark = true, StreakDeadline.EndsTomorrow, large = true)
+
+    @Test
+    fun jLightRepeatStates() = repeatStates(dark = false)
+
+    @Test
+    fun jDarkRepeatStates() = repeatStates(dark = true)
+
+    /**
+     * The four states of design/repeat-route/spec.md: repeat.locating, repeat.too-far, repeat.near and, with Walking
+     * chosen for the line of a run, repeat.type-changed. Asked for as Detail does.
+     */
+    private fun repeatStates(dark: Boolean) = onRouteScreen(dark, large = false) {
+        val run = activityDaysAgo(1).copy(plannedRoutePoints = REPEATED_LOOP)
+        val isRequested = runBlocking { GlobalContext.get().get<RepeatRouteUseCase>()(run) }
+        assertTrue(isRequested, "the activity's route cannot be repeated")
+        waitFor(By.text(LOCATING), "no repeat.locating panel")
+        shot(dark, "repeat.locating")
+        fixUntil(TOO_FAR_LOCATION, "no repeat.too-far warning") { device.hasObject(By.text(TOO_FAR)) }
+        shot(dark, "repeat.too-far")
+        fixUntil(REPEATED_LOOP.first(), "the warning stays near the line") {
+            !device.hasObject(By.text(TOO_FAR)) && !device.hasObject(By.text(LOCATING))
+        }
+        shot(dark, "repeat.near")
+        waitFor(By.text("Walking"), "no activity type Walking").click()
+        waitFor(By.text("Estimated time · walking"), "no repeat.type-changed estimate")
+        shot(dark, "repeat.type-changed")
+    }
+
+    /** Sends the fix until [isShown]: one sent before the screen listens is lost. */
+    private fun fixUntil(location: Coordinates, message: String, isShown: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        while (!isShown()) {
+            if (System.currentTimeMillis() > deadline) fail(message)
+            fakeEdges.edges.location.send(
+                LocationUpdate.Success(location, speedMetersPerSecond = null, accuracyMeters = 5f)
+            )
+            device.waitForIdle()
+        }
+    }
 
     /**
      * The streak pill ("Streak") on route.empty-type: five active days, the last one as many days before the fixed
@@ -513,6 +556,18 @@ class RouteSpecScreenshotTest {
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION
         )
+        const val LOCATING = "Finding your location…"
+        const val TOO_FAR = "You're too far from this route. Move closer to start."
+
+        /** About 4.2 km around, from the fake's current location. */
+        val REPEATED_LOOP = listOf(
+            Coordinates(47.0, 8.0),
+            Coordinates(47.009, 8.0),
+            Coordinates(47.009, 8.0145),
+            Coordinates(47.0, 8.0145),
+            Coordinates(47.0, 8.0)
+        )
+        val TOO_FAR_LOCATION = Coordinates(47.1, 8.0)
         val TAP_POINTS = listOf(0.25f to 0.3f, 0.75f to 0.3f, 0.5f to 0.7f)
     }
 }

@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.feature.history.di
 
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.usecase.RepeatRouteUseCase
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import dev.roozbahani.trailmetrics.feature.history.DetailsViewModel
 import dev.roozbahani.trailmetrics.feature.history.HistoryViewModel
@@ -14,7 +15,8 @@ val historyUiModule = module {
         DetailsViewModel(
             activityId = params.get(),
             activityHistoryRepository = get<ActivityHistoryRepository>(),
-            snapshotFileDeleter = get<SnapshotFileDeleter>()
+            snapshotFileDeleter = get<SnapshotFileDeleter>(),
+            repeatRouteUseCase = get<RepeatRouteUseCase>()
         )
     }
 }

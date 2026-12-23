@@ -59,6 +59,10 @@
     <string name="btn_settings">Settings</string>
     <!-- "Edge cases", location permission off: the line under the disabled Start without a route. -->
     <string name="hint_start_needs_location">Start needs your location.</string>
+    <!-- repeat.too-far (design/repeat-route/spec.md): more than 200 m from the repeated route, Start disabled. -->
+    <string name="warning_repeat_too_far">You\'re too far from this route. Move closer to start.</string>
+    <!-- repeat.locating: no location yet, Start disabled. -->
+    <string name="status_repeat_locating">Finding your location…</string>
     <string name="btn_privacy_policy">Privacy Policy</string>
     <string name="msg_privacy_policy_no_browser">No app can open the link. The privacy policy is at %1$s</string>
     <!-- The streak pill, next to the profile button: decorative, a screen reader skips it. -->

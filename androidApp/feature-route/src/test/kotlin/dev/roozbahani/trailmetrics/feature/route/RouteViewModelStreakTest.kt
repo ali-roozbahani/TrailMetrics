@@ -59,7 +59,7 @@ class RouteViewModelStreakTest {
         ),
         userProfileRepository = FakeUserProfileRepository(),
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler),
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler)),
         observeStreakUseCase = streakOf(history, clock)
     ).also { testScheduler.runCurrent() }
 

@@ -58,7 +58,7 @@ class RouteViewModelTypeChangeTest {
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = FakeUserProfileRepository(),
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler, store),
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler, store)),
         observeStreakUseCase = noStreak()
     )
 

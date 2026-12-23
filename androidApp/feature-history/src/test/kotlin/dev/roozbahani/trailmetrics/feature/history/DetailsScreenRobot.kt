@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
@@ -26,12 +27,12 @@ class DetailsScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentAc
 
     private val metricTexts by lazy { MetricTexts(Locale.forLanguageTag("en-IE"), rule.activity.resources) }
 
-    fun setContent(activityId: Long, onNavigateBack: () -> Unit = {}) = apply {
+    fun setContent(activityId: Long, onNavigateBack: () -> Unit = {}, onOpenRoute: () -> Unit = {}) = apply {
         rule.setContent {
             // maps-compose's GoogleMap draws an empty Box in inspection mode, so no Maps SDK runs here.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 TrailMetricsTheme {
-                    DetailsRoot(activityId = activityId, onNavigateBack = onNavigateBack)
+                    DetailsRoot(activityId = activityId, onNavigateBack = onNavigateBack, onOpenRoute = onOpenRoute)
                 }
             }
         }
@@ -56,8 +57,21 @@ class DetailsScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentAc
      * first tap's recomposition close the dialog and the second tap hits nothing. Bare
      * down/up pairs at the same event time keep both taps in one frame.
      */
-    fun confirmDeleteTwice() = apply {
-        rule.onNodeWithText(string(R.string.dialog_delete_activity_confirm)).performTouchInput {
+    fun confirmDeleteTwice() = apply { doubleTap(string(R.string.dialog_delete_activity_confirm)) }
+
+    /** The button is the panel's last part, which a small screen shows only after a scroll. */
+    fun clickRepeatRoute() = apply {
+        rule.onNodeWithText(REPEAT_ROUTE).performScrollTo().performClick()
+    }
+
+    /** Both taps in one frame, as [confirmDeleteTwice]. */
+    fun doubleTapRepeatRoute() = apply {
+        rule.onNodeWithText(REPEAT_ROUTE).performScrollTo()
+        doubleTap(REPEAT_ROUTE)
+    }
+
+    private fun doubleTap(text: String) {
+        rule.onNodeWithText(text).performTouchInput {
             down(center)
             up()
             down(center)
@@ -128,6 +142,8 @@ class DetailsScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentAc
     private fun string(@StringRes id: Int): String = rule.activity.getString(id)
 
     private companion object {
+        const val REPEAT_ROUTE = "Repeat route"
+
         /** `SnackbarDuration.Short` without accessibility services, plus a margin. */
         const val SNACKBAR_SHORT_MILLIS = 5_000L
     }

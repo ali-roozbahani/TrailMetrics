@@ -57,7 +57,7 @@ class RouteViewModelThemeModeTest {
         ),
         userProfileRepository = userProfileRepository,
         themeModeRepository = themeModeRepository,
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler),
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler)),
         observeStreakUseCase = noStreak()
     ).also { testScheduler.runCurrent() }
 

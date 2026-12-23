@@ -65,6 +65,7 @@ class RouteScreenNoRouteTest {
         startKoin {
             modules(
                 routeModule,
+                repeatRouteModule(),
                 module {
                     single<UserProfileRepository> { FakeUserProfileRepository() }
                     single<ThemeModeRepository> { FakeThemeModeRepository() }

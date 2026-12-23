@@ -50,9 +50,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -103,6 +105,10 @@ fun RouteRoot(
     )
     // Back from the system settings, where the user may have allowed location.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(RouteAction.ScreenResumed) }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onAction(RouteAction.ScreenShown)
+        onStopOrDispose { viewModel.onAction(RouteAction.ScreenHidden) }
+    }
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -156,8 +162,11 @@ fun RouteScreen(
 ) {
     val cameraPositionState = rememberCameraPositionState()
 
-    LaunchedEffect(state.startPoint) {
-        state.startPoint?.let { coordinates ->
+    // A repeated route has a camera of its own (FitRepeatedRoute). Without its start point in the key, a Reset moves
+    // the camera to the current location also when that is the point the line started at.
+    val startPointToShow = state.startPoint.takeUnless { state.isRepeatedRoute }
+    LaunchedEffect(startPointToShow) {
+        startPointToShow?.let { coordinates ->
             cameraPositionState.position = CameraPosition.fromLatLngZoom(
                 LatLng(coordinates.latitude, coordinates.longitude),
                 DEFAULT_ZOOM
@@ -216,15 +225,18 @@ fun RouteScreen(
             // The map keeps its Google logo above the panel: its bottom padding is the panel's height, the gap
             // above the panel and the margin below it, so the logo sits next to the zoom buttons.
             var panelHeightPx by remember { mutableIntStateOf(0) }
-            val panelHeight = with(LocalDensity.current) { panelHeightPx.toDp() }
+            val density = LocalDensity.current
+            val coveredBottom = with(density) { panelHeightPx.toDp() } + BottomStackGap * 2
+            val mapSize = IntSize(constraints.maxWidth, constraints.maxHeight)
             TrailGoogleMap(
                 controls = TrailMapControls(
                     contentPadding = PaddingValues(
                         start = BottomStackGap,
                         end = BottomStackGap,
-                        bottom = panelHeight + BottomStackGap * 2
+                        bottom = coveredBottom
                     ),
-                    zoomControlsEnabled = false
+                    zoomControlsEnabled = false,
+                    locationDotEnabled = state.isLocationDotShown
                 ),
                 cameraPositionState = cameraPositionState,
                 onMapLoaded = {
@@ -252,6 +264,16 @@ fun RouteScreen(
                     RouteLine(points = state.generatedRoutePath)
                 } else if (state.previewPath.isNotEmpty()) {
                     RoutePreviewLine(points = state.previewPath)
+                }
+
+                if (state.isRepeatedRouteFitNeeded && panelHeightPx > 0) {
+                    FitRepeatedRoute(
+                        line = state.generatedRoutePath,
+                        mapSize = mapSize,
+                        coveredBottomPx = with(density) { coveredBottom.roundToPx() },
+                        cameraPositionState = cameraPositionState,
+                        onFitted = { onAction(RouteAction.RepeatedRouteFitted) }
+                    )
                 }
 
                 val waypointDescription = stringResource(R.string.cd_waypoint_marker)

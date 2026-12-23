@@ -2,9 +2,13 @@ package dev.roozbahani.trailmetrics.feature.history
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
+import dev.roozbahani.trailmetrics.core.testing.repeatRouteInto
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import dev.roozbahani.trailmetrics.feature.history.di.historyUiModule
@@ -45,7 +49,11 @@ class DetailsScreenTest {
     private val testScheduler = TestCoroutineScheduler()
     private val activityHistoryRepository = FakeActivityHistoryRepository()
     private val robot = DetailsScreenRobot(composeRule)
+    private val requests = RepeatRouteRequests()
     private var navigateBackCalls = 0
+
+    /** At each opening of the Route tab, whether the route was already there for it. */
+    private val openRouteCalls = mutableListOf<Boolean>()
 
     @OptIn(ExperimentalCoroutinesApi::class) // setMain/UnconfinedTestDispatcher have no stable replacement
     @Before
@@ -58,6 +66,7 @@ class DetailsScreenTest {
                     single<ActivityHistoryRepository> { activityHistoryRepository }
                     factory { ObserveActivitiesUseCase(activityHistoryRepository = get()) }
                     single<SnapshotFileDeleter> { FakeSnapshotFileDeleter(deleteFromDisk = true) }
+                    factory { repeatRouteInto(requests) }
                 }
             )
         }
@@ -70,8 +79,33 @@ class DetailsScreenTest {
         Dispatchers.resetMain()
     }
 
-    private fun showDetails(activityId: Long) =
-        robot.setContent(activityId = activityId, onNavigateBack = { navigateBackCalls++ })
+    private fun showDetails(activityId: Long) = robot.setContent(
+        activityId = activityId,
+        onNavigateBack = { navigateBackCalls++ },
+        onOpenRoute = { openRouteCalls += requests.pending.value != null }
+    )
+
+    @Test
+    fun `a double tap on Repeat route opens the Route tab once, with the route ready, and leaves Detail open`() {
+        activityHistoryRepository.setActivities(listOf(PLANNED))
+
+        showDetails(activityId = 1L).doubleTapRepeatRoute().waitForIdle().assertActivityShown(PLANNED)
+
+        assertEquals(listOf(true), openRouteCalls)
+        assertEquals(0, navigateBackCalls)
+    }
+
+    @Test
+    fun `back from the Route tab, the route can be repeated again`() {
+        activityHistoryRepository.setActivities(listOf(PLANNED))
+        showDetails(activityId = 1L).clickRepeatRoute().waitForIdle()
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        robot.waitForIdle().clickRepeatRoute().waitForIdle()
+
+        assertEquals(listOf(true, true), openRouteCalls)
+    }
 
     @Test
     fun `shows the activity's metrics once loaded`() {
@@ -224,5 +258,10 @@ class DetailsScreenTest {
 
     private companion object {
         val FIRST = activityRecord(id = 1L)
+
+        /** With a route that can be repeated. */
+        val PLANNED = FIRST.copy(
+            plannedRoutePoints = listOf(Coordinates(47.0, 8.0), Coordinates(47.01, 8.0), Coordinates(47.01, 8.01))
+        )
     }
 }

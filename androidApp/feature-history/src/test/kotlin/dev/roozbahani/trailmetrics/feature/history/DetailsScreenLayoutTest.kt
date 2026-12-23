@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,7 @@ class DetailsScreenLayoutTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val fakeMap = FakeGoogleMap()
+    private val actions = mutableListOf<DetailsAction>()
 
     @Before
     fun setUp() {
@@ -89,7 +92,7 @@ class DetailsScreenLayoutTest {
                 TrailMetricsTheme {
                     DetailsScreen(
                         state = DetailsState(activity = activity, isLoading = false),
-                        onAction = {},
+                        onAction = { actions += it },
                         onNavigateBack = {},
                         snackBarHostState = snackBarHostState
                     )
@@ -139,8 +142,17 @@ class DetailsScreenLayoutTest {
     }
 
     @Test
-    fun `Repeat route is shown disabled`() {
+    fun `Repeat route is enabled for an activity with a line and its tap asks for the route`() {
         show(PLANNED_RUN)
+
+        composeRule.onNodeWithText("Repeat route").assertIsDisplayed().assertIsEnabled().performClick()
+
+        assertEquals(listOf<DetailsAction>(DetailsAction.RepeatRouteClicked), actions)
+    }
+
+    @Test
+    fun `Repeat route is shown disabled for an activity with no line to repeat`() {
+        show(PLANNED_RUN.copy(plannedRoutePoints = emptyList(), actualPath = listOf(Coordinates(52.5, 13.4))))
 
         composeRule.onNodeWithText("Repeat route").assertIsDisplayed().assertIsNotEnabled()
     }

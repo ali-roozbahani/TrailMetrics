@@ -18,6 +18,7 @@ import dev.roozbahani.trailmetrics.feature.route.RouteViewModel
 import dev.roozbahani.trailmetrics.feature.route.clickGenerateRoute
 import dev.roozbahani.trailmetrics.feature.route.fakes.FakeDirectionsRepository
 import dev.roozbahani.trailmetrics.feature.route.fakes.inMemoryRouteDraftKeeper
+import dev.roozbahani.trailmetrics.feature.route.repeatRouteModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -49,7 +50,7 @@ class RouteModuleTest {
         factory { noStreak() }
     }
 
-    private val koin = koinApplication { modules(routeModule, collaboratorsModule) }.koin
+    private val koin = koinApplication { modules(routeModule, repeatRouteModule(), collaboratorsModule) }.koin
 
     @OptIn(ExperimentalCoroutinesApi::class) // setMain/UnconfinedTestDispatcher have no stable replacement
     @Before

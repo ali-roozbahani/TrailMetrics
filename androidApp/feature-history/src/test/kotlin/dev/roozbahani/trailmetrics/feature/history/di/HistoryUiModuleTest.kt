@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.history.di
 
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
+import dev.roozbahani.trailmetrics.core.testing.repeatRouteInto
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
@@ -37,6 +38,7 @@ class HistoryUiModuleTest {
         single<ActivityHistoryRepository> { activityHistoryRepository }
         factory { ObserveActivitiesUseCase(activityHistoryRepository = get()) }
         single<SnapshotFileDeleter> { FakeSnapshotFileDeleter() }
+        factory { repeatRouteInto() }
     }
 
     private val koin = koinApplication { modules(historyUiModule, collaboratorsModule) }.koin

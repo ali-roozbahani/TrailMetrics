@@ -16,19 +16,26 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityType
 /**
  * `route.routed`: the route's distance (one decimal in the locale's unit, D15) with the label "Distance" and the
  * estimated time with the label "Estimated time · <type>" ([estimate], none when it is null), then Reset and Start with
- * the play icon (D17).
+ * the play icon (D17). A repeated route can have a [notice] between them that says why Start is disabled.
  */
 @Composable
 internal fun RoutedContent(
     estimate: RouteEstimate?,
+    notice: RepeatNotice?,
+    isStartEnabled: Boolean,
     onResetClicked: () -> Unit,
     onStartTrackingClicked: () -> Unit
 ) {
     estimate?.let { RouteFigures(it) }
+    when (notice) {
+        RepeatNotice.TooFar -> TooFarWarning()
+        RepeatNotice.Locating -> PanelHint(text = stringResource(R.string.status_repeat_locating))
+        null -> Unit
+    }
     // design/route/index.html: Reset takes one part of the row, Start two.
     RouteButtonRow(
         reset = { ResetButton(onClick = onResetClicked) },
-        primary = { RouteStartButton(onClick = onStartTrackingClicked) }
+        primary = { RouteStartButton(onClick = onStartTrackingClicked, enabled = isStartEnabled) }
     )
 }
 

@@ -77,6 +77,7 @@ class ProfileSheetThemeTest {
         startKoin {
             modules(
                 routeModule,
+                repeatRouteModule(),
                 module {
                     single<UserProfileRepository> { userProfileRepository }
                     single<ThemeModeRepository> { themeModeRepository }

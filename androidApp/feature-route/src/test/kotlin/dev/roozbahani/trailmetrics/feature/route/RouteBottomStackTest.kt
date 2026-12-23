@@ -36,6 +36,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
+import dev.roozbahani.trailmetrics.domain.route.RepeatPosition
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -232,7 +233,8 @@ class RouteBottomStackTest {
         listOf(
             "no connection" to (PLACED.copy(generationError = GenerationError.NoConnection) to ROUTE_ERROR_BANNER_TAG),
             "general error" to (PLACED.copy(generationError = GenerationError.NotGenerated) to ROUTE_ERROR_BANNER_TAG),
-            "permission off" to (PERMISSION_OFF to ROUTE_PERMISSION_BANNER_TAG)
+            "permission off" to (PERMISSION_OFF to ROUTE_PERMISSION_BANNER_TAG),
+            "too far" to (REPEATED_TOO_FAR to ROUTE_TOO_FAR_WARNING_TAG)
         ).forEach { (name, stateAndTag) ->
             val (state, tag) = stateAndTag
             shown = state
@@ -278,6 +280,7 @@ class RouteBottomStackTest {
         val ROUTED = PLACED.copy(
             generatedRoute = Route(points = listOf(RoutePoint(START, 0)) + WAYPOINTS, distanceMeters = 500.0)
         )
+        val REPEATED_TOO_FAR = ROUTED.copy(waypoints = emptyList(), repeatPosition = RepeatPosition.TooFar(START))
         val PERMISSION_OFF = RouteState(
             startPoint = START,
             selectedActivityType = ActivityType.Cycling,
@@ -285,7 +288,7 @@ class RouteBottomStackTest {
         )
         val hasTextLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
 
-        /** Every panel state of `design/route/spec.md`, with the longest texts each can show. */
+        /** Every panel state of `design/route/spec.md` and `design/repeat-route/spec.md`, with its longest texts. */
         val LARGE_TEXT_STATES = listOf(
             "route.empty-no-type" to RouteState(startPoint = START),
             "route.empty-type, permission off" to PERMISSION_OFF,
@@ -294,7 +297,10 @@ class RouteBottomStackTest {
             "route.ready" to PLACED,
             "route.generating" to PLACED.copy(selectedActivityType = ActivityType.Walking, isLoading = true),
             "route.routed" to ROUTED,
-            "route.error-offline" to PLACED.copy(generationError = GenerationError.NotGenerated)
+            "route.error-offline" to PLACED.copy(generationError = GenerationError.NotGenerated),
+            "repeat.too-far" to REPEATED_TOO_FAR,
+            "repeat.locating" to REPEATED_TOO_FAR.copy(repeatPosition = RepeatPosition.Locating),
+            "repeat, permission off" to REPEATED_TOO_FAR.copy(repeatPosition = RepeatPosition.PermissionOff)
         )
     }
 }

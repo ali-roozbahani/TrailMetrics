@@ -19,6 +19,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
 import dev.roozbahani.trailmetrics.core.testing.noStreak
+import dev.roozbahani.trailmetrics.core.testing.repeatPositionFrom
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
@@ -26,6 +27,7 @@ import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftSaver
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -195,6 +197,8 @@ private class FakeGraphRule : ExternalResource() {
         single { GenerateClosedRouteUseCase(directionsRepository) }
         single { RouteDraftKeeper(RouteDraftSaver(FakeRouteDraftStore(), FakeLogger(), scope)) }
         factory { noStreak() }
+        single { RepeatRouteRequests() }
+        factory { repeatPositionFrom(locationRepository) }
         single {
             TrackingSessionManager(
                 locationRepository = locationRepository,

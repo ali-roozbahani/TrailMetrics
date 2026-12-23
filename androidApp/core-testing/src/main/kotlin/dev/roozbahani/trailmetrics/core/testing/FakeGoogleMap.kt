@@ -38,7 +38,8 @@ import java.lang.reflect.Proxy
  * with [deliverSnapshot]. That is the asynchronous part of `GoogleMap.snapshot { }` on a device.
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
- * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled].
+ * [markers]; and what a screen lays out on it: its [padding], whether it shows the SDK's [zoomControlsEnabled], and the
+ * current location ([myLocationEnabled], [myLocationButtonEnabled]).
  * [createdWithCamera] is what the map shows before a screen can move it; [cameraFits], [cameraPositions] and
  * [cameraPointZooms] are the camera updates a screen built while this map was [current].
  * An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
@@ -94,8 +95,19 @@ class FakeGoogleMap {
     var zoomControlsEnabled: Boolean? = null
         private set
 
+    /** Whether the SDK's dot at the current location is shown; null until something sets it. */
+    var myLocationEnabled: Boolean? = null
+        private set
+
+    /** Whether the SDK's button that moves the camera to the current location is on; null until something sets it. */
+    var myLocationButtonEnabled: Boolean? = null
+        private set
+
     private val uiSettings: IUiSettingsDelegate = fakeDelegate(IUiSettingsDelegate::class.java) { method, args ->
-        if (method.name == "setZoomControlsEnabled") zoomControlsEnabled = args?.firstOrNull() as Boolean
+        when (method.name) {
+            "setZoomControlsEnabled" -> zoomControlsEnabled = args?.firstOrNull() as Boolean
+            "setMyLocationButtonEnabled" -> myLocationButtonEnabled = args?.firstOrNull() as Boolean
+        }
         null
     }
 
@@ -106,6 +118,7 @@ class FakeGoogleMap {
                 "addMarker" -> addMarker(method, args?.firstOrNull() as MarkerOptions)
                 "setMapColorScheme" -> mapColorScheme = args?.firstOrNull() as Int
                 "setPadding" -> padding = args?.map { it as Int }
+                "setMyLocationEnabled" -> myLocationEnabled = args?.firstOrNull() as Boolean
                 "getUiSettings" -> uiSettings
                 "moveCamera", "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                     cameraMoves++
