@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -195,12 +196,17 @@ class RouteSpecScreenshotTest {
 
     /**
      * The four states of design/repeat-route/spec.md: repeat.locating, repeat.too-far, repeat.near and, with Walking
-     * chosen for the line of a run, repeat.type-changed. Asked for as Detail does.
+     * chosen for the line of a run, repeat.type-changed. Asked for as Detail does, but before the app is launched: the
+     * accessibility tree missed the panel when the route replaced the plan of a screen that was already up ([routed]).
      */
-    private fun repeatStates(dark: Boolean) = onRouteScreen(dark, large = false) {
+    private fun repeatStates(dark: Boolean) {
         val run = activityDaysAgo(1).copy(plannedRoutePoints = REPEATED_LOOP)
         val isRequested = runBlocking { GlobalContext.get().get<RepeatRouteUseCase>()(run) }
         assertTrue(isRequested, "the activity's route cannot be repeated")
+        onRouteScreen(dark, large = false) { repeatShots(dark) }
+    }
+
+    private fun repeatShots(dark: Boolean) {
         waitFor(By.text(LOCATING), "no repeat.locating panel")
         shot(dark, "repeat.locating")
         fixUntil(TOO_FAR_LOCATION, "no repeat.too-far warning") { device.hasObject(By.text(TOO_FAR)) }
@@ -214,15 +220,19 @@ class RouteSpecScreenshotTest {
         shot(dark, "repeat.type-changed")
     }
 
-    /** Sends the fix until [isShown]: one sent before the screen listens is lost. */
+    /**
+     * Sends the fix until [isShown]: one sent before the screen listens is lost. Each look reads the accessibility tree
+     * anew: UiAutomation's cache has kept a panel that the screen no longer showed.
+     */
     private fun fixUntil(location: Coordinates, message: String, isShown: () -> Boolean) {
         val deadline = System.currentTimeMillis() + WAIT_MS
         while (!isShown()) {
-            if (System.currentTimeMillis() > deadline) fail(message)
+            if (System.currentTimeMillis() > deadline) failWithPicture(message)
             fakeEdges.edges.location.send(
                 LocationUpdate.Success(location, speedMetersPerSecond = null, accuracyMeters = 5f)
             )
             device.waitForIdle()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) instrumentation.uiAutomation.clearCache()
         }
     }
 
@@ -480,12 +490,14 @@ class RouteSpecScreenshotTest {
 
     /** Waits for [selector]; if it never comes, keeps the screen as `failed-<message>.png` and fails with [message]. */
     private fun waitFor(selector: BySelector, message: String): UiObject2 =
-        device.wait(Until.findObject(selector), WAIT_MS) ?: run {
-            val folder = InstrumentationRegistry.getArguments().getString(OUTPUT_ARGUMENT)
-            val file = "failed-" + message.replace(Regex("[^A-Za-z0-9.-]"), "_")
-            if (folder != null) device.executeShellCommand("screencap -p $folder/$file.png")
-            fail(message)
-        }
+        device.wait(Until.findObject(selector), WAIT_MS) ?: failWithPicture(message)
+
+    private fun failWithPicture(message: String): Nothing {
+        val folder = InstrumentationRegistry.getArguments().getString(OUTPUT_ARGUMENT)
+        val file = "failed-" + message.replace(Regex("[^A-Za-z0-9.-]"), "_")
+        if (folder != null) device.executeShellCommand("screencap -p $folder/$file.png")
+        fail(message)
+    }
 
     /** `android-<theme>-<state>`, or `android-<theme>-large-<state>`; the state is the spec's id ("route.routed"). */
     private fun name(dark: Boolean, state: String, large: Boolean) =

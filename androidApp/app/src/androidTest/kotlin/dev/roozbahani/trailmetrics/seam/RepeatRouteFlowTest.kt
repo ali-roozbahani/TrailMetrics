@@ -16,10 +16,14 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
 import java.util.regex.Pattern
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -42,7 +46,9 @@ class RepeatRouteFlowTest {
     private val packageName: String = context.packageName
 
     @Before
-    fun grantPermissions() {
+    fun setUp() {
+        // Without a saved profile Start asks for one first. In memory, so no other test finds it on the device.
+        loadKoinModules(module { single<UserProfileRepository> { SavedProfile() } })
         listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -88,6 +94,16 @@ class RepeatRouteFlowTest {
 
     private fun waitFor(selector: BySelector, message: String): UiObject2 =
         assertNotNull(device.wait(Until.findObject(selector.pkg(packageName)), LiveSessionRule.WAIT_MS), message)
+
+    private class SavedProfile : UserProfileRepository {
+        private var profile = UserProfile(weightKg = 70.0)
+
+        override suspend fun getUserProfile(): UserProfile = profile
+
+        override suspend fun saveUserProfile(userProfile: UserProfile) {
+            profile = userProfile
+        }
+    }
 
     private companion object {
         const val LOCATING = "Finding your location…"

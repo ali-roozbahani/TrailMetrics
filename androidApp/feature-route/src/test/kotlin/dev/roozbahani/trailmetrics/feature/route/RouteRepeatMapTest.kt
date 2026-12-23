@@ -176,7 +176,7 @@ class RouteRepeatMapTest {
     }
 
     @Test
-    fun `a generated route has no dot and is not fitted as a repeated one`() {
+    fun `a generated route has no dot, also with the permission`() {
         grantLocation()
         show(LOCATING.copy(waypoints = LINE.drop(1).mapIndexed { index, point -> RoutePoint(point, index) }))
 
