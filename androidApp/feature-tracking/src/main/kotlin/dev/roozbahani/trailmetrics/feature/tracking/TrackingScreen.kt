@@ -66,9 +66,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -102,6 +105,8 @@ import dev.roozbahani.trailmetrics.domain.model.pathLines
 import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
 import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
+import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshot
+import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshotBox
 import dev.roozbahani.trailmetrics.feature.tracking.util.saveSnapshotToFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
@@ -335,6 +340,8 @@ fun TrackingScreen(
     // write a second file. Leaving the composition cancels the save: its file is deleted, no Finish is sent.
     var isSnapshotPending by remember { mutableStateOf(false) }
     val snapshotScope = rememberCoroutineScope()
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
 
     Scaffold { innerPadding ->
         Box(
@@ -342,7 +349,10 @@ fun TrackingScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            TrailGoogleMap(cameraPositionState = cameraPositionState) {
+            TrailGoogleMap(
+                cameraPositionState = cameraPositionState,
+                modifier = Modifier.onSizeChanged { mapSize = it }
+            ) {
                 if (state.plannedRoutePoints.isNotEmpty()) {
                     RoutePolyline(
                         points = state.plannedRoutePoints,
@@ -365,7 +375,7 @@ fun TrackingScreen(
                 CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)
 
                 // MapEffect is the only maps-compose hook that exposes the raw GoogleMap,
-                // which the Finish button needs for map.snapshot { }.
+                // which the Finish button needs for its picture (finishSnapshot).
                 @OptIn(MapsComposeExperimentalApi::class)
                 MapEffect(Unit) { map ->
                     googleMapRef = map
@@ -458,15 +468,15 @@ fun TrackingScreen(
                                             } else if (map != null) {
                                                 if (!isSnapshotPending) {
                                                     isSnapshotPending = true
-                                                    map.snapshot { bitmap ->
-                                                        snapshotScope.launch {
-                                                            val filePath = try {
-                                                                bitmap?.let { platformActions.saveSnapshot(it) }
-                                                            } finally {
-                                                                isSnapshotPending = false
-                                                            }
-                                                            onAction(TrackingAction.Finish(filePath))
+                                                    snapshotScope.launch {
+                                                        val filePath = try {
+                                                            val box = finishSnapshotBox(mapSize, density)
+                                                            map.finishSnapshot(state.currentPath, box)
+                                                                ?.let { platformActions.saveSnapshot(it) }
+                                                        } finally {
+                                                            isSnapshotPending = false
                                                         }
+                                                        onAction(TrackingAction.Finish(filePath))
                                                     }
                                                 }
                                             } else {

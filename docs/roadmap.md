@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-22.
+Owner: Ali. Last updated: 2026-12-23.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,16 +57,17 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-22)
+## Where we stand (2026-12-23)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
 - The Route screen matches its design on both apps (P1, epic `route-redesign`, #661).
 - Directions use the activity type's travel mode, and "no route found" is its own banner on both apps (P2, #683).
 - The streak of active days is counted by one tested rule and shown as a pill on the Route screen of both apps (P3, #696).
+- History and Detail match their design on both apps (P6, #704). Open in P6: the owner's check on a physical device.
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
-- Not started: P4 to P9. No Google Play Developer account yet. No physical Android phone yet.
+- Not started: P4, P5 and P7 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
 ## Fixed decisions
 
@@ -109,9 +110,10 @@ Design: part of `design/route/` (pill). Board: `streak-rule-and-pill` (one task,
 ### P6 History and Detail redesign
 Design: `design/history/` (delivered). Board: none (one task, no epic: owner decision of 2026-12-22).
 - [x] Design delivered and approved by owner. (2026-12-22)
-- [ ] History and Detail match the design on both platforms, including empty state.
-- [ ] Detail has a "Repeat route" button (behaviour is P4).
-- [ ] Both UI suites green. Owner checked it on a real device.
+- [x] History and Detail match the design on both platforms, including empty state. (#704; `design/history/spec.md`, "Built", names what differs from the first delivery)
+- [x] Detail has a "Repeat route" button (behaviour is P4). (#704, shown disabled)
+- [x] Both UI suites green. (#704)
+- [ ] Owner checked it on a real device. (Checked by the owner on 2026-12-23 on the Android emulator and the iOS simulator, not on physical devices.)
 
 ### P4 Repeat route
 Design: part of P6 and the Route design. Depends on P6. Board: none yet.

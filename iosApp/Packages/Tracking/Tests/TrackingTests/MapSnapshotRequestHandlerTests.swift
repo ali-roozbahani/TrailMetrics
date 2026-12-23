@@ -31,11 +31,16 @@ final class MapSnapshotRequestHandlerTests: XCTestCase {
         log.append(entry)
     }
 
-    private func handle(_ requestID: UUID?, on handler: MapSnapshotRequestHandler) {
+    private func handle(
+        _ requestID: UUID?,
+        on handler: MapSnapshotRequestHandler,
+        prepare: @escaping @MainActor () async -> Void = {}
+    ) {
         handler.handle(
             requestID: requestID,
-            render: {
-                renders += 1
+            prepare: prepare,
+            render: { [weak self] in
+                self?.renders += 1
                 return UIImage()
             },
             resetRequest: { [weak self] in self?.record("reset") },
@@ -76,6 +81,35 @@ final class MapSnapshotRequestHandlerTests: XCTestCase {
         XCTAssertEqual(renders, 1, "The map was rendered again for a request already handled")
         XCTAssertEqual(writes.started, 1, "A request already handled was written again")
         XCTAssertEqual(log, ["reset", "deliver a.png"])
+    }
+
+    func test_theMap_isRendered_onlyAfterItsPreparation() async {
+        let handler = makeHandler()
+        let drawn = MapDrawnWait()
+
+        handle(UUID(), on: handler, prepare: { await drawn.wait(atMost: .seconds(60)) })
+        await settle { false }
+        XCTAssertEqual(renders, 0, "The picture was taken before the map had drawn its new view")
+
+        drawn.mapWasDrawn()
+        await settle { writes.waiting == 1 }
+        writes.release(path: "a.png")
+        await finish(handler.task)
+        XCTAssertEqual(renders, 1)
+        XCTAssertEqual(log, ["reset", "deliver a.png"])
+    }
+
+    func test_cancel_duringThePreparation_endsIt_andRendersNothing() async {
+        let handler = makeHandler()
+        let drawn = MapDrawnWait()
+        handle(UUID(), on: handler, prepare: { await drawn.wait(atMost: .seconds(60)) })
+        await settle { false }
+
+        handler.cancel()
+        await finish(handler.task)
+
+        XCTAssertEqual(renders, 0)
+        XCTAssertEqual(log, [], "A cancelled request delivered a result or reset the request")
     }
 
     func test_noRequest_doesNothing() {
