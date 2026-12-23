@@ -122,7 +122,6 @@ internal fun ActivityCard(
 
 @Composable
 private fun BoxScope.ActivityImage(path: String?) {
-    // A file that cannot be read shows as no image.
     var isUnreadable by remember(path) { mutableStateOf(false) }
     if (path.isNullOrBlank() || isUnreadable) {
         Icon(
@@ -225,7 +224,8 @@ internal val ActivityCardShape = RoundedCornerShape(TrailRadius.radiusLg)
 private const val IMAGE_CENTER = 0.38f
 
 private const val OVERLAY_NEARLY_SOLID_AT = 0.32f
-private const val OVERLAY_NEARLY_SOLID_ALPHA = 0.9f
+/** Where the text starts; `ActivityCardContrastTest` holds it to a readable contrast. */
+internal const val OVERLAY_NEARLY_SOLID_ALPHA = 0.9f
 private val OVERLAY_TEXT_TOP = TrailSpacing.space6
 private val OVERLAY_BOTTOM = 10.dp
 private val CARD_MIN_HEIGHT = 200.dp

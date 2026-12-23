@@ -228,7 +228,6 @@ class HistorySpecScreenshotTest {
         assertEquals(0.0, pixels.share(primary, besideButtons), "the path runs beside the buttons")
     }
 
-    /** Scrolls the list until it says that it cannot scroll further. */
     private fun scrollToEnd() = eventually("the content did not scroll to its end") {
         device.waitForIdle()
         shownScrollable()?.let(::isAtEnd) == true
