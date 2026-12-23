@@ -40,15 +40,15 @@ Without an image: `surface-container-highest` with a map icon.
 
 ### Detail panel
 The map fills the screen. Back top left, Delete top right (48 dp / 44 pt, `surface`). Panel at the bottom: `surface-container`, `radius-xl`, 16 padding, `elevation-2`. Top to bottom: type chip at the start and date with year at the end of one row, the four values in two columns, the legend, "Repeat route" (primary pill).
-The camera fits the whole recorded path and planned route into the area above the panel.
+The camera fits the whole recorded path and planned route into the area above the panel. The map appears already at the route; a world view is never shown.
 
 ## States
 
 ### history.list
-Title "History". Newest first, month headers ("December 2026").
+Title "History" at the top leading corner on both platforms; on iOS it is the native bar's inline large title. Newest first, month headers ("December 2026").
 
 ### history.swipe
-Swiping a card to the left shows a Delete action on `error`. The action, or a full swipe, opens the confirmation; nothing is deleted without it. Screen readers get a "Delete" action on the card.
+Swiping a card to the left shows a Delete action: on `error` on Android, the system's standard destructive style on iOS. The action, or a full swipe, opens the confirmation; nothing is deleted without it. Screen readers get a "Delete" action on the card.
 
 ### history.delete-confirm
 The existing confirmation dialog, unchanged in wording. Cancel closes the swipe.
@@ -82,3 +82,12 @@ No label is cut off. The card grows with its text, the date moves under the chip
 ## Platform notes
 
 As in `design/route/spec.md`: Material 3 and the navigation bar on Android; SF Pro with Dynamic Type, SF Symbols and the system tab bar on iOS, with the system's swipe action.
+
+## Built (P6, #704)
+
+History and Detail are built as above on both platforms.
+
+- iOS swipe: the system's destructive style was kept because the label on `error` was hard to read in dark (1.70:1 against 3.43:1; light 3.57:1).
+- The History title and the Android map were corrected after the owner's check (decisions of 2026-12-22).
+
+Not built yet (owner decision of 2026-12-22, its own queued task): the map image saved at Finish shows the whole route, inside the part of the History card that the overlay does not cover. Images already saved stay as they are.
