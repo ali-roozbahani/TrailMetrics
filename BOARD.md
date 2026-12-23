@@ -55,17 +55,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ## Tasks
 
-### repeat-route
-- Type: task
-- Area: domain, data, shared, androidApp, iosApp
-- Order: 50
-- Source: roadmap step P4, started by the owner on 2026-12-23
-- Problem: "Repeat route" in Detail is shown disabled. The design is `design/repeat-route/spec.md` (states `repeat.near`, `repeat.type-changed`, `repeat.too-far`, `repeat.locating`) and the "Repeat route" part of `design/history/spec.md`. One task, no epic (owner decision of 2026-12-23).
-- Done when: P4's definition of done in `docs/roadmap.md` is met on both platforms as the spec says, with tests of: the planned route preferred over the recorded path, the type preselected, the 200 m limit, a closed loop tracked from the point nearest to the user and not completed right at the start, an open line tracked as it is.
-- Refs: `design/repeat-route/spec.md`; `design/repeat-route/index.html`; `design/history/spec.md`; `docs/roadmap.md` (P4).
-- Roadmap step: P4
-- Design ids: repeat-route
-
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
