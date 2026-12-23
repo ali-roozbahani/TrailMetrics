@@ -523,6 +523,8 @@ STUB
     unset WF_TEST_FAIL
     # The three failure kinds (entry 427), each red, each named in the last line and in the queue entry.
     # What the per-PR selection missed: a fake that prints its arguments, asked with the commit of the last green run.
+    # Kept out of the clone's commits: the script is in the UI scope, so its change would explain the smoke test's later pass.
+    echo /scripts/ui-selection-misses.sh >> "$clone/.git/info/exclude"
     local green_sha run_sha
     printf '#!/usr/bin/env bash\necho "missed by the selection: T/C, left out by #7 ($*)"\n' > "$clone/scripts/ui-selection-misses.sh"
     chmod +x "$clone/scripts/ui-selection-misses.sh"
