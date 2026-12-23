@@ -1,5 +1,5 @@
 args: --ui-select --base {BASE}
 setup: ui-test-classes
 decision: full
-contains: iosApp/Packages/TestSupport/Sources/TestSupport/A.swift  (no map entry: the full suite)
+contains: iosApp/Packages/TestSupport/Sources/TestSupport/A.swift  (no effect on the UI tests of ios)
 absent: class: 

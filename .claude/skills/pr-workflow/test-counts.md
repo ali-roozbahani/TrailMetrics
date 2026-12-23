@@ -6,9 +6,9 @@ project's tasks, folders, log names and the commands that read them all at once 
    - One count per module and test task: each module per test target and each test task the gate ran.
    - A count is read from the test results that the gate's own run left (a test-result file of the build tool, or the step's log
      under the gate's log folder, whose path the gate prints on each step's line), never from a run of a task that the gate did not run.
-   - A UI suite has one count, for a PR that changes its tests, from the log of its step: the number in its last summary line. On an
-     epic subtask, which runs no UI suite when its plan says `ui_risk: none`, and where otherwise a UI selection runs only the classes
-     its changed feature maps to, that count covers those classes and no others, and Tier 1 says which classes it counted. A
+   - A UI suite has one count, for a PR that changes its tests, from the log of its step: the number in its last summary line. An
+     epic subtask runs no UI suite when its plan says `ui_risk: none`. Where a UI selection runs only the classes
+     the changed features map to, that count covers those classes and no others, and Tier 1 says which classes it counted. A
      `test-only` run runs no UI suite.
    - **Before.** A before count is the same count read from a gate run on the base, when one is at hand. Without
      one, it is the after count minus the tests the diff adds plus the tests it removes (test functions or methods),

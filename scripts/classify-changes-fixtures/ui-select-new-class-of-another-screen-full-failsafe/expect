@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: (no selection: no list of ui_selection has the UI-test class Tracking/TrackingNewUITests)
+absent: class: 

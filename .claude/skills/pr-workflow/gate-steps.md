@@ -83,11 +83,14 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
 - **No UI suite on an epic subtask.** An epic subtask's gate (found as for `test-only`) runs no UI suite when its plan says
   `ui_risk: none` (`epic-orchestration`, `plan-format.md`, "UI-risky subtasks"). A marked subtask, a missing line or an unreadable plan
   runs the suites the UI scope names. It is a narrowed pass: no push marker. The integration branch and every ordinary branch are not affected.
-- **UI selection on an epic subtask.** When the UI suite of the platform the step file names (`GATE_UI_SELECT_PLATFORM`) runs on an epic
-  subtask's gate, `scripts/classify-changes.sh --ui-select` maps the changed paths to that suite's classes (`ui_selection` of
-  `config/workflow/scope.json`, with the classes that are in every selection). Any other path, and a diff that mixes a mapped and an
-  unmapped path, runs the full suite; no other platform's suite is narrowed. An ordinary branch (the basic UI tests below aside) and the integration
-  branch run the full suite, and a narrowed pass writes no push marker.
+- **UI selection.** When the UI suite of the platform the step file names (`GATE_UI_SELECT_PLATFORM`) runs on the gate of an epic subtask or of
+  an ordinary branch, `scripts/classify-changes.sh --ui-select` maps the changed paths to that suite's classes (`ui_selection` of
+  `config/workflow/scope.json`, with the classes that are in every selection). A changed UI-test class runs, and a file that cannot affect that
+  platform's UI tests does not count. Any other path, and a diff that mixes a mapped and an unmapped path, runs the full suite; no other platform's
+  suite is narrowed. The UI step fails when a selected class did not run. An epic's integration branch runs the full suite. A subtask's pass is
+  narrowed and writes no push marker; an ordinary branch's pass allows a push, and Tier 1 names the classes the gate left out (its `left-out:` lines).
+  Every UI-test class has to be in a list, or the gate fails. A class that the selection missed is reported by the full UI run on `main`; two misses in
+  30 days switch the selection off until the owner decides (`scripts/ui-selection-misses.sh`). This is a rule, not a lock: never run `--on`, or change its state in another way, without the owner's word.
 - **Basic UI tests for a diff of only the gate's own files.** On an ordinary branch whose every changed file is a gate script, tooling or a
   setting that `ui_basic` of `config/workflow/scope.json` lists (or has the UI scope `none`), `scripts/classify-changes.sh --ui-basic` names
   a few tests for every platform. Each UI step then runs these tests only and fails when one of them did not run and pass; the pass allows a push.

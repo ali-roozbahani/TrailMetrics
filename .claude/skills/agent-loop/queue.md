@@ -275,7 +275,10 @@ Moved word for word from `SKILL.md`, section 9 (the bullet that was there). The 
   has code changes since (the classifier's `--ui-scope` is not `none`) or no run is recorded; a docs-only
   history prints `NOT_DUE`. It runs the suites like the gate does (same runners, pins, limits, no retry),
   records the result, and on a red keeps the logs and adds the queue entry `main-ui-red-<sha>`: that entry is
-  the first of the queue, and `queue.sh next` says what to do (a `bugfix/` PR through the gate). A run that was
+  the first of the queue, and `queue.sh next` says what to do (a `bugfix/` PR through the gate). A line "missed by the selection" in
+  a red run names a class that a PR's gate left out, and the PR: the report says it, and the fix's PR adds the class to the list of the feature
+  that broke it (`ui_selection` of `config/workflow/scope.json`). When it also says that the selection is switched off, the owner decides
+  (`scripts/ui-selection-misses.sh --on` only on the owner's word). A run that was
   due when a session ended is shown by `scripts/main-ui-run.sh --status` at the start of the next task
   (`pr-workflow`, "Before starting"): run `--auto` then if the queue is empty. Before a release (a tag, a
   store build) run `scripts/main-ui-run.sh --release`: it runs when due and exits 0 only when the full run of

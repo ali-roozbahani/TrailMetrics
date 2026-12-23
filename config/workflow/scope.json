@@ -109,6 +109,7 @@
       "reason": "The gate's iOS UI test steps: the gate runs it. Its self-test, of the simulator log capture, is a `tooling` one."
     },
     { "path": "scripts/ui-flake.sh", "reason": "The gate records every UI-test step with it (self-test: `tooling`)." },
+    { "path": "scripts/ui-selection-misses.sh", "reason": "The gate asks it whether it may narrow a UI suite (self-test: `tooling`)." },
     {
       "path": "scripts/check-ui-emulator-free.sh",
       "reason": "The gate's check for a stray UI-test emulator before its long steps (self-test: `tooling`)."
@@ -344,20 +345,23 @@
 
   "ui_selection": {
     "reason": [
-      "Which iOS UI-test classes an epic subtask's diff maps to, read by the gate only when the iOS UI suite runs anyway (owner decision D7 of docs/epics/gate-speed-and-live-activity-flake.md). There is no Android selection: the Android UI suite is never narrowed.",
-      "What no feature names is the full suite: DesignSystem, SharedKit, TestSupport, the app target iosApp/TrailMetrics/**, the UI-test sources themselves, shared Kotlin, androidApp/**, docs, scripts, any path not named here.",
-      "LaunchPerformanceTests is never selected: scripts/ios-ui-tests.sh leaves it out of the full suite too.",
-      "The class lists are written here, not read from the folders, so a reviewer sees what a selection runs."
+      "Which iOS UI-test classes a branch's diff maps to, read by the gate only when the iOS UI suite runs anyway: on an epic subtask (owner decision D7 of docs/epics/gate-speed-and-live-activity-flake.md) and, since the owner decision of 2026-12-23, on an ordinary branch. There is no Android selection: the Android UI suite is never narrowed for a feature.",
+      "A class is listed under every feature whose screen it uses, found by reading the class, not by its folder; in doubt it is on both lists. Most Tracking classes start on the Route screen, so a Route change runs them. Every UI-test class has to be in a list (scripts/classify-changes.sh --ui-classes, a part of the gate's workflow config step).",
+      "What no feature names is the full suite: DesignSystem, SharedKit, the app target iosApp/TrailMetrics/**, the helper files of the UI tests, shared Kotlin, any path not named here. A changed UI-test class runs. A file that no iOS UI test reads (UI scope none or android) does not count.",
+      "A class that the full UI run on main shows was missed joins the list of the feature that broke it (scripts/ui-selection-misses.sh)."
     ],
+    "platform": "ios",
     "target": "TrailMetricsUITests",
     "folder": "iosApp/TrailMetricsUITests",
     "file_suffix": ".swift",
+    "test_files": "**/*Tests",
+    "base_class": "XCTestCase",
     "always": ["Accessibility/AccessibilityAuditUITests", "LaunchUITests"],
+    "never": ["Performance/LaunchPerformanceTests", "ReleaseSmokeUITests"],
     "features": [
       {
         "name": "Route",
         "path": "iosApp/Packages/Route/**",
-        "class_files": "Route/*UITests",
         "classes": [
           "Route/LocationDisclosureUITests",
           "Route/PrivacyPolicyLinkUITests",
@@ -369,15 +373,29 @@
           "Route/RoutePlanRelaunchUITests",
           "Route/RouteSpecScreenshotUITests",
           "Route/RouteStartWithoutRouteUITests",
-          "Route/ThemeChoiceUITests"
+          "Route/ThemeChoiceUITests",
+          "AppInfoPlistUITests",
+          "Tracking/AverageSpeedUITests",
+          "Tracking/ElapsedTimeTicksUITests",
+          "Tracking/FinishedSessionDiscardUITests",
+          "Tracking/LiveActivityStopUITests",
+          "Tracking/MetricsFollowTheLocaleUITests",
+          "Tracking/RestoredSessionOfferUITests",
+          "Tracking/SessionEndedNotificationUITests",
+          "Tracking/StartWaitsForRestoreUITests",
+          "Tracking/TrackingFinishTwiceUITests",
+          "Tracking/TrackingSessionNotSavedUITests",
+          "Tracking/TrackingSessionNotSavedWithErrorUITests",
+          "Tracking/TrackingStopConfirmsUITests",
+          "History/HistoryScreensUITests",
+          "History/HistorySpecScreenshotUITests"
         ],
-        "label": "Route: the classes in iosApp/TrailMetricsUITests/Route/",
-        "reason": "The folder Route/ of the UI-test target holds the classes of this package's screens."
+        "label": "Route: the classes that use the Route screen",
+        "reason": "The Route screen's own classes, every Tracking class (they start on Route or go back to it), the location alert that the Route screen asks for (AppInfoPlist), the empty History's way to Route, and the History screenshots, which choose the theme in Route's profile sheet."
       },
       {
         "name": "Tracking",
         "path": "iosApp/Packages/Tracking/**",
-        "class_files": "Tracking/*UITests",
         "classes": [
           "Tracking/AverageSpeedUITests",
           "Tracking/ElapsedTimeTicksUITests",
@@ -390,18 +408,29 @@
           "Tracking/TrackingFinishTwiceUITests",
           "Tracking/TrackingSessionNotSavedUITests",
           "Tracking/TrackingSessionNotSavedWithErrorUITests",
-          "Tracking/TrackingStopConfirmsUITests"
+          "Tracking/TrackingStopConfirmsUITests",
+          "Route/PrivacyPolicyLinkUITests",
+          "Route/RouteNoConnectionRetryUITests",
+          "Route/RoutePlanRelaunchUITests",
+          "Route/RouteStartWithoutRouteUITests"
         ],
-        "label": "Tracking: the classes in iosApp/TrailMetricsUITests/Tracking/",
-        "reason": "The folder Tracking/ of the UI-test target holds the classes of this package's screens."
+        "label": "Tracking: the classes that use the Tracking screen",
+        "reason": "The Tracking screen's own classes and the Route classes that reach or tap the way to Tracking."
       },
       {
         "name": "History",
         "path": "iosApp/Packages/History/**",
-        "class_files": "Details*UITests",
-        "classes": ["DetailsDeleteTwiceUITests", "DetailsFailedDeleteUITests"],
-        "label": "History: the two Details* classes",
-        "reason": "The Details* classes at the top level of the UI-test target are the ones of this package's screens."
+        "classes": [
+          "DetailsDeleteTwiceUITests",
+          "DetailsFailedDeleteUITests",
+          "History/HistoryScreensUITests",
+          "History/HistorySpecScreenshotUITests",
+          "History/HistorySwipeDeleteUITests",
+          "HistoryRowSnapshotUITests",
+          "Tracking/TrackingFinishTwiceUITests"
+        ],
+        "label": "History: the classes that use the History and Detail screens",
+        "reason": "The classes of History and Detail, and the Tracking class that looks for its saved activity in History."
       }
     ]
   }

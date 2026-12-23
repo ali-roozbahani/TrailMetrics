@@ -43,8 +43,11 @@
 # The groups that have no step in this project, by the name of their function (an empty group that is not named here stops
 # the gate). None.
 GATE_EMPTY_GROUPS=""
-# The platform whose UI suite can be narrowed to single classes on an epic subtask (gate_read_ui_select reads the answer).
+# The platform whose UI suite can be narrowed to single classes (gate_read_ui_select reads the answer).
 GATE_UI_SELECT_PLATFORM=ios
+# The screenshot classes: without their environment variable every test of them skips itself, in the full suite too. In a
+# selection a skipped test counts as run for these two classes only.
+UI_CLASSES_THAT_SKIP="TrailMetricsUITests/RouteSpecScreenshotUITests TrailMetricsUITests/HistorySpecScreenshotUITests"
 # What a light gate says.
 GATE_LIGHT_TEXT="no changed file can affect the Android or iOS build or tests: Android/KMP and iOS steps skipped"
 # What a failed step shows of its log: Gradle's "What went wrong" block, and the error lines (compiler errors, failed
@@ -223,7 +226,7 @@ gate_read_ui_select() {
                 line="${line#class: }"
                 [[ "$line" =~ ^TrailMetricsUITests/[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
                 case "$line" in
-                    TrailMetricsUITests/LaunchPerformanceTests) return 1 ;;
+                    TrailMetricsUITests/LaunchPerformanceTests | TrailMetricsUITests/ReleaseSmokeUITests) return 1 ;;
                     TrailMetricsUITests/AccessibilityAuditUITests | TrailMetricsUITests/LaunchUITests) always=$((always + 1)) ;;
                 esac
                 case " $classes " in
@@ -326,6 +329,9 @@ check_workflow_config() {
         return 1
     fi
     "$script" --validate || return 1
+    # Every UI-test class is in a list of ui_selection, or a selection could leave it out without anyone knowing (owner
+    # decision of 2026-12-23).
+    "$REPO_ROOT/scripts/classify-changes.sh" --ui-classes || return 1
     if [ "$BASE_REF" = HEAD~1 ]; then
         echo "no merge-base with origin/main: nothing to compare the settings with"
         return 1
@@ -784,13 +790,15 @@ run_limited() {
 # scripts/android-ui-tests.sh the device log (`<step log without .log>-logcat.log`). An iOS run of an epic subtask's
 # selection (GATE_UI_CLASSES, gate_ui_select) and a run of the basic tests are recorded with --selected, so ui-flake.sh
 # never takes such a pass as the pass of a flake. A run of the basic tests that passed fails here when one of them did not
-# run (ui_basic_tests_ran).
+# run (ui_expected_tests_ran).
 ui_tests_step() {
-    local label="$1" platform="$2" limit="$3" started=$SECONDS status log result basic
+    local label="$1" platform="$2" limit="$3" started=$SECONDS status log result basic expected
     local -a selected=()
     shift 3
     log="$(mktemp)"
     basic="$(gate_ui_basic_tests "$platform")"
+    expected="$basic"
+    if [ -z "$basic" ] && [ "$platform" = ios ] && [ -n "${GATE_UI_CLASSES:-}" ]; then expected="$(tr ' ' '\n' <<< "$GATE_UI_CLASSES")"; fi
     # The results of an earlier run must not count for this one.
     if [ -n "$basic" ] && [ "$platform" = android ]; then rm -f "$ANDROID_UI_RESULTS"/TEST-*.xml; fi
     TM_UI_STEP_LOG="$GATE_STEP_LOG" run_limited "$limit" "$@" 2>&1 | tee "$log"
@@ -799,31 +807,36 @@ ui_tests_step() {
         echo "$label: timeout, the step was killed at the limit of ${limit} s"
     fi
     echo "$label: $((SECONDS - started)) s (limit ${limit} s)"
-    if [ $status -eq 0 ] && [ -n "$basic" ] && ! ui_basic_tests_ran "$platform" "$log" "$basic"; then status=1; fi
+    if [ $status -eq 0 ] && [ -n "$expected" ] && ! ui_expected_tests_ran "$platform" "$log" "$expected"; then status=1; fi
     result=fail
     [ $status -eq 0 ] && result=pass
-    if [ -n "$basic" ] || { [ "$platform" = ios ] && [ -n "${GATE_UI_CLASSES:-}" ]; }; then selected=(--selected); fi
+    if [ -n "$expected" ]; then selected=(--selected); fi
     gate_ui_flake_record --platform "$platform" --result "$result" --log "$log" --context gate ${selected[@]+"${selected[@]}"} || true
     rm -f "$log"
     return $status
 }
-# ui_basic_tests_ran <platform> <log of the run> <tests, one per line>: 0 when every one of these classes had a test that ran
+# ui_expected_tests_ran <platform> <log of the run> <tests, one per line>: 0 when every one of these classes had a test that ran
 # and passed in this run (owner decision of 2026-12-23: a green exit code alone does not show that a test ran). A skipped
 # test does not count, and a result that cannot be read is a no. iOS: the lines `Test Case '-[<target>.<Class> <test>]'
 # passed` of the log. Android: Gradle's result files, which the step removed before the run.
 ANDROID_UI_RESULTS="androidApp/app/build/outputs/androidTest-results/connected/debug"
-ui_basic_tests_ran() {
-    local platform="$1" log="$2" tests="$3" test passed missing=0
+ui_expected_tests_ran() {
+    local platform="$1" log="$2" tests="$3" test passed skipped="" missing=0
     case "$platform" in
-        ios) passed="$(sed -n "s/^Test Case '-\[\([A-Za-z0-9_]*\)\.\([A-Za-z0-9_]*\) [^]]*\]' passed .*/\1\/\2/p" "$log")" ;;
+        ios)
+            passed="$(sed -n "s/^Test Case '-\[\([A-Za-z0-9_]*\)\.\([A-Za-z0-9_]*\) [^]]*\]' passed .*/\1\/\2/p" "$log")"
+            skipped="$(sed -n "s/^Test Case '-\[\([A-Za-z0-9_]*\)\.\([A-Za-z0-9_]*\) [^]]*\]' skipped .*/\1\/\2/p" "$log")"
+            ;;
         android) passed="$(android_ui_tests_passed)" ;;
         *) passed="" ;;
     esac
     while IFS= read -r test; do
         if grep -qxF -- "$test" <<< "$passed"; then
-            echo "basic UI test ran and passed: $test"
+            echo "expected UI test ran and passed: $test"
+        elif [[ " $UI_CLASSES_THAT_SKIP " == *" $test "* ]] && grep -qxF -- "$test" <<< "$skipped"; then
+            echo "expected UI test started and skipped itself, as in the full suite: $test"
         else
-            echo "!! basic UI test did not run: $test"
+            echo "!! expected UI test did not run: $test"
             missing=1
         fi
     done <<< "$tests"
@@ -884,7 +897,7 @@ gate_ui_tests() {
     # on and filters the log through scripts/filter-xcode-log.sh; a run that did not pass keeps the simulator's log
     # next to the step's log). Only when the branch's UI scope includes iOS.
     # Last: `--variant uitest` leaves the test-only framework at the debug path, and a normal build after it
-    # rebuilds the production one. On an epic subtask with an iOS UI selection (gate_ui_select), only the selected
+    # rebuilds the production one. With an iOS UI selection (gate_ui_select), only the selected
     # classes run, in the same one run of the script, and so do the basic tests.
     if [ "$RUN_IOS_STEPS" = true ] && gate_ui_due ios; then
         basic="$(gate_ui_basic_tests ios)"
@@ -896,7 +909,7 @@ gate_ui_tests() {
             local class
             local -a selected=()
             for class in $GATE_UI_CLASSES; do selected+=(--tests "$class"); done
-            echo "==> iOS UI tests: the selection of epic subtask $GATE_SUBTASK_LABEL ($((${#selected[@]} / 2)) classes, scripts/classify-changes.sh --ui-select)"
+            echo "==> iOS UI tests: the selection of ${GATE_SUBTASK_LABEL:+epic subtask }${GATE_SUBTASK_LABEL:-this branch} ($((${#selected[@]} / 2)) classes, scripts/classify-changes.sh --ui-select)"
             run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh "${selected[@]}"
         else
             run_step "iOS UI tests" ui_tests_step "iOS UI tests" ios "$IOS_UI_LIMIT" scripts/ios-ui-tests.sh
@@ -1012,10 +1025,13 @@ gate_project_self_test() {
     printf '%s\n' '#!/bin/bash' 'echo "$*" >> "$ST_WC_ARGS"' '[ "$1" != "$ST_WC_FAIL" ]' > "$wc_root/scripts/check-workflow-config.sh"
     st_wc_expect "a script that cannot be started fails" "1||scripts/check-workflow-config.sh is missing or not executable" abc -
     chmod +x "$wc_root/scripts/check-workflow-config.sh"
-    st_wc_expect "both questions, against the merge-base" "0|--validate;--base abc;|" abc -
+    # The question for the lists of UI-test classes goes to the classifier; its fake records it in the same way.
+    cp "$wc_root/scripts/check-workflow-config.sh" "$wc_root/scripts/classify-changes.sh"
+    st_wc_expect "both questions, against the merge-base" "0|--validate;--ui-classes;--base abc;|" abc -
+    st_wc_expect "a UI-test class in no list fails" "1|--validate;--ui-classes;|" abc --ui-classes
     st_wc_expect "invalid settings fail" "1|--validate;|" abc --validate
-    st_wc_expect "a comparison that fails is a failure" "1|--validate;--base abc;|" abc --base
-    st_wc_expect "no merge-base fails" "1|--validate;|no merge-base with origin/main: nothing to compare the settings with" HEAD~1 -
+    st_wc_expect "a comparison that fails is a failure" "1|--validate;--ui-classes;--base abc;|" abc --base
+    st_wc_expect "no merge-base fails" "1|--validate;--ui-classes;|no merge-base with origin/main: nothing to compare the settings with" HEAD~1 -
 
     # P3. The test-only class (D6 of docs/epics/gate-speed-and-live-activity-flake.md): one sequence for each kind of
     # test-only diff, the tasks and packages it passes, the steps it skips with their reason, and its pass records.
@@ -1107,12 +1123,12 @@ gate_project_self_test() {
 
     # P4. The iOS UI selection of an epic subtask (D7, O1's detection): gate_ui_select with a fixed classifier answer,
     # then the sequence with what it decided. A subtask with a selection runs only the selected classes and its pass is
-    # narrowed (recorded, no push marker); an ordinary branch with the same diff runs the full suite and writes the
-    # marker; any answer that is not a well-formed selection is the full suite; the Android suite is never narrowed.
+    # narrowed (recorded, no push marker); an ordinary branch with the same diff runs the same classes and writes the
+    # marker; an integration branch and a selection that is switched off get the full suite; any answer that is not a well-formed selection is the full suite; the Android suite is never narrowed.
     local us_answer us_classes us_got us_in
     us_answer="select"$'\n'"class: TrailMetricsUITests/AccessibilityAuditUITests"$'\n'"class: TrailMetricsUITests/LaunchUITests"$'\n'"class: TrailMetricsUITests/RouteGenerateTwiceUITests"$'\n'"iosApp/Packages/Route/Sources/Route/A.swift  (Route: the classes in iosApp/TrailMetricsUITests/Route/)"
     us_classes="TrailMetricsUITests/AccessibilityAuditUITests TrailMetricsUITests/LaunchUITests TrailMetricsUITests/RouteGenerateTwiceUITests"
-    # st_select <subtask label or ""> <run iOS UI: true|false> <classifier answer> [<classifier exit>]: prints
+    # st_select <subtask label or ""> <run iOS UI: true|false> <classifier answer> [<classifier exit> [<assignments>]]: prints
     # `<GATE_UI_CLASSES>|<GATE_NARROWED>|<GATE_NARROWED_KIND>|<base the classifier got, or nothing>`.
     st_select() {
         rm -f "$ST_ROOT/select.base"
@@ -1120,6 +1136,10 @@ gate_project_self_test() {
             GATE_SUBTASK_LABEL="$1"; GATE_UI_PLATFORMS=android; ST_ANSWER="$3"; ST_ANSWER_RC="${4:-0}"
             [ "$2" != true ] || GATE_UI_PLATFORMS="android ios"
             TEST_SCOPE_BASE=0123456789abcdef; GATE_NARROWED=false; GATE_NARROWED_KIND="test-only class"
+            BASE_REF=main-base; DECISION=full; GATE_SETTINGS_PROBLEM=""; ST_BRANCH=chore/plain; ST_ALLOWED=0
+            eval "${5:-}"
+            git() { [ -n "$ST_BRANCH" ] && echo "$ST_BRANCH"; }
+            gate_ui_selection_allowed() { return "$ST_ALLOWED"; }
             gate_classify_ui_select() { echo "$1" > "$ST_ROOT/select.base"; printf '%s\n' "$ST_ANSWER"; return "$ST_ANSWER_RC"; }
             gate_ui_select
             echo "$GATE_UI_CLASSES|$GATE_NARROWED|$GATE_NARROWED_KIND|$(cat "$ST_ROOT/select.base" 2>/dev/null)"
@@ -1130,8 +1150,22 @@ gate_project_self_test() {
         st_ok "an epic subtask whose iOS UI suite runs gets the selection, taken from the integration tip, and a narrowed pass"
     else st_bad "an epic subtask with a selection: $us_got"; fi
     us_got="$(st_select "" true "$us_answer")"
-    if [ "$us_got" = "|false|test-only class|" ]; then st_ok "an ordinary branch with the same diff: the full iOS UI suite, the classifier is not asked"
+    if [ "$us_got" = "$us_classes|false|test-only class|main-base" ]; then st_ok "an ordinary branch with the same diff: the selection, taken from the merge-base, and a full pass"
     else st_bad "an ordinary branch with the same diff: $us_got"; fi
+    local us_label us_edit
+    while IFS='=' read -r us_in us_label us_edit; do
+        us_got="$(st_select "$us_label" true "$us_answer" 0 "${us_edit//:=/=}")"
+        if [ "$us_got" = "|false|test-only class|" ]; then st_ok "the full iOS UI suite, the classifier is not asked: $us_in"
+        else st_bad "a selection for $us_in: $us_got"; fi
+    done <<'CASES'
+an epic's integration branch==ST_BRANCH:=feature/epic/demo
+no branch==ST_BRANCH:=""
+no merge-base==BASE_REF:=HEAD~1
+settings that cannot be read==GATE_SETTINGS_PROBLEM:=x
+the selection switched off==ST_ALLOWED:=3
+the misses not readable==ST_ALLOWED:=2
+the selection switched off, on an epic subtask=chore/demo-s1 of feature/epic/demo=ST_ALLOWED:=3
+CASES
     us_got="$(st_select "chore/demo-s1 of feature/epic/demo (tip 0123456789ab)" false "$us_answer")"
     if [ "$us_got" = "|false|test-only class|" ]; then st_ok "no iOS UI suite: no selection is made"
     else st_bad "no iOS UI suite: $us_got"; fi
@@ -1166,11 +1200,11 @@ gate_project_self_test() {
         && grep -qF 'no push marker written' "$ST_ROOT/ui-select.out" && ! grep -qF 'Safe to commit/push' "$ST_ROOT/ui-select.out"; then
         st_ok "a pass with an iOS UI selection is recorded for merge-subtask.sh and writes no push marker (an earlier one is removed)"
     else st_bad "a pass with an iOS UI selection: rc $(cat "$ST_ROOT/ui-select.rc"), last line '$(st_last ui-select)', marker or record wrong: $(tail -n 4 "$ST_ROOT/ui-select.out" | tr '\n' '/')"; fi
-    # The ordinary branch with the same diff: what gate_ui_select decided for it (no classes, not narrowed).
-    st_run full full true true true - ui-ordinary "" "" false ""
-    if grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh" "$ST_ROOT/ui-ordinary.args" \
+    # The ordinary branch with the same diff: what gate_ui_select decided for it (the classes, not narrowed).
+    st_run full full true true true - ui-ordinary "" "" false "$us_classes"
+    if grep -qxF "iOS UI tests: ui_tests_step iOS UI tests ios 1 scripts/ios-ui-tests.sh --tests TrailMetricsUITests/AccessibilityAuditUITests --tests TrailMetricsUITests/LaunchUITests --tests TrailMetricsUITests/RouteGenerateTwiceUITests" "$ST_ROOT/ui-ordinary.args" \
         && [ -e "$st_repo/.git/.pre-push-check-passed" ] && grep -qx "$st_sha" "$st_repo/.git/.gate-passed-heads" 2>/dev/null; then
-        st_ok "an ordinary branch with the same diff runs the full iOS UI suite and writes the push marker"
+        st_ok "an ordinary branch with the same diff runs the selected classes and writes the push marker"
     else st_bad "an ordinary branch with the same diff: $(grep 'iOS UI tests:' "$ST_ROOT/ui-ordinary.args"), marker $([ -e "$st_repo/.git/.pre-push-check-passed" ] && echo present || echo absent)"; fi
     st_run full full true true true "iOS UI tests" ui-select-fail "" "" true "$us_classes" "iOS UI selection"
     if [ "$(cat "$ST_ROOT/ui-select-fail.rc")" = 1 ] && [ "$(st_last ui-select-fail)" = "GATE_EXIT 1 HEAD $st_sha" ] \
@@ -1371,7 +1405,10 @@ CASES
     # the step's log, next to which it keeps the simulator's or the device's log of a run that did not pass.
     local rec_out
     rec_out="$(
-        run_limited() { echo "step log: ${TM_UI_STEP_LOG:-none}"; return 0; }
+        run_limited() {
+            echo "step log: ${TM_UI_STEP_LOG:-none}"
+            printf "Test Case '-[TrailMetricsUITests.%s test_a]' passed (1.0 seconds).\n" LaunchUITests AccessibilityAuditUITests
+        }
         gate_ui_flake_record() { echo "record: $*"; }
         GATE_STEP_LOG="$ST_ROOT/rec-step.log"
         GATE_UI_CLASSES="TrailMetricsUITests/LaunchUITests TrailMetricsUITests/AccessibilityAuditUITests"
@@ -1395,7 +1432,7 @@ CASES
         st_ok "both UI runners get the path of the step's log, where they keep the simulator's or the device's log"
     else st_bad "the step's log for the UI runners: $(printf '%s' "$rec_out" | grep '^log-')"; fi
 
-    # P9. A step of the basic UI tests fails when one of them did not run, although the runner ended green. bt_step <platform>
+    # P9. A step of the basic UI tests or of a selection fails when one of them did not run, although the runner ended green. bt_step <platform>
     # <what the runner prints, or the Android result file it writes>: `<exit code> <recorded result> <--selected or nothing>`.
     # An Android result file of an earlier run is there before each run.
     local bt_got bt_name bt_want bt_run bt_case="Test Case '-[TrailMetricsUITests"
@@ -1403,6 +1440,12 @@ CASES
         (
             GATE_STEP_LOG="$ST_ROOT/bt-step.log"
             GATE_UI_BASIC="android: a.B"$'\n'"android: a.C"$'\n'"ios: TrailMetricsUITests/B"$'\n'"ios: TrailMetricsUITests/C"
+            GATE_UI_CLASSES=""
+            case "$1" in
+                selected)
+                    set -- ios "$2"; GATE_UI_BASIC=""
+                    GATE_UI_CLASSES="TrailMetricsUITests/B TrailMetricsUITests/RouteSpecScreenshotUITests" ;;
+            esac
             ANDROID_UI_RESULTS="$ST_ROOT/bt-results"
             mkdir -p "$ANDROID_UI_RESULTS"
             echo '<testsuites><testcase classname="a.B"/><testcase classname="a.C"/></testsuites>' > "$ANDROID_UI_RESULTS/TEST-old.xml"
@@ -1424,6 +1467,9 @@ CASES
 1 fail selected=ios with one class only skipped=$bt_case.B test_a]' passed (1.0 seconds).\n$bt_case.C test_b]' skipped (0.1 seconds).
 1 fail selected=ios with a class of a longer name only=$bt_case.B test_a]' passed (1.0 seconds).\n$bt_case.CD test_b]' passed (2.0 seconds).
 1 fail selected=ios with no test at all=Executed 0 tests, with 0 failures
+0 pass selected=selected classes, the screenshot one skipped=$bt_case.B test_a]' passed (1.0 seconds).\n$bt_case.RouteSpecScreenshotUITests test_b]' skipped (0.1 seconds).
+1 fail selected=selected classes, another one skipped=$bt_case.B test_a]' skipped (1.0 seconds).\n$bt_case.RouteSpecScreenshotUITests test_b]' skipped (0.1 seconds).
+1 fail selected=selected classes, the screenshot one not started=$bt_case.B test_a]' passed (1.0 seconds).
 0 pass selected=android with both classes passed=<testsuites><testsuite><testcase classname="a.B" name="x"/><testcase classname="a.C" name="y"/></testsuite></testsuites>
 1 fail selected=android with one class that did not run=<testsuites><testcase classname="a.B" name="x"/></testsuites>
 1 fail selected=android with one class only skipped=<testsuites><testcase classname="a.B" name="x"/><testcase classname="a.C" name="y"><skipped/></testcase></testsuites>

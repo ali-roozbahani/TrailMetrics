@@ -3,7 +3,6 @@ setup: ui-test-classes
 decision: select
 contains: class: TrailMetricsUITests/AccessibilityAuditUITests
 contains: class: TrailMetricsUITests/LaunchUITests
-absent: LaunchPerformanceTests
 contains: class: TrailMetricsUITests/AverageSpeedUITests
 contains: class: TrailMetricsUITests/ElapsedTimeTicksUITests
 contains: class: TrailMetricsUITests/FinishedSessionDiscardUITests
@@ -16,6 +15,38 @@ contains: class: TrailMetricsUITests/TrackingFinishTwiceUITests
 contains: class: TrailMetricsUITests/TrackingSessionNotSavedUITests
 contains: class: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
 contains: class: TrailMetricsUITests/TrackingStopConfirmsUITests
-absent: class: TrailMetricsUITests/Route
-absent: class: TrailMetricsUITests/Details
-contains: iosApp/Packages/Tracking/Sources/Tracking/TrackingScreen.swift  (Tracking: the classes in iosApp/TrailMetricsUITests/Tracking/)
+contains: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
+contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+contains: class: TrailMetricsUITests/RouteStartWithoutRouteUITests
+contains: left-out: TrailMetricsUITests/LocationDisclosureUITests
+contains: left-out: TrailMetricsUITests/RouteGenerateThenResetUITests
+contains: left-out: TrailMetricsUITests/RouteLargeTextUITests
+contains: left-out: TrailMetricsUITests/RouteMapTapUITests
+contains: left-out: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
+contains: left-out: TrailMetricsUITests/RouteSpecScreenshotUITests
+contains: left-out: TrailMetricsUITests/ThemeChoiceUITests
+contains: left-out: TrailMetricsUITests/AppInfoPlistUITests
+contains: left-out: TrailMetricsUITests/HistoryScreensUITests
+contains: left-out: TrailMetricsUITests/HistorySpecScreenshotUITests
+contains: left-out: TrailMetricsUITests/DetailsDeleteTwiceUITests
+contains: left-out: TrailMetricsUITests/DetailsFailedDeleteUITests
+contains: left-out: TrailMetricsUITests/HistorySwipeDeleteUITests
+contains: left-out: TrailMetricsUITests/HistoryRowSnapshotUITests
+absent: class: TrailMetricsUITests/LocationDisclosureUITests
+absent: class: TrailMetricsUITests/RouteGenerateThenResetUITests
+absent: class: TrailMetricsUITests/RouteLargeTextUITests
+absent: class: TrailMetricsUITests/RouteMapTapUITests
+absent: class: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
+absent: class: TrailMetricsUITests/RouteSpecScreenshotUITests
+absent: class: TrailMetricsUITests/ThemeChoiceUITests
+absent: class: TrailMetricsUITests/AppInfoPlistUITests
+absent: class: TrailMetricsUITests/HistoryScreensUITests
+absent: class: TrailMetricsUITests/HistorySpecScreenshotUITests
+absent: class: TrailMetricsUITests/DetailsDeleteTwiceUITests
+absent: class: TrailMetricsUITests/DetailsFailedDeleteUITests
+absent: class: TrailMetricsUITests/HistorySwipeDeleteUITests
+absent: class: TrailMetricsUITests/HistoryRowSnapshotUITests
+absent: LaunchPerformanceTests
+absent: ReleaseSmokeUITests
+contains: iosApp/Packages/Tracking/Sources/Tracking/TrackingScreen.swift  (Tracking: the classes that use the Tracking screen)

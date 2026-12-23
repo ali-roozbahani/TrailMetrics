@@ -3,18 +3,6 @@ setup: ui-test-classes
 decision: select
 contains: class: TrailMetricsUITests/AccessibilityAuditUITests
 contains: class: TrailMetricsUITests/LaunchUITests
-absent: LaunchPerformanceTests
-contains: class: TrailMetricsUITests/LocationDisclosureUITests
-contains: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
-contains: class: TrailMetricsUITests/RouteGenerateThenResetUITests
-contains: class: TrailMetricsUITests/RouteLargeTextUITests
-contains: class: TrailMetricsUITests/RouteMapTapUITests
-contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
-contains: class: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
-contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
-contains: class: TrailMetricsUITests/RouteSpecScreenshotUITests
-contains: class: TrailMetricsUITests/RouteStartWithoutRouteUITests
-contains: class: TrailMetricsUITests/ThemeChoiceUITests
 contains: class: TrailMetricsUITests/AverageSpeedUITests
 contains: class: TrailMetricsUITests/ElapsedTimeTicksUITests
 contains: class: TrailMetricsUITests/FinishedSessionDiscardUITests
@@ -27,5 +15,31 @@ contains: class: TrailMetricsUITests/TrackingFinishTwiceUITests
 contains: class: TrailMetricsUITests/TrackingSessionNotSavedUITests
 contains: class: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
 contains: class: TrailMetricsUITests/TrackingStopConfirmsUITests
-absent: class: TrailMetricsUITests/Details
-absent: class: TrailMetricsUITests/RouteGenerateTwiceUITests
+contains: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
+contains: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+contains: class: TrailMetricsUITests/RouteStartWithoutRouteUITests
+contains: class: TrailMetricsUITests/DetailsDeleteTwiceUITests
+contains: class: TrailMetricsUITests/DetailsFailedDeleteUITests
+contains: class: TrailMetricsUITests/HistoryScreensUITests
+contains: class: TrailMetricsUITests/HistorySpecScreenshotUITests
+contains: class: TrailMetricsUITests/HistorySwipeDeleteUITests
+contains: class: TrailMetricsUITests/HistoryRowSnapshotUITests
+contains: left-out: TrailMetricsUITests/LocationDisclosureUITests
+contains: left-out: TrailMetricsUITests/RouteGenerateThenResetUITests
+contains: left-out: TrailMetricsUITests/RouteLargeTextUITests
+contains: left-out: TrailMetricsUITests/RouteMapTapUITests
+contains: left-out: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
+contains: left-out: TrailMetricsUITests/RouteSpecScreenshotUITests
+contains: left-out: TrailMetricsUITests/ThemeChoiceUITests
+contains: left-out: TrailMetricsUITests/AppInfoPlistUITests
+absent: class: TrailMetricsUITests/LocationDisclosureUITests
+absent: class: TrailMetricsUITests/RouteGenerateThenResetUITests
+absent: class: TrailMetricsUITests/RouteLargeTextUITests
+absent: class: TrailMetricsUITests/RouteMapTapUITests
+absent: class: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
+absent: class: TrailMetricsUITests/RouteSpecScreenshotUITests
+absent: class: TrailMetricsUITests/ThemeChoiceUITests
+absent: class: TrailMetricsUITests/AppInfoPlistUITests
+absent: LaunchPerformanceTests
+absent: ReleaseSmokeUITests

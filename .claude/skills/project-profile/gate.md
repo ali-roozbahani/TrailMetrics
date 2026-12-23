@@ -97,13 +97,19 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 - **No UI suite on an epic subtask.** An epic subtask's gate (found as for `test-only`) runs no UI suite when its plan says
   `ui_risk: none` (`epic-orchestration`, `plan-format.md`, "UI-risky subtasks"). A marked subtask, a missing line or an unreadable plan
   runs the suites the UI scope names. It is a narrowed pass: no push marker. The integration branch and every ordinary branch are not affected.
-- **iOS UI selection on an epic subtask.** When the iOS UI suite runs on an epic subtask's gate,
-  `scripts/classify-changes.sh --ui-select` maps the changed paths to iOS UI-test classes: `iosApp/Packages/Route/**`
-  the classes in `Route/`, `iosApp/Packages/Tracking/**` those in `Tracking/`, `iosApp/Packages/History/**` the two
-  `Details*` classes, and `AccessibilityAuditUITests` and `LaunchUITests` in every selection. Any other path, and a
-  diff that mixes a mapped and an unmapped path, runs the full suite; the Android suite is not narrowed. An ordinary
-  branch (the basic UI tests below aside) and the integration branch run the full suite, and a narrowed pass writes no push marker.
-  The map is `ui_selection` of `config/workflow/scope.json`.
+- **iOS UI selection** (for an epic subtask since D7; for an ordinary branch too, owner decision of 2026-12-23, which weakens the gate: it ran the
+  full suite there before). When the iOS UI suite runs anyway, `scripts/classify-changes.sh --ui-select` maps a change of
+  `iosApp/Packages/{Route,Tracking,History}/**` to the UI-test classes that use that feature's screens (`ui_selection` of
+  `config/workflow/scope.json`; a class is on every list whose screen it uses, whatever its folder is, in doubt on both), with
+  `AccessibilityAuditUITests` and `LaunchUITests` in every selection. A changed UI-test class runs, two features are the union, and a file with
+  the UI scope `none` or `android` does not count. Any other path, a helper file of the UI tests or something unreadable runs the full suite.
+  - **A new, renamed or removed UI-test class changes the lists in the same PR**: read the class and list it under every feature whose screen it
+    uses. The gate's `workflow config` step fails while a class is in no list (`scripts/classify-changes.sh --ui-classes`).
+  - The iOS UI step fails when a selected class did not run (the two `SpecScreenshot` classes skip themselves; that counts as run for them only).
+  - The gate prints the classes it left out (`left-out:`); Tier 1 of the PR names them. An ordinary branch's pass allows a push; a subtask's is narrowed.
+  - An epic's integration branch, the release run and the full run on `main` stay full, and so does the Android suite.
+  - **A miss**: when the full run on `main` is red in a class that a PR since the last green run left out, the run says "missed by the selection" with
+    the PR (`scripts/ui-selection-misses.sh`), and the class joins the list. Two misses in 30 days switch the selection off until the owner decides.
 - **Unit-test files call for no UI suite** (owner decision of 2026-12-23). The `src/test/` folders of the Android modules, `androidApp/core-testing/`,
   `iosApp/Packages/*/Tests/`, `iosApp/Packages/TestSupport/` and the unit-test source sets of `domain`, `data`, `core` and `shared` have the
   UI scope `none`: no UI suite builds or runs them. With other changed files, those files decide which suites run.

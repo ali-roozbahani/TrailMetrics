@@ -4,7 +4,7 @@
 # measurement that asserts no timing, run on request: docs/performance/ios-cold-start.md; owner decision of
 # 2026-11-26), so the gate and the full run on main never run it; --tests can still name it. --tests may be given
 # more than once: the named classes or tests run in one xcodebuild run (one boot, one `-only-testing:` each), as the
-# gate does for an epic subtask's iOS UI selection (scripts/classify-changes.sh --ui-select).
+# gate does for an iOS UI selection (scripts/classify-changes.sh --ui-select).
 # The full suite also leaves out ReleaseSmokeUITests, the Release-configuration smoke test (the analogue of Android's
 # MinifiedAppSmokeTest; owner decision of 2026-12-08): `--release-smoke` runs it alone, on the app built in Release,
 # which links the release Kotlin framework and has no UI-test seam. It runs in the full UI run of main and in its

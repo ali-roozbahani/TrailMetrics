@@ -1,5 +1,5 @@
 args: --ui-select --base {BASE}
 setup: ui-test-classes
 decision: full
-contains: androidApp/feature-route/src/main/kotlin/dev/x/RouteScreen.kt  (no map entry: the full suite)
+contains: androidApp/feature-route/src/main/kotlin/dev/x/RouteScreen.kt  (no effect on the UI tests of ios)
 absent: class: 

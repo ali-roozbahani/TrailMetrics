@@ -72,6 +72,7 @@ scripts/check-full-clone.sh
 scripts/run-limited.sh
 scripts/ui-flake.sh
 scripts/main-ui-run.sh
+scripts/ui-selection-misses.sh
 scripts/checks/self-tests.sh
 scripts/checks/self-tests-fixtures/
 scripts/checks/scripts-index.sh

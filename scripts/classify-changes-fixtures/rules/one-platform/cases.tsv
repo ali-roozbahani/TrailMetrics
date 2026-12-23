@@ -31,7 +31,13 @@
 --github app/a.ts	full	ci-platform: both
 --ui-select --files app/cart/a.ts	select	class: e2e/Smoke
 --ui-select --files app/cart/a.ts	select	class: e2e/PayFlow
+--ui-select --files app/cart/a.ts	select	left-out: e2e/SearchPage
 --ui-select --files app/search/a.ts	select	app/search/a.ts  (Search: its page)
+--ui-select --files app/search/a.ts	select	class: e2e/PayFlow
+--ui-select --files app/cart/a.ts docs/a.md	select	docs/a.md  (no effect on the UI tests of web)
+--ui-select --files docs/a.md	full	docs/a.md  (no effect on the UI tests of web)
+--ui-select --files e2e/tests/SearchPage.spec.ts	select	class: e2e/SearchPage
+--ui-select --files e2e/tests/load/Peak.spec.ts	full	e2e/tests/load/Peak.spec.ts  (no map entry: the full suite)
 --ui-select --files app/cart/a.ts app/a.ts	full	app/a.ts  (no map entry: the full suite)
 --ui-basic --files tools/gate.sh ci/a docs/a.md	basic	web: smoke/Pay
 --ui-basic --files ci/a	basic	ci/a  (basic)

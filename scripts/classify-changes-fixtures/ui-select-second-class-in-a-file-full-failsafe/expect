@@ -1,0 +1,5 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+contains: LaunchUITests.swift declares the UI-test class MoreLaunchUITests, which needs a file of its own name
+absent: class: 

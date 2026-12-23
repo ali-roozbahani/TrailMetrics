@@ -42,6 +42,10 @@
 # `main-ui-red-<sha>` (bugfix/ branch, agent) to the queue, where it is the first entry because the queue is empty
 # when the run happens; it says what failed and that a flake is logged in CI_FLAKES.md, not retried.
 #
+# A red first suite of a platform also asks scripts/ui-selection-misses.sh whether a pull request merged since the last green
+# full run had left the failed test out of its gate (owner decision of 2026-12-23). Its answer, "missed by the selection" with
+# the pull request, is printed and is part of the queue entry. The commit of the last green run is in `<state file>.green`.
+#
 # A project without any UI suite never has a run due: `--due` and `--auto` say NOT_DUE with that reason, `--release` says
 # that there is no UI run to wait for (exit 0), `--run` runs nothing and exits 2, and no state is written.
 #
@@ -186,8 +190,16 @@ run_suite() { # <platform id> <label> <limit> <logfile> <suite name, or - for th
     return 0
 }
 
-add_red_entry() { # <sha> <failed suites, joined with ", "> <every suite with its result, the same> <logs of the failed ones, each after a space>
-    local sha="$1" failing="$2" results="$3" logs="$4" slug task
+# selection_misses <platform id> <log>: what the selection of the per-PR gate missed, as scripts/ui-selection-misses.sh says it.
+selection_misses() {
+    local since=""
+    [ -x "$SCRIPT_DIR/ui-selection-misses.sh" ] || return 0
+    [ ! -f "$STATE.green" ] || read -r since < "$STATE.green" || true
+    (cd "$ROOT" && "$SCRIPT_DIR/ui-selection-misses.sh" --record --platform "$1" --log "$2" --since "$since" 2>&1) || true
+}
+
+add_red_entry() { # <sha> <failed suites, joined with ", "> <every suite with its result, the same> <logs of the failed ones, each after a space> <what the selection missed>
+    local sha="$1" failing="$2" results="$3" logs="$4" missed="$5" slug task
     slug="main-ui-red-$(short "$sha" | cut -c1-7)"
     task="$LOG_DIR/task-$slug.md"
     # Each failed suite is named with its own log (a red run keeps all of them; the text points at the failed ones).
@@ -202,6 +214,12 @@ add_red_entry() { # <sha> <failed suites, joined with ", "> <every suite with it
         echo "ours explains it, log the failure in CI_FLAKES.md (pr-workflow, \"Flake log\"). No retry of the run to make"
         echo "it green: the rule is the project's testing skill's (project-profile), red is red. A fix is a bugfix/ PR through the gate like any other; its"
         echo "gate runs the UI tests of the platform it touches."
+        if [ -n "$missed" ]; then
+            echo
+            echo "The UI selection of the per-PR gate (scripts/ui-selection-misses.sh):"
+            printf '%s\n' "$missed"
+            echo "Say it in the report. A missed class joins the list of the feature that broke it, in the fix's PR."
+        fi
     } > "$task"
     if "$SCRIPT_DIR/queue/queue.sh" add "$slug" --branch "bugfix/$slug" --kind agent --task "$task" >&2; then
         echo "main-ui-run: queue entry $slug added (the first entry: the queue is empty when this run happens)" >&2
@@ -225,7 +243,7 @@ missing_limits() {
 
 do_run() {
     local sha started result tmpstate keys row id label rest prefix state_line="" said=""
-    local failing="" results="" failed_logs="" kinds="" seen=" " suite passed one i n=0
+    local missed="" failing="" results="" failed_logs="" kinds="" seen=" " suite passed one i n=0
     local -a suites words ids outcomes logs
     [ -z "$SETTINGS_PROBLEM" ] || die "$SETTINGS_PROBLEM: no run"
     [ -n "$SUITES" ] || die "the project's settings have no UI suite: nothing to run"
@@ -254,6 +272,7 @@ do_run() {
             failing="$failing, $label"
             failed_logs="$failed_logs ${logs[i]}"
             kinds="$kinds, $label: ${outcomes[i]#fail (}"; kinds="${kinds%)}"
+            [ "$suite" != - ] || missed="$missed${missed:+$'\n'}$(selection_misses "${ids[i]}" "${logs[i]}")"
         fi
     done
     # One result per platform: pass only when every suite of it passed, none when it has no suite.
@@ -273,9 +292,11 @@ do_run() {
     echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}"
     if [ "$result" = green ]; then
         rm -f "${logs[@]}"
+        echo "$sha" > "$STATE.green" || die "cannot write $STATE.green"
         return 0
     fi
-    add_red_entry "$sha" "${failing#, }" "${results#, }" "$failed_logs"
+    [ -z "$missed" ] || printf 'main-ui-run: %s\n' "$missed"
+    add_red_entry "$sha" "${failing#, }" "${results#, }" "$failed_logs" "$missed"
     return 1
 }
 
@@ -501,6 +522,24 @@ STUB
     fi
     unset WF_TEST_FAIL
     # The three failure kinds (entry 427), each red, each named in the last line and in the queue entry.
+    # What the per-PR selection missed: a fake that prints its arguments, asked with the commit of the last green run.
+    # Kept out of the clone's commits: the script is in the UI scope, so its change would explain the smoke test's later pass.
+    echo /scripts/ui-selection-misses.sh >> "$clone/.git/info/exclude"
+    local green_sha run_sha
+    printf '#!/usr/bin/env bash\necho "missed by the selection: T/C, left out by #7 ($*)"\n' > "$clone/scripts/ui-selection-misses.sh"
+    chmod +x "$clone/scripts/ui-selection-misses.sh"
+    commit androidApp/M.kt "code before the miss"
+    t "a green run before the miss" 0 "green" "$run" --run
+    green_sha="$(git -C "$clone" rev-parse HEAD)"
+    [ "$(cat "$WF_MAIN_UI_STATE.green")" = "$green_sha" ] && echo "ok   a green run keeps its commit" \
+        || { echo "FAIL the last green commit: $(cat "$WF_MAIN_UI_STATE.green" 2>&1)"; fails=$((fails + 1)); }
+    commit androidApp/N.kt "code with the miss"
+    run_sha="$(git -C "$clone" rev-parse HEAD)"
+    t "a red run says what the selection missed" 1 "left out by #7 (--record --platform ios --log $tmp/logs/keep-main-ui-${run_sha:0:8}-ios.log --since $green_sha)" env WF_TEST_FAIL=ios "$run" --run
+    grep -qF "missed by the selection: T/C, left out by #7" "$tmp/logs/task-main-ui-red-${run_sha:0:7}.md" && echo "ok   the queue entry says it too" \
+        || { echo "FAIL the queue entry has no miss: $(cat "$tmp/logs/task-main-ui-red-${run_sha:0:7}.md" 2>&1)"; fails=$((fails + 1)); }
+    rm -f "$clone/scripts/ui-selection-misses.sh"
+    commit docs/m.md "the fake is gone"
     local kind_task
     for kind in "test failure|WF_TEST_FAIL=ios" "time limit after all 23 tests passed|WF_TEST_TIMEOUT=ios-passed" \
         "time limit, tests still running or not known|WF_TEST_TIMEOUT=ios-running"; do

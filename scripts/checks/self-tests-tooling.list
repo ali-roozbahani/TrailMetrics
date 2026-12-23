@@ -82,3 +82,4 @@ tooling	project config reader self-test	scripts/lib/project-config.sh
 tooling	neutral check self-test	scripts/check-neutral.sh
 tooling	second project self-test	scripts/checks/second-project.sh
 tooling	roadmap links self-test	scripts/check-roadmap-links.sh
+tooling	UI selection misses self-test	scripts/ui-selection-misses.sh
