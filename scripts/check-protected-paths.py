@@ -46,6 +46,14 @@ in CODEOWNERS, which has no negation); any other ownerless line is an error in c
 that a later line matches as well (the later line overrides it, so it has no effect), and a
 pattern that matches no tracked file, unless it is in the settings' `not_yet_tracked_patterns` (patterns that
 protect a file before it exists).
+
+--validate also fails for a script of the gate that no line protects (owner decision of 2026-12-23: in #715 a new script that
+the gate asks had no line, and only the reviewer saw it). A script of the gate is a tracked `scripts/<path>.sh` or `.py` that
+the engine (scripts/pre-push-check.sh) or its steps (config/workflow/gate-steps.sh) name outside a comment line, as
+`scripts/<path>` or as `$GATE_SCRIPTS_DIR/<path>`, and the `.py` of the same name beside such a `.sh`. A name in a message counts
+too: the check cannot tell it from a call. Not followed: what those scripts start themselves, a path put together from other
+variables, and the lists of self-tests, whose scripts run only their own cases. A tree without the engine has nothing to
+check; an engine in which no script is found is a problem, never a pass.
 """
 
 import errno
@@ -80,6 +88,9 @@ class Settings:
 # Only Markdown is open in an ownerless folder; the match is on the file name, case-sensitive.
 MARKDOWN_SUFFIX = ".md"
 DEFAULT_BASE = "origin/main"
+GATE_ENGINE = "scripts/pre-push-check.sh"
+GATE_SOURCES = (GATE_ENGINE, "config/workflow/gate-steps.sh")
+GATE_SCRIPT = re.compile(r"(?:\$\{?GATE_SCRIPTS_DIR\}?\"?|(?<![A-Za-z0-9_.-])scripts)/([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:sh|py))(?![A-Za-z0-9_])")
 USAGE = ("usage: check-protected-paths.sh [--base <ref> | --files <path>... | --validate | "
          "--self-test] [--root <dir>]")
 
@@ -274,6 +285,27 @@ def run_classify(root, base, files):
     return 0
 
 
+def gate_script_problems(root, rules, tracked):
+    """One problem per script of the gate (the header says which they are) that no line protects."""
+    if GATE_ENGINE not in tracked:
+        return []
+    tracked, named = set(tracked), {}
+    for source in GATE_SOURCES:
+        if source not in tracked:
+            continue
+        for number, line in enumerate((root / source).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            for name in GATE_SCRIPT.findall(line):
+                for path in ("scripts/" + name, "scripts/" + re.sub(r"\.sh$", ".py", name)):
+                    if path in tracked:
+                        named.setdefault(path, f"{source}:{number}")
+    if not named:
+        return [f"{GATE_ENGINE}: no script of the gate was found in it or its steps, so this check has nothing to judge"]
+    return [f"{path}: the gate uses it ({where}) and no line of {CODEOWNERS} protects it; add `/{path} <owner>`"
+            for path, where in sorted(named.items()) if protecting_pattern(rules, path) is None]
+
+
 def run_validate(root):
     try:
         rules, problems, settings = load_rules(root)
@@ -296,6 +328,11 @@ def run_validate(root):
                             f"overridden by line {later[0].line} ('{later[0].pattern}'), so it has "
                             f"no effect; put it after that line")
     problems.sort(key=lambda p: int(p.split(":")[1]))
+    try:
+        problems += gate_script_problems(root, rules, tracked)
+    except OSError as error:
+        print(f"check-protected-paths: the gate's files cannot be read: {error}", file=sys.stderr)
+        return 2
     for problem in problems:
         print(problem)
     if problems:
@@ -866,8 +903,47 @@ REMOVE_SCRATCH_CASES = [
 ]
 
 
+# (name, {file: text}, the files that the problems name). `/scripts/owned.sh`, `/scripts/pair.sh` and the engine have a line.
+GATE_OWNERS = f"/{GATE_ENGINE} @o\n/scripts/owned.sh @o\n/scripts/pair.sh @o\n"
+GATE_FILES = {"scripts/owned.sh": "", "scripts/open.sh": "", "scripts/lib/open.sh": "", "scripts/pair.sh": "", "scripts/pair.py": ""}
+GATE_CASES = [
+    ("no gate: nothing to check", {}, []),
+    ("a protected script passes", {GATE_ENGINE: "scripts/owned.sh --check\n"}, []),
+    ("an unprotected script of the engine", {GATE_ENGINE: "scripts/owned.sh\nscripts/open.sh\n"}, ["scripts/open.sh"]),
+    ("an unprotected script of the steps file",
+     {GATE_ENGINE: "scripts/owned.sh\n", GATE_SOURCES[1]: 'run_step "x" scripts/open.sh\n'}, ["scripts/open.sh"]),
+    ("a script named through GATE_SCRIPTS_DIR, quoted or in braces",
+     {GATE_ENGINE: '"$GATE_SCRIPTS_DIR/open.sh" x\n"${GATE_SCRIPTS_DIR}"/lib/open.sh\n'}, ["scripts/lib/open.sh", "scripts/open.sh"]),
+    ("the .py beside a script counts with it", {GATE_ENGINE: "scripts/pair.sh\n"}, ["scripts/pair.py"]),
+    ("a comment and a file that does not exist do not count",
+     {GATE_ENGINE: "  # scripts/open.sh\nscripts/owned.sh\nscripts/not-there.sh\n"}, []),
+    ("a longer path or name is not the script", {GATE_ENGINE: "scripts/owned.sh\nmy-scripts/open.sh\nscripts/open.sh_old\n"}, []),
+    ("an engine that names no script is a problem", {GATE_ENGINE: "echo hello\n"}, [GATE_ENGINE]),
+]
+
+
+def gate_case_problem(files, expected):
+    """What is wrong with one of GATE_CASES, or an empty text."""
+    rules, problems = parse_codeowners(GATE_OWNERS, "owners", Settings("@o", [], []))
+    with tempfile.TemporaryDirectory(prefix="tm-protected-paths-") as tmp:
+        files = {**GATE_FILES, **files}
+        for name, text in files.items():
+            (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / name).write_text(text, encoding="utf-8")
+        found = gate_script_problems(Path(tmp), rules, list(files))
+    actual = [problem.split(":")[0] for problem in found]
+    return "" if actual == expected and not problems else f"found {found}, expected {expected}"
+
+
 def self_test(script_dir):
     failed = total = 0
+    print("--- the gate's scripts")
+    for name, files, expected in GATE_CASES:
+        total += 1
+        problem = gate_case_problem(files, expected)
+        failed += bool(problem)
+        print(f"    {'FAIL' if problem else 'ok  '} {name}" + (f": {problem}" if problem else ""))
+
     print("--- remove_scratch (injected rmtree and sleep)")
     for name, check in REMOVE_SCRATCH_CASES:
         total += 1

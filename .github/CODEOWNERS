@@ -1,7 +1,8 @@
 # Protected paths: this file is the single source of truth for them.
 # scripts/check-protected-paths.sh reads it to classify a diff as protected or unprotected,
 # and `scripts/check-protected-paths.sh --validate` checks it. Use only the syntax that
-# script's header documents. An agent never merges a PR that touches a protected path: one
+# script's header documents. It also fails when a script that the gate uses has no line here.
+# An agent never merges a PR that touches a protected path: one
 # whose last matching line here has an owner. (The subtasks of an epic are not PRs: they merge
 # locally, and the one epic PR is the human's, .claude/skills/epic-orchestration/SKILL.md.)
 # A line with no owner makes its path not owned
@@ -58,6 +59,7 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/main-ui-run.sh                     @ali-roozbahani
 /scripts/ui-flake.sh                        @ali-roozbahani
 /scripts/ui-selection-misses.sh             @ali-roozbahani
+/scripts/perf/measure-scope.sh              @ali-roozbahani
 /scripts/check-ui-emulator-free.sh          @ali-roozbahani
 /scripts/classify-changes.sh                @ali-roozbahani
 /scripts/classify-changes-fixtures/         @ali-roozbahani
@@ -118,6 +120,7 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/skill-changes-digest.sh            @ali-roozbahani
 /scripts/skill-changes-digest-fixtures/     @ali-roozbahani
 /scripts/local-review-gate.sh               @ali-roozbahani
+/scripts/local-review-record-verdict.sh     @ali-roozbahani
 /scripts/local-review-gate-fixtures/        @ali-roozbahani
 /scripts/rerun-failed-once.sh               @ali-roozbahani
 /scripts/rerun-failed-once-fixtures/        @ali-roozbahani

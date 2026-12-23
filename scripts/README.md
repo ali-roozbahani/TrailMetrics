@@ -29,7 +29,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/check-board.py`: the implementation behind `check-board.sh`.
 - `scripts/check-roadmap-links.sh`: the links between `docs/roadmap.md`, `design/`, `BOARD.md` and `docs/epics/`, both ways; an unreadable source fails it.
 - `scripts/check-roadmap-links.py`: the implementation behind `check-roadmap-links.sh`.
-- `scripts/check-protected-paths.sh`: classifies a diff or files as protected from `.github/CODEOWNERS`; `--validate` checks the file.
+- `scripts/check-protected-paths.sh`: classifies a diff or files as protected from `.github/CODEOWNERS`; `--validate` checks the file, and fails when a script that the gate's engine or its steps name has no line in it.
 - `scripts/check-protected-paths.py`: the implementation behind `check-protected-paths.sh`.
 - `scripts/lib/project-config.sh`: the only reader of the project's settings, `config/workflow/project.json` (accounts, agents, required checks, platforms and their UI suites, secret files, shared daemons, open skill folders): sourced by the Bash scripts, or run with `--get <key>` and `--list <key>`; it finds the project from git and fails closed (non-zero, one line on stderr, nothing on stdout); `--self-test`.
 - `scripts/check-workflow-config.sh`: `--validate` fails when a file in `config/workflow/` has the wrong form or does not fit the repository; `--base <ref>` prints one `WEAKER <file>: <what>: <old> -> <new>` line per setting that became weaker since that commit (for the reviewer; it does not fail on them); `--root <dir>` judges another tree; a gate step runs both; `--self-test`.
