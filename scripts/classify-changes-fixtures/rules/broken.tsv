@@ -34,8 +34,12 @@ a word in {} without values	"values": { "area": "*" },	-	test_scope.rules[1]: th
 a label with an unknown word in {}	"test of {area}"	"test of {part}"	test_scope.rules[1] has a word in {} that its values do not have: "test of {part}"
 a rule without a label	, "label": "slow test: full"	-	test_scope.rules[0].label is missing
 a selection without its folder	"folder": "e2e/tests",	-	ui_selection.folder is missing
-a selection without a class	["cart/PayFlow"]	[]	ui_selection.features[0].classes is an empty list
-a class that is no name	"cart/PayFlow"	"cart/Pay Flow"	ui_selection.features[0].classes[0] is not a class file below the folder: "cart/Pay Flow"
+a selection without a class	"classes": ["cart/PayFlow"]	"classes": []	ui_selection.features[0].classes is an empty list
+a class that is no name	"classes": ["cart/PayFlow"]	"classes": ["cart/Pay Flow"]	ui_selection.features[0].classes[0] is not a class file below the folder: "cart/Pay Flow"
+a selection for no platform of the project	"platform": "web",	"platform": "desk",	ui_selection.platform is not the id of a platform of the project: "desk"
+a selection without its platform	"platform": "web",	-	ui_selection.platform is missing
+a selection without the form of its test files	"test_files": "**/*Flow",	-	ui_selection.test_files is missing
+a class that a feature lists and that never runs	["load/Peak"]	["cart/PayFlow"]	ui_selection.features[0].classes has a class of ui_selection.never: "cart/PayFlow"
 a feature that is there twice	"name": "Search"	"name": "Cart"	ui_selection.features[1].name is there twice: "Cart"
 ui_basic without the tests of a platform	"tests": { "web": ["smoke/Start", "smoke/Start", "smoke/Pay"] }	"tests": {}	ui_basic.tests.web is missing
 ui_basic with an empty list of tests	["smoke/Start", "smoke/Start", "smoke/Pay"]	[]	ui_basic.tests.web is an empty list

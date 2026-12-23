@@ -24,7 +24,7 @@
 #                  light or full, as --github reads it (see "CI platform" below); implies --ci
 #   --test-scope   (before --base or --files) print whether every changed file is a test source and which tests
 #                  then run, instead of light or full (see "Test scope" below); not with --ui-scope or --github
-#   --ui-select    (before --base or --files) print which UI-test classes an epic subtask's diff maps to, instead
+#   --ui-select    (before --base or --files) print which UI-test classes a branch's diff maps to, instead
 #                  of light or full (see "UI selection" below); not with --ui-scope, --test-scope or --github
 #   --ui-basic     (before --base or --files) print whether the diff has only files that call for a few basic UI tests,
 #                  and which, instead of light or full (see "Basic UI tests" below); with no other mode
@@ -122,22 +122,27 @@
 # light/full decision: an error, an unreadable or empty list, or a bad entry is `full`. Callers treat anything but
 # exit 0 with a first line of exactly `test-only` and at least one runner's line as `full`.
 #
-# UI selection (`--ui-select`, read by the gate for an epic subtask only, when the UI suite runs anyway). The first line is
-# `select` or `full`.
-#   select: every changed file maps to a feature. Then one line per UI-test class to run, `class: <target>/<Class>` (those
-#     of `always` first, in every selection, then the classes of the features in the order of the rules, each once), then
-#     one line per file as `<file>  (<label>)`.
+# UI selection (`--ui-select`, read by the gate when the UI suite of the selection's `platform` runs anyway; for an epic
+# subtask, and since the owner decision of 2026-12-23 for an ordinary branch too). The first line is `select` or `full`.
+#   select: every changed file maps to a feature, is a UI-test class of the lists, or cannot affect the platform's UI tests
+#     (its UI scope is `none` or another platform), and at least one is of the first two kinds. Then one line per UI-test
+#     class to run, `class: <target>/<Class>` (those of `always` first, in every selection, then the classes of the features
+#     in the order of the rules, then the changed ones, each once), then one line `left-out: <target>/<Class>` per class
+#     that the full suite would run and this selection does not, then one line per file as `<file>  (<label>)`.
 #   full: one line per file as `<file>  (<label>)`, or one line `(no file list: <reason>)`, or, when every file maps but
-#     the map does not match HEAD's UI-test sources, a line `(no selection: <reason>)` before the file lines.
-# The rules name the test `target`, its `folder`, the `file_suffix` of a class file, the classes that `always` run, and per
-# feature its `name`, its `path`, its `classes`, the pattern of its `class_files` and its `label`. A class is written as its
-# file below the folder, without the suffix; the class has the file's name.
-# Two mapped features select the union of their classes; a mapped and an unmapped path (a mixed diff) is `full`.
+#     the lists do not match HEAD's UI-test sources, a line `(no selection: <reason>)` before the file lines.
+# The rules name the `platform`, the test `target`, its `folder`, the `file_suffix` of a class file, the classes that
+# `always` run and those that `never` do (the full suite leaves them out too), and per feature its `name`, its `path`, its
+# `classes` and its `label`. A class is written as its file below the folder, without the suffix; the class has the file's
+# name. It is listed under every feature whose screen it uses, whatever its folder is. Two features select the union of
+# their classes; a mapped and an unmapped path (a mixed diff) is `full`.
 # Before it answers `select`, the classifier checks the lists against HEAD's tree: every listed class file is there and
-# declares its class, and the files that match `class_files` of a selected feature are exactly the listed ones. A class
-# added, renamed or removed without the list is a `full` answer with its reason (fail safe), never a class left out. Fail
-# safe as the other modes: an error, an unreadable or empty list is `full`. Callers treat anything but exit 0 with a first
-# line of exactly `select` and well formed `class:` lines (those of `always` among them) as `full`.
+# declares its class, and every UI-test class of the folder is in a list. A UI-test class is a file that matches `test_files`
+# or, with a `base_class`, one that declares a class of it. A class added, renamed or removed without the lists is a `full`
+# answer with its reason (fail safe), never a class left out; `--ui-classes` makes the same check alone, exit 1 with the
+# reason, and is a part of the gate and of the self-test. Fail safe as the other modes: an error, an unreadable or empty
+# list is `full`. Callers treat anything but exit 0 with a first line of exactly `select` and well formed `class:` lines
+# (those of `always` among them) as `full`.
 #
 # Basic UI tests (`--ui-basic`, read by the gate for a branch whose UI scope is `both`; owner decision of 2026-12-23). The
 # first line is `basic` or `full`.
@@ -337,29 +342,41 @@ def class_list(value, where, may_be_empty):
     return found
 
 
-def selection_rules(data):
+def selection_rules(data, platforms):
     if "ui_selection" not in data:
         return None
     rules, names = data["ui_selection"], set()
-    fields(rules, "ui_selection", ("target", "folder", "file_suffix", "always", "features"))
+    fields(rules, "ui_selection", ("platform", "target", "folder", "file_suffix", "test_files", "always", "features"),
+           ("base_class", "never"))
+    if text(rules["platform"], "ui_selection.platform") not in platforms:
+        raise Bad("ui_selection.platform is not the id of a platform of the project: " + quoted(rules["platform"]))
     text(rules["target"], "ui_selection.target", NAME, "a name")
     if any("*" in part or "{" in part for part in pattern(rules["folder"], "ui_selection.folder")):
         raise Bad("ui_selection.folder is not a folder: " + quoted(rules["folder"]))
     text(rules["file_suffix"], "ui_selection.file_suffix", re.compile(r"(\.[A-Za-z0-9]+)+"), "a file suffix")
+    test_files = pattern(rules["test_files"], "ui_selection.test_files")
+    if any("{" in part for part in test_files):
+        raise Bad("ui_selection.test_files has a word in {}, which only a test scope has")
+    if "base_class" in rules:
+        text(rules["base_class"], "ui_selection.base_class", CLASS, "the name of a class")
     class_list(rules["always"], "ui_selection.always", True)
+    never = class_list(rules.get("never", []), "ui_selection.never", True)
     features = []
     for where, rule in items(rules["features"], "ui_selection.features"):
-        fields(rule, where, ("name", "path", "class_files", "classes", "label"))
+        fields(rule, where, ("name", "path", "classes", "label"))
         name = text(rule["name"], where + ".name", NAME, "a name")
         if name in names:
             raise Bad(where + ".name is there twice: " + quoted(name))
         names.add(name)
-        path, files = pattern(rule["path"], where + ".path"), pattern(rule["class_files"], where + ".class_files")
-        if any("{" in part for part in path + files):
+        path = pattern(rule["path"], where + ".path")
+        if any("{" in part for part in path):
             raise Bad(where + " has a word in {}, which only a test scope has")
         classes = class_list(rule["classes"], where + ".classes", False)
-        features.append((name, path, files, classes, text(rule["label"], where + ".label")))
-    return dict(rules, features=features)
+        for item in classes:
+            if item in never:
+                raise Bad(where + ".classes has a class of ui_selection.never: " + quoted(item))
+        features.append((name, path, classes, text(rule["label"], where + ".label")))
+    return dict(rules, features=features, never=never, test_files=test_files)
 
 
 def basic_rules(data, platforms):
@@ -419,7 +436,7 @@ class Rules:
         self.scopes = {"ui-scope": scope_rules(data, "ui_scope", platforms),
                        "ci-platform": scope_rules(data, "ci_platform", platforms)}
         self.runners, self.tests = test_rules(data)
-        self.selection = selection_rules(data)
+        self.selection = selection_rules(data, platforms)
         self.basic, self.basic_tests = basic_rules(data, platforms)
 
 
@@ -600,65 +617,100 @@ def file_contents(root, paths):
     return found
 
 
-def stale_selection(root, selection, features):
-    """Why the map of always and of these features does not match the tree of HEAD, or None."""
+def listed_classes(selection):
+    """Every class of the lists, those that a selection can run first, each once."""
+    found = selection["always"] + [item for feature in selection["features"] for item in feature[2]] + selection["never"]
+    return list(dict.fromkeys(found))
+
+
+def stale_selection(root, selection):
+    """Why the lists do not match the UI-test classes in the tree of HEAD, or None."""
     folder, suffix = selection["folder"], selection["file_suffix"]
-    listed = git(root, "ls-tree", "-r", "--name-only", "HEAD", "--", folder + "/")
+    listed = git(root, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", folder + "/")
     if listed is None:
         return "cannot list " + folder + "/ in HEAD"
-    tree = listed.decode("utf-8", "surrogateescape").split("\n")
-    wanted = [(None, None, selection["always"])] + [(name, files, classes) for name, _, files, classes, _ in features]
-    listed_files = [folder + "/" + item + suffix for _, _, classes in wanted for item in classes]
-    contents = file_contents(root, [path for path in listed_files if path in tree])
-    for name, files, classes in wanted:
-        for item in classes:
-            path, own = folder + "/" + item + suffix, item.rsplit("/", 1)[-1]
-            if path not in tree:
-                return path + " is not in HEAD"
-            if path not in contents:
-                return "cannot read " + path + " in HEAD"
-            declared = rb"(^|[^A-Za-z0-9_])class\s+" + own.encode("ascii") + rb"([^A-Za-z0-9_]|$)"
-            if not re.search(declared, contents[path]):
-                return path + " does not declare class " + own
-        if name is None:
-            continue
-        below = [p[len(folder) + 1:-len(suffix)] for p in tree if p.startswith(folder + "/") and p.endswith(suffix)]
-        have, want = sorted(p for p in below if first_match([files], p) is not None), sorted(classes)
-        if have != want:
-            return "the map of " + name + " is out of date: HEAD has [" + " ".join(have) + "], the map [" + " ".join(want) + "]"
+    tree = [p for p in listed.decode("utf-8", "surrogateescape").split("\0") if p.endswith(suffix)]
+    wanted = listed_classes(selection)
+    # `git cat-file --batch` reads one name per line, so a file with a newline in its name cannot be read.
+    contents = file_contents(root, [path for path in tree if "\n" not in path])
+    for item in wanted:
+        path, own = folder + "/" + item + suffix, item.rsplit("/", 1)[-1]
+        if path not in tree:
+            return path + " is not in HEAD"
+        if path not in contents:
+            return "cannot read " + path + " in HEAD"
+        if not re.search(rb"(^|[^A-Za-z0-9_])class\s+" + own.encode("ascii") + rb"([^A-Za-z0-9_]|$)", contents[path]):
+            return path + " does not declare class " + own
+    base = selection.get("base_class")
+    declared = re.compile(rb"(?:^|[^A-Za-z0-9_])class\s+([A-Za-z_][A-Za-z0-9_]*)\s*:[^{]*?(?<![A-Za-z0-9_])"
+                          + base.encode("ascii") + rb"(?![A-Za-z0-9_])") if base else None
+    for path in tree:
+        item = path[len(folder) + 1:-len(suffix)]
+        if path not in contents:
+            return "cannot read " + path + " in HEAD"
+        classes = [name.decode("ascii") for name in declared.findall(contents[path])] if declared else []
+        if item not in wanted and (classes or first_match([selection["test_files"]], item) is not None):
+            return "no list of ui_selection has the UI-test class " + item
+        for name in classes:
+            if name != item.rsplit("/", 1)[-1]:
+                return path + " declares the UI-test class " + name + ", which needs a file of its own name"
     return None
 
 
-def selection_answer(rules, paths, root):
-    selection, lines, chosen, unmapped = rules.selection, [], [], False
-    for path in paths:
-        for feature in selection["features"] if selection else []:
-            if first_match([feature[1]], path) is not None:
-                lines.append(path + "  (" + feature[4] + ")\n")
-                if feature not in chosen:
-                    chosen.append(feature)
-                break
-        else:
-            lines.append(path + "  (no map entry: the full suite)\n")
-            unmapped = True
-    if unmapped:
+def selection_answer(rules, files, root):
+    selection, lines, chosen, changed, unmapped = rules.selection, [], [], [], False
+    for path, heavy, _, allowed in files:
+        label = None
+        if selection:
+            inside = path.startswith(selection["folder"] + "/") and path.endswith(selection["file_suffix"])
+            item = path[len(selection["folder"]) + 1:-len(selection["file_suffix"])] if inside else None
+            if file_scope(rules, "ui-scope", path, heavy, allowed) not in ("both", selection["platform"]):
+                label = "no effect on the UI tests of " + selection["platform"]
+            elif item in listed_classes(selection) and item not in selection["never"]:
+                label = "a UI-test class: it runs"
+                changed.append(item)
+            else:
+                for feature in selection["features"]:
+                    if first_match([feature[1]], path) is not None:
+                        label = feature[3]
+                        chosen.append(feature[0])
+                        break
+        if label is None:
+            label, unmapped = "no map entry: the full suite", True
+        lines.append(path + "  (" + label + ")\n")
+    if unmapped or not (chosen or changed):
         return "full\n" + "".join(lines)
-    stale = stale_selection(root, selection, chosen)
+    stale = stale_selection(root, selection)
     if stale is not None:
         return "full\n(no selection: " + stale + ")\n" + "".join(lines)
-    classes = selection["always"] + [item for feature in selection["features"] if feature in chosen for item in feature[3]]
-    names = dict.fromkeys(item.rsplit("/", 1)[-1] for item in classes)
-    return "select\n" + "".join("class: " + selection["target"] + "/" + name + "\n" for name in names) + "".join(lines)
+    classes = selection["always"] + [item for feature in selection["features"] if feature[0] in chosen for item in feature[2]]
+    classes = list(dict.fromkeys(classes + changed))
+    left_out = [item for item in listed_classes(selection) if item not in classes and item not in selection["never"]]
+    told = [(word, item) for word, items_ in (("class", classes), ("left-out", left_out)) for item in items_]
+    return "select\n" + "".join(word + ": " + selection["target"] + "/" + item.rsplit("/", 1)[-1] + "\n"
+                                for word, item in told) + "".join(lines)
 
 
 def class_files(selection):
-    classes = selection["always"] + [c for feature in selection["features"] for c in feature[3]] if selection else []
-    return "".join(selection["folder"] + "/" + c + selection["file_suffix"] + "\t" + c.rsplit("/", 1)[-1] + "\n" for c in classes)
+    classes = listed_classes(selection) if selection else []
+    base = selection.get("base_class", "") if selection else ""
+    return "".join(selection["folder"] + "/" + c + selection["file_suffix"] + "\t" + c.rsplit("/", 1)[-1] + "\t" + base + "\n"
+                   for c in classes)
+
+
+def classes_answer(selection, root):
+    """Are the lists of the selection those of the tree of HEAD?"""
+    if not selection:
+        return "ok (the rules have no UI selection)\n"
+    stale = stale_selection(root, selection)
+    return "ok " + str(len(listed_classes(selection))) + " UI-test classes, each in a list\n" if stale is None else "problem " + stale + "\n"
 
 
 def answer(rules, mode, paths, reader, root):
     if mode == "class-files":
         return class_files(rules.selection)
+    if mode == "ui-classes":
+        return classes_answer(rules.selection, root)
     if not paths:
         return EMPTY
     if mode == "decision":
@@ -670,7 +722,7 @@ def answer(rules, mode, paths, reader, root):
     if mode == "test-scope":
         return test_answer(rules, paths)
     if mode == "ui-select":
-        return selection_answer(rules, paths, root)
+        return selection_answer(rules, classified(rules, paths, reader), root)
     raise Bad("unknown mode " + mode)
 
 
@@ -978,7 +1030,7 @@ github_mode() {
 #   expect   `args: ...` (default `--base {BASE}`), `env: NAME=VALUE`, `setup: shallow` (run in
 #            a depth-1 clone that lacks the base), `setup: no-repo` (run outside any git
 #            repository) or `setup: ui-test-classes` (the base commit holds a stub file, declaring its
-#            class, for every class of the --ui-select map and for those in ui-test-classes-not-selected;
+#            class, for every class of the lists of ui_selection;
 #            a `files/` directory is copied after them, so it can change one), `exit: N` (default 0), `decision: light|full` (the first line of
 #            stdout), `contains: text`, `absent: text`, `output: line` (a line of
 #            $GITHUB_OUTPUT). `{BASE}` in args and env is the base commit's SHA.
@@ -1018,14 +1070,13 @@ put_settings() {
     mkdir -p "$1/$SETTINGS_FOLDER" && cp "$2/project.json" "$2/scope.json" "$1/$SETTINGS_FOLDER/"
 }
 
-# put_class_files <repo> [<file with more of them>]: a stub for every class file of the repository's UI selection, declaring
-# its class. A line is `<path><TAB><class>`.
+# put_class_files <repo>: a stub for every class file of the repository's UI selection, declaring
+# its class (with the base class of the rules, when they name one). A line is `<path><TAB><class><TAB><base class>`.
 put_class_files() {
-    local repo="$1" list="$1/.git/class-files" path name
+    local repo="$1" list="$1/.git/class-files" path name base
     (ROOT="$repo" && run_engine /dev/null class-files) >"$list" || return 1
-    [ $# -lt 2 ] || cat "$2" >>"$list" || return 1
-    while IFS=$'\t' read -r path name; do
-        mkdir -p "$repo/$(dirname "$path")" && printf 'final class %s {}\n' "$name" >"$repo/$path" || return 1
+    while IFS=$'\t' read -r path name base; do
+        mkdir -p "$repo/$(dirname "$path")" && printf 'final class %s%s {}\n' "$name" "${base:+: $base}" >"$repo/$path" || return 1
     done <"$list"
 }
 
@@ -1049,7 +1100,7 @@ make_fixture_repo() {
     put_settings "$repo" "$SCRIPT_DIR/../$SETTINGS_FOLDER" || return 1
     put_classifier_checks "$repo" || return 1
     if [ "$setup" = ui-test-classes ]; then
-        put_class_files "$repo" "$SCRIPT_DIR/classify-changes-fixtures/ui-test-classes-not-selected" || return 1
+        put_class_files "$repo" || return 1
     fi
     # files/ (optional, next to `changes`): files that exist in the base commit as they are.
     if [ -d "$(dirname "$changes")/files" ]; then
@@ -1529,7 +1580,7 @@ self_test() {
 
 usage_error() {
     printf 'full\n(no file list: usage error: %s)\n' "$1"
-    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --ci-platform | --test-scope | --ui-select | --ui-basic] (--base <ref> | --files <path>... | --github | --self-test)" >&2
+    echo "usage: classify-changes.sh [--root <dir>] [--ci] [--ui-scope | --ci-platform | --test-scope | --ui-select | --ui-basic] (--base <ref> | --files <path>... | --github | --ui-classes | --self-test)" >&2
     exit 2
 }
 
@@ -1590,6 +1641,14 @@ ui_scope_wrap() {
     esac
 }
 
+# ui_classes: is every UI-test class of HEAD in a list of ui_selection, and every listed class in HEAD? Prints the answer.
+ui_classes() {
+    local out
+    out="$(run_engine /dev/null ui-classes)" && case "$out" in ok*) echo "UI-test classes: $out"; return 0 ;; esac
+    echo "UI-test classes: ${out#problem } (ui_selection of $RULES_FILE: a class is listed under every feature whose screen it uses)"
+    return 1
+}
+
 main() {
     local mode="" base="" root_given=0
     local -a files=()
@@ -1638,7 +1697,7 @@ main() {
                 [ $# -eq 0 ] || files=("$@")
                 set --
                 ;;
-            --github | --self-test)
+            --github | --self-test | --ui-classes)
                 mode="${1#--}"
                 shift
                 ;;
@@ -1666,8 +1725,11 @@ main() {
             || usage_error "--ui-basic with --ui-scope, --test-scope, --ui-select or --ci-platform"
         case "$mode" in github | self-test) usage_error "--ui-basic with --$mode" ;; esac
     fi
+    [ "$mode" != ui-classes ] || [ "$UI_SCOPE_MODE$TEST_SCOPE_MODE$UI_SELECT_MODE$CI_PLATFORM_MODE$UI_BASIC_MODE" = 00000 ] \
+        || usage_error "--ui-classes with another answer's option"
     [ "$root_given" -eq 1 ] || ROOT="$(default_root)"
     case "$mode" in
+        ui-classes) ui_classes ;;
         base) ui_scope_wrap classify_git "$base" ;;
         files) ui_scope_wrap classify_files ${files[@]+"${files[@]}"} ;;
         github) github_mode ;;

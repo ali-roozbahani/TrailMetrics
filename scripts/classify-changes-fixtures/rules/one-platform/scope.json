@@ -36,13 +36,16 @@
     "tests": { "web": ["smoke/Start", "smoke/Start", "smoke/Pay"] }
   },
   "ui_selection": {
+    "platform": "web",
     "target": "e2e",
     "folder": "e2e/tests",
     "file_suffix": ".spec.ts",
+    "test_files": "**/*Flow",
     "always": ["Smoke"],
+    "never": ["load/Peak"],
     "features": [
-      { "name": "Cart", "path": "app/cart/**", "class_files": "cart/*Flow", "classes": ["cart/PayFlow"], "label": "Cart: its flows" },
-      { "name": "Search", "path": "app/search/**", "class_files": "Search*", "classes": ["SearchPage"], "label": "Search: its page" }
+      { "name": "Cart", "path": "app/cart/**", "classes": ["cart/PayFlow"], "label": "Cart: its flows" },
+      { "name": "Search", "path": "app/search/**", "classes": ["SearchPage", "cart/PayFlow"], "label": "Search: its page" }
     ]
   }
 }
