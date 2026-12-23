@@ -56,7 +56,8 @@ user impact if the task is deferred or interrupted, and a video link.
   https://support.google.com/googleplay/android-developer/answer/16909972). Proposed justification: "Continuous
   precise location is the core feature: the app records the route, distance and speed of a run, walk or ride from
   GPS fixes every few seconds; approximate location (about 3 km) cannot measure a route." Whether the Route screen's
-  one-time "start where you are" request must move to the location button is the owner's decision before that date.
+  one-time "start where you are" request must move to the location button is the owner's decision before that date. While it
+  shows a repeated route, the Route screen reads the location continuously, not once.
 
 ## 3. Data safety form
 
@@ -100,7 +101,8 @@ contact, what is accessed, collected, used and shared, how it is protected, and 
 Inputs from the code:
 
 - Developer name as on the store listing; privacy contact address (owner).
-- Location: used on the device to record sessions and to place a route's start; while recording, also in the
+- Location: used on the device to record sessions, to place a route's start and, while the Route screen shows a
+  repeated route, to check how far the user is from it; while recording, also in the
   background through a foreground service with a notification. Stored only on the device; not backed up; deleted
   with the activity in History or by uninstalling.
 - Route planning: start point and waypoints sent to the Google Directions API (Google's privacy policy applies to

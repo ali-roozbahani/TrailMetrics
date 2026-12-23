@@ -37,7 +37,8 @@ does not publish that target yet).
   `AndroidLocationRepositoryImpl` (FusedLocationProviderClient, callback-
   based) vs iOS's `IosLocationRepositoryImpl` (CoreLocation, delegate-based
   via the composition pattern — Kotlin/Native forbids mixing Kotlin and
-  Objective-C supertypes directly). `AndroidTrackingServiceLauncher` starts
+  Objective-C supertypes directly; `LocationUpdateHub` shares its one location manager
+  between the Route screen and a running session). `AndroidTrackingServiceLauncher` starts
   a real foreground Service; `IosTrackingServiceLauncher` toggles CoreLocation
   background updates through the `domain` interface `BackgroundLocationUpdates`, since iOS has no
   foreground-service concept. On Android, `SessionEndedNotifier` (a Koin single with its own
