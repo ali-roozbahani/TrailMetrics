@@ -110,10 +110,28 @@ class FakeGoogleMap {
                 "moveCamera", "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                     cameraMoves++
                 "snapshot" -> keepSnapshotRequest(method, args?.firstOrNull())
+                "getCameraPosition" -> CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), cameraZoom)
+                "setOnMapLoadedCallback" -> setLoadedCallback(method, args?.firstOrNull())
                 else -> null
             }
         }
     )
+
+    /** Whether the map draws its tiles; false is a map without a network, whose loaded callback never comes. */
+    var drawsTiles: Boolean = true
+
+    /** The zoom the map says it has, whatever the camera updates asked for. */
+    var cameraZoom: Float = 0f
+
+    /** The zoom of each `zoomTo`, in call order. */
+    val cameraZooms = mutableListOf<Float>()
+
+    private fun setLoadedCallback(method: Method, callback: Any?) {
+        if (callback == null || !drawsTiles) return
+        // The callback interface is obfuscated; its only method without a parameter is the call.
+        method.parameterTypes[0].methods.single { it.parameterTypes.isEmpty() && it.returnType == Void.TYPE }
+            .invoke(callback)
+    }
 
     private fun recordCameraUpdate(name: String, args: Array<out Any?>) {
         when (name) {
@@ -123,6 +141,7 @@ class FakeGoogleMap {
                 height = args[2] as Int,
                 padding = args[3] as Int
             )
+            "zoomTo" -> cameraZooms += args[0] as Float
             "newCameraPosition" -> cameraPositions += args[0] as CameraPosition
             "newLatLngZoom" -> cameraPointZooms += (args[0] as LatLng) to (args[1] as Float)
         }

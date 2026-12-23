@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
@@ -16,6 +17,7 @@ import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Compan
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.WALKED_ROUTE
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
+import dev.roozbahani.trailmetrics.feature.tracking.util.MAP_DRAW_LIMIT
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -206,6 +208,50 @@ class TrackingScreenSnapshotTest {
     }
 
     @Test
+    fun `Finish shows the whole recorded path in the free part of the History card before the picture is taken`() {
+        showReachedDestination()
+        val fitsBefore = fakeMap.cameraFits.size
+
+        robot.clickFinish().waitForIdle()
+
+        val fit = fakeMap.cameraFits.drop(fitsBefore).single()
+        val bounds = LatLngBounds.builder().apply { listOf(START, END).asLatLngs().forEach { include(it) } }.build()
+        assertEquals(bounds, fit.bounds)
+        val metrics = composeRule.activity.resources.displayMetrics
+        assertTrue(fit.width in 1 until metrics.widthPixels, "the fit is ${fit.width} wide")
+        assertTrue(fit.height in 1..(MAX_BOX_HEIGHT_DP * metrics.density).toInt(), "the fit is ${fit.height} high")
+        assertEquals(emptyList(), fakeMap.cameraZooms, "a path that needs less zoom keeps its fit")
+        assertEquals(1, fakeMap.snapshotRequests)
+    }
+
+    @Test
+    fun `Finish does not show a short path closer than the live map`() {
+        fakeMap.cameraZoom = 20f
+
+        showReachedDestination().clickFinish().waitForIdle()
+
+        assertEquals(listOf(15f), fakeMap.cameraZooms)
+    }
+
+    @Test
+    fun `Finish on a map that never draws takes the picture after the limit and saves the activity`() {
+        showReachedDestination()
+        fakeMap.drawsTiles = false
+        composeRule.mainClock.autoAdvance = false
+        robot.clickFinish()
+        composeRule.mainClock.advanceTimeBy(MAP_DRAW_LIMIT.inWholeMilliseconds / 2)
+        assertEquals(0, fakeMap.snapshotRequests, "the picture waits for the map")
+
+        composeRule.mainClock.advanceTimeBy(MAP_DRAW_LIMIT.inWholeMilliseconds)
+        assertEquals(1, fakeMap.snapshotRequests)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.runOnUiThread { fakeMap.deliverSnapshot(bitmap(width = 300, height = 200)) }
+        robot.waitForIdle()
+
+        assertNotNull(fixture.activityHistoryRepository.savedActivities.single().snapshotFilePath)
+    }
+
+    @Test
     fun `Discard cannot be tapped while Finish waits for the map snapshot`() {
         showReachedDestination().assertDiscardEnabled(true).clickFinish().waitForIdle()
         robot.assertDiscardEnabled(false)
@@ -377,6 +423,11 @@ class TrackingScreenSnapshotTest {
     }
 
     private fun bitmap(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+
+    private companion object {
+        /** The free 64 dp of the card, in the picture of a phone of 411 dp. */
+        const val MAX_BOX_HEIGHT_DP = 70
+    }
 
     /** Delegates to [delegate] and counts how often `withContext` asked whether it must switch to it. */
     private class AskedDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
