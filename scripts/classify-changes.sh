@@ -28,6 +28,7 @@
 #                  of light or full (see "UI selection" below); not with --ui-scope, --test-scope or --github
 #   --ui-basic     (before --base or --files) print whether the diff has only files that call for a few basic UI tests,
 #                  and which, instead of light or full (see "Basic UI tests" below); with no other mode
+#   --ui-classes   (alone) check that every UI-test class of HEAD is in a list of ui_selection (see "UI selection" below)
 #   --root <dir>   (first) the repository to classify, instead of the one found as "Which project" says
 #
 # --base compares two trees (`<ref>` and HEAD), so <ref> is the merge-base (the gate) or the
@@ -1109,7 +1110,8 @@ make_fixture_repo() {
     if [ -f "$changes" ]; then
         while IFS=$'\t' read -r op a b || [ -n "$op" ]; do
             case "$op" in
-                M | D | R) mkdir -p "$repo/$(dirname "$a")" && echo "base $a" >"$repo/$a" || return 1 ;;
+                # A file that `setup` or files/ already made stays as it is.
+                M | D | R) mkdir -p "$repo/$(dirname "$a")" && { [ -e "$repo/$a" ] || echo "base $a" >"$repo/$a"; } || return 1 ;;
             esac
         done <"$changes"
     fi
@@ -1457,6 +1459,15 @@ if old not in text:
 open(target, "w", encoding="utf-8").write(text.replace(old, "" if new == "-" else new, 1))' "$@"
 }
 
+# ui_classes_case <name> <exit code> <text> <repo>: one run of --ui-classes.
+ui_classes_case() {
+    local out rc why=""
+    out="$(env -u GIT_DIR -u GIT_WORK_TREE bash "$RULES_ENTRY" --root "$4" --ui-classes 2>&1)"
+    rc=$?
+    { [ "$rc" = "$2" ] && [[ "$out" == *"$3"* ]]; } || why="exit $rc, wanted $2 and '$3': $out"
+    rules_result "--ui-classes: $1" "$why"
+}
+
 # rule_cases <rules folder> <the classifier>: prints one line per case; sets RULES_TOTAL and RULES_FAILED.
 rule_cases() {
     local rules="$1" project repo file args first text name from to one="$1/one-platform"
@@ -1479,6 +1490,21 @@ rule_cases() {
         done <"$project/cases.tsv"
     done
     [ "$RULES_TOTAL" -gt 30 ] || rules_result "the cases of rules/" "only $RULES_TOTAL ran"
+
+    # --ui-classes: the lists against the UI-test classes in HEAD, in the small projects, with a class in no list, with rules
+    # that cannot be used, and in this project itself (exit 1 stops the gate and CI's self-test).
+    ui_classes_case "a project without a selection" 0 "ok (the rules have no UI selection)" "$RULES_TMP/no-platform"
+    repo="$RULES_TMP/ui-classes"
+    { rules_repo "$repo" "$one" && commit_rules_repo "$repo"; } >/dev/null 2>&1 || rules_result "--ui-classes" "could not build the repository"
+    ui_classes_case "every class in a list" 0 "ok 4 UI-test classes, each in a list" "$repo"
+    echo 'final class NewFlow {}' >"$repo/e2e/tests/NewFlow.spec.ts"
+    fixture_git "$repo" add -A && fixture_git "$repo" commit -q -m "a class in no list"
+    ui_classes_case "a class in no list" 1 "no list of ui_selection has the UI-test class NewFlow" "$repo"
+    fixture_git "$repo" rm -q e2e/tests/NewFlow.spec.ts e2e/tests/SearchPage.spec.ts && fixture_git "$repo" commit -q -m "a listed class gone"
+    ui_classes_case "a listed class that is gone" 1 "e2e/tests/SearchPage.spec.ts is not in HEAD" "$repo"
+    echo '{' >"$repo/$SETTINGS_FOLDER/scope.json"
+    ui_classes_case "rules that cannot be read" 1 "malformed JSON" "$repo"
+    ui_classes_case "this project" 0 "UI-test classes: ok" "$SCRIPT_DIR/.."
 
     # The files as a whole, in every mode.
     for name in missing empty malformed settings; do

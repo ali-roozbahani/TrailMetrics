@@ -101,13 +101,15 @@
 # way runs no UI suite when its plan says `ui_risk: none` for it and for every subtask of its `gate_with`; the epic's
 # final gate runs both. Any other answer (a reason, no line, no plan, no matching block, something unreadable) runs the
 # suites its UI scope names (gate_ui_risk). A pass without them is a narrowed pass as above: recorded, no push marker.
-# UI selection (owner decision D7 of docs/epics/gate-speed-and-live-activity-flake.md): on an epic subtask found the same
-# way, when the UI suite of the platform GATE_UI_SELECT_PLATFORM runs anyway, scripts/classify-changes.sh --ui-select maps
-# the changed paths since that tip to UI-test classes, and that platform's UI step runs only those. The gate prints
-# the selection and the paths behind it. Any other path, a mixed diff, an error, no integration branch or an answer
-# gate_read_ui_select does not accept is the full suite; an ordinary branch and the integration branch get no selection,
-# and no other platform's suite is ever narrowed. A pass with a selection is a narrowed pass as above: recorded,
-# no push marker.
+# UI selection (owner decision D7 of docs/epics/gate-speed-and-live-activity-flake.md for an epic subtask, owner decision of
+# 2026-12-23 for an ordinary branch): when the UI suite of the platform GATE_UI_SELECT_PLATFORM runs anyway,
+# scripts/classify-changes.sh --ui-select maps the changed paths (of a subtask since that tip, of an ordinary branch since
+# the merge-base with origin/main) to UI-test classes, and that platform's UI step runs only those; it fails when one of
+# them did not run (the step file's part). The gate prints the selection, the classes it left out and the paths behind it.
+# Any other path, a mixed diff, an error, an answer gate_read_ui_select does not accept or a selection that is switched off
+# (scripts/ui-selection-misses.sh) is the full suite; an epic's integration branch gets no selection, and no other platform's
+# suite is ever narrowed. A subtask's pass with a selection is a narrowed pass as above: recorded, no push marker. An ordinary
+# branch's pass is a full one and writes the push marker.
 # Basic UI tests (owner decision of 2026-12-23): on an ordinary branch whose UI scope is every platform,
 # scripts/classify-changes.sh --ui-basic says whether the diff has only the gate's own scripts, tooling and settings. Then
 # each platform's UI step runs the few tests that answer names, and the step fails unless each of them ran and passed (the
@@ -1082,27 +1084,57 @@ gate_classify_ui_select() {
     "$GATE_SCRIPTS_DIR/classify-changes.sh" --ui-select --base "$1" 2>&1
 }
 
-# gate_ui_select: the UI selection of an epic subtask (D7). Only when the UI suite of GATE_UI_SELECT_PLATFORM runs and the
-# branch is an epic subtask (GATE_SUBTASK_LABEL, set by gate_test_scope_base from gate_epic_subtask_tip, so the diff is
-# taken from the integration tip, TEST_SCOPE_BASE). A well-formed `select` answer sets GATE_UI_CLASSES and makes the pass
-# narrowed (GATE_NARROWED, no push marker); anything else leaves the full suite. UI_SELECT_OUT keeps the answer and
-# UI_SELECT_NOTE says what was decided and why, for the report.
+# gate_ui_selection_allowed: 0 when the selection is on; it is off after two misses in 30 days, until the owner decides
+# (scripts/ui-selection-misses.sh), and when that cannot be read. Its own function so the self-test can give an answer.
+gate_ui_selection_allowed() {
+    "$GATE_SCRIPTS_DIR/ui-selection-misses.sh" --allowed 2>&1
+}
+
+# gate_ui_select: the UI selection (header). Only when the UI suite of GATE_UI_SELECT_PLATFORM runs, on an epic subtask
+# (GATE_SUBTASK_LABEL, set by gate_test_scope_base from gate_epic_subtask_tip, so the diff is taken from the integration
+# tip, TEST_SCOPE_BASE) or on an ordinary branch (the diff to main, BASE_REF); never on a branch under feature/epic/. A
+# well-formed `select` answer sets GATE_UI_CLASSES. The pass of a subtask is then narrowed (GATE_NARROWED, no push marker),
+# the pass of an ordinary branch is a full one; anything else leaves the full suite. UI_SELECT_BASE is the base of the diff,
+# UI_SELECT_OUT keeps the answer and UI_SELECT_NOTE says what was decided and why, for the report.
 gate_ui_select() {
+    local branch who allowed
     GATE_UI_CLASSES=""
     UI_SELECT_OUT=""
     UI_SELECT_NOTE=""
+    UI_SELECT_BASE=""
     [ -n "$GATE_UI_SELECT_PLATFORM" ] && gate_ui_due "$GATE_UI_SELECT_PLATFORM" || return 0
-    if [ -z "${GATE_SUBTASK_LABEL:-}" ]; then
-        UI_SELECT_NOTE="not an epic subtask: the full $GATE_UI_SELECT_LABEL UI suite runs"
+    if [ -n "${GATE_SUBTASK_LABEL:-}" ]; then
+        who="epic subtask $GATE_SUBTASK_LABEL"
+        UI_SELECT_BASE="$TEST_SCOPE_BASE"
+    else
+        branch="$(git -C "$REPO_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null)" || branch=""
+        case "$branch" in
+            "" | feature/epic/*)
+                UI_SELECT_NOTE="${branch:-no branch}: the full $GATE_UI_SELECT_LABEL UI suite runs"
+                return 0 ;;
+        esac
+        if [ "$DECISION" != full ] || [ -n "$GATE_SETTINGS_PROBLEM" ] || [ "$BASE_REF" = HEAD~1 ]; then
+            UI_SELECT_NOTE="the diff or the settings cannot be read: the full $GATE_UI_SELECT_LABEL UI suite runs"
+            return 0
+        fi
+        who="branch $branch"
+        UI_SELECT_BASE="$BASE_REF"
+    fi
+    if ! allowed="$(gate_ui_selection_allowed)"; then
+        UI_SELECT_NOTE="$who: the selection is not allowed ($allowed), the full $GATE_UI_SELECT_LABEL UI suite runs"
         return 0
     fi
-    if UI_SELECT_OUT="$(gate_classify_ui_select "$TEST_SCOPE_BASE")" && gate_read_ui_select "$UI_SELECT_OUT"; then
-        GATE_NARROWED=true
-        GATE_NARROWED_KIND="$GATE_UI_SELECT_LABEL UI selection"
-        UI_SELECT_NOTE="epic subtask $GATE_SUBTASK_LABEL: the $GATE_UI_SELECT_LABEL UI step runs the selected classes only; a narrowed pass, no push marker"
+    if UI_SELECT_OUT="$(gate_classify_ui_select "$UI_SELECT_BASE")" && gate_read_ui_select "$UI_SELECT_OUT"; then
+        if [ -n "${GATE_SUBTASK_LABEL:-}" ]; then
+            GATE_NARROWED=true
+            GATE_NARROWED_KIND="$GATE_UI_SELECT_LABEL UI selection"
+            UI_SELECT_NOTE="$who: the $GATE_UI_SELECT_LABEL UI step runs the selected classes only; a narrowed pass, no push marker"
+        else
+            UI_SELECT_NOTE="$who: the $GATE_UI_SELECT_LABEL UI step runs the selected classes only and fails when one of them did not run; name the classes left out in the PR"
+        fi
     else
         GATE_UI_CLASSES=""
-        UI_SELECT_NOTE="epic subtask $GATE_SUBTASK_LABEL: no selection, the full $GATE_UI_SELECT_LABEL UI suite runs"
+        UI_SELECT_NOTE="$who: no selection, the full $GATE_UI_SELECT_LABEL UI suite runs"
     fi
 }
 
@@ -2341,8 +2373,9 @@ fi
 GATE_NARROWED_KIND="test-only class"
 gate_conditions_then_ui_risk
 
-# The UI selection of an epic subtask (gate_ui_select): only when that UI suite runs; the full suite otherwise.
+# The UI selection (gate_ui_select): only when that UI suite runs; the full suite otherwise.
 GATE_UI_CLASSES=""
+UI_SELECT_BASE=""
 UI_SELECT_OUT=""
 UI_SELECT_NOTE=""
 gate_ui_select
@@ -2409,7 +2442,7 @@ fi
 # Report only: the UI selection and the paths behind it (gate_ui_select), whenever that UI suite runs.
 if [ -n "$UI_SELECT_NOTE" ]; then
     if [ -n "$GATE_UI_CLASSES" ]; then
-        echo "==> $GATE_UI_SELECT_LABEL UI selection (report only): select, base $TEST_SCOPE_BASE"
+        echo "==> $GATE_UI_SELECT_LABEL UI selection (report only): select, base $UI_SELECT_BASE"
     else
         echo "==> $GATE_UI_SELECT_LABEL UI selection (report only): the full suite"
     fi

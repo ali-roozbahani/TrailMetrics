@@ -1,0 +1,4 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: full
+absent: class: 

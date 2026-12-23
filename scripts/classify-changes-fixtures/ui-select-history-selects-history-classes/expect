@@ -1,0 +1,61 @@
+args: --ui-select --base {BASE}
+setup: ui-test-classes
+decision: select
+contains: class: TrailMetricsUITests/AccessibilityAuditUITests
+contains: class: TrailMetricsUITests/LaunchUITests
+contains: class: TrailMetricsUITests/DetailsDeleteTwiceUITests
+contains: class: TrailMetricsUITests/DetailsFailedDeleteUITests
+contains: class: TrailMetricsUITests/HistoryScreensUITests
+contains: class: TrailMetricsUITests/HistorySpecScreenshotUITests
+contains: class: TrailMetricsUITests/HistorySwipeDeleteUITests
+contains: class: TrailMetricsUITests/HistoryRowSnapshotUITests
+contains: class: TrailMetricsUITests/TrackingFinishTwiceUITests
+contains: left-out: TrailMetricsUITests/LocationDisclosureUITests
+contains: left-out: TrailMetricsUITests/PrivacyPolicyLinkUITests
+contains: left-out: TrailMetricsUITests/RouteGenerateThenResetUITests
+contains: left-out: TrailMetricsUITests/RouteLargeTextUITests
+contains: left-out: TrailMetricsUITests/RouteMapTapUITests
+contains: left-out: TrailMetricsUITests/RouteNoConnectionRetryUITests
+contains: left-out: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
+contains: left-out: TrailMetricsUITests/RoutePlanRelaunchUITests
+contains: left-out: TrailMetricsUITests/RouteSpecScreenshotUITests
+contains: left-out: TrailMetricsUITests/RouteStartWithoutRouteUITests
+contains: left-out: TrailMetricsUITests/ThemeChoiceUITests
+contains: left-out: TrailMetricsUITests/AppInfoPlistUITests
+contains: left-out: TrailMetricsUITests/AverageSpeedUITests
+contains: left-out: TrailMetricsUITests/ElapsedTimeTicksUITests
+contains: left-out: TrailMetricsUITests/FinishedSessionDiscardUITests
+contains: left-out: TrailMetricsUITests/LiveActivityStopUITests
+contains: left-out: TrailMetricsUITests/MetricsFollowTheLocaleUITests
+contains: left-out: TrailMetricsUITests/RestoredSessionOfferUITests
+contains: left-out: TrailMetricsUITests/SessionEndedNotificationUITests
+contains: left-out: TrailMetricsUITests/StartWaitsForRestoreUITests
+contains: left-out: TrailMetricsUITests/TrackingSessionNotSavedUITests
+contains: left-out: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
+contains: left-out: TrailMetricsUITests/TrackingStopConfirmsUITests
+absent: class: TrailMetricsUITests/LocationDisclosureUITests
+absent: class: TrailMetricsUITests/PrivacyPolicyLinkUITests
+absent: class: TrailMetricsUITests/RouteGenerateThenResetUITests
+absent: class: TrailMetricsUITests/RouteLargeTextUITests
+absent: class: TrailMetricsUITests/RouteMapTapUITests
+absent: class: TrailMetricsUITests/RouteNoConnectionRetryUITests
+absent: class: TrailMetricsUITests/RoutePanelUncoversMapLogoUITests
+absent: class: TrailMetricsUITests/RoutePlanRelaunchUITests
+absent: class: TrailMetricsUITests/RouteSpecScreenshotUITests
+absent: class: TrailMetricsUITests/RouteStartWithoutRouteUITests
+absent: class: TrailMetricsUITests/ThemeChoiceUITests
+absent: class: TrailMetricsUITests/AppInfoPlistUITests
+absent: class: TrailMetricsUITests/AverageSpeedUITests
+absent: class: TrailMetricsUITests/ElapsedTimeTicksUITests
+absent: class: TrailMetricsUITests/FinishedSessionDiscardUITests
+absent: class: TrailMetricsUITests/LiveActivityStopUITests
+absent: class: TrailMetricsUITests/MetricsFollowTheLocaleUITests
+absent: class: TrailMetricsUITests/RestoredSessionOfferUITests
+absent: class: TrailMetricsUITests/SessionEndedNotificationUITests
+absent: class: TrailMetricsUITests/StartWaitsForRestoreUITests
+absent: class: TrailMetricsUITests/TrackingSessionNotSavedUITests
+absent: class: TrailMetricsUITests/TrackingSessionNotSavedWithErrorUITests
+absent: class: TrailMetricsUITests/TrackingStopConfirmsUITests
+absent: LaunchPerformanceTests
+absent: ReleaseSmokeUITests
+contains: iosApp/Packages/History/Sources/History/DetailsScreen.swift  (History: the classes that use the History and Detail screens)
