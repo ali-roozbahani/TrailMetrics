@@ -677,6 +677,21 @@ run, and the jobs it hit are counted below.
   History list is Details; it was not on screen when the test looked. Not shown: whether the History row was not tapped or the navigation was
   slow, and no cause line is in the log.
 
+## ios-ui-a11y-audit-history-tab-tap-lost
+
+- Signature: job `local gate: iOS UI tests`, step `Run iOS UI tests`, test
+  `AccessibilityAuditUITests.test_historyAndDetailsScreens_passTheAccessibilityAudit`, first error line
+  "XCTAssertTrue failed - Seeded activity row not found" (`AccessibilityAuditUITests.swift`, the failure took 26.0 s)
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-23, local gate on commit ddf188d0, #704 (failed 00:44:36Z; the next gate run on the same commit passed at 01:11:14Z), re-run: no
+    (a new gate run; the failure is `scripts/ui-flake.sh` id `20261223-011114-ios`)
+- Notes: the test tapped the History tab 14 s after the launch, and the view hierarchy saved at the failure still has the Route tab
+  selected: the tap was lost and History was never drawn, so the History changes of #704 are not involved. The other 84 tests of the
+  run did not fail. Why the tap was lost is not shown. `ios-ui-details-failed-delete-row-not-found` has the same message in another
+  test; whether its tap was lost too is not known.
+
 ## ios-framework-gradle-wrapper-unknown-host
 
 - Signature: job `iOS build — lint, app build, package tests`, step `Build KMP Shared Framework`, first error line
