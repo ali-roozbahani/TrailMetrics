@@ -29,7 +29,8 @@ final class FinishSnapshotCameraTests: XCTestCase {
     }
 
     func test_theFreeBox_isClearOfTheCardsContent_onNarrowAndWidePhones() {
-        for mapSize in [CGSize(width: 375, height: 667), CGSize(width: 402, height: 874), CGSize(width: 440, height: 956)] {
+        for (width, height) in [(375.0, 667.0), (402, 874), (440, 956)] {
+            let mapSize = CGSize(width: width, height: height)
             let cardWidth = mapSize.width - 32
             assertFree(boxOnCard(mapSize: mapSize, cardWidth: cardWidth), cardWidth: cardWidth)
         }
