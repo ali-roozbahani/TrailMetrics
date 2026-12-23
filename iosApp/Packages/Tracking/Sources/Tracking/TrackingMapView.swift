@@ -83,7 +83,7 @@ struct TrackingMapView: UIViewRepresentable {
             requestID: snapshotRequestID,
             // Neither closure keeps the map alive: the screen can close during the wait.
             prepare: { [weak mapView] in
-                guard mapView.map({ FinishSnapshotCamera.show(path, on: $0) }) == true else { return }
+                guard mapView.map({ Self.showWholePath(path, on: $0) }) == true else { return }
                 await drawnWait.wait(atMost: FinishSnapshotCamera.drawLimit)
             },
             render: { [weak mapView] in mapView.map { renderMapSnapshot($0) } },
@@ -193,6 +193,28 @@ struct TrackingMapView: UIViewRepresentable {
             }
             coordinator.lastCameraCoordinates = markerCoordinates
         }
+    }
+
+    /// Moves the camera so that all of `path` is in the free box. False when it did not move: there is no path or no
+    /// size, or a Finish before this one moved it already.
+    private static func showWholePath(_ path: [Coordinates], on mapView: GMSMapView) -> Bool {
+        let mapSize = mapView.bounds.size
+        let box = FinishSnapshotCamera.freeBox(mapSize: mapSize)
+        guard !path.isEmpty, box != .zero else { return false }
+        // The box is around the picture's centre; with the safe area as padding, the camera's centre is another one.
+        mapView.paddingAdjustmentBehavior = .never
+        var bounds = GMSCoordinateBounds()
+        for point in path {
+            bounds = bounds.includingCoordinate(point.locationCoordinate)
+        }
+        let vertical = (mapSize.height - box.height) / 2
+        let horizontal = (mapSize.width - box.width) / 2
+        let insets = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        guard let fitted = mapView.camera(for: bounds, insets: insets) else { return false }
+        let camera = GMSCameraPosition(target: fitted.target, zoom: min(fitted.zoom, FinishSnapshotCamera.maxZoom))
+        guard camera != mapView.camera else { return false }
+        mapView.camera = camera
+        return true
     }
 
     static func dismantleUIView(_ mapView: GMSMapView, coordinator: Coordinator) {
