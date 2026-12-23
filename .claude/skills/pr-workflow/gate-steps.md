@@ -90,7 +90,7 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   suite is narrowed. The UI step fails when a selected class did not run. An epic's integration branch runs the full suite. A subtask's pass is
   narrowed and writes no push marker; an ordinary branch's pass allows a push, and Tier 1 names the classes the gate left out (its `left-out:` lines).
   Every UI-test class has to be in a list, or the gate fails. A class that the selection missed is reported by the full UI run on `main`; two misses in
-  30 days switch the selection off until the owner decides (`scripts/ui-selection-misses.sh`; `--on` only on the owner's word).
+  30 days switch the selection off until the owner decides (`scripts/ui-selection-misses.sh`). This is a rule, not a lock: never run `--on`, or change its state in another way, without the owner's word.
 - **Basic UI tests for a diff of only the gate's own files.** On an ordinary branch whose every changed file is a gate script, tooling or a
   setting that `ui_basic` of `config/workflow/scope.json` lists (or has the UI scope `none`), `scripts/classify-changes.sh --ui-basic` names
   a few tests for every platform. Each UI step then runs these tests only and fails when one of them did not run and pass; the pass allows a push.

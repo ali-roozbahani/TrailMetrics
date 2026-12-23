@@ -21,6 +21,8 @@
 #
 # Off. With LIMIT misses within DAYS days the selection is switched off: a file that says why is written, and it stays until
 # `--on`, however much time passes. While it is off every gate runs the full suite.
+# This is a rule, not a lock: nothing here can tell the owner from another caller, and the state is a file. An agent never runs
+# `--on`, deletes or moves the state, or sets WF_UI_SELECTION_DIR or WF_TEST_NOW (both for the self-test) without the owner's word.
 #
 # Where it lives: ${WF_UI_SELECTION_DIR:-<state_dir>/ui-selection}/misses.tsv (`<epoch>`, time, commit of main, classes, pull
 # requests) and the file `off`. The project is the repository of the current directory (config/workflow/project.json).
