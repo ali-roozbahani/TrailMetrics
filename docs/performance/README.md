@@ -32,7 +32,7 @@ scripts/perf/cold-start-compare.sh --before ... --after HEAD --platform <android
 - Once per PR, before the local review; once per epic, after its last subtask and before the whole-branch review.
 - The PR description says the result with its numbers, or `Performance: none called for`.
 - The Android cold start runs both builds on every emulator start and is `SLOWER` only when both pairs of starts are above +5% (owner decision
-  of 2026-12-23). It can miss a small delay and its false-alarm rate is not known: [android-cold-start.md](android-cold-start.md), "Its limits".
+  of 2026-12-23). It can miss a small delay, and a larger one when one pair is far off, and its false-alarm rate is not known: [android-cold-start.md](android-cold-start.md), "Its limits".
   The other comparisons keep their eight series.
 - `SLOWER` stops the PR for the owner, with the numbers. `NO_RESULT` is repeated once and then reported as not measured.
 - A listed file that changed only in comments and blank lines calls for nothing (owner decision of 2026-12-23): such lines produce no

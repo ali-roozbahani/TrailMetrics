@@ -62,13 +62,19 @@ both builds alike. With one build per start, a comparison mostly measured how ma
 The rule was chosen after pilot 1 and fixed before pilot 2, so only pilot 2 is a test of it: right in all three. The rule tried first (a
 median above 5% and slower in at least 3 of 4 starts) missed the 60 ms in both pilots.
 
+**The first run of the script itself (2026-12-23)**, two commits with the same app code (72256d71 and c03ffbfe): `NOT_SLOWER`, right, with
+-8.81% in starts 1+2 and -0.52% in starts 3+4.
+
 **Its limits.** Read a verdict with them:
 
 - **A small delay can be missed.** 60 ms was found with one pair only 0.8 points above the limit, so expect a smaller delay to pass as
   `NOT_SLOWER`. The 60 ms also showed as only 6 to 8%, less than its share of a start of 500 to 600 ms; why is not known.
-- **How often it gives a false alarm is not known.** The same build was compared with itself only four times, two of them on fresh data.
+- **One pair can be far off.** Over the ten pairs that compared the same app code, a pair's change went from -8.81% to +2.55%. A pair as low as
+  the first hides a real slowdown of about 10%.
+- **How often it gives a false alarm is not known.** The same app code was compared with itself only five times, three of them after the rule was
+  fixed. None was called slower.
 - **The 4th block is slower, and the cause is not known.** Its median was 1.20 to 1.51 times that of the first three in pilot 1 and 1.07 to
-  1.87 times in pilot 2, in all 24 starts, whichever build ran. The pairs cancel it only as far as it is alike in both starts of a pair.
+  1.87 times in pilot 2, in all 24 starts, whichever build ran. In some starts the 3rd block is slow already. The pairs cancel it only as far as it is alike in both starts of a pair.
 - Times of this method are not comparable with the series and baselines of this page: most of its blocks are not the first on their emulator.
 
 ### The method before (2026-12-12 to 2026-12-23)
