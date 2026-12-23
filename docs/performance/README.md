@@ -32,7 +32,10 @@ scripts/perf/cold-start-compare.sh --before ... --after HEAD --platform <android
 - Once per PR, before the local review; once per epic, after its last subtask and before the whole-branch review.
 - The PR description says the result with its numbers, or `Performance: none called for`.
 - `SLOWER` stops the PR for the owner, with the numbers. `NO_RESULT` is repeated once and then reported as not measured.
-- A change that the script names but that cannot affect the launch (a comment, a moved test hook) may go without a measurement. The PR
+- A listed file that changed only in comments and blank lines calls for nothing (owner decision of 2026-12-23): such lines produce no
+  code. The script compares the file's two versions and names it as `not counted`. Every other changed line calls, an import too; a
+  file that the script cannot compare for certain calls as well (its header says which).
+- A change that the script names but that cannot affect the launch (a moved test hook) may go without a measurement. The PR
   then says so, with the reason.
 - The first map frame on Android varies by the network (series medians from 1275 to 2056 ms on one build, 2026-12-10). Read `SLOWER` there
   as "look closer", and say so.
