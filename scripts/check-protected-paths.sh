@@ -4,7 +4,7 @@
 #
 #   scripts/check-protected-paths.sh [--base <ref>]   files of `git diff <ref>...HEAD` (default origin/main)
 #   scripts/check-protected-paths.sh --files <path>...  classify the given paths instead
-#   scripts/check-protected-paths.sh --validate         check .github/CODEOWNERS itself
+#   scripts/check-protected-paths.sh --validate         check .github/CODEOWNERS itself, and that it protects every script of the gate
 #   scripts/check-protected-paths.sh --self-test        run the built-in test cases
 #
 # Output (parsed by other tools, keep it stable): first line `protected` or `unprotected`,
