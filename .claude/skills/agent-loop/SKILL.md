@@ -127,6 +127,15 @@ every copy that must say the same before the review starts. The PR description n
 to the sweep of `pr-workflow`, "Docs follow the code you changed". Why: a copy found by the reviewer costs a fix commit
 and a second review. This step adds to the review and the sweep; it replaces neither.
 
+Before the first review of any diff, search all docs for the names the diff removes or renames (owner decision of 2026-12-23):
+read its removed lines (`git diff "$(git merge-base HEAD origin/main)"`), list each function, type, parameter, setting, command,
+script, file and user-visible text that no longer exists under that name, and run `git grep -n -F -e '<name>' -- '*.md'` for each
+one from the repository root, so that every skill page, `CLAUDE.md`, README and file under `docs/` is searched. Update each hit
+that states the old name as current, within the bound of `pr-workflow`, "Docs follow the code you changed" (a hit beyond it
+goes where that rule says); a record of past work, such as the plan of a finished epic, stays as it is. The PR description
+lists the names searched and the hits left, or says "no name removed". Why: in #704 the first review found a skill page that still named a removed view and an
+old parameter, which cost a fix commit and a second review. This step adds to the sweep and the review; it replaces neither.
+
 Run `scripts/pre-push-check.sh --static` on the final HEAD and fix what it finds (the order and its reason: section 5).
 Draft the PR description first (`pr-workflow`, "PR description", `commits-push-pr.md`; no `Reviewer findings`
 yet), then run the `pr-reviewer` on the final HEAD as `pr-review`, "Orchestrator's part"
