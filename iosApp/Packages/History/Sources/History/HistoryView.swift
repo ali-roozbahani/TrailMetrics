@@ -12,6 +12,8 @@ import SwiftUI
 public struct HistoryView: View {
     @StateObject private var viewModel = HistoryViewModel()
     @State private var activityPendingDelete: ActivitySummary?
+    /// Made again only when the activities or the calendar change: `body` runs for every published change.
+    @State private var monthSections: [ActivityMonthSection] = []
 
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -34,6 +36,12 @@ public struct HistoryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TrailColor.background)
+        .onChange(of: viewModel.activities, initial: true) { _, activities in
+            monthSections = activityMonthSections(of: activities, calendar: calendar)
+        }
+        .onChange(of: calendar) { _, calendar in
+            monthSections = activityMonthSections(of: viewModel.activities, calendar: calendar)
+        }
         .alert(
             Text("error_alert_title", bundle: .module),
             isPresented: Binding(
@@ -88,7 +96,7 @@ public struct HistoryView: View {
 
     private var activityList: some View {
         List {
-            ForEach(activityMonthSections(of: viewModel.activities, calendar: calendar)) { section in
+            ForEach(monthSections) { section in
                 // A row, not a `Section` header: a plain list pins its headers, over the images of the cards.
                 Text(ActivityDateFormat(locale: locale, calendar: calendar).monthText(section.monthStart))
                     .font(TrailFont.titleSmall)
