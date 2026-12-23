@@ -7,10 +7,12 @@ import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.tracking.BackgroundLocationUpdates
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
-import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.CoreLocation.CLActivityType
 import platform.CoreLocation.CLActivityTypeFitness
@@ -72,6 +74,12 @@ private class CLLocationManagerSettings(private val manager: CLLocationManager) 
         }
 }
 
+private class CLLocationManagerCommands(private val manager: CLLocationManager) : LocationManagerCommands {
+    override fun startUpdates() = manager.startUpdatingLocation()
+    override fun stopUpdates() = manager.stopUpdatingLocation()
+    override fun requestOneFix() = manager.requestLocation()
+}
+
 internal fun applyBackgroundTracking(settings: LocationManagerSettings, enabled: Boolean) {
     settings.allowsBackgroundLocationUpdates = enabled
     settings.pausesLocationUpdatesAutomatically = !enabled
@@ -80,9 +88,8 @@ internal fun applyBackgroundTracking(settings: LocationManagerSettings, enabled:
 
 class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates {
 
-    private var pendingCurrentLocation: Continuation<Result<Coordinates>>? = null
-    private var pendingAuthorization: Continuation<Boolean>? = null
-    private var updatesChannel: ProducerScope<LocationUpdate>? = null
+    // Two callers can wait for the user's one answer: the current location and the updates.
+    private val pendingAuthorizations = MutableStateFlow<List<Continuation<Boolean>>>(emptyList())
 
     // The update handler reads CLLocation.coordinate, a C struct, with useContents.
     @OptIn(ExperimentalForeignApi::class)
@@ -92,12 +99,7 @@ class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates 
                 Coordinates(latitude = latitude, longitude = longitude)
             }
 
-            pendingCurrentLocation?.let { continuation ->
-                pendingCurrentLocation = null
-                continuation.resume(Result.success(coordinates))
-            }
-
-            updatesChannel?.trySend(
+            updateHub.onFix(
                 LocationUpdate.Success(
                     coordinates = coordinates,
                     speedMetersPerSecond = location.speed.takeIf { it >= 0 }?.toFloat(),
@@ -106,21 +108,13 @@ class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates 
             )
         },
         onError = { nsError ->
-            val error = RouteError.LocationUnavailable(Throwable(nsError.localizedDescription))
-            pendingCurrentLocation?.let { continuation ->
-                pendingCurrentLocation = null
-                continuation.resume(Result.failure(error))
-            }
-            updatesChannel?.trySend(LocationUpdate.Unavailable(error))
+            updateHub.onError(RouteError.LocationUnavailable(Throwable(nsError.localizedDescription)))
         },
         onAuthorizationChange = { status ->
             if (status != kCLAuthorizationStatusNotDetermined) {
-                pendingAuthorization?.let { continuation ->
-                    pendingAuthorization = null
-                    val granted = status == kCLAuthorizationStatusAuthorizedWhenInUse ||
-                        status == kCLAuthorizationStatusAuthorizedAlways
-                    continuation.resume(granted)
-                }
+                val granted = status == kCLAuthorizationStatusAuthorizedWhenInUse ||
+                    status == kCLAuthorizationStatusAuthorizedAlways
+                pendingAuthorizations.getAndUpdate { emptyList() }.forEach { it.resume(granted) }
             }
         }
     )
@@ -130,15 +124,17 @@ class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates 
         delegate = this@IosLocationRepositoryImpl.delegate
     }
 
+    private val updateHub: LocationUpdateHub by lazy { LocationUpdateHub(CLLocationManagerCommands(locationManager)) }
+
     override suspend fun getCurrentLocation(): Result<Coordinates> {
         if (!ensureLocationPermission()) {
             return Result.failure(RouteError.MissingLocationPermission())
         }
 
         return suspendCancellableCoroutine { continuation ->
-            pendingCurrentLocation = continuation
-            continuation.invokeOnCancellation { pendingCurrentLocation = null }
-            locationManager.requestLocation()
+            val onResult: (Result<Coordinates>) -> Unit = { continuation.resume(it) }
+            continuation.invokeOnCancellation { updateHub.removeOneFix(onResult) }
+            updateHub.addOneFix(onResult)
         }
     }
 
@@ -151,23 +147,20 @@ class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates 
     }
 
     private suspend fun requestAuthorization(): Boolean = suspendCancellableCoroutine { continuation ->
-        pendingAuthorization = continuation
-        continuation.invokeOnCancellation { pendingAuthorization = null }
+        pendingAuthorizations.update { it + continuation }
+        continuation.invokeOnCancellation { pendingAuthorizations.update { it - continuation } }
         locationManager.requestWhenInUseAuthorization()
     }
 
     override fun observeLocationUpdates(): Flow<LocationUpdate> = callbackFlow {
+        val collector: (LocationUpdate) -> Unit = { trySend(it) }
         if (ensureLocationPermission()) {
-            updatesChannel = this
-            locationManager.startUpdatingLocation()
+            updateHub.addCollector(collector)
         } else {
             trySend(LocationUpdate.Unavailable(RouteError.MissingLocationPermission()))
         }
 
-        awaitClose {
-            locationManager.stopUpdatingLocation()
-            updatesChannel = null
-        }
+        awaitClose { updateHub.removeCollector(collector) }
     }
 
     override fun setEnabled(enabled: Boolean) {

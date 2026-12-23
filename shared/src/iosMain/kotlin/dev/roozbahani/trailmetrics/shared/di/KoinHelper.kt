@@ -3,12 +3,15 @@ package dev.roozbahani.trailmetrics.shared.di
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.GenerateClosedRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.GetCurrentLocationUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveActivitiesUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.ObserveRepeatPositionUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.ObserveStreakUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.RepeatRouteUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.util.Clock
@@ -31,6 +34,9 @@ class KoinHelper : KoinComponent {
 
     val themeModeRepository: ThemeModeRepository by inject()
     val observeStreakUseCase: ObserveStreakUseCase by inject()
+    val repeatRouteUseCase: RepeatRouteUseCase by inject()
+    val repeatRouteRequests: RepeatRouteRequests by inject()
+    val observeRepeatPositionUseCase: ObserveRepeatPositionUseCase by inject()
 
     fun getActivityHistoryRepository(): ActivityHistoryRepository = activityHistoryRepository
     fun getCurrentLocationUseCase(): GetCurrentLocationUseCase = currentLocationUseCase

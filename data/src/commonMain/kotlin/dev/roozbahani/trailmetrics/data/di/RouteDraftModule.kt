@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.data.di
 
 import dev.roozbahani.trailmetrics.data.local.dao.RouteDraftDao
 import dev.roozbahani.trailmetrics.data.local.repository.RouteDraftStoreImpl
+import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftSaver
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
@@ -35,6 +36,9 @@ val routeDraftModule = module {
             scope = get<CoroutineScope>(ROUTE_DRAFT_SCOPE)
         )
     }
+
+    // One for the app: Detail leaves the route in it, the Route screen takes it.
+    single { RepeatRouteRequests() }
 
     // One per route screen: it holds whether that screen's plan is kept.
     factory { RouteDraftKeeper(saver = get<RouteDraftSaver>()) }

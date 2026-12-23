@@ -25,4 +25,17 @@ data class ActivityRecord(
     /** The segments a map draws: those of two or more points. */
     val actualPathSegmentsToDraw: List<List<Coordinates>>
         get() = actualPathSegments.drawable()
+
+    /** "Repeat route" shows the planned route when there was one, otherwise the recorded segments joined in order. */
+    internal val repeatsPlannedRoute: Boolean
+        get() = plannedRoutePoints.isLine()
+
+    internal val lineToRepeat: List<Coordinates>
+        get() = if (repeatsPlannedRoute) plannedRoutePoints else actualPath
+
+    /** False when the line has fewer than two different points: there is nothing to follow. */
+    val canBeRepeated: Boolean
+        get() = lineToRepeat.isLine()
+
+    private fun List<Coordinates>.isLine(): Boolean = any { it != first() }
 }
