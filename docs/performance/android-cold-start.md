@@ -36,9 +36,46 @@ Run the comparison with one command, never by hand: the script does what this se
 scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android
 ```
 
-Comparing two builds needs a **fresh, wiped emulator for each series**, and series of the two builds in turns, for example
+**The method since 2026-12-23** (owner decision, after the two pilots below): both builds run on every emulator start.
+
+- 4 starts of a fresh, wiped emulator, each with 180 s of rest after the boot, then 4 blocks of 10 launches. Starts 1 and 3 run
+  before, after, after, before; starts 2 and 4 run after, before, before, after. Every block installs its side's app anew.
+- Starts 1+2 and 3+4 are the two pairs. The two orders of a pair cancel what the place of a block does to its time.
+- A start's change is the mean of ln(block median) of its two after blocks minus that of its two before blocks; a pair's change is the
+  mean of its two starts.
+- **`SLOWER` only when both pairs are above +5%.** All four blocks count, and a block needs all its 10 values.
+- The Play Store is switched off in starts 3 and 4, as in the pilots, so the method is the one that was tried.
+- A start that fails is measured once more from its beginning; the logs of both tries are kept.
+- It takes about 27 minutes, builds aside.
+
+**Why.** An emulator start is fast or slow as a whole: of 32 series of 20 launches, 19 had medians around 507 ms and 13 around 590 ms, for
+both builds alike. With one build per start, a comparison mostly measured how many slow starts each side got.
+
+**The two pilots (2026-12-23)**, change of the after side per pair, each comparison 4 starts:
+
+| Comparison | Pilot 1, starts 1+2 and 3+4 | Pilot 2, starts 1+2 and 3+4 | Wanted |
+|---|---|---|---|
+| the same build | +2.05%, +0.21% | -0.63%, +2.32% | not slower |
+| the same build again | +2.55%, +1.68% | -2.81%, -2.48% | not slower |
+| 60 ms added in `Application.onCreate` | +6.99%, +7.92% | +5.78%, +6.46% | slower |
+
+The rule was chosen after pilot 1 and fixed before pilot 2, so only pilot 2 is a test of it: right in all three. The rule tried first (a
+median above 5% and slower in at least 3 of 4 starts) missed the 60 ms in both pilots.
+
+**Its limits.** Read a verdict with them:
+
+- **A small delay can be missed.** 60 ms was found with one pair only 0.8 points above the limit, so expect a smaller delay to pass as
+  `NOT_SLOWER`. The 60 ms also showed as only 6 to 8%, less than its share of a start of 500 to 600 ms; why is not known.
+- **How often it gives a false alarm is not known.** The same build was compared with itself only four times, two of them on fresh data.
+- **The 4th block is slower, and the cause is not known.** Its median was 1.20 to 1.51 times that of the first three in pilot 1 and 1.07 to
+  1.87 times in pilot 2, in all 24 starts, whichever build ran. The pairs cancel it only as far as it is alike in both starts of a pair.
+- Times of this method are not comparable with the series and baselines of this page: most of its blocks are not the first on their emulator.
+
+### The method before (2026-12-12 to 2026-12-23)
+
+It is still the one of the first map frame. It used a **fresh, wiped emulator for each series**, and series of the two builds in turns:
 before, after, after, before, after, before, before, after. Series after the first on one emulator start are slower, whichever
-build runs, so a comparison with several series per start measures the order too.
+build runs, so a comparison with several series per start, in no order that cancels it, measures the order too.
 
 Four runs compared `main` at a07222d4 with the `theme-tokens` epic at 82a1a2aa (#615), pooled medians:
 
