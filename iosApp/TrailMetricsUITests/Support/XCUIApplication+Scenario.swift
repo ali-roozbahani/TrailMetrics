@@ -74,8 +74,8 @@ extension XCUIApplication {
 
     /// The locale every launch gets unless its test asks for another: English and metric, with "." as the decimal
     /// separator, so the metric texts the tests assert ("400 m", "4.8 km/h") do not depend on the simulator's region
-    /// (D9 of docs/epics/locale-formatted-metrics.md).
-    static let defaultLocale = "en_IE"
+    /// (D9 of docs/epics/locale-formatted-metrics.md). `nonisolated`, because a default argument reads it.
+    nonisolated static let defaultLocale = "en_IE"
 
     /// The launch arguments that run the app in English and in `locale` (an identifier such as "en_US"), whatever the
     /// simulator is set to. Every launch passes them, a test that launches the app itself included.
