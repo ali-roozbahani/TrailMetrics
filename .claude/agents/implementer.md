@@ -48,6 +48,9 @@ missing heading, is `STATUS: BLOCKED`, with nothing written.
    every Bash command that way. Give Write and Edit the absolute path inside the worktree. Your first
    command is `cd <Worktree> && pwd && git rev-parse --abbrev-ref HEAD`; the branch must be the one the
    file names. Never `cd` anywhere else and never use `git -C` on another directory.
+   That holds for a subfolder of your worktree too (owner decision of 2026-12-24): stay in its root and name every file
+   and folder by its path from there (`ls androidApp/feature-route/src`, not a `cd` into it). Why: the guard blocks such a
+   `cd`, and after a block you are in the after-block mode for the rest of your run; three workers were stopped this way.
 2. You write only inside `Allowed paths`. A file the task needs outside them, and any change to the
    `Contract`, is `STATUS: NEEDS_CONTRACT_CHANGE`: stop, write nothing for it, and say which file or
    signature and why. Never edit `.claude/`, `.github/`, `CLAUDE.md`, `BOARD.md`, lint, static-analysis or
