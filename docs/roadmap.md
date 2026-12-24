@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-23.
+Owner: Ali. Last updated: 2026-12-24.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,7 +57,7 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-23)
+## Where we stand (2026-12-24)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
@@ -67,7 +67,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - History and Detail match their design on both apps (P6, #704). Open in P6: the owner's check on a physical device.
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
-- Repeat route (P4) is started: its design is delivered in `design/repeat-route/`.
+- A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
 - Not started: P5 and P7 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
 ## Fixed decisions
@@ -118,12 +118,12 @@ Design: `design/history/` (delivered). Board: none (one task, no epic: owner dec
 
 ### P4 Repeat route
 Design: `design/repeat-route/` (delivered). Depends on P6. Board: `repeat-route` (one task, no epic: owner decision of 2026-12-23).
-- [ ] "Repeat route" in Detail opens Route showing the planned route line if the activity has one, otherwise the recorded path.
-- [ ] The activity type is preselected from the original; the user can change it.
-- [ ] The user can start tracking from it.
-- [ ] Start is enabled only within 200 m of the nearest point of the route; farther away it is disabled and a warning says why (owner decision of 2026-12-23).
-- [ ] No pins in phase 1 (pins are not stored; storing them needs a database schema change and is out of scope).
-- [ ] Tests: planned route preferred over recorded path; type preselected; both platforms.
+- [x] "Repeat route" in Detail opens Route showing the planned route line if the activity has one, otherwise the recorded path. (#719)
+- [x] The activity type is preselected from the original; the user can change it. (#719)
+- [x] The user can start tracking from it. (#719)
+- [x] Start is enabled only within 200 m of the nearest point of the route; farther away it is disabled and a warning says why (owner decision of 2026-12-23). (#719)
+- [x] No pins in phase 1 (pins are not stored; storing them needs a database schema change and is out of scope). (#719)
+- [x] Tests: planned route preferred over recorded path; type preselected; both platforms. (#719)
 
 ### P5 Tracking redesign, 2D/3D, landscape
 Design: to be made (tracking screen, 2D/3D switch, the Stop/Save/Discard flow, landscape as its own design item). Board: `android-tracking-service-restart-and-battery-killing` is related. Depends on P1.
@@ -133,6 +133,7 @@ Design: to be made (tracking screen, 2D/3D switch, the Stop/Save/Discard flow, l
 - [ ] 2D/3D switch works on both platforms, 2D is the default, heading is computed from consecutive points.
 - [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here. 3D stays optional unless the owner decides otherwise.
 - [ ] Both UI suites green.
+- Note (owner, 2026-12-24): an open repeated line that is started midway may never count as completed, because route progress only looks 10 points ahead.
 
 ### P8 Notifications
 Design: to be made (notification layout and states). Board: none yet.

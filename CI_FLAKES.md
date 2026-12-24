@@ -352,7 +352,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 27 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 24 (the current name of the first two jobs' merged job)
+- Count: 28 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 25 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -473,6 +473,10 @@ run, and the jobs it hit are counted below.
     it waited 03:36:39Z to 03:51:40Z. Tooling passed; #707 changed iOS UI-test support only, so no Android job ran. The full UI run
     of `main` on 757afb2c itself (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so
     the agent acknowledged the run itself (`scripts/main-ci-status.sh --ack 51239182906`).
+  - 2026-12-24, run 51599429329 (push to `main`, merge of #719, 952ae834), the same job and the same lines (0 steps), re-run: no;
+    it waited 13:57:02Z to 14:12:03Z. Android and tooling passed. The full UI run of `main` on 952ae834 itself
+    (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent acknowledged the
+    run itself (`scripts/main-ci-status.sh --ack 51599429329`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
