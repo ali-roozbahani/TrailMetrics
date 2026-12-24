@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -20,7 +19,6 @@ class TrailMapControlsTest {
 
         assertEquals(PaddingValues(), controls.contentPadding)
         assertTrue(controls.zoomControlsEnabled)
-        assertFalse(controls.locationDotEnabled)
     }
 
     @Test

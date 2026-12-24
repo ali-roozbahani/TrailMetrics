@@ -62,6 +62,9 @@ step of the gate and of CI's `tooling` job.
    record: the check only prints a notice for that name in that position, when the deleted record's
    `Roadmap step` or `Design ids` named that step or design (owner decision of 2026-12-17). The same name
    anywhere else, also elsewhere on those two lines, still fails.
+   A record can have the name of its design's folder. The path form `design/<name>/` of a design folder that exists, and
+   the `design_id` line in the header of that design's own `spec.md` when the deleted record's `Design ids` named the
+   design, are then no mention of the record (owner decisions of 2026-12-24); every other mention still fails.
 3. **Report.** The PR description gets one line: `Board: +slug-a, +slug-b, -slug-c`, or
    `Board: no changes`.
 4. **No board-only PRs.** Never open a PR just to update the board. The human or planner

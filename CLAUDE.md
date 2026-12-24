@@ -94,3 +94,6 @@ MockK and Turbine are not in the catalog. No JUnit5, no AssertK, no Truth. Detai
   task changed, or the wiring (CI, gate, CODEOWNERS) of a file it adds or changes, is part
   of the task, not a side effect (see `pr-workflow`).
 - If docs or conventions are ambiguous for the task, state the assumption you made.
+- Send the owner one short push notification (the PushNotification tool) when you need their answer, are blocked, have a
+  PR ready for their merge or give a final report, also while background work is still running; never for progress
+  updates. When its result says it was not sent, say so in the reply and build no workaround.

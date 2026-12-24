@@ -65,8 +65,8 @@ import kotlin.test.fail
  * `androidApp/app/build/outputs/connected_android_test_additional_output/` as `android-<theme>-<state>.png` and
  * `android-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
  * `route.permission-off`, the streak pill as `route.empty-type-streak`, with `-ends-tomorrow` or `-ends-today`). The
- * four states of design/repeat-route/spec.md are taken too, by their own ids (`repeat.near`); the SDK's dot in them is
- * the emulator's location, not the fake's, so it can be out of the picture.
+ * four states of design/repeat-route/spec.md are taken too, by their own ids (`repeat.near`); the pin in them is at the
+ * fake's location, which is out of the picture in `repeat.too-far`.
  *
  * The app runs on [FakeEdgesRule]'s graph. The directions fake answers with the loop through the request's own points
  * ([PinRouteDirections]), held until the test releases it, so route.generating can be taken and the routed line runs

@@ -167,7 +167,7 @@ private fun PermanentlyDeniedDialog(onOpenSettings: () -> Unit, onDismiss: () ->
     )
 }
 
-internal fun hasLocationPermission(context: Context): Boolean = LOCATION_PERMISSIONS.any { permission ->
+private fun hasLocationPermission(context: Context): Boolean = LOCATION_PERMISSIONS.any { permission ->
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 }
 

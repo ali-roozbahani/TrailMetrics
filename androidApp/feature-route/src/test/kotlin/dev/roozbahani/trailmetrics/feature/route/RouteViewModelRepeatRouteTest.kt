@@ -289,7 +289,7 @@ class RouteViewModelRepeatRouteTest {
         assertEquals(PlanPhase.Empty, viewModel.shown.planPhase)
         assertEquals(CURRENT_LOCATION, viewModel.shown.startPoint)
         assertTrue(viewModel.shown.isStartWithoutRouteEnabled)
-        assertFalse(viewModel.shown.isLocationDotShown)
+        assertEquals(CURRENT_LOCATION, viewModel.shown.startPointOnMap)
         assertEquals(0, locationRepository.activeUpdateCollectors)
         assertEquals(StoredRouteDraft(CURRENT_LOCATION, emptyList(), null, ActivityType.Cycling), store.stored)
     }
@@ -406,12 +406,12 @@ class RouteViewModelRepeatRouteTest {
             viewModel.act(RouteAction.ScreenShown)
             assertEquals(1, locationRepository.activeUpdateCollectors)
             fix(OPEN_LINE.first())
-            assertTrue(viewModel.shown.isLocationDotShown)
+            assertEquals(OPEN_LINE.first(), viewModel.shown.startPointOnMap)
 
             viewModel.act(RouteAction.ScreenHidden)
             assertEquals(0, locationRepository.activeUpdateCollectors, "read while the screen is hidden")
             assertEquals(RepeatPosition.Locating, viewModel.shown.repeatPosition)
-            assertFalse(viewModel.shown.isLocationDotShown)
+            assertNull(viewModel.shown.startPointOnMap, "a pin at an old location")
 
             viewModel.act(RouteAction.ScreenShown)
             assertEquals(1, locationRepository.activeUpdateCollectors)
@@ -429,7 +429,7 @@ class RouteViewModelRepeatRouteTest {
         assertFalse(viewModel.shown.isRepeatedRoute)
         assertTrue(viewModel.shown.isStartWithRouteEnabled)
         assertNull(viewModel.shown.repeatNotice)
-        assertFalse(viewModel.shown.isLocationDotShown)
+        assertEquals(CURRENT_LOCATION, viewModel.shown.startPointOnMap)
         assertFalse(viewModel.shown.isRepeatedRouteFitNeeded)
         assertEquals(0, locationRepository.observeLocationUpdatesCalls)
     }
@@ -450,7 +450,7 @@ class RouteViewModelRepeatRouteTest {
             assertTrue(viewModel.shown.isPermissionBannerShown)
             assertNull(viewModel.shown.repeatNotice)
             assertFalse(viewModel.shown.isStartWithRouteEnabled)
-            assertFalse(viewModel.shown.isLocationDotShown)
+            assertNull(viewModel.shown.startPointOnMap)
         }
 
     @Test

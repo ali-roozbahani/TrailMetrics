@@ -45,6 +45,10 @@ final class AppInfoPlistUITests: XCTestCase {
             purpose.contains("screen off"),
             "The purpose string does not mention recording with the screen off"
         )
+        XCTAssertTrue(
+            purpose.contains("how far you are from a route you repeat"),
+            "The purpose string does not name the distance check of a repeated route"
+        )
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
         addTeardownBlock { @MainActor in app.resetAuthorizationStatus(for: .location) }
