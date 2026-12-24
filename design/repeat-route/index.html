@@ -96,7 +96,6 @@ figcaption code{font-size:12px;background:var(--surface-container-high);padding:
 .txt{background:transparent;border:0;color:var(--primary);font:500 14px/20px Roboto,system-ui,sans-serif;padding:10px 12px}
 .pill-btn{border:0;border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);font:500 14px/20px Roboto,system-ui,sans-serif;padding:10px 24px}
 .warn{background:var(--warning-container);color:var(--on-warning-container);border-radius:var(--radius-lg);padding:12px 16px;font-size:14px;line-height:20px}
-.me{position:absolute;width:18px;height:18px;border-radius:9px;background:#1a73e8;border:3px solid #fff;box-shadow:var(--elevation-1)}
 .note{max-width:720px;font-size:14px;line-height:20px;color:var(--on-surface-variant)}
 </style>
 </head>
@@ -138,8 +137,7 @@ function frame(st,plat){
   if(ph==='routed')line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
   else line=`<path d="M${L.map(q=>q.join(' ')).join(' L')}" stroke="var(--on-surface-variant)" stroke-width="3" stroke-dasharray="7 7" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`}
  if(rep)line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
- const me=rep&&st.me?`<div class="me" role="img" aria-label="Your location" style="left:${sx-17}px;top:${sy+2}px"></div>`:'';
- const top=ios?62:52,bh=ios?44:48;
+  const top=ios?62:52,bh=ios?44:48;
  const streak=st.streak?`<div class="streak" style="left:${12+bh+8}px;top:${top}px;height:${bh}px"><span aria-hidden="true" style="font-size:22px;line-height:22px">🔥</span><div><span class="n">5 active days</span>${st.streak==='risk'?'<small>Ends tomorrow</small>':st.streak==='last'?'<small>Ends today</small>':''}</div></div>`:'';
  let body='';
  const btn=(c,l,extra='')=>`<button class="btn ${c}" ${extra}>${l}</button>`;
@@ -157,8 +155,7 @@ function frame(st,plat){
  const zb=ios?44:48;
  const sheet=st.sheet?(ios?`<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Profile and settings"><div class="grab"></div><div class="sbar"><span>Cancel</span><b>Profile and settings</b><span style="font-weight:600">Save</span></div><div class="sec">Profile</div><div class="grp"><div class="lrow"><span>Weight</span><span style="color:var(--on-surface-variant)">72 kg</span></div></div><div class="helper" style="margin:-8px 16px 0">Used to estimate calories.</div><div class="sec">Appearance</div><div class="seg sm" style="margin:0 8px">${['System','Light','Dark'].map((x,i)=>`<button aria-pressed="${i===(st.theme||0)}">${x}</button>`).join('')}</div><div class="grp"><div class="lrow"><span>Privacy Policy</span><span style="color:var(--on-surface-variant)">${ic('chev',18)}</span></div></div></div>`
  :`<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Profile and settings"><div class="grab"></div><div class="stitle">Profile and settings</div><div class="field"><small>Weight (kg)</small><span>72</span></div><div class="helper">Used to estimate calories.</div><div><div class="cap">Appearance</div><div class="seg sm">${['System','Light','Dark'].map((x,i)=>`<button aria-pressed="${i===(st.theme||0)}">${x}</button>`).join('')}</div></div><div class="lrow"><span>Privacy Policy</span>${ic('ext',20)}</div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="txt">Cancel</button><button class="pill-btn">Save</button></div></div>`):'';
- return `<div class="phone ${plat}" style="width:${W}px;height:${H}px">${map(W,H)}<svg class="abs" style="left:0;top:0" width="${W}" height="${H}" aria-hidden="true">${line}</svg>${pts>0?'':''}${pts>0?pin(S[0],S[1],'var(--primary)',''):pin(S[0],S[1],'var(--primary)','')}${pts>=1?pin(p1[0],p1[1],'var(--waypoint)','1')+pin(p2[0],p2[1],'var(--waypoint)','2'):''}${pts>=3?pin(p3[0],p3[1],'var(--waypoint)','3'):''}
-${me}
+ return `<div class="phone ${plat}" style="width:${W}px;height:${H}px">${map(W,H)}<svg class="abs" style="left:0;top:0" width="${W}" height="${H}" aria-hidden="true">${line}</svg>${pts>0?'':''}${!rep?pin(S[0],S[1],'var(--primary)',''):st.me?pin(p1[0],p1[1],'var(--primary)',''):st.warn?pin(sx-135,sy+20,'var(--primary)',''):''}${pts>=1?pin(p1[0],p1[1],'var(--waypoint)','1')+pin(p2[0],p2[1],'var(--waypoint)','2'):''}${pts>=3?pin(p3[0],p3[1],'var(--waypoint)','3'):''}
 <div class="sb"><span style="height:${ios?54:44}px;display:flex;align-items:center">9:41</span><span>● ● ▮</span></div>
 <button class="fab" aria-label="Profile and settings" style="left:12px;top:${top}px;width:${bh}px;height:${bh}px">${ic('person')}</button>${streak}
 <div class="stack" style="bottom:${pb}px"><div class="mrow"><span class="logo">Google</span><div class="zoom"><button aria-label="Zoom in" style="width:${zb}px;height:${zb}px">${ic('plus')}</button><button aria-label="Zoom out" style="width:${zb}px;height:${zb}px">${ic('minus')}</button></div></div>
