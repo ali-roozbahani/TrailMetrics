@@ -326,7 +326,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, and to put the start of a planned route where you are. While a session is recording, it keeps using your location with the screen off or the app in the background, and shows the session in a Live Activity. Your recorded sessions stay on this device. To draw a planned route, its start point and the points you add on the map are sent to Google's directions service.\n\nIf you continue, iOS asks you to allow location access."
+            "value" : "TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, to put the start of a planned route where you are, and to check how far you are from a route you repeat. While a session is recording, it keeps using your location with the screen off or the app in the background, and shows the session in a Live Activity. Your recorded sessions stay on this device. To draw a planned route, its start point and the points you add on the map are sent to Google's directions service.\n\nIf you continue, iOS asks you to allow location access."
           }
         }
       }

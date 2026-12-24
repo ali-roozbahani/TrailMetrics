@@ -26,9 +26,12 @@ extension RouteViewModel {
         selectedActivityType != nil && waypoints.isEmpty && generatedRoute == nil
     }
 
-    /// The start pin: none while the permission is off, unless something was planned from it.
+    /// The pin on the map: the start point, or with a repeated route the current location, which moves with the user
+    /// (design/repeat-route/spec.md, "Layout"). None while the permission is off, unless something was planned from the
+    /// start point.
     public var startPointOnMap: Coordinates? {
-        isLocationPermissionOff && !isPlannedFromStart ? nil : startPoint
+        if isRepeatedRoute { return currentLocationOfRepeatedRoute }
+        return isLocationPermissionOff && !isPlannedFromStart ? nil : startPoint
     }
 
     /// Start without a route needs the current location as its start point: shown but disabled until it is known, and

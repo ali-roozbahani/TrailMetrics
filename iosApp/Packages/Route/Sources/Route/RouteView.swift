@@ -46,7 +46,6 @@ public struct RouteView: View {
                 onMapTapped: viewModel.onMapTapped,
                 onWaypointTapped: viewModel.onWaypointRemoved,
                 shownRepeatedRoute: viewModel.shownRepeatedRoute,
-                showsCurrentLocation: viewModel.showsCurrentLocation,
                 bottomPadding: routeMapBottomPadding(mapMaxY: mapMaxY, panelMinY: panelMinY),
                 mapView: $mapView,
                 isMapLoaded: $isMapLoaded

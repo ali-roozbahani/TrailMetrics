@@ -141,6 +141,13 @@ class LocationPermissionRequestTest {
     }
 
     @Test
+    fun `the disclosure names every use of the location`() {
+        val text = string(R.string.permission_location_disclosure_text)
+
+        LOCATION_USES.forEach { use -> assertTrue(use in text, "the disclosure does not name: $use") }
+    }
+
+    @Test
     fun `Not now closes the disclosure and launches nothing`() {
         showHost()
         clickRequest()
@@ -335,6 +342,12 @@ class LocationPermissionRequestTest {
     }
 
     private companion object {
+        val LOCATION_USES = listOf(
+            "record your route, distance and speed",
+            "put the start of a planned route where you are",
+            "check how far you are from a route you repeat",
+        )
+
         const val REQUEST_BUTTON = "Request location"
         const val SETTINGS_BUTTON = "Host settings"
     }
