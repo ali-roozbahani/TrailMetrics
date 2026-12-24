@@ -1,0 +1,7 @@
+args: --base-board {BASE}
+exit: 0
+contains: notice: docs/roadmap.md:6: names `repeat-route`, a board record deleted since the base, in a roadmap link line of its own step or design
+contains: notice: design/repeat-route/spec.md:5: names `repeat-route`, a board record deleted since the base, in a roadmap link line of its own step or design
+contains: is also the design folder design/repeat-route/: 5 mention(s) of that folder not counted
+contains: check-board: OK
+absent: remove or reword the mention
