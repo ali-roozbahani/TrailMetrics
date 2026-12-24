@@ -15,8 +15,9 @@ import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 
+/** With [ignoresTap] a tap on the pin does nothing: no info window with [title], and the camera stays. */
 @Composable
-fun StartFinishMarker(coordinates: Coordinates, title: String) {
+fun StartFinishMarker(coordinates: Coordinates, title: String, ignoresTap: Boolean = false) {
     val color = MaterialTheme.colorScheme.primary
     val dotColor = MaterialTheme.colorScheme.onPrimary
     // The colors are keys: maps-compose draws the content to a bitmap once and again only when a key changes.
@@ -29,7 +30,9 @@ fun StartFinishMarker(coordinates: Coordinates, title: String) {
                 coordinates.longitude
             )
         ),
-        title = title
+        title = title,
+        // True: the tap is handled, so the SDK does nothing more with it.
+        onClick = { ignoresTap }
     ) {
         StartFinishPin(color = color, dotColor = dotColor)
     }

@@ -235,8 +235,7 @@ fun RouteScreen(
                         end = BottomStackGap,
                         bottom = coveredBottom
                     ),
-                    zoomControlsEnabled = false,
-                    locationDotEnabled = state.isLocationDotShown
+                    zoomControlsEnabled = false
                 ),
                 cameraPositionState = cameraPositionState,
                 onMapLoaded = {
@@ -255,6 +254,7 @@ fun RouteScreen(
                     StartFinishMarker(
                         title = stringResource(CoreStrings.marker_title_start_finish),
                         coordinates = startPoint,
+                        ignoresTap = state.isRepeatedRoute
                     )
                 }
 

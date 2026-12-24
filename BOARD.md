@@ -57,12 +57,12 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ### repeat-route
 - Type: task
-- Area: domain, data, shared, androidApp, iosApp
+- Area: docs, scripts
 - Order: 50
 - Source: roadmap step P4, started by the owner on 2026-12-23
-- Problem: The work is done in the PR that brings this line; only this record is left, because `check-board.sh` reads each mention of the folder `design/repeat-route/` as one of the record once it is deleted (queue entry `board-check-design-folder-name`). The design is `design/repeat-route/spec.md` (states `repeat.near`, `repeat.type-changed`, `repeat.too-far`, `repeat.locating`) and the "Repeat route" part of `design/history/spec.md`. One task, no epic (owner decision of 2026-12-23).
-- Done when: P4's definition of done in `docs/roadmap.md` is met on both platforms as the spec says, with tests of: the planned route preferred over the recorded path, the type preselected, the 200 m limit, a closed loop tracked from the point nearest to the user and not completed right at the start, an open line tracked as it is.
-- Refs: `design/repeat-route/spec.md`; `design/repeat-route/index.html`; `design/history/spec.md`; `docs/roadmap.md` (P4).
+- Problem: Repeat route is built on both platforms (#719). What is left is closing the step: P4 is not ticked in `docs/roadmap.md`, and this record cannot be deleted yet, because `scripts/check-board.sh` reads each mention of the folder `design/repeat-route/` as a mention of the deleted record of the same name. The owner allowed the change of the check on 2026-12-24, in a PR of its own (queue entry `board-check-design-folder-name`); the PR that ticks P4 follows it (queue entry `p4-tick-roadmap`).
+- Done when: the check no longer counts the design folder's name, P4 is ticked in `docs/roadmap.md` with #719, and that PR deletes this record.
+- Refs: `scripts/check-board.py` (`check_deleted_slugs`); `design/repeat-route/spec.md`; `docs/roadmap.md` (P4).
 - Roadmap step: P4
 - Design ids: repeat-route
 

@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
 
 /**
  * The Route map with a repeated route (`design/repeat-route/spec.md`, "Layout"): the camera shows the whole line above
- * the panel once and then stays, and the SDK's dot at the current location is there only with a known position. The map
+ * the panel once and then stays, and the Route screen's own pin marks where the user is, once that is known. The map
  * is rendered over [ShadowMapView]; [FakeGoogleMap] keeps what it is told.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -94,9 +94,6 @@ class RouteRepeatMapTest {
         shown = state
         composeRule.waitForIdle()
     }
-
-    private fun grantLocation() = shadowOf(composeRule.activity.application)
-        .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
     @Test
     fun `the camera shows the whole line in the part of the map above the panel`() {
@@ -153,35 +150,53 @@ class RouteRepeatMapTest {
     }
 
     @Test
-    fun `the dot is on the map only while a position is known, and the SDK's button never`() {
-        grantLocation()
+    fun `the pin is where the user is, and there is none until that is known or while the permission is off`() {
         show(LOCATING)
-        assertNotEquals(true, fakeMap.myLocationEnabled, "a dot while locating")
+        assertEquals(emptyList(), pins(), "a pin while locating, or on the line's first point")
 
         change(LOCATING.copy(repeatPosition = RepeatPosition.TooFar(FAR_AWAY)))
-        assertEquals(true, fakeMap.myLocationEnabled)
-        change(LOCATING.copy(repeatPosition = RepeatPosition.Near(LINE.first())))
-        assertEquals(true, fakeMap.myLocationEnabled)
-        change(LOCATING.copy(repeatPosition = RepeatPosition.PermissionOff))
-        assertEquals(false, fakeMap.myLocationEnabled)
+        assertEquals(listOf(FAR_AWAY), pins())
+        change(LOCATING.copy(repeatPosition = RepeatPosition.Near(LINE.last())))
+        assertEquals(listOf(LINE.last()), pins(), "the pin did not move with the user")
 
-        assertEquals(false, fakeMap.myLocationButtonEnabled)
+        change(LOCATING.copy(repeatPosition = RepeatPosition.PermissionOff))
+        assertEquals(emptyList(), pins())
     }
 
     @Test
-    fun `without the permission there is no dot`() {
+    fun `the pin is the Route screen's own, and a tap on it does nothing`() {
+        show(RouteState(startPoint = LINE.first(), selectedActivityType = ActivityType.Running))
+        val planned = fakeMap.markers.single { it.isOnMap }
+        assertEquals(false, fakeMap.tap(planned), "the pin of a plan answers a tap as before")
+
+        change(LOCATING.copy(repeatPosition = RepeatPosition.Near(LINE.first())))
+
+        val repeated = fakeMap.markers.single { it.isOnMap }
+        assertTrue(assertNotNull(planned.icon).sameAs(repeated.icon), "another pin than on route.empty-type")
+        assertEquals(true, fakeMap.tap(repeated), "the SDK opens its info window and moves the camera")
+    }
+
+    @Test
+    fun `the map never shows the SDK's location dot, also with the permission`() {
+        shadowOf(composeRule.activity.application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
         show(LOCATING.copy(repeatPosition = RepeatPosition.Near(LINE.first())))
 
         assertNotEquals(true, fakeMap.myLocationEnabled)
     }
 
     @Test
-    fun `a generated route has no dot, also with the permission`() {
-        grantLocation()
+    fun `a generated route keeps its pin on the start point`() {
         show(LOCATING.copy(waypoints = LINE.drop(1).mapIndexed { index, point -> RoutePoint(point, index) }))
 
-        assertNotEquals(true, fakeMap.myLocationEnabled)
         assertEquals(false, shown.isRepeatedRoute)
+        assertEquals(LINE.first(), pins().first())
+    }
+
+    /** Where the markers on the map are now, in the order they were added. */
+    private fun pins(): List<Coordinates> = fakeMap.markers.filter { it.isOnMap }.map { marker ->
+        val position = assertNotNull(marker.position)
+        Coordinates(position.latitude, position.longitude)
     }
 
     private companion object {

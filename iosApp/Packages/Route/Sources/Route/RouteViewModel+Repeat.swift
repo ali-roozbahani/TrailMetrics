@@ -66,12 +66,13 @@ extension RouteViewModel {
     /// Start of the routed panel: a repeated route needs the user near it, a generated one starts where it was planned.
     public var canStartRoute: Bool { !isRepeatedRoute || locationNearRepeatedRoute != nil }
 
-    /// The map's location dot, once the location is known.
-    public var showsCurrentLocation: Bool {
-        guard observedRepeatedRoute != nil else { return false }
+    /// Where the user is, near the repeated route or not; nil until that is known.
+    var currentLocationOfRepeatedRoute: Coordinates? {
+        guard observedRepeatedRoute != nil else { return nil }
         switch onEnum(of: repeatState.position) {
-        case .near, .tooFar: return true
-        case .locating, .permissionOff: return false
+        case .near(let near): return near.location
+        case .tooFar(let tooFar): return tooFar.location
+        case .locating, .permissionOff: return nil
         }
     }
 

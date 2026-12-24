@@ -20,9 +20,34 @@ final class RouteMapChangesTests: XCTestCase {
         start: Coordinates? = RouteFixtures.startPoint,
         waypoints: [RoutePoint] = [],
         route: Route? = nil,
-        colorScheme: ColorScheme = .light
+        colorScheme: ColorScheme = .light,
+        isStartPinTappable: Bool = true
     ) -> RouteMapContent {
-        RouteMapContent(startPoint: start, waypoints: waypoints, generatedRoute: route, colorScheme: colorScheme)
+        RouteMapContent(
+            startPoint: start,
+            waypoints: waypoints,
+            generatedRoute: route,
+            colorScheme: colorScheme,
+            isStartPinTappable: isStartPinTappable
+        )
+    }
+
+    func test_repeatedRoute_movesItsPinWithTheUser_andReplacesAPlansPin() {
+        let plan = content()
+        let near = content(route: RouteFixtures.route, isStartPinTappable: false)
+        let moved = content(start: RouteFixtures.waypoint(1), route: RouteFixtures.route, isStartPinTappable: false)
+        let locating = content(start: nil, route: RouteFixtures.route, isStartPinTappable: false)
+
+        XCTAssertTrue(routeMapChanges(from: plan, to: near).replacesStartMarker, "The pin still answers taps")
+        XCTAssertTrue(routeMapChanges(from: near, to: plan).replacesStartMarker, "The pin of a plan ignores taps")
+
+        let move = routeMapChanges(from: near, to: moved)
+        XCTAssertTrue(move.movesStartMarker)
+        XCTAssertFalse(move.replacesStartMarker)
+        XCTAssertFalse(move.isEmpty)
+
+        XCTAssertTrue(routeMapChanges(from: locating, to: near).replacesStartMarker, "The first location adds the pin")
+        XCTAssertTrue(routeMapChanges(from: near, to: locating).replacesStartMarker, "No location, no pin")
     }
 
     func test_firstContent_addsEverythingAndRemovesNothing() {
