@@ -15,6 +15,7 @@ struct RouteMapView: UIViewRepresentable {
     /// As on the tracking map.
     private static let fitPadding: CGFloat = 64
 
+    /// `RouteViewModel.startPointOnMap`: with a repeated route it moves with the user, and the camera does not follow.
     let startPoint: Coordinates?
     let waypoints: [RoutePoint]
     let generatedRoute: Route?
@@ -22,8 +23,6 @@ struct RouteMapView: UIViewRepresentable {
     let onWaypointTapped: (RoutePoint) -> Void
     /// `RouteViewModel.shownRepeatedRoute`.
     let shownRepeatedRoute: Int?
-    /// Google Maps' own location dot, shown only with the permission: without it the SDK would ask the user.
-    let showsCurrentLocation: Bool
     /// Keeps the SDK's logo and controls above the panel (`routeMapBottomPadding`).
     let bottomPadding: CGFloat
     @Binding var mapView: GMSMapView?
@@ -53,10 +52,6 @@ struct RouteMapView: UIViewRepresentable {
 
         let coordinator = context.coordinator
 
-        let showsDot = showsCurrentLocation && coordinator.mayReadLocation
-        if mapView.isMyLocationEnabled != showsDot {
-            mapView.isMyLocationEnabled = showsDot
-        }
         // Compared before the padding changes, which moves the camera too.
         let repeatedRouteFit = RepeatedRouteFit(
             fitted: coordinator.fittedRepeatedRoute,
@@ -79,7 +74,8 @@ struct RouteMapView: UIViewRepresentable {
             startPoint: startPoint,
             waypoints: waypoints,
             generatedRoute: generatedRoute,
-            colorScheme: colorScheme
+            colorScheme: colorScheme,
+            isStartPinTappable: shownRepeatedRoute == nil
         )
         if coordinator.shown?.colorScheme != colorScheme {
             mapView.overrideUserInterfaceStyle = UIUserInterfaceStyle(colorScheme)
@@ -106,9 +102,13 @@ struct RouteMapView: UIViewRepresentable {
                 let marker = GMSMarker(position: point.locationCoordinate)
                 marker.title = String(localized: "Start / Finish", bundle: .module)
                 marker.icon = GMSMarker.markerImage(with: colors.startPin)
+                // A tap on it is then a tap on the map, which does nothing while a repeated route is shown.
+                marker.isTappable = content.isStartPinTappable
                 marker.map = mapView
                 return marker
             }
+        } else if changes.movesStartMarker, let point = content.startPoint {
+            coordinator.startMarker?.position = point.locationCoordinate
         }
 
         for point in changes.removedWaypoints {
@@ -212,12 +212,6 @@ struct RouteMapView: UIViewRepresentable {
         var waypointMarkers: [RoutePoint: GMSMarker] = [:]
         var routeLine: GMSPolyline?
         var previewLine: GMSPolyline?
-        private let locationManager = CLLocationManager()
-
-        /// The system's answer now; reading it never asks.
-        var mayReadLocation: Bool {
-            [.authorizedWhenInUse, .authorizedAlways].contains(locationManager.authorizationStatus)
-        }
 
         init(parent: RouteMapView) {
             self.parent = parent

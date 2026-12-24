@@ -66,8 +66,16 @@ struct RouteMapContent: Equatable {
     var routePath: [Coordinates]
     var previewPath: [Coordinates]
     var colorScheme: ColorScheme
+    /// False for the pin of a repeated route, whose taps do nothing.
+    var isStartPinTappable: Bool
 
-    init(startPoint: Coordinates?, waypoints: [RoutePoint], generatedRoute: Route?, colorScheme: ColorScheme) {
+    init(
+        startPoint: Coordinates?,
+        waypoints: [RoutePoint],
+        generatedRoute: Route?,
+        colorScheme: ColorScheme,
+        isStartPinTappable: Bool = true
+    ) {
         self.startPoint = startPoint
         self.waypoints = waypoints
         self.routePath = generatedRoute?.points.map(\.coordinates) ?? []
@@ -75,6 +83,7 @@ struct RouteMapContent: Equatable {
             startPoint: startPoint, waypoints: waypoints, generatedRoute: generatedRoute
         )
         self.colorScheme = colorScheme
+        self.isStartPinTappable = isStartPinTappable
     }
 }
 
@@ -172,6 +181,8 @@ enum RouteMapLineWidth {
 struct RouteMapChanges: Equatable {
     /// The start marker is replaced (removed, and added again when there is a start point).
     var replacesStartMarker: Bool
+    /// The start marker stays and gets another position: only a repeated route's, which follows the user.
+    var movesStartMarker = false
     var removedWaypoints: [RoutePoint]
     var addedWaypoints: [RoutePoint]
     /// The route line is replaced (removed, and drawn again when the path is not empty).
@@ -182,16 +193,21 @@ struct RouteMapChanges: Equatable {
     // Read only by RouteMapChangesTests (SwiftLint's analyzer saw no production reader on 2026-11-19); kept as the
     // test's one question "is anything redrawn".
     var isEmpty: Bool {
-        !replacesStartMarker && removedWaypoints.isEmpty && addedWaypoints.isEmpty && !replacesRouteLine
-            && !recolors
+        !replacesStartMarker && !movesStartMarker && removedWaypoints.isEmpty && addedWaypoints.isEmpty
+            && !replacesRouteLine && !recolors
     }
 }
 
 /// `old` is nil before the map shows anything. The map is never cleared as a whole: only what differs.
 func routeMapChanges(from old: RouteMapContent?, to new: RouteMapContent) -> RouteMapChanges {
     let oldWaypoints = old?.waypoints ?? []
+    let isStartChanged = old?.startPoint != new.startPoint
+    let isTappableChanged = new.startPoint != nil && (old?.isStartPinTappable ?? true) != new.isStartPinTappable
+    let staysAsRepeatedPin = old?.startPoint != nil && new.startPoint != nil
+        && old?.isStartPinTappable == false && !new.isStartPinTappable
     return RouteMapChanges(
-        replacesStartMarker: old?.startPoint != new.startPoint,
+        replacesStartMarker: !staysAsRepeatedPin && (isStartChanged || isTappableChanged),
+        movesStartMarker: staysAsRepeatedPin && isStartChanged,
         removedWaypoints: oldWaypoints.filter { !new.waypoints.contains($0) },
         addedWaypoints: new.waypoints.filter { !oldWaypoints.contains($0) },
         replacesRouteLine: (old?.routePath ?? []) != new.routePath,
