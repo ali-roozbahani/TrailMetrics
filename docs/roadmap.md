@@ -67,7 +67,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - History and Detail match their design on both apps (P6, #704). Open in P6: the owner's check on a physical device.
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
-- A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the location dot on a phone and of the 200 m limit outdoors.
+- A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
 - Not started: P5 and P7 to P9. No Google Play Developer account yet. No physical Android phone yet.
 
 ## Fixed decisions
@@ -133,6 +133,7 @@ Design: to be made (tracking screen, 2D/3D switch, the Stop/Save/Discard flow, l
 - [ ] 2D/3D switch works on both platforms, 2D is the default, heading is computed from consecutive points.
 - [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here. 3D stays optional unless the owner decides otherwise.
 - [ ] Both UI suites green.
+- Note (owner, 2026-12-24): an open repeated line that is started midway may never count as completed, because route progress only looks 10 points ahead.
 
 ### P8 Notifications
 Design: to be made (notification layout and states). Board: none yet.
