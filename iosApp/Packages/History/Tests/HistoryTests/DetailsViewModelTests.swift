@@ -15,7 +15,8 @@ final class DetailsViewModelTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: 42,
             activityHistoryRepository: FakeActivityHistoryRepository(activities: [.fixture(id: 42)]),
-            snapshotFileDeleter: FakeSnapshotFileDeleter()
+            snapshotFileDeleter: FakeSnapshotFileDeleter(),
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
 
         XCTAssertTrue(viewModel.isLoading)
@@ -27,7 +28,8 @@ final class DetailsViewModelTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: 42,
             activityHistoryRepository: repository,
-            snapshotFileDeleter: FakeSnapshotFileDeleter()
+            snapshotFileDeleter: FakeSnapshotFileDeleter(),
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
 
         await waitUntil { !viewModel.isLoading }
@@ -40,7 +42,8 @@ final class DetailsViewModelTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: 99,
             activityHistoryRepository: FakeActivityHistoryRepository(activities: [.fixture(id: 42)]),
-            snapshotFileDeleter: FakeSnapshotFileDeleter()
+            snapshotFileDeleter: FakeSnapshotFileDeleter(),
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
 
         await waitUntil { !viewModel.isLoading }
@@ -56,7 +59,8 @@ final class DetailsViewModelTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: 42,
             activityHistoryRepository: repository,
-            snapshotFileDeleter: deleter
+            snapshotFileDeleter: deleter,
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
         await waitUntil { !viewModel.isLoading }
 
@@ -85,7 +89,8 @@ final class DetailsViewModelTests: XCTestCase {
         let viewModel = DetailsViewModel(
             activityId: 42,
             activityHistoryRepository: repository,
-            snapshotFileDeleter: deleter
+            snapshotFileDeleter: deleter,
+            repeatRouteUseCase: makeRepeatRouteUseCase()
         )
         await waitUntil { !viewModel.isLoading }
 

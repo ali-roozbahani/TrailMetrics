@@ -21,6 +21,19 @@ final class RouteMapPlanTests: XCTestCase {
         XCTAssertFalse(isPlanFitNeeded(waypoints: waypoints(5), planAlreadySeen: true), "after the first waypoints")
     }
 
+    func test_repeatedRouteFit_onceWhenItOpens_andWithThePanelUntilTheUserMovesTheMap() {
+        func isNeeded(fitted: Int?, paddingChanged: Bool, cameraUntouched: Bool) -> Bool {
+            RepeatedRouteFit(
+                fitted: fitted, isPaddingChanged: paddingChanged, isCameraWhereFitLeftIt: cameraUntouched
+            ).isNeeded(for: 2)
+        }
+        XCTAssertTrue(isNeeded(fitted: nil, paddingChanged: false, cameraUntouched: false), "opened")
+        XCTAssertTrue(isNeeded(fitted: 1, paddingChanged: false, cameraUntouched: false), "another route")
+        XCTAssertFalse(isNeeded(fitted: 2, paddingChanged: false, cameraUntouched: true), "already fitted")
+        XCTAssertTrue(isNeeded(fitted: 2, paddingChanged: true, cameraUntouched: true), "the panel's height settled")
+        XCTAssertFalse(isNeeded(fitted: 2, paddingChanged: true, cameraUntouched: false), "the user moved the map")
+    }
+
     func test_planPoints_areTheStartPointThenTheWaypointsThenTheRoutePoints() {
         let points = planPoints(
             startPoint: RouteFixtures.startPoint,

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.history
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
+import dev.roozbahani.trailmetrics.core.testing.repeatRouteInto
 import dev.roozbahani.trailmetrics.feature.history.fakes.activityRecord
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,8 @@ class DetailsViewModelTest {
     private fun createViewModel(activityId: Long) = DetailsViewModel(
         activityId = activityId,
         activityHistoryRepository = activityHistoryRepository,
-        snapshotFileDeleter = snapshotFileDeleter
+        snapshotFileDeleter = snapshotFileDeleter,
+        repeatRouteUseCase = repeatRouteInto()
     )
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement

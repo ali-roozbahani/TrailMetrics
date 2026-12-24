@@ -13,6 +13,7 @@ struct DetailsPanel: View {
     let activity: ActivityRecord
     let showsLegend: Bool
     let maxHeight: CGFloat
+    let onRepeatRouteClicked: () -> Void
 
     /// The content's own height, measured inside the scroll view: the panel is as tall, up to `maxHeight`.
     @State private var contentHeight: CGFloat = 0
@@ -42,10 +43,9 @@ struct DetailsPanel: View {
             if showsLegend {
                 legend
             }
-            // Nothing to do yet: repeating a route is roadmap P4, and until then the button is shown disabled.
-            Button {} label: { Text("Repeat route", bundle: .module) }
+            Button(action: onRepeatRouteClicked) { Text("Repeat route", bundle: .module) }
                 .buttonStyle(PrimaryPillButtonStyle(width: .full))
-                .disabled(true)
+                .disabled(!activity.canBeRepeated)
         }
         .padding(TrailSpacing.space4)
     }

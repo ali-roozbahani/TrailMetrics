@@ -36,6 +36,13 @@ class StoredRouteDraftTest {
     }
 
     @Test
+    fun `a route without waypoints is a repeated one`() {
+        assertTrue(draft(STORED, route = route).isRepeatedRoute)
+        assertFalse(draft(STORED, listOf(waypoint), route).isRepeatedRoute, "generated from waypoints")
+        assertFalse(draft(STORED).isRepeatedRoute, "no route")
+    }
+
+    @Test
     fun `a restored plan keeps its start point only when something was planned from it`() {
         assertEquals(STORED, draft(STORED, listOf(waypoint)).startPointToShow(CURRENT))
         assertEquals(CURRENT, draft(STORED).startPointToShow(CURRENT), "a start point only")

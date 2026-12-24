@@ -63,7 +63,7 @@ class RouteViewModelLocationPermissionTest {
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(FakeDirectionsRepository(Result.failure(NO_ROUTE))),
         userProfileRepository = FakeUserProfileRepository(),
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler, draftStore),
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler, draftStore)),
         observeStreakUseCase = noStreak()
     )
 

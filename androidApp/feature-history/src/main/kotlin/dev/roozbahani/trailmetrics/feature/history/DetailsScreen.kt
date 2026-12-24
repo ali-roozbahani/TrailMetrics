@@ -41,6 +41,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
@@ -55,18 +57,23 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun DetailsRoot(
     activityId: Long,
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onOpenRoute: () -> Unit = {}
 ) {
     val viewModel: DetailsViewModel = koinViewModel(parameters = { parametersOf(activityId) })
     val state: DetailsState by viewModel.state.collectAsStateWithLifecycle()
     val snackBarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
+    val currentOnOpenRoute by rememberUpdatedState(onOpenRoute)
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onAction(DetailsAction.ScreenShown) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 DetailsEvent.Deleted -> currentOnNavigateBack()
+                DetailsEvent.OpenRoute -> currentOnOpenRoute()
                 is DetailsEvent.ShowError -> {
                     // A child of this effect, so the next event is not held until the snackbar is
                     // dismissed; SnackbarHostState still shows queued messages one at a time, in order.
@@ -120,6 +127,7 @@ fun DetailsScreen(
                     }
                     DetailsPanel(
                         activity = activity,
+                        onRepeatRouteClicked = { onAction(DetailsAction.RepeatRouteClicked) },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(innerPadding)

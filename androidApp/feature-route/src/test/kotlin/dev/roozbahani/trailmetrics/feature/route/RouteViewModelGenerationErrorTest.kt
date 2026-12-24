@@ -63,7 +63,7 @@ class RouteViewModelGenerationErrorTest {
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = FakeUserProfileRepository(),
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler),
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler)),
         observeStreakUseCase = noStreak()
     )
 

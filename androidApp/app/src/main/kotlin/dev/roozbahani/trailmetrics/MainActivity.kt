@@ -269,7 +269,8 @@ fun TrailMetricsNavHost(
             val route: AppRoute.ActivityDetails = backStackEntry.toRoute()
             DetailsRoot(
                 activityId = route.activityId,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onOpenRoute = { navController.navigateToTab(AppRoute.RoutePlanning) }
             )
         }
     }

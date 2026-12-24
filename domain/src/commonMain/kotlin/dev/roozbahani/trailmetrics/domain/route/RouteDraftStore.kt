@@ -43,6 +43,13 @@ data class StoredRouteDraft(
         get() = startPoint != null && (waypoints.isNotEmpty() || generatedRoute != null)
 
     /**
+     * A repeated activity's route, which has no waypoints; a generated one always has them. [startPoint] is then the
+     * line's first point, not the user's location.
+     */
+    val isRepeatedRoute: Boolean
+        get() = generatedRoute != null && waypoints.isEmpty()
+
+    /**
      * The start point a restored plan shows when the screen already knows [currentLocation]: the plan's own
      * when something was planned from it, otherwise the current location (the plan's when none is known).
      */

@@ -19,15 +19,20 @@ public class DetailsViewModel: ObservableObject {
     // arrives while the first delete is in flight is ignored (as Android's
     // `DetailsViewModel.isDeleteStarted`). Cleared when the delete fails, to allow a retry.
     private var isDeleteStarted = false
+    private let repeatRouteUseCase: RepeatRouteUseCase
+    /// True while the line is prepared: a second tap must not open Route twice.
+    private var isRepeatStarted = false
 
     public init(
         activityId: Int64,
         activityHistoryRepository: ActivityHistoryRepository = KoinHelper().getActivityHistoryRepository(),
-        snapshotFileDeleter: SnapshotFileDeleter = KoinHelper().snapshotFileDeleter()
+        snapshotFileDeleter: SnapshotFileDeleter = KoinHelper().snapshotFileDeleter(),
+        repeatRouteUseCase: RepeatRouteUseCase = KoinHelper().repeatRouteUseCase
     ) {
         self.activityId = activityId
         self.activityHistoryRepository = activityHistoryRepository
         self.snapshotFileDeleter = snapshotFileDeleter
+        self.repeatRouteUseCase = repeatRouteUseCase
 
         Task {
             do {
@@ -54,6 +59,20 @@ public class DetailsViewModel: ObservableObject {
             }
             await snapshotFileDeleter.deleteBestEffort(storedPath: activity?.snapshotFilePath)
             onDeleted()
+        }
+    }
+
+    /// Leaves the activity's route for the Route screen, then calls `onReady` once.
+    public func onRepeatRouteClicked(onReady: @escaping () -> Void) {
+        guard !isRepeatStarted, let activity else { return }
+        isRepeatStarted = true
+        Task {
+            defer { isRepeatStarted = false }
+            do {
+                if try await repeatRouteUseCase.invoke(activity: activity).boolValue { onReady() }
+            } catch {
+                // Only a cancellation reaches here (the use case's `@Throws`): nothing was requested.
+            }
         }
     }
 

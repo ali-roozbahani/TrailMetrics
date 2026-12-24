@@ -29,7 +29,9 @@ Compose, or any platform framework.
   route being planned across process death; `RouteDraftSaver` (one per app:
   restore, and conflated writes off the caller's thread) and `RouteDraftKeeper`
   (one per route screen: when the plan is written and when a restored one is
-  dropped), which both platforms' route screens use.
+  dropped), which both platforms' route screens use. For "Repeat route": `RepeatedRoute` (an activity's line, and the
+  line a session is tracked against), `RepeatRouteRequests` (one per app: how Detail hands the route to the Route screen)
+  and `RepeatPosition`, which `ObserveRepeatPositionUseCase` gives while the Route screen shows a repeated route.
 - **Streak** (`streak/`): `calculateStreak`, the one rule of the active-days chain both
   platforms show; `ObserveStreakUseCase` runs it on the saved activities.
 - **Utilities** (`util/`): `CalorieCalculator`, `Clock` (injectable time

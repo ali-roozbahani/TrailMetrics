@@ -64,7 +64,7 @@ class RouteViewModelDraftTest {
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = userProfileRepository,
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler, store, logger),
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler, store, logger)),
         observeStreakUseCase = noStreak()
     )
 

@@ -112,7 +112,10 @@ final class RouteViewModelUnreadableProfileTests: XCTestCase {
             themeModeRepository: FakeThemeModeRepository(),
             observeStreakUseCase: makeObserveStreakUseCase(),
             routeDraftKeeper: makeRouteDraftKeeper(),
-            locationDisclosure: FakeLocationDisclosureConsent(isAccepted: true)
+            locationDisclosure: FakeLocationDisclosureConsent(isAccepted: true),
+            repeatRoute: makeRepeatRouteSource(
+                locationRepository: FakeLocationRepository(location: RouteFixtures.startPoint)
+            )
         )
         await waitUntil { viewModel.startPoint != nil }
         // Start Tracking hands over only a chosen type.

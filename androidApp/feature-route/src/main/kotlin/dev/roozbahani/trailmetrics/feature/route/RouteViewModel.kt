@@ -15,6 +15,7 @@ import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.StoredUserProfileUnreadableException
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.route.RepeatPosition
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
 import dev.roozbahani.trailmetrics.domain.route.StoredRouteDraft
 import dev.roozbahani.trailmetrics.domain.streak.Streak
@@ -37,9 +38,11 @@ class RouteViewModel(
     private val generateClosedRouteUseCase: GenerateClosedRouteUseCase,
     private val userProfileRepository: UserProfileRepository,
     private val themeModeRepository: ThemeModeRepository,
-    private val routeDraftKeeper: RouteDraftKeeper,
+    planSources: RoutePlanSources,
     observeStreakUseCase: ObserveStreakUseCase
 ) : ViewModel() {
+
+    private val routeDraftKeeper = planSources.draftKeeper
 
     private val _state = MutableStateFlow(RouteState())
     val state: StateFlow<RouteState> = _state.asStateFlow()
@@ -62,7 +65,16 @@ class RouteViewModel(
         restartStreak = StreakObserver(_state, viewModelScope, observeStreakUseCase)::restart
     )
 
+    private val repeatRouteActions = RepeatRouteActions(
+        state = _state,
+        scope = viewModelScope,
+        planSources = planSources,
+        cancelGeneration = ::cancelGeneration
+    )
+
     init {
+        // Before the stored plan is read: a request that is already there wins over it.
+        repeatRouteActions.showRequestedRoutes()
         // Once, at creation: the stored plan, unless the user changed the plan first (RouteDraftKeeper).
         viewModelScope.launch {
             val draft = routeDraftKeeper.loadStoredPlan() ?: return@launch
@@ -72,9 +84,11 @@ class RouteViewModel(
                     startPoint = draft.startPointToShow(currentLocation = state.startPoint),
                     waypoints = draft.waypoints,
                     generatedRoute = draft.generatedRoute,
-                    selectedActivityType = draft.activityType
+                    selectedActivityType = draft.activityType,
+                    isRepeatedRouteFitNeeded = draft.isRepeatedRoute
                 )
             }
+            repeatRouteActions.restartPosition()
         }
         viewModelScope.launch {
             themeModeRepository.themeMode.collect { themeMode -> _state.update { it.copy(themeMode = themeMode) } }
@@ -92,22 +106,31 @@ class RouteViewModel(
             is RouteAction.WaypointRemoved -> changeWaypoints { waypoints ->
                 waypoints.filterNot { it == action.waypoint }.mapIndexed { index, point -> point.copy(order = index) }
             }
-            // The route depends on the type (`design/route/spec.md`, "Edge cases"): a route that existed is generated
-            // again at once.
-            is RouteAction.ActivityTypeSelected -> _state.value.withActivityType(action.activityType)?.let { changed ->
-                val hadRoute = _state.value.generatedRoute != null
-                _state.value = changed
-                routeDraftKeeper.savePlan(changed)
-                if (hadRoute) generateRoute()
-            }
+            is RouteAction.ActivityTypeSelected -> changeActivityType(action.activityType)
             is RouteAction.UserProfileSaved -> saveUserProfile(action.weightKg)
             is RouteAction.ThemeModeSelected -> saveThemeMode(action.themeMode)
             RouteAction.ProfileSheetClosed -> _state.update { it.copy(themeModeError = null) }
             RouteAction.GenerateRouteClicked -> generateRoute()
             RouteAction.ResetClicked -> reset()
             RouteAction.StartTrackingClicked -> startTracking()
-            is LocationPermissionAction -> locationPermissionActions.onAction(action)
+            is LocationPermissionAction -> {
+                locationPermissionActions.onAction(action)
+                repeatRouteActions.onLocationPermissionAction(action)
+            }
+            is RepeatRouteAction -> repeatRouteActions.onAction(action)
         }
+    }
+
+    /**
+     * A generated route depends on the type (`design/route/spec.md`, "Edge cases"): the change drops it, and it is
+     * generated again at once. A repeated route stays.
+     */
+    private fun changeActivityType(activityType: ActivityType) {
+        val previous = _state.value
+        val changed = previous.withActivityType(activityType) ?: return
+        _state.value = changed
+        routeDraftKeeper.savePlan(changed)
+        if (previous.generatedRoute != null && changed.generatedRoute == null) generateRoute()
     }
 
     private fun loadCurrentLocation() {
@@ -122,23 +145,19 @@ class RouteViewModel(
                     if (it.isPlannedFromStart) located else located.copy(startPoint = coordinates)
                 }
                 if (_state.value.startPoint != previous) routeDraftKeeper.savePlan(_state.value)
+            } catch (_: RouteError.MissingLocationPermission) {
+                // Explained by the location disclosure the request shows; a snackbar behind it would repeat it. Once
+                // the system refused, the panel's banner says it and offers Settings instead.
+                if (!_state.value.isLocationPermissionOff) _events.send(RouteEvent.RequestLocationPermission)
             } catch (error: RouteError) {
-                handleCurrentLocationErrors(error)
+                _events.send(RouteEvent.ShowError(error.toUiError()))
             }
         }
     }
 
-    private suspend fun handleCurrentLocationErrors(error: RouteError) {
-        // A missing permission is explained by the location disclosure the request shows; a snackbar behind it
-        // would repeat it. Once the system refused, the panel's banner says it and offers Settings instead.
-        if (error is RouteError.MissingLocationPermission) {
-            if (!_state.value.isLocationPermissionOff) _events.send(RouteEvent.RequestLocationPermission)
-        } else {
-            _events.send(RouteEvent.ShowError(error.toUiError()))
-        }
-    }
-
     private fun changeWaypoints(change: (List<RoutePoint>) -> List<RoutePoint>) {
+        // A tap on the map does nothing then; Reset is the way to a new plan (`design/repeat-route/spec.md`).
+        if (_state.value.isRepeatedRoute) return
         cancelGeneration()
         _state.update {
             it.copy(waypoints = change(it.waypoints), generatedRoute = null, isLoading = false, generationError = null)
@@ -196,6 +215,7 @@ class RouteViewModel(
             )
         }
         routeDraftKeeper.clearPlan()
+        repeatRouteActions.restartPosition()
         loadCurrentLocation()
         getAndUpdateUserProfile()
     }
@@ -234,9 +254,10 @@ class RouteViewModel(
     private fun startTracking() {
         // A tap while one is in flight would send a second RequestUserProfile or NavigateToTracking.
         if (startTrackingJob?.isActive == true) return
-        // The start the tap asked for: without a route (D4) only from the screen that offered it, so a Reset while the
-        // profile is read never turns a start with a route into one without.
-        val isStartWithoutRoute = _state.value.isStartWithoutRouteEnabled
+        val tapped = _state.value
+        // A new position can have disabled Start since the frame that was tapped.
+        if (tapped.isRepeatedRoute && !tapped.isStartWithRouteEnabled) return
+        val isStartWithoutRoute = tapped.isStartWithoutRouteEnabled
         startTrackingJob = viewModelScope.launch {
             val profile = try {
                 userProfileRepository.getUserProfile()
@@ -253,27 +274,9 @@ class RouteViewModel(
             if (profile == null) {
                 _events.send(RouteEvent.RequestUserProfile)
             } else {
-                val current = state.value
-                val startPoint = current.startPoint
-                val activityType = current.selectedActivityType
-                // Without a route: an empty plan while the screen still offers it (no point placed meanwhile).
-                // With one: the route's points, never none.
-                val plannedRoutePoints = if (isStartWithoutRoute) {
-                    emptyList<Coordinates>().takeIf { current.isStartWithoutRouteEnabled }
-                } else {
-                    current.generatedRoute?.points?.map { it.coordinates }?.takeIf { it.isNotEmpty() }
-                }
-                if (startPoint != null && plannedRoutePoints != null && activityType != null) {
-                    // The stored plan stays: the screen keeps showing the plan, so it survives the session
-                    // and a process death; only Reset clears it.
-                    _events.send(
-                        RouteEvent.NavigateToTracking(
-                            startPoint = startPoint,
-                            plannedRoutePoints = plannedRoutePoints,
-                            activityType = activityType
-                        )
-                    )
-                }
+                // The stored plan stays: the screen keeps showing the plan, so it survives the session
+                // and a process death; only Reset clears it.
+                _state.value.trackingStart(isStartWithoutRoute)?.let { _events.send(it) }
             }
         }
     }
@@ -298,7 +301,7 @@ class RouteViewModel(
 }
 
 /** Writes the plan of [state] once a type is chosen; a plan with no type is not stored (O5). */
-private fun RouteDraftKeeper.savePlan(state: RouteState) {
+internal fun RouteDraftKeeper.savePlan(state: RouteState) {
     state.toStoredDraft()?.let(::save)
 }
 
@@ -342,8 +345,24 @@ data class RouteState(
      */
     val isLocationPermissionOff: Boolean = false,
     /** The streak of the saved activities, which the pill shows; null hides it. */
-    val streak: Streak? = null
+    val streak: Streak? = null,
+    /** How far the user is from a repeated route; `Locating` while it is not observed ([RepeatRouteActions]). */
+    val repeatPosition: RepeatPosition = RepeatPosition.Locating,
+    /** A repeated route was opened and the camera has not shown it yet; once per opened or restored route. */
+    val isRepeatedRouteFitNeeded: Boolean = false
 ) {
+    /** The shown route is an activity's (`design/repeat-route/spec.md`), not one generated from waypoints. */
+    val isRepeatedRoute: Boolean
+        get() = toStoredDraft()?.isRepeatedRoute == true
+
+    /** Start of `route.routed` can be tapped; for a repeated route only near its line (`repeat.near`). */
+    val isStartWithRouteEnabled: Boolean
+        get() = !isRepeatedRoute || repeatPosition is RepeatPosition.Near
+
+    /** The panel's banner with Settings: the system refused the location, or a repeated route found it off. */
+    val isPermissionBannerShown: Boolean
+        get() = isLocationPermissionOff || repeatPosition == RepeatPosition.PermissionOff
+
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading
 
@@ -366,9 +385,17 @@ data class RouteState(
     val isStartWithoutRouteEnabled: Boolean
         get() = isStartWithoutRouteShown && startPoint != null && !isLocationPermissionOff
 
-    /** The start pin the map draws: none while the permission is off, unless points or a route were planned from it. */
+    /**
+     * The pin the map draws: the start point, or with a repeated route the current location, which moves with the user
+     * (`design/repeat-route/spec.md`, "Layout"). None while the permission is off, unless points or a route were
+     * planned from the start point.
+     */
     val startPointOnMap: Coordinates?
-        get() = if (isLocationPermissionOff && !isPlannedFromStart) null else startPoint
+        get() = when {
+            isRepeatedRoute -> repeatPosition.knownLocation.takeUnless { isLocationPermissionOff }
+            isLocationPermissionOff && !isPlannedFromStart -> null
+            else -> startPoint
+        }
 
     /**
      * The hint the panel shows while no type is chosen: with no points, or with the points for a route. With 1 or 2
@@ -390,15 +417,20 @@ data class RouteState(
         get() = isLoading
 
     /**
-     * The plan with [activityType] chosen, without its route, which depended on the type, and without the error of the
-     * last directions call, made for the old type; null when nothing changes: the type is locked while the directions
-     * call runs, or it is the one already chosen (no second, paid, call).
+     * The plan with [activityType] chosen, without its generated route, which depended on the type, and without the
+     * error of the last directions call, made for the old type; a repeated route stays (`repeat.type-changed`). Null
+     * when nothing changes: the type is locked while the directions call runs, or it is the one already chosen (no
+     * second, paid, call).
      */
     internal fun withActivityType(activityType: ActivityType): RouteState? =
         if (isActivityTypeLocked || selectedActivityType == activityType) {
             null
         } else {
-            copy(selectedActivityType = activityType, generatedRoute = null, generationError = null)
+            copy(
+                selectedActivityType = activityType,
+                generatedRoute = generatedRoute.takeIf { isRepeatedRoute },
+                generationError = null
+            )
         }
 
     /**
@@ -501,7 +533,10 @@ sealed interface RouteAction {
             LocationPermissionGranted,
             LocationPermissionRefused,
             LocationSettingsClicked,
-            ScreenResumed -> false
+            ScreenResumed,
+            ScreenShown,
+            ScreenHidden,
+            RepeatedRouteFitted -> false
         }
 
     data class MapTapped(val coordinates: Coordinates) : RouteAction
@@ -524,6 +559,15 @@ sealed interface RouteAction {
 
     /** The screen is in the foreground again (back from the system settings, for one). */
     data object ScreenResumed : LocationPermissionAction
+
+    /** The screen is visible: opened, or back from another tab, from Tracking or from the background. */
+    data object ScreenShown : RepeatRouteAction
+
+    /** The screen is no longer visible. */
+    data object ScreenHidden : RepeatRouteAction
+
+    /** The camera has shown the whole repeated route. */
+    data object RepeatedRouteFitted : RepeatRouteAction
 }
 
 sealed interface RouteEvent {

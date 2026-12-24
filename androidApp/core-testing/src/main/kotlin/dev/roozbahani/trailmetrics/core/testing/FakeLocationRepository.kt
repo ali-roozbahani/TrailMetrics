@@ -2,9 +2,11 @@ package dev.roozbahani.trailmetrics.core.testing
 
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * [getCurrentLocation] returns [currentLocationResult] and fails if it was never set.
@@ -26,9 +28,17 @@ class FakeLocationRepository(
     var observeLocationUpdatesCalls: Int = 0
         private set
 
+    /** How many collections of [observeLocationUpdates] run now. */
+    val activeUpdateCollectors: Int
+        get() = updates.subscriptionCount.value
+
+    /** When set, [observeLocationUpdates] sends only that no location comes, and why (the permission is off). */
+    var updatesUnavailableReason: RouteError? = null
+
     override fun observeLocationUpdates(): Flow<LocationUpdate> {
         observeLocationUpdatesCalls++
-        return updates
+        val reason = updatesUnavailableReason ?: return updates
+        return flowOf(LocationUpdate.Unavailable(reason))
     }
 
     fun emit(update: LocationUpdate) {

@@ -15,9 +15,13 @@ import org.koin.dsl.module
 /** Qualifier of the [CoroutineDispatcher] for blocking I/O; the platform modules and others reuse it. */
 val ioDispatcherQualifier = named("ioDispatcher")
 
+/** Qualifier of the [CoroutineDispatcher] for work that keeps a processor busy. */
+val defaultDispatcherQualifier = named("defaultDispatcher")
+
 val commonModule = module {
     single<Clock> { SystemClock() }
     single<LocalTimeZone> { SystemTimeZone() }
     single<Logger> { createLogger() }
     single<CoroutineDispatcher>(ioDispatcherQualifier) { Dispatchers.IO }
+    single<CoroutineDispatcher>(defaultDispatcherQualifier) { Dispatchers.Default }
 }

@@ -185,7 +185,8 @@ private struct HistoryTab: View {
                 onGoToRoute: onGoToRoute
             )
             .navigationDestination(for: ActivityDetailsDestination.self) { destination in
-                DetailsView(activityId: destination.route.activityId)
+                // Only the tab changes: History keeps its place, with this Detail open.
+                DetailsView(activityId: destination.route.activityId, onRepeatRoute: onGoToRoute)
                     .toolbar(.hidden, for: .tabBar)
             }
         }

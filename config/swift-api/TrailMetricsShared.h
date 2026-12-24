@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStreakKt, TMSStreakDeadline, TMSStreak, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveStreakUseCase, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStreakKt, TMSStreakDeadline, TMSStreak, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSRepeatedRouteKt, TMSRepeatedRoute, TMSRepeatRouteUseCase, TMSRepeatRouteRequests, TMSRepeatPositionTooFar, TMSRepeatPositionPermissionOff, TMSRepeatPositionNear, TMSRepeatPositionLocating, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveStreakUseCase, TMSObserveRepeatPositionUseCase, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinx_coroutines_coreCoroutineDispatcherKey, TMSKotlinx_coroutines_coreCoroutineDispatcher, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKotlinAbstractCoroutineContextKey<B, E>, TMSKotlinAbstractCoroutineContextElement, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSLocalTimeZone, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
+@protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSRepeatPosition, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSLocalTimeZone, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinContinuationInterceptor, TMSKotlinContinuation, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -1272,6 +1272,7 @@ __attribute__((swift_name("ActivityRecord")))
 @property (readonly) NSArray<NSArray<TMSCoordinates *> *> *actualPathSegmentsToDraw __attribute__((swift_name("actualPathSegmentsToDraw")));
 @property (readonly) TMSFloat * _Nullable averageSpeedMetersPerSecond __attribute__((swift_name("averageSpeedMetersPerSecond")));
 @property (readonly) TMSDouble * _Nullable calories __attribute__((swift_name("calories")));
+@property (readonly) BOOL canBeRepeated __attribute__((swift_name("canBeRepeated")));
 @property (readonly) double distanceMeters __attribute__((swift_name("distanceMeters")));
 @property (readonly) int64_t durationMillis __attribute__((swift_name("durationMillis")));
 @property (readonly) int64_t endedAtEpochMillis __attribute__((swift_name("endedAtEpochMillis")));
@@ -1293,6 +1294,8 @@ __attribute__((swift_name("ActivityRecord")))
 /** [actualPath] cut at [actualPathSegmentStarts]; never an empty segment. */
 
 /** The segments a map draws: those of two or more points. */
+
+/** False when the line has fewer than two different points: there is nothing to follow. */
 @end
 
 
@@ -2080,6 +2083,135 @@ __attribute__((swift_name("UserProfileRepository")))
 @end
 
 
+/** Where the user is, seen from the repeated route on the Route screen (`design/repeat-route/spec.md`, "States"). */
+__attribute__((swift_name("RepeatPosition")))
+@protocol TMSRepeatPosition
+@required
+@end
+
+
+/** No location yet. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatPositionLocating")))
+@interface TMSRepeatPositionLocating : TMSBase <TMSRepeatPosition>
+@property (class, readonly, getter=shared) TMSRepeatPositionLocating *shared __attribute__((swift_name("shared")));
++ (instancetype)alloc __attribute__((unavailable));
+
+/** No location yet. */
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)locating __attribute__((swift_name("init()")));
+
+/** No location yet. */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/** No location yet. */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/** No location yet. */
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
+
+/** At most 200 m from the line: the only position in which Start is enabled. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatPositionNear")))
+@interface TMSRepeatPositionNear : TMSBase <TMSRepeatPosition>
+@property (readonly) TMSCoordinates *location __attribute__((swift_name("location")));
+- (instancetype)initWithLocation:(TMSCoordinates *)location __attribute__((swift_name("init(location:)"))) __attribute__((objc_designated_initializer));
+- (TMSRepeatPositionNear *)doCopyLocation:(TMSCoordinates *)location __attribute__((swift_name("doCopy(location:)")));
+
+/** At most 200 m from the line: the only position in which Start is enabled. */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/** At most 200 m from the line: the only position in which Start is enabled. */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/** At most 200 m from the line: the only position in which Start is enabled. */
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
+
+/** The app may not read the location. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatPositionPermissionOff")))
+@interface TMSRepeatPositionPermissionOff : TMSBase <TMSRepeatPosition>
+@property (class, readonly, getter=shared) TMSRepeatPositionPermissionOff *shared __attribute__((swift_name("shared")));
++ (instancetype)alloc __attribute__((unavailable));
+
+/** The app may not read the location. */
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)permissionOff __attribute__((swift_name("init()")));
+
+/** The app may not read the location. */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/** The app may not read the location. */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/** The app may not read the location. */
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatPositionTooFar")))
+@interface TMSRepeatPositionTooFar : TMSBase <TMSRepeatPosition>
+@property (readonly) TMSCoordinates *location __attribute__((swift_name("location")));
+- (instancetype)initWithLocation:(TMSCoordinates *)location __attribute__((swift_name("init(location:)"))) __attribute__((objc_designated_initializer));
+- (TMSRepeatPositionTooFar *)doCopyLocation:(TMSCoordinates *)location __attribute__((swift_name("doCopy(location:)")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
+
+/**
+ * Hands the route of "Repeat route" from Detail to the Route screen, one instance for the app. State and not an event:
+ * the Route screen may not exist yet when Detail asks. The newest request replaces one that was not taken.
+ */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatRouteRequests")))
+@interface TMSRepeatRouteRequests : TMSBase
+@property (readonly) id<TMSKotlinx_coroutines_coreStateFlow> pending __attribute__((swift_name("pending")));
+
+/**
+ * Hands the route of "Repeat route" from Detail to the Route screen, one instance for the app. State and not an event:
+ * the Route screen may not exist yet when Detail asks. The newest request replaces one that was not taken.
+ */
+- (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
+
+/**
+ * Hands the route of "Repeat route" from Detail to the Route screen, one instance for the app. State and not an event:
+ * the Route screen may not exist yet when Detail asks. The newest request replaces one that was not taken.
+ */
++ (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
+
+/** The Route screen shows [route] now. False when a newer request replaced it, which [pending] then holds. */
+- (BOOL)takeRoute:(TMSRepeatedRoute *)route __attribute__((swift_name("take(route:)")));
+
+/** The route the Route screen has to show and has not taken yet. */
+@end
+
+
+/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatedRoute")))
+@interface TMSRepeatedRoute : TMSBase
+@property (readonly) TMSActivityType *activityType __attribute__((swift_name("activityType")));
+@property (readonly) TMSRoute *route __attribute__((swift_name("route")));
+- (instancetype)initWithRoute:(TMSRoute *)route activityType:(TMSActivityType *)activityType __attribute__((swift_name("init(route:activityType:)"))) __attribute__((objc_designated_initializer));
+- (TMSRepeatedRoute *)doCopyRoute:(TMSRoute *)route activityType:(TMSActivityType *)activityType __attribute__((swift_name("doCopy(route:activityType:)")));
+
+/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
+
 /**
  * The route screen's side of keeping its plan across process death, one per screen, the same on both
  * platforms. Nothing is written until the plan is kept: the user changed it ([onUserChange]) or a stored
@@ -2191,6 +2323,7 @@ __attribute__((swift_name("StoredRouteDraft")))
 @property (readonly) TMSRoute * _Nullable generatedRoute __attribute__((swift_name("generatedRoute")));
 @property (readonly) BOOL isEmpty __attribute__((swift_name("isEmpty")));
 @property (readonly) BOOL isPlannedFromStart __attribute__((swift_name("isPlannedFromStart")));
+@property (readonly) BOOL isRepeatedRoute __attribute__((swift_name("isRepeatedRoute")));
 @property (readonly) TMSCoordinates * _Nullable startPoint __attribute__((swift_name("startPoint")));
 @property (readonly) NSArray<TMSRoutePoint *> *waypoints __attribute__((swift_name("waypoints")));
 - (instancetype)initWithStartPoint:(TMSCoordinates * _Nullable)startPoint waypoints:(NSArray<TMSRoutePoint *> *)waypoints generatedRoute:(TMSRoute * _Nullable)generatedRoute activityType:(TMSActivityType *)activityType __attribute__((swift_name("init(startPoint:waypoints:generatedRoute:activityType:)"))) __attribute__((objc_designated_initializer));
@@ -2226,6 +2359,11 @@ __attribute__((swift_name("StoredRouteDraft")))
 /** No start point and no waypoints: nothing worth keeping. */
 
 /** Waypoints or a route were planned from [startPoint], so a new current location does not replace it. */
+
+/**
+ * A repeated activity's route, which has no waypoints; a generated one always has them. [startPoint] is then the
+ * line's first point, not the user's location.
+ */
 @end
 
 
@@ -2607,6 +2745,21 @@ __attribute__((swift_name("ObserveActivitiesUseCase")))
 
 
 /**
+ * Follows the user's position relative to a repeated line. The location is read only while the flow is collected, so a
+ * screen collects it only while it is visible; each collection begins with [RepeatPosition.Locating].
+ *
+ * The flow never fails (Swift iterates it, see [ObserveActivitiesUseCase]): a location stream that breaks is logged and
+ * the position becomes [RepeatPosition.Locating], which keeps Start disabled.
+ */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("ObserveRepeatPositionUseCase")))
+@interface TMSObserveRepeatPositionUseCase : TMSBase
+- (instancetype)initWithLocationRepository:(id<TMSLocationRepository>)locationRepository logger:(id<TMSLogger>)logger defaultDispatcher:(TMSKotlinx_coroutines_coreCoroutineDispatcher *)defaultDispatcher __attribute__((swift_name("init(locationRepository:logger:defaultDispatcher:)"))) __attribute__((objc_designated_initializer));
+- (id<TMSKotlinx_coroutines_coreFlow>)invokeLine:(NSArray<TMSCoordinates *> *)line __attribute__((swift_name("invoke(line:)")));
+@end
+
+
+/**
  * The streak of the saved activities, null when there is none. It is calculated again when an activity is saved or
  * deleted and at each local midnight.
  *
@@ -2619,6 +2772,21 @@ __attribute__((swift_name("ObserveStreakUseCase")))
 @interface TMSObserveStreakUseCase : TMSBase
 - (instancetype)initWithObserveActivitiesUseCase:(TMSObserveActivitiesUseCase *)observeActivitiesUseCase clock:(id<TMSClock>)clock timeZone:(id<TMSLocalTimeZone>)timeZone __attribute__((swift_name("init(observeActivitiesUseCase:clock:timeZone:)"))) __attribute__((objc_designated_initializer));
 - (id<TMSKotlinx_coroutines_coreFlow>)invoke __attribute__((swift_name("invoke()")));
+@end
+
+
+/** "Repeat route" of Detail: leaves the activity's line and type for the Route screen in [RepeatRouteRequests]. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatRouteUseCase")))
+@interface TMSRepeatRouteUseCase : TMSBase
+- (instancetype)initWithRequests:(TMSRepeatRouteRequests *)requests defaultDispatcher:(TMSKotlinx_coroutines_coreCoroutineDispatcher *)defaultDispatcher __attribute__((swift_name("init(requests:defaultDispatcher:)"))) __attribute__((objc_designated_initializer));
+
+/** False, and nothing requested, when [ActivityRecord.canBeRepeated] is false; the caller opens Route on true.
+ *
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)invokeActivity:(TMSActivityRecord *)activity completionHandler:(void (^)(TMSBoolean * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("invoke(activity:completionHandler:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))
@@ -2857,7 +3025,10 @@ __attribute__((swift_name("Koin_coreKoinComponent")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KoinHelper")))
 @interface TMSKoinHelper : TMSBase <TMSKoin_coreKoinComponent>
+@property (readonly) TMSObserveRepeatPositionUseCase *observeRepeatPositionUseCase __attribute__((swift_name("observeRepeatPositionUseCase")));
 @property (readonly) TMSObserveStreakUseCase *observeStreakUseCase __attribute__((swift_name("observeStreakUseCase")));
+@property (readonly) TMSRepeatRouteRequests *repeatRouteRequests __attribute__((swift_name("repeatRouteRequests")));
+@property (readonly) TMSRepeatRouteUseCase *repeatRouteUseCase __attribute__((swift_name("repeatRouteUseCase")));
 @property (readonly) id<TMSThemeModeRepository> themeModeRepository __attribute__((swift_name("themeModeRepository")));
 - (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
 + (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
@@ -2980,6 +3151,18 @@ __attribute__((swift_name("PlatformModules_iosKt")))
 @end
 
 __attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("RepeatedRouteKt")))
+@interface TMSRepeatedRouteKt : TMSBase
+
+/**
+ * The planned route a session along the repeated [line] is tracked against when it starts at [location]. A closed loop
+ * (first and last point within 50 m) begins at its point nearest to [location], keeps its direction and ends at that
+ * point again; an open line is returned as it is.
+ */
++ (NSArray<TMSCoordinates *> *)repeatedLineToTrackLine:(NSArray<TMSCoordinates *> *)line location:(TMSCoordinates *)location __attribute__((swift_name("repeatedLineToTrack(line:location:)")));
+@end
+
+__attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("RouteProgressKt")))
 @interface TMSRouteProgressKt : TMSBase
 
@@ -3060,9 +3243,10 @@ __attribute__((swift_name("__SkieSuspendWrappersKt")))
 + (void)Skie_Suspend__21__saveDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver session:(TMSStoredTrackingSession *)session suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__21__save(dispatchReceiver:session:suspendHandler:)")));
 + (void)Skie_Suspend__22__invokeDispatchReceiver:(TMSGenerateClosedRouteUseCase *)dispatchReceiver draft:(TMSRouteDraft *)draft activityType:(TMSActivityType *)activityType suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__invoke(dispatchReceiver:draft:activityType:suspendHandler:)")));
 + (void)Skie_Suspend__23__invokeDispatchReceiver:(TMSGetCurrentLocationUseCase *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__23__invoke(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__24__invokeDispatchReceiver:(TMSSaveActivityUseCase *)dispatchReceiver activityType:(TMSActivityType *)activityType plannedRoutePoints:(NSArray<TMSCoordinates *> *)plannedRoutePoints metrics:(TMSTrackingMetrics *)metrics weightKg:(double)weightKg startedAtEpochMillis:(int64_t)startedAtEpochMillis snapshotFilePath:(NSString * _Nullable)snapshotFilePath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__invoke(dispatchReceiver:activityType:plannedRoutePoints:metrics:weightKg:startedAtEpochMillis:snapshotFilePath:suspendHandler:)")));
-+ (void)Skie_Suspend__25__deleteDispatchReceiver:(id<TMSSnapshotFileDeleter>)dispatchReceiver storedPath:(NSString * _Nullable)storedPath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__delete(dispatchReceiver:storedPath:suspendHandler:)")));
-+ (void)Skie_Suspend__26__hasNextDispatchReceiver:(TMSSkieColdFlowIterator<id> *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__26__hasNext(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__24__invokeDispatchReceiver:(TMSRepeatRouteUseCase *)dispatchReceiver activity:(TMSActivityRecord *)activity suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__invoke(dispatchReceiver:activity:suspendHandler:)")));
++ (void)Skie_Suspend__25__invokeDispatchReceiver:(TMSSaveActivityUseCase *)dispatchReceiver activityType:(TMSActivityType *)activityType plannedRoutePoints:(NSArray<TMSCoordinates *> *)plannedRoutePoints metrics:(TMSTrackingMetrics *)metrics weightKg:(double)weightKg startedAtEpochMillis:(int64_t)startedAtEpochMillis snapshotFilePath:(NSString * _Nullable)snapshotFilePath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__invoke(dispatchReceiver:activityType:plannedRoutePoints:metrics:weightKg:startedAtEpochMillis:snapshotFilePath:suspendHandler:)")));
++ (void)Skie_Suspend__26__deleteDispatchReceiver:(id<TMSSnapshotFileDeleter>)dispatchReceiver storedPath:(NSString * _Nullable)storedPath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__26__delete(dispatchReceiver:storedPath:suspendHandler:)")));
++ (void)Skie_Suspend__27__hasNextDispatchReceiver:(TMSSkieColdFlowIterator<id> *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__27__hasNext(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__2__saveActivityDispatchReceiver:(id<TMSActivityHistoryRepository>)dispatchReceiver activity:(TMSActivityRecord *)activity suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__2__saveActivity(dispatchReceiver:activity:suspendHandler:)")));
 + (void)Skie_Suspend__3__collectDispatchReceiver:(id<TMSKotlinx_coroutines_coreFlow>)dispatchReceiver collector:(id<TMSKotlinx_coroutines_coreFlowCollector>)collector suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__3__collect(dispatchReceiver:collector:suspendHandler:)")));
 + (void)Skie_Suspend__4__emitDispatchReceiver:(id<TMSKotlinx_coroutines_coreFlowCollector>)dispatchReceiver value:(id _Nullable)value suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__4__emit(dispatchReceiver:value:suspendHandler:)")));
@@ -3778,6 +3962,435 @@ __attribute__((swift_name("Kotlinx_coroutines_coreCoroutineScope")))
  * except accessing the [Job] instance for advanced usages.
  */
 @property (readonly) id<TMSKotlinCoroutineContext> coroutineContext __attribute__((swift_name("coroutineContext")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinCoroutineContext")))
+@protocol TMSKotlinCoroutineContext
+@required
+- (id _Nullable)foldInitial:(id _Nullable)initial operation:(id _Nullable (^)(id _Nullable, id<TMSKotlinCoroutineContextElement>))operation __attribute__((swift_name("fold(initial:operation:)")));
+- (id<TMSKotlinCoroutineContextElement> _Nullable)getKey:(id<TMSKotlinCoroutineContextKey>)key __attribute__((swift_name("get(key:)")));
+- (id<TMSKotlinCoroutineContext>)minusKeyKey:(id<TMSKotlinCoroutineContextKey>)key __attribute__((swift_name("minusKey(key:)")));
+- (id<TMSKotlinCoroutineContext>)plusContext:(id<TMSKotlinCoroutineContext>)context __attribute__((swift_name("plus(context:)")));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextElement")))
+@protocol TMSKotlinCoroutineContextElement <TMSKotlinCoroutineContext>
+@required
+@property (readonly) id<TMSKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextElement")))
+@interface TMSKotlinAbstractCoroutineContextElement : TMSBase <TMSKotlinCoroutineContextElement>
+@property (readonly) id<TMSKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+- (instancetype)initWithKey:(id<TMSKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuationInterceptor")))
+@protocol TMSKotlinContinuationInterceptor <TMSKotlinCoroutineContextElement>
+@required
+- (id<TMSKotlinContinuation>)interceptContinuationContinuation:(id<TMSKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (void)releaseInterceptedContinuationContinuation:(id<TMSKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+@end
+
+
+/**
+ * Base class to be extended by all coroutine dispatcher implementations.
+ *
+ * If `kotlinx-coroutines` is used, it is recommended to avoid [ContinuationInterceptor] instances that are not
+ * [CoroutineDispatcher] implementations, as [CoroutineDispatcher] ensures that the
+ * debugging facilities in the [newCoroutineContext] function work properly.
+ *
+ * ## Predefined dispatchers
+ *
+ * The following standard implementations are provided by `kotlinx.coroutines` as properties on
+ * the [Dispatchers] object:
+ *
+ * - [Dispatchers.Default] is used by all standard builders if no dispatcher or any other [ContinuationInterceptor]
+ *   is specified in their context.
+ *   It uses a common pool of shared background threads.
+ *   This is an appropriate choice for compute-intensive coroutines that consume CPU resources.
+ * - `Dispatchers.IO` (available on the JVM and Native targets)
+ *   uses a shared pool of on-demand created threads and is designed for offloading of IO-intensive _blocking_
+ *   operations (like file I/O and blocking socket I/O).
+ * - [Dispatchers.Main] represents the UI thread if one is available.
+ * - [Dispatchers.Unconfined] starts coroutine execution in the current call-frame until the first suspension,
+ *   at which point the coroutine builder function returns.
+ *   When the coroutine is resumed, the thread from which it is resumed will run the coroutine code until the next
+ *   suspension, and so on.
+ *   **The `Unconfined` dispatcher should not normally be used in code**.
+ * - Calling [limitedParallelism] on any dispatcher creates a view of the dispatcher that limits the parallelism
+ *   to the given value.
+ *   This allows creating private thread pools without spawning new threads.
+ *   For example, `Dispatchers.IO.limitedParallelism(4)` creates a dispatcher that allows running at most
+ *   4 tasks in parallel, reusing the existing IO dispatcher threads.
+ * - When thread pools completely separate from [Dispatchers.Default] and `Dispatchers.IO` are required,
+ *   they can be created with `newSingleThreadContext` and `newFixedThreadPoolContext` on the JVM and Native targets.
+ * - An arbitrary `java.util.concurrent.Executor` can be converted to a dispatcher with the
+ *   `asCoroutineDispatcher` extension function.
+ *
+ * ## Dispatch procedure
+ *
+ * Typically, a dispatch procedure is performed as follows:
+ *
+ * - First, [isDispatchNeeded] is invoked to determine whether the coroutine should be dispatched
+ *   or is already in the right context.
+ * - If [isDispatchNeeded] returns `true`, the coroutine is dispatched using the [dispatch] method.
+ *   It may take a while for the dispatcher to start the task,
+ *   but the [dispatch] method itself may return immediately, before the task has even begun to execute.
+ * - If no dispatch is needed (which is the case for [Dispatchers.Main.immediate][MainCoroutineDispatcher.immediate]
+ *   when already on the main thread and for [Dispatchers.Unconfined]),
+ *   [dispatch] is typically not called,
+ *   and the coroutine is resumed in the thread performing the dispatch procedure,
+ *   forming an event loop to prevent stack overflows.
+ *   See [Dispatchers.Unconfined] for a description of event loops.
+ *
+ * This behavior may be different on the very first dispatch procedure for a given coroutine, depending on the
+ * [CoroutineStart] parameter of the coroutine builder.
+ */
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher")))
+@interface TMSKotlinx_coroutines_coreCoroutineDispatcher : TMSKotlinAbstractCoroutineContextElement <TMSKotlinContinuationInterceptor>
+@property (class, readonly, getter=companion) TMSKotlinx_coroutines_coreCoroutineDispatcherKey *companion __attribute__((swift_name("companion")));
+
+/**
+ * Base class to be extended by all coroutine dispatcher implementations.
+ *
+ * If `kotlinx-coroutines` is used, it is recommended to avoid [ContinuationInterceptor] instances that are not
+ * [CoroutineDispatcher] implementations, as [CoroutineDispatcher] ensures that the
+ * debugging facilities in the [newCoroutineContext] function work properly.
+ *
+ * ## Predefined dispatchers
+ *
+ * The following standard implementations are provided by `kotlinx.coroutines` as properties on
+ * the [Dispatchers] object:
+ *
+ * - [Dispatchers.Default] is used by all standard builders if no dispatcher or any other [ContinuationInterceptor]
+ *   is specified in their context.
+ *   It uses a common pool of shared background threads.
+ *   This is an appropriate choice for compute-intensive coroutines that consume CPU resources.
+ * - `Dispatchers.IO` (available on the JVM and Native targets)
+ *   uses a shared pool of on-demand created threads and is designed for offloading of IO-intensive _blocking_
+ *   operations (like file I/O and blocking socket I/O).
+ * - [Dispatchers.Main] represents the UI thread if one is available.
+ * - [Dispatchers.Unconfined] starts coroutine execution in the current call-frame until the first suspension,
+ *   at which point the coroutine builder function returns.
+ *   When the coroutine is resumed, the thread from which it is resumed will run the coroutine code until the next
+ *   suspension, and so on.
+ *   **The `Unconfined` dispatcher should not normally be used in code**.
+ * - Calling [limitedParallelism] on any dispatcher creates a view of the dispatcher that limits the parallelism
+ *   to the given value.
+ *   This allows creating private thread pools without spawning new threads.
+ *   For example, `Dispatchers.IO.limitedParallelism(4)` creates a dispatcher that allows running at most
+ *   4 tasks in parallel, reusing the existing IO dispatcher threads.
+ * - When thread pools completely separate from [Dispatchers.Default] and `Dispatchers.IO` are required,
+ *   they can be created with `newSingleThreadContext` and `newFixedThreadPoolContext` on the JVM and Native targets.
+ * - An arbitrary `java.util.concurrent.Executor` can be converted to a dispatcher with the
+ *   `asCoroutineDispatcher` extension function.
+ *
+ * ## Dispatch procedure
+ *
+ * Typically, a dispatch procedure is performed as follows:
+ *
+ * - First, [isDispatchNeeded] is invoked to determine whether the coroutine should be dispatched
+ *   or is already in the right context.
+ * - If [isDispatchNeeded] returns `true`, the coroutine is dispatched using the [dispatch] method.
+ *   It may take a while for the dispatcher to start the task,
+ *   but the [dispatch] method itself may return immediately, before the task has even begun to execute.
+ * - If no dispatch is needed (which is the case for [Dispatchers.Main.immediate][MainCoroutineDispatcher.immediate]
+ *   when already on the main thread and for [Dispatchers.Unconfined]),
+ *   [dispatch] is typically not called,
+ *   and the coroutine is resumed in the thread performing the dispatch procedure,
+ *   forming an event loop to prevent stack overflows.
+ *   See [Dispatchers.Unconfined] for a description of event loops.
+ *
+ * This behavior may be different on the very first dispatch procedure for a given coroutine, depending on the
+ * [CoroutineStart] parameter of the coroutine builder.
+ */
+- (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
+
+/**
+ * Base class to be extended by all coroutine dispatcher implementations.
+ *
+ * If `kotlinx-coroutines` is used, it is recommended to avoid [ContinuationInterceptor] instances that are not
+ * [CoroutineDispatcher] implementations, as [CoroutineDispatcher] ensures that the
+ * debugging facilities in the [newCoroutineContext] function work properly.
+ *
+ * ## Predefined dispatchers
+ *
+ * The following standard implementations are provided by `kotlinx.coroutines` as properties on
+ * the [Dispatchers] object:
+ *
+ * - [Dispatchers.Default] is used by all standard builders if no dispatcher or any other [ContinuationInterceptor]
+ *   is specified in their context.
+ *   It uses a common pool of shared background threads.
+ *   This is an appropriate choice for compute-intensive coroutines that consume CPU resources.
+ * - `Dispatchers.IO` (available on the JVM and Native targets)
+ *   uses a shared pool of on-demand created threads and is designed for offloading of IO-intensive _blocking_
+ *   operations (like file I/O and blocking socket I/O).
+ * - [Dispatchers.Main] represents the UI thread if one is available.
+ * - [Dispatchers.Unconfined] starts coroutine execution in the current call-frame until the first suspension,
+ *   at which point the coroutine builder function returns.
+ *   When the coroutine is resumed, the thread from which it is resumed will run the coroutine code until the next
+ *   suspension, and so on.
+ *   **The `Unconfined` dispatcher should not normally be used in code**.
+ * - Calling [limitedParallelism] on any dispatcher creates a view of the dispatcher that limits the parallelism
+ *   to the given value.
+ *   This allows creating private thread pools without spawning new threads.
+ *   For example, `Dispatchers.IO.limitedParallelism(4)` creates a dispatcher that allows running at most
+ *   4 tasks in parallel, reusing the existing IO dispatcher threads.
+ * - When thread pools completely separate from [Dispatchers.Default] and `Dispatchers.IO` are required,
+ *   they can be created with `newSingleThreadContext` and `newFixedThreadPoolContext` on the JVM and Native targets.
+ * - An arbitrary `java.util.concurrent.Executor` can be converted to a dispatcher with the
+ *   `asCoroutineDispatcher` extension function.
+ *
+ * ## Dispatch procedure
+ *
+ * Typically, a dispatch procedure is performed as follows:
+ *
+ * - First, [isDispatchNeeded] is invoked to determine whether the coroutine should be dispatched
+ *   or is already in the right context.
+ * - If [isDispatchNeeded] returns `true`, the coroutine is dispatched using the [dispatch] method.
+ *   It may take a while for the dispatcher to start the task,
+ *   but the [dispatch] method itself may return immediately, before the task has even begun to execute.
+ * - If no dispatch is needed (which is the case for [Dispatchers.Main.immediate][MainCoroutineDispatcher.immediate]
+ *   when already on the main thread and for [Dispatchers.Unconfined]),
+ *   [dispatch] is typically not called,
+ *   and the coroutine is resumed in the thread performing the dispatch procedure,
+ *   forming an event loop to prevent stack overflows.
+ *   See [Dispatchers.Unconfined] for a description of event loops.
+ *
+ * This behavior may be different on the very first dispatch procedure for a given coroutine, depending on the
+ * [CoroutineStart] parameter of the coroutine builder.
+ */
++ (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
+- (instancetype)initWithKey:(id<TMSKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+
+/**
+ * Requests execution of a runnable [block].
+ * The dispatcher guarantees that [block] will eventually execute, typically by dispatching it to a thread pool
+ * or using a dedicated thread.
+ * The [context] parameter represents the context of the coroutine that is being dispatched,
+ * or [EmptyCoroutineContext] if a non-coroutine-specific [Runnable] is dispatched instead.
+ * Implementations may use [context] for additional context-specific information,
+ * such as priority, whether the dispatched coroutine can be invoked in place,
+ * coroutine name, and additional diagnostic elements.
+ *
+ * This method should guarantee that the given [block] will be eventually invoked,
+ * otherwise the system may reach a deadlock state and never leave it.
+ * The cancellation mechanism is transparent for [CoroutineDispatcher] and is managed by [block] internals.
+ *
+ * This method should generally be exception-safe. An exception thrown from this method
+ * may leave the coroutines that use this dispatcher in an inconsistent and hard-to-debug state.
+ * It is assumed that if any exceptions do get thrown from this method, then [block] will not be executed.
+ *
+ * Most implementations should avoid calling [block] in-place. Doing so may result in `StackOverflowError`
+ * when `dispatch` is invoked repeatedly, for example when [yield] is called in a loop.
+ * In order to execute a block in place, it is recommended to return `false` from [isDispatchNeeded]
+ * and delegate the `dispatch` implementation to `Dispatchers.Unconfined.dispatch` in such cases.
+ * To support this, the coroutines machinery ensures in-place execution and forms an event-loop to
+ * avoid unbound recursion.
+ *
+ * @see isDispatchNeeded
+ * @see Dispatchers.Unconfined
+ */
+- (void)dispatchContext:(id<TMSKotlinCoroutineContext>)context block:(id<TMSKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatch(context:block:)")));
+
+/**
+ * Dispatches execution of a runnable `block` onto another thread in the given `context`
+ * with a hint for the dispatcher that the current dispatch is triggered by a [yield] call, so that the execution of this
+ * continuation may be delayed in favor of already dispatched coroutines.
+ *
+ * Though the `yield` marker may be passed as a part of [context], this
+ * is a separate method for performance reasons.
+ *
+ * Implementation note: this entry-point is used for `Dispatchers.IO` and [Dispatchers.Default]
+ * unerlying implementations, see overrides for this method.
+ *
+ * @suppress **This an internal API and should not be used from general code.**
+ *
+ * @note annotations
+ *   kotlinx.coroutines.InternalCoroutinesApi
+*/
+- (void)dispatchYieldContext:(id<TMSKotlinCoroutineContext>)context block:(id<TMSKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatchYield(context:block:)")));
+
+/**
+ * Returns a continuation that wraps the provided [continuation], thus intercepting all resumptions.
+ *
+ * This method should generally be exception-safe. An exception thrown from this method
+ * may leave the coroutines that use this dispatcher in the inconsistent and hard to debug state.
+ */
+- (id<TMSKotlinContinuation>)interceptContinuationContinuation:(id<TMSKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+
+/**
+ * Returns `true` if the execution of the coroutine should be performed with [dispatch] method.
+ * The default behavior for most dispatchers is to return `true`.
+ *
+ * If this method returns `false`, the coroutine is resumed immediately in the current thread,
+ * potentially forming an event-loop to prevent stack overflows.
+ * The event loop is an advanced topic and its implications can be found in [Dispatchers.Unconfined] documentation.
+ *
+ * The [context] parameter represents the context of the coroutine that is being dispatched,
+ * or [EmptyCoroutineContext] if a non-coroutine-specific [Runnable] is dispatched instead.
+ *
+ * A dispatcher can override this method to provide a performance optimization and avoid paying a cost of an unnecessary dispatch.
+ * E.g. [MainCoroutineDispatcher.immediate] checks whether we are already in the required UI thread in this method and avoids
+ * an additional dispatch when it is not required.
+ *
+ * While this approach can be more efficient, it is not chosen by default to provide a consistent dispatching behaviour
+ * so that users won't observe unexpected and non-consistent order of events by default.
+ *
+ * Coroutine builders like [launch][CoroutineScope.launch] and [async][CoroutineScope.async] accept an optional [CoroutineStart]
+ * parameter that allows one to optionally choose the [undispatched][CoroutineStart.UNDISPATCHED] behavior to start coroutine immediately,
+ * but to be resumed only in the provided dispatcher.
+ *
+ * This method should generally be exception-safe. An exception thrown from this method
+ * may leave the coroutines that use this dispatcher in the inconsistent and hard to debug state.
+ *
+ * @see dispatch
+ * @see Dispatchers.Unconfined
+ */
+- (BOOL)isDispatchNeededContext:(id<TMSKotlinCoroutineContext>)context __attribute__((swift_name("isDispatchNeeded(context:)")));
+
+/**
+ * Creates a view of the current dispatcher that limits the parallelism to the given [value][parallelism].
+ * The resulting view uses the original dispatcher for execution but with the guarantee that
+ * no more than [parallelism] coroutines are executed at the same time.
+ *
+ * This method does not impose restrictions on the number of views or the total sum of parallelism values,
+ * each view controls its own parallelism independently with the guarantee that the effective parallelism
+ * of all views cannot exceed the actual parallelism of the original dispatcher.
+ *
+ * The resulting dispatcher does not guarantee that the coroutines will always be dispatched on the same
+ * subset of threads, it only guarantees that at most [parallelism] coroutines are executed at the same time,
+ * and reuses threads from the original dispatchers.
+ * It does not constitute a resource -- it is a _view_ of the underlying dispatcher that can be thrown away
+ * and is not required to be closed.
+ *
+ * ### Example of usage
+ * ```
+ * // Background dispatcher for the application
+ * val dispatcher = newFixedThreadPoolContext(4, "App Background")
+ * // At most 2 threads will be processing images as it is really slow and CPU-intensive
+ * val imageProcessingDispatcher = dispatcher.limitedParallelism(2, "Image processor")
+ * // At most 3 threads will be processing JSON to avoid image processing starvation
+ * val jsonProcessingDispatcher = dispatcher.limitedParallelism(3, "Json processor")
+ * // At most 1 thread will be doing IO
+ * val fileWriterDispatcher = dispatcher.limitedParallelism(1, "File writer")
+ * ```
+ * Note how in this example the application has an executor with 4 threads, but the total sum of all limits
+ * is 6. Still, at most 4 coroutines can be executed simultaneously as each view limits only its own parallelism,
+ * and at most 4 threads can exist in the system.
+ *
+ * Note that this example was structured in such a way that it illustrates the parallelism guarantees.
+ * In practice, it is usually better to use `Dispatchers.IO` or [Dispatchers.Default] instead of creating a
+ * `dispatcher`.
+ *
+ * ### `limitedParallelism(1)` pattern
+ *
+ * One of the common patterns is confining the execution of specific tasks to a sequential execution in background
+ * with `limitedParallelism(1)` invocation.
+ * For that purpose, the implementation guarantees that sections of code between suspensions
+ * are executed sequentially and that a happens-before relation
+ * is established between them:
+ *
+ * ```
+ * val confined = Dispatchers.Default.limitedParallelism(1, "incrementDispatcher")
+ * var counter = 0
+ *
+ * // Invoked from arbitrary coroutines
+ * launch(confined) {
+ *     // This increment is sequential and race-free
+ *     ++counter
+ * }
+ * ```
+ * Note that there is no guarantee that the underlying system thread will always be the same.
+ *
+ * #### It is not a mutex!
+ *
+ * **Pitfall**: [limitedParallelism] limits how many threads can execute some code in parallel,
+ * but does not limit how many coroutines execute concurrently!
+ *
+ * For example:
+ *
+ * ```
+ * val notAMutex = Dispatchers.Default.limitedParallelism(1)
+ *
+ * repeat(3) {
+ *     launch(notAMutex) {
+ *         println("Coroutine $it entering...")
+ *         delay(20.milliseconds)
+ *         println("Coroutine $it leaving.")
+ *     }
+ * }
+ * ```
+ *
+ * The output will be similar to this:
+ *
+ * ```
+ * Coroutine 0 entering...
+ * Coroutine 1 entering...
+ * Coroutine 2 entering...
+ * Coroutine 0 leaving.
+ * Coroutine 1 leaving.
+ * Coroutine 2 leaving.
+ * ```
+ *
+ * This means that coroutines are not guaranteed to run to completion before the dispatcher starts executing
+ * code from another coroutine.
+ * The only guarantee in this example is that two `println` calls will not occur in several threads simultaneously.
+ *
+ * Use a [kotlinx.coroutines.sync.Mutex] or a [kotlinx.coroutines.sync.Semaphore] for limiting concurrency.
+ *
+ * ### Dispatchers.IO
+ *
+ * `Dispatcher.IO` is considered _elastic_ for the purposes of limited parallelism -- the sum of
+ * views is not restricted by the capacity of `Dispatchers.IO`.
+ * It means that it is safe to replace `newFixedThreadPoolContext(nThreads)` with
+ * `Dispatchers.IO.limitedParallelism(nThreads)` w.r.t. available number of threads.
+ * See `Dispatchers.IO` documentation for more details.
+ *
+ * ### Restrictions and implementation details
+ *
+ * The default implementation of `limitedParallelism` does not support direct dispatchers,
+ * such as executing the given runnable in place during [dispatch] calls.
+ * Any dispatcher that may return `false` from [isDispatchNeeded] is considered direct.
+ * For direct dispatchers, it is recommended to override this method
+ * and provide a domain-specific implementation or to throw an [UnsupportedOperationException].
+ *
+ * Implementations of this method are allowed to return `this` if the current dispatcher already satisfies the parallelism requirement.
+ * For example, `Dispatchers.Main.limitedParallelism(1)` returns `Dispatchers.Main`, because the main dispatcher is already single-threaded.
+ *
+ * @param name optional name for the resulting dispatcher string representation if a new dispatcher was created.
+ *        Implementations are free to ignore this parameter.
+ * @throws IllegalArgumentException if the given [parallelism] is non-positive
+ * @throws UnsupportedOperationException if the current dispatcher does not support limited parallelism views
+ */
+- (TMSKotlinx_coroutines_coreCoroutineDispatcher *)limitedParallelismParallelism:(int32_t)parallelism name:(NSString * _Nullable)name __attribute__((swift_name("limitedParallelism(parallelism:name:)")));
+
+/**
+ * @suppress **Error**: Operator '+' on two CoroutineDispatcher objects is meaningless.
+ * CoroutineDispatcher is a coroutine context element and `+` is a set-sum operator for coroutine contexts.
+ * The dispatcher to the right of `+` just replaces the dispatcher to the left.
+ */
+- (TMSKotlinx_coroutines_coreCoroutineDispatcher *)plusOther:(TMSKotlinx_coroutines_coreCoroutineDispatcher *)other __attribute__((swift_name("plus(other:)"))) __attribute__((unavailable("Operator '+' on two CoroutineDispatcher objects is meaningless. CoroutineDispatcher is a coroutine context element and `+` is a set-sum operator for coroutine contexts. The dispatcher to the right of `+` just replaces the dispatcher to the left.")));
+- (void)releaseInterceptedContinuationContinuation:(id<TMSKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+
+/** @suppress for nicer debugging */
+- (NSString *)description __attribute__((swift_name("description()")));
 @end
 
 
@@ -5628,18 +6241,51 @@ __attribute__((swift_name("KotlinIterator")))
 - (id _Nullable)next __attribute__((swift_name("next()")));
 @end
 
+__attribute__((swift_name("KotlinCoroutineContextKey")))
+@protocol TMSKotlinCoroutineContextKey
+@required
+@end
+
 
 /**
  * @note annotations
  *   kotlin.SinceKotlin(version="1.3")
 */
-__attribute__((swift_name("KotlinCoroutineContext")))
-@protocol TMSKotlinCoroutineContext
+__attribute__((swift_name("KotlinContinuation")))
+@protocol TMSKotlinContinuation
 @required
-- (id _Nullable)foldInitial:(id _Nullable)initial operation:(id _Nullable (^)(id _Nullable, id<TMSKotlinCoroutineContextElement>))operation __attribute__((swift_name("fold(initial:operation:)")));
-- (id<TMSKotlinCoroutineContextElement> _Nullable)getKey:(id<TMSKotlinCoroutineContextKey>)key __attribute__((swift_name("get(key:)")));
-- (id<TMSKotlinCoroutineContext>)minusKeyKey:(id<TMSKotlinCoroutineContextKey>)key __attribute__((swift_name("minusKey(key:)")));
-- (id<TMSKotlinCoroutineContext>)plusContext:(id<TMSKotlinCoroutineContext>)context __attribute__((swift_name("plus(context:)")));
+- (void)resumeWithResult:(id _Nullable)result __attribute__((swift_name("resumeWith(result:)")));
+@property (readonly) id<TMSKotlinCoroutineContext> context __attribute__((swift_name("context")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+ *   kotlin.ExperimentalStdlibApi
+ *   kotlin.DeprecatedSinceKotlin(warningSince="2.4")
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextKey")))
+@interface TMSKotlinAbstractCoroutineContextKey<B, E> : TMSBase <TMSKotlinCoroutineContextKey>
+- (instancetype)initWithBaseKey:(id<TMSKotlinCoroutineContextKey>)baseKey safeCast:(E _Nullable (^)(id<TMSKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer)) __attribute__((deprecated("Polymorphic coroutine context keys are error-prone, difficult to implement correctly, and can encourage depending on implementation details. Prefer retrieving the element by its base key and casting it explicitly when needed or introducing a dedicated extension property.")));
+@end
+
+
+/** @suppress
+ *
+ * @note annotations
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher.Key")))
+@interface TMSKotlinx_coroutines_coreCoroutineDispatcherKey : TMSKotlinAbstractCoroutineContextKey<id<TMSKotlinContinuationInterceptor>, TMSKotlinx_coroutines_coreCoroutineDispatcher *>
+@property (class, readonly, getter=shared) TMSKotlinx_coroutines_coreCoroutineDispatcherKey *shared __attribute__((swift_name("shared")));
++ (instancetype)alloc __attribute__((unavailable));
+
+/** @suppress */
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithBaseKey:(id<TMSKotlinCoroutineContextKey>)baseKey safeCast:(id<TMSKotlinCoroutineContextElement> _Nullable (^)(id<TMSKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (instancetype)key __attribute__((swift_name("init()")));
 @end
 
 
@@ -6756,17 +7402,6 @@ __attribute__((swift_name("Kotlinx_serialization_coreCompositeDecoder")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KotlinNothing")))
 @interface TMSKotlinNothing : TMSBase
-@end
-
-__attribute__((swift_name("KotlinCoroutineContextElement")))
-@protocol TMSKotlinCoroutineContextElement <TMSKotlinCoroutineContext>
-@required
-@property (readonly) id<TMSKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
-@end
-
-__attribute__((swift_name("KotlinCoroutineContextKey")))
-@protocol TMSKotlinCoroutineContextKey
-@required
 @end
 
 

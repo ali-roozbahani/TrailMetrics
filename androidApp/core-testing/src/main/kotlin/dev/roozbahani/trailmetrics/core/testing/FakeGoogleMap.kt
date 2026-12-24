@@ -38,7 +38,8 @@ import java.lang.reflect.Proxy
  * with [deliverSnapshot]. That is the asynchronous part of `GoogleMap.snapshot { }` on a device.
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
- * [markers]; and what a screen lays out on it: its [padding] and whether it shows the SDK's [zoomControlsEnabled].
+ * [markers]; and what a screen lays out on it: its [padding], whether it shows the SDK's [zoomControlsEnabled], and its
+ * location dot ([myLocationEnabled]). [tap] taps a marker as a user does.
  * [createdWithCamera] is what the map shows before a screen can move it; [cameraFits], [cameraPositions] and
  * [cameraPointZooms] are the camera updates a screen built while this map was [current].
  * An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
@@ -62,7 +63,7 @@ class FakeGoogleMap {
     /** The lines added to the map, in order, with the color each has now. */
     val polylines = mutableListOf<FakePolyline>()
 
-    /** The markers added to the map, in order, with the icon each has now. */
+    /** The markers added to the map, in order, with the icon and the position each has now, removed ones too. */
     val markers = mutableListOf<FakeMarker>()
 
     /** The map's `MapColorScheme`; null until something sets it. */
@@ -94,6 +95,10 @@ class FakeGoogleMap {
     var zoomControlsEnabled: Boolean? = null
         private set
 
+    /** Whether the SDK's dot at the current location is shown; null until something sets it. */
+    var myLocationEnabled: Boolean? = null
+        private set
+
     private val uiSettings: IUiSettingsDelegate = fakeDelegate(IUiSettingsDelegate::class.java) { method, args ->
         if (method.name == "setZoomControlsEnabled") zoomControlsEnabled = args?.firstOrNull() as Boolean
         null
@@ -106,6 +111,8 @@ class FakeGoogleMap {
                 "addMarker" -> addMarker(method, args?.firstOrNull() as MarkerOptions)
                 "setMapColorScheme" -> mapColorScheme = args?.firstOrNull() as Int
                 "setPadding" -> padding = args?.map { it as Int }
+                "setOnMarkerClickListener" -> onMarkerTap = markerTap(method, args?.firstOrNull())
+                "setMyLocationEnabled" -> myLocationEnabled = args?.firstOrNull() as Boolean
                 "getUiSettings" -> uiSettings
                 "moveCamera", "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                     cameraMoves++
@@ -158,13 +165,33 @@ class FakeGoogleMap {
     }
 
     private fun addMarker(method: Method, options: MarkerOptions): Any {
-        val marker = FakeMarker(options.title, options.icon?.let { bitmapOf(it.zza()) })
+        val marker = FakeMarker(options.title, options.icon?.let { bitmapOf(it.zza()) }, options.position)
         markers += marker
-        return fakeDelegate(method.returnType) { setter, args ->
-            if (setter.name == SET_MARKER_ICON) marker.icon = bitmapOf(args?.firstOrNull())
-            null
+        val delegate: Any = fakeDelegate(method.returnType) { called, args ->
+            when (called.name) {
+                SET_MARKER_ICON -> marker.icon = bitmapOf(args?.firstOrNull())
+                SET_MARKER_POSITION -> marker.position = args?.firstOrNull() as LatLng
+                REMOVE_MARKER -> marker.isOnMap = false
+            }
+            // Marker.equals asks its delegate whether the other marker's is the same one.
+            if (called.returnType == java.lang.Boolean.TYPE) args?.firstOrNull() === marker.delegate else null
         }
+        marker.delegate = delegate
+        return delegate
     }
+
+    private var onMarkerTap: ((Any?) -> Boolean)? = null
+
+    private fun markerTap(method: Method, listener: Any?): ((Any?) -> Boolean)? {
+        if (listener == null) return null
+        // The listener interface is obfuscated; its only method that answers a Boolean is the tap.
+        val onTap = method.parameterTypes[0].methods.single { it.returnType == java.lang.Boolean.TYPE }
+        return { marker -> onTap.invoke(listener, marker) as Boolean }
+    }
+
+    /** Taps [marker]; true when the screen handled the tap, else the SDK opens the info window and moves the camera. */
+    fun tap(marker: FakeMarker): Boolean =
+        checkNotNull(onMarkerTap) { "nothing listens to taps on markers" }(marker.delegate)
 
     private fun keepSnapshotRequest(method: Method, callback: Any?) {
         snapshotRequests++
@@ -198,6 +225,18 @@ class FakeGoogleMap {
         private val SET_MARKER_ICON: String by lazy {
             delegateMethodCalledBy("addMarker") {
                 checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.setIcon(null)
+            }
+        }
+
+        private val SET_MARKER_POSITION: String by lazy {
+            delegateMethodCalledBy("addMarker") {
+                checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.position =
+                    LatLng(1.0, 1.0)
+            }
+        }
+        private val REMOVE_MARKER: String by lazy {
+            delegateMethodCalledBy("addMarker") {
+                checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.remove()
             }
         }
 
@@ -266,9 +305,16 @@ class FakePolyline(color: Int) {
 }
 
 /** A marker on a [FakeGoogleMap]; [icon] is null when it is no bitmap (the SDK's default marker). */
-class FakeMarker(val title: String?, icon: Bitmap?) {
+class FakeMarker(val title: String?, icon: Bitmap?, position: LatLng?) {
     var icon: Bitmap? = icon
         internal set
+    var position: LatLng? = position
+        internal set
+
+    /** False once the marker was removed. */
+    var isOnMap: Boolean = true
+        internal set
+    internal var delegate: Any? = null
 }
 
 /**

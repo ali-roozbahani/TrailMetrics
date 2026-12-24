@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.usecase.RepeatRouteUseCase
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -19,7 +20,8 @@ import kotlinx.coroutines.launch
 class DetailsViewModel(
     private val activityId: Long,
     private val activityHistoryRepository: ActivityHistoryRepository,
-    private val snapshotFileDeleter: SnapshotFileDeleter
+    private val snapshotFileDeleter: SnapshotFileDeleter,
+    private val repeatRouteUseCase: RepeatRouteUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DetailsState())
@@ -33,6 +35,12 @@ class DetailsViewModel(
      * can't delete again or send a second Deleted. Cleared if the delete fails.
      */
     private var isDeleteStarted = false
+
+    /**
+     * Set synchronously by the first tap on Repeat route, so a double tap opens the Route tab once. Cleared when the
+     * screen is shown again: it stays open in the History tab, and the route can be repeated from it once more.
+     */
+    private var isRepeatStarted = false
 
     init {
         viewModelScope.launch {
@@ -51,6 +59,17 @@ class DetailsViewModel(
     fun onAction(action: DetailsAction) {
         when (action) {
             DetailsAction.DeleteConfirmed -> deleteActivity()
+            DetailsAction.RepeatRouteClicked -> repeatRoute()
+            DetailsAction.ScreenShown -> isRepeatStarted = false
+        }
+    }
+
+    private fun repeatRoute() {
+        val activity = _state.value.activity ?: return
+        if (isRepeatStarted) return
+        isRepeatStarted = true
+        viewModelScope.launch {
+            if (repeatRouteUseCase(activity)) _events.send(DetailsEvent.OpenRoute) else isRepeatStarted = false
         }
     }
 
@@ -81,9 +100,16 @@ data class DetailsState(
 
 sealed interface DetailsAction {
     data object DeleteConfirmed : DetailsAction
+    data object RepeatRouteClicked : DetailsAction
+
+    /** The screen is visible: opened, or back from the Route tab or the background. */
+    data object ScreenShown : DetailsAction
 }
 
 sealed interface DetailsEvent {
     data object Deleted : DetailsEvent
+
+    /** The activity's route is ready for the Route tab, which takes it itself. */
+    data object OpenRoute : DetailsEvent
     data class ShowError(val error: RouteUiError) : DetailsEvent
 }

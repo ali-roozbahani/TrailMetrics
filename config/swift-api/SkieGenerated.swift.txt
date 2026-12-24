@@ -346,6 +346,75 @@ public func onEnum<__Sealed : TrailMetricsShared.LocationUpdate>(of sealed: __Se
         return nil
     }
 }
+// ==== generated/Domain/Domain.RepeatPosition.swift
+
+import Foundation
+
+extension TrailMetricsShared.Skie.Domain.RepeatPosition {
+
+    @frozen
+    public enum __Sealed : Swift.Hashable {
+
+        case locating(TrailMetricsShared.RepeatPositionLocating)
+        case near(TrailMetricsShared.RepeatPositionNear)
+        case permissionOff(TrailMetricsShared.RepeatPositionPermissionOff)
+        case tooFar(TrailMetricsShared.RepeatPositionTooFar)
+
+    }
+
+}
+
+public func onEnum<__Sealed : TrailMetricsShared.RepeatPosition>(of sealed: __Sealed) -> TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed {
+    if let sealed = sealed as? TrailMetricsShared.RepeatPositionLocating {
+        return TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed.locating(sealed)
+    } else if let sealed = sealed as? TrailMetricsShared.RepeatPositionNear {
+        return TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed.near(sealed)
+    } else if let sealed = sealed as? TrailMetricsShared.RepeatPositionPermissionOff {
+        return TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed.permissionOff(sealed)
+    } else if let sealed = sealed as? TrailMetricsShared.RepeatPositionTooFar {
+        return TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed.tooFar(sealed)
+    } else {
+        fatalError("Unknown subtype \(sealed). This error should not happen under normal circumstances since SirClass: TrailMetricsShared.RepeatPosition is sealed.")
+    }
+}
+
+@_disfavoredOverload
+public func onEnum<__Sealed : TrailMetricsShared.RepeatPosition>(of sealed: __Sealed?) -> TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed? {
+    if let sealed {
+        return onEnum(of: sealed) as TrailMetricsShared.Skie.Domain.RepeatPosition.__Sealed
+    } else {
+        return nil
+    }
+}
+// ==== generated/Domain/Domain.RepeatRouteUseCase.swift
+
+import Foundation
+
+extension TrailMetricsShared.RepeatRouteUseCase {
+
+    /**
+     False, and nothing requested, when [ActivityRecord.canBeRepeated] is false; the caller opens Route on true.
+     */
+    @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+    public func invoke(activity: TrailMetricsShared.ActivityRecord) async throws -> TrailMetricsShared.KotlinBoolean {
+        return try await SwiftCoroutineDispatcher.dispatch {
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__24__invoke(dispatchReceiver: self, activity: activity, suspendHandler: $0)
+        }
+    }
+
+}
+// ==== generated/Domain/Domain.RepeatedRouteKt.swift
+
+import Foundation
+
+/**
+ The planned route a session along the repeated [line] is tracked against when it starts at [location]. A closed loop
+ (first and last point within 50 m) begins at its point nearest to [location], keeps its direction and ends at that
+ point again; an open line is returned as it is.
+ */
+public func repeatedLineToTrack(line: [TrailMetricsShared.Coordinates], location: TrailMetricsShared.Coordinates) -> [TrailMetricsShared.Coordinates] {
+    return TrailMetricsShared.RepeatedRouteKt.repeatedLineToTrack(line: line, location: location)
+}
 // ==== generated/Domain/Domain.RouteDraftKeeper.swift
 
 import Foundation
@@ -503,7 +572,7 @@ extension TrailMetricsShared.SaveActivityUseCase {
         snapshotFilePath: Swift.String?
     ) async throws -> TrailMetricsShared.KotlinLong {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__24__invoke(dispatchReceiver: self, activityType: activityType, plannedRoutePoints: plannedRoutePoints, metrics: metrics, weightKg: weightKg, startedAtEpochMillis: startedAtEpochMillis, snapshotFilePath: snapshotFilePath, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__25__invoke(dispatchReceiver: self, activityType: activityType, plannedRoutePoints: plannedRoutePoints, metrics: metrics, weightKg: weightKg, startedAtEpochMillis: startedAtEpochMillis, snapshotFilePath: snapshotFilePath, suspendHandler: $0)
         }
     }
 
@@ -520,7 +589,7 @@ extension TrailMetricsShared.SnapshotFileDeleter {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func delete(storedPath: Swift.String?) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__25__delete(dispatchReceiver: self, storedPath: storedPath, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__26__delete(dispatchReceiver: self, storedPath: storedPath, suspendHandler: $0)
         }
     }
 
@@ -2854,6 +2923,12 @@ public enum Skie {
 
         }
 
+        public enum Runnable {
+
+            public typealias __Kotlin = TrailMetricsShared.Kotlinx_coroutines_coreRunnable
+
+        }
+
         public enum MutableSharedFlow {
 
             public typealias __Kotlin = TrailMetricsShared.Kotlinx_coroutines_coreMutableSharedFlow
@@ -2863,12 +2938,6 @@ public enum Skie {
         public enum MutableStateFlow {
 
             public typealias __Kotlin = TrailMetricsShared.Kotlinx_coroutines_coreMutableStateFlow
-
-        }
-
-        public enum Runnable {
-
-            public typealias __Kotlin = TrailMetricsShared.Kotlinx_coroutines_coreRunnable
 
         }
 
@@ -3012,6 +3081,10 @@ public enum Skie {
 
         }
 
+        public enum RepeatPosition {
+
+        }
+
     }
 
     public typealias TrailMetrics__domain = TrailMetricsShared.Skie.Domain
@@ -3084,7 +3157,7 @@ extension TrailMetricsShared.Skie.RuntimeKotlin.SkieColdFlowIterator.__Suspend {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func hasNext() async throws -> TrailMetricsShared.KotlinBoolean {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__26__hasNext(dispatchReceiver: __kotlinObject as! TrailMetricsShared.SkieColdFlowIterator<Swift.AnyObject>, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__27__hasNext(dispatchReceiver: __kotlinObject as! TrailMetricsShared.SkieColdFlowIterator<Swift.AnyObject>, suspendHandler: $0)
         }
     }
 

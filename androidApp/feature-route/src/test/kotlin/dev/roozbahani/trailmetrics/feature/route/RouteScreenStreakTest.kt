@@ -60,6 +60,7 @@ class RouteScreenStreakTest {
         startKoin {
             modules(
                 routeModule,
+                repeatRouteModule(),
                 module {
                     single<UserProfileRepository> { FakeUserProfileRepository() }
                     single<ThemeModeRepository> { FakeThemeModeRepository() }

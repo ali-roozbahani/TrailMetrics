@@ -60,7 +60,7 @@ class RouteViewModelTest {
         generateClosedRouteUseCase = GenerateClosedRouteUseCase(directionsRepository),
         userProfileRepository = userProfileRepository,
         themeModeRepository = FakeThemeModeRepository(),
-        routeDraftKeeper = inMemoryRouteDraftKeeper(testScheduler), observeStreakUseCase = noStreak()
+        planSources = planSourcesOf(inMemoryRouteDraftKeeper(testScheduler)), observeStreakUseCase = noStreak()
     )
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement

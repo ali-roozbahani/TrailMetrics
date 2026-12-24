@@ -18,6 +18,7 @@ package dev.roozbahani.trailmetrics.uitest.testsupport
 import dev.roozbahani.trailmetrics.data.common.KeyValueStorage
 import dev.roozbahani.trailmetrics.data.user.UserProfileRepositoryImpl
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,7 +52,10 @@ class SwiftFailingTestFlow<T>(values: List<T>) : Flow<T> by flow({
  * constructing it in Swift tests. Call [cancel] when the test ends.
  */
 class SwiftTestScope : CoroutineScope {
-    override val coroutineContext: CoroutineContext = SupervisorJob() + Dispatchers.Default
+    /** For a use case that production gives the default dispatcher: Swift cannot name `Dispatchers`. */
+    val dispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    override val coroutineContext: CoroutineContext = SupervisorJob() + dispatcher
 
     fun cancel() {
         coroutineContext.cancel()

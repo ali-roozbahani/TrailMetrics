@@ -39,7 +39,7 @@ import java.util.TimeZone
 
 /** The panel over the map (`design/history/spec.md`, "Detail panel"). It scrolls where [modifier] caps its height. */
 @Composable
-internal fun DetailsPanel(activity: ActivityRecord, modifier: Modifier = Modifier) {
+internal fun DetailsPanel(activity: ActivityRecord, onRepeatRouteClicked: () -> Unit, modifier: Modifier = Modifier) {
     val dateTexts = rememberActivityDateTexts(TimeZone.getDefault())
     val startedAt = remember(activity.startedAtEpochMillis, dateTexts) {
         dateTexts.dayWithYearAndTime(activity.startedAtEpochMillis)
@@ -74,10 +74,9 @@ internal fun DetailsPanel(activity: ActivityRecord, modifier: Modifier = Modifie
             )
             DetailsValues(activity = activity)
             if (activity.plannedRoutePoints.isNotEmpty()) RouteLegend()
-            // Disabled until roadmap P4 gives it its behaviour ("Repeat route").
             Button(
-                onClick = {},
-                enabled = false,
+                onClick = onRepeatRouteClicked,
+                enabled = activity.canBeRepeated,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = TrailSpacing.touchAndroid),

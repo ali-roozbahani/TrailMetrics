@@ -106,7 +106,7 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
                     enabled = !state.isActivityTypeLocked
                 )
             }
-            if (state.isLocationPermissionOff) {
+            if (state.isPermissionBannerShown) {
                 LocationPermissionOffContent(onSettingsClicked = { onAction(RouteAction.LocationSettingsClicked) })
             }
             RoutePanelContent(state = state, onAction = onAction)
@@ -149,6 +149,8 @@ private fun RoutePanelContent(state: RouteState, onAction: (RouteAction) -> Unit
         PlanPhase.Routed -> if (state.startPoint != null) {
             RoutedContent(
                 estimate = state.routeEstimate,
+                notice = state.repeatNotice,
+                isStartEnabled = state.isStartWithRouteEnabled,
                 onResetClicked = onResetClicked,
                 onStartTrackingClicked = { onAction(RouteAction.StartTrackingClicked) }
             )
@@ -176,7 +178,7 @@ private fun GenerateButton(state: RouteState, onAction: (RouteAction) -> Unit, m
 }
 
 @Composable
-private fun PanelHint(text: String) {
+internal fun PanelHint(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
@@ -267,3 +269,4 @@ internal const val ROUTE_PANEL_TAG = "route_bottom_panel"
 internal const val ROUTE_ZOOM_BUTTONS_TAG = "route_zoom_buttons"
 internal const val ROUTE_ERROR_BANNER_TAG = "route_error_banner"
 internal const val ROUTE_PERMISSION_BANNER_TAG = "route_permission_banner"
+internal const val ROUTE_TOO_FAR_WARNING_TAG = "route_too_far_warning"
