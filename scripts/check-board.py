@@ -13,7 +13,9 @@ the stock python3 of macOS and ubuntu-latest without installing anything.
                               no longer has is still named in any other file (docs/epics/ only
                               prints a notice, and so does the name in its own position in a
                               roadmap link line of the record's own step or design: a step's
-                              Board: line, a spec's board_records line; see link_lines). The gate passes the merge-base with origin/main; in
+                              Board: line, a spec's board_records line; see link_lines). The name
+                              of a design folder is not a mention of a record of the same name: see
+                              without_design_folder. The gate passes the merge-base with origin/main; in
                               a pull_request run of GitHub Actions without --base the base branch is
                               fetched (depth 1), so CI needs no extra flag.
   --base-board <file>         the same with the old BOARD.md read from a file (the fixtures)
@@ -353,6 +355,11 @@ def link_names(kind, value):
     return [item.strip().strip("`").strip() for item in value.split(",")]
 
 
+def design_ids(record):
+    """The designs that a record's `Design ids` field names."""
+    return [d.strip().strip("`") for d in (record.get("Design ids") or "").split(",")]
+
+
 def is_kept_link_name(slug, pattern, base_record, link, line):
     """True when every mention of `slug` in `line` is one name of the line's list, and the deleted record's link fields
     named the line's step or design. Anything else on the line (its Design: part, a note after the list) still counts."""
@@ -363,22 +370,40 @@ def is_kept_link_name(slug, pattern, base_record, link, line):
         if (base_record.get("Roadmap step") or "").strip().strip("`") != owner:
             return False
     else:
-        design_ids = [d.strip().strip("`") for d in (base_record.get("Design ids") or "").split(",")]
-        if owner not in design_ids:
+        if owner not in design_ids(base_record):
             return False
     names = link_names(kind, line[start:])
     return names.count(slug) >= 1 and len(pattern.findall(line)) == names.count(slug)
 
 
+def without_design_folder(root, rel, number, line, slug, base_record, header_end):
+    """`line` with the name of the design folder design/<slug>/ masked, and how often it was. A record can have the name of
+    its design's folder; two forms then name the folder and not the record (owner decisions of 2026-12-24):
+    - the path form design/<slug>/, from the repository root, of a folder that exists;
+    - the `design_id: <slug>` line in the header of design/<slug>/spec.md, when the record's Design ids name that design.
+    The mask has the length of the name, so the positions of link_lines still fit; every other mention stays in the line."""
+    if not (root / "design" / slug).is_dir():
+        return line, 0
+    mask = "_" * len(slug)
+    line, count = re.subn(r"(?<![\w./-])design/" + re.escape(slug) + "/", f"design/{mask}/", line)
+    key = SPEC_KEY_RE.match(line)
+    if rel == Path("design") / slug / "spec.md" and number < header_end and key and key.group(1) == "design_id" \
+            and key.group(2).strip("`") == slug and slug in design_ids(base_record):
+        line = line[:key.start(2)] + key.group(2).replace(slug, mask) + line[key.end(2):]
+        count += 1
+    return line, count
+
+
 def check_deleted_slugs(root, records, base_text, problems, notices):
-    """A record deleted since the base: its slug must not be named in any other file. The one exception is a roadmap link
-    line (link_lines) that names a record of its own step or design, which keeps the name of a record deleted with its
-    work: a notice there."""
+    """A record deleted since the base: its slug must not be named in any other file. Two exceptions, each with a notice: a
+    roadmap link line (link_lines) that names a record of its own step or design keeps the name of a record deleted with
+    its work, and the name of the design folder design/<slug>/ is not a mention of the record (without_design_folder)."""
     base_records = {r.slug: r for r in parse_board(base_text, [])}
     gone = sorted(set(base_records) - {r.slug for r in records})
     if not gone:
         return
     patterns = {slug: re.compile(r"(?<![\w-])" + re.escape(slug) + r"(?![\w-])") for slug in gone}
+    folder_mentions = dict.fromkeys(gone, 0)
     for path in candidate_files(root):
         rel = path.relative_to(root)
         try:
@@ -386,8 +411,15 @@ def check_deleted_slugs(root, records, base_text, problems, notices):
         except (UnicodeDecodeError, OSError):
             continue
         links = link_lines(rel, text)
-        for number, line in enumerate(text.splitlines(), start=1):
+        lines = text.splitlines()
+        # The header of a spec is the lines before the first `## ` heading, as in link_lines.
+        header_end = next((n for n, line in enumerate(lines, start=1) if line.startswith("## ")), len(lines) + 1)
+        for number, full_line in enumerate(lines, start=1):
             for slug, pattern in patterns.items():
+                if not pattern.search(full_line):
+                    continue
+                line, masked = without_design_folder(root, rel, number, full_line, slug, base_records[slug], header_end)
+                folder_mentions[slug] += masked
                 if pattern.search(line):
                     message = (f"{rel}:{number}: names `{slug}`, a board record deleted since the "
                                f"base; remove or reword the mention")
@@ -399,6 +431,10 @@ def check_deleted_slugs(root, records, base_text, problems, notices):
                         notices.append(f"notice: {message} (historical plan, not a failure)")
                     else:
                         problems.append(message)
+    for slug, count in folder_mentions.items():
+        if count:
+            notices.append(f"notice: `{slug}`, a board record deleted since the base, is also the design folder "
+                           f"design/{slug}/: {count} mention(s) of that folder not counted")
 
 
 def is_shallow(root):
