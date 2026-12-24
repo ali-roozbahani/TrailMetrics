@@ -363,13 +363,6 @@ data class RouteState(
     val isPermissionBannerShown: Boolean
         get() = isLocationPermissionOff || repeatPosition == RepeatPosition.PermissionOff
 
-    /**
-     * The map shows the current location: only with a repeated route, and only once a location was read, which proves
-     * the permission the Maps SDK needs for it.
-     */
-    val isLocationDotShown: Boolean
-        get() = isRepeatedRoute && repeatPosition.knownLocation != null
-
     val canGenerateRoute: Boolean
         get() = startPoint != null && waypoints.size >= MIN_WAYPOINTS && !isLoading
 
@@ -392,9 +385,17 @@ data class RouteState(
     val isStartWithoutRouteEnabled: Boolean
         get() = isStartWithoutRouteShown && startPoint != null && !isLocationPermissionOff
 
-    /** The start pin the map draws: none while the permission is off, unless points or a route were planned from it. */
+    /**
+     * The pin the map draws: the start point, or with a repeated route the current location, which moves with the user
+     * (`design/repeat-route/spec.md`, "Layout"). None while the permission is off, unless points or a route were
+     * planned from the start point.
+     */
     val startPointOnMap: Coordinates?
-        get() = if (isLocationPermissionOff && !isPlannedFromStart) null else startPoint
+        get() = when {
+            isRepeatedRoute -> repeatPosition.knownLocation.takeUnless { isLocationPermissionOff }
+            isLocationPermissionOff && !isPlannedFromStart -> null
+            else -> startPoint
+        }
 
     /**
      * The hint the panel shows while no type is chosen: with no points, or with the points for a route. With 1 or 2

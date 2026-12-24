@@ -146,19 +146,19 @@ final class RouteViewModelRepeatTests: XCTestCase {
         await waitUntil { viewModel.startPoint == RouteFixtures.startPoint }
 
         XCTAssertNil(viewModel.shownRepeatedRoute)
-        XCTAssertFalse(viewModel.showsCurrentLocation)
+        XCTAssertEqual(viewModel.startPointOnMap, RouteFixtures.startPoint)
         XCTAssertEqual(viewModel.selectedActivityType, .cycling)
         XCTAssertTrue(viewModel.showsStartWithoutRoute)
     }
 
     // MARK: - Position and Start
 
-    func test_near_enablesStart_andShowsTheDot() async {
+    func test_near_enablesStart_withThePinAtTheUsersLocation() async {
         let viewModel = await viewModelShowing(openLine, fixes: [openLine[0]])
 
         XCTAssertTrue(viewModel.canStartRoute)
         XCTAssertNil(viewModel.repeatRouteNotice)
-        XCTAssertTrue(viewModel.showsCurrentLocation)
+        XCTAssertEqual(viewModel.startPointOnMap, openLine[0])
     }
 
     func test_tooFar_disablesStart_withTheWarning() async {
@@ -166,7 +166,7 @@ final class RouteViewModelRepeatTests: XCTestCase {
 
         XCTAssertFalse(viewModel.canStartRoute)
         XCTAssertEqual(viewModel.repeatRouteNotice, .tooFar)
-        XCTAssertTrue(viewModel.showsCurrentLocation)
+        XCTAssertEqual(viewModel.startPointOnMap, farAway, "The pin is where the user is, not on the line")
     }
 
     func test_start_onAnOpenLine_tracksTheLineAsItIs_fromTheUsersLocation() async {
@@ -223,6 +223,7 @@ final class RouteViewModelRepeatTests: XCTestCase {
         XCTAssertFalse(viewModel.canStartRoute, "An old location enables Start")
         XCTAssertNil(viewModel.trackingStart)
         XCTAssertEqual(viewModel.repeatRouteNotice, .locating)
+        XCTAssertNil(viewModel.startPointOnMap, "A pin at an old location")
     }
 
     // MARK: - Permission and disclosure
@@ -242,9 +243,8 @@ final class RouteViewModelRepeatTests: XCTestCase {
         XCTAssertTrue(viewModel.isLocationPermissionOff)
         XCTAssertNil(viewModel.repeatRouteNotice)
         XCTAssertFalse(viewModel.canStartRoute)
-        XCTAssertFalse(viewModel.showsCurrentLocation)
         XCTAssertNil(viewModel.observedRepeatedRoute)
-        XCTAssertEqual(viewModel.startPointOnMap, openLine.first, "The line lost its start pin")
+        XCTAssertNil(viewModel.startPointOnMap, "A pin while the location is unknown")
 
         viewModel.onAppBecameActive()
         await waitUntil { !viewModel.isLocationPermissionOff }

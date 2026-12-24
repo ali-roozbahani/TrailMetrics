@@ -22,7 +22,7 @@ Source of the visuals: `design/repeat-route/index.html` (all states, Android and
 
 The Route screen with its usual panel. Panel, top to bottom: type selector, Distance and Estimated time (as in route.routed), the warning when too far, Reset and Start.
 
-The line is `primary` 6 solid with the start pin on its first point. While a repeated route is shown, the current location is shown with Google Maps' built-in location dot (the Route screen has no dot otherwise).
+The line is `primary` 6 solid, with no marker on either end. The current location is shown with the same pin as on the rest of the Route screen (route.empty-type), and no location dot. The pin moves when the location changes, a tap on it does nothing, and there is no pin until the location is known or while the permission is off. The camera fits the line only, so the pin can be outside the view when the user is far away.
 
 The warning is a box in `warning-container` with text in `on-warning-container`, `radius-lg`, 12 / 16 padding: "You're too far from this route. Move closer to start."
 
