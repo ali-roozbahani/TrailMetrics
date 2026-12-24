@@ -31,17 +31,19 @@ scripts/perf/cold-start-compare.sh --before ... --after HEAD --platform <android
 
 - Once per PR, before the local review; once per epic, after its last subtask and before the whole-branch review.
 - The PR description says the result with its numbers, or `Performance: none called for`.
-- The Android cold start runs both builds on every emulator start and is `SLOWER` only when both pairs of starts are above +5% (owner decision
-  of 2026-12-23). It can miss a small delay, and a larger one when one pair is far off, and its false-alarm rate is not known: [android-cold-start.md](android-cold-start.md), "Its limits".
-  The other comparisons keep their eight series.
+- Android runs both builds on every emulator start and is `SLOWER` only when both pairs of starts are above +5% (owner decisions of
+  2026-12-23, the cold start, and 2026-12-24, the first map frame). For the cold start it can miss a small delay, and a larger one when one pair is far off, and its false-alarm rate is not known: [android-cold-start.md](android-cold-start.md), "Its limits".
+  iOS keeps its eight series.
 - `SLOWER` stops the PR for the owner, with the numbers. `NO_RESULT` is repeated once and then reported as not measured.
 - A listed file that changed only in comments and blank lines calls for nothing (owner decision of 2026-12-23): such lines produce no
   code. The script compares the file's two versions and names it as `not counted`. Every other changed line calls, an import too; a
   file that the script cannot compare for certain calls as well (its header says which).
 - A change that the script names but that cannot affect the launch (a moved test hook) may go without a measurement. The PR
   then says so, with the reason.
-- The first map frame on Android varies by the network (series medians from 1275 to 2056 ms on one build, 2026-12-10). Read `SLOWER` there
-  as "look closer", and say so.
+- **The first map frame on Android is a coarse check** (owner decision of 2026-12-24). It did not see a known delay of 200 ms, and by an
+  estimate from few runs it finds only a slowdown of about 25% or more reliably:
+  [android-first-map-frame.md](android-first-map-frame.md), "Its limits". Read `SLOWER` there as "look closer", and `NOT_SLOWER` as
+  "no large slowdown seen", and say so.
 
 **Before a release.** The release documents have the step: cold start and first map frame of the release commit, on both platforms, against
 the baselines below and the 10% budget above. A regression over the budget is the owner's decision before the upload. The two-hour tracking

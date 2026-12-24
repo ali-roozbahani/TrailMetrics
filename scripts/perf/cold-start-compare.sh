@@ -11,28 +11,28 @@
 # Run it from the main clone. It makes two worktrees of its own with scripts/subagent/worktree.sh (which links the
 # git-ignored key files without reading them), builds both commits before the first measurement, measures, prints the
 # result and removes the worktrees and their local branches. Everything runs under scripts/heavy-run.sh, so nothing else
-# heavy shares the Mac. About 27 minutes for the Android cold start and 40 for every other comparison, builds aside.
+# heavy shares the Mac. About 27 minutes for the Android cold start, 30 for the Android first map frame and 40 for iOS, builds aside.
 #
-# The method of the Android cold start (owner decision of 2026-12-23, after two pilots): both builds on every emulator start.
+# The method of Android (owner decisions: the cold start on 2026-12-23, after two pilots; the first map frame on 2026-12-24, after
+# one, as a coarse check): both builds on every emulator start.
 # 4 starts of a fresh, wiped emulator (the gate's AVD), each with 180 s of rest after the boot and then 4 blocks of 10
 # launches: before, after, after, before on starts 1 and 3, after, before, before, after on starts 2 and 4. Every block
 # installs its side's app anew. Starts 1+2 and 3+4 are the two pairs: the two orders of a pair cancel what the place of a
 # block does to its time (the 4th block is mostly the slowest, whichever build runs). The Play Store is on in the first pair
-# and off in the second, as in the pilots. Metric: timeToInitialDisplayMs.
+# and off in the second, as in the pilots. Metric: timeToInitialDisplayMs, or first_map_frameFirstMs.
 # Its rule, fixed before the second pilot: a start's change is the mean of ln(block median) of its two after blocks minus
 # that of its two before blocks, a pair's change the mean of its two starts. SLOWER only when both pairs are above +5%. All
-# four blocks count and a block needs all its 10 values. Its limits are in docs/performance/android-cold-start.md.
+# four blocks count and a block needs all its 10 values. Its limits are in docs/performance/android-cold-start.md and, far wider,
+# for the first map frame in docs/performance/android-first-map-frame.md (it missed a known delay of 200 ms).
 #
-# The method of every other comparison: 8 series of 20 launches in the order before, after, after, before, after, before, before, after, so a drift
+# The method of iOS: 8 series of 20 launches in the order before, after, after, before, after, before, before, after, so a drift
 # of the machine hits both sides alike. Series 1-2, 3-4, 5-6 and 7-8 are the four pairs, one series of each side in each.
-#   android  (first map frame) a fresh, wiped emulator (the gate's AVD) for every series and 180 s after its boot: a later
-#            series on the same emulator is slower whichever build runs.
-#   ios      the gate's simulator, booted without an erase; before every series it has been quiet for 60 s and the app is
-#            uninstalled. Metrics: AppLaunch and FirstScreenAppear, because the first frame may be an empty one.
+# The gate's simulator, booted without an erase; before every series it has been quiet for 60 s and the app is
+# uninstalled. Metrics: AppLaunch and FirstScreenAppear, because the first frame may be an empty one.
 #
 # --metric first-map-frame measures the launch until the Route map's first frame instead (docs/performance/
-# android-first-map-frame.md, ios-first-map-frame.md), by the same method and rule. The map's tiles come over the network, so
-# on Android its series vary far more than the cold start's.
+# android-first-map-frame.md, ios-first-map-frame.md), by the platform's method and rule. The map's tiles come over the network, and
+# on Android its times vary far more than the cold start's.
 #
 # The rule of the series, fixed before any run: a metric is slower when the median of all launches after is more than 5% above the one
 # before AND the after series is the slower one in at least 3 of the 4 pairs. One slower metric makes the result SLOWER.
@@ -61,12 +61,13 @@ BUNDLE=dev.roozbahani.TrailMetrics
 TEST_PACKAGE=dev.roozbahani.trailmetrics.benchmark
 APP_PACKAGE=dev.roozbahani.trailmetrics
 METRIC=cold-start
+BENCHMARKS=androidApp/benchmark/src/main/kotlin/dev/roozbahani/trailmetrics/benchmark
 
 usage() { echo "$USAGE" >&2; exit 2; }
 say() { echo "cold-start-compare: [$(date +%H:%M:%S)] $*"; }
 
 # both_per_start: is this the comparison that runs both builds on every emulator start?
-both_per_start() { [ "$PLATFORM" = android ] && [ "$METRIC" = cold-start ]; }
+both_per_start() { [ "$PLATFORM" = android ]; }
 order_of_start() { if [ $(($1 % 2)) = 1 ]; then echo "${START_ORDERS%%|*}"; else echo "${START_ORDERS#*|}"; fi; }
 
 # evaluate <dir>: prints the tables and the result line of the files in <dir>; exit 0, 1 or 3 as in the header.
@@ -260,7 +261,7 @@ step_device() {
     fi
 }
 
-# set_iterations <ColdStartBenchmark.kt>: BLOCK_LAUNCHES iterations; fails when the file has no such constant.
+# set_iterations <the metric's benchmark, a .kt file>: BLOCK_LAUNCHES iterations; fails when the file has no such constant.
 set_iterations() {
     # No `sed -i`: its form differs between macOS and the Linux of CI, which runs the self-test.
     sed "s/const val ITERATIONS = [0-9]*\$/const val ITERATIONS = $BLOCK_LAUNCHES/" "$1" >"$1.new" && mv "$1.new" "$1" \
@@ -276,13 +277,11 @@ keep_apks() {
 step_build() { # step_build <side>
     local tree
     tree="$(worktree_of "$1")"
-    if both_per_start; then
-        # Only in this throwaway worktree: the launches of a block.
-        set_iterations "$tree/androidApp/benchmark/src/main/kotlin/dev/roozbahani/trailmetrics/benchmark/ColdStartBenchmark.kt" || return 1
-    fi
     if [ "$PLATFORM" = android ]; then
+        # Only in this throwaway worktree: the launches of a block.
+        set_iterations "$tree/$BENCHMARKS/$(android_class).kt" || return 1
         (cd "$tree" && ./gradlew :androidApp:benchmark:assembleBenchmark :androidApp:app:assembleBenchmark --console=plain) >"$OUT/build-$1.log" 2>&1 || return 1
-        ! both_per_start || keep_apks "$1" "$tree"
+        keep_apks "$1" "$tree"
     else
         # The production variant first: a commit from before #625 needs its debug folder for the release one.
         (cd "$tree" && scripts/build-kmp-framework.sh --variant production && scripts/build-kmp-framework.sh --variant release) \
@@ -290,25 +289,11 @@ step_build() { # step_build <side>
     fi
 }
 
-# step_series <number> <side> <log>: one series; writes $OUT/series<number>.tsv.
+# step_series <number> <side> <log>: one series of iOS; writes $OUT/series<number>.tsv.
 step_series() {
-    local tree outputs json ok=1
-    tree="$(worktree_of "$2")"
-    if [ "$PLATFORM" = android ]; then
-        outputs="$tree/androidApp/benchmark/build/outputs/connected_android_test_additional_output"
-        rm -rf "$outputs"
-        start_emulator "$3.emulator" && (cd "$tree" && ANDROID_SERIAL="emulator-$PORT" ./gradlew :androidApp:benchmark:connectedBenchmarkAndroidTest \
-            -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
-            -Pandroid.testInstrumentationRunnerArguments.class="dev.roozbahani.trailmetrics.benchmark.$(android_class)") >"$3" 2>&1 && ok=0
-        stop_emulator
-        sleep 10
-        [ "$ok" = 0 ] && json="$(find "$outputs" -name '*benchmarkData.json' | head -n 1)" && [ -n "$json" ] || return 1
-        android_values "$json" "$2" >"$OUT/series$1.tsv"
-    else
-        xcrun simctl uninstall "$SIM_ID" "$BUNDLE" >/dev/null 2>&1
-        ios_settle || { echo "the simulator did not come to rest in 20 minutes" >&2; return 1; }
-        ios_xcodebuild test-without-building "$2" "$3" && ios_values "$3" "$2" >"$OUT/series$1.tsv"
-    fi
+    xcrun simctl uninstall "$SIM_ID" "$BUNDLE" >/dev/null 2>&1
+    ios_settle || { echo "the simulator did not come to rest in 20 minutes" >&2; return 1; }
+    ios_xcodebuild test-without-building "$2" "$3" && ios_values "$3" "$2" >"$OUT/series$1.tsv"
 }
 
 # step_start <start> <try>: one emulator start with its four blocks; writes $OUT/start<start>-block<block>.tsv. Every log has
@@ -497,6 +482,11 @@ FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metr
     want "the second pilot's second pair of equal builds: not slower" 0 NOT_SLOWER "$tmp/p-same2"
     blocks "$tmp/p-slow" 593 644 955 1031 512 526 767 981 480 554 702 919 494 475 526 734
     want "the second pilot's 60 ms: slower" 1 SLOWER "$tmp/p-slow"
+    # The block medians of the first map frame's pilot of 2026-12-24 (whole ms). The second case pins a known limit, not a wish.
+    blocks "$tmp/m-same" 2583 2975 3997 2753 2651 2786 2970 2716 1572 1962 1974 2418 2253 2664 3197 2632
+    want "the map frame pilot's equal builds: not slower" 0 NOT_SLOWER "$tmp/m-same"
+    blocks "$tmp/m-slow" 2522 2631 2649 3012 1595 1677 2293 1989 2323 2528 2512 2489 1729 1760 1763 2310
+    want "the map frame pilot's 200 ms: missed" 0 NOT_SLOWER "$tmp/m-slow"
     cp -R "$tmp/s-same" "$tmp/s-missing"; rm "$tmp/s-missing/start3-block2.tsv"
     want "a missing block is no result" 3 "NO_RESULT start 3 block 2 (after) is missing" "$tmp/s-missing"
     cp -R "$tmp/s-same" "$tmp/s-few"; cut -f1-11 "$tmp/s-same/start1-block1.tsv" >"$tmp/s-few/start1-block1.tsv"
@@ -507,13 +497,17 @@ FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metr
     want "a value that is no number is no result" 3 "NO_RESULT start 1 block 1 (before) has 10 values, 10 usable ones are needed" "$tmp/s-nan"
     printf '%s\n' 'private companion object {' '    const val ITERATIONS = 20' '}' >"$tmp/Bench.kt"
     if set_iterations "$tmp/Bench.kt" && grep -q 'ITERATIONS = 10$' "$tmp/Bench.kt"; then ok "the launches of a block are set"; else bad "the launches of a block"; fi
+    for n in cold-start first-map-frame; do
+        cp "$ROOT/$BENCHMARKS/$(METRIC=$n; android_class).kt" "$tmp/Bench.kt"
+        if set_iterations "$tmp/Bench.kt"; then ok "the launches of a block are set in the real benchmark of $n"; else bad "the real benchmark of $n"; fi
+    done
     echo 'val other = 20' >"$tmp/Bench.kt"
     if set_iterations "$tmp/Bench.kt" 2>/dev/null; then bad "a benchmark without the constant was accepted"; else ok "a benchmark without the constant is refused"; fi
 
     # The real step_start on a fake device. DEVICE_FAIL: the number of the first launch run that fails.
-    device_run() { # device_run <dir> <start> <try> <DEVICE_FAIL>
+    device_run() { # device_run <dir> <start> <try> <DEVICE_FAIL> [metric]
         (
-            PLATFORM=android; METRIC=cold-start; OUT="$1"; PAUSE=0; DEVICE_FAIL="$4"
+            PLATFORM=android; METRIC="${5:-cold-start}"; OUT="$1"; PAUSE=0; DEVICE_FAIL="$4"
             mkdir -p "$OUT"
             start_emulator() { echo boot >"$1"; }
             stop_emulator() { echo stop >>"$OUT/device"; }
@@ -521,8 +515,8 @@ FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metr
                 case "$*" in
                     "install"*) echo "install ${3##*/}" >>"$OUT/device" ;;
                     *vending*) echo "play store off" >>"$OUT/device" ;;
-                    *instrument*) if [ "$DEVICE_FAIL" != 0 ] && [ "$(grep -c '^run' "$OUT/device")" = "$((DEVICE_FAIL - 1))" ]; then echo "run failed" >>"$OUT/device"; echo "FAILURES of try $TRY"; else echo run >>"$OUT/device"; echo "OK (1 test)"; fi ;;
-                    pull*) mkdir -p "$3" && echo '{"benchmarks":[{"metrics":{"timeToInitialDisplayMs":{"runs":[1,2,3,4,5,6,7,8,9,10]}}}]}' >"$3/x-benchmarkData.json" ;;
+                    *instrument*) echo "$*" >>"$OUT/classes"; if [ "$DEVICE_FAIL" != 0 ] && [ "$(grep -c '^run' "$OUT/device")" = "$((DEVICE_FAIL - 1))" ]; then echo "run failed" >>"$OUT/device"; echo "FAILURES of try $TRY"; else echo run >>"$OUT/device"; echo "OK (1 test)"; fi ;;
+                    pull*) mkdir -p "$3" && echo '{"benchmarks":[{"metrics":{"timeToInitialDisplayMs":{"runs":[1,2,3,4,5,6,7,8,9,10]},"first_map_frameFirstMs":{"runs":[11,12,13,14,15,16,17,18,19,20]}}}]}' >"$3/x-benchmarkData.json" ;;
                 esac
             }
             : >"$OUT/device"; TRY="$3"
@@ -532,6 +526,8 @@ FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metr
     if device_run "$tmp/d1" 1 1 0 && [ "$(tr '\n' ' ' <"$tmp/d1/device")" = "install benchmark.apk install before.apk run install after.apk run install after.apk run install before.apk run stop " ] \
         && [ "$(cut -f2 "$tmp"/d1/start1-block*.tsv | tr '\n' ' ')" = "before after after before " ]; then ok "an odd start: before, after, after, before, each installed anew"; else bad "an odd start" "$(cat "$tmp/d1/device")"; fi
     if device_run "$tmp/d4" 4 1 0 && [ "$(tr '\n' ' ' <"$tmp/d4/device")" = "play store off install benchmark.apk install after.apk run install before.apk run install before.apk run install after.apk run stop " ]; then ok "an even start has the other order, the second pair no Play Store"; else bad "an even start" "$(cat "$tmp/d4/device")"; fi
+    if device_run "$tmp/dm" 1 1 0 first-map-frame && [ "$(grep -c 'benchmark.FirstMapFrameBenchmark ' "$tmp/dm/classes")" = 4 ] \
+        && [ "$(cut -f1-3 "$tmp"/dm/start1-block*.tsv | tr '\t\n' '  ')" = "first_map_frameFirst before 11.000 first_map_frameFirst after 11.000 first_map_frameFirst after 11.000 first_map_frameFirst before 11.000 " ]; then ok "a start of the first map frame runs its benchmark and reads its values"; else bad "a start of the first map frame" "$(cat "$tmp"/dm/classes "$tmp"/dm/*.tsv)"; fi
     if device_run "$tmp/df" 1 1 3; then bad "a failed block passed"; else ok "a failed block fails the start"; fi
     if [ "$(tail -n 1 "$tmp/df/device")" = stop ]; then ok "a failed start stops its emulator"; else bad "a failed start" "$(cat "$tmp/df/device")"; fi
     device_run "$tmp/df" 1 2 0
@@ -578,7 +574,7 @@ FirstScreenAppear	after	500.824	441.000" ]; then ok "the iOS values of both metr
     run_fake starts-twice series3 android
     if [ "$rc" = 3 ] && printf '%s\n' "$out" | tail -n 1 | grep -q '^NO_RESULT emulator start 3 failed twice'; then ok "a start that fails twice: no result"; else bad "a start that fails twice: exit $rc, $calls" "$out"; fi
     METRIC=first-map-frame; run_fake map-ok none android; METRIC=cold-start
-    if [ "$rc" = 0 ] && [ "$calls" = "$all" ]; then ok "the Android first map frame keeps its eight series"; else bad "the Android first map frame: exit $rc, $calls" "$out"; fi
+    if [ "$rc" = 0 ] && [ "$calls" = "worktrees device build-before build-after start1 start2 start3 start4 clean " ]; then ok "the Android first map frame runs four starts too"; else bad "the Android first map frame: exit $rc, $calls" "$out"; fi
     for n in worktrees device build-after; do
         run_fake "run-$n" "$n"
         case "$rc $calls" in "3 "*" clean ") case "$calls" in *1-before*) bad "a failed $n still measured" "$out" ;; *) ok "a failed $n: no result, nothing measured, cleaned up" ;; esac ;; *) bad "a failed $n: exit $rc, $calls" "$out" ;; esac

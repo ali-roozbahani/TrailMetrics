@@ -47,7 +47,46 @@ at every start.
   each iteration starts the app from the launcher and waits up to 30 s for the Route map's loaded tag
   (`route_map_loaded`, a UI Automator resource id), failing when it does not come.
 
+## Comparing two builds
+
+```bash
+scripts/perf/cold-start-compare.sh --before <commit> --after <commit> --platform android --metric first-map-frame
+```
+
+**The method since 2026-12-24** (owner decision, as a coarse check): the one of the cold start (`android-cold-start.md`, "The method since
+2026-12-23"), with `FirstMapFrameBenchmark`. Both builds run on every emulator start, 4 starts of 4 blocks of 10 launches, and the result
+is `SLOWER` only when both pairs of starts are above +5%. It takes about 30 minutes, builds aside.
+
+**The pilot (2026-12-24)**, at 17e59443, one run each:
+
+| Comparison | Starts 1+2 | Starts 3+4 | Result | Wanted |
+|---|---|---|---|---|
+| the same build | +9.83% | -8.22% | `NOT_SLOWER` | not slower |
+| 200 ms added in `Application.onCreate`, inside the measured section | -6.72% | +9.04% | `NOT_SLOWER` | **slower** |
+
+**Its limits.** The first is measured. The next three are estimates from few runs (the eight emulator starts of the pilot, and the
+series of the P4 comparison below, taken hours earlier), not proven numbers:
+
+- **It did not see a known delay of 200 ms**, about 9% of the median of 2268 ms. The median of all launches rose by only 70 ms, and the
+  mean change per start went from -193 to +258 ms. With the same build on both sides it went from -488 to +818 ms, so the noise is
+  larger than the delay.
+- Estimate: it reliably finds only a slowdown of about 25% (500 to 600 ms) or more.
+- Estimate: it calls the same build slower in about 1 of 10 runs.
+- Estimate: it has about half the noise of the method before, with 4 emulator starts instead of 8. To find 9% reliably it would need
+  about 50 starts, 6 hours.
+- The cause of the noise is not measured. A guess: the map tiles, which come over the network.
+
+So `NOT_SLOWER` says "no large slowdown seen", and `SLOWER` says "look closer".
+
+### The method before (2026-12-13 to 2026-12-24)
+
+Eight series of 20 launches, each on a fresh emulator with one build (`android-cold-start.md`, "The method before"). **It was never
+tested with a known delay**, so the slowdown it could find is not known. For P4 (#719) it contradicted itself: it called the branch
+slower than `main` (+42.0%), and with the roles swapped `main` slower than the branch (+18.9%), so at least one of the two was wrong.
+
 ## How to measure again
+
+This measures one build, for a baseline or a release. To compare two builds, see "Comparing two builds".
 
 As for the cold start (`android-cold-start.md`, "How to measure again"): start the AVD, wait for the boot and 180 s
 more, then, through `scripts/heavy-run.sh` with `ANDROID_SERIAL=emulator-5560`, run this class alone:
