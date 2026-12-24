@@ -33,7 +33,7 @@
     <!-- The prominent disclosure shown before every system location request, and the dialog after a permanent denial
          (LocationPermissionRequest). -->
     <string name="permission_location_disclosure_title">Location use</string>
-    <string name="permission_location_disclosure_text">TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, and to put the start of a planned route where you are. While a session is recording, it keeps using your location with the screen off or the app in the background, and shows a notification if notifications are allowed. Your recorded sessions stay on this device. To draw a planned route, its start point and the points you add on the map are sent to Google\'s directions service.</string>
+    <string name="permission_location_disclosure_text">TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, to put the start of a planned route where you are, and to check how far you are from a route you repeat. While a session is recording, it keeps using your location with the screen off or the app in the background, and shows a notification if notifications are allowed. Your recorded sessions stay on this device. To draw a planned route, its start point and the points you add on the map are sent to Google\'s directions service.</string>
     <string name="permission_location_rationale">Without location, TrailMetrics cannot record a session or start a route where you are.</string>
     <string name="permission_location_continue">Continue</string>
     <string name="permission_location_not_now">Not now</string>
