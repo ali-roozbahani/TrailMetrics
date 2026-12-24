@@ -47,8 +47,9 @@ user impact if the task is deferred or interrupted, and a video link.
   (https://support.google.com/googleplay/android-developer/answer/9799150).
 - The User Data policy asks for an in-app disclosure before the runtime prompt when data use may go beyond what the
   user expects (https://support.google.com/googleplay/android-developer/answer/10144311). The app shows its
-  disclosure before every system location request; the wording is the one the owner confirmed in #537 (`core-ui`
-  `strings.xml`, `permission_location_disclosure_text`).
+  disclosure before every system location request; the wording is the one the owner confirmed in #537, with the
+  distance check of a repeated route added by the owner's decision of 2026-12-24 (`core-ui` `strings.xml`,
+  `permission_location_disclosure_text`).
 - **Coming deadline (not needed for the first internal release)**: a policy announced 2026-10-29 makes, from
   2027-01-27, apps that use `ACCESS_FINE_LOCATION` submit a declaration of why coarse location or the system location
   button is not enough, and apps targeting API 37 use the location button for one-time precise requests

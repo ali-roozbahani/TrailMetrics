@@ -34,7 +34,7 @@
         <string>UIInterfaceOrientationPortrait</string>
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, also with the screen off while a session is recording, and to start a planned route where you are.</string>
+    <string>TrailMetrics uses your location to record your route, distance and speed while you run, walk or cycle, also with the screen off while a session is recording, to start a planned route where you are, and to check how far you are from a route you repeat.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>UIBackgroundModes</key>
