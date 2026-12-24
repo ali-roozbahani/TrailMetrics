@@ -79,7 +79,7 @@ median above 5% and slower in at least 3 of 4 starts) missed the 60 ms in both p
 
 ### The method before (2026-12-12 to 2026-12-23)
 
-It is still the one of the first map frame. It used a **fresh, wiped emulator for each series**, and series of the two builds in turns:
+It used a **fresh, wiped emulator for each series**, and series of the two builds in turns:
 before, after, after, before, after, before, before, after. Series after the first on one emulator start are slower, whichever
 build runs, so a comparison with several series per start, in no order that cancels it, measures the order too.
 
