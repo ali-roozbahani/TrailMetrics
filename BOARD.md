@@ -55,17 +55,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ## Tasks
 
-### repeat-route
-- Type: task
-- Area: docs, scripts
-- Order: 50
-- Source: roadmap step P4, started by the owner on 2026-12-23
-- Problem: Repeat route is built on both platforms (#719). What is left is closing the step: P4 is not ticked in `docs/roadmap.md`, and this record cannot be deleted yet, because `scripts/check-board.sh` reads each mention of the folder `design/repeat-route/` as a mention of the deleted record of the same name. The owner allowed the change of the check on 2026-12-24, in a PR of its own (queue entry `board-check-design-folder-name`); the PR that ticks P4 follows it (queue entry `p4-tick-roadmap`).
-- Done when: the check no longer counts the design folder's name, P4 is ticked in `docs/roadmap.md` with #719, and that PR deletes this record.
-- Refs: `scripts/check-board.py` (`check_deleted_slugs`); `design/repeat-route/spec.md`; `docs/roadmap.md` (P4).
-- Roadmap step: P4
-- Design ids: repeat-route
-
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
