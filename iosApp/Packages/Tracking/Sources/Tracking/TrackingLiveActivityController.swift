@@ -229,9 +229,8 @@ final class TrackingLiveActivityController {
         isPaused ? nil : now().addingTimeInterval(Self.staleInterval)
     }
 
-    // Called once, from onStopClicked() — after `trackingState` has already
-    // advanced to `.finished` — with that state's final metrics, so the Live
-    // Activity's last-shown content reflects the session's actual totals.
+    // Called once per session (TrackingViewModel.endLiveActivity()): when it is saved or discarded from the stop
+    // sheet, or finished at the route's end, with its totals, which the Live Activity shows last.
     func end(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?) {
         stopHeartbeat()
         let ownID = ownActivityID

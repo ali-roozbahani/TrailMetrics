@@ -2,8 +2,8 @@
 //  TrackingViewModel+StopElsewhere.swift
 //  Tracking
 //
-//  The session ends outside the View's own buttons: the Live Activity's Stop. The screen leaves, as after the
-//  in-app Stop.
+//  The session ends outside the View's own buttons: the Live Activity's Stop. The screen leaves, as after
+//  Discard in the stop sheet.
 //
 
 import SharedKit
@@ -21,10 +21,10 @@ extension TrackingViewModel {
     /// The session was discarded outside this screen, by the Live Activity's Stop (the app target's
     /// `StopTrackingIntent`, `TrackingSessionManager.discardLiveOrStored()`, which also ends every Live Activity):
     /// a Tracking or Paused session went straight to Idle, or a screen opened for an offered session first saw
-    /// Idle (the discard came before its first look, `opensRestoredSession`). Every end this screen makes passes
-    /// through Finished (Stop, the route's end, then Finish or the finish card's Discard), so it never lands here.
+    /// Idle (the discard came before its first look, `opensRestoredSession`). A session this screen itself
+    /// saves or discards also goes to Idle: those leave through their own answer, not through here.
     func leaveAfterDiscardElsewhere() {
-        guard !isDiscarding else { return }
+        guard !isDiscarding, !isSessionSaved else { return }
         markLeaving()
     }
 }

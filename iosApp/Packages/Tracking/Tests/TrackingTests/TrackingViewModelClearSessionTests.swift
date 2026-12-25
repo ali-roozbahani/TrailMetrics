@@ -74,7 +74,7 @@ final class TrackingViewModelClearSessionTests: TrackingTestCase {
         XCTAssertNil(store.storedSession)
     }
 
-    func test_onStopClicked_atTheRouteEnd_keepsTheStoredSessionForFinish() async {
+    func test_theRouteEnd_keepsTheStoredSessionForFinish() async {
         let store = FakeTrackingSessionStore()
         let subject = await makeFinishedSubject(sessionStore: store)
 

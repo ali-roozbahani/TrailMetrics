@@ -107,7 +107,7 @@ final class TrackingViewModelTests: TrackingTestCase {
         XCTAssertEqual(subject.locationRepository.observeCallCount, 2)
     }
 
-    func test_onStopClicked_fromTracking_isFinishedSynchronouslyAndStopsService() async {
+    func test_onStopClicked_fromTracking_isPausedSynchronouslyWithTheSheetOpenAndKeepsTheService() async {
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
         let viewModel = subject.viewModel
         viewModel.onStartClicked()
@@ -116,17 +116,16 @@ final class TrackingViewModelTests: TrackingTestCase {
         viewModel.onStopClicked()
 
         // No waiting: onStopClicked() reads the manager's state back itself.
-        guard let finished = viewModel.trackingState as? TrackingStateFinished else {
-            return XCTFail("Expected Finished, got \(viewModel.trackingState)")
+        guard let paused = viewModel.trackingState as? TrackingStatePaused else {
+            return XCTFail("Expected Paused, got \(viewModel.trackingState)")
         }
-        XCTAssertEqual(finished.metrics.path, TrackingFixtures.movingPath)
-        XCTAssertFalse(viewModel.canStart, "A finished session that is not saved is not started over")
+        XCTAssertTrue(viewModel.isStopSheetOpen)
+        XCTAssertEqual(paused.metrics.path, TrackingFixtures.movingPath)
+        XCTAssertFalse(viewModel.canStart)
         XCTAssertFalse(viewModel.canPause)
-        XCTAssertFalse(viewModel.canResume)
-        XCTAssertFalse(viewModel.canStop)
-        XCTAssertTrue(viewModel.currentPath.isEmpty, "currentPath only covers Tracking and Paused")
+        XCTAssertFalse(viewModel.canFinish, "No finish card: the session is not finished")
         XCTAssertEqual(viewModel.currentMetrics?.path, TrackingFixtures.movingPath, "The numbers stay after Stop")
-        XCTAssertEqual(subject.serviceLauncher.stopCount, 1)
+        XCTAssertEqual(subject.serviceLauncher.stopCount, 0)
     }
 
     func test_onStartClicked_overAFinishedUnsavedSession_doesNothing() async {
@@ -134,8 +133,7 @@ final class TrackingViewModelTests: TrackingTestCase {
         let viewModel = subject.viewModel
         viewModel.onStartClicked()
         await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
-        viewModel.onStopClicked()
-        XCTAssertTrue(viewModel.trackingState is TrackingStateFinished)
+        await finishAsAtTheRouteEnd(subject)
 
         viewModel.onStartClicked()
 
@@ -145,16 +143,18 @@ final class TrackingViewModelTests: TrackingTestCase {
         XCTAssertEqual(subject.serviceLauncher.startCount, 1, "No second session was started")
     }
 
-    func test_onStopClicked_fromPaused_isFinished() async {
+    func test_onStopClicked_fromPaused_staysPausedWithTheSheetOpen() async {
         let viewModel = makeSubject().viewModel
         viewModel.onStartClicked()
         await waitUntil { viewModel.trackingState is TrackingStateTracking }
         viewModel.onPauseClicked()
         await waitUntil { viewModel.trackingState is TrackingStatePaused }
+        XCTAssertFalse(viewModel.isStopSheetOpen, "Pause opens no sheet")
 
         viewModel.onStopClicked()
 
-        XCTAssertTrue(viewModel.trackingState is TrackingStateFinished)
+        XCTAssertTrue(viewModel.trackingState is TrackingStatePaused)
+        XCTAssertTrue(viewModel.isStopSheetOpen)
     }
 
     // MARK: - Calories
@@ -247,15 +247,16 @@ final class TrackingViewModelTests: TrackingTestCase {
         XCTAssertNotEqual(viewModel.calories, caloriesBeforePause)
     }
 
-    func test_calories_afterStop_stayForTheFinishedSession() async {
-        let viewModel = makeSubject(
+    func test_calories_atTheRouteEnd_stayForTheFinishedSession() async {
+        let subject = makeSubject(
             updates: TrackingFixtures.movingUpdates,
             profile: UserProfile(weightKg: Self.weightKg)
-        ).viewModel
+        )
+        let viewModel = subject.viewModel
         viewModel.onStartClicked()
         await waitUntil { viewModel.calories != nil }
 
-        viewModel.onStopClicked()
+        await finishAsAtTheRouteEnd(subject)
 
         // recomputeCalories() reads currentMetrics, which includes Finished (the panel above Finish shows them).
         XCTAssertNotNil(viewModel.calories)
@@ -309,7 +310,7 @@ final class TrackingViewModelTests: TrackingTestCase {
 
         // Barrier: a later valid finish on the same ViewModel and repository. If the call
         // above had started a save, it would have been queued first.
-        viewModel.onStopClicked()
+        await finishAsAtTheRouteEnd(subject)
         var onSavedCallCount = 0
         viewModel.onFinishClicked(snapshotFilePath: "saved") { onSavedCallCount += 1 }
         await waitUntil { onSavedCallCount > 0 }
@@ -332,7 +333,7 @@ final class TrackingViewModelTests: TrackingTestCase {
             viewModel.currentPath.count == TrackingFixtures.movingPath.count
                 && subject.userProfileRepository.getUserProfileCallCount == 1
         }
-        viewModel.onStopClicked()
+        await finishAsAtTheRouteEnd(subject)
 
         var ignoredOnSavedCallCount = 0
         viewModel.onFinishClicked(snapshotFilePath: "ignored") { ignoredOnSavedCallCount += 1 }
