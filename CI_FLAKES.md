@@ -29,6 +29,22 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 > The failure was real and was never explained: the UI-test run hit its time limit after all 23 tests had passed (#672 read
 > its log), and why it did not end in time is not known. It has no entry and adds to no count.
 
+## ios-session-ended-notifier-removal-missed
+
+- Signature: job `local gate: iOS package tests`, step `iOS package tests`, test
+  `SessionEndedNotifierTests.test_start_twice_collectsOnce`, first error line "failed - Condition not met within 10.0 seconds"
+  (`SessionEndedNotifierTests.swift:173`, the wait for the removal of the notification)
+- Count: 1
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `session-ended-notifier-removal-race` (a new watch of the state after each post)
+- Learned: a collector of `currentState` can miss a state that is left at once, because a `StateFlow` keeps only its latest value.
+- Occurrences:
+  - 2026-12-25, local gate on commit 6c12ec45 (#727, which only adds a color; failed 11:28, the next gate run on the same commit
+    passed), re-run: no (a new gate run)
+- Notes: the failure itself was not reproduced (300 runs of the test on that commit passed), so the cause is read from the code. The
+  same missing removal, for a session discarded while the notification is being added, is reproduced by a test that fails on the old
+  code every time. The race in this class of 2026-12-01 (see `LiveActivityStopUITests` below) names no test, so it is not counted.
+
 ## tooling-cleaner-summary-only-sha-names
 
 - Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`,
@@ -352,7 +368,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 29 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 26 (the current name of the first two jobs' merged job)
+- Count: 30 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 27 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -481,6 +497,10 @@ run, and the jobs it hit are counted below.
     it waited 16:12:19Z to 16:27:20Z. Android and tooling passed. The full UI run of `main` on 83f1094a, which contains 17e59443
     (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test), was green, so the agent acknowledged
     the run itself (`scripts/main-ci-status.sh --ack 51622135830`).
+  - 2026-12-25, run 51776028364 (push to `main`, merge of #727, 51d3718d), the same job and the same lines (0 steps), re-run: no;
+    it waited 11:13:18Z to 11:28:18Z. Android and tooling passed. The full UI run of `main` on 51d3718d itself
+    (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent acknowledged the
+    run itself (`scripts/main-ci-status.sh --ack 51776028364`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on

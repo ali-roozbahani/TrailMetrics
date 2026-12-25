@@ -89,7 +89,8 @@ public final class SessionEndedNotifier: ObservableObject {
     /// The locale the body's metrics are formatted for, read at each post: a notifier has no view, so it takes the
     /// locale current at the time it posts (a change of region since the app started included). Tests fix it.
     private let locale: () -> Locale
-    private var tasks: [Task<Void, Never>] = []
+    private var eventTask: Task<Void, Never>?
+    private var stateTask: Task<Void, Never>?
 
     public convenience init(
         trackingSessionManager: TrackingSessionManager = KoinHelper().trackingSessionManager(),
@@ -115,33 +116,40 @@ public final class SessionEndedNotifier: ObservableObject {
     }
 
     deinit {
-        tasks.forEach { $0.cancel() }
+        eventTask?.cancel()
+        stateTask?.cancel()
     }
 
     /// Starts collecting; a second call does nothing, so there is one collection per instance.
     public func start() {
-        guard tasks.isEmpty else { return }
-        tasks.append(Task { [weak self] in
+        guard eventTask == nil else { return }
+        eventTask = Task { [weak self] in
             guard let flow = self?.trackingSessionManager.sessionsEndedByItself else { return }
             for await event in flow {
                 guard let self else { return }
                 await self.post(event)
             }
-        })
-        tasks.append(Task { [weak self] in
+        }
+        // At launch the state is Idle, and a notification kept from a process that died stays until it is tapped.
+        watchState(wasFinished: false)
+    }
+
+    /// Removes the notification when the state leaves Finished; `wasFinished` says whether it counts as Finished
+    /// before the first value. Replaces the watch that runs, so there is one at a time.
+    private func watchState(wasFinished: Bool) {
+        stateTask?.cancel()
+        stateTask = Task { [weak self] in
             guard let flow = self?.trackingSessionManager.currentState else { return }
-            var wasFinished = false
+            var wasFinished = wasFinished
             for await state in flow {
-                guard let self else { return }
+                guard let self, !Task.isCancelled else { return }
                 let isFinished = state is TrackingStateFinished
-                // Only a Finished session that ends removes it: at launch the state is Idle, and a notification
-                // kept from a process that died stays until it is tapped.
                 if wasFinished && !isFinished {
                     self.notificationCenter.removeDelivered(identifiers: [Self.notificationIdentifier])
                 }
                 wasFinished = isFinished
             }
-        })
+        }
     }
 
     private func post(_ event: SessionEndedByItself) async {
@@ -150,7 +158,7 @@ public final class SessionEndedNotifier: ObservableObject {
         let status = await notificationCenter.authorizationStatus()
         // Re-read after the await, on the main actor, as the Android notifier does under its lock: a session that
         // left Finished meanwhile (Finish saved it, a discard, another session's Finished) gets no post and no
-        // outcome; its removal has already run, so a post now would stay. The `add` below is the one await left.
+        // outcome; its removal has already run, so a post now would stay.
         guard isStillFinished(as: event) else { return }
         guard status == .authorized else {
             lastPostOutcome = .notAuthorized
@@ -166,6 +174,10 @@ public final class SessionEndedNotifier: ObservableObject {
                 body: String(localized: "\(distance) in \(time). Tap to save it.", bundle: .module)
             )
             lastPostOutcome = .posted
+            // The session can have left Finished during the `add`, and the running watch can have missed Finished
+            // altogether: `currentState` keeps only its latest value. A new watch gets the current state first, so
+            // it sees that the session has left, now or later.
+            watchState(wasFinished: true)
         } catch {
             lastPostOutcome = .failed
             notifierLogger.error("The session-ended notification was not posted: \(logName(of: error))")
