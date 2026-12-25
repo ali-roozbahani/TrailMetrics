@@ -55,7 +55,7 @@ class SessionEndedNotifier(
     private val started = AtomicBoolean(false)
     private val lock = Mutex()
 
-    /** The event whose notification this process shows; `null` for none, or for one of an earlier process. Under [lock]. */
+    /** The event whose notification this process shows, read and written under [lock]; `null` for none of its own. */
     private var shownEvent: SessionEndedByItself? = null
 
     @Volatile
