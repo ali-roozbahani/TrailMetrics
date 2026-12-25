@@ -15,7 +15,7 @@ final class TrailColorTests: XCTestCase {
     private let dark = UITraitCollection(userInterfaceStyle: .dark)
 
     func test_everyRole_resolvesToItsCatalogColorInLightAndDark() throws {
-        XCTAssertEqual(TrailColorRole.allCases.count, 38)
+        XCTAssertEqual(TrailColorRole.allCases.count, 39)
         for role in TrailColorRole.allCases {
             // Looked up by name first: for a missing color set this is nil and names the role, where `uiColor` traps.
             let catalogColor = try XCTUnwrap(
@@ -38,7 +38,8 @@ final class TrailColorTests: XCTestCase {
             .error: ["#BA1A1A", "#FFB4AB"],
             .surfaceContainer: ["#EEEEE8", "#1E201D"],
             .warning: ["#F4BF2A", "#F4BF2A"],
-            .onWarning: ["#3F2E00", "#3F2E00"]
+            .onWarning: ["#3F2E00", "#3F2E00"],
+            .location: ["#1A73E8", "#5B9CFF"]
         ]
         for (role, lightAndDark) in expected {
             let color = role.uiColor
@@ -109,6 +110,7 @@ final class TrailColorTests: XCTestCase {
         .warningContainer: TrailColor.warningContainer,
         .onWarningContainer: TrailColor.onWarningContainer,
         .waypoint: TrailColor.waypoint,
+        .location: TrailColor.location,
         .scrim: TrailColor.scrim
     ]
 

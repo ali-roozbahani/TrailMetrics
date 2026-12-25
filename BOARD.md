@@ -35,6 +35,17 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ## Epics
 
+### tracking-redesign
+- Type: epic
+- Area: domain, data, core, shared, androidApp, iosApp
+- Order: 50
+- Source: roadmap step P5, started by the owner on 2026-12-25
+- Problem: The Tracking screen does not match its approved design, `design/tracking/spec.md`: the layout in portrait and landscape, the 2D/3D view, the camera that follows and Re-center, the blue live location, and one Stop sheet with Save, Resume and Discard. Today only a completed route can be saved, and Stop (in the app, in the notification and in the Live Activity) discards the session. The owner asked for an epic on 2026-12-25; its plan is not written yet.
+- Done when: P5's definition of done in `docs/roadmap.md` is met on both platforms as the spec says, by the subtasks of a plan under `docs/epics/` that the owner approved; the ride test of 2D versus 3D is the owner's.
+- Refs: `design/tracking/spec.md`; `design/tracking/index.html`; `docs/roadmap.md` (P5); `android-tracking-service-restart-and-battery-killing`.
+- Roadmap step: P5
+- Design ids: tracking
+
 ### ios-release-readiness
 - Type: epic
 - Area: iosApp, shared, docs
@@ -132,7 +143,7 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Area: data (TrackingService), androidApp
 - Order: 680
 - Source: spike android/skills 2026-11-15
-- Problem: Needs a real Android device, which the agent does not have and the owner has not now; no test can show it. Doze and vendor background killers (the usual field complaint of trackers: "my run stopped") are not handled: nothing asks the user to exempt the app and nothing detects an unexpected stop. Settled on 2026-11-27 (owner, emulator, `kill -9` of the process during tracking): the system restarts `TrackingService` after about 1 s with no foreground-service exception, the restored session comes back Paused with the notice "Paused - 625 m, tap to continue", tapping it opens the app, Resume from the foreground continues recording, and the notification texts and its Stop action are right. Owner decision 2026-11-27: accepted behavior; a restored session is always Paused and recording continues only after the user's Resume in the foreground, so reading location from a background restart does not arise. Reason for a record: a device check the owner does at the Android release.
+- Problem: Needs a real Android device, which the agent does not have; no test can show it. Doze and vendor background killers (the usual field complaint of trackers: "my run stopped") are not handled: nothing asks the user to exempt the app and nothing detects an unexpected stop. Settled on 2026-11-27 (owner, emulator, `kill -9` of the process during tracking): the system restarts `TrackingService` after about 1 s with no foreground-service exception, the restored session comes back Paused with the notice "Paused - 625 m, tap to continue", tapping it opens the app, Resume from the foreground continues recording, and the notification texts and its Stop action are right. Owner decision 2026-11-27: accepted behavior; a restored session is always Paused and recording continues only after the user's Resume in the foreground, so reading location from a background restart does not arise. Reason for a record: a device check the owner does at the Android release.
 - Done when: at the Android release, the owner has tracked on one battery-optimised real device with Doze and the vendor's background killer active, the result is written down, and the owner decided what the app does about it (a code fix, a notice, or the accepted limit).
 - Refs: `data/src/androidMain/kotlin/dev/roozbahani/trailmetrics/data/tracking/TrackingService.kt`, `RestartAction.kt` (`handleRestart`); `tm-robustness` R2.
 
