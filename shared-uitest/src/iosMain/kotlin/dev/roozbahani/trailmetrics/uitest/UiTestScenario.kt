@@ -102,6 +102,19 @@ enum class UiTestScenario(
     ),
 
     /**
+     * As [RestoredPausedSession], with failures at the stop sheet: once the session was resumed, every save of it as
+     * Paused throws, so the unsaved-session warning comes together with the sheet that Stop opens; and the first
+     * `saveActivity` throws, so Save fails once and its retry succeeds.
+     */
+    FailedSavesAtStop(
+        seedsHistory = false,
+        heldCall = null,
+        failsDelete = false,
+        walksRoute = false,
+        sessionStore = UiTestSessionStore.StoresPausedSessionAndFailsAtStop
+    ),
+
+    /**
      * Empty history, nothing stored. The session store's read is held until release, as a slow
      * read at launch: the app must not offer Start while it lasts, and offers it after.
      */
@@ -284,7 +297,7 @@ enum class UiTestScenario(
             StoredTheme -> UiTestProductionThemeMode.AsStored
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession,
+            RestoredPausedSession, FailedSavesAtStop,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, StreakNotNear, StreakEndsTomorrow,
@@ -307,7 +320,7 @@ enum class UiTestScenario(
             ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession,
+            RestoredPausedSession, FailedSavesAtStop,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
             FailedThemeWrite, StreakNotNear, StreakEndsTomorrow, StreakEndsToday -> this
@@ -335,7 +348,7 @@ enum class UiTestScenario(
             RepeatRouteNear -> UiTestFixtures.start
             RepeatRouteTooFar -> UiTestFixtures.farFromEveryRoute
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
-            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession,
+            HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession, FailedSavesAtStop,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme, StreakNotNear,
@@ -366,11 +379,14 @@ enum class UiTestScenario(
             StreakEndsToday -> 6
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession,
+            RestoredPausedSession, FailedSavesAtStop,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme -> null
         }
+
+    /** Whether the first `saveActivity` throws; only [FailedSavesAtStop]. */
+    internal val firstSaveFails: Boolean get() = this == FailedSavesAtStop
 
     /** Whether the profile fake holds [UiTestFixtures.profile] from the start; every scenario but [NoProfile]. */
     internal val seedsProfile: Boolean get() = this != NoProfile
@@ -383,6 +399,9 @@ internal enum class UiTestSessionStore {
 
     /** Holds [UiTestFixtures.pausedSession], as an app killed while paused leaves it; every save succeeds. */
     StoresPausedSession,
+
+    /** Holds [UiTestFixtures.pausedSession]; a save of a Paused session throws once a Tracking one was saved. */
+    StoresPausedSessionAndFailsAtStop,
 
     /** Nothing stored; every save throws. */
     FailsEverySave,
@@ -402,7 +421,8 @@ internal enum class UiTestSessionStore {
     /** The production store's use for the three `Production` values; null for the in-memory fake. */
     val production: UiTestProductionSessionStore?
         get() = when (this) {
-            Empty, StoresPausedSession, FailsEverySave, FailsSavesAfterLocationIssue -> null
+            Empty, StoresPausedSession, StoresPausedSessionAndFailsAtStop, FailsEverySave,
+            FailsSavesAfterLocationIssue -> null
             ProductionReplacedByPausedSession -> UiTestProductionSessionStore.ReplacedByPausedSession
             ProductionAsStored -> UiTestProductionSessionStore.AsStored
             ProductionCleared -> UiTestProductionSessionStore.Cleared

@@ -9,6 +9,7 @@ import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
+import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.toSummary
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -97,7 +99,7 @@ internal class UiTestTrackingServiceLauncher : TrackingServiceLauncher {
 }
 
 /**
- * Returns [stored] (null for every scenario but the one with a saved session), after the hold of the
+ * Returns [stored] (null for every scenario but the ones with a saved session), after the hold of the
  * scenario that holds the read, and keeps nothing else,
  * so no UI test opens the Room database through the session store. A save throws as [sessionStore] says.
  */
@@ -106,9 +108,14 @@ internal class UiTestTrackingSessionStore(
     private val stored: StoredTrackingSession? = null,
     private val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty
 ) : TrackingSessionStore {
+    private val hasSavedTracking = MutableStateFlow(false)
+
     override suspend fun save(session: StoredTrackingSession) {
+        if (session.state is TrackingState.Tracking) hasSavedTracking.value = true
         val fails = when (sessionStore) {
             UiTestSessionStore.Empty, UiTestSessionStore.StoresPausedSession -> false
+            UiTestSessionStore.StoresPausedSessionAndFailsAtStop ->
+                hasSavedTracking.value && session.state is TrackingState.Paused
             UiTestSessionStore.FailsEverySave -> true
             UiTestSessionStore.FailsSavesAfterLocationIssue -> controls.hasReportedLocationIssue
             // A scenario on the production store never builds this fake (UiTestModule's sessionStoreOf).
@@ -166,7 +173,8 @@ internal class UiTestDirectionsRepository(
 /**
  * Keeps the history in a [MutableStateFlow], so [observeActivities] reflects saves and deletes
  * at once. A save assigns the next id from a counter and appends the record; a delete removes
- * the record and counts even if the id is already gone, unless the scenario fails deletes.
+ * the record and counts even if the id is already gone, unless the scenario fails deletes. The first save of a scenario
+ * with [UiTestScenario.firstSaveFails] throws and adds nothing.
  */
 internal class UiTestActivityHistoryRepository(
     private val scenario: UiTestScenario,
@@ -180,6 +188,7 @@ internal class UiTestActivityHistoryRepository(
             else -> emptyList()
         }
     )
+    private val isNextSaveFailing = MutableStateFlow(scenario.firstSaveFails)
     private val lastId = MutableStateFlow(activities.value.maxOfOrNull { it.id } ?: 0L)
 
     init {
@@ -190,6 +199,7 @@ internal class UiTestActivityHistoryRepository(
     @Throws(Exception::class, CancellationException::class)
     override suspend fun saveActivity(activity: ActivityRecord): Long {
         controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
+        if (isNextSaveFailing.getAndUpdate { false }) throw UiTestSaveFailedException()
         val id = lastId.updateAndGet { it + 1 }
         activities.update { it + activity.copy(id = id) }
         controls.countSave()
@@ -253,6 +263,9 @@ internal class UiTestMapViewModeRepository : MapViewModeRepository {
 /** The failure of storing [UiTestScenario.unstorableTheme]. */
 internal class UiTestThemeWriteFailedException :
     Exception("UI test scenario FailedThemeWrite: the theme was not stored")
+
+/** The failure of the first save of a scenario with [UiTestScenario.firstSaveFails]. */
+internal class UiTestSaveFailedException : Exception("UI test scenario FailedSavesAtStop: the activity was not saved")
 
 /** The failure of every delete in [UiTestScenario.FailedDelete]. */
 internal class UiTestDeleteFailedException : Exception("UI test scenario FailedDelete: delete failed")

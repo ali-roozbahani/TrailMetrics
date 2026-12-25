@@ -103,4 +103,10 @@ private fun sessionStoreOf(
 }
 
 private fun UiTestScenario.storedSession(): StoredTrackingSession? =
-    if (sessionStore == UiTestSessionStore.StoresPausedSession) UiTestFixtures.pausedSession else null
+    when (sessionStore) {
+        UiTestSessionStore.StoresPausedSession, UiTestSessionStore.StoresPausedSessionAndFailsAtStop ->
+            UiTestFixtures.pausedSession
+        UiTestSessionStore.Empty, UiTestSessionStore.FailsEverySave, UiTestSessionStore.FailsSavesAfterLocationIssue,
+        UiTestSessionStore.ProductionReplacedByPausedSession, UiTestSessionStore.ProductionAsStored,
+        UiTestSessionStore.ProductionCleared -> null
+    }
