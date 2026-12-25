@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
@@ -14,6 +15,7 @@ import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
@@ -234,6 +236,17 @@ internal class UiTestThemeModeRepository(private val unstorableTheme: ThemeMode?
     override suspend fun setThemeMode(mode: ThemeMode) {
         if (mode == unstorableTheme) throw UiTestThemeWriteFailedException()
         _themeMode.value = mode
+    }
+}
+
+/** Starts at [MapViewMode.TwoD], already read, and keeps a chosen view for this launch only. */
+internal class UiTestMapViewModeRepository : MapViewModeRepository {
+    private val _mapViewMode = MutableStateFlow<MapViewMode?>(MapViewMode.TwoD)
+    override val mapViewMode: StateFlow<MapViewMode?> = _mapViewMode.asStateFlow()
+
+    @Throws(Exception::class, CancellationException::class)
+    override suspend fun setMapViewMode(mode: MapViewMode) {
+        _mapViewMode.value = mode
     }
 }
 

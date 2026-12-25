@@ -9,7 +9,8 @@ package dev.roozbahani.trailmetrics.domain.model
  * without location events and equals what the next location event will account (no jump when it arrives).
  * Both add [millisSinceLastUpdate], so they cannot differ. A Resume sets
  * [TrackingMetrics.lastUpdateElapsedRealtimeMillis] to the resume time, so the pause is not counted.
- * [TrackingState.Paused] and [TrackingState.Finished] show the accounted time, [TrackingState.Idle] 0.
+ * [TrackingState.Paused] and [TrackingState.Finished] show the accounted time, [TrackingState.Idle] 0. While the
+ * session waits for its first fix ([isWaitingForFirstFix]) the time stands still.
  *
  * [nowElapsedRealtimeMillis] is `Clock.elapsedRealtimeMillis()`, the monotonic timebase of
  * [TrackingMetrics.lastUpdateElapsedRealtimeMillis]; never `Clock.nowMillis()`.
@@ -22,10 +23,11 @@ fun TrackingState.displayedElapsedMillis(nowElapsedRealtimeMillis: Long): Long =
 }
 
 /**
- * The recorded time from the last accounted update (a fix, a Start or a Resume) to [elapsedRealtimeMillis]: what a
- * location event, a Pause or a Stop adds (`UpdateTrackingStateUseCase`), and what the display adds while Tracking
- * ([displayedElapsedMillis]). The contract is monotonic input (`Clock.elapsedRealtimeMillis`), so this is never
+ * The recorded time from the last accounted update (a fix or a Resume) to [elapsedRealtimeMillis]: what a location
+ * event, a Pause or a Stop adds (`UpdateTrackingStateUseCase`), and what the display adds while Tracking
+ * ([displayedElapsedMillis]). 0 before the session's first fix, which is where the recorded time starts (owner
+ * decision of 2026-12-25). The contract is monotonic input (`Clock.elapsedRealtimeMillis`), so this is never
  * negative in practice; the clamp keeps these pure functions safe for any caller.
  */
 internal fun TrackingMetrics.millisSinceLastUpdate(elapsedRealtimeMillis: Long): Long =
-    (elapsedRealtimeMillis - lastUpdateElapsedRealtimeMillis).coerceAtLeast(0L)
+    if (hasFix()) (elapsedRealtimeMillis - lastUpdateElapsedRealtimeMillis).coerceAtLeast(0L) else 0L

@@ -44,6 +44,14 @@ class RouteCompletionTracker(private val plannedRoute: List<Coordinates>) {
         return RouteCompletionUpdate(progress, reachedNow)
     }
 
+    /**
+     * The session was paused before the end that [update] reported could finish it: the end is reported again at the
+     * next fix there while Tracking, or the session would never end by itself.
+     */
+    internal fun onEndNotTaken() {
+        hasReachedDestination = false
+    }
+
     private companion object {
         const val ROUTE_COMPLETION_THRESHOLD_METERS = 25.0
         const val ROUTE_COMPLETION_INDEX_MARGIN = 3

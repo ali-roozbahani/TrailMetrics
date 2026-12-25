@@ -42,6 +42,22 @@ class UnsavedSessionWarning internal constructor() {
         _isRaised.value = false
     }
 
+    /**
+     * [endSession] before [end] ends the session, so that a failed save of the ended state raises nothing. When [end]
+     * returns null the session goes on, and the warning is as it was before.
+     */
+    internal fun <T : Any> endSessionWith(end: () -> T?): T? {
+        val wasRaised = _isRaised.value
+        val hadWarned = hasWarnedThisSession.value
+        endSession()
+        val ended = end()
+        if (ended == null) {
+            hasWarnedThisSession.value = hadWarned
+            _isRaised.value = wasRaised
+        }
+        return ended
+    }
+
     /** A new session starts: a warning of the previous one that no screen showed is dropped. */
     internal fun startSession() {
         hasWarnedThisSession.value = false

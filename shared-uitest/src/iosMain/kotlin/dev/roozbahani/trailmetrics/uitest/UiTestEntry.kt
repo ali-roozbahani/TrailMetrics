@@ -77,5 +77,5 @@ fun doInitKoinIosForUiTest(scenario: UiTestScenario): UiTestControls {
 
 private fun clearStoredThemeMode() = NSUserDefaults.standardUserDefaults.removeObjectForKey(STORED_THEME_MODE_KEY)
 
-// Repeats ThemeModeRepositoryImpl's private key; UiTestThemeModeTest fails when the two differ.
+// Repeats the key ThemeModeRepositoryImpl stores the theme under; UiTestThemeModeTest fails when the two differ.
 private const val STORED_THEME_MODE_KEY = "theme_mode"

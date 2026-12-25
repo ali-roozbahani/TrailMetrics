@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.uitest
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
@@ -15,7 +16,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The bindings that replace the production ones in UI-test mode. With these eight overridden (a scenario
+ * The bindings that replace the production ones in UI-test mode. With these nine overridden (a scenario
  * with a [UiTestScenario.fixedNowEpochMillis] also fixes the wall clock and the time zone),
  * nothing resolves the Room database, the iOS location repository, the HTTP client or the
  * user-defaults storage, so Koin (whose singles are lazy) never creates them.
@@ -55,6 +56,7 @@ internal fun uiTestOverrideModule(
         UiTestUserProfileRepository(initialProfile = if (scenario.seedsProfile) UiTestFixtures.profile else null)
     }
     single<ThemeModeRepository> { themeModeRepositoryOf(scenario, productionThemeModeRepository) }
+    single<MapViewModeRepository> { UiTestMapViewModeRepository() }
     scenario.fixedNowEpochMillis?.let { now ->
         single<Clock> { UiTestFixedClock(now) }
         single<LocalTimeZone> { UiTestUtcTimeZone }

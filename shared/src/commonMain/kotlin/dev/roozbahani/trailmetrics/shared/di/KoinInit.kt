@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.data.di.commonModule
 import dev.roozbahani.trailmetrics.data.di.commonTrackingModule
 import dev.roozbahani.trailmetrics.data.di.databaseModule
 import dev.roozbahani.trailmetrics.data.di.directionsModule
+import dev.roozbahani.trailmetrics.data.di.mapViewModeModule
 import dev.roozbahani.trailmetrics.data.di.networkModule
 import dev.roozbahani.trailmetrics.data.di.routeDraftModule
 import dev.roozbahani.trailmetrics.data.di.themeModeModule
@@ -32,6 +33,7 @@ fun initKoin(appDeclaration: KoinAppDeclaration = {}): KoinApplication {
                 directionsModule,
                 routeDraftModule,
                 themeModeModule,
+                mapViewModeModule,
             ) + platformModules,
         )
     }
