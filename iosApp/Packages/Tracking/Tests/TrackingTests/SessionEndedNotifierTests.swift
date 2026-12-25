@@ -161,6 +161,21 @@ final class SessionEndedNotifierTests: TrackingTestCase {
         XCTAssertEqual(rig.notifier.lastPostOutcome, .posted)
     }
 
+    func test_aSessionThatLeavesFinishedWhileTheNotificationIsAdded_leavesNoNotification() async {
+        let center = FakeNotificationCenterClient(status: .authorized, holdsAdd: true)
+        let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate], center: center)
+        let viewModel = rig.subject.viewModel
+        viewModel.onStartClicked()
+        await waitUntil { center.isWaitingInAdd }
+
+        viewModel.onDiscardClicked()
+        await waitUntil { rig.subject.trackingSessionManager.currentState.value is TrackingStateIdle }
+        center.releaseAdd()
+
+        await waitUntil { center.posted.count == 1 && center.delivered.isEmpty }
+        XCTAssertTrue(center.delivered.isEmpty, "The notification of a discarded session stays")
+    }
+
     func test_start_twice_collectsOnce() async {
         let rig = makeRig(updates: [TrackingFixtures.movingUpdates[0], Self.endUpdate])
         rig.notifier.start()

@@ -29,6 +29,22 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 > The failure was real and was never explained: the UI-test run hit its time limit after all 23 tests had passed (#672 read
 > its log), and why it did not end in time is not known. It has no entry and adds to no count.
 
+## ios-session-ended-notifier-removal-missed
+
+- Signature: job `local gate: iOS package tests`, step `iOS package tests`, test
+  `SessionEndedNotifierTests.test_start_twice_collectsOnce`, first error line "failed - Condition not met within 10.0 seconds"
+  (`SessionEndedNotifierTests.swift:173`, the wait for the removal of the notification)
+- Count: 1
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `session-ended-notifier-removal-race` (a new watch of the state after each post)
+- Learned: a collector of `currentState` can miss a state that is left at once, because a `StateFlow` keeps only its latest value.
+- Occurrences:
+  - 2026-12-25, local gate on commit 6c12ec45 (#727, which only adds a color; failed 11:28, the next gate run on the same commit
+    passed), re-run: no (a new gate run)
+- Notes: the failure itself was not reproduced (300 runs of the test on that commit passed), so the cause is read from the code. The
+  same missing removal, for a session discarded while the notification is being added, is reproduced by a test that fails on the old
+  code every time. The race in this class of 2026-12-01 (see `LiveActivityStopUITests` below) names no test, so it is not counted.
+
 ## tooling-cleaner-summary-only-sha-names
 
 - Signature: job `Repo tooling — policy checks and script self-tests`, step `Script self-tests`,
