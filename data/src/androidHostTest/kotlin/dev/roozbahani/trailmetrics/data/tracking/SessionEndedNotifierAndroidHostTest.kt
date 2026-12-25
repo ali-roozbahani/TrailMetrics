@@ -435,4 +435,22 @@ class SessionEndedNotifierBufferedEventAndroidHostTest : SessionEndedNotifierHos
         assertTrue(text.isNotEmpty() && finished.metrics.distanceMeters > 0.0, text)
         assertEquals(SessionEndedPostOutcome.Posted, notifier.lastPostOutcome)
     }
+
+    @Test
+    fun `5 a session that leaves Finished during the post, before the state is watched, leaves no notification`() {
+        walkAPlannedSessionToItsEnd()
+        registerLauncherActivity()
+        val textsThatDiscard = object : NotificationMetricTexts by metricTexts {
+            override fun elapsedTime(millis: Long): String {
+                runBlocking { manager.clearSession() }
+                return metricTexts.elapsedTime(millis)
+            }
+        }
+        val discardedDuringThePost = SessionEndedNotifier(context, logger, textsThatDiscard, notifierScope)
+
+        discardedDuringThePost.start(manager)
+
+        assertEquals(SessionEndedPostOutcome.Posted, discardedDuringThePost.lastPostOutcome)
+        assertNull(posted, "the notification of a session that was already discarded stays")
+    }
 }

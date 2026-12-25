@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -136,6 +137,19 @@ class SessionEndedNotifier(
             .build()
         notificationManager.notify(NOTIFICATION_ID, notification)
         lastPostOutcome = SessionEndedPostOutcome.Posted
+        removeOnceLeft(manager, event)
+    }
+
+    /**
+     * Removes the notification of [event]'s session when that session leaves Finished, also when it has left
+     * already. The collector of [start] alone can miss it: `currentState` keeps only its latest value, so a Finished
+     * that is left at once is never seen there.
+     */
+    private fun removeOnceLeft(manager: TrackingSessionManager, event: SessionEndedByItself) {
+        scope.launch {
+            manager.currentState.first { it != event.finishedState }
+            cancelNotification()
+        }
     }
 
     private fun notificationManager(): NotificationManager =

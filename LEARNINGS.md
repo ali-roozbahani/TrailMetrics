@@ -1228,3 +1228,4 @@ another. A `StateFlow` keeps only its latest value, so a session that leaves Fin
 Idle again, and nothing is removed. The state can also be left while the system still adds the notification: the removal then comes
 first and the notification stays. So the notifier starts a new watch after each post, which counts as "was Finished" and gets the
 current state first. A collector that must see a change starts from what it already knows, not from what it hopes to observe.
+Android's notifier had the same gap; there each post starts its own wait for the session to leave Finished.

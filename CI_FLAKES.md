@@ -368,7 +368,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 30 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 27 (the current name of the first two jobs' merged job)
+- Count: 31 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 28 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -501,6 +501,10 @@ run, and the jobs it hit are counted below.
     it waited 11:13:18Z to 11:28:18Z. Android and tooling passed. The full UI run of `main` on 51d3718d itself
     (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent acknowledged the
     run itself (`scripts/main-ci-status.sh --ack 51776028364`).
+  - 2026-12-25, run 51787502706 (push to `main`, merge of #729, 630b9288), the same job and the same lines (0 steps), re-run: no;
+    it waited 12:48:26Z to 13:03:27Z. Tooling passed; #729 changed iOS code only, so no Android job ran. The full UI run of `main` on
+    630b9288 itself (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent
+    acknowledged the run itself (`scripts/main-ci-status.sh --ack 51787502706`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
