@@ -8,7 +8,7 @@
 #   scripts/main-ui-run.sh --status         the last full run and whether one is due for origin/main, from any
 #                                           branch (never fails the caller)
 #   scripts/main-ui-run.sh --state-file     print the path of the state file
-#   scripts/main-ui-run.sh --run            run now, due or not
+#   scripts/main-ui-run.sh --run            run now, due or not ("What is not run again" below holds here too)
 #   scripts/main-ui-run.sh --release        before a release: run when due, then exit 0 only when the full run
 #                                           of the current main is green
 #   scripts/main-ui-run.sh --self-test
@@ -29,12 +29,23 @@
 # scripts/lib/project-config.sh) give the platforms and their suites (`ui_suites`: label, command, limit key, log suffix),
 # `state_dir`, and `workspace`, where the logs go.
 #
+# What is not run again (owner decision of 2026-12-25): the first suite of a platform, when the gate of the last merged pull
+# request ran the whole of it and passed, and main's files are identical to the files it tested. The script decides it from
+# the gate's own records, and every one of these must hold, or the suite runs:
+#   - the last record of the suite (`scripts/ui-flake.sh --last`) is a pass of the gate, of the full suite, not of a selection;
+#   - the tree in that record is the tree of main's commit, and of the commit the record names;
+#   - that commit contains main's previous commit, so it is the last merged change and not an older one with the same files;
+#   - the whole gate passed on that commit (`.gate-passed-heads` in the git dir, which scripts/pre-push-check.sh writes).
+# A platform's later suites (the Release smoke test) are not in the gate, so they always run. It holds for every option that
+# runs. A suite that is not run again counts as pass; the output says so, and so does the last field of the state line,
+# `by-gate=<platform id>[,<platform id>]@<short sha>`, which is there only then.
+#
 # A red suite says why (entry 427): `fail (test failure)`, `fail (time limit after all <n> tests passed)` or `fail (time
 # limit, tests still running or not known)`, in its own line, in the run's last line and in the queue entry. All three are
 # red. The flake record names the suite (scripts/ui-flake.sh `--suite`), so a pass is compared with the same suite only.
 #
 # A run needs the clone on a clean `main` that equals `origin/main` (the git-ignored secrets files live in this clone),
-# fetches first, runs every suite of the settings in their order (a suite can be one that runs here and not in the per-PR
+# fetches first, runs every suite of the settings (but what is not run again) in their order (a suite can be one that runs here and not in the per-PR
 # gate: the Release-configuration smoke test of an app, owner decision of 2026-12-08)
 # under heavy-run and the gate's time limits (config/ui-test-limits.properties, the line of the suite's limit key), runs all of them even when one is red, and has no retry: red is red
 # (the project's testing skill, project-profile). A platform's result is pass only when all its suites passed. A red run
@@ -172,6 +183,23 @@ failure_kind() {
     if [ -n "$n" ]; then echo "time limit after all $n tests passed"; else echo "time limit, tests still running or not known"; fi
 }
 
+# gate_covers <platform id>: 0 with COVERED_SHA set when the gate's recorded pass covers the platform's first suite on main's
+# HEAD (the conditions are in the header). Anything missing, unreadable or different is a no.
+gate_covers() {
+    local line sha platform result context scope suite tree passed _
+    COVERED_SHA=""
+    line="$(cd "$ROOT" && "$SCRIPT_DIR/ui-flake.sh" --last --platform "$1" 2>/dev/null)" && [ -n "$line" ] || return 1
+    IFS=$'\t' read -r _ sha platform result context _ scope suite tree <<< "$line"
+    [ "$platform $result $context $scope $suite" = "$1 pass gate full -" ] || return 1
+    [[ "$sha" =~ ^[0-9a-f]{40}$ && "$tree" =~ ^[0-9a-f]{40}$ ]] || return 1
+    [ "$(git -C "$ROOT" rev-parse --verify -q 'HEAD^{tree}')" = "$tree" ] || return 1
+    [ "$(git -C "$ROOT" rev-parse --verify -q "$sha^{tree}" 2>/dev/null)" = "$tree" ] || return 1
+    git -C "$ROOT" merge-base --is-ancestor 'HEAD^1' "$sha" 2>/dev/null || return 1
+    passed="$(git -C "$ROOT" rev-parse --path-format=absolute --git-path .gate-passed-heads 2>/dev/null)" || return 1
+    grep -qxF -- "$sha" "$passed" 2>/dev/null || return 1
+    COVERED_SHA="$sha"
+}
+
 run_suite() { # <platform id> <label> <limit> <logfile> <suite name, or - for the platform's first> <command> [<argument>...]: prints pass or fail (<kind>)
     local platform="$1" label="$2" limit="$3" log="$4" suite="$5" command="$6" status kind
     shift 6
@@ -243,6 +271,7 @@ missing_limits() {
 
 do_run() {
     local sha started result tmpstate keys row id label rest prefix state_line="" said=""
+    local covered="" covered_sha="" note
     local missed="" failing="" results="" failed_logs="" kinds="" seen=" " suite passed one i n=0
     local -a suites words ids outcomes logs
     [ -z "$SETTINGS_PROBLEM" ] || die "$SETTINGS_PROBLEM: no run"
@@ -265,8 +294,17 @@ do_run() {
         logs[i]="$prefix-${words[3]}.log"
         # The platform's first suite is `-` for the flake history (the gate runs it); a later one is named by its log suffix.
         case "$seen" in *" ${words[0]} "*) suite="${words[3]}" ;; *) suite=-; seen="$seen${words[0]} " ;; esac
-        outcomes[i]="$(run_suite "${words[0]}" "$label" "$(ui_test_limit "${words[2]}")" "${logs[i]}" "$suite" "${words[@]:4}")"
-        results="$results, $label: ${outcomes[i]}"
+        note=""
+        if [ "$suite" = - ] && gate_covers "${words[0]}"; then
+            outcomes[i]=pass
+            covered="$covered${covered:+,}${words[0]}"
+            covered_sha="$COVERED_SHA"
+            note=" (in the gate of $(short "$covered_sha"), same files)"
+            echo "main-ui-run: $label: not run again, the whole suite passed in the gate of $(short "$covered_sha") on the same files"
+        else
+            outcomes[i]="$(run_suite "${words[0]}" "$label" "$(ui_test_limit "${words[2]}")" "${logs[i]}" "$suite" "${words[@]:4}")"
+        fi
+        results="$results, $label: ${outcomes[i]}$note"
         if [ "${outcomes[i]}" != pass ]; then
             result=red
             failing="$failing, $label"
@@ -286,10 +324,11 @@ do_run() {
         state_line="$state_line $id=$passed"
         said="$said, $label $passed"
     done <<< "$PLATFORMS"
+    [ -z "$covered" ] || state_line="$state_line by-gate=$covered@$(short "$covered_sha")"
     mkdir -p "$(dirname "$STATE")" && tmpstate="$STATE.tmp.$$" \
         && printf '%s %s %s%s\n' "$sha" "$result" "$started" "$state_line" > "$tmpstate" \
         && mv "$tmpstate" "$STATE" || die "cannot write the state file $STATE"
-    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}"
+    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}${covered:+; not run again, passed in the gate on the same files: $covered}"
     if [ "$result" = green ]; then
         rm -f "${logs[@]}"
         echo "$sha" > "$STATE.green" || die "cannot write $STATE.green"
@@ -349,6 +388,90 @@ cmd_status() {
         [ "${pending:-0}" = 0 ] || echo "local UI flakes not yet logged in CI_FLAKES.md: $pending (scripts/ui-flake.sh --pending)"
     fi
     return 0
+}
+
+# The self-test's cases of what is not run again. They use self_test's `clone`, `run`, `tmp`, `t`, `commit`, `ran` and `fails`.
+gate_covers_cases() {
+    local passed="$clone/.git/.gate-passed-heads" history="$WF_UI_FLAKE_DIR/history.tsv" n=0 gated="" red_task
+    # pull_request <what the gate did on it>...: a branch from main with one code change; each argument is
+    # `<platform>:<pass|fail>[:selected]`, recorded as the gate records it, or `gate-passed`. `gated` is its commit.
+    pull_request() {
+        local arg selected
+        n=$((n + 1))
+        git -C "$clone" switch -q -c "pr$n" && echo "$n" > "$clone/androidApp/Covered.kt"
+        git -C "$clone" add -A && git -C "$clone" commit -q -m "pr$n"
+        gated="$(git -C "$clone" rev-parse HEAD)"
+        [ -z "${DIRTY:-}" ] || echo dirty > "$clone/untracked.txt"
+        for arg in "$@"; do
+            if [ "$arg" = gate-passed ]; then echo "$gated" >> "$passed"; continue; fi
+            selected=""
+            case "$arg" in *:selected) selected=--selected; arg="${arg%:selected}" ;; esac
+            "$clone/scripts/ui-flake.sh" --record --platform "${arg%%:*}" --result "${arg#*:}" --log /dev/null \
+                --context gate ${selected:+"$selected"} >/dev/null
+        done
+        rm -f "$clone/untracked.txt"
+        git -C "$clone" switch -q main
+    }
+    squash() {
+        git -C "$clone" merge -q --squash "pr$n" >/dev/null 2>&1 && git -C "$clone" commit -q -m "pr$n (#$n)" \
+            && git -C "$clone" push -q origin main 2>/dev/null
+    }
+    # covered_run <name> <the suites that must run, as the stubs write them> [<option>]
+    covered_run() {
+        local want="$2" got before
+        before="$(ran)"
+        t "$1" 0 "" "$run" "${3:---run}"
+        got="$(tail -n +"$((before + 1))" "$WF_TEST_RAN" | sed 's/^ran //; s/ *$//' | paste -sd, -)"
+        if [ "$got" = "$want" ]; then echo "ok   $1: ran '$want'"
+        else echo "FAIL $1: wanted '$want' to run, got '$got'"; fails=$((fails + 1)); fi
+    }
+    local smoke="ios --release-smoke"
+    local all="android,ios,$smoke"
+
+    pull_request android:pass ios:pass gate-passed; squash
+    t "covered: a run is still due after the merge" 0 "DUE" "$run" --due
+    covered_run "covered: both whole suites passed in the gate, --auto runs the smoke test only" "$smoke" --auto
+    grep -q " android=pass ios=pass by-gate=android,ios@${gated:0:8}$" "$WF_MAIN_UI_STATE" && echo "ok   covered: the state names the gate's commit" \
+        || { echo "FAIL covered: the state is $(cat "$WF_MAIN_UI_STATE")"; fails=$((fails + 1)); }
+    t "covered: the output says what did not run" 0 "iOS UI tests: not run again, the whole suite passed in the gate of ${gated:0:8} on the same files" "$run" --run
+    t "covered: a red smoke test is still red" 1 "Android pass, iOS fail: red" env WF_TEST_FAIL=smoke "$run" --run
+    red_task="$tmp/logs/task-main-ui-red-$(git -C "$clone" rev-parse HEAD | cut -c1-7).md"
+    t "covered: its queue entry says where the other suites passed" 0 "iOS UI tests: pass (in the gate of ${gated:0:8}, same files), iOS Release smoke test: fail" cat "$red_task"
+    pull_request android:pass ios:pass gate-passed; squash
+    covered_run "covered: --release runs the smoke test" "$smoke" --release
+
+    pull_request android:pass gate-passed; squash
+    covered_run "a platform the gate did not run: its suite runs" "ios,$smoke"
+    pull_request android:pass ios:pass:selected gate-passed; squash
+    covered_run "a selection is not the whole suite: the suite runs" "ios,$smoke"
+    pull_request android:pass ios:pass ios:fail gate-passed; squash
+    covered_run "a later failure of the suite: the suite runs" "ios,$smoke"
+    pull_request android:pass ios:pass; squash
+    covered_run "the whole gate has no pass on the commit: all run" "$all"
+    DIRTY=1; pull_request android:pass ios:pass gate-passed; DIRTY=""; squash
+    covered_run "the gate ran with an uncommitted file: all run" "$all"
+    pull_request android:pass ios:pass gate-passed; commit docs/between.md "merged in between"; squash
+    covered_run "main has one file more than the gate tested, a doc: all run" "$all"
+    # The merge commit itself has another change: main's previous commit is in the tested one, only the files differ.
+    pull_request android:pass ios:pass gate-passed
+    git -C "$clone" merge -q --squash "pr$n" >/dev/null 2>&1; commit docs/in-the-merge.md "changed in the merge"
+    covered_run "the merge commit has a file the gate did not test: all run" "$all"
+    pull_request android:pass ios:pass gate-passed; squash
+    printf 'cut line\n' >> "$history"
+    covered_run "a history line that cannot be read: all run" "$all"
+    pull_request android:pass ios:pass gate-passed; squash
+    mv "$history" "$history.away"
+    covered_run "no history: all run" "$all"
+    mv "$history.away" "$history"
+    pull_request android:pass ios:pass gate-passed; squash
+    mv "$passed" "$passed.away"
+    covered_run "no record of passed gates: all run" "$all"
+    mv "$passed.away" "$passed"
+    # The files are back at a tested state after two more commits: the older gate's change is not the last merged one.
+    pull_request android:pass ios:pass gate-passed; squash
+    commit androidApp/Later.kt later
+    git -C "$clone" rm -q androidApp/Later.kt && git -C "$clone" commit -q -m "back again" && git -C "$clone" push -q origin main 2>/dev/null
+    covered_run "the same files as an older merged change: all run" "$all"
 }
 
 # The self-test's cases in another project: the platform `web` with two suites (one with an argument of two words), `desk` with none, state and
@@ -559,6 +682,7 @@ STUB
     # Two: the iOS UI tests' and, per suite since entry 427, the smoke test's own (it failed, only Android code changed,
     # then it passed); before, the smoke test's pass was compared with the UI tests' failure.
     t "--status reports the pending local flakes" 0 "local UI flakes not yet logged in CI_FLAKES.md: 2" "$run" --status
+    gate_covers_cases
     git -C "$clone" switch -q -c topic
     t "not on main: exit 2" 2 "not on main" "$run" --run
     # --status judges origin/main from a branch (entry 462): not UNKNOWN, and the branch's own code and tree do not count.
