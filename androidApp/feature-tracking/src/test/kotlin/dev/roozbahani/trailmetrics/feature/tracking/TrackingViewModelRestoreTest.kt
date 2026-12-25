@@ -318,13 +318,14 @@ class TrackingViewModelRestoreTest {
     // region the next Tracking screen after a session ended
 
     @Test
-    fun `after Stop discarded the session a new ViewModel over the same manager shows Start`() =
+    fun `after the stop sheet discarded the session a new ViewModel over the same manager shows Start`() =
         runTest(testScheduler) {
             val manager = newSessionManager()
             val first = createViewModel(manager)
             first.onAction(TrackingAction.Start(START))
             testScheduler.runCurrent()
             first.onAction(TrackingAction.Stop)
+            first.onAction(TrackingAction.Discard)
             testScheduler.runCurrent()
             assertNull(store.stored)
 

@@ -10,12 +10,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import dev.roozbahani.trailmetrics.feature.tracking.R as TrackingR
 
 /**
  * With `android:enableOnBackInvokedCallback="true"` (predictive back), the system sends back to the app's
- * `OnBackInvokedCallback` instead of calling `onBackPressed`; the Tracking screen's `BackHandler` must still ask before
- * a live session is left. Not provable on the JVM: Robolectric's manifest parser does not read the attribute, and only
+ * `OnBackInvokedCallback` instead of calling `onBackPressed`; the Tracking screen's `BackHandler` must still ask, with
+ * the stop sheet, before a live session is left, and back on the sheet, which has a window of its own, must close it. Not provable on the JVM: Robolectric's manifest parser does not read the attribute, and only
  * a real device sends a system back through `OnBackInvokedCallback`. (Names are camelCase: backtick names do not dex
  * at minSdk 26.)
  */
@@ -34,23 +35,22 @@ class BackDuringLiveSessionConfirmsTest {
 
         device.pressBack()
 
-        val title = context.getString(TrackingR.string.dialog_exit_tracking_title)
+        val sheetTitle = By.pkg(session.packageName).text(context.getString(TrackingR.string.title_stop_sheet))
         assertNotNull(
-            device.wait(Until.findObject(By.pkg(session.packageName).text(title)), LiveSessionRule.WAIT_MS),
+            device.wait(Until.findObject(sheetTitle), LiveSessionRule.WAIT_MS),
             "system back on the Tracking screen of a live session did not ask before leaving it. " +
                 session.screenState()
         )
+        assertIs<TrackingState.Paused>(session.manager.currentState.value, "the session is not paused under the sheet")
 
-        val keepRecording = context.getString(TrackingR.string.dialog_exit_tracking_dismiss)
-        assertNotNull(
-            device.findObject(By.pkg(session.packageName).text(keepRecording)),
-            "the confirmation has no button to stay"
-        ).click()
+        device.pressBack()
+
         assertNotNull(
             device.wait(Until.findObject(By.pkg(session.packageName).text(pauseLabel())), LiveSessionRule.WAIT_MS),
-            "staying after the confirmation did not leave the Tracking screen on top. ${session.screenState()}"
+            "system back on the stop sheet did not go back to the recording Tracking screen. ${session.screenState()}"
         )
         assertIs<TrackingState.Tracking>(session.manager.currentState.value, "the session did not go on recording")
+        assertTrue(device.wait(Until.gone(sheetTitle), LiveSessionRule.WAIT_MS), "the stop sheet is still shown")
     }
 
     private fun pauseLabel() = context.getString(TrackingR.string.btn_tracking_pause)

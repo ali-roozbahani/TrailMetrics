@@ -10,6 +10,7 @@ import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
@@ -23,6 +24,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +59,17 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
     val userProfileRepository = FakeUserProfileRepository(PROFILE)
     val activityHistoryRepository = FakeActivityHistoryRepository()
     val store = FakeTrackingSessionStore()
+
+    /** When set, clearing the stored session suspends until it is completed. */
+    var storeClearGate: CompletableDeferred<Unit>? = null
+
+    private val gatedStore = object : TrackingSessionStore by store {
+        override suspend fun clear() {
+            storeClearGate?.await()
+            store.clear()
+        }
+    }
+
     val sessionManager = TrackingSessionManager(
         locationRepository = locationRepository,
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
@@ -64,7 +77,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         speedCalculator = SpeedCalculator(),
         clock = clock,
         logger = FakeLogger(),
-        trackingSessionStore = store,
+        trackingSessionStore = gatedStore,
         scope = sessionScope
     )
 
@@ -111,6 +124,12 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
     fun walkTwoFixes() {
         receiveLocation(NEXT, millisAfterStart = 0L)
         receiveLocation(NEAR_END, millisAfterStart = 60_000L)
+    }
+
+    /** 222 m in one minute, more than the 200 m a session needs to be saved. Without a plan it goes on. */
+    fun walkSaveableDistance() {
+        receiveFirstFixAtStart()
+        receiveLocation(END, millisAfterStart = 60_000L)
     }
 
     /** Time passes with no location event: the monotonic clock and the coroutines' virtual time move together. */

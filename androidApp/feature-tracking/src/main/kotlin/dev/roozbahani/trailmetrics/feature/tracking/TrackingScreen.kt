@@ -223,72 +223,12 @@ fun TrackingScreen(
     val cameraPositionState = rememberCameraPositionState()
     val context = LocalContext.current
 
-    var showExitConfirmation by remember { mutableStateOf(false) }
     val hasActiveSession = state.canStop
 
-    BackHandler(enabled = hasActiveSession) {
-        showExitConfirmation = true
-    }
+    BackHandler(enabled = hasActiveSession) { onAction(TrackingAction.Stop) }
 
     val onBackRequested: () -> Unit = {
-        if (hasActiveSession) {
-            showExitConfirmation = true
-        } else {
-            platformActions.navigateBack()
-        }
-    }
-
-    if (showExitConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showExitConfirmation = false },
-            title = { Text(stringResource(R.string.dialog_exit_tracking_title)) },
-            text = { Text(stringResource(R.string.dialog_exit_tracking_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showExitConfirmation = false
-                    onAction(TrackingAction.Stop)
-                    platformActions.navigateBack()
-                }) {
-                    Text(stringResource(R.string.dialog_exit_tracking_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitConfirmation = false }) {
-                    Text(stringResource(R.string.dialog_exit_tracking_dismiss))
-                }
-            }
-        )
-    }
-
-    var showDiscardConfirmation by remember { mutableStateOf(false) }
-    // A confirmation the session's end closed (a save, a discard elsewhere) is not opened again by the next finish.
-    LaunchedEffect(state.canDiscard) {
-        if (!state.canDiscard) showDiscardConfirmation = false
-    }
-
-    // Only while a finished session can be discarded: a dialog left open over a saved or discarded one does nothing.
-    if (showDiscardConfirmation && state.canDiscard) {
-        AlertDialog(
-            onDismissRequest = { showDiscardConfirmation = false },
-            title = { Text(stringResource(R.string.dialog_discard_finished_title)) },
-            text = { Text(stringResource(R.string.dialog_discard_finished_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardConfirmation = false
-                        onAction(TrackingAction.DiscardFinished)
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.dialog_discard_finished_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardConfirmation = false }) {
-                    Text(stringResource(R.string.dialog_discard_finished_dismiss))
-                }
-            }
-        )
+        if (hasActiveSession) onAction(TrackingAction.Stop) else platformActions.navigateBack()
     }
 
     LaunchedEffect(initialStartPoint) {
@@ -336,12 +276,71 @@ fun TrackingScreen(
 
     val currentLocation = state.currentPath.lastOrNull()
 
-    // Set from a Finish tap until the snapshot path (or null) is delivered, so a repeated tap doesn't
+    // Set from a tap on Finish or Save until the snapshot path (or null) is delivered, so a repeated tap doesn't
     // write a second file. Leaving the composition cancels the save: its file is deleted, no Finish is sent.
     var isSnapshotPending by remember { mutableStateOf(false) }
     val snapshotScope = rememberCoroutineScope()
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
+
+    // Finish on the completed card and Save on the stop sheet.
+    val onSave: () -> Unit = {
+        val map = googleMapRef
+        val retainedPath = state.retainedSnapshotPath
+        if (retainedPath != null) {
+            // A failed save kept its file; the retry reuses it.
+            onAction(TrackingAction.Finish(retainedPath))
+        } else if (map == null) {
+            onAction(TrackingAction.Finish(null))
+        } else if (!isSnapshotPending) {
+            isSnapshotPending = true
+            snapshotScope.launch {
+                val filePath = try {
+                    map.finishSnapshot(state.currentPath, finishSnapshotBox(mapSize, density))
+                        ?.let { platformActions.saveSnapshot(it) }
+                } finally {
+                    isSnapshotPending = false
+                }
+                onAction(TrackingAction.Finish(filePath))
+            }
+        }
+    }
+
+    // The session must not change while its picture is taken; the ViewModel, which refuses the same once it saves,
+    // knows of the save only when the picture is there. Read at the tap: a second tap can come before the buttons
+    // are drawn disabled.
+    val onSessionAnswer: (TrackingAction) -> Unit = { if (!isSnapshotPending) onAction(it) }
+
+    // Saveable, so the question is still there after a rotation, as the sheet under it is.
+    var showDiscardConfirmation by rememberSaveable { mutableStateOf(false) }
+
+    if (state.isStopSheetShown) {
+        StopSheet(
+            state = state,
+            isSaving = isSnapshotPending || state.isSaveStarted,
+            onSave = onSave,
+            onDiscard = { showDiscardConfirmation = true },
+            onAction = onSessionAnswer
+        )
+    }
+
+    val hasSessionToDiscard = state.canDiscard || state.isStopSheetShown
+    // A confirmation the session's end closed (a save, a discard elsewhere) is not opened again by the next one.
+    LaunchedEffect(hasSessionToDiscard) {
+        if (!hasSessionToDiscard) showDiscardConfirmation = false
+    }
+
+    // Only while there is a session to discard: a dialog left open over a saved or discarded one does nothing. After
+    // the sheet, so its window is above the sheet's.
+    if (showDiscardConfirmation && hasSessionToDiscard) {
+        DiscardDialog(
+            onConfirm = {
+                showDiscardConfirmation = false
+                onSessionAnswer(TrackingAction.Discard)
+            },
+            onDismiss = { showDiscardConfirmation = false }
+        )
+    }
 
     Scaffold { innerPadding ->
         Box(
@@ -459,30 +458,7 @@ fun TrackingScreen(
                                         }
                                     }
                                     Button(
-                                        onClick = {
-                                            val map = googleMapRef
-                                            val retainedPath = state.retainedSnapshotPath
-                                            if (retainedPath != null) {
-                                                // A failed save kept its file; the retry reuses it.
-                                                onAction(TrackingAction.Finish(retainedPath))
-                                            } else if (map != null) {
-                                                if (!isSnapshotPending) {
-                                                    isSnapshotPending = true
-                                                    snapshotScope.launch {
-                                                        val filePath = try {
-                                                            val box = finishSnapshotBox(mapSize, density)
-                                                            map.finishSnapshot(state.currentPath, box)
-                                                                ?.let { platformActions.saveSnapshot(it) }
-                                                        } finally {
-                                                            isSnapshotPending = false
-                                                        }
-                                                        onAction(TrackingAction.Finish(filePath))
-                                                    }
-                                                }
-                                            } else {
-                                                onAction(TrackingAction.Finish(null))
-                                            }
-                                        }
+                                        onClick = onSave
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,
@@ -537,8 +513,8 @@ fun TrackingScreen(
                                 }
                             }
                             if (state.canStop) {
-                                Button( // Stop: asks first, with the same dialog as Back
-                                    onClick = { showExitConfirmation = true },
+                                Button(
+                                    onClick = { onAction(TrackingAction.Stop) },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
                                         contentColor = MaterialTheme.colorScheme.onError
@@ -560,6 +536,28 @@ fun TrackingScreen(
             )
         }
     }
+}
+
+@Composable
+private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_discard_title)) },
+        text = { Text(stringResource(R.string.dialog_discard_message)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text(stringResource(R.string.dialog_discard_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_discard_dismiss))
+            }
+        }
+    )
 }
 
 @Composable

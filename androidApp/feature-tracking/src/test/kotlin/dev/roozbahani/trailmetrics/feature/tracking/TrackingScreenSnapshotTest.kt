@@ -4,6 +4,8 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
@@ -34,6 +36,7 @@ import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -410,6 +413,85 @@ class TrackingScreenSnapshotTest {
         assertNull(fixture.activityHistoryRepository.savedActivities.single().snapshotFilePath)
         assertEquals(1, navigateBackCalls)
         assertEquals(emptyList(), snapshotFiles())
+    }
+
+    /** A session with no plan on a rendered map, 222 m long, with the stop sheet open. */
+    private fun showStopSheet(isRootShown: State<Boolean> = mutableStateOf(true)): TrackingScreenRobot {
+        grantPermissions()
+        robot.setContent(
+            startPoint = START,
+            plannedRoutePoints = emptyList(),
+            onNavigateBack = { navigateBackCalls++ },
+            inspectionMode = false,
+            isRootShown = isRootShown
+        ).clickStart()
+        fixture.walkSaveableDistance()
+        return robot.waitForIdle().clickStop().waitForIdle().assertStopSheetShown()
+    }
+
+    @Test
+    fun `a double tap on Save in the sheet takes one picture and saves one activity with it`() {
+        showStopSheet().tapInSheetAtOnce(R.string.btn_stop_sheet_save, R.string.btn_stop_sheet_save).waitForIdle()
+
+        assertEquals(1, fakeMap.snapshotRequests, "no second snapshot while the first is pending")
+        composeRule.runOnUiThread { fakeMap.deliverSnapshot(bitmap(width = 300, height = 200)) }
+        robot.waitForIdle()
+
+        val file = snapshotFiles().single()
+        val record = fixture.activityHistoryRepository.savedActivities.single()
+        assertEquals(file.canonicalFile, File(assertNotNull(record.snapshotFilePath)).canonicalFile)
+        assertEquals(1, navigateBackCalls)
+    }
+
+    @Test
+    fun `the session cannot be resumed, discarded or left while Save waits for its picture`() {
+        // Resume right after Save, before the button is drawn disabled.
+        showStopSheet().tapInSheetAtOnce(R.string.btn_stop_sheet_save, R.string.btn_tracking_resume).waitForIdle()
+
+        robot.assertSheetButtonsEnabled(false)
+            .closeStopSheet()
+            .pressSystemBackOnTopWindow()
+            .assertStopSheetShown()
+        assertIs<TrackingState.Paused>(fixture.sessionManager.currentState.value)
+
+        composeRule.runOnUiThread { fakeMap.deliverSnapshot(bitmap(width = 300, height = 200)) }
+        robot.waitForIdle()
+        assertEquals(1, fixture.activityHistoryRepository.savedActivities.size)
+        assertEquals(1, navigateBackCalls)
+    }
+
+    @Test
+    fun `a Save after a failed one reuses the kept picture`() {
+        fixture.activityHistoryRepository.saveActivityFailure = IllegalStateException("disk full")
+        showStopSheet().clickSheetSave().waitForIdle()
+        composeRule.runOnUiThread { fakeMap.deliverSnapshot(bitmap(width = 300, height = 200)) }
+        robot.waitForIdle().assertStopSheetShown()
+        val kept = snapshotFiles().single()
+
+        fixture.activityHistoryRepository.saveActivityFailure = null
+        robot.clickSheetSave().waitForIdle()
+
+        assertEquals(1, fakeMap.snapshotRequests, "the retry asks for no new snapshot")
+        val record = fixture.activityHistoryRepository.savedActivities.single()
+        assertEquals(kept.canonicalFile, File(assertNotNull(record.snapshotFilePath)).canonicalFile)
+        assertEquals(listOf(kept.canonicalFile), snapshotFiles().map { it.canonicalFile })
+    }
+
+    @Test
+    fun `leaving the screen while Save waits for its picture leaves no file and keeps the paused session`() {
+        val isRootShown = mutableStateOf(true)
+        showStopSheet(isRootShown).clickSheetSave().waitForIdle()
+        assertEquals(1, fakeMap.snapshotRequests)
+
+        isRootShown.value = false
+        robot.waitForIdle()
+        composeRule.runOnUiThread { fakeMap.deliverSnapshot(bitmap(width = 300, height = 200)) }
+        robot.waitForIdle()
+
+        assertEquals(emptyList(), snapshotFiles())
+        assertEquals(emptyList(), fixture.activityHistoryRepository.savedActivities)
+        assertIs<TrackingState.Paused>(fixture.store.stored)
+        assertNotNull(fixture.sessionManager.stopRequest.value, "the sheet is there again when the screen is")
     }
 
     private fun snapshotFiles(): List<File> = filesDir().listFiles { file -> file.isFile }.orEmpty().toList()
