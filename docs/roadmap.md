@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-24.
+Owner: Ali. Last updated: 2026-12-25.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,7 +57,7 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-24)
+## Where we stand (2026-12-25)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
@@ -68,7 +68,8 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
 - A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
-- Not started: P5 and P7 to P9. No Google Play Developer account yet. No physical Android phone yet.
+- The Tracking redesign (P5) is started: its design is delivered in `design/tracking/`.
+- Not started: P7 to P9. No Google Play Developer account yet.
 
 ## Fixed decisions
 
@@ -83,7 +84,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 ## Product track (phase 1)
 
 Suggested order: P1, P2, P3, P6, P4, P5, P8, P7, P9. Ids stay stable; the order may change by owner decision.
-P9 preparation items (Play account, privacy policy, physical Android phone) start early because they take days.
+P9 preparation items (Play account, privacy policy) start early because they take days.
 
 ### P1 Route redesign
 Design: `design/route/` (delivered). Board: `route-android-bottom-stack`, `route-android-settings-sheet`, `route-spec-match-check`.
@@ -126,10 +127,11 @@ Design: `design/repeat-route/` (delivered). Depends on P6. Board: `repeat-route`
 - [x] Tests: planned route preferred over recorded path; type preselected; both platforms. (#719)
 
 ### P5 Tracking redesign, 2D/3D, landscape
-Design: to be made (tracking screen, 2D/3D switch, the Stop/Save/Discard flow, landscape as its own design item). Board: `android-tracking-service-restart-and-battery-killing` is related. Depends on P1.
-- [ ] Design delivered and approved by owner, including landscape.
+Design: `design/tracking/` (delivered). Board: `tracking-redesign` (an epic); `android-tracking-service-restart-and-battery-killing` is related. Depends on P1.
+- [x] Design delivered and approved by owner, including landscape. (2026-12-25)
 - [ ] Tracking screen matches the design on both platforms, in portrait and landscape (the iOS portrait lock is lifted for it).
-- [ ] The user can finish and save any session, with or without a route, completed or not (owner decision of 2026-12-23; today only a completed route can be saved, and Stop discards the session).
+- [ ] The user can finish and save a session, with or without a route, once it has at least 200 m of recorded distance; a completed planned route can be saved at any distance (owner decision of 2026-12-25, which replaces "save any session" of 2026-12-23; today only a completed route can be saved, and Stop discards the session).
+- [ ] Stop in the notification (Android) and in the Live Activity (iOS) pauses, opens the app and offers Save, Resume and Discard; it no longer discards (owner decision of 2026-12-25, which replaces the one of 2026-11-28).
 - [ ] 2D/3D switch works on both platforms, 2D is the default, heading is computed from consecutive points.
 - [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here. 3D stays optional unless the owner decides otherwise.
 - [ ] Both UI suites green.
@@ -166,7 +168,7 @@ P9a iOS (first):
 - [ ] From April 2027 apps need the iOS 27 SDK and iPhone Duo screenshots; check before submitting.
 
 P9b Android (may follow later):
-- [ ] Owner has a physical Android phone (10+) and a Google Play Developer account with identity verified (start early, verification can take days).
+- [ ] Google Play Developer account with identity verified (needs a physical Android phone, 10+; start early, verification can take days).
 - [ ] Signed release bundle (minified) built; `ANDROID_CERT_SHA1_RELEASE` and the Play App Signing SHA-1 added to the directions key and the Maps SDK Android key.
 - [ ] Closed test with at least 12 testers opted in for 14 days in a row (leaving and rejoining restarts the count), then production access applied for and approved.
 - [ ] Store listing, data safety form, content rating done; released.
@@ -192,10 +194,10 @@ Plan: `docs/epics/neutral-workflow.md`. Done: merged as PR #639 (merge commit `6
 ### W2 Follow-ups after W1
 Queue entries run in batches by owner decision; the rest wait for the owner's go.
 - [x] `plan-states-gate-step-cost` (PR #645)
-- [ ] `epic-check-accepts-named-protected-folders`
-- [ ] `epic-start-check-script`
+- [x] `epic-check-accepts-named-protected-folders` (PR #674)
+- [x] `epic-start-check-script` (PR #676)
 - [x] `reviewer-never-skips-the-code` (PR #643)
-- [ ] `merge-subtask-id-from-older-epic`
+- [x] `merge-subtask-id-from-older-epic` (PR #672)
 - [x] Epic plan template gets the link lines: roadmap step, board records, design ids (PR #649).
 - [x] This roadmap is in the repo (PR #641) and read by the agent first for a step's task or epic (PR #650).
 - [x] A step starts only when the owner names it; its board records come in the design's PR; links run both ways and a check fails a broken link (PRs #648, #649, #651).
@@ -225,7 +227,7 @@ After the first release.
 ## Owner's own items
 
 - Create the Google Play Developer account (early; identity verification).
-- Get a cheap physical Android phone (Android 10 or newer): needed for Play account verification, real-device checks and the 3D ride test.
+- Physical Android phone (Android 10 or newer): needed for Play account verification, real-device checks and the 3D ride test.
 - Find 12 closed-test testers when P9b starts.
 - Decide the EU trader declaration and a non-home address if trader.
 - Approve the privacy policy text.

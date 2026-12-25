@@ -91,6 +91,7 @@ internal val LightTrailColors = TrailColors(
     warningContainer = WarningContainerLight,
     onWarningContainer = OnWarningContainerLight,
     waypoint = WaypointLight,
+    location = LocationLight,
 )
 
 internal val DarkTrailColors = TrailColors(
@@ -99,6 +100,7 @@ internal val DarkTrailColors = TrailColors(
     warningContainer = WarningContainerDark,
     onWarningContainer = OnWarningContainerDark,
     waypoint = WaypointDark,
+    location = LocationDark,
 )
 
 @Composable
