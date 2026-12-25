@@ -47,6 +47,7 @@ public enum TrailColorRole: String, CaseIterable {
     case warningContainer = "warning-container"
     case onWarningContainer = "on-warning-container"
     case waypoint
+    case location
     case scrim
 
     public var color: Color {
@@ -103,6 +104,7 @@ public enum TrailColor {
     public static let warningContainer = TrailColorRole.warningContainer.color
     public static let onWarningContainer = TrailColorRole.onWarningContainer.color
     public static let waypoint = TrailColorRole.waypoint.color
+    public static let location = TrailColorRole.location.color
     public static let scrim = TrailColorRole.scrim.color
 
     /// White in both themes, for the outline of the map pins and of the location dot. No token has this value in both

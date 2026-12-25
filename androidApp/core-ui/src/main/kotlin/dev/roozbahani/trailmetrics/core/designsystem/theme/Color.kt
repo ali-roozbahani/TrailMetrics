@@ -115,6 +115,9 @@ internal val OnWarningContainerDark = Color(0xFFFFDF99)
 internal val WaypointLight = Color(0xFFC62828)
 internal val WaypointDark = Color(0xFFC62828)
 
+internal val LocationLight = Color(0xFF1A73E8)
+internal val LocationDark = Color(0xFF5B9CFF)
+
 internal val ScrimLight = Color(0xFF000000)
 internal val ScrimDark = Color(0xFF000000)
 

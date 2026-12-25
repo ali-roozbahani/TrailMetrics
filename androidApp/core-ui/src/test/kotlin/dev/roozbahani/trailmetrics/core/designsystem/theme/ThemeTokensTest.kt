@@ -111,6 +111,7 @@ class ThemeTokensTest {
         assertEquals(WarningContainerLight, colors.warningContainer)
         assertEquals(OnWarningContainerLight, colors.onWarningContainer)
         assertEquals(WaypointLight, colors.waypoint)
+        assertEquals(LocationLight, colors.location)
     }
 
     @Test
@@ -122,6 +123,7 @@ class ThemeTokensTest {
         assertEquals(WarningContainerDark, colors.warningContainer)
         assertEquals(OnWarningContainerDark, colors.onWarningContainer)
         assertEquals(WaypointDark, colors.waypoint)
+        assertEquals(LocationDark, colors.location)
     }
 
     @Test

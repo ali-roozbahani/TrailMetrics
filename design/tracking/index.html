@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrailMetrics Tracking design</title>
+<meta name="claude:search" content="Interactive screen design of the TrailMetrics Tracking screen for Android and iOS. Shows recording in 2D and 3D, the stop sheet and other states, in portrait and landscape, light and dark.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root,[data-theme=light]{--location:#1a73e8;--primary:#1b6d24;--on-primary:#ffffff;--primary-container:#a3f69c;--on-primary-container:#002204;--secondary:#52634f;--on-secondary:#ffffff;--secondary-container:#d6e8ce;--on-secondary-container:#111f0f;--tertiary:#38656a;--on-tertiary:#ffffff;--tertiary-container:#bcebf0;--on-tertiary-container:#002023;--error:#ba1a1a;--on-error:#ffffff;--error-container:#ffdad6;--on-error-container:#410002;--background:#fcfdf6;--on-background:#1a1c19;--surface:#fcfdf6;--on-surface:#1a1c19;--surface-variant:#dee5d8;--on-surface-variant:#424940;--outline:#72796f;--outline-variant:#c2c9bd;--inverse-surface:#2f312d;--inverse-on-surface:#f0f1eb;--inverse-primary:#88d982;--surface-container-lowest:#ffffff;--surface-container-low:#f3f4ee;--surface-container:#eeeee8;--surface-container-high:#e8e9e2;--surface-container-highest:#e2e3dd;--warning:#f4bf2a;--on-warning:#3f2e00;--warning-container:#ffdf99;--on-warning-container:#251a00;--waypoint:#c62828;--scrim:#000000;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--touch-android:48px;--touch-ios:44px;--radius-xs:4px;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:28px;--radius-full:9999px;--elevation-1:0 1px 3px 1px rgba(0,0,0,0.15), 0 1px 2px 0 rgba(0,0,0,0.30);--elevation-2:0 2px 6px 2px rgba(0,0,0,0.15), 0 1px 2px 0 rgba(0,0,0,0.30);--elevation-3:0 4px 8px 3px rgba(0,0,0,0.15), 0 1px 3px 0 rgba(0,0,0,0.30);}
+[data-theme=dark]{--location:#5b9cff;--primary:#88d982;--on-primary:#003909;--primary-container:#005312;--on-primary-container:#a3f69c;--secondary:#baccb3;--on-secondary:#253423;--secondary-container:#3b4b38;--on-secondary-container:#d6e8ce;--tertiary:#a0cfd4;--on-tertiary:#00363b;--tertiary-container:#1f4d52;--on-tertiary-container:#bcebf0;--error:#ffb4ab;--on-error:#690005;--error-container:#93000a;--on-error-container:#ffb4ab;--background:#1a1c19;--on-background:#e2e3dd;--surface:#1a1c19;--on-surface:#e2e3dd;--surface-variant:#424940;--on-surface-variant:#c2c9bd;--outline:#8c9388;--outline-variant:#424940;--inverse-surface:#e2e3dd;--inverse-on-surface:#2f312d;--inverse-primary:#1b6d24;--surface-container-lowest:#0c0f0c;--surface-container-low:#1a1c19;--surface-container:#1e201d;--surface-container-high:#282b27;--surface-container-highest:#333531;--warning:#f4bf2a;--on-warning:#3f2e00;--warning-container:#5a4300;--on-warning-container:#ffdf99;--waypoint:#c62828;--scrim:#000000;}
+:root{--map-bg:#E9EBE3;--map-road:#fff;--map-park:#CFE8CF;--map-water:#BFD9EC}
+[data-theme=dark]{--map-bg:#2B2E2A;--map-road:#454A43;--map-park:#26402A;--map-water:#1F3A4D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-container-low);color:var(--on-surface);font-family:Roboto,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--outline-variant);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font-size:18px;margin:0;font-weight:500}
+.tg{display:flex;border:1px solid var(--outline);border-radius:var(--radius-full);overflow:hidden}
+.tg button{border:0;background:transparent;color:var(--on-surface);font:500 14px/20px Roboto,system-ui,sans-serif;padding:8px 14px;cursor:pointer}
+.tg button+button{border-left:1px solid var(--outline)}
+.tg button[aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
+main{padding:20px;display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;justify-content:center}
+figure{margin:0;max-width:100%}
+figcaption{margin-top:10px;font-size:13px;line-height:18px;color:var(--on-surface-variant)}
+figcaption b{display:block;font-size:14px;color:var(--on-surface);font-weight:500}
+.fit{overflow:hidden}
+.phone{position:relative;overflow:hidden;background:var(--map-bg);box-shadow:var(--elevation-3);border-radius:36px;color:var(--on-surface);transform-origin:top left}
+.ios{font-family:-apple-system,"SF Pro Text",system-ui,Roboto,sans-serif}
+.abs{position:absolute}
+.sb{position:absolute;top:0;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:500}
+.card{position:absolute;display:flex;background:var(--surface-container);border-radius:var(--radius-lg);box-shadow:var(--elevation-2);padding:8px 4px}
+.cell{flex:1;text-align:center;white-space:nowrap}
+.cell b{display:block;font-size:18px;line-height:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.cell span{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px;line-height:14px;color:var(--on-surface-variant)}
+.cell span svg{flex:none;width:12px;height:12px}
+.round{position:absolute;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-full);background:var(--surface);color:var(--on-surface);box-shadow:var(--elevation-1);font:700 14px Roboto,system-ui,sans-serif}
+.chip{position:absolute;transform:translateX(-50%);background:var(--warning-container);color:var(--on-warning-container);border-radius:var(--radius-full);padding:6px 14px;font-size:13px;font-weight:500;white-space:nowrap}
+.bottom{position:absolute;display:flex;flex-direction:column;gap:8px}
+.lr{display:flex;justify-content:space-between;align-items:flex-end;min-height:20px}
+.logo{font:500 15px/16px Roboto,system-ui,sans-serif;color:var(--on-surface-variant);text-shadow:0 0 3px var(--map-bg),0 0 3px var(--map-bg)}
+.recenter{display:flex;align-items:center;gap:8px;height:48px;padding:0 18px;border:0;border-radius:var(--radius-full);background:var(--surface);color:var(--primary);box-shadow:var(--elevation-2);font:500 14px Roboto,system-ui,sans-serif}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{border:0;border-radius:var(--radius-full);display:flex;align-items:center;justify-content:center;gap:8px;font:500 16px/24px Roboto,system-ui,sans-serif;width:100%;height:56px;box-shadow:var(--elevation-1)}
+.ios .btn,.ios .recenter{font-family:-apple-system,"SF Pro Text",system-ui,sans-serif}
+.pri{background:var(--primary);color:var(--on-primary)}
+.wrn{background:var(--warning);color:var(--on-warning)}
+.err{background:var(--error);color:var(--on-error)}
+.ton{background:var(--secondary-container);color:var(--on-secondary-container);box-shadow:none}
+.txt{background:transparent;color:var(--error);box-shadow:none}
+.plain{background:transparent;color:var(--primary);box-shadow:none}
+.dis{background:var(--surface-container-high);color:color-mix(in srgb,var(--on-surface) 38%,transparent)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.sheet{position:absolute;bottom:0;background:var(--surface-container);border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:10px 16px 24px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--elevation-3)}
+.land .sheet{padding:8px 16px 12px;gap:6px}.land .sheet .btn{height:44px}
+.grab{width:32px;height:4px;border-radius:2px;background:var(--outline);margin:0 auto 6px}
+.sheet h3{margin:0;font-size:22px;line-height:28px;font-weight:500;text-align:center}
+.sheet p,.dlg p{margin:0;text-align:center;font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:312px;background:var(--surface-container-high);border-radius:var(--radius-xl);padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--elevation-3)}
+.dlg h3{margin:0;font-size:20px;line-height:26px;font-weight:500;text-align:center}
+.done{background:var(--surface-container);border-radius:var(--radius-xl);padding:16px;box-shadow:var(--elevation-2);display:flex;flex-direction:column;gap:12px;text-align:center;font-size:18px;font-weight:500}
+.done .btn{height:50px}
+.snack{position:absolute;background:var(--inverse-surface);color:var(--inverse-on-surface);border-radius:var(--radius-sm);padding:14px 16px;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>Tracking</h1>
+<div class="tg" id="tp"><button data-v="android">Android</button><button data-v="ios">iOS</button></div>
+<div class="tg" id="to"><button data-v="port">Portrait</button><button data-v="land">Landscape</button></div>
+<div class="tg" id="tt"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+</header>
+<main id="m"></main>
+<script>
+const ic=(d,s=22)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const BACK='<path d="M15 5l-7 7 7 7"/>',PAUSE='<path d="M8 5v14M16 5v14" stroke-width="3"/>',STOP='<rect x="6" y="6" width="12" height="12" fill="currentColor"/>',PLAY='<path d="M8 5v14l11-7z" fill="currentColor"/>',AIM='<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>';
+const METRIC_ICONS=['<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3.5 3.5 0 000-7H8a3.5 3.5 0 010-7h8"/>','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>','<path d="M4 18a9 9 0 1116 0"/><path d="M12 14l4-4"/>','<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-4 2.500-5 0 2 1 3 2 3 1.500-2 .500-6 1.500-9z"/>'];
+function mapSvg(W,H,st){
+ const d3=st.view==='3d';
+ // world drawn around the origin = current location
+ const roads=`<g stroke="var(--map-road)" fill="none" stroke-width="14"><path d="M-1300 0H1300M-1300 -230H1300M-1300 190H1300M-1300 -520H1300M-1300 -820H1300M-1300 -1150H1300M-1300 -1500H1300M-1300 -1850H1300"/><path d="M0 -1900V600M-170 -1900V600M180 -1900V600M-420 -1900V600M430 -1900V600M-700 -1900V600M720 -1900V600M-1000 -1900V600M1000 -1900V600"/></g>`;
+ const parks=`<path d="M20 -215H165V-20H20Z" fill="var(--map-park)"/><path d="M-400 -500H-190V-250H-400Z" fill="var(--map-park)"/><path d="M195 20H415V175H195Z" fill="var(--map-water)"/>`;
+ const planned=st.plan?`<path d="M0 0V-230H180V-520H430" stroke="var(--outline)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:'';
+ const doneRoute=st.completed?`<path d="M-170 190H0V0V-230" stroke="var(--primary)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:`<path d="M-170 190H0V0" stroke="var(--primary)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+ const lx=0,ly=st.completed?-230:0;
+ const marker=st.nofix?'':d3?`<path transform="translate(${lx} ${ly})" d="M0 -22L15 16 0 8 -15 16Z" fill="var(--location)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`:`<circle cx="${lx}" cy="${ly}" r="10" fill="var(--location)" stroke="#fff" stroke-width="3"/>`;
+ const world=roads+parks+planned+(st.nofix?'':doneRoute)+marker;
+ const land=W>H;
+ if(d3){
+  // tilted ground plane: perspective projection done by CSS
+  const px=2600,py=2400,ox=1300,oy=1900, sx=W/2, sy=H*(land?.66:.68);
+  return `<div class="abs" style="left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--map-bg);perspective:700px;perspective-origin:${sx}px ${sy-H*.25}px"><svg class="abs" style="left:${sx-ox}px;top:${sy-oy}px;transform-origin:${ox}px ${oy}px;transform:rotateX(55deg) scale(1.15)" width="${px}" height="${py}" viewBox="${-ox} ${-oy} ${px} ${py}" aria-hidden="true">${world}</svg></div>`;
+ }
+ const sx=W/2+(st.moved?110:0), sy=H*.55+(st.moved?120:0)+(st.completed?120:0);
+ return `<svg class="abs" style="left:0;top:0" width="${W}" height="${H}" viewBox="${-sx} ${-sy} ${W} ${H}" aria-hidden="true">${world}</svg>`;
+}
+function frame(st,P,O){
+ const ios=P==='ios',land=O==='land';
+ let W=ios?402:390,H=ios?874:844; if(land)[W,H]=[H,W];
+ const side=land?16:12, top=land?12:(ios?62:44), bb=land?16:24, rs=ios?44:48;
+ const cardW=land?420:W-24, cardH=54;
+ const cx=land?side:12;
+ const vals=st.nofix?['0.00 km','00:00','—','0 kcal']:st.short?['0.08 km','00:52',st.paused?'5.5 km/h':'5.8 km/h','5 kcal']:['3.42 km','21:08',st.paused?'9.7 km/h':'10.4 km/h','231 kcal'];
+ const labels=['Distance','Time',st.paused?'Avg. speed':'Speed','Calories'];
+ const card=st.notStarted?'':`<div class="card" style="left:${(W-cardW)/2}px;top:${top}px;width:${cardW}px">${vals.map((v,i)=>`<div class="cell"><b>${v}</b><span>${ic(METRIC_ICONS[i],12)}${labels[i]}</span></div>`).join('')}</div>`;
+ const under=top+cardH+10;
+ const back=`<button class="round" aria-label="Back" style="left:${cx}px;top:${st.notStarted||land?top:under}px;width:${rs}px;height:${rs}px">${ic(BACK)}</button>`;
+ const view=st.notStarted?'':`<button class="round" aria-label="${st.view==='3d'?'Switch to 2D':'Switch to 3D'}" style="right:${land?side:12}px;top:${land?top:under}px;width:${rs}px;height:${rs}px">${st.view==='3d'?'2D':'3D'}</button>`;
+ const chipTxt=st.nofix?'Finding your location…':st.paused&&!st.completed?'Paused':'';
+ const chip=chipTxt?`<div class="chip" style="left:${W/2}px;top:${under+8}px">${chipTxt}</div>`:'';
+ const b=(c,l,i='')=>`<button class="btn ${c}">${i?ic(i):''}${l}</button>`;
+ let ctr='';
+ if(st.completed)ctr=`<div class="done">Route completed<div class="row">${b('txt','Discard')}${b('pri','Finish')}</div></div>`;
+ else if(st.notStarted)ctr=b('pri','Start',PLAY);
+ else ctr=`<div class="row">${st.paused?b('pri','Resume',PLAY):b(st.nofix?'dis':'wrn','Pause',PAUSE)}${b('err','Stop',STOP)}</div>`;
+ const bw=land?(st.completed?360:320):W-24;
+ const re=st.moved?`<button class="recenter">${ic(AIM,20)}Re-center</button>`:'<span></span>';
+ const bottom=`<div class="bottom" style="right:${land?side:12}px;bottom:${bb}px;width:${bw}px"><div class="lr">${land?'<span></span>':'<span class="logo">Google</span>'}${re}</div>${ctr}</div>${land?`<span class="logo abs" style="left:${side}px;bottom:${bb}px">Google</span>`:''}`;
+ const snack=st.notStarted?`<div class="snack" style="left:${cx}px;top:${top+rs+10}px;width:${land?420:W-24}px">Location permission is off.</div>`:'';
+ let over='';
+ if(st.sheet){const w=land?420:W;
+  over=`<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Stop tracking?" style="left:${(W-w)/2}px;width:${w}px"><div class="grab"></div><h3>Stop tracking?</h3><p>${st.short?'0.08 km · 00:52':'3.42 km · 21:08'}</p>${st.short?'<p>Record at least 200 m to save.</p>':b('pri','Save')}${b('ton','Resume')}${b('txt','Discard')}</div>`}
+ if(st.confirm)over=`<div class="scrim"></div><div class="dlg" role="alertdialog" aria-label="Discard this recording?"><h3>Discard this recording?</h3><p>The recording will be deleted and cannot be recovered.</p><div class="row">${b('plain','Cancel')}${b('txt','Discard')}</div></div>`;
+ const sb=land?'':`<div class="sb" style="left:28px;right:28px;height:${ios?54:40}px"><span>9:41</span><span>● ● ▮</span></div>`;
+ return `<div class="phone ${P} ${land?'land':''}" data-w="${W}" data-h="${H}" style="width:${W}px;height:${H}px">${mapSvg(W,H,st)}${sb}${card}${back}${view}${chip}${snack}${bottom}${over}</div>`;
+}
+const S=[
+['recording-2d','1 · Recording, 2D',{view:'2d',plan:true},'Default view. North up, the camera follows the blue dot.'],
+['recording-3d','2 · Recording, 3D',{view:'3d',plan:true},'Tilted map that turns with your direction; blue arrow. The button now says 2D.'],
+['map-moved','3 · Map moved by hand',{view:'2d',plan:true,moved:true},'Following stops until Re-center.'],
+['paused','4 · Paused',{view:'2d',plan:true,paused:true},'Average speed; Resume instead of Pause.'],
+['stop-sheet','5 · Stop or back',{view:'2d',plan:true,paused:true,sheet:true},'Save, Resume or Discard. Also opened by Stop in the notification or Live Activity.'],
+['stop-sheet-short','6 · Stop under 200 m',{view:'2d',paused:true,sheet:true,short:true},'No Save yet, with the reason.'],
+['discard-confirm','7 · Discard',{view:'2d',plan:true,paused:true,confirm:true},'Deleting always asks.'],
+['completed','8 · Planned route completed',{view:'2d',plan:true,completed:true,paused:true},'Recording has stopped by itself.'],
+['waiting','9 · Just opened',{view:'2d',plan:true,nofix:true},'Recording starts by itself; waiting for the first fix.'],
+['not-started','10 · Could not start',{view:'2d',plan:true,notStarted:true,nofix:true},'Permission refused: try again with Start.']];
+let P='android',T='light',O='port';
+function fit(){for(const f of document.querySelectorAll('.fit')){const p=f.firstElementChild,W=+p.dataset.w,H=+p.dataset.h,k=Math.min(1,(document.documentElement.clientWidth-32)/W);p.style.transform=`scale(${k})`;f.style.width=W*k+'px';f.style.height=H*k+'px';f.nextElementSibling.style.maxWidth=W*k+'px'}}
+function draw(){document.documentElement.dataset.theme=T;
+ document.getElementById('m').innerHTML=S.map(([id,t,st,c])=>`<figure id="${id}"><div class="fit">${frame(st,P,O)}</div><figcaption><b>${t}</b><code>tracking.${id}</code><br>${c}</figcaption></figure>`).join('');
+ for(const [id,v] of [['tp',P],['tt',T],['to',O]])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));fit()}
+document.getElementById('tp').onclick=e=>{if(e.target.dataset.v){P=e.target.dataset.v;draw()}};
+document.getElementById('tt').onclick=e=>{if(e.target.dataset.v){T=e.target.dataset.v;draw()}};
+document.getElementById('to').onclick=e=>{if(e.target.dataset.v){O=e.target.dataset.v;draw()}};
+addEventListener('resize',fit);
+draw();
+</script>
+</body></html>

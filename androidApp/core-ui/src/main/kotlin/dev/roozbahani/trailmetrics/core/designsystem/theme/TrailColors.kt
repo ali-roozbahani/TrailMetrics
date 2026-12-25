@@ -12,7 +12,8 @@ class TrailColors(
     val onWarning: Color,
     val warningContainer: Color,
     val onWarningContainer: Color,
-    val waypoint: Color
+    val waypoint: Color,
+    val location: Color
 )
 
 // Light outside a TrailMetricsTheme, as MaterialTheme.colorScheme is outside a MaterialTheme.
