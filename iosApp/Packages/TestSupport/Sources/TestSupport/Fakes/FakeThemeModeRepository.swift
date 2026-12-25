@@ -6,7 +6,7 @@
 import Foundation
 import SharedKit
 
-/// `themeMode` answers `value` only: `for await` on it stops the test (see `ReadOnlyThemeModeFlow`).
+/// `themeMode` answers `value` only: `for await` on it stops the test (see `ReadOnlyStateFlow`).
 public final class FakeThemeModeRepository: NSObject, ThemeModeRepository {
 
     /// What a failing write throws, standing in for a storage failure.
@@ -54,7 +54,7 @@ public final class FakeThemeModeRepository: NSObject, ThemeModeRepository {
     }
 
     public var themeMode: SkieSwiftOptionalStateFlow<ThemeMode> {
-        let flow = ReadOnlyThemeModeFlow { [self] in lock.withLock { mode } }
+        let flow = ReadOnlyStateFlow { [self] in lock.withLock { mode }?.toKotlinEnum() }
         return SkieSwiftOptionalStateFlow(SkieKotlinOptionalStateFlow(flow))
     }
 
@@ -73,25 +73,5 @@ public final class FakeThemeModeRepository: NSObject, ThemeModeRepository {
             recordedModes.append(newMode)
             mode = newMode
         }
-    }
-}
-
-/// A `StateFlow<ThemeMode?>` with a `value` and no collection: the exported Kotlin API has no factory for a
-/// `MutableStateFlow`, and Kotlin stops the process at the first emission of a flow written in Swift ("Flow invariant
-/// is violated", SwiftTestSupport.kt).
-private final class ReadOnlyThemeModeFlow: NSObject, Kotlinx_coroutines_coreStateFlow {
-    private let readMode: () -> ThemeMode?
-
-    init(readMode: @escaping () -> ThemeMode?) {
-        self.readMode = readMode
-    }
-
-    var value: Any? { readMode()?.toKotlinEnum() }
-
-    var replayCache: [Any] { [value ?? NSNull()] }
-
-    // swiftlint:disable:next identifier_name async_without_await - SKIE: `suspend fun collect`
-    func __collect(collector: any Kotlinx_coroutines_coreFlowCollector) async throws {
-        preconditionFailure("FakeThemeModeRepository.themeMode cannot be collected, only read")
     }
 }

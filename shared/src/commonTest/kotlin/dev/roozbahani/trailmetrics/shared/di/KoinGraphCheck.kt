@@ -12,9 +12,11 @@ import dev.roozbahani.trailmetrics.data.local.entity.RouteDraftEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPlanPointEntity
 import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPointEntity
+import dev.roozbahani.trailmetrics.data.settings.MapViewModeRepositoryImpl
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +25,7 @@ import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.context.stopKoin
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -47,6 +50,7 @@ internal fun checkKoinGraph(overrides: List<Module>, notResolved: Set<String>) {
             resolved.any { it.primaryType == TrackingSessionManager::class },
             "The graph has no TrackingSessionManager definition: the check resolved ${resolved.size} definitions"
         )
+        assertIs<MapViewModeRepositoryImpl>(koin.get<MapViewModeRepository>())
     } finally {
         stopKoin()
     }
