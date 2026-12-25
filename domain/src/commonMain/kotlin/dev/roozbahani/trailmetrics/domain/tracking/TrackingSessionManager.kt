@@ -114,7 +114,7 @@ class TrackingSessionManager(
 
     init {
         // Conflation is fine: the path is cumulative, so the latest state holds everything.
-        scope.launch { _state.collect { sessionSaver.save(it) } }
+        scope.launch { with(sessionSaver) { _state.collect { persist(it) } } }
     }
 
     fun start(startPoint: Coordinates, activityType: ActivityType) {

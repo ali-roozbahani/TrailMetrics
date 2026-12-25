@@ -24,7 +24,7 @@ internal class SessionSaver(
      */
     var clearedState: TrackingState? = null
 
-    suspend fun save(state: TrackingState) {
+    suspend fun persist(state: TrackingState) {
         if (state is TrackingState.Idle) return
         try {
             storeMutex.withLock {

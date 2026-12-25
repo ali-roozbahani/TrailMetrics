@@ -301,7 +301,7 @@ class TrackingViewModelTest {
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
         val metrics = assertNotNull(viewModel.state.value.currentMetrics)
-        val expected= CalorieCalculator().calculate(
+        val expected = CalorieCalculator().calculate(
             activityType = ActivityType.Cycling,
             averageSpeedMetersPerSecond = assertNotNull(metrics.averageSpeedMetersPerSecond),
             weightKg = PROFILE.weightKg,
