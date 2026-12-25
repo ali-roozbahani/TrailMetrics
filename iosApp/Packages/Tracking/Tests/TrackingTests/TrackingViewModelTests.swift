@@ -101,7 +101,7 @@ final class TrackingViewModelTests: TrackingTestCase {
 
         viewModel.onResumeClicked()
 
-        // onResumeClicked() reads the manager's state back itself, but the manager observes the location in a coroutine.
+        // onResumeClicked() reads the state back itself, but the manager observes the location in a coroutine.
         XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
         XCTAssertTrue(viewModel.canPause)
         XCTAssertFalse(viewModel.canResume)
