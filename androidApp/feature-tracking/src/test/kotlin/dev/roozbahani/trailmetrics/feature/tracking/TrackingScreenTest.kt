@@ -15,7 +15,6 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
-import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
@@ -113,12 +112,6 @@ class TrackingScreenTest {
 
     private fun trackingState(): TrackingState = fixture.sessionManager.currentState.value
 
-    /** Two fixes short of the route's end, so the speed (it needs two) and the calories have values. */
-    private fun walkTwoFixes() {
-        fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
-        fixture.receiveLocation(NEAR_END, millisAfterStart = 60_000L)
-    }
-
     private fun lastPermissionRequest(): ShadowActivity.PermissionsRequest? =
         shadowOf(composeRule.activity).lastRequestedPermission
 
@@ -204,7 +197,7 @@ class TrackingScreenTest {
     @Test
     fun `Tracking shows the metrics of the walked path as MetricsDisplay formats them`() {
         showStartedSession()
-        walkTwoFixes()
+        fixture.walkTwoFixes()
 
         robot.waitForIdle()
             .assertTrackingControls()
@@ -217,17 +210,17 @@ class TrackingScreenTest {
     fun `en-US shows the metrics in miles and mph`() {
         showStartedSession()
             .assertMetricsShown(distance = "0.00 mi", time = "00:00", speed = "-- mph", calories = "-- kcal")
-        walkTwoFixes()
+        fixture.walkTwoFixes()
 
-        // ~166.8 m is 0.10 mi; ~55.6 m in 30 s is 4.1 mph (6.67 km/h); calories and time do not depend on the units.
+        // ~166.8 m is 0.10 mi; ~55.6 m in 60 s is 2.1 mph (3.34 km/h); calories and time do not depend on the units.
         robot.waitForIdle()
-            .assertMetricsShown(distance = "0.10 mi", time = WALKED_TIME, speed = "4.1 mph", calories = WALKED_CALORIES)
+            .assertMetricsShown(distance = "0.10 mi", time = WALKED_TIME, speed = "2.1 mph", calories = WALKED_CALORIES)
     }
 
     @Test
     fun `Paused shows Resume and Stop, keeps the metrics and shows the average speed`() {
         showStartedSession()
-        walkTwoFixes()
+        fixture.walkTwoFixes()
 
         robot.clickPause()
             .assertPausedControls()
@@ -253,6 +246,7 @@ class TrackingScreenTest {
     @Test
     fun `the Time cell moves each second while tracking with no location event`() {
         showStartedSession().assertTimeShown("00:00")
+        fixture.receiveFirstFixAtStart()
 
         fixture.passTime(1_000L)
         robot.waitForIdle().assertTimeShown("00:01")
@@ -265,7 +259,7 @@ class TrackingScreenTest {
     @Test
     fun `the Time cell stands still while paused`() {
         showStartedSession()
-        walkTwoFixes()
+        fixture.walkTwoFixes()
         robot.clickPause().assertTimeShown(WALKED_TIME)
 
         fixture.passTime(5_000L)
@@ -276,7 +270,10 @@ class TrackingScreenTest {
 
     @Test
     fun `the Time cell shows the final time of a finished session and does not move`() {
-        showReachedDestination().assertTimeShown(WALKED_TIME)
+        showStartedSession()
+        fixture.receiveFirstFixAtStart()
+        fixture.receiveLocation(END, millisAfterStart = 60_000L)
+        robot.waitForIdle().assertTimeShown(WALKED_TIME)
 
         fixture.passTime(5_000L)
 
@@ -863,9 +860,6 @@ class TrackingScreenTest {
     }
 
     private companion object {
-        /** ~56 m before the route's end: farther than the completion threshold (25 m). */
-        val NEAR_END = Coordinates(latitude = 52.0015, longitude = 13.000)
-
         val STORED_METRICS = TrackingMetrics(
             elapsedMillis = 60_000L,
             lastUpdateElapsedRealtimeMillis = 60_000L,
@@ -878,8 +872,8 @@ class TrackingScreenTest {
         const val WALKED_DISTANCE = "166 m"
         const val WALKED_TIME = "01:00"
 
-        // The speed over the last two fixes: ~55.6 m in 30 s, 6.67 km/h.
-        const val WALKED_SPEED = "6.7 km/h"
+        // The speed over the last two fixes: ~55.6 m in 60 s, 3.34 km/h.
+        const val WALKED_SPEED = "3.3 km/h"
         const val NO_SPEED = "-- km/h"
 
         // The recorded distance over the recorded time: ~166.8 m in 60 s, 10.0 km/h.

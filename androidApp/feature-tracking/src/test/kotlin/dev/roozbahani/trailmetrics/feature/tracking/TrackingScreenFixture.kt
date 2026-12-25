@@ -101,6 +101,18 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         locationRepository.emit(LocationUpdate.Success(coordinates, speedMetersPerSecond = null, accuracyMeters = null))
     }
 
+    /** The first fix comes at [START] at once, so the recorded time starts with the session. */
+    fun receiveFirstFixAtStart() = receiveLocation(START, millisAfterStart = 0L)
+
+    /**
+     * Two fixes short of the route's end, so the speed (it needs two) and the calories have values. The recorded time
+     * starts at the first one.
+     */
+    fun walkTwoFixes() {
+        receiveLocation(NEXT, millisAfterStart = 0L)
+        receiveLocation(NEAR_END, millisAfterStart = 60_000L)
+    }
+
     /** Time passes with no location event: the monotonic clock and the coroutines' virtual time move together. */
     fun passTime(millis: Long) {
         clock.elapsedRealtimeMillis += millis
@@ -129,6 +141,9 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         val PROFILE = UserProfile(weightKg = 70.0)
         val START = Coordinates(latitude = 52.000, longitude = 13.000)
         val NEXT = Coordinates(latitude = 52.001, longitude = 13.000)
+
+        /** ~56 m before the route's end: farther than the completion threshold (25 m). */
+        private val NEAR_END = Coordinates(latitude = 52.0015, longitude = 13.000)
 
         /** A short planned route from [START] to [END] (~222 m): reaching [END] completes it. */
         val END = Coordinates(latitude = 52.002, longitude = 13.000)

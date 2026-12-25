@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
 class UpdateTrackingStateUseCaseTest {
 
     private val useCase = UpdateTrackingStateUseCase()
+    private val startPoint = Coordinates(51.337, 12.388)
     private val point1 = Coordinates(51.33636378506572, 12.388521734194189)
     private val point2 = Coordinates(51.3279709867728, 12.394637438461285)
     private val point3 = Coordinates(51.329, 12.395)
@@ -140,9 +141,7 @@ class UpdateTrackingStateUseCaseTest {
 
         assertEquals(currentState.metrics.distanceMeters + distanceMeters, newState.metrics.distanceMeters)
         assertEquals(currentState.metrics.elapsedMillis + deltaTime, newState.metrics.elapsedMillis)
-        assertEquals(2, newState.metrics.path.size)
-        val expectedPath = listOf(point1, point2)
-        assertTrue(newState.metrics.path.size == expectedPath.size && newState.metrics.path.containsAll(expectedPath))
+        assertEquals(listOf(startPoint, point1, point2), newState.metrics.path)
         assertEquals(newUpdateEvent.elapsedRealtimeMillis, newState.metrics.lastUpdateElapsedRealtimeMillis)
     }
 
@@ -163,16 +162,16 @@ class UpdateTrackingStateUseCaseTest {
 
     @Test
     fun `first location after resume adds no distance for the jump made during the pause`() {
-        val paused = TrackingState.Paused(sampleMetrics(distanceMeters = 100.0, path = listOf(point1)))
+        val paused = TrackingState.Paused(sampleMetrics(distanceMeters = 100.0, path = listOf(startPoint, point1)))
         val resumed = useCase(paused, TrackingEvent.Resume(20))
 
         val afterFix = useCase(resumed, TrackingEvent.LocationReceived(point2, 30, 2f))
 
         assertIs<TrackingState.Tracking>(afterFix)
         assertEquals(100.0, afterFix.metrics.distanceMeters)
-        assertEquals(listOf(point1, point2), afterFix.metrics.path)
-        assertEquals(listOf(1), afterFix.metrics.pathSegmentStarts)
-        assertEquals(listOf(listOf(point1), listOf(point2)), afterFix.metrics.pathSegments)
+        assertEquals(listOf(startPoint, point1, point2), afterFix.metrics.path)
+        assertEquals(listOf(2), afterFix.metrics.pathSegmentStarts)
+        assertEquals(listOf(listOf(startPoint, point1), listOf(point2)), afterFix.metrics.pathSegments)
         assertEquals(10L + 10L, afterFix.metrics.elapsedMillis)
         assertEquals(30L, afterFix.metrics.lastUpdateElapsedRealtimeMillis)
         assertEquals(2f, afterFix.metrics.currentSpeedMetersPerSecond)
@@ -500,7 +499,8 @@ class UpdateTrackingStateUseCaseTest {
         elapsedMillis: Long = 10,
         lastUpdateElapsedRealtimeMillis: Long = 10,
         distanceMeters: Double = 100.0,
-        path: List<Coordinates> = listOf(point1)
+        // The start and a fix: the time runs from the first fix on.
+        path: List<Coordinates> = listOf(startPoint, point1)
     ) = TrackingMetrics(
         elapsedMillis = elapsedMillis,
         lastUpdateElapsedRealtimeMillis = lastUpdateElapsedRealtimeMillis,

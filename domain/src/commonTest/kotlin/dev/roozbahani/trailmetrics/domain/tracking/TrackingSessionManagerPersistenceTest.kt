@@ -649,7 +649,7 @@ class TrackingSessionManagerPersistenceTest {
 
         // The Pause counts the time since the fix: the clock reads 1_000 at the fix (one read per fix, #408) and
         // 2_000 at the Pause.
-        val pausedMetrics = tracking.metrics.copy(elapsedMillis = 2_000L, lastUpdateElapsedRealtimeMillis = 2_000L)
+        val pausedMetrics = tracking.metrics.copy(elapsedMillis = 1_000L, lastUpdateElapsedRealtimeMillis = 2_000L)
         assertEquals(TrackingState.Paused(pausedMetrics), store.stored)
     }
 

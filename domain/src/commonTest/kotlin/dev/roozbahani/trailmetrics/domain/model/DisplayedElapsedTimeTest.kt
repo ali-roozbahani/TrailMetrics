@@ -12,7 +12,8 @@ class DisplayedElapsedTimeTest {
         elapsedMillis = 60_000L,
         lastUpdateElapsedRealtimeMillis = 100_000L,
         distanceMeters = 100.0,
-        path = listOf(point)
+        // The start and a fix: the time runs from the first fix on.
+        path = listOf(Coordinates(50.999, 12.0), point)
     )
     private val updateTrackingState = UpdateTrackingStateUseCase()
 

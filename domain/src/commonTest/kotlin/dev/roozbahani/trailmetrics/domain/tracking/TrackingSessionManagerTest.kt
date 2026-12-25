@@ -252,9 +252,9 @@ class TrackingSessionManagerTest {
 
         val finished = trackSession(updates, fixes = 3)
 
-        // 85_000 - 50_000: the elapsedRealtime advance from Start to Stop.
-        // (Wall clock: 10_000 - 290_000 + 15_000 = -265_000.)
-        assertEquals(35_000L, finished.metrics.elapsedMillis)
+        // 85_000 - 60_000: the elapsedRealtime advance from fix 1, where the recorded time starts, to Stop.
+        // (Wall clock: -290_000 + 15_000 = -275_000.)
+        assertEquals(25_000L, finished.metrics.elapsedMillis)
     }
 
     @Test
@@ -267,8 +267,8 @@ class TrackingSessionManagerTest {
 
         val finished = trackSession(updates, fixes = 3)
 
-        // 85_000 - 50_000, Start to Stop. (Wall clock: 10_000 + 3_610_000 + 15_000 = 3_635_000.)
-        assertEquals(35_000L, finished.metrics.elapsedMillis)
+        // 85_000 - 60_000, fix 1 to Stop. (Wall clock: 3_610_000 + 15_000 = 3_625_000.)
+        assertEquals(25_000L, finished.metrics.elapsedMillis)
     }
 
     @Test
@@ -293,9 +293,9 @@ class TrackingSessionManagerTest {
             testScheduler.runCurrent()
 
             val finished = assertIs<TrackingState.Finished>(manager.currentState.value)
-            // (15_000 - 0) from Start to Pause + (90_000 - 75_000) from Resume to Stop; the 60 s pause is excluded.
-            // (Wall clock: 15_000 + (405_000 - 1_075_000) = -655_000.)
-            assertEquals(30_000L, finished.metrics.elapsedMillis)
+            // (15_000 - 10_000) from fix 1 to Pause + (90_000 - 75_000) from Resume to Stop, without the 60 s pause.
+            // (Wall clock: 5_000 + (405_000 - 1_075_000) = -665_000.)
+            assertEquals(20_000L, finished.metrics.elapsedMillis)
         }
 
     /** Start at [point1], deliver [fixes] Success updates alternating point2/point1, then Stop. */
@@ -326,16 +326,17 @@ class TrackingSessionManagerTest {
     fun `a location fix reads the clock once for its speed and its accounting`() = runTest(testScheduler) {
         val updates = MutableSharedFlow<LocationUpdate>()
         locationRepository.setUpdatesFlow(updates)
-        // Start reads 0; the fix must use 10 000 for both the speed and the event. A second read would get 99 000.
-        clock.setElapsedRealtimeValues(0L, 10_000L, 99_000L)
+        // Start reads 0 and the first fix, where the recorded time starts, 5 000; the second fix must use 15 000 for
+        // both the speed and the event. A second read would get 99 000.
+        clock.setElapsedRealtimeValues(0L, 5_000L, 15_000L, 99_000L)
         manager.start(point1, ActivityType.Running)
         testScheduler.runCurrent()
 
-        updates.emit(LocationUpdate.Success(coordinates = point2, speedMetersPerSecond = null, accuracyMeters = null))
-        testScheduler.runCurrent()
+        emitFix(updates, point2)
+        emitFix(updates, point1)
 
         val metrics = assertIs<TrackingState.Tracking>(manager.currentState.value).metrics
-        assertEquals(10_000L, metrics.lastUpdateElapsedRealtimeMillis)
+        assertEquals(15_000L, metrics.lastUpdateElapsedRealtimeMillis)
         assertEquals(10_000L, metrics.elapsedMillis)
     }
 }

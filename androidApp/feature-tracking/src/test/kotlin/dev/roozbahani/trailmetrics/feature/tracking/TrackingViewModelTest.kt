@@ -137,6 +137,13 @@ class TrackingViewModelTest {
         testScheduler.runCurrent()
     }
 
+    /** Start with the first fix at [START] at once, so the recorded time runs from Start. */
+    private fun startWithFirstFix(viewModel: TrackingViewModel) {
+        viewModel.onAction(TrackingAction.Start(START))
+        testScheduler.runCurrent()
+        receiveLocation(START, millisAfterStart = 0L)
+    }
+
     private fun receiveUnavailable(reason: RouteError) {
         locationRepository.emit(LocationUpdate.Unavailable(reason))
         testScheduler.runCurrent()
@@ -187,13 +194,12 @@ class TrackingViewModelTest {
     @Test
     fun `location updates while tracking extend the path and the metrics`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
         val metrics = assertNotNull(viewModel.state.value.currentMetrics)
-        assertEquals(listOf(START, NEXT), viewModel.state.value.currentPath)
+        assertEquals(listOf(START, START, NEXT), viewModel.state.value.currentPath)
         assertEquals(60_000L, metrics.elapsedMillis)
         assertTrue(metrics.distanceMeters > 0.0)
     }
@@ -266,8 +272,7 @@ class TrackingViewModelTest {
     @Test
     fun `calories are null without a saved profile`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
@@ -291,13 +296,12 @@ class TrackingViewModelTest {
     fun `calories are computed from the profile weight and the average speed`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
         val metrics = assertNotNull(viewModel.state.value.currentMetrics)
-        val expected = CalorieCalculator().calculate(
+        val expected= CalorieCalculator().calculate(
             activityType = ActivityType.Cycling,
             averageSpeedMetersPerSecond = assertNotNull(metrics.averageSpeedMetersPerSecond),
             weightKg = PROFILE.weightKg,
@@ -310,8 +314,7 @@ class TrackingViewModelTest {
     fun `calories are kept while paused and once finished`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         val trackingCalories = assertNotNull(viewModel.state.value.calories)
 
@@ -329,8 +332,7 @@ class TrackingViewModelTest {
     fun `the state shows the domain result for the same state and weight and activity type`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         for (step in listOf({}, { viewModel.onAction(TrackingAction.Pause) }, { sessionManager.stop() })) {
             step()
@@ -347,8 +349,7 @@ class TrackingViewModelTest {
     fun `calories are recomputed whenever the metrics change`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         val firstCalories = assertNotNull(viewModel.state.value.calories)
 
@@ -366,8 +367,7 @@ class TrackingViewModelTest {
         val profileGate = CompletableDeferred<Unit>()
         userProfileRepository.getUserProfileGate = profileGate
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         assertNull(viewModel.state.value.calories)
 
@@ -382,8 +382,7 @@ class TrackingViewModelTest {
     fun `calories use the activity type the screen was opened with`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel(activityType = ActivityType.Running)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
@@ -436,8 +435,7 @@ class TrackingViewModelTest {
     fun `finish saves the activity with the start time from Start and signals once`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         clock.nowMillis = ENDED_AT
         sessionManager.stop()
@@ -452,7 +450,7 @@ class TrackingViewModelTest {
         assertEquals(STARTED_AT, record.startedAtEpochMillis)
         assertEquals(ENDED_AT, record.endedAtEpochMillis)
         assertEquals(PLANNED_ROUTE, record.plannedRoutePoints)
-        assertEquals(listOf(START, NEXT), record.actualPath)
+        assertEquals(listOf(START, START, NEXT), record.actualPath)
         assertEquals(finished.metrics.distanceMeters, record.distanceMeters)
         assertEquals(finished.metrics.elapsedMillis, record.durationMillis)
         assertEquals(SNAPSHOT_PATH, record.snapshotFilePath)
@@ -505,8 +503,7 @@ class TrackingViewModelTest {
     fun `finish saves calories computed from the profile weight and the activity type`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel(activityType = ActivityType.Walking)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         sessionManager.stop()
         testScheduler.runCurrent()

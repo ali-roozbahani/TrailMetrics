@@ -19,6 +19,7 @@ import dev.roozbahani.trailmetrics.data.tracking.OffMainLazy
 import dev.roozbahani.trailmetrics.di.appModule
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.Logger
@@ -56,6 +57,8 @@ class TrackingServiceNotificationTest {
 
     private val scheduler = TestCoroutineScheduler()
 
+    private val locationRepository = FakeLocationRepository()
+
     private lateinit var manager: TrackingSessionManager
 
     @Before
@@ -74,7 +77,7 @@ class TrackingServiceNotificationTest {
             )
         }
         manager = TrackingSessionManager(
-            locationRepository = FakeLocationRepository(),
+            locationRepository = locationRepository,
             updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
             trackingServiceLauncher = FakeTrackingServiceLauncher(),
             speedCalculator = SpeedCalculator(),
@@ -163,7 +166,11 @@ class TrackingServiceNotificationTest {
 
     @Test
     fun `tracking state uses the chronometer from the elapsed time`() {
-        // The session started at elapsed-realtime 0 (FakeClock); the notification is read at a later time.
+        // The first fix, where the recorded time starts, comes at elapsed-realtime 0 (FakeClock); the notification is
+        // read at a later time.
+        locationRepository.emit(
+            LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
+        )
         SystemClock.setCurrentTimeMillis(1_000_000L) // the elapsed-realtime clock is frozen; the wall clock runs
         val before = System.currentTimeMillis()
         val notification = observedNotification()

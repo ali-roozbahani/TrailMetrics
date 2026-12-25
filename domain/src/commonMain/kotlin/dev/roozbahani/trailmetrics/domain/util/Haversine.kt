@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 
 const val EARTH_RADIUS_METERS = 6371000.0
 
-private fun Double.toRadians(): Double = this * PI / 180.0
+internal fun Double.toRadians(): Double = this * PI / 180.0
 
 fun Coordinates.distanceTo(to: Coordinates): Double {
     val lat2Radian = to.latitude.toRadians()
