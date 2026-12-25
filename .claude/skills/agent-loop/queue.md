@@ -273,7 +273,11 @@ Moved word for word from `SKILL.md`, section 9 (the bullet that was there). The 
   final report, with the clone on a clean, pulled `main`, run `scripts/main-ui-run.sh --auto`. The script
   decides, not you: it keeps the SHA of the last full run of both platforms' UI suites and runs only when `main`
   has code changes since (the classifier's `--ui-scope` is not `none`) or no run is recorded; a docs-only
-  history prints `NOT_DUE`. It runs the suites like the gate does (same runners, pins, limits, no retry),
+  history prints `NOT_DUE`. It does not run a platform's whole suite again that already passed on the same files (owner
+  decision of 2026-12-25): the gate of the last merged PR ran all of it, not a selection, and passed, and `main`'s files are
+  identical to the files it tested. The script decides that from the gate's records, never you; on any doubt the suite runs, and a
+  suite the gate does not run (a Release smoke test) always runs. Its output says what did not run again: the report repeats it. It
+  runs the suites like the gate does (same runners, pins, limits, no retry),
   records the result, and on a red keeps the logs and adds the queue entry `main-ui-red-<sha>`: that entry is
   the first of the queue, and `queue.sh next` says what to do (a `bugfix/` PR through the gate). A line "missed by the selection" in
   a red run names a class that a PR's gate left out, and the PR: the report says it, and the fix's PR adds the class to the list of the feature

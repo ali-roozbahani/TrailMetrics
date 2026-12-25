@@ -6,6 +6,8 @@
 #   scripts/ui-flake.sh --record --platform <platform id> --result <pass|fail> --log <file> --context <gate|main>
 #                       [--sha <sha>] [--selected] [--suite <name>]
 #                                           called after every UI-test step of the gate and of scripts/main-ui-run.sh
+#   scripts/ui-flake.sh --last --platform <platform id> [--suite <name>]
+#                                           the last line of the history of that suite, nothing when there is none
 #   scripts/ui-flake.sh --pending           the flakes detected and not yet in CI_FLAKES.md, one block each
 #   scripts/ui-flake.sh --pending-count     just the number
 #   scripts/ui-flake.sh --logged <id>       mark one as logged (after the entry or occurrence is in CI_FLAKES.md)
@@ -22,6 +24,12 @@
 # run is compared only with runs of the same suite (entry 427: on 2026-12-17 a pass of a smoke test was counted as the pass
 # after a failure of the same platform's UI tests). `--suite <name>` names a suite other than the platform's first; a run without it (the
 # gate's, and every line from before) is of the platform's first suite. The history keeps it as an 8th column.
+#
+# The files. The 9th column is the id of the git tree the suite ran on (`git rev-parse HEAD^{tree}`), or `-` when that is not
+# known: the working tree was not clean (a changed or an untracked file) or the recorded commit is not HEAD. The gate can run
+# with uncommitted edits, so its commit alone does not say which files were tested. scripts/main-ui-run.sh reads it with
+# `--last` (owner decision of 2026-12-25). `--last` prints nothing when a later line of the history does not have the nine
+# columns, because nobody can say which suite it was of.
 #
 # What is a flake. A pass whose previous run of the same suite on the same platform (the gate or the main run, any branch) failed, when
 # nothing related changed in between: the same commit, or a later one (the failed commit is an ancestor of the
@@ -80,7 +88,7 @@ read_settings() {
 
 is_platform() { [ -n "$1" ] && printf '%s\n' "$IDS" | grep -qxF -- "$1"; }
 
-usage() { sed -n '2,8p' "$SELF" >&2; echo "usage: scripts/ui-flake.sh --record ... | --pending | --pending-count | --logged <id> | --self-test" >&2; exit 2; }
+usage() { sed -n '2,10p' "$SELF" >&2; echo "usage: scripts/ui-flake.sh --record ... | --last ... | --pending | --pending-count | --logged <id> | --self-test" >&2; exit 2; }
 
 short() { printf '%s' "${1:0:8}"; }
 
@@ -124,6 +132,33 @@ count_of() { # <platform> <signature>: how many flakes of this signature are pen
     echo "$n"
 }
 
+# tested_tree <sha>: the id of the tree a run on this commit tested, `-` when it is not known (see the header).
+tested_tree() {
+    local dirty
+    if [ "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" = "$1" ] \
+        && dirty="$(git -C "$ROOT" status --porcelain --untracked-files=all 2>/dev/null)" && [ -z "$dirty" ]; then
+        git -C "$ROOT" rev-parse --verify -q "$1^{tree}" || echo -
+    else
+        echo -
+    fi
+}
+
+cmd_last() {
+    local platform="" suite=-
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --platform) platform="${2:-}"; shift 2 || usage ;;
+            --suite) suite="${2:-}"; shift 2 || usage ;;
+            *) usage ;;
+        esac
+    done
+    read_settings
+    need_folder
+    is_platform "$platform" || usage
+    [ -f "$HISTORY" ] || return 0
+    awk -F '\t' -v p="$platform" -v s="$suite" 'NF != 9 {l = ""; next} $3 == p && $8 == s {l = $0} END {if (l != "") print l}' "$HISTORY"
+}
+
 cmd_record() {
     local platform="" result="" log="" context="" sha="" scope=full suite=- now sig prev p_time p_sha p_result p_context id count
     while [ $# -gt 0 ]; do
@@ -152,7 +187,8 @@ cmd_record() {
     # The run before this one: the last of this suite on this platform that is not a selected pass (see the header). A
     # line without an 8th column is of the platform's first suite (`-`).
     prev="$(awk -F '\t' -v p="$platform" -v s="$suite" '$3 == p && (NF >= 8 && $8 != "" ? $8 : "-") == s && !($7 == "selected" && $4 == "pass") {l = $0} END {print l}' "$HISTORY" 2>/dev/null)"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" "$scope" "$suite" >> "$HISTORY"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$sha" "$platform" "$result" "$context" "$sig" "$scope" "$suite" \
+        "$(tested_tree "$sha")" >> "$HISTORY"
     if [ "$result" = fail ]; then
         echo "ui-flake: recorded the $platform UI failure on $(short "$sha") ($context$([ "$scope" = selected ] && echo ", selected")): $sig"
         return 0
@@ -271,7 +307,7 @@ self_test() {
     t "then a full pass on the same commit: a flake (the selected pass in between hides nothing)" "FLAKE" rec ios pass "$tmp/pass.log"
     awk -F '\t' 'END {exit !($7 == "full")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a full run is recorded as full" || { echo "FAIL the last history line is not marked full"; fails=$((fails + 1)); }
     t "a selected failure, then a full pass on the same commit: a flake" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate"
-    grep -q "	fail	gate	.*	selected	-$" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
+    grep -q "	fail	gate	.*	selected	-	" "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a selected failure is recorded as selected" || { echo "FAIL no selected failure in the history"; fails=$((fails + 1)); }
     t "a selected failure, then a selected pass on the same commit: not compared, no flake" "a selection is never the pass of a flake" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context gate --selected >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context gate --selected"
     # Two suites of one platform: a failure of the first is not followed by the second's pass, and the same suite
     # failing and then passing still is (entry 427).
@@ -279,6 +315,25 @@ self_test() {
     t "then the first suite passes: a flake of the first suite" "FLAKE" sh -c "'$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main"
     awk -F '\t' 'END {exit !($8 == "-")}' "$WF_UI_FLAKE_DIR/history.tsv" && echo "ok   a run of the first suite is recorded with suite -" || { echo "FAIL the last history line has no suite -"; fails=$((fails + 1)); }
     t "a failure of the second suite, then its pass: a flake of the second suite" "FLAKE" sh -c "'$tool' --record --platform ios --result fail --log '$tmp/ios-fail.log' --context main --suite ios-release-smoke >/dev/null; '$tool' --record --platform ios --result pass --log '$tmp/pass.log' --context main --suite ios-release-smoke"
+    # The files a run tested, and --last (owner decision of 2026-12-25).
+    last_tree() { "$tool" --last --platform ios | cut -f9; }
+    is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: wanted '$3', got '$2'"; fails=$((fails + 1)); fi; }
+    rec ios pass "$tmp/pass.log" >/dev/null
+    is "a run on a clean tree records the tree of its commit" "$(last_tree)" "$(git -C "$repo" rev-parse 'HEAD^{tree}')"
+    "$tool" --record --platform ios --result pass --log "$tmp/pass.log" --context main --suite ios-release-smoke >/dev/null
+    is "--last is of the first suite without --suite" "$("$tool" --last --platform ios | cut -f8)" "-"
+    is "--last --suite is of that suite" "$("$tool" --last --platform ios --suite ios-release-smoke | cut -f8)" "ios-release-smoke"
+    echo new > "$repo/untracked.txt"; rec ios pass "$tmp/pass.log" >/dev/null; rm -f "$repo/untracked.txt"
+    is "an untracked file: the tested files are not known" "$(last_tree)" "-"
+    echo edit >> "$repo/README.md"; rec ios pass "$tmp/pass.log" >/dev/null; git -C "$repo" checkout -q -- README.md
+    is "an uncommitted edit: the tested files are not known" "$(last_tree)" "-"
+    "$tool" --record --platform ios --result pass --log "$tmp/pass.log" --context gate --sha "$(git -C "$repo" rev-parse HEAD~1)" >/dev/null
+    is "a commit that is not HEAD: the tested files are not known" "$(last_tree)" "-"
+    rec ios pass "$tmp/pass.log" >/dev/null; cp "$WF_UI_FLAKE_DIR/history.tsv" "$tmp/history-before"
+    printf 'cut line\n' >> "$WF_UI_FLAKE_DIR/history.tsv"
+    is "a later line that cannot be read: --last prints nothing" "$("$tool" --last --platform ios)" ""
+    cp "$tmp/history-before" "$WF_UI_FLAKE_DIR/history.tsv"
+    t "--last of an unknown platform is a usage error" "usage" sh -c "'$tool' --last --platform windows 2>&1; test \$? -eq 2"
     t "a bad suite name is a usage error" "usage" sh -c "'$tool' --record --platform ios --result pass --log x --context main --suite 'Bad Name' 2>&1; test \$? -eq 2"
     t "a usage error exits 2" "usage" sh -c "'$tool' --record --platform windows --result pass --log x --context gate 2>&1; test \$? -eq 2"
 
@@ -310,7 +365,7 @@ self_test() {
     # Settings that cannot be read: exit 2 with the file's name, no count, nothing recorded.
     for kind in missing empty malformed; do
         case "$kind" in missing) rm -f config/workflow/project.json ;; empty) : > config/workflow/project.json ;; malformed) echo '{' > config/workflow/project.json ;; esac
-        for args in --pending-count --pending "--logged x" "--record --platform web --result pass --log $tmp/pass.log --context gate"; do
+        for args in --pending-count "--last --platform web" --pending "--logged x" "--record --platform web --result pass --log $tmp/pass.log --context gate"; do
             # shellcheck disable=SC2086 # the words of one command
             out="$("$tool" $args 2>"$tmp/err")"; rc=$?
             if [ "$rc" = 2 ] && [ -z "$out" ] && grep -qF "(config/workflow/project.json) cannot be used" "$tmp/err"; then echo "ok   settings $kind: ${args%% *} exits 2"
@@ -326,6 +381,7 @@ self_test() {
 
 case "${1:-}" in
     --record) shift; cmd_record "$@" ;;
+    --last) shift; cmd_last "$@" ;;
     --pending) need_folder; cmd_pending ;;
     --pending-count) need_folder; cmd_pending_count ;;
     --logged) need_folder; cmd_logged "${2:-}" ;;
