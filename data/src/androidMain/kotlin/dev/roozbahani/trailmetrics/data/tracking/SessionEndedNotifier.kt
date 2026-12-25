@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,6 +55,9 @@ class SessionEndedNotifier(
     private val started = AtomicBoolean(false)
     private val lock = Mutex()
 
+    /** The event whose notification this process shows, read and written under [lock]; `null` for none of its own. */
+    private var shownEvent: SessionEndedByItself? = null
+
     @Volatile
     var lastPostOutcome: SessionEndedPostOutcome? = null
         private set
@@ -71,13 +75,17 @@ class SessionEndedNotifier(
             manager.currentState.collect { state ->
                 val isFinished = state is TrackingState.Finished
                 // Only a transition out of Finished: a notification left by an earlier process stays until tapped.
-                if (wasFinished && !isFinished) cancelNotification()
+                // One that this process posted is removed by its own [removeOnceLeft].
+                if (wasFinished && !isFinished) cancelNotificationOf(event = null)
                 wasFinished = isFinished
             }
         }
     }
 
-    private suspend fun cancelNotification() = lock.withLock {
+    /** Removes the notification only while it is still the one of [event]: all sessions share one notification id. */
+    private suspend fun cancelNotificationOf(event: SessionEndedByItself?) = lock.withLock {
+        if (shownEvent !== event) return@withLock
+        shownEvent = null
         try {
             notificationManager().cancel(NOTIFICATION_ID)
             lastRemovalOutcome = SessionEndedRemovalOutcome.Removed
@@ -136,6 +144,20 @@ class SessionEndedNotifier(
             .build()
         notificationManager.notify(NOTIFICATION_ID, notification)
         lastPostOutcome = SessionEndedPostOutcome.Posted
+        shownEvent = event
+        removeOnceLeft(manager, event)
+    }
+
+    /**
+     * Removes the notification of [event]'s session when that session leaves Finished, also when it has left
+     * already. The collector of [start] alone can miss it: `currentState` keeps only its latest value, so a Finished
+     * that is left at once is never seen there.
+     */
+    private fun removeOnceLeft(manager: TrackingSessionManager, event: SessionEndedByItself) {
+        scope.launch {
+            manager.currentState.first { it != event.finishedState }
+            cancelNotificationOf(event)
+        }
     }
 
     private fun notificationManager(): NotificationManager =
