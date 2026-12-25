@@ -28,8 +28,8 @@
 # and there is no retry: red is red (docs/epics/ios-ui-tests.md, D6).
 # The simulator's unified log is captured while the tests run, when a file is given: `--sim-log <file>`, or, when
 # TM_UI_STEP_LOG names the step's log (the gate sets it), `<that log without .log>-simulator.log` next to it. Only the
-# lines of the app, its widget extension and the system's Live Activity, ActivityKit and App Intents logging are kept
-# (SIM_LOG_PREDICATE). A run that passed deletes the capture and prints its size; any other end keeps it (a failure,
+# lines of the app, its widget extension and the system's Live Activity, ActivityKit and App Intents logging, and of every
+# tap (below), are kept (SIM_LOG_PREDICATE). A run that passed deletes the capture and prints its size; any other end keeps it (a failure,
 # a build error, the time limit), so the evidence of a failure is there without a re-run (CI_FLAKES.md,
 # `ios-ui-live-activity-background-stop-not-ended`). The stream's life is bounded: `log stream --timeout` (the iOS UI
 # step's limit) ends it inside the simulator by itself, and the stop ends it (SIGTERM, then SIGKILL after 5 s) and
@@ -55,6 +55,9 @@ XCRUN="${TM_XCRUN:-xcrun}"   # the capture's xcrun; the self-test gives a fake o
 #   SpringBoard: ActivityKit (`Activity Content update`), the TrailMetrics processes' task state (running,
 #     suspended), and what the UI test's queries found on the Notification Center (`Checking '<label>'`,
 #     `Found remote element ...`, the Live Activity's view).
+#   - both ends of a tap, for a tap that has no effect (CI_FLAKES.md, `ios-ui-details-failed-delete-row-not-found`): the
+#     simulator's `contact <n> presence: touching` and `none` (backboardd), and the app's `Sending UIEvent ... to window`
+#     (UIKit). A contact without the app's line was lost before the app; with it, the app got the tap and did nothing.
 SIM_LOG_PREDICATE='(process == "TrailMetrics" AND (subsystem BEGINSWITH "com.apple.activitykit"'\
 ' OR subsystem BEGINSWITH "com.apple.appintents" OR subsystem BEGINSWITH "dev.roozbahani"))'\
 ' OR process == "liveactivitiesd"'\
@@ -63,6 +66,9 @@ SIM_LOG_PREDICATE='(process == "TrailMetrics" AND (subsystem BEGINSWITH "com.app
 ' OR (process == "WidgetRenderer_Activities" AND category == "activityRendererClient")'\
 ' OR (process == "TrackingWidgetExtension" AND (subsystem BEGINSWITH "com.apple.activitykit"'\
 ' OR subsystem BEGINSWITH "com.apple.appintents"))'\
+' OR (process == "TrailMetrics" AND subsystem == "com.apple.UIKit" AND category == "EventDispatch"'\
+' AND composedMessage BEGINSWITH "Sending UIEvent")'\
+' OR (process == "backboardd" AND category == "TouchEvents" AND composedMessage CONTAINS " presence: ")'\
 ' OR (process == "BackgroundShortcutRunner" AND (category == "XPCRunner" OR messageType == error OR messageType == fault))'\
 ' OR (process == "SpringBoard" AND (subsystem BEGINSWITH "com.apple.activitykit"'\
 ' OR (category == "Process" AND composedMessage CONTAINS "TrailMetrics")'\
@@ -209,6 +215,9 @@ FAKE
         && grep -q 'process == "SpringBoard"' "$tmp/pass-simulator.log"; then
         ok "the filter names the app, liveactivitiesd, ActivityKit, App Intents and SpringBoard"
     else bad "the filter misses the app, liveactivitiesd, ActivityKit, App Intents or SpringBoard"; fi
+    if grep -q 'category == "EventDispatch"' "$tmp/pass-simulator.log" && grep -q 'process == "backboardd"' "$tmp/pass-simulator.log"; then
+        ok "the filter names both ends of a tap: backboardd's contact and the app's event"
+    else bad "the filter misses an end of a tap (backboardd or UIKit's EventDispatch)"; fi
     if [ -n "$(sim_log_streams)" ]; then ok "the stream inside the simulator is found as the simulator launchd's child"; else bad "the stream is not found"; fi
     sim_log_stop 0 > "$tmp/stop.out"
     out="$(cat "$tmp/stop.out")"

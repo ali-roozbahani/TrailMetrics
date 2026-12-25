@@ -250,14 +250,20 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
   `DetailsFailedDeleteUITests.test_failedDelete_showsErrorAndKeepsDetails`, first error line
   "XCTAssertTrue failed - Seeded activity row not found" (`DetailsFailedDeleteUITests.swift:26`,
   after 82.6 s)
-- Count: 1
+- Count: 2
 - Status: open
 - Occurrences:
   - 2026-10-22, run 39767445121 (push to `main`, head 39b6f40), re-run: no
+  - 2026-12-25, local gate on commit b40b76a3, #733 (failed 17:24Z), re-run: no. The next gate run on the same commit failed on
+    `ios-ui-repeat-route-tap-lost`, the one after it, after a restart of the Mac, passed.
 - Notes: the same test passed in run 39425719146 (22.9 s) and in the pushes after this one (for
   example 74ef637); `iosApp/TrailMetricsUITests` and `iosApp/Packages/History` did not change
   between 39b6f40 and 74ef637. The 82.6 s is the launch stall of `ios-ui-details-launch-timeout`
   or a slow first screen; not shown which.
+  The occurrence of 2026-12-25 took 19.0 s, and its launch did not stall: the History tab was tapped 7.5 s after the start, and the
+  view hierarchy saved at the failure still has the Route tab selected. It is a lost tap, as in `ios-ui-a11y-audit-history-tab-tap-lost`,
+  `ios-ui-a11y-audit-empty-history-tab-tap-lost` and `ios-ui-repeat-route-tap-lost`. Why taps are lost is not known; since the PR that
+  logged this, a failed run's kept simulator log shows for every tap whether it reached the app (`scripts/ios-ui-tests.sh`, `SIM_LOG_PREDICATE`).
 
 ## ios-tracking-finish-failed-save-wait
 
@@ -745,6 +751,21 @@ run, and the jobs it hit are counted below.
 - Notes: the same lost tap as `ios-ui-a11y-audit-history-tab-tap-lost`, in another test: the view hierarchy saved at the failure still has the
   Route tab selected, ten seconds after the tap on History. It was the first test and the first tap of the run, 8 s after the launch. The
   other 30 tests of the run did not fail. Why the tap was lost is not shown.
+
+## ios-ui-repeat-route-tap-lost
+
+- Signature: job `local gate: iOS UI tests`, step `Run iOS UI tests`, test
+  `HistoryScreensUITests.test_repeatRoute_nearTheRoute_opensRoute_andStartsTracking`, first error line
+  "XCTAssertTrue failed - Route does not show the repeated route" (`XCUIApplication+History.swift:43`)
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-25, local gate on commit b40b76a3, #733 (failed 18:11Z; the next gate run on the same commit, after a restart of the Mac,
+    passed at 18:59Z), re-run: no (a new gate run; `scripts/ui-flake.sh` id `20261225-185942-ios`)
+- Notes: a lost tap that is not on a tab. The tap on "Repeat route" was synthesized and Detail stayed open. In the test's video Detail is
+  drawn and still for about 2 s before the tap, so the test was not too early. A suspect, not proven: before the restart the Mac had been up
+  for 41 days, with 5 to 6.6 GB of swap in use and `fseventsd` at a full core, and the gate's iOS package tests took 302 s and 256 s, against
+  94 s after it. How to read the next one: `ios-ui-details-failed-delete-row-not-found`, Notes.
 
 ## ios-framework-gradle-wrapper-unknown-host
 
