@@ -42,7 +42,7 @@ Word for word from `pr-workflow`, `enforcement-and-history.md`, as it was before
   (`scripts/classify-changes.sh --ui-scope`) includes iOS the gate runs ALL iOS UI tests on its pinned
   simulator, and for one that includes Android all Android UI tests on its dedicated AVD (a few basic tests on both for a diff of only
   gate scripts, tooling and settings, `gate.md`), and
-  `scripts/main-ui-run.sh` runs both suites on `main` when it is due. CI's `android-build` job runs on Ubuntu,
+  `scripts/main-ui-run.sh` runs both suites on `main` when it is due (not one that the last merged PR's gate passed on the same files). CI's `android-build` job runs on Ubuntu,
   where the iOS simulator tests are skipped; they run in `ios-build`, `domain`'s and `data`'s since #34,
   `shared`'s since S3 of `protected-paths-review-2`. The `ios` job is the aggregator that carries the check
   name `iOS — all stages`: it runs no build step and is green only when `plan` and `ios-build` passed, or `ios-build`
