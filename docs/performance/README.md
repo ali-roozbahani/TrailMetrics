@@ -45,6 +45,10 @@ scripts/perf/cold-start-compare.sh --before ... --after HEAD --platform <android
   [android-first-map-frame.md](android-first-map-frame.md), "Its limits". Read `SLOWER` there as "look closer", and `NOT_SLOWER` as
   "no large slowdown seen", and say so.
 
+**In a pilot** (owner decision of 2026-12-25). A pilot tries a new way to measure, or a new rule to judge a measurement. Each case of it is
+run at least twice and compared with the current method before any advice is given. A pilot that has not done both is reported as
+unfinished, with no advice.
+
 **Before a release.** The release documents have the step: cold start and first map frame of the release commit, on both platforms, against
 the baselines below and the 10% budget above. A regression over the budget is the owner's decision before the upload. The two-hour tracking
 runs are not part of it.
