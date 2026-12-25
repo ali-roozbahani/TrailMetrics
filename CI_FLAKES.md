@@ -732,7 +732,7 @@ run, and the jobs it hit are counted below.
 
 - Signature: job `local gate: iOS UI tests`, step `Run iOS UI tests`, test
   `AccessibilityAuditUITests.test_emptyHistory_passesTheAccessibilityAudit`, first error line
-  "XCTAssertTrue failed - Empty History not shown" (`AccessibilityAuditUITests.swift:93`, the failure took 19.2 s)
+  "XCTAssertTrue failed - Empty History not shown" (`AccessibilityAuditUITests.swift`, the failure took 19.2 s)
 - Count: 1
 - Status: open
 - Occurrences:
