@@ -27,6 +27,10 @@ final class FakeNotificationCenterClient: NotificationCenterClient {
     private let holdsAuthorization: Bool
     private var authorizationWaiter: CheckedContinuation<Void, Never>?
     var isWaitingForAuthorization: Bool { authorizationWaiter != nil }
+    /// When set, `add` waits until `releaseAdd()` before it delivers, as the system's own call takes a moment.
+    private let holdsAdd: Bool
+    private var addWaiter: CheckedContinuation<Void, Never>?
+    var isWaitingInAdd: Bool { addWaiter != nil }
     private(set) var authorizationRequestCount = 0
     /// Every `add`, oldest first, delivered or since removed.
     private(set) var posted: [Posted] = []
@@ -38,12 +42,14 @@ final class FakeNotificationCenterClient: NotificationCenterClient {
         status: NotificationAuthorizationStatus = .notDetermined,
         grantsWhenAsked: Bool = true,
         failsToPost: Bool = false,
-        holdsAuthorization: Bool = false
+        holdsAuthorization: Bool = false,
+        holdsAdd: Bool = false
     ) {
         self.status = status
         self.grantsWhenAsked = grantsWhenAsked
         self.failsToPost = failsToPost
         self.holdsAuthorization = holdsAuthorization
+        self.holdsAdd = holdsAdd
     }
 
     func authorizationStatus() async -> NotificationAuthorizationStatus {
@@ -58,6 +64,11 @@ final class FakeNotificationCenterClient: NotificationCenterClient {
         authorizationWaiter = nil
     }
 
+    func releaseAdd() {
+        addWaiter?.resume()
+        addWaiter = nil
+    }
+
     // swiftlint:disable:next async_without_await - `NotificationCenterClient` declares it `async`
     func requestAuthorization() async -> Bool {
         authorizationRequestCount += 1
@@ -65,8 +76,10 @@ final class FakeNotificationCenterClient: NotificationCenterClient {
         return grantsWhenAsked
     }
 
-    // swiftlint:disable:next async_without_await - `NotificationCenterClient` declares it `async`
     func add(identifier: String, title: String, body: String) async throws {
+        if holdsAdd {
+            await withCheckedContinuation { addWaiter = $0 }
+        }
         if failsToPost { throw PostFailure() }
         let notification = Posted(identifier: identifier, title: title, body: body)
         posted.append(notification)

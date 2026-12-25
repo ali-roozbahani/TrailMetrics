@@ -1220,3 +1220,11 @@ update its loader ends the app's process (`DynamiteLoaderV2Impl: Module config c
 `Sending signal. PID: <app> SIG: 9`), and the test run says only "Process crashed", with no exception of the app. It looks like a crash
 of the change under test. So `scripts/android-ui-tests.sh` switches the Play Store off right after the boot, as
 `scripts/perf/android-tracking-2h.sh` does. To tell the two apart, search the kept device log for `forcing restart`.
+
+## A collector of a StateFlow can miss a state that is left at once (2026-12-25)
+
+`SessionEndedNotifier` on iOS posts its notification in one task and watched `currentState` for "was Finished, is not any more" in
+another. A `StateFlow` keeps only its latest value, so a session that leaves Finished before the watching task runs shows it Idle and
+Idle again, and nothing is removed. The state can also be left while the system still adds the notification: the removal then comes
+first and the notification stays. So the notifier starts a new watch after each post, which counts as "was Finished" and gets the
+current state first. A collector that must see a change starts from what it already knows, not from what it hopes to observe.
