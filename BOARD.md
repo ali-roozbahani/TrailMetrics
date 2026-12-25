@@ -40,11 +40,12 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Area: domain, data, core, shared, androidApp, iosApp
 - Order: 50
 - Source: roadmap step P5, started by the owner on 2026-12-25
-- Problem: The Tracking screen does not match its approved design, `design/tracking/spec.md`: the layout in portrait and landscape, the 2D/3D view, the camera that follows and Re-center, the blue live location, and one Stop sheet with Save, Resume and Discard. Today only a completed route can be saved, and Stop (in the app, in the notification and in the Live Activity) discards the session. The owner asked for an epic on 2026-12-25; its plan is not written yet.
-- Done when: P5's definition of done in `docs/roadmap.md` is met on both platforms as the spec says, by the subtasks of a plan under `docs/epics/` that the owner approved; the ride test of 2D versus 3D is the owner's.
-- Refs: `design/tracking/spec.md`; `design/tracking/index.html`; `docs/roadmap.md` (P5); `android-tracking-service-restart-and-battery-killing`.
+- Problem: The Tracking screen does not match its approved design, `design/tracking/spec.md`: the layout in portrait and landscape, the 2D/3D view, the camera that follows and Re-center, the blue live location, and one Stop sheet with Save, Resume and Discard. Today only a completed route can be saved, and Stop (in the app, in the notification and in the Live Activity) discards the session. The owner asked for an epic on 2026-12-25; its plan is `docs/epics/tracking-redesign.md`, and it runs only on the owner's command.
+- Done when: P5's definition of done in `docs/roadmap.md` is met on both platforms as the spec says, by the subtasks of the plan; the ride test of 2D versus 3D is the owner's.
+- Refs: `docs/epics/tracking-redesign.md`; `design/tracking/spec.md`; `design/tracking/index.html`; `docs/roadmap.md` (P5); `android-tracking-service-restart-and-battery-killing`.
 - Roadmap step: P5
 - Design ids: tracking
+- Epic: tracking-redesign
 
 ### ios-release-readiness
 - Type: epic
