@@ -325,12 +325,13 @@ class TrackingSessionManager(
                         if (completion.reachedNow) {
                             // Not stop(), which would also end a session that a Stop request paused since the state
                             // was read above, and leave the request without a session to answer for.
-                            val finished = _state.finishIfTracking(updateTrackingStateUseCase, clock)
+                            val finished = unsavedSessionWarning.endSessionWith {
+                                _state.finishIfTracking(updateTrackingStateUseCase, clock)
+                            }
                             if (finished == null) {
                                 sessionRouteCompletion.tracker.onEndNotTaken()
                             } else {
                                 locationObservationJob?.cancel()
-                                unsavedSessionWarning.endSession()
                                 trackingServiceLauncher.stop()
                                 // This coroutine is cancelled now: trySend does not suspend.
                                 _sessionsEndedByItself.trySend(

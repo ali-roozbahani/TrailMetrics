@@ -12,11 +12,18 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,7 +44,9 @@ class TrackingSessionManagerSaveFailureTest {
     private val store = FakeTrackingSessionStore()
     private val locationRepository = FakeLocationRepository()
     private val updates = MutableSharedFlow<LocationUpdate>()
-    private val manager = TrackingSessionManager(
+    private val manager = managerIn(testScope)
+
+    private fun managerIn(scope: CoroutineScope, store: TrackingSessionStore = this.store) = TrackingSessionManager(
         locationRepository = locationRepository,
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
         trackingServiceLauncher = FakeTrackingServiceLauncher(),
@@ -45,7 +54,7 @@ class TrackingSessionManagerSaveFailureTest {
         clock = FakeClock().also { it.setElapsedRealtimeValues(0L, 1_000L, 2_000L, 3_000L, 4_000L, 5_000L) },
         logger = FakeLogger(),
         trackingSessionStore = store,
-        scope = testScope
+        scope = scope
     )
 
     @Test
@@ -158,6 +167,22 @@ class TrackingSessionManagerSaveFailureTest {
     }
 
     @Test
+    fun `a failed save of the session that ended at the route's end raises no warning`() = runTest(testScheduler) {
+        locationRepository.setUpdatesFlow(updates)
+        val managerScope = CoroutineScope(InPlaceDispatcher + Job())
+        val manager = managerIn(managerScope, FinishedNotSavedStore(store))
+        val raised = mutableListOf<Boolean>()
+        managerScope.launch { manager.unsavedSessionWarning.isRaised.toList(raised) }
+        manager.start(point1, ActivityType.Running, listOf(point1, point2))
+
+        updates.emit(LocationUpdate.Success(point2, speedMetersPerSecond = null, accuracyMeters = null))
+
+        assertIs<TrackingState.Finished>(manager.currentState.value)
+        assertEquals(listOf(false), raised)
+        managerScope.coroutineContext[Job]?.cancel()
+    }
+
+    @Test
     fun `discarding a running session clears its warning`() = runTest(testScheduler) {
         locationRepository.setUpdatesFlow(updates)
         store.saveFailure = IllegalStateException("disk full")
@@ -194,5 +219,17 @@ class TrackingSessionManagerSaveFailureTest {
     private suspend fun emitFix(coordinates: Coordinates) {
         updates.emit(LocationUpdate.Success(coordinates, speedMetersPerSecond = null, accuracyMeters = null))
         testScheduler.advanceUntilIdle()
+    }
+}
+
+/** Runs a resumed coroutine inside the call that resumes it, so a state is saved within the change that makes it. */
+private object InPlaceDispatcher : CoroutineDispatcher() {
+    override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+}
+
+private class FinishedNotSavedStore(private val store: TrackingSessionStore) : TrackingSessionStore by store {
+    override suspend fun save(session: StoredTrackingSession) {
+        check(session.state !is TrackingState.Finished) { "disk full" }
+        store.save(session)
     }
 }

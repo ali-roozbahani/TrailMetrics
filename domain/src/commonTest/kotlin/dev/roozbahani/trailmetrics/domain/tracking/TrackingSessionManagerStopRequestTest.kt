@@ -312,6 +312,9 @@ class TrackingSessionManagerStopRequestTest {
                 manager.sessionsEndedByItself.toList(events)
             }
             startOnRoute()
+            store.saveFailure = IllegalStateException("disk full")
+            fix(ROUTE.first())
+            assertTrue(manager.unsavedSessionWarning.isRaised.value, "precondition: a save failed")
             clock.onRead(2) { manager.requestStop() }
 
             fix(ROUTE.last())
@@ -320,6 +323,7 @@ class TrackingSessionManagerStopRequestTest {
             assertEquals(StopRequest(wasRecording = true), manager.stopRequest.value)
             assertEquals(0, launcher.stopCallCount)
             assertEquals(emptyList(), events)
+            assertTrue(manager.unsavedSessionWarning.isRaised.value, "the session goes on, and so does its warning")
 
             manager.closeStopRequest()
             testScheduler.runCurrent()
