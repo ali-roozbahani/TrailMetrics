@@ -55,6 +55,9 @@ class SessionEndedNotifier(
     private val started = AtomicBoolean(false)
     private val lock = Mutex()
 
+    /** The event whose notification this process shows; `null` for none, or for one of an earlier process. Under [lock]. */
+    private var shownEvent: SessionEndedByItself? = null
+
     @Volatile
     var lastPostOutcome: SessionEndedPostOutcome? = null
         private set
@@ -72,13 +75,17 @@ class SessionEndedNotifier(
             manager.currentState.collect { state ->
                 val isFinished = state is TrackingState.Finished
                 // Only a transition out of Finished: a notification left by an earlier process stays until tapped.
-                if (wasFinished && !isFinished) cancelNotification()
+                // One that this process posted is removed by its own [removeOnceLeft].
+                if (wasFinished && !isFinished) cancelNotificationOf(event = null)
                 wasFinished = isFinished
             }
         }
     }
 
-    private suspend fun cancelNotification() = lock.withLock {
+    /** Removes the notification only while it is still the one of [event]: all sessions share one notification id. */
+    private suspend fun cancelNotificationOf(event: SessionEndedByItself?) = lock.withLock {
+        if (shownEvent !== event) return@withLock
+        shownEvent = null
         try {
             notificationManager().cancel(NOTIFICATION_ID)
             lastRemovalOutcome = SessionEndedRemovalOutcome.Removed
@@ -137,6 +144,7 @@ class SessionEndedNotifier(
             .build()
         notificationManager.notify(NOTIFICATION_ID, notification)
         lastPostOutcome = SessionEndedPostOutcome.Posted
+        shownEvent = event
         removeOnceLeft(manager, event)
     }
 
@@ -148,7 +156,7 @@ class SessionEndedNotifier(
     private fun removeOnceLeft(manager: TrackingSessionManager, event: SessionEndedByItself) {
         scope.launch {
             manager.currentState.first { it != event.finishedState }
-            cancelNotification()
+            cancelNotificationOf(event)
         }
     }
 

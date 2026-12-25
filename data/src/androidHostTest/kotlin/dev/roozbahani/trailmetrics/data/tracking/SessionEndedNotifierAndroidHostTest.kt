@@ -29,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Test
@@ -375,9 +376,9 @@ class ThrowingCancelNotificationManagerShadow : ShadowNotificationManager() {
 class SessionEndedNotifierBufferedEventAndroidHostTest : SessionEndedNotifierHostFixture() {
 
     /** A planned session walked to its route's end with no notifier collecting: its event is buffered. */
-    private fun walkAPlannedSessionToItsEnd() {
-        startPlanned()
-        ROUTE.drop(1).forEach {
+    private fun walkAPlannedSessionToItsEnd(route: List<Coordinates> = ROUTE) {
+        manager.start(route.first(), ActivityType.Running, route)
+        route.drop(1).forEach {
             locations.emit(LocationUpdate.Success(it, speedMetersPerSecond = null, accuracyMeters = null))
         }
         check(manager.currentState.value is TrackingState.Finished) { "the walk did not end the session" }
@@ -452,5 +453,37 @@ class SessionEndedNotifierBufferedEventAndroidHostTest : SessionEndedNotifierHos
 
         assertEquals(SessionEndedPostOutcome.Posted, discardedDuringThePost.lastPostOutcome)
         assertNull(posted, "the notification of a session that was already discarded stays")
+    }
+
+    @Test
+    fun `6 the late removal of a session that has left keeps the notification of the next session that ended`() {
+        walkAPlannedSessionToItsEnd()
+        registerLauncherActivity()
+        // With the same route and the constant clock, the two Finished states would be equal.
+        val anotherRoute = ROUTE.map { it.copy(longitude = it.longitude + 1.0) }
+        var isFirstPost = true
+        val textsThatEndTheNextSession = object : NotificationMetricTexts by metricTexts {
+            override fun elapsedTime(millis: Long): String {
+                if (isFirstPost) {
+                    isFirstPost = false
+                    runBlocking { manager.clearSession() }
+                    walkAPlannedSessionToItsEnd(anotherRoute)
+                }
+                return metricTexts.elapsedTime(millis)
+            }
+        }
+        // Queues what the notifier launches, so the first session's removal runs after the second session's post.
+        val queued = CoroutineScope(SupervisorJob() + StandardTestDispatcher(scheduler))
+        SessionEndedNotifier(context, logger, textsThatEndTheNextSession, queued).start(manager)
+
+        scheduler.runCurrent()
+
+        assertEquals(2, metricTexts.elapsedTimesAsked.size, "both sessions were posted")
+        assertNotNull(posted, "the removal of the first session took the second session's notification")
+
+        runBlocking { manager.clearSession() }
+        scheduler.runCurrent()
+
+        assertNull(posted)
     }
 }
