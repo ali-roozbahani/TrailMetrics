@@ -57,7 +57,8 @@ final class TrackingStopConfirmsUITests: XCTestCase {
         app.buttons["Stop"].tap()
         expectStopSheet(in: app)
 
-        app.buttons["Resume"].tap()
+        // By its identifier: the paused screen under the sheet has a "Resume" too.
+        app.buttons["tracking.stopSheetResumeButton"].tap()
 
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Resume in the sheet did not record")
         expectStopSheetToGo(in: app)

@@ -311,6 +311,8 @@ private struct StopSheet: View {
                 }
                 Button(action: onResume) { Text("Resume", bundle: .module) }
                     .buttonStyle(StopSheetButtonStyle(kind: .tonal))
+                    // The screen under the sheet has a "Resume" too, when it is paused.
+                    .accessibilityIdentifier("tracking.stopSheetResumeButton")
                 Button(role: .destructive, action: onDiscard) { Text("Discard", bundle: .module) }
                     .buttonStyle(StopSheetButtonStyle(kind: .text))
             }
