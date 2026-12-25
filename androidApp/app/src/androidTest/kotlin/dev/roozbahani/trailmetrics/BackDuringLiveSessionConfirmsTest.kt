@@ -16,9 +16,9 @@ import dev.roozbahani.trailmetrics.feature.tracking.R as TrackingR
 /**
  * With `android:enableOnBackInvokedCallback="true"` (predictive back), the system sends back to the app's
  * `OnBackInvokedCallback` instead of calling `onBackPressed`; the Tracking screen's `BackHandler` must still ask, with
- * the stop sheet, before a live session is left, and back on the sheet, which has a window of its own, must close it. Not provable on the JVM: Robolectric's manifest parser does not read the attribute, and only
- * a real device sends a system back through `OnBackInvokedCallback`. (Names are camelCase: backtick names do not dex
- * at minSdk 26.)
+ * the stop sheet, before a live session is left, and back on the sheet, which has a window of its own, must close it.
+ * Not provable on the JVM: Robolectric's manifest parser does not read the attribute, and only a real device sends a
+ * system back through `OnBackInvokedCallback`. (Names are camelCase: backtick names do not dex at minSdk 26.)
  */
 @RunWith(AndroidJUnit4::class)
 class BackDuringLiveSessionConfirmsTest {
