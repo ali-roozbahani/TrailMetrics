@@ -8,24 +8,24 @@ import XCTest
 // The screenshots of every state of design/route/spec.md and design/repeat-route/spec.md on iOS, light and dark, and
 // the large-text edge case at the largest accessibility text size (AX5; only the streak pill stops growing before it).
 // It takes design/tracking/spec.md too: RouteSpecScreenshotUITests+Tracking.swift, whose header says how to run only
-// those tests. Screenshot-only, run on demand
-// (epic route-redesign S2, D5, D18, D20). They are written as `ios-<theme>-<state>.png` and
-// `ios-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the permission banner as
-// `route.permission-off`) into the folder that the runner's environment names; without it every test of the class
-// skips itself, so the gate's suite and the full run on main (which never set it) run none of it. On demand, from the
-// repository root:
+// those tests. Screenshot-only, run on demand (epic route-redesign S2, D5, D18, D20). They are written as
+// `ios-<theme>-<state>.png` and `ios-<theme>-large-<state>.png` (the state as the spec's id, `route.routed`; the
+// permission banner as `route.permission-off`) into the folder that the runner's environment names; without it every
+// test of the class skips itself, so the gate's suite and the full run on main (which never set it) run none of it. On
+// demand, from the repository root:
 //
 //   TEST_RUNNER_ROUTE_SPEC_SCREENSHOTS_DIR="$PWD/build/route-spec-screenshots/ios" \
 //     scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/RouteSpecScreenshotUITests
 //
 // (xcodebuild hands a `TEST_RUNNER_<name>` variable to the test runner as `<name>`, as LaunchPerformanceTests' count).
 // The UI-test probe is hidden (`probeHiddenArguments`) and stays tappable. Every shot waits until the picture has
-// settled: three captures in a row with the same pixels (in route.generating only above the panel with its spinner), so
-// route.empty-type is taken after the type selector's animation. The routed shots are checked: the three numbered pins are found by their `waypoint` color and the route line's `primary` must run along
-// the segments from pin 1 to pin 2 and from pin 2 to pin 3; the directions fake of scenario RouteThroughPins returns
-// the loop through the placed pins. The large-text routed shot is not checked: at AX5 the panel covers the pins.
-// Light is the simulator's own appearance (the app starts on System); dark is chosen in the app's profile sheet
-// (Appearance), as a user does: setting the simulator's appearance from the test did not reach the app.
+// settled: three captures in a row with the same pixels (in route.generating only above the panel with its spinner),
+// so route.empty-type is taken after the type selector's animation. The routed shots are checked: the three numbered
+// pins are found by their `waypoint` color and the route line's `primary` must run along the segments from pin 1 to
+// pin 2 and from pin 2 to pin 3; the directions fake of scenario RouteThroughPins returns the loop through the placed
+// pins. The large-text routed shot is not checked: at AX5 the panel covers the pins. Light is the simulator's own
+// appearance (the app starts on System); dark is chosen in the app's profile sheet (Appearance), as a user does:
+// setting the simulator's appearance from the test did not reach the app.
 final class RouteSpecScreenshotUITests: XCTestCase {
 
     /// The runner's environment variable that names the output folder and turns the class on.

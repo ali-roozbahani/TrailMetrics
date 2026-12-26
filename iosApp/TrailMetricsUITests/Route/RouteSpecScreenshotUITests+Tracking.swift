@@ -19,8 +19,8 @@ import XCTest
 // Two flows. Scenario NoLocationAtFirst waits for its first fix, cannot start, and after another Start is stopped under
 // 200 m. RestoredPlannedSession has a stored run of 1.8 km along a planned route, which records on after Resume and
 // completes its route after the second one; its read is held, so the dark theme is chosen on Route before. The phone
-// is turned once the Tracking screen is open, and back in the tear-down (`turn(_:to:)`); the text size is an argument of
-// the launch, so nothing of it stays.
+// is turned once the Tracking screen is open, and back in the tear-down (`turn(_:to:)`); the text size is an argument
+// of the launch, so nothing of it stays.
 extension RouteSpecScreenshotUITests {
 
     private struct Look {
