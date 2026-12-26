@@ -681,8 +681,8 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    process was just launched). Stop pauses the session and opens the app with
    the stop sheet: the intent's `supportedModes` is `.foreground(.immediate)`,
    so the system brings the app to the front, or launches it, and performs the
-   intent there. The session stays stored and the Live Activity stays; only
-   Save and Discard in the sheet end them. Because the intent runs in the app's
+   intent there. The session stays stored and the Live Activity stays; of the
+   sheet's choices, Save and Discard end them and Resume does not. Because the intent runs in the app's
    own process, a shown tracking screen is not told by its own button: it
    follows the manager's `stopRequest`, and with no Tracking screen open the
    app opens one (`SavedSessionOfferModel.observeStopRequests()`). The intent
