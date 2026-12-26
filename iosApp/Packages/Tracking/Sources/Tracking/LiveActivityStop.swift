@@ -2,9 +2,9 @@
 //  LiveActivityStop.swift
 //  Tracking
 //
-//  What the Live Activity's Stop does, as the app target's StopTrackingIntent runs it: discard the session, then
-//  end the Live Activities. Here, behind the `LiveActivityClient` seam, so its failure paths are tested without
-//  ActivityKit; the intent only calls `stopFromLiveActivity(trackingSessionManager:)`.
+//  What the Live Activity's Stop does, as the app target's StopTrackingIntent runs it: pause the session and ask with
+//  the stop sheet, through the manager's stop request. Here, behind the `LiveActivityClient` seam, so its failure paths
+//  are tested without ActivityKit; the intent only calls `stopFromLiveActivity(trackingSessionManager:)`.
 //
 
 import SharedKit
@@ -15,14 +15,11 @@ public enum StopTrackingIntentError: Error {
     case notStarted
 }
 
-/// Discards the session as the in-app Stop does (owner decision of 2026-11-28: nothing is saved, no Finish card),
-/// the live one or the stored one restored first (`TrackingSessionManager.discardLiveOrStored()`), then ends every
-/// Live Activity of the app. A failed discard is thrown to the system, with the session left as it was in memory
-/// and in the store (the next launch offers it). After a failure the Live Activities are ended unless this process
-/// still records the session (owner decision of 2026-11-29): one that was Tracking or Paused here before the Stop
-/// and still is keeps its Live Activity, since nothing would start a new one while the user goes on recording.
-/// Otherwise (a process the system launched for the intent, which held nothing before it, or no manager) they are
-/// ended: a failed discard must not leave a timer ticking on the lock screen.
+/// Pauses the session, the live one or the stored one restored first, and opens the manager's stop request
+/// (`requestStopLiveOrStored()`), which the Tracking screen shows as the stop sheet. Nothing is discarded, and the Live
+/// Activity stays with the session: only the sheet's Save and Discard end it. With no session that can still be
+/// answered for, every Live Activity of the app is left over from an ended process and is ended, so no timer goes on
+/// ticking on the lock screen. A failed read of the stored session is thrown to the system; the session stays stored.
 @MainActor
 public func stopFromLiveActivity(trackingSessionManager: TrackingSessionManager?) async throws {
     try await stopFromLiveActivity(
@@ -38,22 +35,22 @@ func stopFromLiveActivity(trackingSessionManager: TrackingSessionManager?, clien
         await endAllLiveActivities(client: client)
         throw StopTrackingIntentError.notStarted
     }
-    let wasLive = isLive(trackingSessionManager.currentState.value)
     do {
-        try await trackingSessionManager.discardLiveOrStored()
+        try await trackingSessionManager.requestStopLiveOrStored()
     } catch {
-        if !(wasLive && isLive(trackingSessionManager.currentState.value)) {
-            await endAllLiveActivities(client: client)
-        }
+        // The launch's own read may have restored the session all the same.
+        if !trackingSessionManager.currentState.value.isLive { await endAllLiveActivities(client: client) }
         throw error
     }
-    await endAllLiveActivities(client: client)
+    if !trackingSessionManager.currentState.value.isLive { await endAllLiveActivities(client: client) }
 }
 
-/// Tracking or Paused: a session this process records, or can resume.
-private func isLive(_ state: TrackingState) -> Bool {
-    switch onEnum(of: state) {
-    case .tracking, .paused: return true
-    case .idle, .finished: return false
+extension TrackingState {
+    /// Tracking or Paused: recording, or able to resume (a Finished session is over).
+    var isLive: Bool {
+        switch onEnum(of: self) {
+        case .tracking, .paused: return true
+        case .idle, .finished: return false
+        }
     }
 }

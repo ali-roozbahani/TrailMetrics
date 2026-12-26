@@ -5,16 +5,19 @@
 //  Owns the Live Activity's lifecycle (request/update/end). Kept out of
 //  TrackingViewModel so that class stays focused on tracking state itself.
 //  The Live Activity's Stop does not come through here: the app target's
-//  StopTrackingIntent discards the session and ends the Activities.
+//  StopTrackingIntent pauses the session, and the Activity shows it as after Pause.
 //
 
 import Foundation
 
 @MainActor
 final class TrackingLiveActivityController {
-    // The id of the Activity this controller requested. Every other Activity of the attributes type is an
+    // The id of the Activity this controller requested or took over. Every other Activity of the attributes type is an
     // orphan of a killed process: `start` and `end` end those too.
     private var ownActivityID: String?
+    /// Until this controller has had an Activity or ended the session's: one that exists is then the ended process's,
+    /// of the session that was restored from it.
+    private var canTakeOver = true
 
     /// What the timer of the Activity does: it runs while recording, and is held while paused and, at 0:00, while the
     /// session waits for its first fix. A waiting session is live all the same: it has a stale date and a heartbeat.
@@ -58,6 +61,7 @@ final class TrackingLiveActivityController {
     /// is never among those ended.
     func start(activityType: String, isWaitingForFirstFix: Bool = false) {
         if let ownActivityID, client.existingIDs.contains(ownActivityID) { return }
+        canTakeOver = false
         guard client.areActivitiesEnabled else { return }
 
         let orphanIDs = client.existingIDs
@@ -123,6 +127,8 @@ final class TrackingLiveActivityController {
     /// between the fix and the call. A larger difference (time that was not accounted) moves the timer and is sent.
     nonisolated static let timerAnchorTolerance: TimeInterval = 0.1
 
+    /// A Paused session restored from an ended process takes over the Activity that process left, which then shows it
+    /// paused; without one it gets none before Resume.
     func update(
         distanceMeters: Double,
         elapsedMillis: Int64,
@@ -130,6 +136,7 @@ final class TrackingLiveActivityController {
         isPaused: Bool,
         isWaitingForFirstFix: Bool = false
     ) {
+        if isPaused, canTakeOver { takeOverExistingActivity() }
         guard let ownActivityID else { return }
 
         let phase: Phase = isPaused ? .paused : isWaitingForFirstFix ? .waitingForFirstFix : .recording
@@ -161,6 +168,18 @@ final class TrackingLiveActivityController {
 
         Task { [client] in
             await client.update(id: ownActivityID, state: state, staleDate: staleDate)
+        }
+    }
+
+    private func takeOverExistingActivity() {
+        let ids = client.existingIDs
+        guard let takenID = ids.first else { return }
+        canTakeOver = false
+        ownActivityID = takenID
+        Task { [client] in
+            for id in ids where id != takenID {
+                await client.end(id: id, finalState: nil, dismissal: .immediate)
+            }
         }
     }
 
@@ -248,6 +267,7 @@ final class TrackingLiveActivityController {
     // sheet, or finished at the route's end, with its totals, which the Live Activity shows last.
     func end(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?) {
         stopHeartbeat()
+        canTakeOver = false
         let ownID = ownActivityID
         ownActivityID = nil
         let ids = client.existingIDs

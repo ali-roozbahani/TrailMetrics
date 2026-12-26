@@ -2,11 +2,11 @@
 //  OfferedSessionDiscardOrderTests.swift
 //  TrackingTests
 //
-//  The Live Activity's Stop discards the session (`discardLiveOrStored()`) in the app's process, where the launch
-//  restores the stored session and offers it as the Tracking screen. Whatever the order of the two, the user ends
-//  on the Route screen with nothing offered: an offer is neither published nor taken for a discarded session, and
-//  a Tracking screen opened for an offered session leaves when that session is gone, also when the discard came
-//  before its first look (device check of #416, case 2: an Idle Tracking screen was left on the Route screen).
+//  A session discarded through the manager (`discardLiveOrStored()`) around the launch's restore and offer: whatever
+//  the order, the user ends on the Route screen with nothing offered. An offer is neither published nor taken for a
+//  discarded session, and a Tracking screen opened for an offered session leaves when that session is gone, also when
+//  the discard came before its first look (device check of #416, case 2: an Idle Tracking screen was left on the Route
+//  screen). The Live Activity's Stop did this until it asked with the stop sheet (`LiveActivityStopOfferTests`).
 //
 
 import SharedKit
@@ -37,7 +37,7 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
         await model.restoreOnce()
 
         XCTAssertNil(model.offer)
-        XCTAssertNil(model.takeOffer())
+        XCTAssertNil(model.takeOffer(isTrackingOpen: false))
         XCTAssertNil(store.storedSession)
     }
 
@@ -49,7 +49,10 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
 
         try await subject.trackingSessionManager.discardLiveOrStored()
 
-        XCTAssertNil(model.takeOffer(), "The offered session was discarded: no Tracking screen is opened")
+        XCTAssertNil(
+            model.takeOffer(isTrackingOpen: false),
+            "The offered session was discarded: no Tracking screen is opened"
+        )
         XCTAssertNil(model.offer)
     }
 
@@ -68,7 +71,10 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
         await restore.value
         try await discard.value
 
-        XCTAssertNil(model.takeOffer(), "Whichever read won, the session is discarded: nothing is opened")
+        XCTAssertNil(
+            model.takeOffer(isTrackingOpen: false),
+            "Whichever read won, the session is discarded: nothing is opened"
+        )
         XCTAssertNil(store.storedSession)
         XCTAssertFalse(model.isRestoring)
     }

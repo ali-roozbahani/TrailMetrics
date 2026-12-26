@@ -69,9 +69,9 @@ struct ActivityKitLiveActivityClient: LiveActivityClient {
     }
 }
 
-/// Ends every Live Activity of this app at once, the running session's own included. At app launch no session
-/// is live in the new process, so any Activity that exists belongs to a killed process and would otherwise stay
-/// on the lock screen. The Live Activity's Stop (`stopFromLiveActivity`) ends them too, through a client.
+/// Ends every Live Activity of this app at once, the running session's own included: for a launch that restores no
+/// Paused session, where any Activity that exists belongs to a killed process and would otherwise stay on the lock
+/// screen. The Live Activity's Stop (`stopFromLiveActivity`) ends them too when there is no session, through a client.
 @MainActor
 public func endAllLiveActivities() async {
     await endAllLiveActivities(client: ActivityKitLiveActivityClient())
