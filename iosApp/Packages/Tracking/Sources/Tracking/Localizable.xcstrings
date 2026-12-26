@@ -11,6 +11,16 @@
         }
       }
     },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
     "Avg. Speed" : {
       "localizations" : {
         "en" : {
@@ -131,6 +141,16 @@
         }
       }
     },
+    "Record at least %@ to save." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record at least %@ to save."
+          }
+        }
+      }
+    },
     "Resume" : {
       "localizations" : {
         "en" : {
@@ -157,6 +177,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Route completed!"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
           }
         }
       }
@@ -191,16 +221,6 @@
         }
       }
     },
-    "Stop & Exit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop & Exit"
-          }
-        }
-      }
-    },
     "Stop tracking?" : {
       "localizations" : {
         "en" : {
@@ -217,16 +237,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The recording will be deleted and cannot be recovered."
-          }
-        }
-      }
-    },
-    "This session will be discarded. Nothing is saved, and this cannot be undone." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This session will be discarded. Nothing is saved, and this cannot be undone."
           }
         }
       }

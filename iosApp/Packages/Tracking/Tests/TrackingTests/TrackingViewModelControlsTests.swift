@@ -37,6 +37,8 @@ final class TrackingViewModelControlsTests: TrackingTestCase {
         await waitUntil { viewModel.trackingState is TrackingStatePaused }
         assertMatchesDomain("paused")
         viewModel.onStopClicked()
+        assertMatchesDomain("paused with the stop sheet open")
+        await finishAsAtTheRouteEnd(subject)
         assertMatchesDomain("finished")
     }
 

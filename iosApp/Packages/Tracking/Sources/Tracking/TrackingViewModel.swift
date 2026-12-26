@@ -26,8 +26,11 @@ public class TrackingViewModel: ObservableObject {
     /// How far along the planned route the session is, as the manager reports it (nil before the first fix
     /// and without a plan). The route's end is the manager's rule: it ends the session itself.
     @Published public private(set) var routeProgress: RouteProgress?
-    /// Set when the user discards the session (Stop & Exit, after Stop or Back): the screen is on its way out.
-    @Published public private(set) var isDiscarding = false
+    /// The Stop the user has not answered yet, as the manager holds it; the stop sheet is shown exactly while it is set
+    /// (`TrackingViewModel+StopSheet.swift`).
+    @Published public private(set) var stopRequest: StopRequest?
+    /// Set when the session is discarded from the stop sheet or elsewhere: the screen is on its way out.
+    @Published public internal(set) var isDiscarding = false
 
     public let activityType: ActivityType
     /// Opened for the session the app offered after a restore (`SavedSessionOfferModel`), not with Start. Such a
@@ -44,31 +47,34 @@ public class TrackingViewModel: ObservableObject {
     /// The one source of "the app is still reading the stored session" (`isRestoring`): `canStart` and
     /// `onStartClicked()` read it here, nothing is copied, so a caller cannot skip the gate.
     private let storedSessionReadState: any StoredSessionReadState
-    private let trackingSessionManager: TrackingSessionManager
+    let trackingSessionManager: TrackingSessionManager
     private let userProfileRepository: UserProfileRepository
     private let trackingMetricsUseCase: TrackingMetricsUseCase
-    private let saveActivityUseCase: SaveActivityUseCase
-    private let clock: Clock
+    let saveActivityUseCase: SaveActivityUseCase
+    let clock: Clock
     private let notificationCenter: any NotificationCenterClient
 
-    private var loadedUserProfile: UserProfile?
-    /// True while the load started in `init` runs; a Finish in that time does nothing.
-    private var isLoadingUserProfile = false
-    /// Set before a save starts, so a repeated Finish neither saves twice nor calls `onSaved`
-    /// twice; cleared when the save fails (retry) and when a new session starts. Published: `canDiscardFinished`.
-    @Published private(set) var isSessionSaved = false
+    private(set) var loadedUserProfile: UserProfile?
+    /// True while the load started in `init` runs; a Save or Finish in that time does nothing.
+    private(set) var isLoadingUserProfile = false
+    /// Set before a save starts and kept after it succeeded, so a repeated Save or Finish neither saves twice nor calls
+    /// `onSaved` twice; cleared when the save fails (retry). Published: `canDiscardFinished`, `isStopSheetBusy`.
+    @Published var isSessionSaved = false
+    /// Set from the tap on Save or Finish until the map delivered its picture (`TrackingViewModel+Save.swift`).
+    @Published var isTakingPicture = false
+    /// The picture of a save that failed, for the retry; its file is removed when it is not used any more.
+    var pictureForRetry: String?
     /// Set while the discard of a Finished session runs (`onDiscardFinishedClicked`), so it runs once.
     @Published private(set) var isDiscardingFinished = false
     func markDiscardingFinished(_ isRunning: Bool) { isDiscardingFinished = isRunning }
 
     // Kotlin's `trackingScope` runs on `Dispatchers.Default`, so `for await` can resume off the main actor
-    // despite @MainActor. The tasks are stored so `onStopClicked()` cancels them deterministically.
-    // The state, route progress and location issues observations, cancelled together.
+    // despite @MainActor. The tasks are stored so `deinit` cancels them together.
     private var observationTasks: [Task<Void, Never>] = []
 
     private var liveActivityController: TrackingLiveActivityController?
-    /// Set when the Live Activity of the session was ended (by Stop or by the observed Finished state), so it
-    /// ends once; cleared when a session starts or resumes.
+    /// Set when the Live Activity of the session was ended (by Save, by Discard or by the observed Finished state),
+    /// so it ends once; cleared when a session starts or resumes.
     private var isLiveActivityEnded = false
 
     /// The controls the user may use now. The rules are `domain`'s (`availableControls`, the same ones
@@ -77,12 +83,13 @@ public class TrackingViewModel: ObservableObject {
         trackingState.availableControls(isRestoring: storedSessionReadState.isRestoring)
     }
 
-    public var canStart: Bool { controls.canStart }
+    /// Not on a screen that leaves: its session is saved or discarded, so the manager is Idle again.
+    public var canStart: Bool { controls.canStart && !isSessionSaved && !isDiscarding }
 
     public var canPause: Bool { controls.canPause }
 
-    /// A Finished session waits to be saved: the route's end, or a restored one. Not while it is discarded
-    /// (a presentation detail of this screen: Stop passes through Finished on its way to Idle).
+    /// A Finished session waits to be saved: the route's end, or a restored one. Not while a session is discarded:
+    /// the manager's `discard()` passes through Finished on its way to Idle.
     public var canFinish: Bool { controls.canSave && !isDiscarding && !isDiscardingFinished }
 
     /// What the metrics panel shows, from the shared `TrackingMetricsUseCase` (the same one Android uses).
@@ -95,7 +102,7 @@ public class TrackingViewModel: ObservableObject {
     }
 
     /// The numbers the metrics panel shows: in every state that has a session, Finished included, so the panel
-    /// stays above the Finish card after Stop and after a restore of a Finished session (as on Android).
+    /// stays above the Finish card at the route's end and after a restore of a Finished session (as on Android).
     public var currentMetrics: TrackingMetrics? { metricsSummary.metrics }
 
     public convenience init(
@@ -156,6 +163,7 @@ public class TrackingViewModel: ObservableObject {
 
         loadUserProfile()
         observeTrackingState()
+        observeStopRequest()
         observeRouteProgress()
         observeLocationIssues()
         let showSaveWarning: @MainActor () -> Void = { [weak self] in self?.emit(.sessionNotSaved) }
@@ -169,7 +177,7 @@ public class TrackingViewModel: ObservableObject {
         return events.makeStream(isSessionNotSavedRaised: isRaised)
     }
 
-    private func emit(_ event: TrackingUiEvent) {
+    func emit(_ event: TrackingUiEvent) {
         events.emit(event)
     }
 
@@ -190,36 +198,56 @@ public class TrackingViewModel: ObservableObject {
     private func observeTrackingState() {
         observationTasks.append(Task { [weak self] in
             guard let flow = self?.trackingSessionManager.currentState else { return }
-            for await state in flow {
+            for await _ in flow {
                 guard let self else { return }
-                await MainActor.run {
-                    let hadLiveSession = self.holdsLiveSession
-                    self.trackingState = state
-                    self.recomputeCalories()
-                    if let metrics = self.currentMetrics {
-                        self.liveActivityController?.update(
-                            distanceMeters: metrics.distanceMeters,
-                            elapsedMillis: metrics.elapsedMillis,
-                            currentSpeedMetersPerSecond: metrics.currentSpeedMetersPerSecond
-                                .map { Double(truncating: $0) },
-                            isPaused: self.isPaused
-                        )
-                    }
-                    // A session the manager finishes by itself (the route's end) ends the Live Activity
-                    // without the View calling `onStopClicked()`.
-                    if case .finished = onEnum(of: self.trackingState) {
-                        self.endLiveActivity()
-                    }
-                    if case .idle = onEnum(of: state) {
-                        if hadLiveSession || (self.opensRestoredSession && !self.hasSeenSession) {
-                            self.leaveAfterDiscardElsewhere()
-                        }
-                    } else {
-                        self.hasSeenSession = true
-                    }
-                }
+                await MainActor.run { self.syncWithManager() }
             }
         })
+    }
+
+    private func observeStopRequest() {
+        observationTasks.append(Task { [weak self] in
+            guard let flow = self?.trackingSessionManager.stopRequest else { return }
+            for await _ in flow {
+                guard let self else { return }
+                await MainActor.run { self.syncWithManager() }
+            }
+        })
+    }
+
+    /// Takes over the manager's state and stop request as they are now, both in one turn, so the stop sheet is never
+    /// drawn over a state that is not its Paused one. The observations call it instead of using the value they were
+    /// sent: an intent (`onStopClicked`) reads ahead of them, and an older value must not come after that.
+    func syncWithManager() {
+        adopt(trackingSessionManager.currentState.value)
+        let request = trackingSessionManager.stopRequest.value
+        if request != stopRequest { stopRequest = request }
+    }
+
+    private func adopt(_ state: TrackingState) {
+        let hadLiveSession = holdsLiveSession
+        trackingState = state
+        recomputeCalories()
+        if let metrics = currentMetrics {
+            liveActivityController?.update(
+                distanceMeters: metrics.distanceMeters,
+                elapsedMillis: metrics.elapsedMillis,
+                currentSpeedMetersPerSecond: metrics.currentSpeedMetersPerSecond.map { Double(truncating: $0) },
+                isPaused: isPaused
+            )
+        }
+        switch onEnum(of: state) {
+        case .finished:
+            // The manager finished the session by itself (the route's end).
+            endLiveActivity()
+            hasSeenSession = true
+        case .idle:
+            if hadLiveSession || (opensRestoredSession && !hasSeenSession) {
+                leaveAfterDiscardElsewhere()
+            }
+        case .tracking, .paused:
+            hasSeenSession = true
+        }
     }
 
     private func observeRouteProgress() {
@@ -253,6 +281,10 @@ public class TrackingViewModel: ObservableObject {
 
     deinit {
         observationTasks.forEach { $0.cancel() }
+        // The screen is gone, so no retry comes. File access: off the main actor.
+        if let pictureForRetry {
+            Task.detached { discardSnapshotFile(atPath: pictureForRetry) }
+        }
     }
 
     private func recomputeCalories() {
@@ -261,7 +293,6 @@ public class TrackingViewModel: ObservableObject {
 
     public func onStartClicked() {
         guard canStart else { return }
-        isSessionSaved = false
         isLiveActivityEnded = false
         trackingSessionManager.start(
             startPoint: startPoint,
@@ -280,32 +311,22 @@ public class TrackingViewModel: ObservableObject {
         trackingSessionManager.pause()
     }
 
+    /// Resume of the controls and of the stop sheet, whose request the manager's `resume()` closes. Does nothing while
+    /// the session is saved or discarded: it must not change under a save.
     public func onResumeClicked() {
+        guard !isStopSheetBusy else { return }
+        // The session goes on: a picture of it so far is no longer its picture.
+        dropPictureForRetry()
         trackingSessionManager.resume()
         isLiveActivityEnded = false
         // A session restored after the app was terminated has no Live Activity, and none starts before
         // the user resumes. In a live session one exists and `start` does nothing.
         liveActivityController?.start(activityType: activityType.liveActivityKey)
+        syncWithManager()
     }
 
-    public func onStopClicked() {
-        // Cancel the observations before `stop()`, so no emission lands mid-teardown.
-        observationTasks.forEach { $0.cancel() }
-        observationTasks = []
-
-        trackingSessionManager.stop()
-
-        // `stop()` synchronously drives Kotlin's StateFlow to `Finished` before
-        // returning, so read its current value directly here rather than relying
-        // on the (already-cancelled) `for await` loop above to deliver it.
-        trackingState = trackingSessionManager.currentState.value
-        recomputeCalories()
-
-        endLiveActivity()
-    }
-
-    /// Ends the Live Activity with the final totals of the current (Finished) state, once per session.
-    private func endLiveActivity() {
+    /// Ends the Live Activity with the totals of the current state, once per session.
+    func endLiveActivity() {
         guard !isLiveActivityEnded else { return }
         isLiveActivityEnded = true
         let finalMetrics = currentMetrics
@@ -316,60 +337,7 @@ public class TrackingViewModel: ObservableObject {
         )
     }
 
-    /// Stop, then remove the stored session: the user does not want it (Stop & Exit, in the alert that the Stop button
-    /// and Back open; the Live Activity's Stop discards through the app target's intent, see
-    /// `leaveAfterDiscardElsewhere`). A session that stops by itself at the route's end uses `onStopClicked` and stays
-    /// stored until it is saved with Finish. The manager logs a failed clear and discards the session in memory anyway,
-    /// so there is nothing more to handle here.
-    public func onDiscardClicked() {
-        isDiscarding = true
-        onStopClicked()
-        Task { await clearStoredSession() }
-    }
-
-    public func onFinishClicked(snapshotFilePath: String?, onSaved: @escaping () -> Void) {
-        guard !isSessionSaved else { return }
-        guard case .finished(let data) = onEnum(of: trackingState) else { return }
-        let knownUserProfile = loadedUserProfile
-        guard knownUserProfile != nil || !isLoadingUserProfile else { return }
-
-        // A restored session has no start time of this instance: the manager holds the stored one. A session
-        // stored by an older version has none, so this is an estimate, as on Android.
-        let startedAtEpochMillis = trackingSessionManager.sessionDetails.value?.startedAtEpochMillis?.int64Value
-            ?? clock.nowMillis() - data.metrics.elapsedMillis
-        isSessionSaved = true
-        Task {
-            do {
-                let userProfile: UserProfile?
-                if let knownUserProfile {
-                    userProfile = knownUserProfile
-                } else {
-                    userProfile = try await readUserProfileAgain()
-                }
-                guard let userProfile else {
-                    isSessionSaved = false
-                    emit(.showError(RouteUiErrorGeneral.shared))
-                    return
-                }
-                _ = try await saveActivityUseCase.invoke(
-                    activityType: activityType,
-                    plannedRoutePoints: plannedRoutePoints,
-                    metrics: data.metrics,
-                    weightKg: userProfile.weightKg,
-                    startedAtEpochMillis: startedAtEpochMillis,
-                    snapshotFilePath: snapshotFilePath
-                )
-                // Only now is the recorded data safe elsewhere; a failed save above keeps the stored session.
-                await clearStoredSession()
-                onSaved()
-            } catch {
-                isSessionSaved = false
-                emit(.showError(RouteUiErrorGeneral.shared))
-            }
-        }
-    }
-
-    /// The manager's `discard()`: the session is already Finished here, so it only clears, and the clear runs
+    /// The manager's `discard()`: it ends the session and clears the stored one, and the clear runs
     /// non-cancellable (the caller, a screen that is left, is often gone by then), as on Android. The manager
     /// logs a failing store and discards in memory; what reaches here is anything else it throws.
     func clearStoredSession() async {
@@ -380,15 +348,15 @@ public class TrackingViewModel: ObservableObject {
         }
     }
 
-    private func readUserProfileAgain() async throws -> UserProfile? {
+    func readUserProfileAgain() async throws -> UserProfile? {
         let userProfile = try await userProfileRepository.getUserProfile()
         loadedUserProfile = userProfile
         recomputeCalories()
         return userProfile
     }
 
-    /// The screen leaves without the View's own Stop (`TrackingViewModel+StopElsewhere.swift`): the view's `dismiss` is
-    /// out of reach here, so it emits `.dismissed` for TrackingView to act on. The Live Activity is ended already.
+    /// The screen leaves without an answer of its own (`TrackingViewModel+StopElsewhere.swift`): the view's `dismiss`
+    /// is out of reach here, so it emits `.dismissed` for TrackingView to act on. The Live Activity is ended already.
     func markLeaving() {
         isDiscarding = true
         isLiveActivityEnded = true

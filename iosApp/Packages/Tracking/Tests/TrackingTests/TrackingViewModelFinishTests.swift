@@ -67,9 +67,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
         viewModel.onFinishClicked(snapshotFilePath: "first") { onSavedCallCount += 1 }
         await waitUntil { onSavedCallCount == 1 }
 
-        // Stop cancelled the ViewModel's state observation (the known limitation in tm-ios, "ViewModel
-        // shape"), so this instance still shows Finished: Start is not offered over it, and the screen
-        // leaves after the save.
+        // The screen leaves after the save, so Start is not offered on it.
         XCTAssertFalse(viewModel.canStart)
         viewModel.onStartClicked()
         viewModel.onFinishClicked(snapshotFilePath: "second") { onSavedCallCount += 1 }
@@ -83,7 +81,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
     // MARK: - Finish without a loaded profile
 
     func test_onFinishClicked_withoutProfile_readsProfileAgainAndSavesWhenReadable() async {
-        let subject = await makeStoppedSubjectWithoutProfile()
+        let subject = await makeFinishedSubjectWithoutProfile()
         subject.userProfileRepository.setProfile(UserProfile(weightKg: Self.weightKg))
 
         var onSavedCallCount = 0
@@ -95,7 +93,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
     }
 
     func test_onFinishClicked_withProfileStillMissing_emitsGeneralErrorAndCanFinishAgain() async {
-        let subject = await makeStoppedSubjectWithoutProfile()
+        let subject = await makeFinishedSubjectWithoutProfile()
         let viewModel = subject.viewModel
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
@@ -124,7 +122,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
     }
 
     func test_onFinishClicked_whenProfileReadFails_emitsGeneralErrorAndCanFinishAgain() async {
-        let subject = await makeStoppedSubjectWithoutProfile()
+        let subject = await makeFinishedSubjectWithoutProfile()
         let viewModel = subject.viewModel
         let recorder = EventRecorder(viewModel.makeEventsStream())
         defer { recorder.stop() }
@@ -152,7 +150,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
     }
 
     func test_onFinishClicked_twiceWhileProfileIsReadAgain_readsAndSavesOnce() async {
-        let subject = await makeStoppedSubjectWithoutProfile()
+        let subject = await makeFinishedSubjectWithoutProfile()
         let viewModel = subject.viewModel
         subject.userProfileRepository.setProfile(UserProfile(weightKg: Self.weightKg))
         subject.userProfileRepository.holdReads()
@@ -183,7 +181,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
         defer { recorder.stop() }
         viewModel.onStartClicked()
         await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
-        viewModel.onStopClicked()
+        await finishAsAtTheRouteEnd(subject)
 
         var onSavedCallCount = 0
         viewModel.onFinishClicked(snapshotFilePath: "loading") { onSavedCallCount += 1 }
@@ -203,8 +201,8 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
 
     // MARK: - Helpers
 
-    /// A session recorded and stopped while the profile load at init has finished with no profile.
-    private func makeStoppedSubjectWithoutProfile() async -> TrackingSubject {
+    /// A session recorded and finished while the profile load at init has finished with no profile.
+    private func makeFinishedSubjectWithoutProfile() async -> TrackingSubject {
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates, profile: nil)
         let viewModel = subject.viewModel
         viewModel.onStartClicked()
@@ -214,7 +212,7 @@ final class TrackingViewModelFinishTests: TrackingTestCase {
         }
         // The load's result is applied after the call is counted; let it finish.
         await Task.yield()
-        viewModel.onStopClicked()
+        await finishAsAtTheRouteEnd(subject)
         return subject
     }
 

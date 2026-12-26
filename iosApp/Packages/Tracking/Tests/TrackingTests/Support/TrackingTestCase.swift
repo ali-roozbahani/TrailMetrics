@@ -55,8 +55,40 @@ class TrackingTestCase: XCTestCase {
         )
     }
 
-    /// A session with a loaded profile, both moving fixes recorded, then stopped.
+    /// The manager ends the session by itself, as at the end of a planned route, and the ViewModel shows it.
+    func finishAsAtTheRouteEnd(_ subject: TrackingSubject) async {
+        subject.trackingSessionManager.stop()
+        await waitUntil { subject.viewModel.trackingState is TrackingStateFinished }
+    }
+
+    /// A session with a loaded profile, both moving fixes recorded (222 m), then paused by Stop with the sheet open.
+    func makeStoppedSubject(
+        activityHistoryRepository: FakeActivityHistoryRepository = FakeActivityHistoryRepository(),
+        sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore()
+    ) async -> TrackingSubject {
+        let subject = await makeRecordingSubject(
+            activityHistoryRepository: activityHistoryRepository,
+            sessionStore: sessionStore
+        )
+        subject.viewModel.onStopClicked()
+        return subject
+    }
+
+    /// A session with a loaded profile, both moving fixes recorded, then finished as at the route's end.
     func makeFinishedSubject(
+        activityHistoryRepository: FakeActivityHistoryRepository = FakeActivityHistoryRepository(),
+        sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore()
+    ) async -> TrackingSubject {
+        let subject = await makeRecordingSubject(
+            activityHistoryRepository: activityHistoryRepository,
+            sessionStore: sessionStore
+        )
+        await finishAsAtTheRouteEnd(subject)
+        return subject
+    }
+
+    /// A session with a loaded profile and both moving fixes recorded, still Tracking.
+    func makeRecordingSubject(
         activityHistoryRepository: FakeActivityHistoryRepository = FakeActivityHistoryRepository(),
         sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore()
     ) async -> TrackingSubject {
@@ -72,7 +104,6 @@ class TrackingTestCase: XCTestCase {
         await waitUntil {
             viewModel.currentPath.count == TrackingFixtures.movingPath.count && viewModel.calories != nil
         }
-        viewModel.onStopClicked()
         return subject
     }
 
