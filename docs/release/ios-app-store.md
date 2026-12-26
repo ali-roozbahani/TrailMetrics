@@ -23,7 +23,7 @@ at the step. The build side is in `ios-release-build.md` in this folder; the And
 | Crash reports: Firebase Crashlytics, Release only, with the owner's `GoogleService-Info.plist`; no Analytics; no location or route data in a report (rule E5) | `CrashReporting.swift`, `tm-robustness` E5 |
 | Privacy manifests: the app declares Precise Location, Crash Data and Other Diagnostic Data (App Functionality, not linked, not tracking) and the reasons CA92.1 (user defaults) and C617.1 (file timestamps); the widget declares nothing | `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`, `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` |
 | `ITSAppUsesNonExemptEncryption` = NO: HTTPS through the system only | `Info.plist` (#551) |
-| Live Activity while a session records, with Stop; ended when the session ends | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
+| Live Activity while a session records, with Stop, which pauses the session and opens the app to save, resume or discard it; ended when the session is saved or discarded or its planned route is completed | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
 | No account, no sign-in, no ads, no in-app purchases, no tracking (no IDFA, no App Tracking Transparency prompt) | (none in the code) |
 | The privacy policy is linked inside the app: "Privacy Policy" in the Route screen's profile sheet opens it in the browser (owner decision of 2026-12-10) | `UserProfileSheet`, `PrivacyPolicy` (Route package) |
 | Version `MARKETING_VERSION` (three integers), build `CURRENT_PROJECT_VERSION` (+1 per upload) | `ios-release-build.md` |
@@ -188,13 +188,14 @@ for the quota was not tried. A proxy server, which Google recommends for unrestr
 ## 7. Review notes (App Store Connect > App Review Information)
 
 - Background location: "TrailMetrics records a run, walk or ride the user starts. While a session records, the app
-  uses location in the background (with the screen off) to keep recording the route; it stops when the user stops or
-  finishes the session. It asks for location only while in use and shows its own disclosure first." (Guideline 2.5.4:
-  background location used for its intended purpose.)
+  uses location in the background (with the screen off) to keep recording the route; it stops when the user pauses
+  or stops, or when the planned route is completed. It asks for location only while in use and shows its own
+  disclosure first." (Guideline 2.5.4: background location used for its intended purpose.)
 - Live Activity: "While a session records, a Live Activity shows its distance, time and speed on the Lock Screen,
-  with a Stop button; it ends with the session." (4.5.3: Live Activities are not used for messages.)
+  with a Stop button, which pauses the recording and opens the app to save, resume or discard it; it ends with the
+  session." (4.5.3: Live Activities are not used for messages.)
 - How to see it: plan a route on the Route screen (choose an activity type, tap three points, Generate route), tap
-  Start, then Start on the Tracking screen, and lock the device. No account is needed.
+  Start (the Tracking screen opens and records by itself), and lock the device. No account is needed.
 
 ## 8. On a device, before the release
 
@@ -204,5 +205,5 @@ for the quota was not tried. A proxy server, which Google recommends for unrestr
   empty after the restore. What a device-to-device transfer does with files excluded from backup is **not read from
   Apple**, so this check is the backup and restore only.
 - The final smoke test of the archived build, from TestFlight: first launch shows the disclosure before the system's
-  location alert; Route with the map and a generated route; Tracking started and finished with the screen off and the
-  Live Activity's Stop; History and Details with the map snapshot.
+  location alert; Route with the map and a generated route; Tracking recorded with the screen off, stopped with the
+  Live Activity's Stop and saved (from 200 m on) in the sheet the app then shows; History and Details with the map snapshot.

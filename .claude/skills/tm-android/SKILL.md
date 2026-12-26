@@ -182,8 +182,9 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
 - Colors and typography come from `core-ui`'s `designsystem/theme`; no ad-hoc color
   literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), of History and
-  Detail `design/history/spec.md` (visuals: `design/history/index.html`), the palette and type scale `design/tokens.json`. The colors and the type scale follow the tokens (`scripts/check-design-tokens.sh` compares
-  the colors), and the Route, History and Detail layouts follow their specs.
+  Detail `design/history/spec.md` (visuals: `design/history/index.html`), of Tracking `design/tracking/spec.md` (visuals:
+  `design/tracking/index.html`), the palette and type scale `design/tokens.json`. The colors and the type scale follow the tokens (`scripts/check-design-tokens.sh` compares
+  the colors), and the Route, History, Detail and Tracking layouts follow their specs.
 
 ## Module boundaries
 
@@ -211,9 +212,12 @@ Don't copy these as a pattern for new code.
 - The `AnimatedContent` in `TrackingScreen` reads `canStart`, `canPause`, `canResume` and `canStop` from
   the outer state in its `else` branch. No test shows the fade overlap this can cause, so the branch is
   as it is (the animation rule in "Compose").
-- `TrackingViewModel.events` is not only its `Channel`: it merges the manager's `locationIssues` `SharedFlow` and
+- `TrackingViewModel.events` is not only its `Channel`: it merges its own `locationIssueEvents` `SharedFlow` and
   the unsaved-session warning's `isRaised` `StateFlow` (as `ShowSessionNotSaved` to every collector while it is
-  raised, until the Root sends `SessionNotSavedShown`). A new screen sends its own events through its `Channel`.
+  raised, until the Root sends `SessionNotSavedShown`). `locationIssueEvents` is fed by a collector in `init` of the
+  manager's `locationIssues`, which first ends a session that still waits for its first fix
+  (`RecordingStart.endEmptySession`) and passes on only the issues of any other session. A new screen sends its own
+  events through its `Channel`.
 - `TrackingViewModel` exposes a second UI-state flow, `displayedElapsedMillis: StateFlow<Long>` (the Time cell's
   one-second tick), outside `TrackingScreenState`, and the stateless `TrackingScreen` takes it as
   `elapsedMillis: () -> Long`, which only `MetricsDisplay` reads. Inside the state, each tick made a new screen state
