@@ -677,18 +677,20 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    copy in the app's process: the running one, or one it launches for the
    intent. `iosApp/TrailMetrics/StopTrackingIntent.swift` calls the Tracking
    package's `stopFromLiveActivity`, which calls
-   `TrackingSessionManager.discardLiveOrStored()` (restoring the stored session
-   first when the process was just launched; Stop discards, as the in-app Stop
-   does) and ends the Live Activities; after a failed discard it keeps them only
-   while this process still records the session. Because the intent now runs in the app's
+   `requestStopLiveOrStored()` (restoring the stored session first when the
+   process was just launched). Stop pauses the session and opens the app with
+   the stop sheet: the intent's `supportedModes` is `.foreground(.immediate)`,
+   so the system brings the app to the front, or launches it, and performs the
+   intent there. The session stays stored and the Live Activity stays; of the
+   sheet's choices, Save and Discard end them and Resume does not. Because the intent runs in the app's
    own process, a shown tracking screen is not told by its own button: it
-   leaves when its session goes from Tracking or Paused straight to Idle
-   (`TrackingViewModel.leaveAfterDiscardElsewhere`). The intent can also
-   run during the launch's restore and offer, in any order (a real device,
-   2026-11-28: an Idle Tracking screen was left after a Stop): an offer is
-   neither published nor taken while the manager holds no session, and a
-   screen opened for an offer leaves when the first state it sees is Idle
-   (`opensRestoredSession`). After the
+   follows the manager's `stopRequest`, and with no Tracking screen open the
+   app opens one (`SavedSessionOfferModel.observeStopRequests()`). The intent
+   can also run during the launch's restore and offer, in any order (a real
+   device, 2026-11-28, when Stop still discarded: an Idle Tracking screen was
+   left after a Stop): both publish the one `offer`, only one of them opens a
+   screen, and an offer is neither published nor taken while the manager holds
+   no session. After the
    owner's device check of 2026-11-29 the Darwin notification and its observer
    are removed; the widget's copy stays, with an empty `perform()`, only so
    its `Button(intent:)` compiles.

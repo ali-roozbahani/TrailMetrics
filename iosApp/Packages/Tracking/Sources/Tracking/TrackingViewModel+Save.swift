@@ -32,7 +32,7 @@ extension TrackingViewModel {
         isTakingPicture = false
         guard !isSessionSaved else { return }
         guard trackingState.canBeSaved(), let metrics = trackingState.sessionMetrics() else {
-            // Discarded elsewhere while the picture was taken.
+            // No session to save, so nothing will use the picture.
             discardPicture(snapshotFilePath)
             return
         }

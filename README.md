@@ -31,7 +31,7 @@ A cross-platform (Android + iOS) app for tracking outdoor activities (running, c
 
 ## Overview
 
-TrailMetrics lets a user plan a route by tapping waypoints on a map, start a live GPS-tracked activity session (running, cycling, or walking), and see real-time metrics — distance, elapsed time, speed, and calories burned — while the route is followed. On finish, the session is saved with a map snapshot and viewable later in an activity history, with a detail view comparing the planned route against the actual GPS path. Both platforms also support a Live Activity / persistent tracking notification with a Stop control, and deleting a saved activity from either the history list or its detail view.
+TrailMetrics lets a user plan a route by tapping waypoints on a map, start a live GPS-tracked activity session (running, cycling, or walking), and see real-time metrics — distance, elapsed time, speed, and calories burned — while the route is followed. A saved session is kept with a map snapshot and viewable later in an activity history, with a detail view comparing the planned route against the actual GPS path. Both platforms also support a Live Activity / persistent tracking notification with a Stop control, and deleting a saved activity from either the history list or its detail view.
 
 The project started as an Android-only app and was migrated to Kotlin Multiplatform, sharing business logic, persistence, networking, and navigation identity between a Jetpack Compose Android app and a native SwiftUI iOS app — while keeping the UI layer 100% native per platform (see [`docs/architecture/ADR-001-no-compose-multiplatform.md`](docs/architecture/ADR-001-no-compose-multiplatform.md) for why).
 
@@ -39,13 +39,13 @@ It doubles as a hands-on space to practice and demonstrate production-grade patt
 
 **Core features (feature-complete on both Android and iOS):**
 - Interactive route planning on a map with waypoint tapping and closed-route generation (Google Directions API)
-- Live GPS tracking with a background-location pipeline and Start / Pause / Resume / Stop session state machine
+- Live GPS tracking with a background-location pipeline and a Start / Pause / Resume / Stop session state machine: recording starts when the tracking screen opens, and Stop pauses and asks whether to save, resume or discard
 - Real-time distance, elapsed time, speed, and MET-based calorie estimation
 - Per-user profile (weight) and activity-type selection feeding into the calorie calculation
 - Robust route-progress tracking on closed-loop routes (windowed nearest-point search)
 - Activity history persisted with Room: list view with map-snapshot thumbnails, detail view with an interactive planned-vs-actual route map
 - Delete an activity from the history list or its detail view, with confirmation and cleanup of its saved map snapshot
-- Live tracking status while backgrounded: an Android foreground-service notification and an iOS ActivityKit Live Activity (Lock Screen + Dynamic Island), each with a Stop control and tap-to-return-to-app
+- Live tracking status while backgrounded: an Android foreground-service notification and an iOS ActivityKit Live Activity (Lock Screen + Dynamic Island), each with a Stop control, which pauses the session and opens the app with the same question, and tap-to-return-to-app
 - Cross-platform navigation identity (`AppRoute`) shared between Android's Navigation Compose and iOS's `NavigationStack`
 
 ---
@@ -83,7 +83,7 @@ iosApp/
 - **State vs. event separation** — `StateFlow`/`@Published` for persistent UI state; one-shot navigation/permission/error events go through a `Channel` (Android) or are handled explicitly in the ViewModel (iOS), so a stale event can never accidentally replay.
 - **Domain purity via interfaces** — `TrackingSessionManager` depends only on `Clock`, `Logger`, `TrackingServiceLauncher`, and `LocationRepository` — all interfaces defined in `domain`, implemented per-platform in `data`. This keeps orchestration logic testable without mocking any platform framework.
 - **Windowed route-progress search** — a naive "nearest point on route" search jumps backward on closed-loop routes when the path crosses near itself. Solved with a `searchWindow` parameter bounding the search to a range ahead of the last known position.
-- **Stop vs. Finish are distinct events** — leaving the tracking screen early (`Stop`) never persists an activity; only an explicit `Finish` click triggers `SaveActivityUseCase`. Conflating the two would have silently persisted abandoned sessions.
+- **Stop asks, it never decides** — Stop (the button, Back, the notification or the Live Activity) only pauses the session and opens a sheet with Save, Resume and Discard. Only an explicit Save there, or Finish after a completed planned route, triggers `SaveActivityUseCase`. A stopped session can be saved from 200 m on, a completed planned route at any distance. So no abandoned session is silently persisted, and no recording is lost to one tap.
 - **Shared navigation identity, native navigation mechanics** — `AppRoute` (a plain `@Serializable` sealed interface in `core`) is the single source of truth for what screens exist; each platform wires it into its own idiomatic navigation API (Navigation Compose's type-safe `composable<T>()` on Android, `NavigationStack`/`NavigationPath` on iOS via SKIE's Swift enum export) rather than sharing a navigation framework itself.
 - **`core` (KMP) vs. `core-ui` (Android-only) are deliberately separate modules** — the Compose compiler Gradle plugin instruments every Kotlin compilation in a module it's applied to, including iOS targets, so Compose code cannot coexist with an iOS target in the same module. See [`ADR-003-core-ui-split.md`](docs/architecture/ADR-003-core-ui-split.md).
 - **Testing strategy** — pure domain logic uses `kotlin.test` with hand-written fakes (Kotlin/Native has no reflection, so no MockK in shared modules); Robolectric runs the tests that need the Android framework, and each module's `build.gradle.kts` is the source of truth for which modules use it; HTTP-level repository tests run in shared `commonTest` against a Ktor `MockEngine`. See [`domain/README.md`](domain/README.md) and [`data/README.md`](data/README.md).

@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,9 +69,9 @@ class TrackingSessionManager(
     /**
      * One event each time the manager ends a session by itself at the end of its planned route, after the
      * state is [TrackingState.Finished], with that state's distance and time. Never raised by [stop],
-     * [discard], [discardLiveOrStored], [clearSession] or [restore]. Delivery: buffered, so an event with no
-     * collector is kept until one collects (nothing is lost in this process), and each event goes to one
-     * collector only, so collect it in one place.
+     * [discard], [clearSession] or [restore]. Delivery: buffered, so an event with no collector is kept until one
+     * collects (nothing is lost in this process), and each event goes to one collector only, so collect it in one
+     * place.
      */
     val sessionsEndedByItself: Flow<SessionEndedByItself> = _sessionsEndedByItself.receiveAsFlow()
 
@@ -98,18 +97,17 @@ class TrackingSessionManager(
     /**
      * The Stop the user has not answered yet, null while there is none. Opened by [requestStop] and
      * [requestStopLiveOrStored], over a [TrackingState.Paused] session only. [closeStopRequest] closes it, and so does
-     * everything that answers it or ends the session: [start], [resume], [stop], [discard], [discardLiveOrStored],
-     * [clearSavedSession], and a [clearSession] that ends the session. Not stored: after process death the session
-     * is Paused with no request.
+     * everything that answers it or ends the session: [start], [resume], [stop], [discard], [clearSavedSession], and a
+     * [clearSession] that ends the session. Not stored: after process death the session is Paused with no request.
      */
     val stopRequest: StateFlow<StopRequest?> = stopRequests.current
 
     private val sessionSaver =
         SessionSaver(trackingSessionStore, _state, _sessionDetails, unsavedSessionWarning, logger)
 
-    // Set when a session was discarded from memory (by clearSession, clearSavedSession or discardLiveOrStored):
-    // this process's restore does not bring it back. A row left behind by a failed clear is for the next
-    // process to restore, not this one, or the saved session would come back.
+    // Set when a session was discarded from memory (by clearSession, which discard calls, or clearSavedSession): this
+    // process's restore does not bring it back. A row left behind by a failed clear is for the next process to
+    // restore, not this one, or the saved session would come back.
     private val isSessionDiscarded = MutableStateFlow(false)
 
     init {
@@ -168,38 +166,6 @@ class TrackingSessionManager(
     }
 
     /**
-     * The Live Activity's Stop: discards the session as the in-app Stop does ([discard]), also in a process the
-     * system has just launched for it, where the session is only in the store ([restore] runs first when the
-     * state is [TrackingState.Idle]). With no session it does nothing. Unlike [discard], the stored session is
-     * cleared first, under the store's lock, and a failing load or clear is thrown with the session left as it
-     * was, in memory and in the store, so the next launch offers it. Only after the clear is the session ended
-     * in memory, straight to [TrackingState.Idle] (never through [TrackingState.Finished], so a screen that shows
-     * the session sees it end, not a Finish card), with no [sessionDetails] and no [routeProgress]. Not cancelled
-     * with the caller, as [discard].
-     */
-    @Throws(Exception::class, CancellationException::class)
-    suspend fun discardLiveOrStored() {
-        if (_state.value is TrackingState.Idle) restore()
-        if (_state.value is TrackingState.Idle) return
-        withContext(NonCancellable) {
-            sessionSaver.storeMutex.withLock {
-                trackingSessionStore.clear()
-                locationObservationJob?.cancel()
-                stopRequests.close()
-                val discarded = _state.getAndUpdate { TrackingState.Idle }
-                stopRequests.closeUnlessPaused()
-                // A save of the discarded state still pending in the collector must not bring the session back.
-                sessionSaver.clearedState = discarded
-                if (discarded !is TrackingState.Finished) trackingServiceLauncher.stop()
-                unsavedSessionWarning.endSession()
-                isSessionDiscarded.value = true
-                _sessionDetails.value = null
-                _routeProgress.value = null
-            }
-        }
-    }
-
-    /**
      * Loads the stored session after the process died and makes it the state: a session that was
      * [TrackingState.Tracking] or [TrackingState.Paused] comes back [TrackingState.Paused], because a
      * restored session never records by itself (the gap is not counted and no GPS starts without the
@@ -211,9 +177,8 @@ class TrackingSessionManager(
     suspend fun restore(): TrackingState {
         if (_state.value !is TrackingState.Idle || isSessionDiscarded.value) return _state.value
         // The read and the state change run under one hold of the store's lock, and the check above runs again
-        // inside it: a discard (discardLiveOrStored clears under the same lock) then runs wholly before this
-        // restore, which finds the session discarded, or wholly after it, and ends the restored session. Outside
-        // the lock, a discard that ran between the read and the state change was undone in memory (main's red run
+        // inside it: a discard or a save's clear (clearStoredSession holds the same lock) then never falls between
+        // the read and the state change, where the session it ended would come back in memory (main's red run
         // 46202062189). Nothing in here takes the lock again (it is not reentrant): the state collector saves in
         // its own coroutine, once this hold ends.
         return sessionSaver.storeMutex.withLock {

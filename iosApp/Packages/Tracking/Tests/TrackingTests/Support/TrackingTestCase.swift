@@ -34,6 +34,7 @@ class TrackingTestCase: XCTestCase {
         sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore(),
         userProfileRepository: FakeUserProfileRepository? = nil,
         isRestoring: Bool = false,
+        opensRestoredSession: Bool = false,
         plannedRoutePoints: [Coordinates] = TrackingFixtures.plannedRoutePoints,
         changingLocationRepository: ChangingLocationRepository? = nil
     ) -> TrackingSubject {
@@ -50,6 +51,7 @@ class TrackingTestCase: XCTestCase {
             sessionStore: sessionStore,
             userProfileRepository: userProfileRepository,
             isRestoring: isRestoring,
+            opensRestoredSession: opensRestoredSession,
             plannedRoutePoints: plannedRoutePoints,
             changingLocationRepository: changingLocationRepository
         )

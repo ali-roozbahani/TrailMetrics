@@ -272,7 +272,7 @@ extension TrailMetricsShared.GenerateClosedRouteUseCase {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invoke(draft: TrailMetricsShared.RouteDraft, activityType: TrailMetricsShared.ActivityType) async throws -> TrailMetricsShared.Route {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__23__invoke(dispatchReceiver: self, draft: draft, activityType: activityType, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__22__invoke(dispatchReceiver: self, draft: draft, activityType: activityType, suspendHandler: $0)
         }
     }
 
@@ -286,7 +286,7 @@ extension TrailMetricsShared.GetCurrentLocationUseCase {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invoke() async throws -> TrailMetricsShared.Coordinates {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__24__invoke(dispatchReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__23__invoke(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -491,7 +491,7 @@ extension TrailMetricsShared.RepeatRouteUseCase {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invoke(activity: TrailMetricsShared.ActivityRecord) async throws -> TrailMetricsShared.KotlinBoolean {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__25__invoke(dispatchReceiver: self, activity: activity, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__24__invoke(dispatchReceiver: self, activity: activity, suspendHandler: $0)
         }
     }
 
@@ -665,7 +665,7 @@ extension TrailMetricsShared.SaveActivityUseCase {
         snapshotFilePath: Swift.String?
     ) async throws -> TrailMetricsShared.KotlinLong {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__26__invoke(dispatchReceiver: self, activityType: activityType, plannedRoutePoints: plannedRoutePoints, metrics: metrics, weightKg: weightKg, startedAtEpochMillis: startedAtEpochMillis, snapshotFilePath: snapshotFilePath, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__25__invoke(dispatchReceiver: self, activityType: activityType, plannedRoutePoints: plannedRoutePoints, metrics: metrics, weightKg: weightKg, startedAtEpochMillis: startedAtEpochMillis, snapshotFilePath: snapshotFilePath, suspendHandler: $0)
         }
     }
 
@@ -692,7 +692,7 @@ extension TrailMetricsShared.SnapshotFileDeleter {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func delete(storedPath: Swift.String?) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__27__delete(dispatchReceiver: self, storedPath: storedPath, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__26__delete(dispatchReceiver: self, storedPath: storedPath, suspendHandler: $0)
         }
     }
 
@@ -1056,23 +1056,6 @@ extension TrailMetricsShared.TrackingSessionManager {
     }
 
     /**
-     The Live Activity's Stop: discards the session as the in-app Stop does ([discard]), also in a process the
-     system has just launched for it, where the session is only in the store ([restore] runs first when the
-     state is [TrackingState.Idle]). With no session it does nothing. Unlike [discard], the stored session is
-     cleared first, under the store's lock, and a failing load or clear is thrown with the session left as it
-     was, in memory and in the store, so the next launch offers it. Only after the clear is the session ended
-     in memory, straight to [TrackingState.Idle] (never through [TrackingState.Finished], so a screen that shows
-     the session sees it end, not a Finish card), with no [sessionDetails] and no [routeProgress]. Not cancelled
-     with the caller, as [discard].
-     */
-    @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
-    public func discardLiveOrStored() async throws -> Swift.Void {
-        return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__18__discardLiveOrStored(dispatchReceiver: self, suspendHandler: $0)
-        }
-    }
-
-    /**
      Loads the stored session after the process died and makes it the state: a session that was
      [TrackingState.Tracking] or [TrackingState.Paused] comes back [TrackingState.Paused], because a
      restored session never records by itself (the gap is not counted and no GPS starts without the
@@ -1083,7 +1066,7 @@ extension TrailMetricsShared.TrackingSessionManager {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func restore() async throws -> TrailMetricsShared.TrackingState {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__19__restore(dispatchReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__18__restore(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -1096,7 +1079,7 @@ extension TrailMetricsShared.TrackingSessionManager {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func clearSavedSession() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__29__clearSavedSession(extensionReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__28__clearSavedSession(extensionReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -1109,7 +1092,7 @@ extension TrailMetricsShared.TrackingSessionManager {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func requestStopLiveOrStored() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__30__requestStopLiveOrStored(extensionReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__29__requestStopLiveOrStored(extensionReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -1127,7 +1110,7 @@ extension TrailMetricsShared.TrackingSessionStore {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func clear() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__20__clear(dispatchReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__19__clear(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -1138,7 +1121,7 @@ extension TrailMetricsShared.TrackingSessionStore {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func load() async throws -> TrailMetricsShared.StoredTrackingSession? {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__21__load(dispatchReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__20__load(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -1148,7 +1131,7 @@ extension TrailMetricsShared.TrackingSessionStore {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func save(session: TrailMetricsShared.StoredTrackingSession) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__22__save(dispatchReceiver: self, session: session, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__21__save(dispatchReceiver: self, session: session, suspendHandler: $0)
         }
     }
 
@@ -3322,7 +3305,7 @@ extension TrailMetricsShared.Skie.RuntimeKotlin.SkieColdFlowIterator.__Suspend {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func hasNext() async throws -> TrailMetricsShared.KotlinBoolean {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__28__hasNext(dispatchReceiver: __kotlinObject as! TrailMetricsShared.SkieColdFlowIterator<Swift.AnyObject>, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__27__hasNext(dispatchReceiver: __kotlinObject as! TrailMetricsShared.SkieColdFlowIterator<Swift.AnyObject>, suspendHandler: $0)
         }
     }
 

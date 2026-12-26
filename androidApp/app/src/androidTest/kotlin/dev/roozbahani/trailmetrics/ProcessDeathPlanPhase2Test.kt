@@ -27,7 +27,7 @@ class ProcessDeathPlanPhase2Test {
 
     @After
     fun clearWhatPhase1Seeded() {
-        runBlocking { plan.manager.discardLiveOrStored() }
+        runBlocking { plan.manager.discard() }
         plan.clearPlan()
         plan.device.pressHome()
     }

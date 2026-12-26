@@ -41,7 +41,7 @@ extension TrackingViewModel {
             emit(.showError(issue.toUiError()))
             return
         }
-        // First: it tells the Idle state that follows from a session discarded elsewhere.
+        // First: the discard passes through Finished, which must not show the finish card (`canFinish`).
         startFailure = issue.toUiError()
         endLiveActivity()
         Task {

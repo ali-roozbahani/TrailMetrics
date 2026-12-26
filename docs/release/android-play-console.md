@@ -31,14 +31,16 @@ user impact if the task is deferred or interrupted, and a video link.
 - **Description (paste)**: "TrailMetrics records a run, walk or bike ride that the user starts with the Start button.
   While the session records, a foreground service of type location receives GPS fixes so the route, distance, speed
   and time keep being recorded with the screen off or another app in front. The service starts only when the user
-  starts a session and stops when the user stops, finishes or discards it. A notification is shown for the whole
-  session, with a Stop action."
+  starts or resumes a session and stops when the user saves or discards it, or when its planned route is completed. A
+  notification is shown for the whole session, with a Stop action that pauses the recording and opens the app to save,
+  resume or discard it."
 - **Impact if deferred or interrupted (paste)**: "The part of the route walked or ridden while the service was not
   running is missing from the recording: distance, speed and the drawn path would be wrong, and a session the user
   is in the middle of would stop recording without the user knowing."
 - **Video (owner)**: a screen recording of: open the app, plan or skip a route, tap Start (the disclosure and the
   system dialog on a fresh install), the notification appearing, the screen turned off and on with the session still
-  counting, Stop from the notification. Upload it unlisted and paste the link.
+  counting, Stop from the notification and Save (from 200 m on) or Discard in the sheet the app then shows. Upload it
+  unlisted and paste the link.
 
 ## 2. Location permission and the prominent disclosure
 

@@ -8,10 +8,10 @@ package dev.roozbahani.trailmetrics.domain.model
  *   A finished session that is not saved yet does not offer Start: starting would replace it.
  * - [canPause]: only while tracking.
  * - [canResume]: only while paused.
- * - [canStop]: while tracking or paused. Stop discards the session, so this is also the discard control.
- * - [canSave]: only for a finished session, which the user can save (Finish), discard or leave stored.
- * - [canDiscard]: only for a finished session, which the user can delete without saving it. A tracking or
- *   paused session is discarded through [canStop] instead; Idle has nothing to discard.
+ * - [canStop]: while tracking or paused. Stop pauses the session and asks: the stop sheet offers Discard and, when
+ *   [canBeSaved] allows it, Save.
+ * - [canSave] and [canDiscard]: only for a finished session, which the user can save (Finish), delete without saving
+ *   or leave stored. A paused session is saved and discarded from the stop sheet, not through these two.
  */
 data class TrackingControls(
     val canStart: Boolean,

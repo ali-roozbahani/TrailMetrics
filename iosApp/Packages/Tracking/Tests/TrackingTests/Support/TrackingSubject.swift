@@ -37,6 +37,7 @@ struct TrackingSubject {
     ///   - sessionStore: the store behind the TrackingSessionManager.
     ///   - userProfileRepository: replaces the one built from `profile` and `isProfileStorageFailing`.
     ///   - isRestoring: whether the stored session is still being read (the model starts restoring).
+    ///   - opensRestoredSession: whether the screen is opened for an offered session, not with Start.
     ///   - isProfileStorageFailing: whether the user profile repository throws (see FakeUserProfileRepository).
     init(
         scope: SwiftTestScope,
@@ -49,6 +50,7 @@ struct TrackingSubject {
         sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore(),
         userProfileRepository: FakeUserProfileRepository? = nil,
         isRestoring: Bool = false,
+        opensRestoredSession: Bool = false,
         plannedRoutePoints: [Coordinates] = TrackingFixtures.plannedRoutePoints,
         changingLocationRepository: ChangingLocationRepository? = nil
     ) {
@@ -87,6 +89,7 @@ struct TrackingSubject {
             plannedRoutePoints: plannedRoutePoints,
             startPoint: TrackingFixtures.startPoint,
             storedSessionReadState: savedSessionOffer,
+            opensRestoredSession: opensRestoredSession,
             trackingSessionManager: trackingSessionManager,
             userProfileRepository: userProfileRepository,
             trackingMetricsUseCase: TrackingMetricsUseCase(calorieCalculator: calorieCalculator),
