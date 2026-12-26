@@ -35,7 +35,9 @@ fun MetricsDisplay(
     /** `domain`'s choice of speed: the last fix's while Tracking, the session's average while Paused and Finished. */
     speed: ShownSpeed?,
     calories: Double?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** For what is inside the card, as a scroll. */
+    contentModifier: Modifier = Modifier
 ) {
     val metricTexts = rememberMetricTexts()
     Surface(
@@ -46,7 +48,9 @@ fun MetricsDisplay(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = TrailElevation.elevation2
     ) {
-        MetricCells(modifier = Modifier.padding(horizontal = TrailSpacing.space1, vertical = TrailSpacing.space2)) {
+        MetricCells(
+            modifier = contentModifier.padding(horizontal = TrailSpacing.space1, vertical = TrailSpacing.space2)
+        ) {
             MetricCell(
                 label = stringResource(CoreStrings.label_distance),
                 value = metricTexts.distance(metrics.distanceMeters),

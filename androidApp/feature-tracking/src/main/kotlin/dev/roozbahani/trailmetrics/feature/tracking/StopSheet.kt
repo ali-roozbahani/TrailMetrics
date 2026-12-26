@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
@@ -48,6 +50,8 @@ import dev.roozbahani.trailmetrics.domain.model.MIN_SAVEABLE_DISTANCE_METERS
 internal fun StopSheet(
     state: TrackingScreenState,
     isSaving: Boolean,
+    /** Null for Material's own. */
+    maxWidth: Dp?,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onAction: (TrackingAction) -> Unit
@@ -66,6 +70,7 @@ internal fun StopSheet(
         // Material calls it for system back even when the sheet refused to close.
         onDismissRequest = { if (!currentIsSaving) onAction(TrackingAction.CloseStopSheet) },
         sheetState = sheetState,
+        sheetMaxWidth = maxWidth ?: BottomSheetDefaults.SheetMaxWidth,
         shape = RoundedCornerShape(topStart = TrailRadius.radiusXl, topEnd = TrailRadius.radiusXl),
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {

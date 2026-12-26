@@ -41,9 +41,9 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 
 /**
- * What covers the top of the map (`design/tracking/spec.md`, "Layout"): the metrics card, the row of Back, the chip and
- * the 2D/3D button, and under it the messages. [onHeightChanged] gets the height of the card and the row; a message,
- * which comes and goes, is not in it, so it does not move the map.
+ * What covers the top of the map in portrait (`design/tracking/spec.md`, "Layout"): the metrics card, the row of Back,
+ * the chip and the 2D/3D button, and under it the messages. [onHeightChanged] gets the height of the card and the row;
+ * a message, which comes and goes, is not in it, so it does not move the map.
  */
 @Composable
 internal fun TrackingTopArea(
@@ -87,37 +87,38 @@ internal fun TrackingTopArea(
 @Composable
 private fun BackRow(state: TrackingScreenState, actions: TrackingTopActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2)) {
-        RoundMapButton(onClick = actions.onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.cd_navigate_back)
-            )
-        }
+        BackButton(actions)
         Box(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = TrailSpacing.touchAndroid),
             contentAlignment = Alignment.Center
         ) {
-            if (state.isWaitingForFirstFix) {
-                TrackingChip(text = stringResource(R.string.msg_finding_location))
-            } else if (state.canResume) {
-                TrackingChip(text = stringResource(R.string.msg_tracking_paused))
-            }
+            StateChip(state)
         }
         // Without the button its place stays, which keeps the row's height and the chip in the centre of the screen.
         Box(modifier = Modifier.size(TrailSpacing.touchAndroid)) {
-            if (state.notStartedReason == null) {
-                MapViewButton(otherMode = state.mapViewMode.other, onClick = actions.onSwitchMapView)
-            }
+            MapViewButton(state, actions)
         }
     }
 }
 
-/** It names [otherMode], the view it switches to; disabled without [onClick]. */
 @Composable
-private fun MapViewButton(otherMode: MapViewMode, onClick: (() -> Unit)?) {
-    val (face, label) = when (otherMode) {
+internal fun BackButton(actions: TrackingTopActions) {
+    RoundMapButton(onClick = actions.onBack) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.cd_navigate_back)
+        )
+    }
+}
+
+/** It names the view it switches to; none where recording could not start. */
+@Composable
+internal fun MapViewButton(state: TrackingScreenState, actions: TrackingTopActions) {
+    if (state.notStartedReason != null) return
+    val onClick = actions.onSwitchMapView
+    val (face, label) = when (state.mapViewMode.other) {
         MapViewMode.TwoD -> R.string.btn_map_2d to R.string.cd_switch_to_2d
         MapViewMode.ThreeD -> R.string.btn_map_3d to R.string.cd_switch_to_3d
     }
@@ -153,7 +154,16 @@ private fun RoundMapButton(onClick: () -> Unit, enabled: Boolean = true, face: @
     )
 }
 
-/** The chip of `design/tracking/spec.md#tracking.waiting` and `#tracking.paused`. */
+/** The chip of `design/tracking/spec.md#tracking.waiting` and `#tracking.paused`; none in the other states. */
+@Composable
+internal fun StateChip(state: TrackingScreenState) {
+    if (state.isWaitingForFirstFix) {
+        TrackingChip(text = stringResource(R.string.msg_finding_location))
+    } else if (state.canResume) {
+        TrackingChip(text = stringResource(R.string.msg_tracking_paused))
+    }
+}
+
 @Composable
 private fun TrackingChip(text: String) {
     Surface(

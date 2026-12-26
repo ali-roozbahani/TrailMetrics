@@ -321,6 +321,16 @@ class TrackingScreenLayoutTest {
     }
 
     @Test
+    fun `the logo is above the finish card also when the recording completes on the screen`() {
+        show(RECORDING)
+
+        shown = COMPLETED
+        composeRule.waitForIdle()
+
+        assertLogoAbove(composeRule.onNodeWithTag(FINISH_CARD_TAG).getBoundsInRoot())
+    }
+
+    @Test
     @Config(qualifiers = "en-rIE-w360dp-h640dp")
     fun `at the largest text size the card has two rows of two and the buttons stack`() {
         show(PAUSED, fontScale = 2f)
