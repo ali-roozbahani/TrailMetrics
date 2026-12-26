@@ -4,7 +4,7 @@
     <string name="btn_tracking_pause">Pause</string>
     <string name="btn_tracking_resume">Resume</string>
     <string name="btn_tracking_stop">Stop</string>
-    <string name="msg_route_completed">Your journey is finished, Congrats!</string>
+    <string name="msg_route_completed">Route completed</string>
     <string name="btn_tracking_finish">Finish</string>
     <string name="btn_tracking_discard">Discard</string>
     <string name="dialog_discard_title">Discard this recording?</string>
@@ -19,6 +19,7 @@
     <string name="btn_stop_sheet_save">Save</string>
     <string name="cd_navigate_back">Back</string>
     <string name="msg_finding_location">Finding your location…</string>
+    <string name="msg_tracking_paused">Paused</string>
     <string name="msg_location_permission_off">Location permission is off.</string>
     <string name="msg_session_not_saved">Your recording may not be saved. Finish and save it before you close the app.</string>
     <string name="msg_notifications_denied">Notifications are off: while a session records, TrailMetrics cannot show its notification with the Stop button.</string>

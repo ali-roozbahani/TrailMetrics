@@ -9,6 +9,7 @@ import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /** The derived properties of [TrackingScreenState], for every domain [TrackingState]. */
 class TrackingScreenStateTest {
@@ -122,6 +123,22 @@ class TrackingScreenStateTest {
     fun `camera follows the last point once a path was seen, so a live session is never fitted`() {
         assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH, pathAlreadySeen = true))
         assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = true))
+    }
+
+    @Test
+    fun `there is no location to show without a session or before the first fix`() {
+        assertNull(locationToShow(emptyList()))
+        // The first point is where the session was started.
+        assertNull(locationToShow(listOf(Coordinates(52.0, 13.0))))
+    }
+
+    @Test
+    fun `the location to show is the last point once there is a fix, also at the start point`() {
+        val start = Coordinates(52.0, 13.0)
+        val next = Coordinates(52.001, 13.0)
+
+        assertEquals(start, locationToShow(listOf(start, start)))
+        assertEquals(next, locationToShow(listOf(start, start, next)))
     }
 
     @Test

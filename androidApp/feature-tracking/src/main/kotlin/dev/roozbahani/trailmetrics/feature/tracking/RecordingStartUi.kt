@@ -19,29 +19,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.app.ActivityCompat
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
-import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
-
-/** The chip of `design/tracking/spec.md#tracking.waiting`. */
-@Composable
-internal fun FindingLocationChip(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(TrailRadius.radiusFull),
-        color = MaterialTheme.trailColors.warningContainer,
-        contentColor = MaterialTheme.trailColors.onWarningContainer
-    ) {
-        Text(
-            text = stringResource(R.string.msg_finding_location),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier
-                .padding(horizontal = TrailSpacing.space4, vertical = TrailSpacing.space2)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-        )
-    }
-}
 
 /** The message of `design/tracking/spec.md#tracking.not-started`: it stays as long as the state, unlike a snackbar. */
 @Composable

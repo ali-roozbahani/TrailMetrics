@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * The error snackbar of a screen whose bottom holds its controls (Route, Tracking). A `Scaffold`'s
+ * The error snackbar of a screen whose bottom holds its controls (Route). A `Scaffold`'s
  * `snackbarHost` slot sits at the bottom and takes the taps meant for the buttons there, so the
  * screen places this host last in its content `Box` with `Modifier.align(Alignment.TopCenter)`.
  * The top padding keeps it clear of the 40 dp corner buttons (16 dp padding) at the top.
