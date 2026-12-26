@@ -29,6 +29,8 @@ data class FoundPin(val minX: Int, val maxX: Int, val minY: Int, val maxY: Int, 
     /** The pin's tip, where the marker's point is: the bottom centre of its fill (the white outline is under it). */
     val tip: PointF get() = PointF((minX + maxX) / 2f, maxY + 1f)
 
+    val middle: PointF get() = PointF((minX + maxX + 1) / 2f, (minY + maxY + 1) / 2f)
+
     override fun toString(): String = "pin x $minX-$maxX y $minY-$maxY ($cells dp²)"
 }
 
@@ -101,6 +103,29 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         return hits.toDouble() / SAMPLES
     }
 
+    /**
+     * The location's dot or arrow: the largest strongly blue area. The map's water is a pale blue and is left out; null
+     * when nothing of the shape's size is on the screen.
+     */
+    fun locationShape(): FoundPin? {
+        val columns = (width / density).toInt()
+        val rows = (height / density).toInt()
+        val mask = BooleanArray(columns * rows) { cell ->
+            isStronglyBlue(((cell % columns + HALF) * density).toInt(), ((cell / columns + HALF) * density).toInt())
+        }
+        val seen = BooleanArray(mask.size)
+        return mask.indices
+            .mapNotNull { if (mask[it] && !seen[it]) connectedArea(it, mask, seen, columns, rows) else null }
+            .maxByOrNull { it.cells }
+            ?.takeIf { it.cells >= LOCATION_MIN_CELLS }
+    }
+
+    private fun isStronglyBlue(column: Int, row: Int): Boolean {
+        val pixel = pixels[row * width + column]
+        return Color.blue(pixel) - Color.red(pixel) >= BLUE_OVER_RED &&
+            Color.blue(pixel) - Color.green(pixel) >= BLUE_OVER_GREEN
+    }
+
     /** The share of the pixels inside [area] that have [color], from 0 to 1. */
     fun share(color: TokenColor, area: Rect): Double {
         val rows = area.top.coerceIn(0, height) until area.bottom.coerceIn(0, height)
@@ -133,6 +158,9 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         const val LINE_TOLERANCE = 28
         const val SHARE_TOLERANCE = 2
         const val PIN_MIN_CELLS = 200
+        const val LOCATION_MIN_CELLS = 40
+        const val BLUE_OVER_RED = 80
+        const val BLUE_OVER_GREEN = 50
         val PIN_WIDTH_DP = 16..44
         val PIN_HEIGHT_DP = 24..52
         const val SAMPLES = 11
