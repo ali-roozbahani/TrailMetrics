@@ -199,7 +199,6 @@ internal class TrackingCamera(
     }
 }
 
-/** The camera of a screen that opens at [startPoint]. */
 @Composable
 internal fun rememberTrackingCamera(startPoint: Coordinates): TrackingCamera {
     val scope = rememberCoroutineScope()

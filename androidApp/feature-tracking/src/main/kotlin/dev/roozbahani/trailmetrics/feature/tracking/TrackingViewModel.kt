@@ -594,7 +594,6 @@ sealed interface TrackingAction {
     /** The stop sheet was closed without an answer: the session goes on as it was before [Stop]. */
     data object CloseStopSheet : TrackingAction
 
-    /** The 2D/3D button. */
     data object SwitchMapView : TrackingAction
 
     /** Finish on the completed card, or Save on the stop sheet. */

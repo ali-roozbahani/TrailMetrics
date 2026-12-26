@@ -17,7 +17,6 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import kotlin.math.IEEErem
 import kotlin.math.log2
 
-/** The map's [size], and the [padding] that the screen's own content covers of it. */
 data class TrackingMapLayout(val padding: PaddingValues, val size: DpSize)
 
 /**
