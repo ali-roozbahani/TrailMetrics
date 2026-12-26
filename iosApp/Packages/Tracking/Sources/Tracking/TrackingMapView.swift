@@ -164,26 +164,6 @@ struct TrackingMapView: UIViewRepresentable {
         }
     }
 
-    /// Moves the camera so that all of `path` is in the free box. False when it did not move: there is no path or no
-    /// size, or a Finish before this one moved it already.
-    private static func showWholePath(_ path: [Coordinates], on mapView: GMSMapView) -> Bool {
-        let mapSize = mapView.bounds.size
-        let box = FinishSnapshotCamera.freeBox(mapSize: mapSize)
-        guard !path.isEmpty, box != .zero else { return false }
-        // The box is around the picture's centre; with a padding, the camera's centre is another one.
-        let hadPadding = mapView.padding != .zero
-        mapView.padding = .zero
-        let vertical = (mapSize.height - box.height) / 2
-        let horizontal = (mapSize.width - box.width) / 2
-        let insets = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
-        guard let fitted = mapView.camera(for: GMSCoordinateBounds(path), insets: insets) else { return false }
-        let center = Coordinates(latitude: fitted.target.latitude, longitude: fitted.target.longitude)
-        let camera = GMSCameraPosition(FinishSnapshotCamera.position(center: center, zoom: fitted.zoom))
-        guard hadPadding || camera != mapView.camera else { return false }
-        mapView.camera = camera
-        return true
-    }
-
     static func dismantleUIView(_ mapView: GMSMapView, coordinator: Coordinator) {
         coordinator.snapshotRequests.cancel()
         coordinator.centreWatch?.cancel()
