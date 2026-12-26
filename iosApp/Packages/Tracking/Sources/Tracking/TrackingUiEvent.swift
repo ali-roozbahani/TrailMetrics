@@ -15,10 +15,4 @@ public enum TrackingUiEvent {
 
     /// Saving the in-progress session failed: the recording may not be saved. Once per session.
     case sessionNotSaved
-
-    // Emitted only when the session is discarded from outside the View itself
-    // (TrackingViewModel.leaveAfterDiscardElsewhere()). The answers given on
-    // this screen (Save and Discard in the stop sheet, Finish and Discard on the finish card)
-    // call `dismiss()` directly at their call site and never emit this.
-    case dismissed
 }

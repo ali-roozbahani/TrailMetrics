@@ -1724,10 +1724,10 @@ __attribute__((swift_name("ThemeMode")))
  *   A finished session that is not saved yet does not offer Start: starting would replace it.
  * - [canPause]: only while tracking.
  * - [canResume]: only while paused.
- * - [canStop]: while tracking or paused. Stop discards the session, so this is also the discard control.
- * - [canSave]: only for a finished session, which the user can save (Finish), discard or leave stored.
- * - [canDiscard]: only for a finished session, which the user can delete without saving it. A tracking or
- *   paused session is discarded through [canStop] instead; Idle has nothing to discard.
+ * - [canStop]: while tracking or paused. Stop pauses the session and asks: the stop sheet offers Discard and, when
+ *   [canBeSaved] allows it, Save.
+ * - [canSave] and [canDiscard]: only for a finished session, which the user can save (Finish), delete without saving
+ *   or leave stored. A paused session is saved and discarded from the stop sheet, not through these two.
  */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("TrackingControls")))
@@ -1749,10 +1749,10 @@ __attribute__((swift_name("TrackingControls")))
  *   A finished session that is not saved yet does not offer Start: starting would replace it.
  * - [canPause]: only while tracking.
  * - [canResume]: only while paused.
- * - [canStop]: while tracking or paused. Stop discards the session, so this is also the discard control.
- * - [canSave]: only for a finished session, which the user can save (Finish), discard or leave stored.
- * - [canDiscard]: only for a finished session, which the user can delete without saving it. A tracking or
- *   paused session is discarded through [canStop] instead; Idle has nothing to discard.
+ * - [canStop]: while tracking or paused. Stop pauses the session and asks: the stop sheet offers Discard and, when
+ *   [canBeSaved] allows it, Save.
+ * - [canSave] and [canDiscard]: only for a finished session, which the user can save (Finish), delete without saving
+ *   or leave stored. A paused session is saved and discarded from the stop sheet, not through these two.
  */
 - (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
 
@@ -1764,10 +1764,10 @@ __attribute__((swift_name("TrackingControls")))
  *   A finished session that is not saved yet does not offer Start: starting would replace it.
  * - [canPause]: only while tracking.
  * - [canResume]: only while paused.
- * - [canStop]: while tracking or paused. Stop discards the session, so this is also the discard control.
- * - [canSave]: only for a finished session, which the user can save (Finish), discard or leave stored.
- * - [canDiscard]: only for a finished session, which the user can delete without saving it. A tracking or
- *   paused session is discarded through [canStop] instead; Idle has nothing to discard.
+ * - [canStop]: while tracking or paused. Stop pauses the session and asks: the stop sheet offers Discard and, when
+ *   [canBeSaved] allows it, Save.
+ * - [canSave] and [canDiscard]: only for a finished session, which the user can save (Finish), delete without saving
+ *   or leave stored. A paused session is saved and discarded from the stop sheet, not through these two.
  */
 - (NSUInteger)hash __attribute__((swift_name("hash()")));
 
@@ -1779,10 +1779,10 @@ __attribute__((swift_name("TrackingControls")))
  *   A finished session that is not saved yet does not offer Start: starting would replace it.
  * - [canPause]: only while tracking.
  * - [canResume]: only while paused.
- * - [canStop]: while tracking or paused. Stop discards the session, so this is also the discard control.
- * - [canSave]: only for a finished session, which the user can save (Finish), discard or leave stored.
- * - [canDiscard]: only for a finished session, which the user can delete without saving it. A tracking or
- *   paused session is discarded through [canStop] instead; Idle has nothing to discard.
+ * - [canStop]: while tracking or paused. Stop pauses the session and asks: the stop sheet offers Discard and, when
+ *   [canBeSaved] allows it, Save.
+ * - [canSave] and [canDiscard]: only for a finished session, which the user can save (Finish), delete without saving
+ *   or leave stored. A paused session is saved and discarded from the stop sheet, not through these two.
  */
 - (NSString *)description __attribute__((swift_name("description()")));
 @end
@@ -2648,21 +2648,6 @@ __attribute__((swift_name("TrackingSessionManager")))
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)discardWithCompletionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("discard(completionHandler:)")));
-
-/**
- * The Live Activity's Stop: discards the session as the in-app Stop does ([discard]), also in a process the
- * system has just launched for it, where the session is only in the store ([restore] runs first when the
- * state is [TrackingState.Idle]). With no session it does nothing. Unlike [discard], the stored session is
- * cleared first, under the store's lock, and a failing load or clear is thrown with the session left as it
- * was, in memory and in the store, so the next launch offers it. Only after the clear is the session ended
- * in memory, straight to [TrackingState.Idle] (never through [TrackingState.Finished], so a screen that shows
- * the session sees it end, not a Finish card), with no [sessionDetails] and no [routeProgress]. Not cancelled
- * with the caller, as [discard].
- *
- * @note This method converts instances of Exception, CancellationException to errors.
- * Other uncaught Kotlin exceptions are fatal.
-*/
-- (void)discardLiveOrStoredWithCompletionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("discardLiveOrStored(completionHandler:)")));
 - (void)pause __attribute__((swift_name("pause()")));
 
 /**
@@ -2706,17 +2691,16 @@ __attribute__((swift_name("TrackingSessionManager")))
 /**
  * One event each time the manager ends a session by itself at the end of its planned route, after the
  * state is [TrackingState.Finished], with that state's distance and time. Never raised by [stop],
- * [discard], [discardLiveOrStored], [clearSession] or [restore]. Delivery: buffered, so an event with no
- * collector is kept until one collects (nothing is lost in this process), and each event goes to one
- * collector only, so collect it in one place.
+ * [discard], [clearSession] or [restore]. Delivery: buffered, so an event with no collector is kept until one
+ * collects (nothing is lost in this process), and each event goes to one collector only, so collect it in one
+ * place.
  */
 
 /**
  * The Stop the user has not answered yet, null while there is none. Opened by [requestStop] and
  * [requestStopLiveOrStored], over a [TrackingState.Paused] session only. [closeStopRequest] closes it, and so does
- * everything that answers it or ends the session: [start], [resume], [stop], [discard], [discardLiveOrStored],
- * [clearSavedSession], and a [clearSession] that ends the session. Not stored: after process death the session
- * is Paused with no request.
+ * everything that answers it or ends the session: [start], [resume], [stop], [discard], [clearSavedSession], and a
+ * [clearSession] that ends the session. Not stored: after process death the session is Paused with no request.
  */
 
 /**
@@ -3427,21 +3411,20 @@ __attribute__((swift_name("__SkieSuspendWrappersKt")))
 + (void)Skie_Suspend__15__saveDispatchReceiver:(id<TMSRouteDraftStore>)dispatchReceiver draft:(TMSStoredRouteDraft *)draft suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__15__save(dispatchReceiver:draft:suspendHandler:)")));
 + (void)Skie_Suspend__16__clearSessionDispatchReceiver:(TMSTrackingSessionManager *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__16__clearSession(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__17__discardDispatchReceiver:(TMSTrackingSessionManager *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__17__discard(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__18__discardLiveOrStoredDispatchReceiver:(TMSTrackingSessionManager *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__18__discardLiveOrStored(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__19__restoreDispatchReceiver:(TMSTrackingSessionManager *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__19__restore(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__18__restoreDispatchReceiver:(TMSTrackingSessionManager *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__18__restore(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__19__clearDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__19__clear(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__1__getActivityDispatchReceiver:(id<TMSActivityHistoryRepository>)dispatchReceiver id:(int64_t)id suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__1__getActivity(dispatchReceiver:id:suspendHandler:)")));
-+ (void)Skie_Suspend__20__clearDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__20__clear(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__21__loadDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__21__load(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__22__saveDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver session:(TMSStoredTrackingSession *)session suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__save(dispatchReceiver:session:suspendHandler:)")));
-+ (void)Skie_Suspend__23__invokeDispatchReceiver:(TMSGenerateClosedRouteUseCase *)dispatchReceiver draft:(TMSRouteDraft *)draft activityType:(TMSActivityType *)activityType suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__23__invoke(dispatchReceiver:draft:activityType:suspendHandler:)")));
-+ (void)Skie_Suspend__24__invokeDispatchReceiver:(TMSGetCurrentLocationUseCase *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__invoke(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__25__invokeDispatchReceiver:(TMSRepeatRouteUseCase *)dispatchReceiver activity:(TMSActivityRecord *)activity suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__invoke(dispatchReceiver:activity:suspendHandler:)")));
-+ (void)Skie_Suspend__26__invokeDispatchReceiver:(TMSSaveActivityUseCase *)dispatchReceiver activityType:(TMSActivityType *)activityType plannedRoutePoints:(NSArray<TMSCoordinates *> *)plannedRoutePoints metrics:(TMSTrackingMetrics *)metrics weightKg:(double)weightKg startedAtEpochMillis:(int64_t)startedAtEpochMillis snapshotFilePath:(NSString * _Nullable)snapshotFilePath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__26__invoke(dispatchReceiver:activityType:plannedRoutePoints:metrics:weightKg:startedAtEpochMillis:snapshotFilePath:suspendHandler:)")));
-+ (void)Skie_Suspend__27__deleteDispatchReceiver:(id<TMSSnapshotFileDeleter>)dispatchReceiver storedPath:(NSString * _Nullable)storedPath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__27__delete(dispatchReceiver:storedPath:suspendHandler:)")));
-+ (void)Skie_Suspend__28__hasNextDispatchReceiver:(TMSSkieColdFlowIterator<id> *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__28__hasNext(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__29__clearSavedSessionExtensionReceiver:(TMSTrackingSessionManager *)extensionReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__29__clearSavedSession(extensionReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__20__loadDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__20__load(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__21__saveDispatchReceiver:(id<TMSTrackingSessionStore>)dispatchReceiver session:(TMSStoredTrackingSession *)session suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__21__save(dispatchReceiver:session:suspendHandler:)")));
++ (void)Skie_Suspend__22__invokeDispatchReceiver:(TMSGenerateClosedRouteUseCase *)dispatchReceiver draft:(TMSRouteDraft *)draft activityType:(TMSActivityType *)activityType suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__invoke(dispatchReceiver:draft:activityType:suspendHandler:)")));
++ (void)Skie_Suspend__23__invokeDispatchReceiver:(TMSGetCurrentLocationUseCase *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__23__invoke(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__24__invokeDispatchReceiver:(TMSRepeatRouteUseCase *)dispatchReceiver activity:(TMSActivityRecord *)activity suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__invoke(dispatchReceiver:activity:suspendHandler:)")));
++ (void)Skie_Suspend__25__invokeDispatchReceiver:(TMSSaveActivityUseCase *)dispatchReceiver activityType:(TMSActivityType *)activityType plannedRoutePoints:(NSArray<TMSCoordinates *> *)plannedRoutePoints metrics:(TMSTrackingMetrics *)metrics weightKg:(double)weightKg startedAtEpochMillis:(int64_t)startedAtEpochMillis snapshotFilePath:(NSString * _Nullable)snapshotFilePath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__invoke(dispatchReceiver:activityType:plannedRoutePoints:metrics:weightKg:startedAtEpochMillis:snapshotFilePath:suspendHandler:)")));
++ (void)Skie_Suspend__26__deleteDispatchReceiver:(id<TMSSnapshotFileDeleter>)dispatchReceiver storedPath:(NSString * _Nullable)storedPath suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__26__delete(dispatchReceiver:storedPath:suspendHandler:)")));
++ (void)Skie_Suspend__27__hasNextDispatchReceiver:(TMSSkieColdFlowIterator<id> *)dispatchReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__27__hasNext(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__28__clearSavedSessionExtensionReceiver:(TMSTrackingSessionManager *)extensionReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__28__clearSavedSession(extensionReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__29__requestStopLiveOrStoredExtensionReceiver:(TMSTrackingSessionManager *)extensionReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__29__requestStopLiveOrStored(extensionReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__2__saveActivityDispatchReceiver:(id<TMSActivityHistoryRepository>)dispatchReceiver activity:(TMSActivityRecord *)activity suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__2__saveActivity(dispatchReceiver:activity:suspendHandler:)")));
-+ (void)Skie_Suspend__30__requestStopLiveOrStoredExtensionReceiver:(TMSTrackingSessionManager *)extensionReceiver suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__30__requestStopLiveOrStored(extensionReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__3__collectDispatchReceiver:(id<TMSKotlinx_coroutines_coreFlow>)dispatchReceiver collector:(id<TMSKotlinx_coroutines_coreFlowCollector>)collector suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__3__collect(dispatchReceiver:collector:suspendHandler:)")));
 + (void)Skie_Suspend__4__emitDispatchReceiver:(id<TMSKotlinx_coroutines_coreFlowCollector>)dispatchReceiver value:(id _Nullable)value suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__4__emit(dispatchReceiver:value:suspendHandler:)")));
 + (void)Skie_Suspend__5__getClosedRouteDispatchReceiver:(id<TMSDirectionsRepository>)dispatchReceiver startPoint:(TMSCoordinates *)startPoint waypoints:(NSArray<TMSCoordinates *> *)waypoints travelMode:(TMSTravelMode *)travelMode suspendHandler:(TMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__5__getClosedRoute(dispatchReceiver:startPoint:waypoints:travelMode:suspendHandler:)")));

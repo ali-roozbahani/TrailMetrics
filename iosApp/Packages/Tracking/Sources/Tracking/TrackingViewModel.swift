@@ -34,7 +34,7 @@ public class TrackingViewModel: ObservableObject {
     /// The Stop the user has not answered yet, as the manager holds it; the stop sheet is shown exactly while it is set
     /// (`TrackingViewModel+StopSheet.swift`).
     @Published public private(set) var stopRequest: StopRequest?
-    /// Set when the session is discarded from the stop sheet or elsewhere: the screen is on its way out.
+    /// Set when the session is discarded from the stop sheet: the screen is on its way out.
     @Published public internal(set) var isDiscarding = false
     /// Why the last start came to nothing, from the moment its empty session is ended until the next Start: the screen
     /// shows Back, this error and Start (`TrackingViewModel+Start.swift`).
@@ -43,12 +43,9 @@ public class TrackingViewModel: ObservableObject {
     var isAutomaticStartUsed = false
 
     public let activityType: ActivityType
-    /// Opened for the session the app offered after a restore (`SavedSessionOfferModel`), not with Start. Such a
-    /// screen leaves when the first state it sees is Idle: the session ended between the offer and this screen's
-    /// first look, so there is nothing to show.
+    /// Opened for the session the app offered (`SavedSessionOfferModel`), not with Start: such a screen starts no
+    /// recording by itself.
     let opensRestoredSession: Bool
-    /// Set by the first state with a session; until then an Idle state of an offered session means discarded.
-    private var hasSeenSession = false
     public let plannedRoutePoints: [Coordinates]
     public let startPoint: Coordinates
 
@@ -244,7 +241,6 @@ public class TrackingViewModel: ObservableObject {
     }
 
     private func adopt(_ state: TrackingState) {
-        let hadLiveSession = holdsLiveSession
         trackingState = state
         recomputeCalories()
         if let metrics = currentMetrics {
@@ -256,18 +252,8 @@ public class TrackingViewModel: ObservableObject {
                 isWaitingForFirstFix: isWaitingForFirstFix
             )
         }
-        switch onEnum(of: state) {
-        case .finished:
-            // The manager finished the session by itself (the route's end).
-            endLiveActivity()
-            hasSeenSession = true
-        case .idle:
-            if hadLiveSession || (opensRestoredSession && !hasSeenSession) {
-                leaveAfterDiscardElsewhere()
-            }
-        case .tracking, .paused:
-            hasSeenSession = true
-        }
+        // The manager finished the session by itself (the route's end).
+        if case .finished = onEnum(of: state) { endLiveActivity() }
     }
 
     private func observeRouteProgress() {
@@ -381,13 +367,5 @@ public class TrackingViewModel: ObservableObject {
         loadedUserProfile = userProfile
         recomputeCalories()
         return userProfile
-    }
-
-    /// The screen leaves without an answer of its own (`TrackingViewModel+StopElsewhere.swift`): the view's `dismiss`
-    /// is out of reach here, so it emits `.dismissed` for TrackingView to act on. The Live Activity is ended already.
-    func markLeaving() {
-        isDiscarding = true
-        isLiveActivityEnded = true
-        emit(.dismissed)
     }
 }

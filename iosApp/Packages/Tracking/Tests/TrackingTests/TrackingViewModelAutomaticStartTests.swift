@@ -48,9 +48,21 @@ final class TrackingViewModelAutomaticStartTests: TrackingTestCase {
         subject.viewModel.onScreenShown()
 
         XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStatePaused)
-        try await subject.trackingSessionManager.discardLiveOrStored()
-        await waitUntil { subject.viewModel.isDiscarding }
+        try await subject.trackingSessionManager.discard()
+        // Read, not waited for: a Paused session that is gone before the observation looked again is no new value to it.
+        subject.viewModel.syncWithManager()
+        XCTAssertTrue(subject.viewModel.canStart, "Only the used-up start keeps the screen from recording")
         subject.viewModel.onScreenShown()
+        XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStateIdle)
+        XCTAssertEqual(subject.serviceLauncher.startCount, 0)
+    }
+
+    func test_aScreenOpenedForAnOfferedSession_startsNothing() {
+        let subject = makeSubject(opensRestoredSession: true)
+        XCTAssertTrue(subject.viewModel.canStart, "Nothing else keeps it from recording")
+
+        subject.viewModel.onScreenShown()
+
         XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStateIdle)
         XCTAssertEqual(subject.serviceLauncher.startCount, 0)
     }

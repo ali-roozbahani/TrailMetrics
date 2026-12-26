@@ -140,8 +140,6 @@ public struct TrackingView: View {
             }
         case .sessionNotSaved:
             alerts.enqueue(.sessionNotSaved)
-        case .dismissed:
-            dismiss()
         }
     }
 

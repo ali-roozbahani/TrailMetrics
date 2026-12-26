@@ -148,6 +148,22 @@ final class LiveActivityStopOfferTests: TrackingTestCase {
         XCTAssertTrue(model.hasReadFailed)
     }
 
+    func test_aSessionDiscardedBeforeTheLaunchsRead_isNotOfferedAgain() async throws {
+        let store = storedPaused()
+        let subject = makeSubject(sessionStore: store)
+        let model = observedModel(subject)
+        try await stop(subject)
+        await waitUntil { model.offer != nil }
+        XCTAssertNotNil(model.takeOffer(isTrackingOpen: false))
+
+        try await subject.trackingSessionManager.discard()
+        await model.restoreOnce()
+
+        XCTAssertNil(model.offer)
+        XCTAssertNil(store.storedSession)
+        XCTAssertFalse(model.isRestoring)
+    }
+
     func test_aSessionAnsweredBeforeTheOfferIsTaken_opensNoScreen() async throws {
         let subject = makeSubject(sessionStore: storedPaused())
         let model = observedModel(subject)
