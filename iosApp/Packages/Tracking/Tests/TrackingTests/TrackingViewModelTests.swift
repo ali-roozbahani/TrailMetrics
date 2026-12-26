@@ -31,44 +31,49 @@ final class TrackingViewModelTests: TrackingTestCase {
         XCTAssertNil(viewModel.calories)
     }
 
-    func test_onStartClicked_whileRestoring_doesNothingUntilTheRestoreIsOver() async {
+    func test_onScreenShown_whileRestoring_startsNothingUntilTheRestoreIsOver() async {
         let subject = makeSubject(isRestoring: true)
         let viewModel = subject.viewModel
 
         XCTAssertFalse(viewModel.canStart)
+        viewModel.onScreenShown()
         viewModel.onStartClicked()
         XCTAssertTrue(viewModel.trackingState is TrackingStateIdle)
         XCTAssertEqual(subject.serviceLauncher.startCount, 0)
 
         await subject.savedSessionOffer.restoreOnce()
         XCTAssertTrue(viewModel.canStart)
-        viewModel.onStartClicked()
-        await waitUntil { viewModel.trackingState is TrackingStateTracking }
+        // The View calls it again when the read ends.
+        viewModel.onScreenShown()
+        XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
         XCTAssertEqual(subject.serviceLauncher.startCount, 1)
     }
 
-    func test_onStartClicked_transitionsToTrackingFromStartPointAndStartsService() async {
+    func test_onScreenShown_recordsFromTheStartPointAndStartsTheService() async {
         let subject = makeSubject()
         let viewModel = subject.viewModel
 
-        viewModel.onStartClicked()
+        viewModel.onScreenShown()
 
-        await waitUntil { viewModel.trackingState is TrackingStateTracking }
+        // No waiting: the start reads the manager's state back itself.
+        XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
         XCTAssertEqual(viewModel.currentPath, [TrackingFixtures.startPoint])
         XCTAssertFalse(viewModel.canStart)
-        XCTAssertTrue(viewModel.canPause)
+        XCTAssertFalse(viewModel.canPause, "No fix yet")
         XCTAssertFalse(viewModel.canResume)
         XCTAssertTrue(viewModel.canStop)
         XCTAssertEqual(subject.serviceLauncher.startCount, 1)
+        await waitUntil { subject.locationRepository.observeCallCount == 1 }
         XCTAssertEqual(subject.locationRepository.observeCallCount, 1)
     }
 
-    func test_onStartClicked_appendsLocationUpdatesToPathAndMetrics() async {
+    func test_onScreenShown_appendsLocationUpdatesToPathAndMetrics() async {
         let viewModel = makeSubject(updates: TrackingFixtures.movingUpdates).viewModel
 
-        viewModel.onStartClicked()
+        viewModel.onScreenShown()
 
         await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
+        XCTAssertTrue(viewModel.canPause)
         XCTAssertEqual(viewModel.currentPath, TrackingFixtures.movingPath)
         let metrics = viewModel.currentMetrics
         XCTAssertEqual(metrics?.path, TrackingFixtures.movingPath)
@@ -92,10 +97,10 @@ final class TrackingViewModelTests: TrackingTestCase {
     }
 
     func test_onResumeClicked_transitionsBackToTrackingAndObservesLocationAgain() async {
-        let subject = makeSubject()
+        let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
         let viewModel = subject.viewModel
         viewModel.onStartClicked()
-        await waitUntil { viewModel.trackingState is TrackingStateTracking }
+        await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
         viewModel.onPauseClicked()
         await waitUntil { viewModel.trackingState is TrackingStatePaused }
 

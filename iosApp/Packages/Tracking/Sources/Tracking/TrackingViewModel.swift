@@ -31,6 +31,11 @@ public class TrackingViewModel: ObservableObject {
     @Published public private(set) var stopRequest: StopRequest?
     /// Set when the session is discarded from the stop sheet or elsewhere: the screen is on its way out.
     @Published public internal(set) var isDiscarding = false
+    /// Why the last start came to nothing, from the moment its empty session is ended until the next Start: the screen
+    /// shows Back, this error and Start (`TrackingViewModel+Start.swift`).
+    @Published public internal(set) var startFailure: RouteUiError?
+    /// The screen has used up its one start without a tap, also when it started nothing because a session was held.
+    var isAutomaticStartUsed = false
 
     public let activityType: ActivityType
     /// Opened for the session the app offered after a restore (`SavedSessionOfferModel`), not with Start. Such a
@@ -44,15 +49,17 @@ public class TrackingViewModel: ObservableObject {
 
     private let events = TrackingEventChannel()
 
-    /// The one source of "the app is still reading the stored session" (`isRestoring`): `canStart` and
-    /// `onStartClicked()` read it here, nothing is copied, so a caller cannot skip the gate.
-    private let storedSessionReadState: any StoredSessionReadState
+    /// The one source of "the app is still reading the stored session" (`isRestoring`): `canStart`, `onStartClicked()`
+    /// and `onScreenShown()` read it here, nothing is copied, so a caller cannot skip the gate.
+    let storedSessionReadState: any StoredSessionReadState
     let trackingSessionManager: TrackingSessionManager
     private let userProfileRepository: UserProfileRepository
     private let trackingMetricsUseCase: TrackingMetricsUseCase
     let saveActivityUseCase: SaveActivityUseCase
     let clock: Clock
     private let notificationCenter: any NotificationCenterClient
+    let getCurrentLocationUseCase: GetCurrentLocationUseCase
+    var refusedPermissionWatch: Task<Void, Never>?
 
     private(set) var loadedUserProfile: UserProfile?
     /// True while the load started in `init` runs; a Save or Finish in that time does nothing.
@@ -86,11 +93,14 @@ public class TrackingViewModel: ObservableObject {
     /// Not on a screen that leaves: its session is saved or discarded, so the manager is Idle again.
     public var canStart: Bool { controls.canStart && !isSessionSaved && !isDiscarding }
 
-    public var canPause: Bool { controls.canPause }
+    /// Not while the first fix is waited for: Pause is then shown disabled (`isPauseShown`).
+    public var canPause: Bool { controls.canPause && !isWaitingForFirstFix }
 
     /// A Finished session waits to be saved: the route's end, or a restored one. Not while a session is discarded:
     /// the manager's `discard()` passes through Finished on its way to Idle.
-    public var canFinish: Bool { controls.canSave && !isDiscarding && !isDiscardingFinished }
+    public var canFinish: Bool {
+        controls.canSave && !isDiscarding && !isDiscardingFinished && startFailure == nil
+    }
 
     /// What the metrics panel shows, from the shared `TrackingMetricsUseCase` (the same one Android uses).
     private var metricsSummary: TrackingMetricsSummary {
@@ -115,6 +125,7 @@ public class TrackingViewModel: ObservableObject {
         userProfileRepository: UserProfileRepository = KoinHelper().userProfileRepository(),
         trackingMetricsUseCase: TrackingMetricsUseCase = KoinHelper().trackingMetricsUseCase(),
         saveActivityUseCase: SaveActivityUseCase = KoinHelper().saveActivityUseCase(),
+        getCurrentLocationUseCase: GetCurrentLocationUseCase = KoinHelper().getCurrentLocationUseCase(),
         clock: Clock = KoinHelper().clock(),
         notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
     ) {
@@ -128,6 +139,7 @@ public class TrackingViewModel: ObservableObject {
             userProfileRepository: userProfileRepository,
             trackingMetricsUseCase: trackingMetricsUseCase,
             saveActivityUseCase: saveActivityUseCase,
+            getCurrentLocationUseCase: getCurrentLocationUseCase,
             clock: clock,
             liveActivityClient: ActivityKitLiveActivityClient(),
             notificationCenter: notificationCenter
@@ -145,6 +157,7 @@ public class TrackingViewModel: ObservableObject {
         userProfileRepository: UserProfileRepository,
         trackingMetricsUseCase: TrackingMetricsUseCase,
         saveActivityUseCase: SaveActivityUseCase,
+        getCurrentLocationUseCase: GetCurrentLocationUseCase,
         clock: Clock,
         liveActivityClient: LiveActivityClient,
         notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
@@ -158,6 +171,7 @@ public class TrackingViewModel: ObservableObject {
         self.userProfileRepository = userProfileRepository
         self.trackingMetricsUseCase = trackingMetricsUseCase
         self.saveActivityUseCase = saveActivityUseCase
+        self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.clock = clock
         self.notificationCenter = notificationCenter
 
@@ -233,7 +247,8 @@ public class TrackingViewModel: ObservableObject {
                 distanceMeters: metrics.distanceMeters,
                 elapsedMillis: metrics.elapsedMillis,
                 currentSpeedMetersPerSecond: metrics.currentSpeedMetersPerSecond.map { Double(truncating: $0) },
-                isPaused: isPaused
+                isPaused: isPaused,
+                isWaitingForFirstFix: isWaitingForFirstFix
             )
         }
         switch onEnum(of: state) {
@@ -268,7 +283,7 @@ public class TrackingViewModel: ObservableObject {
             for await issue in flow {
                 guard let self else { return }
                 await MainActor.run {
-                    self.emit(.showError(issue.toUiError()))
+                    self.onLocationIssue(issue)
                 }
             }
         })
@@ -281,6 +296,7 @@ public class TrackingViewModel: ObservableObject {
 
     deinit {
         observationTasks.forEach { $0.cancel() }
+        refusedPermissionWatch?.cancel()
         // The screen is gone, so no retry comes. File access: off the main actor.
         if let pictureForRetry {
             Task.detached { discardSnapshotFile(atPath: pictureForRetry) }
@@ -291,15 +307,19 @@ public class TrackingViewModel: ObservableObject {
         calories = metricsSummary.calories?.doubleValue
     }
 
+    /// Start of a screen whose recording could not start, and what `onScreenShown()` does without a tap.
     public func onStartClicked() {
         guard canStart else { return }
+        startFailure = nil
         isLiveActivityEnded = false
         trackingSessionManager.start(
             startPoint: startPoint,
             activityType: activityType,
             plannedRoute: plannedRoutePoints
         )
-        liveActivityController?.start(activityType: activityType.liveActivityKey)
+        liveActivityController?.start(activityType: activityType.liveActivityKey, isWaitingForFirstFix: true)
+        syncWithManager()
+        watchForRefusedPermission()
         // Only a session on a planned route can end by itself and post the notification: ask for the permission in
         // that context, not at launch.
         if !plannedRoutePoints.isEmpty {
@@ -321,7 +341,10 @@ public class TrackingViewModel: ObservableObject {
         isLiveActivityEnded = false
         // A session restored after the app was terminated has no Live Activity, and none starts before
         // the user resumes. In a live session one exists and `start` does nothing.
-        liveActivityController?.start(activityType: activityType.liveActivityKey)
+        liveActivityController?.start(
+            activityType: activityType.liveActivityKey,
+            isWaitingForFirstFix: trackingSessionManager.currentState.value.isWaitingForFirstFix()
+        )
         syncWithManager()
     }
 

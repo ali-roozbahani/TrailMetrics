@@ -198,6 +198,52 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         ])
     }
 
+    // MARK: - Waiting for the first fix (D5): held at 0:00, but not as a paused session
+
+    func test_whileWaitingForTheFirstFix_theTimerStandsAtZeroAndTheActivityStaysLive() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+
+        controller.start(activityType: "Running", isWaitingForFirstFix: true)
+        clockNow = origin.addingTimeInterval(30)
+        uptimeNow = uptimeOrigin.advanced(by: .seconds(30))
+        controller.update(
+            distanceMeters: 0,
+            elapsedMillis: 0,
+            currentSpeedMetersPerSecond: nil,
+            isPaused: false,
+            isWaitingForFirstFix: true
+        )
+        controller.sendHeartbeat()
+        await waitUntil { !client.updates.isEmpty }
+
+        let atZero = TrackingActivityAttributes.ContentState(
+            distanceMeters: 0, currentSpeedMetersPerSecond: nil, timerStart: origin, pausedAt: origin
+        )
+        let staleInterval = TrackingLiveActivityController.staleInterval
+        XCTAssertEqual(client.requested, [.init(state: atZero, staleDate: origin.addingTimeInterval(staleInterval))])
+        XCTAssertEqual(
+            client.updates,
+            [.init(state: atZero, staleDate: origin.addingTimeInterval(30 + staleInterval))],
+            "The heartbeat alone: nothing new to show, but unlike a paused session it has a stale date"
+        )
+    }
+
+    func test_theFirstFix_startsTheTimerAtOnceFromZero() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running", isWaitingForFirstFix: true)
+        clockNow = origin.addingTimeInterval(30)
+        // Right after a heartbeat: the change is sent all the same.
+        controller.sendHeartbeat()
+
+        controller.update(distanceMeters: 5, elapsedMillis: 0, currentSpeedMetersPerSecond: 1, isPaused: false)
+        await waitUntil { client.updates.count == 2 }
+
+        XCTAssertEqual(client.updates.last?.state.timerStart, origin.addingTimeInterval(30))
+        XCTAssertNil(client.updates.last?.state.pausedAt, "The timer runs")
+    }
+
     func test_update_whenTheWallClockGoesBack_isThrottledByTheMonotonicClockOnly() async {
         let client = FakeLiveActivityClient()
         let controller = startedController(client)

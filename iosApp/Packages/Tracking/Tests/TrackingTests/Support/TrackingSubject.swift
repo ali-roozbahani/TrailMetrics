@@ -21,6 +21,8 @@ struct TrackingSubject {
     let clock: FakeClock
     let sessionStore: FakeTrackingSessionStore
     let trackingSessionManager: TrackingSessionManager
+    /// On the manager's source of fixes, as in the app.
+    let getCurrentLocationUseCase: GetCurrentLocationUseCase
     /// The ViewModel's source of `isRestoring`; false unless the subject is made with `isRestoring: true`.
     let savedSessionOffer: SavedSessionOfferModel
     /// The ViewModel's Live Activity: what the controller sends is read here, ActivityKit is not touched.
@@ -76,6 +78,8 @@ struct TrackingSubject {
             isRestoring: isRestoring
         )
         let liveActivityClient = FakeLiveActivityClient()
+        let getCurrentLocationUseCase = GetCurrentLocationUseCase(locationRepository: managerLocationRepository)
+        self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.liveActivityClient = liveActivityClient
         self.notificationCenter = notificationCenter
         self.viewModel = TrackingViewModel(
@@ -91,6 +95,7 @@ struct TrackingSubject {
                 calorieCalculator: calorieCalculator,
                 clock: clock
             ),
+            getCurrentLocationUseCase: getCurrentLocationUseCase,
             clock: clock,
             liveActivityClient: liveActivityClient,
             notificationCenter: notificationCenter

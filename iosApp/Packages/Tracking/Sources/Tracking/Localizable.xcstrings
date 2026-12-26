@@ -101,6 +101,16 @@
         }
       }
     },
+    "Finding your location…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding your location…"
+          }
+        }
+      }
+    },
     "Finish" : {
       "localizations" : {
         "en" : {

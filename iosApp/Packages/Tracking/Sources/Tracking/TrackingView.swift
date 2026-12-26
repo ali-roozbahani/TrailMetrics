@@ -9,8 +9,8 @@ import SwiftUI
 
 public struct TrackingView: View {
     @StateObject private var viewModel: TrackingViewModel
-    /// The one source of "the app is still reading the stored session". The view observes it so that
-    /// Start (`viewModel.canStart`) is re-read when the read ends; the view model reads it too.
+    /// The one source of "the app is still reading the stored session". The view observes it so that recording
+    /// starts when the read ends (`viewModel.onScreenShown()`); the view model reads it too.
     @ObservedObject private var savedSessionOffer: SavedSessionOfferModel
     @Environment(\.dismiss) private var dismiss
 
@@ -58,15 +58,22 @@ public struct TrackingView: View {
             .ignoresSafeArea()
 
             VStack {
+                if let startFailure = viewModel.startFailure {
+                    StartFailureMessage(text: startFailure.message)
+                        .padding(.horizontal, TrailSpacing.space3)
+                }
                 Spacer()
                 VStack(spacing: 16) {
-                    if let metrics = viewModel.currentMetrics {
+                    if viewModel.startFailure == nil, let metrics = viewModel.currentMetrics {
                         MetricsDisplay(
                             metrics: metrics,
                             elapsedMillis: { viewModel.displayedElapsedMillis },
                             speed: viewModel.shownSpeed,
-                            calories: viewModel.calories
+                            calories: viewModel.shownCalories
                         )
+                    }
+                    if viewModel.isWaitingForFirstFix {
+                        FindingLocationChip()
                     }
 
                     if viewModel.canFinish {
@@ -105,6 +112,7 @@ public struct TrackingView: View {
             onDismiss: { alerts.sheetWentAway() },
             content: { stopSheet }
         )
+        .onChange(of: savedSessionOffer.isRestoring, initial: true) { viewModel.onScreenShown() }
         .task {
             for await event in viewModel.makeEventsStream() {
                 handle(event)
@@ -154,7 +162,7 @@ public struct TrackingView: View {
 
     private var controlsRow: some View {
         HStack(spacing: 12) {
-            if viewModel.canStart {
+            if viewModel.startFailure != nil {
                 Button {
                     viewModel.onStartClicked()
                 } label: {
@@ -163,8 +171,9 @@ public struct TrackingView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(TrailColor.primary)
+                .disabled(!viewModel.canStart)
             }
-            if viewModel.canPause {
+            if viewModel.isPauseShown {
                 Button {
                     viewModel.onPauseClicked()
                 } label: {
@@ -173,6 +182,7 @@ public struct TrackingView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(TrailColor.warning)
+                .disabled(!viewModel.canPause)
             }
             if viewModel.canResume {
                 Button {
