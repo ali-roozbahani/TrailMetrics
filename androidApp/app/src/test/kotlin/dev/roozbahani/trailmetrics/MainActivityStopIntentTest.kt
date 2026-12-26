@@ -18,10 +18,10 @@ import kotlin.test.assertTrue
 
 /**
  * The notification's Stop intent on [MainActivity]. The Activity is only created, not shown, so no screen is
- * composed: `handleStopTrackingIntent` runs in `onCreate` and `onNewIntent` and only sets the requests that the
- * composition root forwards (the discard to [SavedSessionOfferViewModel], tested in
- * `SavedSessionOfferViewModelTest`; the forwarding in `IntentRequestEffectTest`). No Koin is started: the Activity
- * resolves nothing from it.
+ * composed: `handleStopTrackingIntent` runs in `onCreate` and `onNewIntent` and only sets the request that the
+ * composition root forwards to [SavedSessionOfferViewModel] (`SavedSessionOfferViewModelTest`; the forwarding in
+ * `IntentRequestEffectTest`; the whole path in `NotificationStopOnStoredSessionTest`). No Koin is started: the
+ * Activity resolves nothing from it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class) // not TrailMetricsApplication: it would start the real Koin
@@ -34,13 +34,11 @@ class MainActivityStopIntentTest {
     private fun outsideStopIntent() = Intent(TrackingService.ACTION_STOP_TRACKING)
 
     private fun ActivityController<MainActivity>.assertStopRequested() {
-        assertTrue(get().discardSessionRequested.value, "discard requested")
-        assertTrue(get().stopTrackingRequested.value, "navigation back to Route requested")
+        assertTrue(get().stopTrackingRequested.value, "Stop requested")
     }
 
     private fun ActivityController<MainActivity>.assertNothingRequested() {
-        assertFalse(get().discardSessionRequested.value, "discard requested")
-        assertFalse(get().stopTrackingRequested.value, "navigation back to Route requested")
+        assertFalse(get().stopTrackingRequested.value, "Stop requested")
     }
 
     // Before, the Activity resolved the manager, the scope and the logger from Koin while it handled Stop, so this
@@ -53,12 +51,12 @@ class MainActivityStopIntentTest {
     }
 
     @Test
-    fun `the Stop intent asks to discard the session and to go back to Route`() {
+    fun `the Stop intent asks to stop the session`() {
         Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create().assertStopRequested()
     }
 
     @Test
-    fun `a Stop intent delivered to a running Activity asks to discard the session`() {
+    fun `a Stop intent delivered to a running Activity asks to stop the session`() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create()
         controller.assertNothingRequested()
 
@@ -80,8 +78,7 @@ class MainActivityStopIntentTest {
     fun `a recreated Activity does not ask again for a request already forwarded`() {
         val first = Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create()
         first.assertStopRequested()
-        // What the composition root does once it has forwarded the requests.
-        first.get().discardSessionRequested.value = false
+        // What the composition root does once it has forwarded the request.
         first.get().stopTrackingRequested.value = false
 
         first.recreateFromSavedState().assertNothingRequested()
@@ -89,7 +86,7 @@ class MainActivityStopIntentTest {
 
     @Test
     fun `a request not yet forwarded survives a recreation before the first composition`() {
-        // Created only, never composed: the requests are still pending when the Activity is recreated.
+        // Created only, never composed: the request is still pending when the Activity is recreated.
         val first = Robolectric.buildActivity(MainActivity::class.java, stopIntent()).create()
 
         first.recreateFromSavedState().assertStopRequested()
@@ -123,7 +120,7 @@ class MainActivityStopIntentTest {
     }
 
     @Test
-    fun `the open action delivered to a running Activity asks to open the live session and discards nothing`() {
+    fun `the open action delivered to a running Activity asks to open the live session and stops nothing`() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create()
         assertFalse(controller.get().openTrackingRequested.value)
 

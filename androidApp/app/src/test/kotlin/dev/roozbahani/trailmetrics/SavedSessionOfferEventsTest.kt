@@ -13,7 +13,7 @@ import org.robolectric.shadows.ShadowToast
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** [SavedSessionOfferEvents]: what the user sees when the stored session could not be restored or discarded. */
+/** [SavedSessionOfferEvents]: what the user sees when the stored session could not be restored. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class) // not TrailMetricsApplication: it would start the real Koin
 class SavedSessionOfferEventsTest {
@@ -27,14 +27,6 @@ class SavedSessionOfferEventsTest {
         rule.waitForIdle()
 
         assertEquals(rule.activity.getString(R.string.saved_session_restore_failed), ShadowToast.getTextOfLatestToast())
-    }
-
-    @Test
-    fun `DiscardFailed shows the message`() {
-        rule.setContent { SavedSessionOfferEvents(flowOf(SavedSessionOfferEvent.DiscardFailed)) }
-        rule.waitForIdle()
-
-        assertEquals(rule.activity.getString(R.string.saved_session_discard_failed), ShadowToast.getTextOfLatestToast())
     }
 
     @Test

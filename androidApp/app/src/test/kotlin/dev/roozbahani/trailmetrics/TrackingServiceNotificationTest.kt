@@ -160,6 +160,10 @@ class TrackingServiceNotificationTest {
         startedServices += controller
         controller.get().onStartCommand(Intent(), 0, 1)
         shadowOf(android.os.Looper.getMainLooper()).idle()
+        return postedNotification()
+    }
+
+    private fun postedNotification(): Notification {
         val notificationManager = application.getSystemService(NotificationManager::class.java)
         return assertNotNull(shadowOf(notificationManager).getNotification(TRACKING_NOTIFICATION_ID))
     }
@@ -181,6 +185,22 @@ class TrackingServiceNotificationTest {
         assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_WHEN, true))
         assertTrue(notification.`when` in (before - elapsed)..(after - elapsed))
         assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Tracking · "))
+    }
+
+    @Test
+    fun `the chronometer is not shown while the session waits for its first fix, and runs from that fix on`() {
+        SystemClock.setCurrentTimeMillis(1_000_000L) // the wait: the wall clock runs, no fix has come
+        val waiting = observedNotification()
+        assertFalse(waiting.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "a chronometer without a fix")
+        assertTrue(waiting.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Tracking · "))
+
+        locationRepository.emit(
+            LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
+        )
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        val recording = postedNotification()
+        assertTrue(recording.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "no chronometer after the fix")
     }
 
     @Test

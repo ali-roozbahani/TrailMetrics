@@ -1,8 +1,10 @@
 package dev.roozbahani.trailmetrics.feature.tracking.util
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -19,12 +21,13 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The picture of a finished activity, with the whole [path] inside [box] around its centre ([finishSnapshotBox]); null
- * when the map gives none. Without a network the map's tiles may never come: after [MAP_DRAW_LIMIT] the picture is
+ * when the map gives none. [padding] is the map's own, which moves what the camera shows off the picture's centre and
+ * is made up for here. Without a network the map's tiles may never come: after [MAP_DRAW_LIMIT] the picture is
  * taken of what the map shows then. The camera stays where the picture was taken. Call it on the main thread.
  */
-internal suspend fun GoogleMap.finishSnapshot(path: List<Coordinates>, box: IntSize): Bitmap? {
+internal suspend fun GoogleMap.finishSnapshot(path: List<Coordinates>, box: IntSize, padding: MapPadding): Bitmap? {
     if (path.isNotEmpty() && box.width > 0 && box.height > 0) {
-        showWholePath(path, box)
+        showWholePath(path, box, padding)
         withTimeoutOrNull(MAP_DRAW_LIMIT) { awaitLoaded() }
     }
     return suspendCancellableCoroutine { continuation ->
@@ -32,12 +35,33 @@ internal suspend fun GoogleMap.finishSnapshot(path: List<Coordinates>, box: IntS
     }
 }
 
-private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize) {
+private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize, padding: MapPadding) {
     val bounds = LatLngBounds.builder().apply {
         path.forEach { include(LatLng(it.latitude, it.longitude)) }
     }.build()
-    moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, box.width, box.height, 0))
+    // The SDK takes the map's padding off the size a fit is given.
+    val width = box.width + padding.left + padding.right
+    val height = box.height + padding.top + padding.bottom
+    moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, width, height, 0))
     if (cameraPosition.zoom > MAX_ZOOM) moveCamera(CameraUpdateFactory.zoomTo(MAX_ZOOM))
+    // The path is now at the centre of the part the padding leaves free; the picture shows the whole map.
+    moveCamera(
+        CameraUpdateFactory.scrollBy((padding.left - padding.right) / 2f, (padding.top - padding.bottom) / 2f)
+    )
+}
+
+/** The map's padding in pixels. */
+internal data class MapPadding(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    companion object {
+        fun of(padding: PaddingValues, density: Density, direction: LayoutDirection) = with(density) {
+            MapPadding(
+                left = padding.calculateLeftPadding(direction).roundToPx(),
+                top = padding.calculateTopPadding().roundToPx(),
+                right = padding.calculateRightPadding(direction).roundToPx(),
+                bottom = padding.calculateBottomPadding().roundToPx()
+            )
+        }
+    }
 }
 
 private suspend fun GoogleMap.awaitLoaded() = suspendCancellableCoroutine { continuation ->

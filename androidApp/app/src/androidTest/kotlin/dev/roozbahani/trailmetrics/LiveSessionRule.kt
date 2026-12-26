@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics
 
 import android.Manifest
+import android.app.ActivityManager
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -34,12 +35,23 @@ class LiveSessionRule : ExternalResource() {
             Manifest.permission.POST_NOTIFICATIONS
         ).forEach { instrumentation.uiAutomation.grantRuntimePermission(packageName, it) }
         goHome()
+        closeApp()
         manager.start(Coordinates(LATITUDE, LONGITUDE), ActivityType.Running)
     }
 
     override fun after() {
         runBlocking { manager.discard() }
         goHome()
+        closeApp()
+    }
+
+    /**
+     * Ends the Activity a test opened. Kept, it would still show the Tracking screen of a session that is over, and the
+     * next test's intent would reach that screen instead of a new one.
+     */
+    private fun closeApp() {
+        instrumentation.targetContext.getSystemService(ActivityManager::class.java).appTasks
+            .forEach { it.finishAndRemoveTask() }
     }
 
     /**

@@ -57,21 +57,15 @@ import org.koin.androidx.compose.koinViewModel
 class MainActivity : ComponentActivity() {
 
     private companion object {
-        const val KEY_DISCARD_SESSION_REQUESTED = "discardSessionRequested"
         const val KEY_STOP_TRACKING_REQUESTED = "stopTrackingRequested"
 
         // For the navigation bar of API 26 to 28, which has no contrast protection of its own.
         const val NAVIGATION_BAR_SCRIM_ALPHA = 0.9f
     }
 
-    // Set when the tracking notification's Stop action launches/resumes this Activity —
-    // read once by TrailMetricsNavHost to pop back to Route, matching what tapping Stop
-    // inside TrackingScreen already does.
+    // Set when the tracking notification's own Stop opens this Activity: the composition root forwards it once to
+    // SavedSessionOfferViewModel, which pauses the session and offers it, so the nav host shows its stop sheet.
     internal val stopTrackingRequested: MutableState<Boolean> = mutableStateOf(false)
-
-    // Set with stopTrackingRequested: the composition root forwards it once to SavedSessionOfferViewModel, which
-    // discards the session in the application scope.
-    internal val discardSessionRequested: MutableState<Boolean> = mutableStateOf(false)
 
     // Set when the notification's body opens this Activity: the nav host then goes to the live session.
     internal val openTrackingRequested: MutableState<Boolean> = mutableStateOf(false)
@@ -83,11 +77,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A recreated Activity (rotation) still holds the intent of the first launch: Stop is not replayed. A request
         // the composition root had not forwarded yet (the Activity was recreated before its first composition) is
-        // taken from the saved state instead, so the discard is not lost.
+        // taken from the saved state instead, so the Stop is not lost.
         if (savedInstanceState == null) {
             handleStopTrackingIntent(intent)
         } else {
-            discardSessionRequested.value = savedInstanceState.getBoolean(KEY_DISCARD_SESSION_REQUESTED)
             stopTrackingRequested.value = savedInstanceState.getBoolean(KEY_STOP_TRACKING_REQUESTED)
         }
         holdFirstFrame()
@@ -100,7 +93,6 @@ class MainActivity : ComponentActivity() {
                 Box(modifier = Modifier.semantics { testTagsAsResourceId = exposesTestTags }) {
                     TrailMetricsRoot(
                         stopTrackingRequested = stopTrackingRequested,
-                        discardSessionRequested = discardSessionRequested,
                         openTrackingRequested = openTrackingRequested
                     )
                 }
@@ -139,7 +131,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_DISCARD_SESSION_REQUESTED, discardSessionRequested.value)
         outState.putBoolean(KEY_STOP_TRACKING_REQUESTED, stopTrackingRequested.value)
     }
 
@@ -150,36 +141,29 @@ class MainActivity : ComponentActivity() {
         if (intent.action == TrackingService.ACTION_OPEN_TRACKING) openTrackingRequested.value = true
     }
 
-    // The Activity only decides whether the intent is the notification's Stop. The discard and the navigation back
-    // to Route are both forwarded to Compose: the discard through `discardSessionRequested` to
-    // SavedSessionOfferViewModel, which runs it in the application scope (the Activity may be recreated or gone
-    // before the stored session is cleared), the navigation through `stopTrackingRequested`.
+    // The Activity only decides whether the intent is the notification's Stop; what follows needs the session, which
+    // it does not know.
     //
     // This Activity is exported (it is the launcher), so the action alone proves nothing: any app can send it.
     // Only the notification's own Stop carries the secret of StopTrackingAuthorization.
     private fun handleStopTrackingIntent(intent: Intent?) {
         val isStop = intent?.action == TrackingService.ACTION_STOP_TRACKING
-        if (isStop && StopTrackingAuthorization.isAuthorized(intent)) {
-            discardSessionRequested.value = true
-            stopTrackingRequested.value = true
-        }
+        if (isStop && StopTrackingAuthorization.isAuthorized(intent)) stopTrackingRequested.value = true
     }
 }
 
 @Composable
-private fun TrailMetricsRoot(
+internal fun TrailMetricsRoot(
     stopTrackingRequested: MutableState<Boolean>,
-    discardSessionRequested: MutableState<Boolean>,
     openTrackingRequested: MutableState<Boolean>,
     viewModel: SavedSessionOfferViewModel = koinViewModel()
 ) {
     val state: SavedSessionOfferState by viewModel.state.collectAsStateWithLifecycle()
     SavedSessionOfferEvents(viewModel.events)
-    IntentRequestEffect(discardSessionRequested) { viewModel.onAction(SavedSessionOfferAction.DiscardSession) }
+    IntentRequestEffect(stopTrackingRequested) { viewModel.onAction(SavedSessionOfferAction.StopSession) }
     IntentRequestEffect(openTrackingRequested) { viewModel.onAction(SavedSessionOfferAction.OpenLiveSession) }
     TrailMetricsNavHost(
-        stopTrackingRequested = stopTrackingRequested,
-        savedSessionOffer = state.offer,
+        savedSessionOffer = state,
         onSavedSessionOfferConsumed = { viewModel.onAction(SavedSessionOfferAction.OfferConsumed) }
     )
 }
@@ -192,8 +176,6 @@ internal fun SavedSessionOfferEvents(events: Flow<SavedSessionOfferEvent>) {
             when (event) {
                 SavedSessionOfferEvent.RestoreFailed ->
                     Toast.makeText(context, R.string.saved_session_restore_failed, Toast.LENGTH_LONG).show()
-                SavedSessionOfferEvent.DiscardFailed ->
-                    Toast.makeText(context, R.string.saved_session_discard_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -201,9 +183,8 @@ internal fun SavedSessionOfferEvents(events: Flow<SavedSessionOfferEvent>) {
 
 @Composable
 fun TrailMetricsNavHost(
-    stopTrackingRequested: MutableState<Boolean>,
     modifier: Modifier = Modifier,
-    savedSessionOffer: AppRoute.Tracking? = null,
+    savedSessionOffer: SavedSessionOfferState = SavedSessionOfferState(),
     onSavedSessionOfferConsumed: () -> Unit = {}
 ) {
     val navController: NavHostController = rememberNavController()
@@ -274,46 +255,35 @@ fun TrailMetricsNavHost(
             )
         }
     }
-    // After the NavHost call, so a back stack that Android restored is already in place. Before the Stop
-    // effect, which reads and resets the same flag.
+    // After the NavHost call, so a back stack that Android restored is already in place.
     SavedSessionOfferEffect(
         navController = navController,
-        offer = savedSessionOffer,
-        stopTrackingRequested = stopTrackingRequested,
+        state = savedSessionOffer,
         onConsumed = onSavedSessionOfferConsumed
     )
-
-    LaunchedEffect(stopTrackingRequested.value) {
-        if (stopTrackingRequested.value) {
-            navController.popBackStack(AppRoute.RoutePlanning, inclusive = false)
-            stopTrackingRequested.value = false
-        }
-    }
 }
 
 /**
- * Navigates to the saved session once and consumes it. Nothing is navigated when the current destination
- * is already the Tracking screen (a back stack Android restored) or when the notification's Stop discards
- * the session in this launch; the offer is consumed all the same, so it is never navigated twice.
+ * Navigates to the offered session once and consumes the offer. Nothing is navigated when the current destination
+ * is already the Tracking screen (the app was on it, or Android restored it): no screen opens over that one, so it is
+ * never further down the back stack. Keyed by the whole [state], so a second offer of the same session is handled too.
  */
 @Composable
 internal fun SavedSessionOfferEffect(
     navController: NavHostController,
-    offer: AppRoute.Tracking?,
-    stopTrackingRequested: MutableState<Boolean>,
+    state: SavedSessionOfferState,
     onConsumed: () -> Unit
 ) {
-    LaunchedEffect(offer) {
-        if (offer == null) return@LaunchedEffect
+    LaunchedEffect(state) {
+        val offer = state.offer ?: return@LaunchedEffect
         val isOnTracking = navController.currentDestination?.hasRoute<AppRoute.Tracking>() == true
-        if (!isOnTracking && !stopTrackingRequested.value) navController.navigate(offer)
+        if (!isOnTracking) navController.navigate(offer)
         onConsumed()
     }
 }
 
 /**
- * Forwards a request that [MainActivity] took from an intent (open the live session, discard the session) once,
- * and resets it.
+ * Forwards a request that [MainActivity] took from an intent (open the live session, stop it) once, and resets it.
  */
 @Composable
 internal fun IntentRequestEffect(requested: MutableState<Boolean>, onRequest: () -> Unit) {

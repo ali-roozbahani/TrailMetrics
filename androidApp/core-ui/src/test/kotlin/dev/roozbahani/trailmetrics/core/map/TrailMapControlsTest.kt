@@ -4,21 +4,32 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The defaults of [TrailMapControls] are what a screen that passes none gets (the Tracking map): no padding and the
- * SDK's zoom controls. What a screen that sets them gets on the map is tested with that screen
+ * The defaults of [TrailMapControls] are what a screen that passes none gets: no padding, the SDK's zoom controls and
+ * its compass. What a screen that sets them gets on the map is tested with that screen
  * (`RouteBottomStackTest`).
  */
 class TrailMapControlsTest {
 
     @Test
-    fun `by default the map has no padding and shows the SDK's zoom controls`() {
+    fun `by default the map has no padding and shows the SDK's zoom controls and compass`() {
         val controls = TrailMapControls()
 
         assertEquals(PaddingValues(), controls.contentPadding)
         assertTrue(controls.zoomControlsEnabled)
+        assertTrue(controls.toUiSettings().zoomControlsEnabled)
+        assertTrue(controls.toUiSettings().compassEnabled)
+    }
+
+    @Test
+    fun `a screen without a place for them hides the SDK's zoom controls and its compass`() {
+        val settings = TrailMapControls(zoomControlsEnabled = false, compassEnabled = false).toUiSettings()
+
+        assertFalse(settings.zoomControlsEnabled)
+        assertFalse(settings.compassEnabled)
     }
 
     @Test

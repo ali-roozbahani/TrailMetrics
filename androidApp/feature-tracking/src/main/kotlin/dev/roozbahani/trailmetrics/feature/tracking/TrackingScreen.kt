@@ -11,47 +11,28 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,22 +40,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -90,16 +72,13 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.rememberCameraPositionState
-import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
-import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
-import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
-import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
+import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -107,9 +86,8 @@ import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.pathLines
-import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
-import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
+import dev.roozbahani.trailmetrics.feature.tracking.util.MapPadding
 import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshot
 import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshotBox
 import dev.roozbahani.trailmetrics.feature.tracking.util.saveSnapshotToFile
@@ -183,8 +161,8 @@ fun TrackingRoot(
         if (state.isStartDue) lifecycleOwner.lifecycle.withStarted { requestLocationAndStart() }
     }
 
-    // Resumed, not only started: the notification's Stop has the app go back to Route as well, and a screen that is
-    // already on its way out is not resumed again, so it does not go back a second time, past Route.
+    // Resumed, not only started: a screen that is already on its way out is not resumed again, so it does not go back a
+    // second time, past the screen under it.
     LaunchedEffect(state.isSessionGone) {
         if (state.isSessionGone) lifecycleOwner.lifecycle.withResumed { currentOnNavigateBack() }
     }
@@ -257,6 +235,16 @@ class TrackingPlatformActions(
     val navigateBack: () -> Unit
 )
 
+/** What the buttons of [SessionControls] and [FinishCard] do. */
+internal class TrackingBottomActions(
+    /** Pause, Resume and Stop. */
+    val onAction: (TrackingAction) -> Unit,
+    val onStart: () -> Unit,
+    /** Asks first: the recording is deleted. */
+    val onDiscard: () -> Unit,
+    val onFinish: () -> Unit
+)
+
 @Composable
 fun TrackingScreen(
     state: TrackingScreenState,
@@ -320,14 +308,29 @@ fun TrackingScreen(
         }
     }
 
-    val currentLocation = state.currentPath.lastOrNull()
-
     // Set from a tap on Finish or Save until the snapshot path (or null) is delivered, so a repeated tap doesn't
     // write a second file. Leaving the composition cancels the save: its file is deleted, no Finish is sent.
     var isSnapshotPending by remember { mutableStateOf(false) }
     val snapshotScope = rememberCoroutineScope()
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val systemBars = WindowInsets.systemBars.asPaddingValues()
+    val besideBars = PaddingValues(
+        start = systemBars.calculateStartPadding(direction),
+        end = systemBars.calculateEndPadding(direction)
+    )
+    val topMargin = systemBars.calculateTopPadding() + TrailSpacing.space1
+    // Measured from the screen's edge, but never under a navigation bar that is higher than the margin.
+    val bottomMargin = maxOf(TrailSpacing.space5, systemBars.calculateBottomPadding())
+    var topAreaHeight by remember { mutableIntStateOf(0) }
+    var bottomAreaHeight by remember { mutableIntStateOf(0) }
+    val coveredByScreen = PaddingValues(
+        start = besideBars.calculateStartPadding(direction) + TrailSpacing.space3,
+        top = topMargin + with(density) { topAreaHeight.toDp() },
+        end = besideBars.calculateEndPadding(direction) + TrailSpacing.space3,
+        bottom = bottomMargin + with(density) { bottomAreaHeight.toDp() } + TrailSpacing.space2
+    )
 
     // Finish on the completed card and Save on the stop sheet.
     val onSave: () -> Unit = {
@@ -342,7 +345,8 @@ fun TrackingScreen(
             isSnapshotPending = true
             snapshotScope.launch {
                 val filePath = try {
-                    map.finishSnapshot(state.currentPath, finishSnapshotBox(mapSize, density))
+                    val mapPadding = MapPadding.of(coveredByScreen, density, direction)
+                    map.finishSnapshot(state.currentPath, finishSnapshotBox(mapSize, density), mapPadding)
                         ?.let { platformActions.saveSnapshot(it) }
                 } finally {
                     isSnapshotPending = false
@@ -388,15 +392,17 @@ fun TrackingScreen(
         )
     }
 
-    Scaffold { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
+    // The flag goes with this node, so the screen may turn off again as soon as Tracking is left.
+    Surface(modifier = Modifier.fillMaxSize().keepScreenOn(), color = MaterialTheme.colorScheme.background) {
+        Box(modifier = Modifier.fillMaxSize()) {
             TrailGoogleMap(
                 cameraPositionState = cameraPositionState,
-                modifier = Modifier.onSizeChanged { mapSize = it }
+                modifier = Modifier.onSizeChanged { mapSize = it },
+                controls = TrailMapControls(
+                    contentPadding = coveredByScreen,
+                    zoomControlsEnabled = false,
+                    compassEnabled = false
+                )
             ) {
                 if (state.plannedRoutePoints.isNotEmpty()) {
                     RoutePolyline(
@@ -417,7 +423,7 @@ fun TrackingScreen(
                     }
                 }
 
-                CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)
+                locationToShow(state.currentPath)?.let { CurrentLocationMarker(coordinates = it) }
 
                 // MapEffect is the only maps-compose hook that exposes the raw GoogleMap,
                 // which the Finish button needs for its picture (finishSnapshot).
@@ -427,174 +433,56 @@ fun TrackingScreen(
                 }
             }
 
-            FilledIconButton(
-                onClick = onBackRequested,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            TrackingTopArea(
+                state = state,
+                elapsedMillis = elapsedMillis,
+                snackBarHostState = snackBarHostState,
+                onBack = onBackRequested,
+                onHeightChanged = { topAreaHeight = it },
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(16.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_navigate_back)
-                )
-            }
+                    .align(Alignment.TopCenter)
+                    .padding(besideBars)
+                    .padding(top = topMargin)
+            )
 
-            Column(
+            val bottomActions = TrackingBottomActions(
+                onAction = onAction,
+                onStart = platformActions.requestLocationAndStart,
+                onDiscard = { showDiscardConfirmation = true },
+                onFinish = onSave
+            )
+            // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
+            // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
+            // its change at a Finish updates the card without animating it again.
+            AnimatedContent(
+                targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                state.currentMetrics?.let { metrics ->
-                    MetricsDisplay(
-                        metrics = metrics,
-                        elapsedMillis = elapsedMillis,
-                        speed = state.shownSpeed,
-                        calories = state.shownCalories
+                    .padding(besideBars)
+                    .padding(horizontal = TrailSpacing.space3)
+                    .padding(bottom = bottomMargin)
+                    .fillMaxWidth(),
+                contentKey = { (completed, discardable, _) -> completed to discardable },
+                transitionSpec = {
+                    (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut() using
+                        // The shadows reach outside of the content.
+                        SizeTransform(clip = false)
+                },
+                contentAlignment = Alignment.BottomCenter,
+                label = "tracking_controls"
+            ) { (completed, discardable, saveStarted) ->
+                // The height of what is shown, at once and not during the animation.
+                val measured = Modifier.onSizeChanged { bottomAreaHeight = it.height }
+                if (completed) {
+                    FinishCard(
+                        onFinish = bottomActions.onFinish,
+                        onDiscard = bottomActions.onDiscard.takeIf { discardable },
+                        // Not while a Finish waits for its snapshot or saves the session.
+                        isDiscardEnabled = !isSnapshotPending && !saveStarted,
+                        modifier = measured
                     )
-                    if (state.isWaitingForFirstFix) {
-                        Spacer(modifier = Modifier.height(TrailSpacing.space2))
-                        FindingLocationChip()
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-
-                // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
-                // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
-                // its change at a Finish updates the card without animating it again.
-                AnimatedContent(
-                    targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
-                    contentKey = { (completed, discardable, _) -> completed to discardable },
-                    transitionSpec = {
-                        (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut()
-                    },
-                    label = "tracking_controls"
-                ) { (completed, discardable, saveStarted) ->
-                    if (completed) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.msg_route_completed),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (discardable) {
-                                        OutlinedButton( // Asks first, the recording is deleted
-                                            onClick = { showDiscardConfirmation = true },
-                                            // Not while a Finish waits for its snapshot or saves the session.
-                                            enabled = !isSnapshotPending && !saveStarted,
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.error
-                                            )
-                                        ) {
-                                            Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(stringResource(R.string.btn_tracking_discard))
-                                        }
-                                    }
-                                    Button(
-                                        onClick = onSave
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.btn_tracking_finish))
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (state.canStart) {
-                                Button(
-                                    onClick = { platformActions.requestLocationAndStart() }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PlayArrow,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_start))
-                                }
-                            }
-                            if (state.canPause) {
-                                Button(
-                                    onClick = { onAction(TrackingAction.Pause) },
-                                    enabled = state.isPauseEnabled,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.trailColors.warning,
-                                        contentColor = MaterialTheme.trailColors.onWarning
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Pause,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_pause))
-                                }
-                            }
-                            if (state.canResume) {
-                                Button(
-                                    onClick = { onAction(TrackingAction.Resume) }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PlayArrow,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_resume))
-                                }
-                            }
-                            if (state.canStop) {
-                                Button(
-                                    onClick = { onAction(TrackingAction.Stop) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
-                                    )
-                                ) {
-                                    Icon(imageVector = Icons.Filled.Stop, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_stop))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            val notStartedReason = state.notStartedReason
-            if (notStartedReason == null) {
-                ErrorSnackbarHost(
-                    hostState = snackBarHostState,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-            } else {
-                // The message has the place of the snackbars, which come under it.
-                Column(modifier = Modifier.align(Alignment.TopCenter).padding(top = NOT_STARTED_MESSAGE_TOP)) {
-                    NotStartedMessage(
-                        reason = notStartedReason,
-                        modifier = Modifier.padding(horizontal = TrailSpacing.space3)
-                    )
-                    SnackbarHost(hostState = snackBarHostState)
+                } else {
+                    SessionControls(state = state, actions = bottomActions, modifier = measured)
                 }
             }
         }
@@ -621,63 +509,6 @@ private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             }
         }
     )
-}
-
-@Composable
-fun MetricsDisplay(
-    metrics: TrackingMetrics,
-    /** Read here only (a deferred read): a tick makes no new screen state, so it does not recompose the screen. */
-    elapsedMillis: () -> Long,
-    /** `domain`'s choice of speed: the last fix's while Tracking, the session's average while Paused and Finished. */
-    speed: ShownSpeed?,
-    calories: Double?,
-    modifier: Modifier = Modifier
-) {
-    // Remembered here, outside the Card's content where elapsedMillis() is read: the tick each second recomposes
-    // that content and reuses this instance; only a change of the composition's locale builds a new one.
-    val metricTexts = rememberMetricTexts()
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(modifier = Modifier.padding(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(
-                    label = stringResource(CoreStrings.label_distance),
-                    value = metricTexts.distance(metrics.distanceMeters),
-                    icon = Icons.Filled.Route,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCell(
-                    label = stringResource(CoreStrings.label_time),
-                    value = metricTexts.elapsedTime(elapsedMillis()),
-                    icon = Icons.Filled.Timer,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(
-                    label = stringResource(
-                        when (speed?.kind) {
-                            SpeedKind.Average -> CoreStrings.label_average_speed
-                            SpeedKind.Current, null -> CoreStrings.label_speed
-                        }
-                    ),
-                    value = metricTexts.speed(speed?.metersPerSecond),
-                    icon = Icons.Filled.Speed,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCell(
-                    label = stringResource(CoreStrings.label_calories),
-                    value = metricTexts.calories(calories),
-                    icon = Icons.Filled.LocalFireDepartment,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
 }
 
 // Detekt counts private @Preview functions as unused; they are only used by the IDE preview.
@@ -728,9 +559,6 @@ private fun TrackingScreenPreview() {
 internal typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
 
 private const val DEFAULT_ZOOM = 15f
-
-// Under the Back button, level with ErrorSnackbarHost.
-private val NOT_STARTED_MESSAGE_TOP = 72.dp
 
 // Keeps the fitted path off the screen edge; well under half of any phone's width.
 private const val FIT_PADDING_PX = 120
