@@ -49,8 +49,8 @@ import kotlin.test.fail
 /**
  * The screenshots of the ten states of design/tracking/spec.md on Android, light and dark, portrait and landscape, and
  * six of them at font scale 2: screenshot-only, run on demand, as [RouteSpecScreenshotTest] (epic tracking-redesign
- * S3, D13). Without the instrumentation argument `trackingSpecScreenshots=true` every test skips itself. On demand, from
- * the repository root:
+ * S3, D13). Without the instrumentation argument `trackingSpecScreenshots=true` every test skips itself. On demand,
+ * from the repository root:
  *
  *     env 'ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.trackingSpecScreenshots=true' \
  *       scripts/heavy-run.sh scripts/android-ui-tests.sh \

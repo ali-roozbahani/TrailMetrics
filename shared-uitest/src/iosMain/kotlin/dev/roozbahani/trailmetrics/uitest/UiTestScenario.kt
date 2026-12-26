@@ -385,8 +385,8 @@ enum class UiTestScenario(
             RepeatRouteTooFar -> UiTestFixtures.farFromEveryRoute
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession, FailedSavesAtStop,
-            RestoredPlannedSession, HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
-            NoLocationAtFirst,
+            RestoredPlannedSession, HeldSessionRead, NoConnectionThenRoute, FailedSessionSave,
+            LocationIssueThenFailedSessionSave, NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme, StreakNotNear,
             StreakEndsTomorrow, StreakEndsToday -> null
