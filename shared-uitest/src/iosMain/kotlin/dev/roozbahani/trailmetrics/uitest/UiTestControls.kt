@@ -57,7 +57,7 @@ class UiTestControls internal constructor(private val scenario: UiTestScenario) 
         if (scenario.heldCall == call) gate.await()
     }
 
-    /** Whether the location fake of [UiTestScenario.LocationIssueThenFailedSessionSave] has reported its issue. */
+    /** Whether the location fake of a scenario with a [UiTestScenario.locationIssue] has reported it. */
     internal val hasReportedLocationIssue: Boolean get() = locationIssueReported.value
 
     internal fun markLocationIssueReported() {

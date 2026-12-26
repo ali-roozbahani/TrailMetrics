@@ -5,7 +5,7 @@
 
 import XCTest
 
-// Scenario LocationIssueThenFailedSessionSave: right after Start the location is reported unavailable and the session's
+// Scenario LocationIssueThenFailedSessionSave: while recording the location is reported unavailable and the session's
 // save fails, so a location error and the unsaved-session warning reach the Tracking screen together, while one of them
 // is already on screen. The screen must show both, one after the other, through its one alert: the second alert comes
 // after the first one's OK and is never lost (owner decision of 2026-11-26).
@@ -32,9 +32,13 @@ final class TrackingSessionNotSavedWithErrorUITests: XCTestCase {
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
 
-        let startButton = app.trackingStartButton
-        XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
-        startButton.tap()
+        // The session records (its first fix came); the release then lets the location fail and the saves with it.
+        let pause = app.buttons["Pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 10), "The session does not record: no Pause")
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: pause)
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "The first fix did not come")
+        // Not `releasedCounters()`: the alert covers the probe right after the release.
+        app.buttons["uitest.probe.release"].tap()
 
         // Two alerts, each confirmed with its OK, in either order.
         let firstMessage = try confirmAlert(in: app, ordinal: "first")
