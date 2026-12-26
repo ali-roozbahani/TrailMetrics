@@ -40,14 +40,18 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 
-/** The buttons of the session (`design/tracking/spec.md`, "Layout"). */
+/**
+ * The buttons of the session (`design/tracking/spec.md`, "Layout"). With [isStackNarrow] buttons that stack are only as
+ * wide as the widest needs, which leaves more of a low screen free.
+ */
 @Composable
 internal fun SessionControls(
     state: TrackingScreenState,
     actions: TrackingBottomActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isStackNarrow: Boolean = false
 ) {
-    TrackingButtonRow(modifier = modifier) {
+    TrackingButtonRow(modifier = modifier, isStackNarrow = isStackNarrow) {
         if (state.canStart) {
             ControlButton(R.string.btn_tracking_start, Icons.Rounded.PlayArrow, onClick = actions.onStart)
         }
@@ -196,16 +200,21 @@ internal fun FinishCard(
 
 /**
  * Buttons of equal width side by side while each label fits its button on one line, else one under the other at the
- * full width, in their order ("Edge cases", large text).
+ * full width (or, with [isStackNarrow], that of the widest), in their order ("Edge cases", large text).
  */
 @Composable
-private fun TrackingButtonRow(modifier: Modifier = Modifier, buttons: @Composable () -> Unit) {
-    Layout(content = buttons, modifier = modifier.fillMaxWidth()) { measurables, constraints ->
+private fun TrackingButtonRow(
+    modifier: Modifier = Modifier,
+    isStackNarrow: Boolean = false,
+    buttons: @Composable () -> Unit
+) {
+    Layout(content = buttons, modifier = modifier) { measurables, constraints ->
         val gap = TrailSpacing.space2.roundToPx()
-        val width = constraints.maxWidth
         val count = measurables.size.coerceAtLeast(1)
-        val partWidth = (width - gap * (count - 1)) / count
-        val isSideBySide = measurables.all { it.maxIntrinsicWidth(Constraints.Infinity) <= partWidth }
+        val partWidth = (constraints.maxWidth - gap * (count - 1)) / count
+        val widest = measurables.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val isSideBySide = widest <= partWidth
+        val width = if (isSideBySide || !isStackNarrow) constraints.maxWidth else minOf(widest, constraints.maxWidth)
         val placeables = measurables.map { it.measure(Constraints.fixedWidth(if (isSideBySide) partWidth else width)) }
         val height = when {
             placeables.isEmpty() -> 0

@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
@@ -29,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -329,6 +331,38 @@ class TrackingScreenCameraTest {
     }
 
     @Test
+    fun `a turn to landscape keeps the session, the open sheet and a stopped following in its place`() {
+        showWalkedSession()
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+        val panned = CameraPosition(LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude), camera.position.zoom, 55f, 0f)
+        moveByHand(panned)
+        robot.assertRecenterShown(true)
+        robot.clickStop().waitForIdle().assertStopSheetShown()
+
+        turnToLandscape()
+
+        robot.assertStopSheetShown().closeStopSheet()
+        robot.assertRecording().assertRecenterShown(true).assertMapViewButton(R.string.cd_switch_to_2d)
+        assertEquals(panned, camera.position)
+    }
+
+    @Test
+    fun `a turn to landscape follows a followed location in the new layout`() {
+        showWalkedSession()
+        moveByHand(CameraPosition(camera.position.target, 17f, 0f, 0f))
+        val portrait = fakeMap.padding
+
+        turnToLandscape()
+
+        assertTrue(portrait != fakeMap.padding, "the map has the padding of the new layout")
+        assertCameraAt(NEXT)
+        assertEquals(17f, camera.position.zoom)
+        fixture.receiveLocation(END, millisAfterStart = 90_000L)
+        robot.waitForIdle().assertRecenterShown(false)
+        assertCameraAt(END)
+    }
+
+    @Test
     fun `a turn of the phone leaves a restored path whole and a followed session followed, also when paused`() {
         showRestoredSession().recreateActivity()
         assertWholePathShown()
@@ -428,6 +462,12 @@ class TrackingScreenCameraTest {
 
     private fun positionAt(coordinates: Coordinates, zoom: Float) =
         CameraPosition.fromLatLngZoom(LatLng(coordinates.latitude, coordinates.longitude), zoom)
+
+    private fun turnToLandscape() {
+        RuntimeEnvironment.setQualifiers("w891dp-h411dp-land")
+        robot.recreateActivity()
+        assertEquals(Configuration.ORIENTATION_LANDSCAPE, composeRule.activity.resources.configuration.orientation)
+    }
 
     private fun assertView(tilt: Float, bearing: Float) {
         assertEquals(tilt, camera.position.tilt, 0.1f, "the camera is at ${camera.position}")

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
 import android.provider.Settings
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -57,12 +60,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -282,19 +287,25 @@ fun TrackingScreen(
     // Measured from the screen's edge, but never under a navigation bar that is higher than the margin.
     val bottomMargin = maxOf(TrailSpacing.space5, systemBars.calculateBottomPadding())
     var topAreaHeight by remember { mutableIntStateOf(0) }
-    var bottomAreaHeight by remember { mutableIntStateOf(0) }
-    val coveredByScreen = PaddingValues(
+    var bottomAreaSize by remember { mutableStateOf(IntSize.Zero) }
+    val coveredInPortrait = PaddingValues(
         start = besideBars.calculateStartPadding(direction) + TrailSpacing.space3,
         top = topMargin + with(density) { topAreaHeight.toDp() },
         end = besideBars.calculateEndPadding(direction) + TrailSpacing.space3,
-        bottom = bottomMargin + with(density) { bottomAreaHeight.toDp() } + TrailSpacing.space2
+        bottom = bottomMargin + with(density) { bottomAreaSize.height.toDp() } + TrailSpacing.space2
     )
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var cutouts by remember { mutableStateOf(emptyList<IntRect>()) }
+    val edges = landscapeEdges(cutouts)
+    var landscapeCover by remember { mutableStateOf(LandscapeCover(0, 0, 0, 0, 0)) }
 
     val camera = rememberTrackingCamera(initialStartPoint)
-    val mapLayout = TrackingMapLayout(
-        padding = coveredByScreen,
-        size = with(density) { DpSize(mapSize.width.toDp(), mapSize.height.toDp()) }
-    )
+    val mapSizeInDp = with(density) { DpSize(mapSize.width.toDp(), mapSize.height.toDp()) }
+    val mapLayout = if (isLandscape) {
+        landscapeCover.toMapLayout(mapSizeInDp, density)
+    } else {
+        TrackingMapLayout(padding = coveredInPortrait, size = mapSizeInDp)
+    }
     val isSaving = isSnapshotPending || state.isSaveStarted
     TrackingCameraEffects(
         camera = camera,
@@ -362,6 +373,7 @@ fun TrackingScreen(
         StopSheet(
             state = state,
             isSaving = isSnapshotPending || state.isSaveStarted,
+            maxWidth = if (isLandscape) landscapeSheetWidth(edges, mapSize, density) else null,
             onSave = onSave,
             onDiscard = { showDiscardConfirmation = true },
             onAction = onSessionAnswer
@@ -398,32 +410,10 @@ fun TrackingScreen(
                 onMapReady = { googleMapRef = it }
             )
 
-            TrackingTopArea(
-                state = state,
-                elapsedMillis = elapsedMillis,
-                snackBarHostState = snackBarHostState,
-                actions = TrackingTopActions(
-                    onBack = onBackRequested,
-                    onSwitchMapView = { onAction(TrackingAction.SwitchMapView) }.takeIf { !isSaving }
-                ),
-                onHeightChanged = { topAreaHeight = it },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(besideBars)
-                    .padding(top = topMargin)
+            val topActions = TrackingTopActions(
+                onBack = onBackRequested,
+                onSwitchMapView = { onAction(TrackingAction.SwitchMapView) }.takeIf { !isSaving }
             )
-
-            if (!camera.isFollowing) {
-                // On the line of the Google logo, which is at the left.
-                RecenterButton(
-                    onClick = camera::recenter,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(besideBars)
-                        .padding(end = TrailSpacing.space3, bottom = coveredByScreen.calculateBottomPadding())
-                )
-            }
-
             val bottomActions = TrackingBottomActions(
                 onAction = onAction,
                 onStart = platformActions.requestLocationAndStart,
@@ -433,36 +423,104 @@ fun TrackingScreen(
             // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
             // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
             // its change at a Finish updates the card without animating it again.
-            AnimatedContent(
-                targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(besideBars)
-                    .padding(horizontal = TrailSpacing.space3)
-                    .padding(bottom = bottomMargin)
-                    .fillMaxWidth(),
-                contentKey = { (completed, discardable, _) -> completed to discardable },
-                transitionSpec = {
-                    (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut() using
-                        // The shadows reach outside of the content.
-                        SizeTransform(clip = false)
-                },
-                contentAlignment = Alignment.BottomCenter,
-                label = "tracking_controls"
-            ) { (completed, discardable, saveStarted) ->
-                // The height of what is shown, at once and not during the animation.
-                val measured = Modifier.onSizeChanged { bottomAreaHeight = it.height }
-                if (completed) {
-                    FinishCard(
-                        onFinish = bottomActions.onFinish,
-                        onDiscard = bottomActions.onDiscard.takeIf { discardable },
-                        // Not while a Finish waits for its snapshot or saves the session.
-                        isDiscardEnabled = !isSnapshotPending && !saveStarted,
-                        modifier = measured
-                    )
-                } else {
-                    SessionControls(state = state, actions = bottomActions, modifier = measured)
+            val bottomArea: @Composable (Modifier) -> Unit = { modifier ->
+                AnimatedContent(
+                    targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
+                    modifier = modifier.fillMaxWidth(),
+                    contentKey = { (completed, discardable, _) -> completed to discardable },
+                    transitionSpec = {
+                        (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut() using
+                            // The shadows reach outside of the content.
+                            SizeTransform(clip = false)
+                    },
+                    contentAlignment = Alignment.BottomCenter,
+                    label = "tracking_controls"
+                ) { (completed, discardable, saveStarted) ->
+                    val placed =
+                        if (isLandscape) Modifier.landscapeBottomArea(edges, isFinishCard = completed) else Modifier
+                    // The size of what is shown, at once and not during the animation. What fades out can still change:
+                    // the controls of a session that finished have no button left.
+                    val isLeaving = completed != state.canSave
+                    val measured = placed.onSizeChanged { if (!isLeaving) bottomAreaSize = it }
+                    if (completed) {
+                        FinishCard(
+                            onFinish = bottomActions.onFinish,
+                            onDiscard = bottomActions.onDiscard.takeIf { discardable },
+                            // Not while a Finish waits for its snapshot or saves the session.
+                            isDiscardEnabled = !isSnapshotPending && !saveStarted,
+                            modifier = measured
+                        )
+                    } else {
+                        SessionControls(
+                            state = state,
+                            actions = bottomActions,
+                            modifier = measured,
+                            isStackNarrow = isLandscape
+                        )
+                    }
                 }
+            }
+
+            if (isLandscape) {
+                TrackingLandscapeLayout(
+                    overlays = LandscapeOverlays(
+                        card = {
+                            state.currentMetrics?.let { metrics ->
+                                MetricsDisplay(
+                                    metrics = metrics,
+                                    elapsedMillis = elapsedMillis,
+                                    speed = state.shownSpeed,
+                                    calories = state.shownCalories,
+                                    contentModifier = Modifier.verticalScroll(rememberScrollState())
+                                )
+                            }
+                        },
+                        back = { BackButton(topActions) },
+                        mapView = { MapViewButton(state, topActions) },
+                        chip = { StateChip(state) },
+                        messages = { LandscapeMessages(state.notStartedReason, snackBarHostState) },
+                        recenter = { if (!camera.isFollowing) RecenterButton(onClick = camera::recenter) }
+                    ),
+                    edges = edges,
+                    bottomArea = LandscapeBottomArea(
+                        size = bottomAreaSize,
+                        isFinishCard = state.canSave,
+                        content = { bottomArea(Modifier) }
+                    ),
+                    onCoverChanged = { landscapeCover = it },
+                    modifier = Modifier.fillMaxSize().onCutoutsChanged { cutouts = it }
+                )
+            } else {
+                TrackingTopArea(
+                    state = state,
+                    elapsedMillis = elapsedMillis,
+                    snackBarHostState = snackBarHostState,
+                    actions = topActions,
+                    onHeightChanged = { topAreaHeight = it },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(besideBars)
+                        .padding(top = topMargin)
+                )
+
+                if (!camera.isFollowing) {
+                    // On the line of the Google logo, which is at the left.
+                    RecenterButton(
+                        onClick = camera::recenter,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(besideBars)
+                            .padding(end = TrailSpacing.space3, bottom = coveredInPortrait.calculateBottomPadding())
+                    )
+                }
+
+                bottomArea(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(besideBars)
+                        .padding(horizontal = TrailSpacing.space3)
+                        .padding(bottom = bottomMargin)
+                )
             }
         }
     }
@@ -557,7 +615,10 @@ private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialog_discard_title)) },
-        text = { Text(stringResource(R.string.dialog_discard_message)) },
+        // On a low screen large text leaves less height than the message needs.
+        text = {
+            Text(stringResource(R.string.dialog_discard_message), Modifier.verticalScroll(rememberScrollState()))
+        },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
@@ -577,6 +638,7 @@ private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 // Detekt counts private @Preview functions as unused; they are only used by the IDE preview.
 @Suppress("UnusedPrivateMember")
 @Preview(showBackground = true)
+@Preview(showBackground = true, device = "spec:width=411dp,height=891dp,orientation=landscape")
 @Composable
 private fun TrackingScreenPreview() {
     val plannedRoute = listOf(

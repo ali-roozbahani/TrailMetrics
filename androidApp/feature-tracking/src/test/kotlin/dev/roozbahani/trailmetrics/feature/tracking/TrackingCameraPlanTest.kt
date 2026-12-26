@@ -83,6 +83,20 @@ class TrackingCameraPlanTest {
     }
 
     @Test
+    fun `a card beside the logo moves the location up, and the logo stays on its line`() {
+        val besideLogo = layout(top = 200, bottom = 288).copy(logoBottom = 16.dp)
+        val locationY = { tilt: Float ->
+            val padding = besideLogo.paddingAt(tilt, LayoutDirection.Ltr)
+            assertEquals(16.dp, padding.calculateBottomPadding())
+            (padding.calculateTopPadding() + PHONE.height - padding.calculateBottomPadding()) / 2
+        }
+
+        // The least the map can do: its top padding is never negative.
+        assertEquals(((PHONE.height - 16.dp) / 2).value, locationY(0f).value, 0.01f)
+        assertEquals((PHONE.height - 288.dp - 40.dp).value, locationY(1f).value, 0.01f)
+    }
+
+    @Test
     fun `3D before the map is laid out keeps the padding as it is`() {
         assertEquals(168.dp, tiltedTopPadding(top = 168.dp, bottom = 88.dp, mapHeight = 0.dp))
     }
@@ -101,6 +115,22 @@ class TrackingCameraPlanTest {
         val east = LatLng(FAR_EAST.latitude, FAR_EAST.longitude).toMapWorldPoint().x
         val shownWidth = (east - west) * 256 * 2.0.pow(position.zoom.toDouble())
         assertEquals(402.0 - 24 - 2 * 64, shownWidth, 0.1)
+    }
+
+    @Test
+    fun `a whole path is in the middle of the free part also where the logo is beside what covers the map`() {
+        val path = listOf(HERE, NEXT, FAR_EAST)
+        val whole = assertNotNull(wholePathPosition(path, layout(top = 70, bottom = 288)))
+        val besideLogo = layout(top = 70, bottom = 288).copy(logoBottom = 16.dp)
+
+        val position = assertNotNull(wholePathPosition(path, besideLogo))
+
+        assertEquals(whole.zoom, position.zoom)
+        val shownAt = (besideLogo.paddingAt(0f, LayoutDirection.Ltr).calculateTopPadding() + PHONE.height - 16.dp) / 2
+        val freeMiddle = (70.dp + PHONE.height - 288.dp) / 2
+        val movedDown = (position.target.toMapWorldPoint().y - whole.target.toMapWorldPoint().y) *
+            256 * 2.0.pow(position.zoom.toDouble())
+        assertEquals((shownAt - freeMiddle).value.toDouble(), movedDown, 0.1)
     }
 
     @Test

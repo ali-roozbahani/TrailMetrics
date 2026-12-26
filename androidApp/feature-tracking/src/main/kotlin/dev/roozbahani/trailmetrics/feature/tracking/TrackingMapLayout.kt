@@ -3,6 +3,8 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -17,7 +19,15 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import kotlin.math.IEEErem
 import kotlin.math.log2
 
-data class TrackingMapLayout(val padding: PaddingValues, val size: DpSize)
+/**
+ * What covers a map of [size]: [padding] leaves its free part, and the Google logo is [logoBottom] above its bottom.
+ * In landscape a finish card or controls can end the free part above the logo, which is beside them.
+ */
+data class TrackingMapLayout(
+    val padding: PaddingValues,
+    val size: DpSize,
+    val logoBottom: Dp = padding.calculateBottomPadding()
+)
 
 /**
  * The map's top padding in 3D. The map shows its target in the middle of what the padding leaves free, so a larger top
@@ -31,15 +41,18 @@ fun tiltedTopPadding(top: Dp, bottom: Dp, mapHeight: Dp): Dp {
     return maxOf(top, locationY * 2 - freeBottom)
 }
 
-/** The map's padding at [tilt], from 0 in 2D to 1 in 3D ([tiltedTopPadding]). */
+/**
+ * The map's padding at [tilt], from 0 in 2D to 1 in 3D ([tiltedTopPadding]). Its bottom is the logo's line; where the
+ * free part ends above that, a smaller top moves the location up as far as it can.
+ */
 fun TrackingMapLayout.paddingAt(tilt: Float, direction: LayoutDirection): PaddingValues {
     val top = padding.calculateTopPadding()
     val bottom = padding.calculateBottomPadding()
     return PaddingValues(
         start = padding.calculateStartPadding(direction),
-        top = lerp(top, tiltedTopPadding(top, bottom, size.height), tilt),
+        top = (lerp(top, tiltedTopPadding(top, bottom, size.height), tilt) - (bottom - logoBottom)).coerceAtLeast(0.dp),
         end = padding.calculateEndPadding(direction),
-        bottom = bottom
+        bottom = logoBottom
     )
 }
 
@@ -66,8 +79,16 @@ fun wholePathPosition(path: List<Coordinates>, layout: TrackingMapLayout): Camer
         log2((freeWidth - margin * 2).value / (MAP_WORLD_SIZE_DP * (right - left))),
         log2((freeHeight - margin * 2).value / (MAP_WORLD_SIZE_DP * (bottom - top)))
     )
-    val center = MapWorldPoint((left + right) / 2, (top + bottom) / 2).toLatLng()
-    return CameraPosition.fromLatLngZoom(center, zoom.coerceIn(0.0, MAX_FIT_ZOOM).toFloat())
+    val shownZoom = zoom.coerceIn(0.0, MAX_FIT_ZOOM).toFloat()
+    val target = MapWorldPoint((left + right) / 2, (top + bottom) / 2)
+        .movedBy(Offset(0f, layout.targetBelowFreeMiddle().value), shownZoom, Density(1f))
+    return CameraPosition.fromLatLngZoom(target.toLatLng(), shownZoom)
+}
+
+/** How far under the middle of the free part the flat map shows its target; 0 where its padding can put it there. */
+private fun TrackingMapLayout.targetBelowFreeMiddle(): Dp {
+    val shown = paddingAt(tilt = 0f, LayoutDirection.Ltr).calculateTopPadding() - logoBottom
+    return (shown - (padding.calculateTopPadding() - padding.calculateBottomPadding())) / 2
 }
 
 /** The part of the map's height above the location in 3D, from `design/tracking/index.html`. */
