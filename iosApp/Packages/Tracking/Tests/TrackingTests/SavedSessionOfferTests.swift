@@ -70,7 +70,7 @@ final class SavedSessionOfferTests: TrackingTestCase {
         XCTAssertEqual(model.offer?.startPoint, TrackingFixtures.startPoint)
         XCTAssertEqual(model.offer?.selectedActivityType, .walking)
         XCTAssertFalse(model.restoreFailed)
-        XCTAssertNotNil(model.takeOffer())
+        XCTAssertNotNil(model.takeOffer(isTrackingOpen: false))
         XCTAssertNil(model.offer)
     }
 
@@ -218,30 +218,58 @@ final class SavedSessionOfferTests: TrackingTestCase {
         let model = SavedSessionOfferModel(trackingSessionManager: subject.trackingSessionManager)
 
         await model.restoreOnce()
-        _ = model.takeOffer()
+        _ = model.takeOffer(isTrackingOpen: false)
         await model.restoreOnce()
 
         XCTAssertEqual(store.loadCount, 1)
         XCTAssertNil(model.offer, "A consumed offer is not offered a second time")
     }
 
-    func test_restoreOnce_endsOrphanedLiveActivitiesBeforeTheOfferIsPublished() async {
+    // MARK: - The Live Activities of the ended process
+
+    func test_restoreOnce_withAPausedSession_keepsItsLiveActivity() async {
         let paused = TrackingStatePaused(metrics: TrackingFixtures.metrics(path: TrackingFixtures.movingPath))
         let store = FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(paused))
-        let subject = makeSubject(sessionStore: store)
-        var offerWhenEnded: AppRouteTracking?
         var endCount = 0
-        var model: SavedSessionOfferModel?
-        model = SavedSessionOfferModel(trackingSessionManager: subject.trackingSessionManager) {
-            endCount += 1
-            offerWhenEnded = model?.offer
+        let model = SavedSessionOfferModel(
+            trackingSessionManager: makeSubject(sessionStore: store).trackingSessionManager
+        ) { endCount += 1 }
+
+        await model.restoreOnce()
+
+        XCTAssertEqual(endCount, 0, "The Tracking screen takes it over")
+        XCTAssertNotNil(model.offer)
+    }
+
+    func test_restoreOnce_withNoPausedSession_endsTheLiveActivitiesOnce_beforeAnythingCanStart() async {
+        let finished = TrackingStateFinished(metrics: TrackingFixtures.metrics(path: TrackingFixtures.movingPath))
+        let failing = FakeTrackingSessionStore()
+        failing.setLoadFailing(true)
+        let stores = [
+            "nothing stored": FakeTrackingSessionStore(),
+            "a finished session": FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(finished)),
+            "a failed read": failing
+        ]
+        for (name, store) in stores {
+            var endCount = 0
+            var wasRestoringAtTheEnd: Bool?
+            var offerAtTheEnd: AppRouteTracking?
+            var model: SavedSessionOfferModel?
+            model = SavedSessionOfferModel(
+                trackingSessionManager: makeSubject(sessionStore: store).trackingSessionManager
+            ) {
+                endCount += 1
+                wasRestoringAtTheEnd = model?.isRestoring
+                offerAtTheEnd = model?.offer
+            }
+
+            await model?.restoreOnce()
+            await model?.restoreOnce()
+
+            XCTAssertEqual(endCount, 1, name)
+            XCTAssertEqual(wasRestoringAtTheEnd, true, "\(name): a session started later has a Live Activity to keep")
+            XCTAssertNil(offerAtTheEnd, name)
+            XCTAssertEqual(model?.isRestoring, false, name)
         }
-
-        await model?.restoreOnce()
-        await model?.restoreOnce()
-
-        XCTAssertEqual(endCount, 1, "Once per launch")
-        XCTAssertNil(offerWhenEnded, "The orphans are gone before the offer exists")
-        XCTAssertNotNil(model?.offer)
     }
 }

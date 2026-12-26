@@ -2,9 +2,9 @@
 //  TrackingViewModelDiscardElsewhereTests.swift
 //  TrackingTests
 //
-//  The Live Activity's Stop with the app alive: the app target's intent discards the session through the manager
-//  (`discardLiveOrStored()`), outside this screen, and the shown tracking screen leaves for the Route screen
-//  (`.dismissed`). The ends this screen makes itself do not leave this way.
+//  A session discarded through the manager (`discardLiveOrStored()`), outside this screen: the shown tracking screen
+//  leaves for the Route screen (`.dismissed`). The ends this screen makes itself do not leave this way. The Live
+//  Activity's Stop did this until it asked with the stop sheet (`LiveActivityStopTests`).
 //
 
 import SharedKit
@@ -33,7 +33,7 @@ final class TrackingViewModelDiscardElsewhereTests: TrackingTestCase {
         XCTAssertFalse(viewModel.canFinish, "No finish card on the way out")
         XCTAssertTrue(
             subject.liveActivityClient.endCalls.isEmpty,
-            "The intent ends every Live Activity; the screen does not end its own again"
+            "Who discards elsewhere ends the Live Activities; the screen does not"
         )
     }
 

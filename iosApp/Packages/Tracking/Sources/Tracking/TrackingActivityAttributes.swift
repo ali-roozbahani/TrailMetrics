@@ -24,7 +24,8 @@ public struct TrackingActivityAttributes: ActivityAttributes {
         /// The elapsed time is drawn by the system from this date, with no update needed: the date the
         /// timer would have started at had it never been paused (now minus the elapsed time).
         public var timerStart: Date
-        /// Set while the session is paused: the timer shows the time as of this date and does not advance.
+        /// Set while the session is paused, and while it waits for its first fix (at 0:00): the timer shows the time as
+        /// of this date and does not advance.
         public var pausedAt: Date?
 
         public init(

@@ -111,6 +111,49 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         XCTAssertEqual(client.endCalls, [.init(id: "orphan", finalState: nil, dismissal: .immediate)])
     }
 
+    // MARK: - The Activity an ended process left for a restored Paused session
+
+    private func updatePaused(_ controller: TrackingLiveActivityController) {
+        controller.update(distanceMeters: 30, elapsedMillis: 7_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+    }
+
+    func test_aRestoredPausedSession_takesOverTheActivity_showsItPaused_andResumeGoesOnWithIt() async {
+        let client = FakeLiveActivityClient(existingIDs: ["left", "older"])
+        let controller = makeController(client)
+
+        updatePaused(controller)
+        await waitUntil { client.updates.count == 1 && client.endCalls.count == 1 }
+
+        XCTAssertEqual(client.updatedIDs, ["left"])
+        XCTAssertEqual(client.updates.first?.state, .init(
+            distanceMeters: 30,
+            currentSpeedMetersPerSecond: nil,
+            timerStart: origin.addingTimeInterval(-7),
+            pausedAt: origin
+        ))
+        XCTAssertNil(client.updates.first?.staleDate)
+        XCTAssertEqual(client.existingIDs, ["left"])
+
+        controller.start(activityType: "Running")
+        controller.update(distanceMeters: 30, elapsedMillis: 7_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        await waitUntil { client.updates.count == 2 }
+
+        XCTAssertEqual(client.requestedTypes, [], "No second Live Activity")
+        XCTAssertNil(client.updates.last?.state.pausedAt)
+        XCTAssertNotNil(client.updates.last?.staleDate)
+    }
+
+    func test_anActivityThatIsEnding_isNotTakenOver() async {
+        let client = FakeLiveActivityClient(existingIDs: ["left"])
+        let controller = makeController(client)
+        controller.end(distanceMeters: 30, elapsedMillis: 7_000, currentSpeedMetersPerSecond: nil)
+
+        updatePaused(controller)
+        await waitUntil { client.endCalls.count == 1 }
+
+        XCTAssertEqual(client.updatedIDs, [])
+    }
+
     func test_update_isSentToItsOwnActivityOnlyAndThrottled() async {
         let client = FakeLiveActivityClient(existingIDs: ["orphan"])
         let controller = makeController(client)
