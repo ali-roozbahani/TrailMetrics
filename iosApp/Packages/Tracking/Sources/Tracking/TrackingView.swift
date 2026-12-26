@@ -72,7 +72,7 @@ public struct TrackingView: View {
                             calories: viewModel.shownCalories
                         )
                     }
-                    if viewModel.isWaitingForFirstFix {
+                    if viewModel.startFailure == nil, viewModel.isWaitingForFirstFix {
                         FindingLocationChip()
                     }
 
