@@ -88,6 +88,11 @@ final class StartWaitsForRestoreUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Stop"].exists, "Stop without a session")
         XCTAssertFalse(app.staticTexts[Self.waitingChip].exists, "The chip stays without a session")
         XCTAssertFalse(app.alerts.firstMatch.exists, "An alert beside the message")
+        // The message is under Back, Start at the bottom, and there is no card (tracking.not-started).
+        let message = app.staticTexts[Self.unavailableMessage]
+        XCTAssertGreaterThan(message.frame.minY, app.buttons["Back"].frame.maxY, "The message is not under Back")
+        XCTAssertEqual(start.frame.maxY, app.frame.maxY - 24, accuracy: 1, "Start is not at the bottom")
+        XCTAssertFalse(app.trackingMetricsCard.exists, "The card is shown without a session")
         return app
     }
 

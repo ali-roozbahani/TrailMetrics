@@ -12,7 +12,7 @@ import XCTest
 // with a failed session save at the Stop and a failed first save of the activity.
 final class TrackingStopConfirmsUITests: XCTestCase {
 
-    private static let largestTextArguments = [
+    static let largestTextArguments = [
         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
     ]
 
@@ -165,7 +165,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
     // MARK: - Helpers
 
     @MainActor
-    private func launchedWithRestoredSession(
+    func launchedWithRestoredSession(
         scenario: String = "RestoredPausedSession",
         additionalArguments: [String] = []
     ) -> XCUIApplication {
