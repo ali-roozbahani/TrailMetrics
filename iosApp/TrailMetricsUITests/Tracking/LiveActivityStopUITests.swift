@@ -8,8 +8,8 @@ import XCTest
 /// The Live Activity's Stop, tapped in the Notification Center through SpringBoard. The app target's copy of
 /// `StopTrackingIntent` runs in the app's process: the running one, or one the system launches for it, and the system
 /// brings the app to the front. The session is paused and the Tracking screen asks with the stop sheet
-/// (design/tracking/spec.md, tracking.stop-sheet). Nothing is discarded: the session stays stored, and its Live Activity
-/// stays until the sheet's Save or Discard.
+/// (design/tracking/spec.md, tracking.stop-sheet). Nothing is discarded: the session stays stored, and its Live
+/// Activity stays until the sheet's Save or Discard.
 ///
 /// Background case: scenario RestoredPausedSession (docs/epics/ios-ui-tests.md), whose in-memory store offers a
 /// Paused session; Resume starts its Live Activity, and the scenario's location fake sends no fix, so the session
