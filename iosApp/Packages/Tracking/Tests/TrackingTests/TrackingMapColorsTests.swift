@@ -104,7 +104,7 @@ final class TrackingMapColorsTests: XCTestCase {
     }
 }
 
-/// The types of the map's decisions as those of the Maps SDK (`TrackingMapView+Coordinates.swift`).
+/// The types of the map's decisions as those of the Maps SDK (`TrackingMapView+GoogleMaps.swift`).
 @MainActor
 final class TrackingMapCoordinatesTests: XCTestCase {
 
