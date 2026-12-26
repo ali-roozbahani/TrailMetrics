@@ -7,8 +7,22 @@ import XCTest
 
 /// The Live Activity's Stop, tapped in the Notification Center through SpringBoard. The app target's copy of
 /// `StopTrackingIntent` runs in the app's process: the running one, or one the system launches for it, and the system
-/// brings the app to the front. The session is paused and the Tracking screen asks with the stop sheet; nothing is
-/// discarded.
+/// brings the app to the front. The session is paused and the Tracking screen asks with the stop sheet
+/// (design/tracking/spec.md, tracking.stop-sheet). Nothing is discarded: the session stays stored, and its Live Activity
+/// stays until the sheet's Save or Discard.
+///
+/// Background case: scenario RestoredPausedSession (docs/epics/ios-ui-tests.md), whose in-memory store offers a
+/// Paused session; Resume starts its Live Activity, and the scenario's location fake sends no fix, so the session
+/// stays Tracking until Stop.
+///
+/// Terminated case: the system launches the app for the intent with no launch arguments, so the scenario must
+/// outlive the first launch and the session must outlive its process. The first launch therefore passes the
+/// persist flag with scenario PausedSessionInRoomStore: its session store is the production Room store, seeded at
+/// launch with the same Paused session; every launch without arguments after it (the intent's process, the
+/// relaunch) runs RoomStoredSession, the same fakes on the Room store as that launch left it. The tear-down launches
+/// ClearedRoomSessionStore, which clears the Room session store and removes the persisted choice, so no later launch or
+/// test sees either; with nothing to restore, that launch also ends the Live Activity. The lock-screen rendering, a
+/// locked device and a real device's termination are the simulator's limits (`tm-testing`, "XCUITest").
 final class LiveActivityStopUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -16,18 +30,39 @@ final class LiveActivityStopUITests: XCTestCase {
     }
 
     @MainActor
-    func test_stopWithTheAppInTheBackground_opensTheAppWithTheStopSheet() {
+    func test_stopWithTheAppInTheBackground_opensTheSheet_closingItRecordsOn_andDiscardEndsTheLiveActivity() {
         let app = XCUIApplication.launched(scenario: "RestoredPausedSession")
         resumeRestoredSession(in: app)
+        let springboard = Springboard()
 
         XCUIDevice.shared.press(.home)
-        Springboard().tapLiveActivityStop()
-
+        springboard.tapLiveActivityStop()
         expectStopSheetInFront(of: app)
+        swipeStopSheetDown(in: app)
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Closing the sheet did not record on")
+
+        XCUIDevice.shared.press(.home)
+        // The same Live Activity: it stayed.
+        springboard.tapLiveActivityStop()
+        expectStopSheetInFront(of: app)
+        app.buttons["Discard"].tap()
+        let question = app.alerts["Discard this recording?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Discard did not ask first")
+        question.buttons["Discard"].tap()
+
+        // One Tracking screen was open: the Route screen is right under it.
+        XCTAssertTrue(
+            app.staticTexts["Activity type"].waitForExistence(timeout: 10),
+            "The Route screen was not shown after Discard"
+        )
+        XCTAssertFalse(app.buttons["Resume"].exists, "A session was offered after Discard")
+        XCUIDevice.shared.press(.home)
+        springboard.expectNoLiveActivity()
+        app.terminate()
     }
 
     @MainActor
-    func test_stopWithTheAppTerminated_opensTheAppWithTheStopSheet() {
+    func test_stopWithTheAppTerminated_opensTheSheet_closingItStaysPaused_andTheSessionStaysStored() {
         addTeardownBlock {
             await MainActor.run { XCUIApplication.clearPersistedScenarioAndRoomSessionStore() }
         }
@@ -35,10 +70,57 @@ final class LiveActivityStopUITests: XCTestCase {
         let app = XCUIApplication.launched(scenario: "PausedSessionInRoomStore", persistsForLaterLaunches: true)
         resumeRestoredSession(in: app)
         app.terminate()
+        let springboard = Springboard()
 
+        springboard.tapLiveActivityStop()
+        expectStopSheetInFront(of: app)
+        swipeStopSheetDown(in: app)
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "The restored session is not Paused")
+        XCTAssertFalse(app.buttons["Pause"].exists, "Closing the sheet recorded a session that came from the store")
+
+        // The Live Activity stayed, and its Stop asks again.
+        XCUIDevice.shared.press(.home)
+        springboard.tapLiveActivityStop()
+        expectStopSheetInFront(of: app)
+
+        // Ended with the sheet unanswered: the session is still stored, and comes back Paused with no sheet.
+        app.terminate()
+        let relaunched = XCUIApplication()
+        relaunched.launchArguments += XCUIApplication.localeArguments() + XCUIApplication.disclosureAcceptedArguments
+        relaunched.launch()
+        XCTAssertTrue(relaunched.buttons["Resume"].waitForExistence(timeout: 10), "The session is no longer stored")
+        XCTAssertFalse(relaunched.staticTexts["Stop tracking?"].exists, "The Stop outlived its process")
+
+        relaunched.terminate()
+    }
+
+    /// Scenario FailedSessionSave: the unsaved-session warning is up on the Tracking screen when the Stop comes. The
+    /// sheet opens all the same, and the warning is shown over it.
+    @MainActor
+    func test_stopWhileAnAlertIsUp_opensTheSheet_andShowsTheAlertOverIt() {
+        let app = XCUIApplication.launched(scenario: "FailedSessionSave")
+        app.chooseRouteActivityType("Running")
+        let start = app.buttons["route.startWithoutRouteButton"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "Start not enabled on Route")
+        start.tap()
+        let warning = app.alerts.staticTexts[
+            "Your recording may not be saved. Finish and save it before you close the app."
+        ]
+        XCTAssertTrue(warning.waitForExistence(timeout: 10), "No alert after the failed save")
+
+        XCUIDevice.shared.press(.home)
         Springboard().tapLiveActivityStop()
 
         expectStopSheetInFront(of: app)
+        XCTAssertTrue(warning.waitForExistence(timeout: 10), "The warning was lost when the sheet opened")
+        app.alerts.buttons["OK"].tap()
+        expectToGo(warning, "OK did not close the warning")
+        XCTAssertTrue(app.staticTexts["Stop tracking?"].exists, "The sheet went with the warning")
+        app.buttons["tracking.stopSheetResumeButton"].tap()
+        expectToGo(app.staticTexts["Stop tracking?"], "The stop sheet is still shown after Resume")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Resume in the sheet did not record")
+        app.terminate()
     }
 
     /// The system launches the app for the intent with no launch arguments, so the Route screen reads the stored
@@ -57,6 +139,18 @@ final class LiveActivityStopUITests: XCTestCase {
     private func expectStopSheetInFront(of app: XCUIApplication) {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Stop did not bring the app to the front")
         XCTAssertTrue(app.staticTexts["Stop tracking?"].waitForExistence(timeout: 10), "The stop sheet is not shown")
+    }
+
+    @MainActor
+    private func swipeStopSheetDown(in app: XCUIApplication) {
+        app.staticTexts["Stop tracking?"].swipeDown(velocity: .fast)
+        expectToGo(app.staticTexts["Stop tracking?"], "The stop sheet is still shown")
+    }
+
+    @MainActor
+    private func expectToGo(_ element: XCUIElement, _ message: String) {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, message)
     }
 
     @MainActor

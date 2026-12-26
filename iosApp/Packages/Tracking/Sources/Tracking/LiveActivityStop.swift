@@ -38,16 +38,19 @@ func stopFromLiveActivity(trackingSessionManager: TrackingSessionManager?, clien
     do {
         try await trackingSessionManager.requestStopLiveOrStored()
     } catch {
-        await endLiveActivitiesWithoutASession(trackingSessionManager, client: client)
+        // The launch's own read may have restored the session all the same.
+        if !trackingSessionManager.currentState.value.isLive { await endAllLiveActivities(client: client) }
         throw error
     }
-    await endLiveActivitiesWithoutASession(trackingSessionManager, client: client)
+    if !trackingSessionManager.currentState.value.isLive { await endAllLiveActivities(client: client) }
 }
 
-@MainActor
-private func endLiveActivitiesWithoutASession(_ manager: TrackingSessionManager, client: LiveActivityClient) async {
-    switch onEnum(of: manager.currentState.value) {
-    case .tracking, .paused: return
-    case .idle, .finished: await endAllLiveActivities(client: client)
+extension TrackingState {
+    /// Tracking or Paused: recording, or able to resume (a Finished session is over).
+    var isLive: Bool {
+        switch onEnum(of: self) {
+        case .tracking, .paused: return true
+        case .idle, .finished: return false
+        }
     }
 }

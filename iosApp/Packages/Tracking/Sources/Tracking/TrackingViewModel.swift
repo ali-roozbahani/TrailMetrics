@@ -39,8 +39,8 @@ public class TrackingViewModel: ObservableObject {
 
     public let activityType: ActivityType
     /// Opened for the session the app offered after a restore (`SavedSessionOfferModel`), not with Start. Such a
-    /// screen leaves when the first state it sees is Idle: the session was discarded (the Live Activity's Stop)
-    /// between the offer and this screen's first look, so there is nothing to show.
+    /// screen leaves when the first state it sees is Idle: the session ended between the offer and this screen's
+    /// first look, so there is nothing to show.
     let opensRestoredSession: Bool
     /// Set by the first state with a session; until then an Idle state of an offered session means discarded.
     private var hasSeenSession = false
@@ -339,8 +339,8 @@ public class TrackingViewModel: ObservableObject {
         dropPictureForRetry()
         trackingSessionManager.resume()
         isLiveActivityEnded = false
-        // A session restored after the app was terminated has no Live Activity, and none starts before
-        // the user resumes. In a live session one exists and `start` does nothing.
+        // A session restored after the app was terminated may have no Live Activity (the swipe-kill ends it), and none
+        // starts before the user resumes. In a live session one exists and `start` does nothing.
         liveActivityController?.start(
             activityType: activityType.liveActivityKey,
             isWaitingForFirstFix: trackingSessionManager.currentState.value.isWaitingForFirstFix()

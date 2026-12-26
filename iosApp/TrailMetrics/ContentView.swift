@@ -43,6 +43,8 @@ struct ContentView: View {
         .background(WindowTheme(style: theme.interfaceStyle))
         .task { await theme.observe() }
         .onOpenURL(perform: handleOpenURL)
+        // The Live Activity's Stop opens the Tracking screen for the stop sheet, when none is open.
+        .task { await savedSessionOffer.observeStopRequests() }
         // A tap on the session-ended notification: the Route tab, where the session's Tracking screen is (or is
         // offered by the restore below, after a cold launch).
         .onChange(of: sessionEndedTap.isPending, initial: true) { _, isPending in
@@ -88,7 +90,7 @@ struct ContentView: View {
     // Tapping the Live Activity opens the app via this URL (system-handled —
     // no code needed for that part) and delivers it here. Whenever a tracking
     // session is genuinely live, TrackingView is already the top of RouteTab's
-    // NavigationPath (it only pops on Stop), so opening the app is enough on its
+    // NavigationPath (it only pops on Save or Discard), so opening the app is enough on its
     // own; the one thing added here is showing the Route tab
     // (`LiveActivityLink` decides, from the session's state).
     private func handleOpenURL(_ url: URL) {
@@ -135,8 +137,9 @@ private struct RouteTab: View {
                 .toolbar(.hidden, for: .tabBar)
             }
             .onChange(of: savedSessionOffer.offer, initial: true) { _, offer in
-                // Not for a session discarded since the offer was published (the Live Activity's Stop).
-                guard offer != nil, let route = savedSessionOffer.takeOffer() else { return }
+                // The stack holds Tracking screens only. One that is open shows the session and its stop sheet itself.
+                guard offer != nil,
+                      let route = savedSessionOffer.takeOffer(isTrackingOpen: !path.isEmpty) else { return }
                 path.append(TrackingDestination(route: route, opensRestoredSession: true))
             }
         }
@@ -155,8 +158,8 @@ private struct RouteTab: View {
 private struct TrackingDestination: Hashable {
     let id = UUID()
     let route: AppRouteTracking
-    /// Opened for the restored session the app offered, not with Start: its screen leaves when that session is
-    /// gone by its first look (`TrackingViewModel.opensRestoredSession`).
+    /// Opened for the held session the app offered (restored, or stopped from the Live Activity), not with Start: its
+    /// screen leaves when that session is gone by its first look (`TrackingViewModel.opensRestoredSession`).
     var opensRestoredSession = false
 
     static func == (lhs: TrackingDestination, rhs: TrackingDestination) -> Bool {

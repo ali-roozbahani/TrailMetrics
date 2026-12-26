@@ -61,7 +61,8 @@ struct TrailMetricsApp: App {
         theme = AppThemeModel()
 
         // The Live Activity's Stop (`StopTrackingIntent`) runs in this process, the running one or one the system
-        // launches for it; either way this `init` runs first, so the intent gets this composition root's manager.
+        // launches for it, and asks with the stop sheet; either way this `init` runs first, so the intent gets this
+        // composition root's manager.
         StopTrackingIntent.trackingSessionManager = KoinHelper().trackingSessionManager()
 
         #if UITEST_SEAM
