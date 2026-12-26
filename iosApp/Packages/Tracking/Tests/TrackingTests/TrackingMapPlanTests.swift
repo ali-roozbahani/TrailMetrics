@@ -61,23 +61,43 @@ final class TrackingMapPlanTests: XCTestCase {
 
     // MARK: - Camera
 
+    private func plan(_ path: [Coordinates], seen: Bool = false, isRecording: Bool = true) -> CameraPlan {
+        cameraPlan(for: path, pathAlreadySeen: seen, isRecording: isRecording)
+    }
+
     func test_cameraPlan_withNoPoint_doesNothing() {
-        XCTAssertEqual(cameraPlan(for: [], pathAlreadySeen: false), .none)
-        XCTAssertEqual(cameraPlan(for: [], pathAlreadySeen: true), .none)
+        XCTAssertEqual(plan([]), .none)
+        XCTAssertEqual(plan([], seen: true), .none)
     }
 
     func test_cameraPlan_restoredPathAsTheFirstPath_fitsOnce() {
-        XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: false), .fitPath)
-        XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: true), .followLastPoint)
+        XCTAssertEqual(plan(points, isRecording: false), .fitPath)
+        XCTAssertEqual(plan(points, seen: true, isRecording: false), .followLastPoint)
     }
 
     func test_cameraPlan_liveSessionStartingWithOnePoint_followsTheLastPoint() {
-        XCTAssertEqual(cameraPlan(for: [points[0]], pathAlreadySeen: false), .followLastPoint)
+        XCTAssertEqual(plan([points[0]]), .followLastPoint)
+    }
+
+    /// The first fix can come before the view's first update.
+    func test_cameraPlan_liveSessionFirstSeenWithSeveralPoints_followsTheLastPoint() {
+        XCTAssertEqual(plan(Array(points.prefix(2))), .followLastPoint)
+        XCTAssertEqual(plan(points), .followLastPoint)
     }
 
     func test_cameraPlan_everyLaterChangeOfALiveSession_followsTheLastPoint() {
-        XCTAssertEqual(cameraPlan(for: Array(points.prefix(2)), pathAlreadySeen: true), .followLastPoint)
-        XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: true), .followLastPoint)
+        XCTAssertEqual(plan(Array(points.prefix(2)), seen: true), .followLastPoint)
+        XCTAssertEqual(plan(points, seen: true), .followLastPoint)
+    }
+
+    // MARK: - The marker
+
+    /// The first point of a path is where the session was started, not a fix (`domain`'s `isWaitingForFirstFix`).
+    func test_theMarker_isAtTheLastFix_andThereIsNoneBeforeTheFirst() {
+        XCTAssertNil(trackingMarkerLocation(on: []))
+        XCTAssertNil(trackingMarkerLocation(on: [points[0]]))
+        XCTAssertEqual(trackingMarkerLocation(on: Array(points.prefix(2))), points[1])
+        XCTAssertEqual(trackingMarkerLocation(on: points), points[2])
     }
 
     // MARK: - The free part of the map

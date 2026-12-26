@@ -4,7 +4,7 @@
 //
 //  The map decisions that need no map: which lines are drawn, what changes between two updates and what the camera
 //  does. The recorded lines are `domain`'s `pathLines`, as Android's `recordedLines`; the camera
-//  follows the same rule as Android's `cameraPlanFor` (TrackingViewModel.kt).
+//  follows the same rule as Android's `cameraPlanFor` (TrackingCameraPlan.kt).
 //
 
 import DesignSystem
@@ -29,13 +29,19 @@ enum CameraPlan: Equatable {
 }
 
 /// Decides the camera for `path`. `pathAlreadySeen` is true once a non-empty path has been handled.
-/// A restored session arrives with a path of two or more points as its first non-empty path: fit it once.
-/// A live session starts with one point, so it is never fitted and follows the last point, as does every
-/// later change.
-func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool) -> CameraPlan {
+/// A restored session does not record when its path is first seen: a path of two or more points is fitted once.
+/// One that records is followed from its first path on, however many points that has (the first fix can come before
+/// the view's first update), as is every later change.
+func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool, isRecording: Bool) -> CameraPlan {
     if path.isEmpty { return .none }
-    if !pathAlreadySeen && path.count >= minimumPointsForLine { return .fitPath }
+    if !pathAlreadySeen && !isRecording && path.count >= minimumPointsForLine { return .fitPath }
     return .followLastPoint
+}
+
+/// Where the map shows the location: at the last fix, and nowhere before the first. The first point of a path is where
+/// the session was started, not a fix (`domain`'s `isWaitingForFirstFix`, which says nothing about a paused session).
+func trackingMarkerLocation(on path: [Coordinates]) -> Coordinates? {
+    path.count > 1 ? path.last : nil
 }
 
 /// The heading along a recorded path (`domain`'s `nextHeading`), kept from one state to the next so that a fix costs
@@ -81,9 +87,12 @@ struct TrackingCameraRequest: Equatable {
     /// False from a move by hand until Re-center.
     var isFollowing: Bool
     var isSaving: Bool
-    /// What the card and the controls cover (`trackingMapPadding`).
+    var isRecording: Bool
+    /// What the card and the controls cover (`trackingMapPadding`, `landscapeMapPadding`).
     var padding: UIEdgeInsets
     var mapHeight: CGFloat
+    /// The part at the map's bottom that a whole path keeps clear of (`trackingFitInsets`).
+    var coveredBottom: CGFloat
 
     /// The camera of the chosen view on `target`: 2D is north up, 3D is tilted and turned by the heading.
     func position(target: Coordinates, zoom: Float) -> TrackingCameraPosition {
@@ -129,11 +138,15 @@ func trackingCameraMove(
     }
     if plan == .fitPath { return .showWholePath }
     guard let old else { return .follow(animated: false) }
-    if old == new { return .none }
-    // Not the user's doing: another layout, and the stored view that was read only now.
+    // A restored session is followed from Resume on, not only from the next fix on.
+    if isWholePathShown && !old.isRecording && new.isRecording { return .follow(animated: !reduceMotion) }
     var laidOut = old
+    laidOut.isRecording = new.isRecording
+    if laidOut == new { return .none }
+    // Not the user's doing: another layout (a turn of the phone too), and the stored view that was read only now.
     laidOut.padding = new.padding
     laidOut.mapHeight = new.mapHeight
+    laidOut.coveredBottom = new.coveredBottom
     if !old.isModeRead { (laidOut.mode, laidOut.isModeRead) = (new.mode, new.isModeRead) }
     if isAfterPicture || laidOut == new {
         return isWholePathShown ? .showWholePath : .follow(animated: false)
@@ -205,41 +218,6 @@ func cameraMoveAfterGesture(
     return .follow(animated: !reduceMotion)
 }
 
-/// The part of the map that nothing covers, as the map's padding (`GMSMapView.padding`): the SDK draws its logo inside
-/// it and shows the location and a fitted path in its middle. `mapEdges` (top and bottom), `topMaxY` (the end of the
-/// card and the Back row) and `controlsMinY` are measured in one coordinate space; zero until the screen is laid out.
-func trackingMapPadding(mapEdges: ClosedRange<CGFloat>, topMaxY: CGFloat, controlsMinY: CGFloat) -> UIEdgeInsets {
-    guard controlsMinY > mapEdges.lowerBound, controlsMinY <= mapEdges.upperBound else { return .zero }
-    return UIEdgeInsets(
-        top: max(0, min(topMaxY, controlsMinY) - mapEdges.lowerBound),
-        left: 0,
-        bottom: mapEdges.upperBound - controlsMinY + TrailSpacing.space2,
-        right: 0
-    )
-}
-
-/// The part of the screen's height above the location in 3D, from design/tracking/index.html: in its lower third.
-private let tiltedLocationHeight: CGFloat = 0.68
-/// Between the location in 3D and what covers the bottom of the map, where large text makes the controls tall.
-private let tiltedLocationMargin: CGFloat = 40
-
-/// `padding` for the 3D view: the camera shows its target in the middle of what the padding leaves free, so a larger
-/// top puts the location into the lower third. The logo stays where it is.
-func tiltedMapPadding(_ padding: UIEdgeInsets, mapHeight: CGFloat) -> UIEdgeInsets {
-    guard padding != .zero else { return .zero }
-    let freeMaxY = mapHeight - padding.bottom
-    let locationY = min(mapHeight * tiltedLocationHeight, freeMaxY - tiltedLocationMargin)
-    var tilted = padding
-    tilted.top = max(padding.top, 2 * locationY - freeMaxY)
-    return tilted
-}
-
-/// The margin around a path fitted into the part of the map inside `padding`: 64, less where large text leaves little.
-func trackingFitMargin(mapSize: CGSize, padding: UIEdgeInsets) -> CGFloat {
-    let free = min(mapSize.width - padding.left - padding.right, mapSize.height - padding.top - padding.bottom)
-    return max(0, min(64, free / 4))
-}
-
 /// What the tracking map shows: the planned route, its traveled segment, the recorded lines of the path (one or more
 /// per segment; nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker, in the
 /// colors of `colorScheme`.
@@ -247,7 +225,8 @@ struct TrackingMapContent: Equatable {
     var plannedRoute: [Coordinates]
     var traveledSegment: [Coordinates]
     var recordedLines: [PathLine]
-    var marker: Coordinates
+    /// Nil while there is no location to show (`trackingMarkerLocation`).
+    var marker: Coordinates?
     /// A dot in 2D, an arrow along `heading` in 3D.
     var markerMode: MapViewMode
     /// Degrees clockwise from north; nil before one is known.
@@ -260,7 +239,7 @@ struct TrackingMapContent: Equatable {
         plannedRoutePoints: [Coordinates],
         traveledSegment: [Coordinates],
         recordedLines: [PathLine],
-        marker: Coordinates,
+        marker: Coordinates?,
         markerMode: MapViewMode,
         heading: Double?,
         colorScheme: ColorScheme
@@ -333,7 +312,7 @@ let locationArrowAnchor = CGPoint(
 
 /// What the map has to change to go from the content it shows to the new one: a line whose points differ is
 /// redrawn (or removed when it is empty now), a recorded line is redrawn only when it is not the same `PathLine` as
-/// before (a check per line that reads no point), and the marker moves when the location differs.
+/// before (a check per line that reads no point), and the marker moves, comes or goes when the location differs.
 struct TrackingMapChanges: Equatable {
     var redrawsPlannedRoute: Bool
     var redrawsTraveledSegment: Bool

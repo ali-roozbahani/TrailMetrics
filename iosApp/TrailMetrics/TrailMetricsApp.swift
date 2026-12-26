@@ -109,7 +109,7 @@ struct TrailMetricsApp: App {
     }
 }
 
-/// The app's `UIApplicationDelegate`, for the one callback SwiftUI's scene life cycle has no equivalent of.
+/// The app's `UIApplicationDelegate`, for the callbacks SwiftUI's scene life cycle has no equivalent of.
 final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
     /// The notification center's delegate holds it weakly, so the app delegate owns it.
     private let sessionEndedNotifications = SessionEndedNotificationDelegate {
@@ -124,6 +124,14 @@ final class TrailMetricsAppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = sessionEndedNotifications
         return true
+    }
+
+    /// Info.plist allows portrait only, which is what the launch reads, so the app starts in portrait however the phone
+    /// is held. Once it runs, this answer counts: landscape while the Tracking screen is shown.
+    func application(
+        _ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        ScreenOrientations.shared.allowed
     }
 
     /// Called when the user swipes a Tracking session's app away (background location keeps it running, so it is

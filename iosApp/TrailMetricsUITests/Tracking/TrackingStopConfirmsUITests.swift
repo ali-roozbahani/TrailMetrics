@@ -204,7 +204,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
 
     @MainActor
     @discardableResult
-    private func expectDiscardQuestion(in app: XCUIApplication) -> XCUIElement {
+    func expectDiscardQuestion(in app: XCUIApplication) -> XCUIElement {
         let question = app.alerts["Discard this recording?"]
         XCTAssertTrue(question.waitForExistence(timeout: 10), "Discard did not ask first")
         XCTAssertTrue(
@@ -239,7 +239,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
 
     /// The Route screen first (the positive signal: its panel's label), then none of a session's controls.
     @MainActor
-    private func expectRouteScreenWithNoSession(in app: XCUIApplication, after step: String) {
+    func expectRouteScreenWithNoSession(in app: XCUIApplication, after step: String) {
         XCTAssertTrue(
             app.staticTexts["Activity type"].waitForExistence(timeout: 10),
             "The Route screen was not shown after \(step)"
