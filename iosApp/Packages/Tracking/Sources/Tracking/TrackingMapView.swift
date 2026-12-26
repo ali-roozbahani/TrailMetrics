@@ -46,7 +46,7 @@ struct TrackingMapView: UIViewRepresentable {
     /// The app's effective theme, which can differ from the system's.
     @Environment(\.colorScheme) private var colorScheme
 
-    func makeUIView(context: Context) -> GMSMapView {
+    func makeUIView(context: Context) -> ResizeReportingView<GMSMapView> {
         let options = GMSMapViewOptions()
         options.frame = .zero
         options.camera = GMSCameraPosition.camera(
@@ -60,10 +60,12 @@ struct TrackingMapView: UIViewRepresentable {
         mapView.paddingAdjustmentBehavior = .never
         // The layout has no place for it (design/tracking/spec.md, "Layout"); the SDK has no zoom buttons on iOS.
         mapView.settings.compassButton = false
-        return mapView
+        let coordinator = context.coordinator
+        return ResizeReportingView(content: mapView) { [weak coordinator] in coordinator?.mapWasResized($0) }
     }
 
-    func updateUIView(_ mapView: GMSMapView, context: Context) {
+    func updateUIView(_ container: ResizeReportingView<GMSMapView>, context: Context) {
+        let mapView = container.content
         let content = TrackingMapContent(
             plannedRoutePoints: plannedRoutePoints,
             traveledSegment: traveledSegment,
@@ -180,8 +182,9 @@ struct TrackingMapView: UIViewRepresentable {
         return true
     }
 
-    static func dismantleUIView(_ mapView: GMSMapView, coordinator: Coordinator) {
+    static func dismantleUIView(_ container: ResizeReportingView<GMSMapView>, coordinator: Coordinator) {
         coordinator.snapshotRequests.cancel()
+        coordinator.centreWatch?.cancel()
     }
 
     func makeCoordinator() -> Coordinator {
@@ -196,6 +199,8 @@ struct TrackingMapView: UIViewRepresentable {
         private var pathAlreadySeen = false
         /// The last camera move fitted a restored path; the first move to a location ends it.
         private var isShowingWholePath = false
+        private var path: [Coordinates] = []
+        var centreWatch: Task<Void, Never>?
         /// The zoom to follow at: only the user changes it, no camera of a whole path or of a picture does.
         private var zoom = TrackingCameraRequest.defaultZoom
         /// A camera set before the map came to rest for the first time can be lost: the SDK goes back to its first one.
@@ -250,6 +255,7 @@ struct TrackingMapView: UIViewRepresentable {
             )
             if !path.isEmpty { pathAlreadySeen = true }
             request = new
+            self.path = path
             // Nobody moves the map away under the picture.
             mapView.isUserInteractionEnabled = !new.isSaving
             // While following, a pinch zooms around the location instead of moving it away.
@@ -262,10 +268,15 @@ struct TrackingMapView: UIViewRepresentable {
             // A location that comes during a gesture waits for its end; a button of the screen does not.
             let isLocationOnly = old?.isFollowing == new.isFollowing && old?.mode == new.mode
             if gesture.isActive && isLocationOnly && move != .showWholePath { return }
-            perform(move, on: mapView, path: path)
+            perform(move, on: mapView)
         }
 
-        private func perform(_ move: TrackingCameraMove, on mapView: GMSMapView, path: [Coordinates] = []) {
+        func mapWasResized(_ mapView: GMSMapView) {
+            if isShowingWholePath, request?.isSaving == false { fit(path, on: mapView) }
+            watchCentre(of: mapView)
+        }
+
+        private func perform(_ move: TrackingCameraMove, on mapView: GMSMapView) {
             guard let request else { return }
             let target = mapView.camera.target
             if move != .none { gesture.end() }
@@ -292,22 +303,34 @@ struct TrackingMapView: UIViewRepresentable {
 
         private func setPadding(_ padding: UIEdgeInsets, on mapView: GMSMapView, for move: TrackingCameraMove) {
             guard mapView.padding != padding else { return }
-            showAgainAfterResize(mapView)
             if move == .follow(animated: true) || move == .turn(animated: true) {
+                // `idleAt` checks the centre once the map is there.
+                centreWatch?.cancel()
                 UIView.animate(withDuration: 0.3) { mapView.padding = padding }
             } else {
                 mapView.padding = padding
+                watchCentre(of: mapView)
             }
         }
 
-        /// A turn of the phone brings the new padding before the map has its new size, and the SDK then keeps the
-        /// camera's centre where the old padding had it.
-        private func showAgainAfterResize(_ mapView: GMSMapView) {
-            let size = mapView.bounds.size
-            Task { @MainActor [weak self, weak mapView] in
-                guard let mapView, mapView.bounds.size != size else { return }
-                self?.showAgain(mapView)
+        /// When the padding and the map's size change close together, the SDK now and then keeps the old padding's
+        /// centre, also for a padding that is set at the new size, and only another padding frees it. No callback
+        /// tells, so the map is asked in the first second after each change where its centre is.
+        private func watchCentre(of mapView: GMSMapView) {
+            centreWatch?.cancel()
+            centreWatch = Task { [weak self, weak mapView] in
+                for _ in 0..<20 {
+                    do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                    guard let self, let mapView else { return }
+                    self.correctCentre(of: mapView)
+                }
             }
+        }
+
+        private func correctCentre(of mapView: GMSMapView) {
+            guard hasBeenAtRest, request?.isSaving == false, !gesture.isActive else { return }
+            let centre = mapView.projection.point(for: mapView.camera.target)
+            if !isCentre(centre, ofMap: mapView.bounds.size, padding: mapView.padding) { mapView.applyPaddingAgain() }
         }
 
         /// A whole path is not shown again here: `fit` does it.
@@ -352,6 +375,7 @@ struct TrackingMapView: UIViewRepresentable {
         }
 
         func mapView(_ mapView: GMSMapView, idleAt position: GMSCameraPosition) {
+            defer { correctCentre(of: mapView) }
             if !hasBeenAtRest {
                 hasBeenAtRest = true
                 showAgain(mapView)

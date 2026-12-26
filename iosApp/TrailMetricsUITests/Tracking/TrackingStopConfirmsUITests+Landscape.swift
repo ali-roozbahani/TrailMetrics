@@ -150,6 +150,20 @@ extension TrackingStopConfirmsUITests {
     }
 
     @MainActor
+    func test_afterEveryTurn_theFollowedLocationIsInItsPlace() throws {
+        let app = launchedWithRestoredSession()
+        resumeRestoredSession(in: app)
+
+        // The SDK loses the new layout's centre only now and then.
+        for round in 1...6 {
+            turn(app, to: round.isMultiple(of: 2) ? .landscapeRight : .landscapeLeft)
+            try expectLocation(at: middleOfFreeLandscapeMap(in: app), in: app, "in landscape, turn \(round)")
+            turn(app, to: .portrait)
+            try expectLocation(at: middleOfFreeMap(in: app), in: app, "back in portrait, turn \(round)")
+        }
+    }
+
+    @MainActor
     func test_aTurn_keepsTheOpenSheet_andLeavingInLandscapeBringsPortraitBack() {
         let app = launchedWithRestoredSession()
         app.buttons["Stop"].tap()

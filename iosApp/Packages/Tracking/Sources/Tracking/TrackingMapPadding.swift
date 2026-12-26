@@ -37,6 +37,12 @@ func tiltedMapPadding(_ padding: UIEdgeInsets, mapHeight: CGFloat) -> UIEdgeInse
     return tilted
 }
 
+/// Whether `point`, where the map shows its camera's target, is in the middle of what `padding` leaves free.
+func isCentre(_ point: CGPoint, ofMap mapSize: CGSize, padding: UIEdgeInsets) -> Bool {
+    let free = CGRect(origin: .zero, size: mapSize).inset(by: padding)
+    return abs(point.x - free.midX) < 1 && abs(point.y - free.midY) < 1
+}
+
 /// The margin around a path fitted into the part of the map inside `padding`: 64, less where large text leaves little.
 func trackingFitMargin(mapSize: CGSize, padding: UIEdgeInsets) -> CGFloat {
     let free = min(mapSize.width - padding.left - padding.right, mapSize.height - padding.top - padding.bottom)

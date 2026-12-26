@@ -48,10 +48,15 @@ extension GMSMapView {
     /// For a camera and a padding the map already has: the SDK does nothing for equal values, also when the location
     /// is not where they put it.
     func showAgain(_ camera: GMSCameraPosition) {
+        applyPaddingAgain()
+        moveCamera(GMSCameraUpdate.setCamera(camera))
+    }
+
+    /// The camera's target stays the same and goes to the middle of what the padding leaves free.
+    func applyPaddingAgain() {
         let current = padding
         padding = .zero
         padding = current
-        moveCamera(GMSCameraUpdate.setCamera(camera))
     }
 }
 

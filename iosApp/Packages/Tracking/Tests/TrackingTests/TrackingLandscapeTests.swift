@@ -116,4 +116,16 @@ final class TrackingLandscapeTests: XCTestCase {
 
         XCTAssertEqual(insets, UIEdgeInsets(top: 64, left: 64, bottom: 64, right: 64))
     }
+
+    // MARK: - The centre after a turn
+
+    func test_theCentreIsRight_onlyInTheMiddleOfWhatThePaddingLeavesFree() {
+        let padding = UIEdgeInsets(top: 63, left: 16, bottom: 16, right: 16)
+        let map = CGSize(width: 874, height: 402)
+
+        XCTAssertTrue(isCentre(CGPoint(x: 437, y: 224.5), ofMap: map, padding: padding))
+        XCTAssertTrue(isCentre(CGPoint(x: 437, y: 224.499_97), ofMap: map, padding: padding), "The SDK rounds")
+        XCTAssertFalse(isCentre(CGPoint(x: 437, y: 239.5), ofMap: map, padding: padding), "portrait's centre")
+        XCTAssertFalse(isCentre(CGPoint(x: 422, y: 224.5), ofMap: map, padding: padding))
+    }
 }
