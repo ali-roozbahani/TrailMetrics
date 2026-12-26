@@ -407,7 +407,10 @@ fun TrackingScreen(
                 isSaving = isSaving,
                 contentPadding = mapPadding,
                 onSizeChanged = { mapSize = it },
-                onMapReady = { googleMapRef = it }
+                onMapReady = {
+                    googleMapRef = it
+                    camera.map = it
+                }
             )
 
             val topActions = TrackingTopActions(
@@ -536,11 +539,12 @@ private fun TrackingMap(
     onSizeChanged: (IntSize) -> Unit,
     onMapReady: (GoogleMap) -> Unit
 ) {
+    val padding = contentPadding()
     TrailGoogleMap(
         cameraPositionState = camera.positionState,
         modifier = Modifier.onSizeChanged(onSizeChanged),
         controls = TrailMapControls(
-            contentPadding = contentPadding(),
+            contentPadding = padding,
             zoomControlsEnabled = false,
             compassEnabled = false,
             // Nobody moves the map away under the picture.
@@ -549,6 +553,9 @@ private fun TrackingMap(
             panWhileZoomingEnabled = !camera.isFollowing
         )
     ) {
+        // In the map's own composition, so it runs when the map was given this padding.
+        SideEffect { camera.mapPadding = padding }
+
         if (state.plannedRoutePoints.isNotEmpty()) {
             RoutePolyline(
                 points = state.plannedRoutePoints,

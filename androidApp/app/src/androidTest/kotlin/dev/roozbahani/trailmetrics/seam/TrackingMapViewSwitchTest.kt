@@ -33,6 +33,7 @@ import org.koin.core.context.GlobalContext
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import kotlin.math.abs
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -41,9 +42,10 @@ import kotlin.test.fail
 /**
  * Where the location rests on the screen after each animated move of the Tracking map, with no fix after the move: a
  * user who stands still keeps what the move left (design/tracking/spec.md#tracking.recording-3d). Not provable on the
- * JVM: what the Maps SDK makes of a camera animation while the map's padding changes is the SDK's own.
+ * JVM: where a move that turns the map or changes its padding ends is the Maps SDK's own rule, which
+ * `positionToAskFor` makes up for.
  *
- * The session is on the open sea, where the map has no tile that loads late and no blue shape but the location's.
+ * The session is on the open sea, where the map has no tile that loads late.
  */
 @RunWith(AndroidJUnit4::class)
 class TrackingMapViewSwitchTest {
@@ -90,10 +92,9 @@ class TrackingMapViewSwitchTest {
 
         switchTo("3D")
         val tilted = settledLocation("after 2D to 3D")
-        if (!isLandscape) {
-            val lowerThird = PointF(widthDp() / 2, heightDp() * LOCATION_HEIGHT_3D)
-            assertSamePlace(lowerThird, tilted, "2D to 3D")
-        }
+        assertEquals(flat.x, tilted.x, TOLERANCE_DP, "2D to 3D: the location is at $tilted dp, in 2D it was at $flat")
+        // In landscape the controls beside it leave the location less room.
+        if (!isLandscape) assertTrue(tilted.y > heightDp() * 2 / 3, "2D to 3D: not in the lower third, at $tilted dp")
         assertFalse(device.hasObject(By.text("Re-center")), "the app's own move counted as one by hand")
 
         switchTo("2D")
@@ -102,6 +103,7 @@ class TrackingMapViewSwitchTest {
         switchTo("3D")
         panMap()
         waitFor(By.text("Re-center"), "no Re-center").click()
+        // The view stays the same in this move, as in one to a new fix: the SDK alone puts the location in its place.
         assertSamePlace(settledLocation("after Re-center"), tilted, "2D to 3D, against Re-center in 3D")
 
         // On a map moved by hand its middle stays, so there and back the location is where it was.
@@ -167,7 +169,7 @@ class TrackingMapViewSwitchTest {
             if (!next.isSame(last, area)) sameSince = System.currentTimeMillis()
             last = next
         }
-        return assertNotNull(last.locationShape(), "no location on the screen $step").middle
+        return assertNotNull(last.locationShape(dark = false), "no location on the screen $step").middle
     }
 
     private fun capture() =
@@ -203,9 +205,6 @@ class TrackingMapViewSwitchTest {
         const val SETTLED_MS = 1_000L
         const val SWIPE_STEPS = 40
         const val TOLERANCE_DP = 4f
-
-        /** The lower third, as `TrackingMapLayout.kt` has it. */
-        const val LOCATION_HEIGHT_3D = 0.68f
 
         /** Eastwards on the Atlantic, so the 3D view is also turned. */
         val PATH = listOf(Coordinates(0.0, -30.004), Coordinates(0.0, -30.002), Coordinates(0.0, -30.0))

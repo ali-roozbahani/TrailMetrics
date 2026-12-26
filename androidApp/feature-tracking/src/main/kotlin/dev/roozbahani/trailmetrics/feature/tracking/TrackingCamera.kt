@@ -10,7 +10,9 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.LayoutDirection
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraMoveStartedReason
@@ -52,6 +54,12 @@ internal class TrackingCamera(
     var picturePadding by mutableStateOf<PaddingValues?>(null)
         private set
 
+    /** The map and the padding it has now, which is not yet the one of a move that has just begun. */
+    var map: GoogleMap? = null
+    var mapPadding = PaddingValues()
+
+    /** Where the app's last move ends, also while it still runs; null from a move by hand on. */
+    private var shown: CameraPosition? = null
     private var beforePicture: CameraPosition? = null
     private var request: TrackingCameraRequest? = null
     private val gesture = TrackingGestureWatch()
@@ -113,23 +121,32 @@ internal class TrackingCamera(
             TrackingCameraMove.None -> null to false
             TrackingCameraMove.ShowWholePath -> wholePathPosition(path, request.layout) to false
             is TrackingCameraMove.Follow -> request.positionAt(request.location.toLatLng(), zoom) to move.isAnimated
-            is TrackingCameraMove.Turn -> positionState.position.let { request.positionAt(it.target, it.zoom) } to
-                move.isAnimated
+            is TrackingCameraMove.Turn -> {
+                // Not [positionState]: it does not hear of a new padding, which gives the map another target.
+                val place = shown ?: map?.cameraPosition ?: positionState.position
+                request.positionAt(place.target, place.zoom) to move.isAnimated
+            }
             TrackingCameraMove.Restore -> beforePicture to false
         }
         isMoveAnimated = isAnimated
         isTilted = request.mode == MapViewMode.ThreeD && !isWholePathShown
-        if (position != null) show(position, isAnimated)
+        if (position != null) show(position, request.layout, isAnimated)
     }
 
-    private fun show(position: CameraPosition, isAnimated: Boolean) {
+    private fun show(position: CameraPosition, layout: TrackingMapLayout, isAnimated: Boolean) {
         gesture.end()
         animation?.cancel()
-        val update = CameraUpdateFactory.newCameraPosition(position)
+        shown = position
+        val paddingAtEnd = layout.paddingAt(if (isTilted) 1f else 0f, LayoutDirection.Ltr)
+        // Built right before the SDK reads it: the padding and the view of the map can still change until then.
+        val update = {
+            val asked = map?.let { positionToAskFor(position, paddingAtEnd, it.cameraPosition, mapPadding) }
+            CameraUpdateFactory.newCameraPosition(asked ?: position)
+        }
         if (isAnimated) {
-            animation = scope.launch { positionState.animate(update) }
+            animation = scope.launch { positionState.animate(update()) }
         } else {
-            positionState.move(update)
+            positionState.move(update())
         }
     }
 
@@ -151,7 +168,10 @@ internal class TrackingCamera(
         }
         val now = positionState.position
         val isAtRest = !positionState.isMoving
-        if (!isAtRest) gesture.onMoveByHand(now)
+        if (!isAtRest) {
+            gesture.onMoveByHand(now)
+            shown = null
+        }
         if (!gesture.isActive) return
 
         if (isFollowing && gesture.stopsFollowingAt(now, request.layout.size, isAtRest)) {
