@@ -279,13 +279,24 @@ fun TrackingScreen(
     // Not saveable on purpose: after process death the flag must be false again, so the restored
     // session is fitted. A recreated screen (rotation) fits a path of 2+ points once more.
     var pathAlreadySeen by remember { mutableStateOf(false) }
+    var isWholePathShown by remember { mutableStateOf(false) }
     val displayMetrics = context.resources.displayMetrics
+
+    LaunchedEffect(state.canPause, googleMapRef) {
+        if (googleMapRef == null || !state.canPause || !isWholePathShown) return@LaunchedEffect
+        isWholePathShown = false
+        val location = state.currentPath.last()
+        cameraPositionState.animate(
+            CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), DEFAULT_ZOOM)
+        )
+    }
 
     LaunchedEffect(state.currentPath, googleMapRef) {
         if (googleMapRef == null) return@LaunchedEffect
         val path = state.currentPath
-        val plan = cameraPlanFor(path, pathAlreadySeen)
+        val plan = cameraPlanFor(path, pathAlreadySeen, isRecording = state.canPause)
         if (path.isNotEmpty()) pathAlreadySeen = true
+        if (plan == CameraPlan.FitPath) isWholePathShown = true
         when (plan) {
             CameraPlan.None -> Unit
             CameraPlan.FollowLastPoint -> path.last().let { coordinates ->

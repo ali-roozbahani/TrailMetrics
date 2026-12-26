@@ -547,14 +547,13 @@ private const val MIN_POINTS_FOR_LINE = 2
 enum class CameraPlan { None, FitPath, FollowLastPoint }
 
 /**
- * Decides the camera for [path]. [pathAlreadySeen] is true once a non-empty path has been handled.
- * A restored session arrives with a path of two or more points as its first non-empty path: fit
- * it once. A live session starts with one point, so it is never fitted and follows the last point,
- * as does every later change.
+ * Decides the camera for [path]. [pathAlreadySeen] is true once a non-empty path has been handled. Only a session that
+ * does not record when its path is first seen (a restored one) is fitted, once. One that records is followed from its
+ * first path on, however many points that has: it holds its start point, so the first fix can be the second one.
  */
-fun cameraPlanFor(path: List<Coordinates>, pathAlreadySeen: Boolean): CameraPlan = when {
+fun cameraPlanFor(path: List<Coordinates>, pathAlreadySeen: Boolean, isRecording: Boolean): CameraPlan = when {
     path.isEmpty() -> CameraPlan.None
-    !pathAlreadySeen && path.size >= MIN_POINTS_FOR_LINE -> CameraPlan.FitPath
+    !pathAlreadySeen && !isRecording && path.size >= MIN_POINTS_FOR_LINE -> CameraPlan.FitPath
     else -> CameraPlan.FollowLastPoint
 }
 

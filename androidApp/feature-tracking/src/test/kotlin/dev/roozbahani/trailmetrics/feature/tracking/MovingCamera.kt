@@ -1,0 +1,133 @@
+package dev.roozbahani.trailmetrics.feature.tracking
+
+import com.google.android.gms.dynamic.IObjectWrapper
+import com.google.android.gms.dynamic.ObjectWrapper
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.internal.ICameraUpdateFactoryDelegate
+import com.google.android.gms.maps.internal.IGoogleMapDelegate
+import com.google.android.gms.maps.internal.IUiSettingsDelegate
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+
+/** A move the app asked the map for, and the camera it led to. */
+data class CameraMove(val position: CameraPosition, val isAnimated: Boolean)
+
+/**
+ * Gives [fakeMap] a camera that moves, which [FakeGoogleMap] alone does not have: an update of the app sets [position],
+ * an animated one at once, and the map's camera listeners hear of it and of each move [byHand] as on a device. Create
+ * it after [FakeGoogleMap.installFactories]; `FakeGoogleMap.uninstallFactories` undoes it.
+ */
+class MovingCamera(private val fakeMap: FakeGoogleMap) {
+
+    private var moved: CameraPosition? = null
+    private val listeners = mutableMapOf<String, (Array<Any>) -> Unit>()
+
+    /** Before the first move the camera the map was created with. */
+    val position: CameraPosition
+        get() = moved ?: fakeMap.createdWithCamera ?: CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 0f)
+
+    /** The app's moves, in order. */
+    val moves = mutableListOf<CameraMove>()
+
+    /** What the app set on the map's `UiSettings` last, by the setter's name. */
+    val settings = mutableMapOf<String, Any?>()
+
+    init {
+        CameraUpdateFactory.zza(
+            proxy(ICameraUpdateFactoryDelegate::class.java) { _, method, args -> ObjectWrapper.wrap(update(method, args)) }
+        )
+        val delegate = GoogleMap::class.java.declaredFields.single { it.type == IGoogleMapDelegate::class.java }
+        delegate.isAccessible = true
+        val original = delegate.get(fakeMap.map)
+        val uiSettings = proxy(IUiSettingsDelegate::class.java) { _, method, args ->
+            settings[method.name] = args?.firstOrNull()
+            null
+        }
+        delegate.set(
+            fakeMap.map,
+            proxy(IGoogleMapDelegate::class.java) { _, method, args ->
+                when (method.name) {
+                    "getCameraPosition" -> position
+                    "getUiSettings" -> uiSettings
+                    "moveCamera" -> moveByApp(args, isAnimated = false)
+                    "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
+                        moveByApp(args, isAnimated = true)
+                    in LISTENERS -> listen(method, args?.firstOrNull())
+                    else -> method.invoke(original, *args.orEmpty())
+                }
+            }
+        )
+    }
+
+    /** One gesture through [positions]; [betweenMoves] runs after its start and after each of them. */
+    fun byHand(vararg positions: CameraPosition, isLifted: Boolean = true, betweenMoves: () -> Unit = {}) {
+        tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE)
+        betweenMoves()
+        positions.forEach {
+            moved = it
+            tell(MOVE)
+            betweenMoves()
+        }
+        if (isLifted) lift()
+    }
+
+    /** The end of a gesture that was not lifted. */
+    fun lift() = tell(IDLE)
+
+    private fun moveByApp(args: Array<out Any?>?, isAnimated: Boolean): Any? {
+        @Suppress("UNCHECKED_CAST") // Only [update] makes these wrappers.
+        val update = ObjectWrapper.unwrap<Any>(args?.first() as IObjectWrapper) as (CameraPosition) -> CameraPosition
+        val target = update(position)
+        moved = target
+        moves += CameraMove(target, isAnimated)
+        tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_DEVELOPER_ANIMATION)
+        tell(MOVE)
+        tell(IDLE)
+        return null
+    }
+
+    private fun update(method: Method, args: Array<out Any?>?): (CameraPosition) -> CameraPosition = { from ->
+        val to = CameraPosition.builder(from)
+        when (val first = args?.firstOrNull()) {
+            is CameraPosition -> first
+            is LatLng -> to.target(first).build()
+            is LatLngBounds -> CameraPosition.fromLatLngZoom(first.center, FITTED_ZOOM)
+            is Float -> if (method.name == "zoomTo") to.zoom(first).build() else from
+            else -> from
+        }
+    }
+
+    private fun listen(method: Method, listener: Any?): Any? {
+        // The listener interfaces are obfuscated; each has one method of its own.
+        val call = method.parameterTypes[0].declaredMethods.single()
+        if (listener == null) {
+            listeners -= method.name
+        } else {
+            listeners[method.name] = { call.invoke(listener, *it) }
+        }
+        return null
+    }
+
+    private fun tell(listener: String, vararg args: Any) {
+        listeners[listener]?.invoke(arrayOf(*args))
+    }
+
+    private fun <T : Any> proxy(type: Class<T>, handler: InvocationHandler): T =
+        checkNotNull(type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type), handler)))
+
+    companion object {
+        /** The zoom of a camera that the SDK, not the app, fitted to bounds. */
+        const val FITTED_ZOOM = 9f
+
+        private const val STARTED = "setOnCameraMoveStartedListener"
+        private const val MOVE = "setOnCameraMoveListener"
+        private const val IDLE = "setOnCameraIdleListener"
+        private val LISTENERS = setOf(STARTED, MOVE, IDLE)
+    }
+}
