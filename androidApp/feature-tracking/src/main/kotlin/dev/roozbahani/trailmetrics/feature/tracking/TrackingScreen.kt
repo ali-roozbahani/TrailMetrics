@@ -770,7 +770,8 @@ private fun AskForNotifications(isDue: Boolean, snackBarHostState: SnackbarHostS
     }
 
     LaunchedEffect(isDue) {
-        if (isDue && !isAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        if (!isDue || isAsked) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
