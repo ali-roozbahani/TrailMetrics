@@ -57,7 +57,7 @@ final class TrackingViewModelAutomaticStartTests: TrackingTestCase {
 
     // MARK: - Waiting for the first fix
 
-    func test_whileWaiting_theNumbersAreZeros_andOnlyStopCanBeUsed() async {
+    func test_whileWaiting_theNumbersAreZeros_andOnlyStopCanBeUsed() {
         let viewModel = makeSubject(profile: UserProfile(weightKg: Self.weightKg)).viewModel
 
         viewModel.onScreenShown()
