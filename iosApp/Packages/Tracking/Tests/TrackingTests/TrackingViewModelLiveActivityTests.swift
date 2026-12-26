@@ -14,6 +14,24 @@ import XCTest
 @MainActor
 final class TrackingViewModelLiveActivityTests: TrackingTestCase {
 
+    func test_whileWaitingForTheFirstFix_theLiveActivityStandsAtZero_andRunsFromTheFixOn() async throws {
+        let locationRepository = ChangingLocationRepository(location: TrackingFixtures.startPoint, updates: [])
+        let subject = makeSubject(changingLocationRepository: locationRepository)
+        subject.viewModel.onScreenShown()
+
+        let requested = try XCTUnwrap(subject.liveActivityClient.requested.first)
+        XCTAssertEqual(requested.state.pausedAt, requested.state.timerStart, "Held at 0:00")
+        XCTAssertNotNil(requested.staleDate, "Not a paused session")
+
+        locationRepository.setUpdates(TrackingFixtures.movingUpdates)
+        // Collects again.
+        subject.trackingSessionManager.resume()
+
+        await waitUntil { !subject.liveActivityClient.updates.isEmpty }
+        XCTAssertNil(subject.liveActivityClient.updates.first?.state.pausedAt)
+        XCTAssertEqual(subject.liveActivityClient.requested.count, 1)
+    }
+
     func test_onPauseClicked_sendsAHeldTimerToTheLiveActivity() async {
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
         let viewModel = subject.viewModel

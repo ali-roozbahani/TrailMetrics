@@ -40,7 +40,7 @@ internal fun uiTestOverrideModule(
         UiTestLocationRepository(
             walksRoute = scenario.walksRoute,
             controls = controls,
-            reportsIssueFirst = scenario.reportsLocationIssueFirst,
+            issue = scenario.locationIssue,
             holdsWalkUntilRelease = scenario.holdsWalkUntilRelease,
             onlyFix = scenario.onlyFix
         )

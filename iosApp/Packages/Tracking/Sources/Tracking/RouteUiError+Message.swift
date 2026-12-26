@@ -19,4 +19,10 @@ extension RouteUiError {
             return String(localized: "no_connection_message", bundle: .module)
         }
     }
+
+    /// Why recording could not start (design/tracking/index.html, tracking.not-started).
+    var startFailureMessage: String {
+        guard case .missingLocationPermission = onEnum(of: self) else { return message }
+        return String(localized: "Location permission is off.", bundle: .module)
+    }
 }

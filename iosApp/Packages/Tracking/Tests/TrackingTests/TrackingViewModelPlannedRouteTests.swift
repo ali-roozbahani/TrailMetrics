@@ -14,10 +14,10 @@ import XCTest
 @MainActor
 final class TrackingViewModelPlannedRouteTests: TrackingTestCase {
 
-    func test_onStartClicked_keepsThePlannedRouteInTheSessionDetails() async {
+    func test_onScreenShown_keepsThePlannedRouteInTheSessionDetails() async {
         let subject = makeSubject()
 
-        subject.viewModel.onStartClicked()
+        subject.viewModel.onScreenShown()
 
         await waitUntil { subject.viewModel.trackingState is TrackingStateTracking }
         XCTAssertEqual(
@@ -26,10 +26,10 @@ final class TrackingViewModelPlannedRouteTests: TrackingTestCase {
         )
     }
 
-    func test_onStartClicked_storesThePlannedRouteWithTheSession() async {
+    func test_onScreenShown_storesThePlannedRouteWithTheSession() async {
         let subject = makeSubject()
 
-        subject.viewModel.onStartClicked()
+        subject.viewModel.onScreenShown()
 
         await waitUntil { subject.sessionStore.storedSession?.plannedRoute == TrackingFixtures.plannedRoutePoints }
         XCTAssertEqual(subject.sessionStore.storedSession?.plannedRoute, TrackingFixtures.plannedRoutePoints)

@@ -8,8 +8,8 @@ import XCTest
 // The UI part of the two-hour tracking measurement (`tracking_2h_memory_mb`, `tracking_2h_cpu_pct`,
 // docs/performance/ios-tracking-2h.md). It is in `LaunchPerformanceTests` because that class runs on request only
 // (scripts/ios-ui-tests.sh skips it, and this test must never run in the gate). It starts a session as a user does
-// (the activity type Running, three taps on the Route map, Generate, the route's Start, the weight when asked,
-// Start), prints a marker line, and keeps the app in the foreground for the duration. The host script
+// (the activity type Running, three taps on the Route map, Generate, the route's Start, the weight when asked),
+// prints a marker line, and keeps the app in the foreground for the duration. The host script
 // scripts/perf/ios-tracking-2h.sh feeds the location and samples the app's process meanwhile; this test measures
 // nothing itself. The duration comes from the
 // runner's environment (`TEST_RUNNER_TM_TRACKING_MINUTES`, which that script sets); without it the test fails.
@@ -62,9 +62,6 @@ extension LaunchPerformanceTests {
             if startTracking.waitForExistence(timeout: 10) { startTracking.tap() }
         }
 
-        let start = app.trackingStartButton
-        XCTAssertTrue(start.waitForExistence(timeout: 30), "The Tracking screen's Start not shown")
-        start.tap()
         Self.allowSystemAlert(named: "Allow")
         let pause = app.buttons["Pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 30), "The session did not start (no Pause)")

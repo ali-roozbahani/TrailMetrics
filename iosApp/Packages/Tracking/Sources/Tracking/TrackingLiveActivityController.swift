@@ -15,6 +15,10 @@ final class TrackingLiveActivityController {
     // The id of the Activity this controller requested. Every other Activity of the attributes type is an
     // orphan of a killed process: `start` and `end` end those too.
     private var ownActivityID: String?
+
+    /// What the timer of the Activity does: it runs while recording, and is held while paused and, at 0:00, while the
+    /// session waits for its first fix. A waiting session is live all the same: it has a stale date and a heartbeat.
+    private enum Phase { case waitingForFirstFix, recording, paused }
     private let client: LiveActivityClient
     private let now: () -> Date
     private let uptime: () -> ContinuousClock.Instant
@@ -25,7 +29,7 @@ final class TrackingLiveActivityController {
     // sent yet this session" — reset in `start(activityType:)` so the very next
     // `update(...)` call (the first one of a new session) is never throttled.
     private var lastUpdateUptime: ContinuousClock.Instant?
-    private var lastUpdateWasPaused = false
+    private var lastPhase = Phase.recording
     /// The state last sent to the Activity: the heartbeat sends it again, unchanged, so the timer's anchor
     /// does not move.
     private var lastSentState: TrackingActivityAttributes.ContentState?
@@ -52,21 +56,22 @@ final class TrackingLiveActivityController {
     /// Starts the session's Live Activity and ends every other one the system holds for the app (the one of
     /// a killed process after a restore). The existing ids are read before the request, so the new Activity
     /// is never among those ended.
-    func start(activityType: String) {
+    func start(activityType: String, isWaitingForFirstFix: Bool = false) {
         if let ownActivityID, client.existingIDs.contains(ownActivityID) { return }
         guard client.areActivitiesEnabled else { return }
 
         let orphanIDs = client.existingIDs
+        let phase: Phase = isWaitingForFirstFix ? .waitingForFirstFix : .recording
         let initialState = contentState(
-            distanceMeters: 0, elapsedMillis: 0, currentSpeedMetersPerSecond: nil, isPaused: false
+            distanceMeters: 0, elapsedMillis: 0, currentSpeedMetersPerSecond: nil, phase: phase
         )
         ownActivityID = client.request(
             activityType: activityType,
             state: initialState,
-            staleDate: staleDate(isPaused: false)
+            staleDate: staleDate(phase: phase)
         )
         lastUpdateUptime = nil
-        lastUpdateWasPaused = false
+        lastPhase = phase
         lastSentState = initialState
         startHeartbeat()
 
@@ -118,13 +123,22 @@ final class TrackingLiveActivityController {
     /// between the fix and the call. A larger difference (time that was not accounted) moves the timer and is sent.
     nonisolated static let timerAnchorTolerance: TimeInterval = 0.1
 
-    func update(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?, isPaused: Bool) {
+    func update(
+        distanceMeters: Double,
+        elapsedMillis: Int64,
+        currentSpeedMetersPerSecond: Double?,
+        isPaused: Bool,
+        isWaitingForFirstFix: Bool = false
+    ) {
         guard let ownActivityID else { return }
 
+        let phase: Phase = isPaused ? .paused : isWaitingForFirstFix ? .waitingForFirstFix : .recording
+        // Still 0 m at 0:00. The timer's anchor has moved with the clock, which `showsTheSame` would take for news.
+        if phase == .waitingForFirstFix, lastPhase == .waitingForFirstFix { return }
         let sentAt = uptime()
-        // A change between Running and Paused is sent at once: the timer would otherwise keep running (or
+        // A change between waiting, recording and paused is sent at once: the timer would otherwise keep running (or
         // stay held) on the lock screen until the next update, and a paused session sends none.
-        let isTransition = isPaused != lastUpdateWasPaused
+        let isTransition = phase != lastPhase
         if !isTransition, let lastUpdateUptime, sentAt - lastUpdateUptime < Self.minimumUpdateInterval {
             return
         }
@@ -132,32 +146,33 @@ final class TrackingLiveActivityController {
             distanceMeters: distanceMeters,
             elapsedMillis: elapsedMillis,
             currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
-            isPaused: isPaused
+            phase: phase
         )
         // Nothing new to show: not sent. The stale date is renewed by the heartbeat.
         if !isTransition, let lastSentState, Self.showsTheSame(state, lastSentState, locale: locale) {
             return
         }
         lastUpdateUptime = sentAt
-        lastUpdateWasPaused = isPaused
+        lastPhase = phase
         lastSentState = state
-        if isPaused { stopHeartbeat() } else { startHeartbeat() }
+        if phase == .paused { stopHeartbeat() } else { startHeartbeat() }
         // Read at the send, not when the Task runs: a Pause clears the date (nil), a fix renews it from now.
-        let staleDate = staleDate(isPaused: isPaused)
+        let staleDate = staleDate(phase: phase)
 
         Task { [client] in
             await client.update(id: ownActivityID, state: state, staleDate: staleDate)
         }
     }
 
-    /// One heartbeat: while Tracking, the last state again with a fresh stale date. Skipped while Paused, with
-    /// no Activity, or right after an update of a fix (which carried a fresh stale date itself).
+    /// One heartbeat: while Tracking, waiting for the first fix included, the last state again with a fresh stale date.
+    /// Skipped while Paused, with no Activity, or right after an update of a fix (which carried a fresh stale date
+    /// itself).
     func sendHeartbeat() {
-        guard let ownActivityID, let lastSentState, !lastUpdateWasPaused else { return }
+        guard let ownActivityID, let lastSentState, lastPhase != .paused else { return }
         let sentAt = uptime()
         if let lastUpdateUptime, sentAt - lastUpdateUptime < Self.minimumUpdateInterval { return }
         lastUpdateUptime = sentAt
-        let staleDate = staleDate(isPaused: false)
+        let staleDate = staleDate(phase: lastPhase)
         Task { [client] in
             await client.update(id: ownActivityID, state: lastSentState, staleDate: staleDate)
         }
@@ -204,19 +219,19 @@ final class TrackingLiveActivityController {
     }
 
     /// The timer is anchored to a date, so the system draws the elapsed time on its own: the start is now
-    /// minus the elapsed time, and while paused the timer is held at now.
+    /// minus the elapsed time, and while it does not run (paused, or no fix yet) the timer is held at now.
     private func contentState(
         distanceMeters: Double,
         elapsedMillis: Int64,
         currentSpeedMetersPerSecond: Double?,
-        isPaused: Bool
+        phase: Phase
     ) -> TrackingActivityAttributes.ContentState {
         let reference = now()
         return TrackingActivityAttributes.ContentState(
             distanceMeters: distanceMeters,
             currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
             timerStart: reference.addingTimeInterval(-Double(elapsedMillis) / 1000),
-            pausedAt: isPaused ? reference : nil
+            pausedAt: phase == .recording ? nil : reference
         )
     }
 
@@ -225,8 +240,8 @@ final class TrackingLiveActivityController {
     /// nothing is suspended by the system (no location updates keep it running), so a stale date would mark a
     /// live paused session stale; and a paused Activity shows the same, process alive or not (a held timer, and
     /// the app offers Resume when opened).
-    private func staleDate(isPaused: Bool) -> Date? {
-        isPaused ? nil : now().addingTimeInterval(Self.staleInterval)
+    private func staleDate(phase: Phase) -> Date? {
+        phase == .paused ? nil : now().addingTimeInterval(Self.staleInterval)
     }
 
     // Called once per session (TrackingViewModel.endLiveActivity()): when it is saved or discarded from the stop
@@ -241,7 +256,7 @@ final class TrackingLiveActivityController {
             distanceMeters: distanceMeters,
             elapsedMillis: elapsedMillis,
             currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
-            isPaused: true
+            phase: .paused
         )
 
         // This controller's Activity keeps the final totals for a few seconds; any other one (an orphan of

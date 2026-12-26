@@ -34,11 +34,13 @@ func savedSessionOffer(
     )
 }
 
-/// Whether the app is still reading the stored session. The one thing `TrackingViewModel` needs from
-/// `SavedSessionOfferModel`: Start is not offered while it is true.
+/// How the app's read of the stored session stands: what `TrackingViewModel` needs from `SavedSessionOfferModel`.
 @MainActor
 public protocol StoredSessionReadState: AnyObject {
+    /// The app is still reading: nothing starts.
     var isRestoring: Bool { get }
+    /// The read failed, so a session may still be stored: a new one would replace it, and only the user starts one.
+    var hasReadFailed: Bool { get }
 }
 
 /// Restores the stored tracking session once per app launch and publishes the Tracking route to offer.
@@ -50,6 +52,8 @@ public final class SavedSessionOfferModel: ObservableObject, StoredSessionReadSt
     @Published public private(set) var offer: AppRouteTracking?
     /// The stored session could not be read: nothing is offered, and it stays stored for the next start.
     @Published public private(set) var restoreFailed = false
+    /// As `restoreFailed`, but it stays true once the alert about it is answered.
+    public private(set) var hasReadFailed = false
     /// True from the launch until the stored session has been read (or the read failed). Start is not
     /// offered while it is true: a session started during the read would make `restore()` return the live
     /// state without restoring, and its first save would replace the stored one. Android's `isRestoring`.
@@ -111,6 +115,7 @@ public final class SavedSessionOfferModel: ObservableObject, StoredSessionReadSt
             hasRestored = false
         } catch {
             restoreFailed = true
+            hasReadFailed = true
             isRestoring = false
         }
     }

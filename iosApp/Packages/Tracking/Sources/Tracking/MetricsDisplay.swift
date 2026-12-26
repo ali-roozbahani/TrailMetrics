@@ -62,6 +62,32 @@ struct MetricsDisplay: View {
     }
 }
 
+/// design/tracking/spec.md, tracking.waiting.
+struct FindingLocationChip: View {
+    var body: some View {
+        Text("Finding your location…", bundle: .module)
+            .font(TrailFont.labelLarge)
+            .foregroundStyle(TrailColor.onWarningContainer)
+            .padding(.horizontal, TrailSpacing.space3)
+            .padding(.vertical, TrailSpacing.space2)
+            .background(TrailColor.warningContainer, in: Capsule())
+    }
+}
+
+/// Why recording could not start (design/tracking/spec.md, tracking.not-started).
+struct StartFailureMessage: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(TrailFont.bodyMedium)
+            .foregroundStyle(TrailColor.inverseOnSurface)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(TrailSpacing.space4)
+            .background(TrailColor.inverseSurface, in: RoundedRectangle(cornerRadius: TrailRadius.radiusSm))
+    }
+}
+
 private struct TrackingMetricCell: View {
     let label: Text
     let value: String

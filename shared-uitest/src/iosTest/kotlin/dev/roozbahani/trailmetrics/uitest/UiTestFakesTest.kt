@@ -324,25 +324,54 @@ class UiTestFakesTest {
     }
 
     @Test
-    fun `LocationIssueThenFailedSessionSave reports an issue then a fix and fails saves only after it`() =
+    fun `LocationIssueThenFailedSessionSave reports an issue between two fixes and fails saves only after it`() =
         runTest {
             val launch = launchUiTest(UiTestScenario.LocationIssueThenFailedSessionSave)
             val store = KoinPlatform.getKoin().get<TrackingSessionStore>()
-            store.save(UiTestFixtures.pausedSession)
+            val points = UiTestFixtures.route.points.map { it.coordinates }
             val updates = mutableListOf<LocationUpdate>()
 
             val collector = backgroundScope.launch { launch.location.observeLocationUpdates().toList(updates) }
             testScheduler.runCurrent()
+            assertEquals(points[1], assertIs<LocationUpdate.Success>(updates.single()).coordinates)
+            store.save(UiTestFixtures.pausedSession)
 
-            assertEquals(3, updates.takeWhile { it is LocationUpdate.Unavailable }.size)
-            assertIs<RouteError.LocationUnavailable>(assertIs<LocationUpdate.Unavailable>(updates.first()).reason)
-            assertEquals(
-                UiTestFixtures.route.points[1].coordinates,
-                assertIs<LocationUpdate.Success>(updates.drop(3).single()).coordinates
-            )
+            launch.controls.releaseHeldCalls()
+            testScheduler.runCurrent()
+
+            assertLocationIssue(updates.drop(1).dropLast(1))
+            assertEquals(points[2], assertIs<LocationUpdate.Success>(updates.last()).coordinates)
             assertTrue(collector.isActive, "the location flow completed")
             assertFailsWith<IllegalStateException> { store.save(UiTestFixtures.pausedSession) }
         }
+
+    @Test
+    fun `NoLocationAtFirst reports an issue once released and a fix to every later collection`() = runTest {
+        val launch = launchUiTest(UiTestScenario.NoLocationAtFirst)
+        val first = mutableListOf<LocationUpdate>()
+        val firstCollector = backgroundScope.launch { launch.location.observeLocationUpdates().toList(first) }
+        testScheduler.runCurrent()
+        assertEquals(emptyList(), first, "updates before the release")
+
+        launch.controls.releaseHeldCalls()
+        testScheduler.runCurrent()
+
+        assertLocationIssue(first)
+        assertTrue(firstCollector.isActive, "the location flow completed")
+        val second = mutableListOf<LocationUpdate>()
+        backgroundScope.launch { launch.location.observeLocationUpdates().toList(second) }
+        testScheduler.runCurrent()
+        assertEquals(
+            UiTestFixtures.route.points[1].coordinates,
+            assertIs<LocationUpdate.Success>(second.single()).coordinates
+        )
+    }
+
+    /** Three unavailable updates: the number after which the session manager reports a location issue. */
+    private fun assertLocationIssue(updates: List<LocationUpdate>) {
+        assertEquals(3, updates.size)
+        updates.forEach { assertIs<RouteError.LocationUnavailable>(assertIs<LocationUpdate.Unavailable>(it).reason) }
+    }
 
     @Test
     fun `the Repeat route scenarios emit their one fix and stay open`() = runTest {
@@ -394,7 +423,7 @@ class UiTestFakesTest {
     @Test
     fun `scenarios that do not walk emit no location update and stay open`() = runTest {
         val silent = UiTestScenario.entries
-            .filterNot { it.walksRoute || it.reportsLocationIssueFirst || it.onlyFix != null }
+            .filterNot { it.walksRoute || it.locationIssue != null || it.onlyFix != null }
         silent.forEach { scenario ->
             val launch = launchUiTest(scenario)
             val updates = mutableListOf<LocationUpdate>()

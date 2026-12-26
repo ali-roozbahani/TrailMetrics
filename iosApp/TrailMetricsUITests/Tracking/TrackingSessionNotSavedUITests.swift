@@ -23,10 +23,6 @@ final class TrackingSessionNotSavedUITests: XCTestCase {
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
 
-        let startButton = app.trackingStartButton
-        XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
-        startButton.tap()
-
         let message = "Your recording may not be saved. Finish and save it before you close the app."
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "No alert after the failed save")
