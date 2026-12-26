@@ -4,7 +4,7 @@
 //
 //  The map decisions that need no map: which lines are drawn, what changes between two updates and what the camera
 //  does. The recorded lines are `domain`'s `pathLines`, as Android's `recordedLines`; the camera
-//  follows the same rule as Android's `cameraPlanFor` (TrackingViewModel.kt).
+//  follows the same rule as Android's `cameraPlanFor` (TrackingCameraPlan.kt).
 //
 
 import DesignSystem
