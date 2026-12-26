@@ -4,7 +4,7 @@
 //
 //  The Live Activity's Stop with the app alive: the app target's intent discards the session through the manager
 //  (`discardLiveOrStored()`), outside this screen, and the shown tracking screen leaves for the Route screen
-//  (`.dismissed`). The ends this screen makes itself pass through Finished and do not leave this way.
+//  (`.dismissed`). The ends this screen makes itself do not leave this way.
 //
 
 import SharedKit

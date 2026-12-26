@@ -151,6 +151,7 @@ class UiTestEntryTest {
             val first = doInitKoinIosForUiTest(scenario)
             first.releaseHeldCalls()
             val firstHistory = KoinHelper().getActivityHistoryRepository()
+            useUpFailingSave(scenario, firstHistory)
             firstHistory.saveActivity(newActivity)
             useUpOfflineDirectionsCall(scenario)
             KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft(), ActivityType.Running)

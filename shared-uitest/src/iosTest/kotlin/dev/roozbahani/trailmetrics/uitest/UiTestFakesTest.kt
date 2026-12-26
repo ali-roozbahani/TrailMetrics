@@ -49,6 +49,8 @@ class UiTestFakesTest {
             val emissions = mutableListOf<List<ActivitySummary>>()
             val collector = backgroundScope.launch { launch.history.observeActivities().toList(emissions) }
             testScheduler.runCurrent()
+            useUpFailingSave(scenario, launch.history)
+            testScheduler.runCurrent()
             assertEquals(listOf(initial.map { it.toSummary() }), emissions, "$scenario: first emission")
 
             val id = launch.history.saveActivity(newActivity)
@@ -257,12 +259,14 @@ class UiTestFakesTest {
     }
 
     @Test
-    fun `of the in-memory stores only RestoredPausedSession's stores a session and it restores as Paused`() = runTest {
-        inMemorySessionStoreScenarios().filterNot { it == UiTestScenario.RestoredPausedSession }.forEach { scenario ->
+    fun `of the in-memory stores only two store a session and it restores as Paused`() = runTest {
+        val storing = inMemorySessionStoreScenarios().filter { scenario ->
             launchUiTest(scenario).controls.releaseHeldCalls()
-            assertNull(KoinPlatform.getKoin().get<TrackingSessionStore>().load(), "$scenario: stored session")
+            val stored = KoinPlatform.getKoin().get<TrackingSessionStore>().load()
             stopKoin()
+            stored != null
         }
+        assertEquals(listOf(UiTestScenario.RestoredPausedSession, UiTestScenario.FailedSavesAtStop), storing)
         launchUiTest(UiTestScenario.RestoredPausedSession)
 
         val restored = KoinPlatform.getKoin().get<TrackingSessionManager>().restore()
@@ -304,6 +308,19 @@ class UiTestFakesTest {
             }
             stopKoin()
         }
+    }
+
+    @Test
+    fun `FailedSavesAtStop fails the save of a Paused session only once a Tracking one was saved`() = runTest {
+        launchUiTest(UiTestScenario.FailedSavesAtStop)
+        val store = KoinPlatform.getKoin().get<TrackingSessionStore>()
+        val paused = UiTestFixtures.pausedSession
+        val metrics = assertIs<TrackingState.Paused>(paused.state).metrics
+
+        store.save(paused)
+        store.save(paused.copy(state = TrackingState.Tracking(metrics)))
+
+        assertFailsWith<IllegalStateException> { store.save(paused) }
     }
 
     @Test
