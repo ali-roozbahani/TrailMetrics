@@ -160,34 +160,6 @@ struct TrackingMapView: UIViewRepresentable {
         }
     }
 
-    private func update(
-        _ line: inout GMSPolyline?,
-        to points: [Coordinates],
-        color: UIColor,
-        layer: Int32,
-        on mapView: GMSMapView
-    ) {
-        guard !points.isEmpty else {
-            line?.map = nil
-            line = nil
-            return
-        }
-        let path = GMSMutablePath()
-        for point in points {
-            path.add(point.locationCoordinate)
-        }
-        if let line {
-            line.path = path
-        } else {
-            let polyline = GMSPolyline(path: path)
-            polyline.strokeWidth = 4
-            polyline.strokeColor = color
-            polyline.zIndex = layer
-            polyline.map = mapView
-            line = polyline
-        }
-    }
-
     /// Moves the camera so that all of `path` is in the free box. False when it did not move: there is no path or no
     /// size, or a Finish before this one moved it already.
     private static func showWholePath(_ path: [Coordinates], on mapView: GMSMapView) -> Bool {

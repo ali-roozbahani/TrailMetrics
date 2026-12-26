@@ -1,5 +1,5 @@
 //
-//  TrackingMapView+Coordinates.swift
+//  TrackingMapView+GoogleMaps.swift
 //  Tracking
 //
 //  Between the types of the map's decisions and those of the Maps SDK.
@@ -52,5 +52,36 @@ extension GMSMapView {
         padding = .zero
         padding = current
         moveCamera(GMSCameraUpdate.setCamera(camera))
+    }
+}
+
+extension TrackingMapView {
+    /// Draws `points` with `line`: updated in place, new when there is none, removed when there are no points.
+    func update(
+        _ line: inout GMSPolyline?,
+        to points: [Coordinates],
+        color: UIColor,
+        layer: Int32,
+        on mapView: GMSMapView
+    ) {
+        guard !points.isEmpty else {
+            line?.map = nil
+            line = nil
+            return
+        }
+        let path = GMSMutablePath()
+        for point in points {
+            path.add(point.locationCoordinate)
+        }
+        if let line {
+            line.path = path
+        } else {
+            let polyline = GMSPolyline(path: path)
+            polyline.strokeWidth = 4
+            polyline.strokeColor = color
+            polyline.zIndex = layer
+            polyline.map = mapView
+            line = polyline
+        }
     }
 }
