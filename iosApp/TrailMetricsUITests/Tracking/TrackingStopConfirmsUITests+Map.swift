@@ -11,9 +11,6 @@ import XCTest
 // is the longer the closer the zoom.
 extension TrackingStopConfirmsUITests {
 
-    /// `location` of design/tokens.json, light.
-    private static let locationColor = TokenColor(hex: "#1a73e8")
-
     @MainActor
     func test_aPan_stopsTheFollowing_untilRecenter() throws {
         let app = launchedWithRestoredSession()
@@ -87,11 +84,12 @@ extension TrackingStopConfirmsUITests {
     @MainActor
     func test_afterAFailedSaveAndResume_theMapHasItsZoomAgain() throws {
         let app = launchedWithRestoredSession(scenario: "FailedSavesAtStop")
-        resumeRestoredSession(in: app)
+        // Re-center before Resume keeps the zoom of the whole path; Resume alone would follow at the usual one.
         app.panTrackingMap()
         app.buttons["Re-center"].tap()
+        resumeRestoredSession(in: app)
         let middle = middleOfFreeMap(in: app)
-        try expectLocation(at: middle, in: app, "after Re-center")
+        try expectLocation(at: middle, in: app, "after Re-center and Resume")
         XCTAssertTrue(try isLineLong(under: middle, in: app), "The line is short before the save")
 
         app.buttons["Stop"].tap()
@@ -128,25 +126,23 @@ extension TrackingStopConfirmsUITests {
 
     /// Where 2D keeps the location: the middle between the Back row and the logo's gap above the controls.
     @MainActor
-    private func middleOfFreeMap(in app: XCUIApplication) -> CGPoint {
-        CGPoint(x: app.frame.midX, y: (app.buttons["Back"].frame.maxY + app.buttons["Stop"].frame.minY - 8) / 2)
+    func middleOfFreeMap(in app: XCUIApplication, above control: String = "Stop") -> CGPoint {
+        // The map's Start, not those of the Route screen under this one.
+        let button = control == "Start" ? app.trackingStartButton : app.buttons[control]
+        return CGPoint(x: app.frame.midX, y: (app.buttons["Back"].frame.maxY + button.frame.minY - 8) / 2)
     }
 
     @MainActor
-    private func isLocation(at point: CGPoint, in app: XCUIApplication) throws -> Bool {
-        let pixels = try ScreenPixels(screenshot: app.screenshot())
-        return pixels.matches(
-            column: Int(point.x * pixels.scale), row: Int(point.y * pixels.scale),
-            color: Self.locationColor, tolerance: 24
-        )
+    func isLocation(at point: CGPoint, in app: XCUIApplication) throws -> Bool {
+        try ScreenPixels(uprightScreen: .main).isLocation(at: point)
     }
 
     @MainActor
-    private func expectLocation(at point: CGPoint, in app: XCUIApplication, _ step: String) throws {
+    func expectLocation(at point: CGPoint, in app: XCUIApplication, _ step: String) throws {
         let deadline = Date().addingTimeInterval(10)
         while try !isLocation(at: point, in: app) {
             guard Date() < deadline else {
-                let picture = XCTAttachment(screenshot: app.screenshot())
+                let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 picture.lifetime = .keepAlways
                 add(picture)
                 XCTFail("The location is not at \(point) \(step)")
@@ -172,8 +168,17 @@ extension TrackingStopConfirmsUITests {
     /// the zoom of a picture (15 at most) they end after 70.
     @MainActor
     private func isLineLong(under location: CGPoint, in app: XCUIApplication) throws -> Bool {
-        let pixels = try ScreenPixels(screenshot: app.screenshot())
+        let pixels = try ScreenPixels(uprightScreen: .main)
         let end = CGPoint(x: location.x, y: location.y + 160)
         return pixels.coverage(of: .primary(dark: false), from: location, to: end) > 0.9
+    }
+}
+
+extension ScreenPixels {
+    /// Whether the pixel at `point` (points) has the color of the location, `location` of design/tokens.json, light.
+    func isLocation(at point: CGPoint) -> Bool {
+        matches(
+            column: Int(point.x * scale), row: Int(point.y * scale), color: TokenColor(hex: "#1a73e8"), tolerance: 24
+        )
     }
 }
