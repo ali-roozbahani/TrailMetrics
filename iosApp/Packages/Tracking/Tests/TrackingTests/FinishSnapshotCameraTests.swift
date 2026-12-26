@@ -42,6 +42,17 @@ final class FinishSnapshotCameraTests: XCTestCase {
         assertFree(box, cardWidth: 370)
     }
 
+    /// Whatever view the map shows (design/tracking/spec.md: the picture is the same for every way of saving).
+    func test_thePicture_isFlatAndNorthUp_andNotCloserThanTheLiveMap() {
+        let center = TrackingFixtures.startPoint
+
+        XCTAssertEqual(
+            FinishSnapshotCamera.position(center: center, zoom: 12.5),
+            TrackingCameraPosition(target: center, zoom: 12.5, bearing: 0, viewingAngle: 0)
+        )
+        XCTAssertEqual(FinishSnapshotCamera.position(center: center, zoom: 19).zoom, FinishSnapshotCamera.maxZoom)
+    }
+
     func test_aMapWithoutASize_hasNoFreeBox() {
         XCTAssertEqual(FinishSnapshotCamera.freeBox(mapSize: .zero), .zero)
     }

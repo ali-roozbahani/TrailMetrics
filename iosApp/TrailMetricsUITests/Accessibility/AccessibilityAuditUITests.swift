@@ -99,6 +99,8 @@ final class AccessibilityAuditUITests: XCTestCase {
     func test_trackingScreen_passesTheAccessibilityAudit() throws {
         let app = XCUIApplication.launched(scenario: "RestoredPausedSession")
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "Tracking screen not shown")
+        // With Re-center, which is there only after the map was moved.
+        app.panTrackingMap()
 
         try audit(app, screen: "Tracking")
     }

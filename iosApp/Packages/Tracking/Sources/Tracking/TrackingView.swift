@@ -12,6 +12,7 @@ public struct TrackingView: View {
     /// The one source of "the app is still reading the stored session". The view observes it so that recording
     /// starts when the read ends (`viewModel.onScreenShown()`); the view model reads it too.
     @ObservedObject private var savedSessionOffer: SavedSessionOfferModel
+    @StateObject private var mapViewMode: MapViewModeModel
     @Environment(\.dismiss) private var dismiss
     /// The finish card's sizes, from design/tracking/index.html.
     private static let finishButtonHeight: CGFloat = 50
@@ -33,6 +34,8 @@ public struct TrackingView: View {
     @State private var mapEdges: ClosedRange<CGFloat> = 0...0
     @State private var topMaxY: CGFloat = 0
     @State private var controlsMinY: CGFloat = 0
+    /// False from a move of the map by hand until Re-center.
+    @State private var isMapFollowing = true
 
     public init(
         activityType: ActivityType,
@@ -40,8 +43,10 @@ public struct TrackingView: View {
         startPoint: Coordinates,
         savedSessionOffer: SavedSessionOfferModel,
         opensRestoredSession: Bool = false,
-        notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
+        notificationCenter: any NotificationCenterClient = UserNotificationCenterClient(),
+        mapViewModeRepository: MapViewModeRepository = KoinHelper().mapViewModeRepository
     ) {
+        _mapViewMode = StateObject(wrappedValue: MapViewModeModel(repository: mapViewModeRepository))
         self.savedSessionOffer = savedSessionOffer
         _viewModel = StateObject(wrappedValue: TrackingViewModel(
             activityType: activityType,
@@ -61,9 +66,17 @@ public struct TrackingView: View {
                 traveledSegment: viewModel.routeProgress?.traveledSegment ?? [],
                 recordedPath: viewModel.recordedPath,
                 recordedLines: viewModel.recordedLines,
-                currentLocation: viewModel.recordedPath.last,
-                padding: trackingMapPadding(mapEdges: mapEdges, topMaxY: topMaxY, controlsMinY: controlsMinY),
-                isSaving: viewModel.isSaveRunning,
+                camera: TrackingCameraRequest(
+                    mode: mapViewMode.mode,
+                    isModeRead: mapViewMode.isRead,
+                    heading: viewModel.pathHeading.degrees,
+                    location: viewModel.recordedPath.last ?? viewModel.startPoint,
+                    isFollowing: isMapFollowing,
+                    isSaving: viewModel.isSaveRunning,
+                    padding: trackingMapPadding(mapEdges: mapEdges, topMaxY: topMaxY, controlsMinY: controlsMinY),
+                    mapHeight: mapEdges.upperBound - mapEdges.lowerBound
+                ),
+                onMovedByHand: { isMapFollowing = false },
                 snapshotRequestID: $snapshotRequestID,
                 onSnapshotReady: handleSnapshotReady
             )
@@ -86,6 +99,14 @@ public struct TrackingView: View {
                 Spacer(minLength: 0)
                 bottomArea
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { controlsMinY = $0 }
+                    // An overlay: the controls' edge, and so the map's padding, stays as it is when it appears.
+                    .overlay(alignment: .top) {
+                        if !isMapFollowing {
+                            RecenterButton { isMapFollowing = true }
+                                .padding(.bottom, TrailSpacing.space2)
+                                .frame(height: 0, alignment: .bottom)
+                        }
+                    }
             }
             .padding(.horizontal, TrailSpacing.space3)
             .padding(.bottom, TrailSpacing.space5)
@@ -108,6 +129,7 @@ public struct TrackingView: View {
             content: { stopSheet }
         )
         .onChange(of: savedSessionOffer.isRestoring, initial: true) { viewModel.onScreenShown() }
+        .task { await mapViewMode.observe() }
         .task {
             for await event in viewModel.makeEventsStream() {
                 handle(event)
@@ -181,12 +203,27 @@ public struct TrackingView: View {
                 // Clear of the round buttons on both sides.
                 .padding(.horizontal, TrailSpacing.touchIOS + TrailSpacing.space2)
                 HStack(spacing: 0) {
-                    RoundMapButton(systemImage: "chevron.left", label: Text("Back", bundle: .module), action: goBack)
-                    // The right end is the place of the 2D/3D button (design/tracking/spec.md, "Layout").
+                    RoundMapButton(
+                        face: .symbol("chevron.left"), label: Text("Back", bundle: .module), action: goBack
+                    )
                     Spacer(minLength: 0)
+                    if viewModel.startFailure == nil { mapViewButton }
                 }
             }
         }
+    }
+
+    /// It names the view it switches to.
+    private var mapViewButton: some View {
+        let isTo3D = mapViewMode.otherMode == .threeD
+        return RoundMapButton(
+            face: .text(isTo3D ? Text("3D", bundle: .module) : Text("2D", bundle: .module)),
+            label: isTo3D ? Text("Switch to 3D", bundle: .module) : Text("Switch to 2D", bundle: .module)
+        ) {
+            mapViewMode.onSwitchClicked { viewModel.emit(.showError(RouteUiErrorGeneral.shared)) }
+        }
+        // The map shows the picture's view meanwhile.
+        .disabled(viewModel.isSaveRunning)
     }
 
     private func goBack() {
