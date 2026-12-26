@@ -118,6 +118,29 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         rule.onNodeWithContentDescription(string(R.string.cd_navigate_back)).performClick()
     }
 
+    /** The 2D/3D button, by the view it names: [R.string.cd_switch_to_2d] or [R.string.cd_switch_to_3d]. */
+    fun clickMapView(@StringRes label: Int) = apply {
+        rule.onNodeWithContentDescription(string(label)).assertIsEnabled().performClick()
+    }
+
+    fun assertMapViewButton(@StringRes label: Int) = apply {
+        MAP_VIEW_BUTTONS.forEach {
+            val button = rule.onNodeWithContentDescription(string(it))
+            if (it == label) button.assertIsDisplayed() else button.assertDoesNotExist()
+        }
+    }
+
+    fun assertMapViewButtonNotShown() = apply {
+        MAP_VIEW_BUTTONS.forEach { rule.onNodeWithContentDescription(string(it)).assertDoesNotExist() }
+    }
+
+    fun clickRecenter() = apply { button(R.string.btn_map_recenter).performClick() }
+
+    fun assertRecenterShown(isShown: Boolean) = apply {
+        val recenter = button(R.string.btn_map_recenter)
+        if (isShown) recenter.assertIsDisplayed() else recenter.assertDoesNotExist()
+    }
+
     /** The system back gesture or key. */
     fun pressSystemBack() = apply {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -461,6 +484,8 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
 
         val SHEET_BUTTONS =
             listOf(R.string.btn_stop_sheet_save, R.string.btn_tracking_resume, R.string.btn_tracking_discard)
+
+        val MAP_VIEW_BUTTONS = listOf(R.string.cd_switch_to_2d, R.string.cd_switch_to_3d)
 
         val CONTROL_BUTTONS = listOf(
             R.string.btn_tracking_start,

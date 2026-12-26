@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.toUiError
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.PathLine
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
@@ -19,6 +20,7 @@ import dev.roozbahani.trailmetrics.domain.model.canBeSaved
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.model.pathLines
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -51,7 +53,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,7 @@ class TrackingViewModel(
     private val plannedRoutePoints: List<Coordinates>,
     private val clock: Clock,
     private val snapshotFileDeleter: SnapshotFileDeleter,
+    mapViewModeRepository: MapViewModeRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -106,6 +108,10 @@ class TrackingViewModel(
     private val _userProfile = MutableStateFlow<UserProfile?>(null)
 
     private val _events = Channel<TrackingEvent>(Channel.BUFFERED)
+
+    private val mapViewChoice = MapViewChoice(mapViewModeRepository, viewModelScope) {
+        _events.send(TrackingEvent.ShowError(RouteUiError.General))
+    }
 
     /** As the manager's `locationIssues`: an issue that nothing collects is dropped. */
     private val locationIssueEvents = MutableSharedFlow<TrackingEvent>(extraBufferCapacity = 1)
@@ -190,12 +196,24 @@ class TrackingViewModel(
         initialValue = trackingSessionManager.currentState.value.displayedElapsedMillis(clock.elapsedRealtimeMillis())
     )
 
-    private val initialState = TrackingScreenState(plannedRoutePoints = plannedRoutePoints, isRestoring = true)
+    private val initialState = TrackingScreenState(
+        plannedRoutePoints = plannedRoutePoints,
+        isRestoring = true,
+        // Read here too, so the first frame is not in the other view.
+        knownMapViewMode = mapViewModeRepository.mapViewMode.value
+    )
+
+    /**
+     * The state before the next one. Kept here and not in the flow, which starts again when the app comes back from the
+     * background: it would first show [initialState], a screen without its session.
+     */
+    private var lastState = initialState
 
     /**
      * Conflated, as a `StateFlow` is: a screen that is slower than the updates gets the latest state, never a queue of
      * them (`tm-robustness` P4). Each state's [TrackingScreenState.recordedLines] reuse the lines of the state before,
-     * so a new point gives the map one new line to draw, not the whole path (`domain`'s `pathLines`).
+     * so a new point gives the map one new line to draw, not the whole path (`domain`'s `pathLines`), and the heading
+     * goes on from the one before ([PathHeading]).
      */
     val state: StateFlow<TrackingScreenState> = combine(
         trackingSessionManager.currentState,
@@ -209,8 +227,8 @@ class TrackingViewModel(
             stopSheetError,
             ::ScreenStatus
         ),
-        recordingStart.status
-    ) { managerState, routeProgress, userProfile, status, startStatus ->
+        combine(recordingStart.status, mapViewChoice.mode, ::Pair)
+    ) { managerState, routeProgress, userProfile, status, (startStatus, mapViewMode) ->
         val trackingState = when (managerState) {
             is TrackingState.Finished -> discardedPausedSession ?: managerState
             is TrackingState.Paused -> recordingStart.endingSession ?: managerState
@@ -231,10 +249,14 @@ class TrackingViewModel(
             stopSheetError = status.stopSheetError,
             isStartDue = startStatus.isDue && isIdle,
             notStartedReason = startStatus.notStartedReason.takeIf { isIdle },
-            isSessionGone = startStatus.isSessionGone
+            isSessionGone = startStatus.isSessionGone,
+            knownMapViewMode = mapViewMode
         )
-    }.scan(initialState) { shown, next ->
-        next.copy(recordedLines = next.currentMetrics?.pathLines(shown.recordedLines).orEmpty())
+    }.map { next ->
+        next.copy(
+            recordedLines = next.currentMetrics?.pathLines(lastState.recordedLines).orEmpty(),
+            pathHeading = lastState.pathHeading.after(next.currentPath)
+        ).also { lastState = it }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
@@ -264,6 +286,7 @@ class TrackingViewModel(
             TrackingAction.CloseStopSheet -> leavePause { closeStopRequest() }
             TrackingAction.Discard -> discard()
             is TrackingAction.Finish -> finish(action.snapshotFilePath)
+            TrackingAction.SwitchMapView -> mapViewChoice.switch()
             TrackingAction.SessionNotSavedShown -> trackingSessionManager.unsavedSessionWarning.markShown()
         }
     }
@@ -453,8 +476,15 @@ data class TrackingScreenState(
     /** Why no session runs, or null: the message of the not-started state, in which Start is offered. */
     val notStartedReason: NotStartedReason? = null,
     /** The session this screen showed was ended by something else: the screen is left. */
-    val isSessionGone: Boolean = false
+    val isSessionGone: Boolean = false,
+    /** The chosen view of the map; null until the stored choice is read. */
+    val knownMapViewMode: MapViewMode? = null,
+    /** The heading at the end of [currentPath]; the ViewModel sets it from the one of its previous state. */
+    val pathHeading: PathHeading = PathHeading()
 ) {
+    val mapViewMode: MapViewMode
+        get() = knownMapViewMode ?: MapViewMode.TwoD
+
     val currentPath: List<Coordinates>
         get() = trackingState.sessionMetrics()?.path.orEmpty()
 
@@ -541,23 +571,6 @@ data class TrackingScreenState(
     }
 }
 
-private const val MIN_POINTS_FOR_LINE = 2
-
-/** What the camera does when the recorded path changes. */
-enum class CameraPlan { None, FitPath, FollowLastPoint }
-
-/**
- * Decides the camera for [path]. [pathAlreadySeen] is true once a non-empty path has been handled.
- * A restored session arrives with a path of two or more points as its first non-empty path: fit
- * it once. A live session starts with one point, so it is never fitted and follows the last point,
- * as does every later change.
- */
-fun cameraPlanFor(path: List<Coordinates>, pathAlreadySeen: Boolean): CameraPlan = when {
-    path.isEmpty() -> CameraPlan.None
-    !pathAlreadySeen && path.size >= MIN_POINTS_FOR_LINE -> CameraPlan.FitPath
-    else -> CameraPlan.FollowLastPoint
-}
-
 /**
  * Where the map shows the location: nowhere until the session has its first fix, and nowhere without a session. The
  * first point of [path] is where the session was started, not a fix of it (`domain`'s `isWaitingForFirstFix`, which
@@ -580,6 +593,8 @@ sealed interface TrackingAction {
 
     /** The stop sheet was closed without an answer: the session goes on as it was before [Stop]. */
     data object CloseStopSheet : TrackingAction
+
+    data object SwitchMapView : TrackingAction
 
     /** Finish on the completed card, or Save on the stop sheet. */
     data class Finish(val snapshotFilePath: String?) : TrackingAction

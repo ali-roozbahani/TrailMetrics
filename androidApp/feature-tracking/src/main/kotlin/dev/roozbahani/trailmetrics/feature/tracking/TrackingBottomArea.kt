@@ -3,13 +3,16 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
@@ -112,6 +115,35 @@ private fun controlColors(container: Color, content: Color): ButtonColors = Butt
     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
 )
 
+/** `design/tracking/spec.md#tracking.map-moved`. */
+@Composable
+internal fun RecenterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = TrailSpacing.touchAndroid),
+        shape = TrackingButtonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.primary
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = TrailElevation.elevation2,
+            pressedElevation = TrailElevation.elevation2,
+            focusedElevation = TrailElevation.elevation2
+        ),
+        contentPadding = PaddingValues(horizontal = RECENTER_SIDE_PADDING, vertical = TrailSpacing.space1)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.MyLocation,
+            contentDescription = null,
+            // In dp: it does not grow with the text.
+            modifier = Modifier.size(RECENTER_ICON_SIZE).testTag(RECENTER_ICON_TAG)
+        )
+        Spacer(Modifier.width(TrailSpacing.space2))
+        Text(text = stringResource(R.string.btn_map_recenter), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 /** `design/tracking/spec.md#tracking.completed`; without [onDiscard] it has Finish only. */
 @Composable
 internal fun FinishCard(
@@ -211,6 +243,10 @@ private val FINISH_BUTTON_HEIGHT = 50.dp
 private val FINISH_TITLE_SIZE = 18.sp
 
 /** From `design/tracking/index.html`. */
-private const val DISABLED_CONTENT_ALPHA = 0.38f
+internal const val DISABLED_CONTENT_ALPHA = 0.38f
+private val RECENTER_SIDE_PADDING = 18.dp
+private val RECENTER_ICON_SIZE = 20.dp
+
+internal const val RECENTER_ICON_TAG = "tracking_recenter_icon"
 
 internal const val FINISH_CARD_TAG = "tracking_finish_card"
