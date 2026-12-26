@@ -99,6 +99,16 @@ final class TrackingMapChangesTests: XCTestCase {
         ))
     }
 
+    func test_theMarker_comesWithTheFirstFix_andGoesWithTheSession() {
+        var waiting = content()
+        waiting.marker = nil
+
+        XCTAssertFalse(trackingMapChanges(from: nil, to: waiting).movesMarker)
+        XCTAssertTrue(trackingMapChanges(from: waiting, to: waiting).isEmpty)
+        XCTAssertTrue(trackingMapChanges(from: waiting, to: content()).movesMarker)
+        XCTAssertTrue(trackingMapChanges(from: content(), to: waiting).movesMarker)
+    }
+
     func test_theRecordedLineStartsWhileTheTraveledSegmentWasShown_replacesBoth() {
         let traveled = Array(planned.prefix(2))
         let before = content(traveled: traveled, recorded: [])

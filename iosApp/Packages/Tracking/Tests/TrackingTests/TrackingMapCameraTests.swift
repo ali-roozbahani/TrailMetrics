@@ -23,12 +23,14 @@ final class TrackingMapCameraTests: XCTestCase {
         location: Coordinates? = nil,
         isFollowing: Bool = true,
         isSaving: Bool = false,
+        isRecording: Bool = true,
         controlsHeight: CGFloat = 88
     ) -> TrackingCameraRequest {
         TrackingCameraRequest(
             mode: mode, isModeRead: isModeRead, heading: heading, location: location ?? here,
-            isFollowing: isFollowing, isSaving: isSaving,
-            padding: UIEdgeInsets(top: 168, left: 0, bottom: controlsHeight, right: 0), mapHeight: 874
+            isFollowing: isFollowing, isSaving: isSaving, isRecording: isRecording,
+            padding: UIEdgeInsets(top: 168, left: 0, bottom: controlsHeight, right: 0), mapHeight: 874,
+            coveredBottom: controlsHeight
         )
     }
 
@@ -137,6 +139,46 @@ final class TrackingMapCameraTests: XCTestCase {
         for mode in [MapViewMode.twoD, .threeD] {
             XCTAssertEqual(move(from: unread, to: request(mode: mode), isWholePathShown: true), .showWholePath)
             XCTAssertEqual(move(from: unread, to: request(mode: mode)), .follow(animated: false))
+        }
+    }
+
+    func test_resumeOfARestoredSession_followsTheLocationAtOnce_withoutWaitingForAFix() {
+        let (paused, resumed) = (request(isRecording: false), request())
+
+        XCTAssertEqual(move(from: paused, to: resumed, isWholePathShown: true), .follow(animated: true))
+        XCTAssertEqual(
+            move(from: paused, to: resumed, isWholePathShown: true, reduceMotion: true), .follow(animated: false)
+        )
+    }
+
+    func test_resumeAndPause_moveNothing_whileTheLocationIsFollowed() {
+        let (paused, recording) = (request(isRecording: false), request())
+
+        XCTAssertEqual(move(from: recording, to: paused), .none)
+        XCTAssertEqual(move(from: paused, to: recording), .none)
+    }
+
+    func test_resume_leavesAMapMovedByHandWhereItIs() {
+        let (paused, resumed) = (request(isFollowing: false, isRecording: false), request(isFollowing: false))
+
+        XCTAssertEqual(move(from: paused, to: resumed, isWholePathShown: true), .none)
+        XCTAssertEqual(move(from: paused, to: resumed), .none)
+    }
+
+    // MARK: - Turning the phone
+
+    func test_aTurn_keepsWhatTheMapShows() {
+        for mode in [MapViewMode.twoD, .threeD] {
+            var landscape = request(mode: mode, isRecording: false)
+            landscape.padding = UIEdgeInsets(top: 66, left: 16, bottom: 16, right: 16)
+            landscape.mapHeight = 402
+            var moved = landscape
+            moved.isFollowing = false
+            let portrait = request(mode: mode, isRecording: false)
+
+            XCTAssertEqual(move(from: portrait, to: landscape), .follow(animated: false))
+            XCTAssertEqual(move(from: portrait, to: landscape, isWholePathShown: true), .showWholePath)
+            XCTAssertEqual(move(from: request(mode: mode, isFollowing: false, isRecording: false), to: moved), .none)
         }
     }
 
