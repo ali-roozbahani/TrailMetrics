@@ -10,6 +10,7 @@ import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import org.junit.Test
+import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -148,6 +149,67 @@ class TrackingCameraPlanTest {
         assertEquals(21f, wholePathPosition(listOf(HERE, HERE), layout(bottom = 88))?.zoom)
         val notLaidOut = layout(bottom = 88).copy(size = DpSize.Zero)
         assertNull(wholePathPosition(listOf(HERE, NEXT), notLaidOut))
+    }
+
+    // endregion
+
+    // region what the SDK is asked for
+
+    /** Where a target asked for at [asked] ends, in dp east and south of [TARGET] on the ground at zoom 15. */
+    private fun askedBeside(asked: CameraPosition): Pair<Double, Double> {
+        val (from, to) = TARGET.toMapWorldPoint() to asked.target.toMapWorldPoint()
+        val worldSize = 256 * 2.0.pow(15)
+        return (to.x - from.x) * worldSize to (to.y - from.y) * worldSize
+    }
+
+    private fun assertAsked(east: Double, south: Double, asked: CameraPosition) {
+        val (askedEast, askedSouth) = askedBeside(asked)
+        assertEquals(east, askedEast, 0.1, "east")
+        assertEquals(south, askedSouth, 0.1, "south")
+    }
+
+    @Test
+    fun `a move that keeps the view and the padding is asked for as it is`() {
+        val padding = PaddingValues(top = 420.dp, bottom = 88.dp)
+        val now = CameraPosition(LatLng(HERE.latitude, FAR_EAST.longitude), 15f, 55f, 90f)
+        val position = CameraPosition(TARGET, 15f, 55f, 90f)
+
+        assertEquals(position, positionToAskFor(position, padding, now, padding))
+    }
+
+    @Test
+    fun `a move to 3D is asked for ahead of the location, by the way both views have to the middle of the map`() {
+        val flat = PaddingValues(top = 168.dp, bottom = 88.dp)
+        val tilted = PaddingValues(top = 420.dp, bottom = 88.dp)
+        val flatView = CameraPosition(TARGET, 15f, 0f, 0f)
+        val tiltedView = CameraPosition(TARGET, 15f, 55f, 90f)
+
+        // 40 dp under the middle in 2D. In 3D, which looks east, 166 dp under it: 289.4 on the tilted ground.
+        assertAsked(east = 289.4, south = 40.0, positionToAskFor(tiltedView, tilted, flatView, flat))
+        assertAsked(east = -289.4, south = -40.0, positionToAskFor(flatView, flat, tiltedView, tilted))
+    }
+
+    @Test
+    fun `a move with another padding at its end is asked for beside it, also at the sides`() {
+        val view = CameraPosition(TARGET, 15f, 0f, 0f)
+        val before = PaddingValues(top = 100.dp)
+        val after = PaddingValues.Absolute(left = 60.dp, top = 100.dp, bottom = 100.dp)
+
+        assertAsked(east = -30.0, south = 50.0, positionToAskFor(view, after, view, before))
+    }
+
+    @Test
+    fun `the tilt that a low zoom allows is the one that counts`() {
+        val padding = PaddingValues(top = 200.dp)
+        val asked = { zoom: Float ->
+            val view = CameraPosition(TARGET, zoom, 0f, 0f)
+            val tilted = CameraPosition(TARGET, zoom, 55f, 0f)
+            askedBeside(positionToAskFor(tilted, padding, view, padding)).second * 2.0.pow(zoom - 15.0)
+        }
+
+        listOf(10f to 30.0, 13f to 41.25, 14f to 45.0, 15f to 55.0, 16f to 55.0).forEach { (zoom, tilt) ->
+            assertEquals(100 - 100 / cos(Math.toRadians(tilt)), asked(zoom), 0.1, "at zoom $zoom")
+        }
     }
 
     // endregion

@@ -289,15 +289,27 @@ class TrackingScreenCameraTest {
     @Test
     fun `the other view of a map moved by hand turns it in its place and does not follow`() {
         showWalkedSession()
-        moveByHand(positionAt(ELSEWHERE, zoom = 13f))
+        moveByHand(positionAt(ELSEWHERE, zoom = 16f))
 
         robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle().assertRecenterShown(true)
 
         assertCameraAt(ELSEWHERE)
         assertView(tilt = 55f, bearing = 0f)
-        assertEquals(13f, camera.position.zoom)
+        assertEquals(16f, camera.position.zoom)
         fixture.receiveLocation(END, millisAfterStart = 90_000L)
         robot.waitForIdle()
+        assertCameraAt(ELSEWHERE)
+    }
+
+    @Test
+    fun `there and back between the views leaves a map moved by hand where it is, also with the animations off`() {
+        setAnimatorDurationScale(0f)
+        showWalkedSession()
+        moveByHand(positionAt(ELSEWHERE, zoom = 16f))
+
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+        assertCameraAt(ELSEWHERE)
+        robot.clickMapView(R.string.cd_switch_to_2d).waitForIdle()
         assertCameraAt(ELSEWHERE)
     }
 
@@ -332,6 +344,9 @@ class TrackingScreenCameraTest {
 
     @Test
     fun `a turn to landscape keeps the session, the open sheet and a stopped following in its place`() {
+        // Only that nothing asks the new map for another place: on the SDK's map the padding set after the turn still
+        // moves the target.
+        camera.ignoresPadding = true
         showWalkedSession()
         robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
         val panned = CameraPosition(LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude), camera.position.zoom, 55f, 0f)
@@ -433,7 +448,10 @@ class TrackingScreenCameraTest {
 
         failToSave()
 
-        assertEquals(before, camera.position to fakeMap.padding)
+        val (position, padding) = before
+        assertTargetAt(position.target.latitude, position.target.longitude)
+        assertView(tilt = position.tilt, bearing = position.bearing)
+        assertEquals(position.zoom to padding, camera.position.zoom to fakeMap.padding)
         assertEquals(true, camera.settings["setScrollGesturesEnabled"])
     }
 
@@ -487,7 +505,9 @@ class TrackingScreenCameraTest {
     }
 
     private companion object {
-        const val TOLERANCE = 1e-6
+
+        /** A quarter of a dp at zoom 15: the map has its padding in whole pixels. */
+        const val TOLERANCE = 1e-5
         const val TOP = 1
         const val BOTTOM = 3
         val FAR_EAST = Coordinates(latitude = 52.000, longitude = 13.010)

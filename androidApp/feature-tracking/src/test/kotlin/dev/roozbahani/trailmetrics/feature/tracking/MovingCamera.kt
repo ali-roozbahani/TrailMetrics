@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import android.content.res.Resources
 import com.google.android.gms.dynamic.IObjectWrapper
 import com.google.android.gms.dynamic.ObjectWrapper
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -11,10 +12,17 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MarkerOptions
+import dev.roozbahani.trailmetrics.core.map.MAP_WORLD_SIZE_DP
+import dev.roozbahani.trailmetrics.core.map.MapWorldPoint
+import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToLong
+import kotlin.math.sin
 
 /** What a camera update of the app makes of the camera before it. */
 private class CameraChange(val from: (CameraPosition) -> CameraPosition)
@@ -26,15 +34,25 @@ data class CameraMove(val position: CameraPosition, val isAnimated: Boolean)
  * Gives [fakeMap] a camera that moves, which [FakeGoogleMap] alone does not have: an update of the app sets [position],
  * an animated one at once, and the map's camera listeners hear of it and of each move by hand as on a device. Create
  * it after [FakeGoogleMap.installFactories]; `FakeGoogleMap.uninstallFactories` undoes it.
+ *
+ * As the SDK does (measured on the emulator, `TrackingMapViewSwitchTest`), it takes the way from an asked target to the
+ * middle of the map from the view and the padding before the move, and a new padding gives the map another target.
+ * It does not lower the tilt at a low zoom, as the SDK does below 14.7 for the app's 55 degrees.
  */
 class MovingCamera(private val fakeMap: FakeGoogleMap) {
 
-    private var moved: CameraPosition? = null
+    /** The view, on the point in the middle of the whole map: that is what a new padding leaves as it is. */
+    private var middle: CameraPosition? = null
     private val listeners = mutableMapOf<String, (Array<Any>) -> Unit>()
 
     /** Before the first move the camera the map was created with. */
     val position: CameraPosition
-        get() = moved ?: fakeMap.createdWithCamera ?: CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 0f)
+        get() = middle?.let { it.aimedAt(it.target.toMapWorldPoint().plus(targetFromMiddle(it), it.zoom)) }
+            ?: fakeMap.createdWithCamera
+            ?: CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 0f)
+
+    /** Set for a map whose target stays what it was asked for under any padding, which the SDK's does not. */
+    var ignoresPadding = false
 
     /** The app's moves, in order. */
     val moves = mutableListOf<CameraMove>()
@@ -88,7 +106,7 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     fun startByHand() = tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE)
 
     fun moveByHandTo(position: CameraPosition) {
-        moved = position
+        look(position, targetFromMiddle(position))
         tell(MOVE)
     }
 
@@ -98,13 +116,45 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     private fun moveByApp(args: Array<out Any?>?, isAnimated: Boolean): Any? {
         val update = ObjectWrapper.unwrap<CameraChange>(args?.first() as IObjectWrapper)
         val target = update.from(position)
-        moved = target
-        moves += CameraMove(target, isAnimated)
+        look(target, targetFromMiddle(position))
+        moves += CameraMove(position, isAnimated)
         tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_DEVELOPER_ANIMATION)
         tell(MOVE)
         tell(IDLE)
         return null
     }
+
+    private fun look(at: CameraPosition, targetFromMiddle: Pair<Double, Double>) {
+        val (east, south) = targetFromMiddle
+        middle = CameraPosition(
+            at.target.toMapWorldPoint().plus(-east to -south, at.zoom).toLatLng(), at.zoom, at.tilt, at.bearing
+        )
+    }
+
+    /** In pixels on the ground at the zoom of [view]. */
+    private fun targetFromMiddle(view: CameraPosition): Pair<Double, Double> {
+        // Left, top, right and bottom.
+        val padding = fakeMap.padding?.takeUnless { ignoresPadding } ?: return 0.0 to 0.0
+        val sideways = (padding[0] - padding[2]) / 2.0
+        val towardsEye = (padding[1] - padding[3]) / 2.0 / cos(Math.toRadians(view.tilt.toDouble()))
+        val bearing = Math.toRadians(view.bearing.toDouble())
+        val east = sideways * cos(bearing) - towardsEye * sin(bearing)
+        val south = sideways * sin(bearing) + towardsEye * cos(bearing)
+        return east to south
+    }
+
+    private fun MapWorldPoint.plus(way: Pair<Double, Double>, zoom: Float): MapWorldPoint {
+        val worldSize = MAP_WORLD_SIZE_DP * Resources.getSystem().displayMetrics.density * 2.0.pow(zoom.toDouble())
+        return MapWorldPoint(x + way.first / worldSize, y + way.second / worldSize)
+    }
+
+    /** To the centimetre, so that a target is again the one that was asked for. */
+    private fun CameraPosition.aimedAt(point: MapWorldPoint): CameraPosition {
+        val exact = point.toLatLng()
+        return CameraPosition(LatLng(rounded(exact.latitude), rounded(exact.longitude)), zoom, tilt, bearing)
+    }
+
+    private fun rounded(degrees: Double) = (degrees * PER_DEGREE).roundToLong() / PER_DEGREE
 
     private fun update(method: Method, args: Array<out Any?>?) = CameraChange { from ->
         val to = CameraPosition.builder(from)
@@ -139,6 +189,7 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
         /** The zoom of a camera that the SDK, not the app, fitted to bounds. */
         const val FITTED_ZOOM = 9f
 
+        private const val PER_DEGREE = 1e7
         private const val STARTED = "setOnCameraMoveStartedListener"
         private const val MOVE = "setOnCameraMoveListener"
         private const val IDLE = "setOnCameraIdleListener"

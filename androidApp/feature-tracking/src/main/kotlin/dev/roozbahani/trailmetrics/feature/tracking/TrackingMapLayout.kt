@@ -17,7 +17,9 @@ import dev.roozbahani.trailmetrics.core.map.MapWorldPoint
 import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import kotlin.math.IEEErem
+import kotlin.math.cos
 import kotlin.math.log2
+import kotlin.math.sin
 
 /**
  * What covers a map of [size]: [padding] leaves its free part, and the Google logo is [logoBottom] above its bottom.
@@ -85,6 +87,54 @@ fun wholePathPosition(path: List<Coordinates>, layout: TrackingMapLayout): Camer
     return CameraPosition.fromLatLngZoom(target.toLatLng(), shownZoom)
 }
 
+/**
+ * What to ask the SDK for so that the map comes to rest with [position]'s target in its place under [paddingAtEnd].
+ * [now] and [paddingNow] are the map's at the moment of asking.
+ *
+ * The SDK's own camera looks at the middle of the whole map. It gets there from the target it is asked for by the way
+ * that leads from the target to the middle now, in the view and with the padding before the move, and a padding set
+ * later moves nothing on the screen (measured with Google Play services' Maps on API 37). So a move that turns or tilts
+ * the map, or that comes with another padding, would leave its target beside its place.
+ */
+fun positionToAskFor(
+    position: CameraPosition,
+    paddingAtEnd: PaddingValues,
+    now: CameraPosition,
+    paddingNow: PaddingValues
+): CameraPosition {
+    val correction = targetFromMapMiddle(now, paddingNow) - targetFromMapMiddle(position, paddingAtEnd)
+    if (correction.getDistance() < NO_CORRECTION_DP) return position
+    val target = position.target.toMapWorldPoint().movedBy(correction, position.zoom, Density(1f))
+    return CameraPosition.builder(position).target(target.toLatLng()).build()
+}
+
+/**
+ * The way on the ground from the point in the middle of the map to the target of [view], as the SDK has it: in dp at
+ * the view's zoom, to the east and to the south. It makes up for the tilt but not for the perspective, so a tilted map
+ * shows its target a little under the middle of what [padding] leaves free.
+ */
+private fun targetFromMapMiddle(view: CameraPosition, padding: PaddingValues): Offset {
+    val besideMiddle =
+        LayoutDirection.Ltr.let { padding.calculateLeftPadding(it) - padding.calculateRightPadding(it) } / 2
+    val right = besideMiddle.value
+    val down = (padding.calculateTopPadding() - padding.calculateBottomPadding()).value / 2
+    val tilt = Math.toRadians(minOf(view.tilt, maxTiltAt(view.zoom)).toDouble())
+    val towardsEye = down / cos(tilt)
+    val bearing = Math.toRadians(view.bearing.toDouble())
+    return Offset(
+        x = (right * cos(bearing) - towardsEye * sin(bearing)).toFloat(),
+        y = (right * sin(bearing) + towardsEye * cos(bearing)).toFloat()
+    )
+}
+
+/** The SDK lowers a larger tilt to this one (its reference, `CameraPosition.Builder.tilt`). */
+private fun maxTiltAt(zoom: Float): Float = when {
+    zoom <= 10f -> 30f
+    zoom <= 14f -> 30f + (zoom - 10f) / 4f * 15f
+    zoom <= 15.5f -> 45f + (zoom - 14f) / 1.5f * 22.5f
+    else -> 67.5f
+}
+
 /** How far under the middle of the free part the flat map shows its target; 0 where its padding can put it there. */
 private fun TrackingMapLayout.targetBelowFreeMiddle(): Dp {
     val shown = paddingAt(tilt = 0f, LayoutDirection.Ltr).calculateTopPadding() - logoBottom
@@ -94,6 +144,9 @@ private fun TrackingMapLayout.targetBelowFreeMiddle(): Dp {
 /** The part of the map's height above the location in 3D, from `design/tracking/index.html`. */
 private const val TILTED_LOCATION_HEIGHT = 0.68f
 private val TILTED_LOCATION_MARGIN = 40.dp
+
+/** Less than a pixel: the map is asked for exactly the position it is to show. */
+private const val NO_CORRECTION_DP = 0.1f
 
 /** Between a whole path and the edges of the free part, less where large text leaves little. */
 private val FIT_MARGIN = 64.dp
