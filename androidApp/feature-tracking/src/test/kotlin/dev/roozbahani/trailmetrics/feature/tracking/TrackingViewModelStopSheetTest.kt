@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
@@ -96,7 +97,8 @@ class TrackingViewModelStopSheetTest {
             activityType = ActivityType.Cycling,
             plannedRoutePoints = plannedRoutePoints,
             clock = clock,
-            snapshotFileDeleter = snapshotFileDeleter
+            snapshotFileDeleter = snapshotFileDeleter,
+            savedStateHandle = SavedStateHandle()
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.toList(states) }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }

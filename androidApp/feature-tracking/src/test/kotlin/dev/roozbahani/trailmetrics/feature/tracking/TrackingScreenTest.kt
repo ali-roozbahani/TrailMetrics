@@ -3,11 +3,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import android.Manifest
 import androidx.compose.runtime.mutableStateOf
 import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
@@ -48,7 +44,7 @@ import kotlin.test.assertTrue
  * and the Finish button has no map to snapshot (`TrackingScreenSnapshotTest` covers that path).
  * Navigation lives in `androidApp/app`, so "went back" is a call of the `onNavigateBack` callback;
  * `TrackingEvent.Saved` is seen the same way, as the Root's only reaction to it. Stop, Back and the stop sheet are in
- * [TrackingScreenStopSheetTest].
+ * [TrackingScreenStopSheetTest], the start on opening in [TrackingScreenStartTest].
  */
 @RunWith(RobolectricTestRunner::class)
 // A phone-sized screen, as in the other feature modules' UI tests; en-IE, an English metric locale with "." as the
@@ -76,9 +72,8 @@ class TrackingScreenTest {
     }
 
     /**
-     * With [notificationsGranted], the notification permission the screen asks for on first
-     * composition is already granted, so that request is answered at once and never pending: while
-     * one request is pending, Android answers a second one (location) at once with nothing granted.
+     * The screen as Route's Start opens it: it starts by itself. With [notificationsGranted], the notification
+     * permission is granted already, so nothing is asked about it.
      */
     private fun showScreen(notificationsGranted: Boolean = true): TrackingScreenRobot {
         if (notificationsGranted) {
@@ -95,8 +90,11 @@ class TrackingScreenTest {
         shadowOf(composeRule.activity.application).grantPermissions(*LOCATION_PERMISSIONS)
     }
 
-    /** Starts a session with the permission granted and keeps it at [START]. */
-    private fun showStartedSession() = showScreen().also { grantLocationPermission() }.clickStart()
+    /** Opens the screen with the permission granted, which starts a session; it has no fix yet. */
+    private fun showStartedSession(): TrackingScreenRobot {
+        grantLocationPermission()
+        return showScreen().waitForIdle()
+    }
 
     /** Starts a session and walks the planned route to its end, which stops the session. */
     private fun showReachedDestination(): TrackingScreenRobot {
@@ -127,14 +125,6 @@ class TrackingScreenTest {
         assertNotNull(lastPermissionRequest(), "a permission request").requestedPermissions
 
     // region state rendering
-
-    @Test
-    fun `Idle shows only Start and no metrics`() {
-        showScreen()
-            .assertIdleControls()
-            .assertMetricsNotShown()
-            .assertCompletedCardNotShown()
-    }
 
     @Test
     fun `a stored tracking session comes back Paused with Resume and Stop and no Start`() {
@@ -189,10 +179,24 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `Tracking right after Start shows Pause and Stop and placeholder metrics`() {
+    fun `before the first fix the card shows zeros, the chip is shown and only Stop can be tapped`() {
         showStartedSession()
-            .assertTrackingControls()
-            .assertMetricsShown(distance = "0 m", time = "00:00", speed = "-- km/h", calories = "-- kcal")
+            .assertWaitingForLocation()
+            .assertMetricsShown(distance = "0 m", time = "00:00", speed = "0.0 km/h", calories = "0 kcal")
+
+        fixture.passTime(5_000L)
+        robot.waitForIdle().assertWaitingForLocation().assertTimeShown("00:00")
+    }
+
+    @Test
+    fun `the first fix removes the chip, makes Pause usable and shows what is not known yet as unknown`() {
+        showStartedSession()
+
+        fixture.receiveFirstFixAtStart()
+
+        robot.waitForIdle()
+            .assertRecording()
+            .assertMetricsShown(distance = "0 m", time = "00:00", speed = NO_SPEED, calories = "-- kcal")
     }
 
     @Test
@@ -210,7 +214,7 @@ class TrackingScreenTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp")
     fun `en-US shows the metrics in miles and mph`() {
         showStartedSession()
-            .assertMetricsShown(distance = "0.00 mi", time = "00:00", speed = "-- mph", calories = "-- kcal")
+            .assertMetricsShown(distance = "0.00 mi", time = "00:00", speed = "0.0 mph", calories = "0 kcal")
         fixture.walkTwoFixes()
 
         // ~166.8 m is 0.10 mi; ~55.6 m in 60 s is 2.1 mph (3.34 km/h); calories and time do not depend on the units.
@@ -238,8 +242,9 @@ class TrackingScreenTest {
     @Test
     fun `Paused with no distance yet shows an unknown average speed`() {
         showStartedSession()
+        fixture.receiveFirstFixAtStart()
 
-        robot.clickPause()
+        robot.waitForIdle().clickPause()
             .assertPausedControls()
             .assertAverageSpeedShown(NO_SPEED)
     }
@@ -301,112 +306,12 @@ class TrackingScreenTest {
 
     // endregion
 
-    // region Start and the location permission
-
-    @Test
-    fun `on first composition the screen asks for the notification permission when it is not granted`() {
-        showScreen(notificationsGranted = false).waitForIdle()
-
-        assertContentEquals(arrayOf(Manifest.permission.POST_NOTIFICATIONS), lastRequestedPermissions())
-    }
-
-    @Test
-    fun `a refused notification permission is explained and its Settings action opens the notification settings`() {
-        showScreen(notificationsGranted = false).waitForIdle()
-
-        robot.answerLastPermissionRequest(granted = false).waitForIdle()
-
-        robot.assertMessageShown(R.string.msg_notifications_denied)
-        robot.clickNotificationSettings().waitForIdle()
-        val started = assertNotNull(shadowOf(composeRule.activity).nextStartedActivity, "an activity started")
-        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, started.action)
-        assertEquals(composeRule.activity.packageName, started.getStringExtra(Settings.EXTRA_APP_PACKAGE))
-    }
-
-    @Test
-    fun `a granted notification permission is not asked for and nothing is shown about it`() {
-        showScreen(notificationsGranted = true).waitForIdle()
-
-        assertNull(lastPermissionRequest(), "no permission request")
-        robot.assertMessageNotShown(R.string.msg_notifications_denied)
-    }
-
-    @Test
-    fun `a notification permission granted by the user is not explained`() {
-        showScreen(notificationsGranted = false).waitForIdle()
-
-        robot.answerLastPermissionRequest(granted = true).waitForIdle()
-
-        robot.assertMessageNotShown(R.string.msg_notifications_denied)
-    }
-
-    @Test
-    fun `Start with the location permission granted starts a session`() {
-        showStartedSession()
-            .assertTrackingControls()
-
-        assertIs<TrackingState.Tracking>(trackingState())
-        assertEquals(1, fixture.trackingServiceLauncher.startCalls)
-        assertNull(lastPermissionRequest(), "no permission request")
-    }
-
-    @Test
-    fun `Start with only the coarse location permission granted starts a session`() {
-        showScreen()
-        shadowOf(composeRule.activity.application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
-
-        robot.clickStart().assertTrackingControls()
-
-        assertIs<TrackingState.Tracking>(trackingState())
-        assertNull(lastPermissionRequest(), "no permission request")
-    }
-
-    @Test
-    fun `Start without the location permission shows the disclosure, not the system request, and does not start`() {
-        showScreen().clickStart().waitForIdle()
-
-        robot.assertLocationDisclosureShown()
-        assertNull(lastPermissionRequest(), "no system request before Continue")
-        assertIs<TrackingState.Idle>(trackingState())
-        robot.assertIdleControls()
-        assertEquals(0, fixture.trackingServiceLauncher.startCalls)
-    }
-
-    @Test
-    fun `Continue on the disclosure asks the system for location`() {
-        showScreen().clickStart().waitForIdle()
-
-        robot.clickLocationContinue().waitForIdle()
-
-        robot.assertLocationDisclosureNotShown()
-        assertContentEquals(LOCATION_PERMISSIONS, lastRequestedPermissions())
-        assertIs<TrackingState.Idle>(trackingState())
-    }
-
-    @Test
-    fun `granting the requested location permission starts a session at the start point`() {
-        showScreen().clickStart().waitForIdle().clickLocationContinue().waitForIdle()
-
-        answerLocationPermissionRequest(granted = true)
-
-        robot.waitForIdle().assertTrackingControls()
-        val tracking = assertIs<TrackingState.Tracking>(trackingState())
-        assertEquals(listOf(START), tracking.metrics.path)
-    }
-
-    @Test
-    fun `denying the requested location permission does not start`() {
-        showScreen().clickStart().waitForIdle().clickLocationContinue().waitForIdle()
-
-        answerLocationPermissionRequest(granted = false)
-
-        robot.waitForIdle().assertIdleControls()
-        assertIs<TrackingState.Idle>(trackingState())
-    }
+    // region the location permission removed during a session
 
     @Test
     fun `a missing location permission during a session asks for the permission again`() {
         showStartedSession()
+        fixture.receiveFirstFixAtStart()
         shadowOf(composeRule.activity.application).denyPermissions(*LOCATION_PERMISSIONS)
 
         fixture.receiveUnavailable(RouteError.MissingLocationPermission())
@@ -415,6 +320,7 @@ class TrackingScreenTest {
 
         robot.clickLocationContinue().waitForIdle()
         assertContentEquals(LOCATION_PERMISSIONS, lastRequestedPermissions())
+        assertIs<TrackingState.Tracking>(trackingState(), "the session goes on")
     }
 
     // endregion
@@ -424,6 +330,9 @@ class TrackingScreenTest {
     @Test
     fun `Pause then Resume returns to Tracking`() {
         showStartedSession()
+        fixture.receiveFirstFixAtStart()
+
+        robot.waitForIdle()
             .clickPause()
             .assertPausedControls()
             .clickResume()
@@ -440,10 +349,12 @@ class TrackingScreenTest {
     @Test
     fun `a location error during a session shows its message`() {
         showStartedSession()
+        fixture.receiveFirstFixAtStart()
 
         fixture.receiveUnavailable(RouteError.LocationUnavailable())
 
-        robot.waitForIdle().assertMessageShown(RouteUiError.LocationUnavailable.stringRes)
+        robot.waitForIdle().assertMessageShown(RouteUiError.LocationUnavailable.stringRes).assertRecording()
+        assertIs<TrackingState.Tracking>(trackingState())
     }
 
     @Test
@@ -472,7 +383,7 @@ class TrackingScreenTest {
             plannedRoutePoints = WALKED_ROUTE,
             onNavigateBack = { navigateBackCalls++ },
             isRootShown = isRootShown
-        ).clickStart().waitForIdle().assertMessageShown(R.string.msg_session_not_saved)
+        ).waitForIdle().assertMessageShown(R.string.msg_session_not_saved)
 
         // As a recreated Activity: the Root leaves composition while its snackbar shows, a new one comes.
         isRootShown.value = false
@@ -515,7 +426,7 @@ class TrackingScreenTest {
             plannedRoutePoints = WALKED_ROUTE,
             onNavigateBack = { navigateBackCalls++ },
             isRootShown = isRootShown
-        ).clickStart().waitForIdle().assertMessageShown(R.string.msg_session_not_saved)
+        ).waitForIdle().assertMessageShown(R.string.msg_session_not_saved)
 
         // Finish while the long snackbar is still up: the session ends and is saved as an activity.
         fixture.receiveLocation(END, millisAfterStart = 60_000L)
@@ -539,16 +450,12 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `Start can be tapped while the error of a failed profile read is shown`() {
+    fun `the screen records although the profile read failed, and shows the error`() {
         fixture.userProfileRepository.getUserProfileFailure = IllegalStateException("db closed")
-        showScreen().also { grantLocationPermission() }
-            .waitForIdle()
-            .assertMessageShown(RouteUiError.General.stringRes)
-            .clickStart()
-            .assertTrackingControls()
 
         // The test clock has not passed the snackbar's duration: the error is still shown.
-        robot.assertMessageShown(RouteUiError.General.stringRes)
+        showStartedSession().assertTrackingControls().assertMessageShown(RouteUiError.General.stringRes)
+
         assertIs<TrackingState.Tracking>(trackingState())
         assertEquals(1, fixture.trackingServiceLauncher.startCalls)
     }
@@ -560,6 +467,7 @@ class TrackingScreenTest {
         fixture.userProfileRepository.getUserProfileGate = profileGate
         fixture.userProfileRepository.getUserProfileFailure = IllegalStateException("db closed")
         showStartedSession()
+        fixture.receiveFirstFixAtStart()
         fixture.receiveUnavailable(RouteError.LocationUnavailable())
         profileGate.complete(Unit)
 
@@ -576,6 +484,7 @@ class TrackingScreenTest {
     @Test
     fun `a missing location permission while a location error is shown shows the disclosure at once`() {
         showStartedSession()
+        fixture.receiveFirstFixAtStart()
         fixture.receiveUnavailable(RouteError.LocationUnavailable())
         robot.waitForIdle().assertMessageShown(RouteUiError.LocationUnavailable.stringRes)
         assertNull(lastPermissionRequest(), "no permission request yet")
@@ -701,7 +610,7 @@ class TrackingScreenTest {
         // Mid-fade: the card that leaves still shows both of its buttons.
         robot.assertDiscardEnabled(true)
         composeRule.mainClock.autoAdvance = true
-        robot.waitForIdle().assertCompletedCardNotShown().assertIdleControls()
+        robot.waitForIdle().assertCompletedCardNotShown().assertNoControls()
     }
 
     @Test
@@ -709,11 +618,39 @@ class TrackingScreenTest {
         showReachedDestination().clickDiscard().waitForIdle().assertDiscardDialogShown()
 
         fixture.discardSessionElsewhere()
-        robot.waitForIdle().assertDiscardDialogNotShown().assertIdleControls()
+        robot.waitForIdle().assertDiscardDialogNotShown().assertNoControls()
 
-        robot.clickStart().waitForIdle()
+        fixture.sessionManager.start(START, ActivityType.Running, WALKED_ROUTE)
         fixture.receiveLocation(END, millisAfterStart = 120_000L)
         robot.waitForIdle().assertCompletedCard().assertDiscardDialogNotShown()
+    }
+
+    @Test
+    fun `a screen whose session was discarded elsewhere is left once and starts nothing`() {
+        showStartedSession()
+        fixture.receiveFirstFixAtStart()
+
+        fixture.discardSessionElsewhere()
+
+        robot.waitForIdle().assertNoControls()
+        assertEquals(1, navigateBackCalls)
+        assertEquals(TrackingState.Idle, trackingState())
+        assertEquals(1, fixture.trackingServiceLauncher.startCalls)
+    }
+
+    // A screen on its way out is not resumed; with the notification's Stop the app goes back to Route by itself.
+    @Test
+    fun `a screen that is not resumed does not go back until it is`() {
+        showStartedSession()
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+
+        fixture.discardSessionElsewhere()
+        robot.waitForIdle()
+        assertEquals(0, navigateBackCalls)
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        robot.waitForIdle()
+        assertEquals(1, navigateBackCalls)
     }
 
     @Test
@@ -732,37 +669,20 @@ class TrackingScreenTest {
     }
 
     @Test
-    fun `a restored finished session can be discarded and a new one started`() {
+    fun `a restored finished session can be discarded, which leaves the screen and starts nothing`() {
         storeSession(TrackingState.Finished(STORED_METRICS))
-        showScreen().assertCompletedCard()
         grantLocationPermission()
+        showScreen().assertCompletedCard()
 
-        robot.clickDiscard().waitForIdle().confirmDiscard().waitForIdle()
-            .assertIdleControls()
+        robot.clickDiscard().waitForIdle().confirmDiscard().waitForIdle().assertNoControls()
+
         assertNull(fixture.store.stored)
-
-        robot.clickStart().waitForIdle().assertTrackingControls()
-        assertIs<TrackingState.Tracking>(trackingState())
+        assertEquals(1, navigateBackCalls)
+        assertEquals(TrackingState.Idle, trackingState())
+        assertEquals(0, fixture.trackingServiceLauncher.startCalls)
     }
 
     // endregion
-
-    /** What the system's permission dialog returns for the location request the screen made. */
-    private fun answerLocationPermissionRequest(granted: Boolean) {
-        val request = assertNotNull(lastPermissionRequest(), "a permission request")
-        assertContentEquals(LOCATION_PERMISSIONS, request.requestedPermissions)
-        if (granted) grantLocationPermission()
-        val result = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
-        val grantResults = IntArray(request.requestedPermissions.size) { result }
-        val data = Intent()
-            .putExtra(RequestMultiplePermissions.EXTRA_PERMISSIONS, request.requestedPermissions)
-            .putExtra(RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS, grantResults)
-        composeRule.runOnUiThread {
-            val registry = composeRule.activity.activityResultRegistry
-            val delivered = registry.dispatchResult(request.requestCode, Activity.RESULT_OK, data)
-            assertTrue(delivered, "a launcher waits for request ${request.requestCode}")
-        }
-    }
 
     private companion object {
         val STORED_METRICS = TrackingMetrics(

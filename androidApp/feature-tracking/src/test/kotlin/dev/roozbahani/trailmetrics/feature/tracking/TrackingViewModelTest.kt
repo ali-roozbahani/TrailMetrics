@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
@@ -98,7 +99,8 @@ class TrackingViewModelTest {
             activityType = activityType,
             plannedRoutePoints = plannedRoutePoints,
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            savedStateHandle = SavedStateHandle()
         )
         if (observeState) observeState(viewModel)
         testScheduler.runCurrent()
@@ -160,7 +162,7 @@ class TrackingViewModelTest {
     // region state transitions
 
     @Test
-    fun `initial state is Idle with no calories and only start enabled`() = runTest(testScheduler) {
+    fun `a new screen is Idle with no calories and starts by itself, with no Start offered`() = runTest(testScheduler) {
         val viewModel = createViewModel()
 
         val state = viewModel.state.value
@@ -168,7 +170,9 @@ class TrackingViewModelTest {
         assertNull(state.calories)
         assertNull(state.currentMetrics)
         assertEquals(emptyList(), state.currentPath)
-        assertTrue(state.canStart)
+        assertTrue(state.isStartDue)
+        assertFalse(state.canStart)
+        assertNull(state.notStartedReason)
         assertFalse(state.canPause)
         assertFalse(state.canResume)
         assertFalse(state.canStop)
@@ -620,8 +624,7 @@ class TrackingViewModelTest {
     fun `missing location permission is mapped to RequestLocationPermission`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.MissingLocationPermission()) }
 
@@ -632,8 +635,7 @@ class TrackingViewModelTest {
     fun `other location errors are mapped to ShowError`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.LocationUnavailable()) }
 
@@ -644,8 +646,7 @@ class TrackingViewModelTest {
     fun `a location error with no specific UI error is shown as a general error`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.DirectionsApiError(IllegalStateException())) }
 
@@ -655,8 +656,7 @@ class TrackingViewModelTest {
     @Test
     fun `location issues raised while nobody collects events are dropped`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.MissingLocationPermission()) }
 
         val events = collectEvents(viewModel)

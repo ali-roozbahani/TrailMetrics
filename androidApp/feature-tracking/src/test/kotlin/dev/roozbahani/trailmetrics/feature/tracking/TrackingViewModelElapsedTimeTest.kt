@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
@@ -102,7 +103,8 @@ class TrackingViewModelElapsedTimeTest {
             activityType = ActivityType.Running,
             plannedRoutePoints = emptyList(),
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            savedStateHandle = SavedStateHandle()
         )
 
     /** The device's monotonic clock and the coroutines' virtual time both move by [millis]. */

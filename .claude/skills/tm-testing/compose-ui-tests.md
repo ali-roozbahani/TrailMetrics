@@ -12,11 +12,11 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
     fun setContent(state: TrackingState, onAction: (TrackingAction) -> Unit = {}) = apply {
         rule.setContent { TrackingScreen(state = state, onAction = onAction) }
     }
-    fun assertStartButtonEnabled() = apply {
-        rule.onNodeWithText(string(R.string.btn_tracking_start)).assertIsEnabled()
+    fun assertPauseEnabled() = apply {
+        rule.onNodeWithText(string(R.string.btn_tracking_pause)).assertIsEnabled()
     }
-    fun clickStart() = apply {
-        rule.onNodeWithText(string(R.string.btn_tracking_start)).performClick()
+    fun clickPause() = apply {
+        rule.onNodeWithText(string(R.string.btn_tracking_pause)).performClick()
     }
     private fun string(@StringRes id: Int): String = rule.activity.getString(id)
 }
@@ -78,10 +78,11 @@ second tap hits nothing: the test passes with or without the guard. The check in
 
 `StateRestorationTester` (`androidx.compose.ui.test.junit4`) composes the content, then
 `emulateSavedInstanceStateRestore()` saves and discards the composition and builds it again from the saved
-state: a test sets the state, restores, and asserts it came back. No screen saves anything today
-(`tm-robustness` R1: no `rememberSaveable` or `SavedStateHandle`), so such a test fails now. The first
-restoration test is written with the R1 fix for the state it saves, not before; a red test on `main` fails
-the gate.
+state: a test sets the state, restores, and asserts it came back. A restoration test is written with the R1
+fix (`tm-robustness`) for the state it saves, not before; a red test on `main` fails the gate. Today Tracking
+saves state: `RecordingStart` keeps its marks in the `SavedStateHandle` (`TrackingViewModelRestoreTest`
+builds the ViewModel again over a copy of them), and `TrackingRoot` the answers to its permission questions in
+`rememberSaveable`.
 
 ## Device configuration
 

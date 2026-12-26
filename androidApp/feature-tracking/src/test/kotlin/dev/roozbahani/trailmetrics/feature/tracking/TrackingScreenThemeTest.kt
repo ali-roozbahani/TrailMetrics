@@ -84,7 +84,7 @@ class TrackingScreenThemeTest {
             onNavigateBack = {},
             inspectionMode = false,
             isDarkTheme = isDarkTheme
-        ).clickStart()
+        ).waitForIdle()
         fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
         robot.waitForIdle()
     }

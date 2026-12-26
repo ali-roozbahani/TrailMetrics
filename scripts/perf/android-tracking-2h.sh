@@ -2,7 +2,8 @@
 # The two-hour tracking measurement on the Android emulator: `tracking_2h_memory_mb` and `tracking_2h_cpu_pct`
 # (docs/performance/android-tracking-2h.md). Unattended: it boots the gate's AVD (TrailMetrics_UITest, port 5560,
 # -wipe-data), installs the app's `benchmark` build, starts a session through the UI (Route: the type Running, three
-# waypoints by tap, Generate route, Start, the weight when asked, Start again, the Tracking screen's Start), feeds one fix per second with the emulator console (`adb emu geo fix`) along
+# waypoints by tap, Generate route, Start, the weight when asked and Start again; the Tracking screen then records by
+# itself), feeds one fix per second with the emulator console (`adb emu geo fix`) along
 # scripts/routes/sample-loop.csv, samples the app every 60 s from the host (`dumpsys meminfo` total PSS, utime + stime
 # of /proc/<pid>/stat), stops after the duration, and writes the samples and a summary. The feed and the sampling run
 # under scripts/heavy-run.sh, so no gate or other heavy run shares the Mac meanwhile.
@@ -177,13 +178,14 @@ done
 tap_text "Generate route" 60 || fail "Generate route not enabled (no start point or waypoints?)"
 tap_text "Start" 60 || fail "the routed Start not shown (no route generated?)"
 # A new install has no weight: the profile sheet asks for it, and its Save does not go on to Tracking, so the routed
-# Start is tapped again; the Tracking screen's Start follows (both read "Start").
+# Start is tapped again. The Tracking screen has no Start to tap: it records once it is open.
 if tap_text "Weight (kg)" 10; then
     "$ADB" shell input text 70
     tap_text "Save" 10 || fail "Save not shown"
-    tap_text "Start" 30 || true
+    tap_text "Start" 30 || fail "the routed Start not shown after the weight was saved"
 fi
-tap_text "Start" 60 || fail "the Tracking screen's Start not shown"
+# Pause is disabled until the session's first fix, and find_text takes only an enabled button.
+for _ in 1 2 3 4 5 6 7 8 9 10; do "$ADB" emu geo fix "$lon" "$start_lat" >/dev/null; sleep 1; done
 find_text "Pause" 30 >/dev/null || fail "the session did not start (no Pause)"
 app_pid=$("$ADB" shell pidof "$PKG" | tr -d '\r')
 [ -n "$app_pid" ] || { echo "the app is not running" >&2; exit 1; }

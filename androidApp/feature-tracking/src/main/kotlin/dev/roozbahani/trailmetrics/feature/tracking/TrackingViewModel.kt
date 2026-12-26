@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
@@ -16,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.availableControls
 import dev.roozbahani.trailmetrics.domain.model.canBeSaved
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
+import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.model.pathLines
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
@@ -25,6 +27,7 @@ import dev.roozbahani.trailmetrics.domain.tracking.closeStopRequest
 import dev.roozbahani.trailmetrics.domain.tracking.requestStop
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
+import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.sessionMetrics
 import dev.roozbahani.trailmetrics.domain.usecase.shownSpeed
@@ -37,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,8 +63,11 @@ class TrackingViewModel(
     private val activityType: ActivityType,
     private val plannedRoutePoints: List<Coordinates>,
     private val clock: Clock,
-    private val snapshotFileDeleter: SnapshotFileDeleter
+    private val snapshotFileDeleter: SnapshotFileDeleter,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+
+    private val recordingStart = RecordingStart(trackingSessionManager, savedStateHandle)
 
     /**
      * Set synchronously by [finish] before the save is launched, so a second Finish (a double tap)
@@ -93,24 +100,49 @@ class TrackingViewModel(
      */
     private var discardedPausedSession: TrackingState.Paused? = null
 
+    /** Set by [discard], which leaves the screen itself, so the session's end is not taken for one from elsewhere. */
+    private var isDiscarding = false
+
     private val _userProfile = MutableStateFlow<UserProfile?>(null)
 
     private val _events = Channel<TrackingEvent>(Channel.BUFFERED)
 
-    /** True until the stored session has been loaded (or the load failed): Start is not offered before. */
+    /** As the manager's `locationIssues`: an issue that nothing collects is dropped. */
+    private val locationIssueEvents = MutableSharedFlow<TrackingEvent>(extraBufferCapacity = 1)
+
+    /** True until the stored session has been loaded (or the load failed): nothing starts before. */
     private val isRestoring = MutableStateFlow(true)
 
     init {
+        // Collected here, not only in [events]: an empty session also ends while the screen is not visible.
         viewModelScope.launch {
+            trackingSessionManager.locationIssues.collect { issue ->
+                if (!recordingStart.endEmptySession(issue)) {
+                    locationIssueEvents.tryEmit(
+                        if (issue is RouteError.MissingLocationPermission) {
+                            TrackingEvent.RequestLocationPermission
+                        } else {
+                            TrackingEvent.ShowError(issue.toUiError())
+                        }
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            var isReadFailed = false
             try {
                 // A live session (a new ViewModel over a running manager) is returned as it is, not replaced.
                 trackingSessionManager.restore()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _events.send(TrackingEvent.ShowError(RouteUiError.General))
+                isReadFailed = true
             }
+            recordingStart.onStoredSessionRead(isReadFailed)
             isRestoring.value = false
+            combine(trackingSessionManager.currentState, isSessionSaved) { _, isSaved -> isSaved }.collect {
+                recordingStart.onSessionChanged(isLeaving = isSessionSaved.value || isDiscarding)
+            }
         }
     }
 
@@ -176,10 +208,15 @@ class TrackingViewModel(
             trackingSessionManager.stopRequest,
             stopSheetError,
             ::ScreenStatus
-        )
-    ) { managerState, routeProgress, userProfile, status ->
-        val trackingState =
-            if (managerState is TrackingState.Finished) discardedPausedSession ?: managerState else managerState
+        ),
+        recordingStart.status
+    ) { managerState, routeProgress, userProfile, status, startStatus ->
+        val trackingState = when (managerState) {
+            is TrackingState.Finished -> discardedPausedSession ?: managerState
+            is TrackingState.Paused -> recordingStart.endingSession ?: managerState
+            TrackingState.Idle, is TrackingState.Tracking -> managerState
+        }
+        val isIdle = managerState is TrackingState.Idle
         val calories = trackingMetricsUseCase(trackingState, activityType, userProfile?.weightKg).calories
 
         TrackingScreenState(
@@ -191,7 +228,10 @@ class TrackingViewModel(
             isSaveStarted = status.isSaveStarted,
             isRestoring = status.isRestoring,
             stopRequest = status.stopRequest,
-            stopSheetError = status.stopSheetError
+            stopSheetError = status.stopSheetError,
+            isStartDue = startStatus.isDue && isIdle,
+            notStartedReason = startStatus.notStartedReason.takeIf { isIdle },
+            isSessionGone = startStatus.isSessionGone
         )
     }.scan(initialState) { shown, next ->
         next.copy(recordedLines = next.currentMetrics?.pathLines(shown.recordedLines).orEmpty())
@@ -201,7 +241,7 @@ class TrackingViewModel(
         initialValue = initialState
     )
 
-    // Location issues keep the session manager's SharedFlow delivery (dropped while nothing
+    // Location issues of a session that goes on keep the session manager's SharedFlow delivery (dropped while nothing
     // collects); only events the ViewModel originates go through the Channel.
     //
     // The unsaved-session warning comes from the manager's StateFlow, not the Channel: each collector, so each new Root
@@ -210,19 +250,14 @@ class TrackingViewModel(
     val events: Flow<TrackingEvent> = merge(
         _events.receiveAsFlow(),
         trackingSessionManager.unsavedSessionWarning.isRaised.filter { it }.map { TrackingEvent.ShowSessionNotSaved },
-        trackingSessionManager.locationIssues.map { routeError ->
-            if (routeError is RouteError.MissingLocationPermission) {
-                TrackingEvent.RequestLocationPermission
-            } else {
-                TrackingEvent.ShowError(routeError.toUiError())
-            }
-        }
+        locationIssueEvents
     )
 
     fun onAction(action: TrackingAction) {
         when (action) {
             is TrackingAction.Start -> start(action.startCoordinates)
             is TrackingAction.LocationPermissionGranted -> start(action.startCoordinates)
+            TrackingAction.LocationRequested -> recordingStart.onLocationRequested()
             TrackingAction.Pause -> trackingSessionManager.pause()
             TrackingAction.Resume -> leavePause { resume() }
             TrackingAction.Stop -> trackingSessionManager.requestStop()
@@ -235,13 +270,15 @@ class TrackingViewModel(
 
     private fun start(startCoordinates: Coordinates) {
         // A stored or unsaved session is never replaced: its first save would overwrite the stored one.
-        if (!trackingSessionManager.currentState.value.availableControls(isRestoring.value).canStart) return
-        isSessionSaved.value = false
+        val canStart = trackingSessionManager.currentState.value.availableControls(isRestoring.value).canStart
+        if (!canStart || !recordingStart.isAllowed) return
         snapshotInUse = null
         discardedPausedSession = null
-        viewModelScope.launch {
-            trackingSessionManager.start(startCoordinates, activityType, plannedRoutePoints)
-        }
+        isDiscarding = false
+        recordingStart.onStarted()
+        trackingSessionManager.start(startCoordinates, activityType, plannedRoutePoints)
+        // After the start: Idle with no save running would be a session that ended elsewhere.
+        isSessionSaved.value = false
     }
 
     /**
@@ -272,6 +309,7 @@ class TrackingViewModel(
             }
             is TrackingState.Finished -> Unit
         }
+        isDiscarding = true
         stopSheetError.value = null
         deleteRetainedSnapshot()
         viewModelScope.launch { trackingSessionManager.discard() }
@@ -399,7 +437,7 @@ data class TrackingScreenState(
      * the screen leaves): Discard and the stop sheet's other answers are not offered meanwhile.
      */
     val isSaveStarted: Boolean = false,
-    /** True until the stored session has been loaded; Start is not offered meanwhile. */
+    /** True until the stored session has been loaded; nothing starts meanwhile. */
     val isRestoring: Boolean = false,
     /**
      * The lines the map draws of the recorded path ([recordedSegmentsToDraw] cut into `domain`'s [PathLine]s); the
@@ -409,7 +447,13 @@ data class TrackingScreenState(
     /** `domain`'s open Stop request, the only source of the stop sheet's visibility ([isStopSheetShown]). */
     val stopRequest: StopRequest? = null,
     /** Why the last save from the stop sheet failed; null once another starts or the sheet is answered. */
-    val stopSheetError: RouteUiError? = null
+    val stopSheetError: RouteUiError? = null,
+    /** The screen was opened to record and nothing was asked yet: it asks for location and starts, once. */
+    val isStartDue: Boolean = false,
+    /** Why no session runs, or null: the message of the not-started state, in which Start is offered. */
+    val notStartedReason: NotStartedReason? = null,
+    /** The session this screen showed was ended by something else: the screen is left. */
+    val isSessionGone: Boolean = false
 ) {
     val currentPath: List<Coordinates>
         get() = trackingState.sessionMetrics()?.path.orEmpty()
@@ -417,9 +461,19 @@ data class TrackingScreenState(
     val currentMetrics: TrackingMetrics?
         get() = trackingState.sessionMetrics()
 
-    /** The speed the metrics panel shows: `domain`'s rule (current while Tracking, the average once it stops). */
+    /**
+     * The speed the metrics panel shows: `domain`'s rule (current while Tracking, the average once it stops), and 0
+     * while no fix has come.
+     */
     val shownSpeed: ShownSpeed?
-        get() = trackingState.shownSpeed()
+        get() = if (isWaitingForFirstFix) ShownSpeed(SpeedKind.Current, 0f) else trackingState.shownSpeed()
+
+    val shownCalories: Double?
+        get() = if (isWaitingForFirstFix) 0.0 else calories
+
+    /** The session records but has no location yet (`domain`'s rule): the card shows zeros. */
+    val isWaitingForFirstFix: Boolean
+        get() = trackingState.isWaitingForFirstFix()
 
     /**
      * The lines of the recorded path the map draws, one per segment: nothing between two segments, so a Pause leaves
@@ -440,11 +494,16 @@ data class TrackingScreenState(
     private val controls: TrackingControls
         get() = trackingState.availableControls(isRestoring)
 
+    /** Only in the not-started state: a screen opened to record starts by itself. */
     val canStart: Boolean
-        get() = controls.canStart
+        get() = controls.canStart && notStartedReason != null
 
     val canPause: Boolean
         get() = controls.canPause
+
+    /** Pause is shown, but there is nothing to pause before the first fix. */
+    val isPauseEnabled: Boolean
+        get() = canPause && !isWaitingForFirstFix
 
     val canResume: Boolean
         get() = controls.canResume
@@ -502,6 +561,9 @@ fun cameraPlanFor(path: List<Coordinates>, pathAlreadySeen: Boolean): CameraPlan
 sealed interface TrackingAction {
     data class Start(val startCoordinates: Coordinates) : TrackingAction
     data class LocationPermissionGranted(val startCoordinates: Coordinates) : TrackingAction
+
+    /** The screen has just asked for location, for a start; when it was granted already, the session runs by now. */
+    data object LocationRequested : TrackingAction
     data object Pause : TrackingAction
     data object Resume : TrackingAction
 

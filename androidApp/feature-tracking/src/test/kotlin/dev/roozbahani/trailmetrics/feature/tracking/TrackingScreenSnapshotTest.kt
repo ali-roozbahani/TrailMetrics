@@ -89,7 +89,7 @@ class TrackingScreenSnapshotTest {
             plannedRoutePoints = WALKED_ROUTE,
             onNavigateBack = { navigateBackCalls++ },
             inspectionMode = false
-        ).clickStart()
+        ).waitForIdle()
         fixture.receiveLocation(END, millisAfterStart = 60_000L)
         return robot.waitForIdle().assertCompletedCard()
     }
@@ -111,7 +111,7 @@ class TrackingScreenSnapshotTest {
     @Test
     fun `a live session with no planned route draws the recorded path as a line`() {
         grantPermissions()
-        showMap().clickStart()
+        showMap().waitForIdle()
         fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
         robot.waitForIdle()
 
@@ -142,7 +142,7 @@ class TrackingScreenSnapshotTest {
         val afterPause = Coordinates(latitude = 52.010, longitude = 13.010)
         val afterPauseNext = Coordinates(latitude = 52.011, longitude = 13.010)
         grantPermissions()
-        showMap().clickStart()
+        showMap().waitForIdle()
         fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
         robot.waitForIdle().clickPause().waitForIdle().clickResume().waitForIdle()
 
@@ -424,7 +424,7 @@ class TrackingScreenSnapshotTest {
             onNavigateBack = { navigateBackCalls++ },
             inspectionMode = false,
             isRootShown = isRootShown
-        ).clickStart()
+        ).waitForIdle()
         fixture.walkSaveableDistance()
         return robot.waitForIdle().clickStop().waitForIdle().assertStopSheetShown()
     }
