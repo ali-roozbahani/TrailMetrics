@@ -161,6 +161,16 @@
         }
       }
     },
+    "Paused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
     "Record at least %@ to save." : {
       "localizations" : {
         "en" : {
@@ -187,16 +197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Route completed"
-          }
-        }
-      }
-    },
-    "Route completed!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Route completed!"
           }
         }
       }

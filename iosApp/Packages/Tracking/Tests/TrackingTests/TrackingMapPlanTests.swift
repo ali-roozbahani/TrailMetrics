@@ -79,4 +79,40 @@ final class TrackingMapPlanTests: XCTestCase {
         XCTAssertEqual(cameraPlan(for: Array(points.prefix(2)), pathAlreadySeen: true), .followLastPoint)
         XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: true), .followLastPoint)
     }
+
+    // MARK: - The free part of the map
+
+    func test_mapPadding_isWhatTheCardAndTheControlsCover_withAGapUnderTheLogo() {
+        let padding = trackingMapPadding(mapEdges: 0...874, topMaxY: 168, controlsMinY: 794)
+
+        XCTAssertEqual(padding, UIEdgeInsets(top: 168, left: 0, bottom: 88, right: 0))
+    }
+
+    func test_mapPadding_isMeasuredFromTheMapsOwnEdges() {
+        let padding = trackingMapPadding(mapEdges: 10...810, topMaxY: 110, controlsMinY: 710)
+
+        XCTAssertEqual(padding, UIEdgeInsets(top: 100, left: 0, bottom: 108, right: 0))
+    }
+
+    func test_mapPadding_whenTheTopReachesTheControls_stillKeepsTheLogoAboveThem() {
+        let padding = trackingMapPadding(mapEdges: 0...667, topMaxY: 420, controlsMinY: 400)
+
+        XCTAssertEqual(padding, UIEdgeInsets(top: 400, left: 0, bottom: 275, right: 0))
+    }
+
+    func test_mapPadding_isZeroUntilTheScreenIsLaidOut() {
+        XCTAssertEqual(trackingMapPadding(mapEdges: 0...0, topMaxY: 0, controlsMinY: 0), .zero)
+        XCTAssertEqual(trackingMapPadding(mapEdges: 0...874, topMaxY: 168, controlsMinY: 0), .zero)
+        XCTAssertEqual(trackingMapPadding(mapEdges: 0...0, topMaxY: 168, controlsMinY: 794), .zero)
+    }
+
+    func test_fitMargin_is64_andLessWhereLittleOfTheMapIsFree() {
+        let phone = CGSize(width: 402, height: 874)
+        let usual = UIEdgeInsets(top: 168, left: 0, bottom: 88, right: 0)
+        let largeText = UIEdgeInsets(top: 474, left: 0, bottom: 300, right: 0)
+
+        XCTAssertEqual(trackingFitMargin(mapSize: phone, padding: usual), 64)
+        XCTAssertEqual(trackingFitMargin(mapSize: phone, padding: largeText), 25)
+        XCTAssertEqual(trackingFitMargin(mapSize: .zero, padding: usual), 0)
+    }
 }

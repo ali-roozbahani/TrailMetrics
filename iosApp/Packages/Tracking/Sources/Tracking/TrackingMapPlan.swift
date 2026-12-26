@@ -38,6 +38,25 @@ func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool) -> CameraPlan {
     return .followLastPoint
 }
 
+/// The part of the map that nothing covers, as the map's padding (`GMSMapView.padding`): the SDK draws its logo inside
+/// it and shows the location and a fitted path in its middle. `mapEdges` (top and bottom), `topMaxY` (the end of the
+/// card and the Back row) and `controlsMinY` are measured in one coordinate space; zero until the screen is laid out.
+func trackingMapPadding(mapEdges: ClosedRange<CGFloat>, topMaxY: CGFloat, controlsMinY: CGFloat) -> UIEdgeInsets {
+    guard controlsMinY > mapEdges.lowerBound, controlsMinY <= mapEdges.upperBound else { return .zero }
+    return UIEdgeInsets(
+        top: max(0, min(topMaxY, controlsMinY) - mapEdges.lowerBound),
+        left: 0,
+        bottom: mapEdges.upperBound - controlsMinY + TrailSpacing.space2,
+        right: 0
+    )
+}
+
+/// The margin around a path fitted into the part of the map inside `padding`: 64, less where large text leaves little.
+func trackingFitMargin(mapSize: CGSize, padding: UIEdgeInsets) -> CGFloat {
+    let free = min(mapSize.width - padding.left - padding.right, mapSize.height - padding.top - padding.bottom)
+    return max(0, min(64, free / 4))
+}
+
 /// What the tracking map shows: the planned route, its traveled segment, the recorded lines of the path (one or more
 /// per segment; nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker, in the
 /// colors of `colorScheme`.
@@ -77,7 +96,7 @@ struct TrackingMapColors: Equatable {
         let traits = UITraitCollection(userInterfaceStyle: UIUserInterfaceStyle(colorScheme))
         plannedLine = TrailColorRole.outline.uiColor.resolvedColor(with: traits)
         travelLine = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
-        locationDot = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
+        locationDot = TrailColorRole.location.uiColor.resolvedColor(with: traits)
     }
 }
 

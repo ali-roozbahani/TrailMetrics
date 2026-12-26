@@ -6,13 +6,10 @@
 import XCTest
 
 // Scenario LocationIssueThenFailedSessionSave: while recording the location is reported unavailable and the session's
-// save fails, so a location error and the unsaved-session warning reach the Tracking screen together, while one of them
-// is already on screen. The screen must show both, one after the other, through its one alert: the second alert comes
-// after the first one's OK and is never lost (owner decision of 2026-11-26).
-//
-// Which of the two arrives first is not fixed (two observations of the view model deliver them), so the test accepts
-// either order. The rule for an error already on screen (the warning waits behind it and comes next) is pinned by
-// TrackingAlertQueueTests.
+// save fails, so a location error and the unsaved-session warning reach the Tracking screen together. The screen must
+// show both, and neither may hide the other (owner decision of 2026-11-26): the warning is the alert, the error is the
+// message under Back (design/tracking/spec.md, "Layout"), which stays until its own OK. An error that comes while the
+// stop sheet is open is an alert: `TrackingStopConfirmsUITests`; the order of two alerts: TrackingAlertQueueTests.
 final class TrackingSessionNotSavedWithErrorUITests: XCTestCase {
 
     private let warningMessage = "Your recording may not be saved. Finish and save it before you close the app."
@@ -23,7 +20,7 @@ final class TrackingSessionNotSavedWithErrorUITests: XCTestCase {
     }
 
     @MainActor
-    func test_errorAndWarningArrivingTogether_areBothShownOneAfterTheOther() throws {
+    func test_errorAndWarningArrivingTogether_areBothShown_eachUntilItsOK() throws {
         let app = XCUIApplication.launched(scenario: "LocationIssueThenFailedSessionSave")
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
@@ -40,35 +37,27 @@ final class TrackingSessionNotSavedWithErrorUITests: XCTestCase {
         // Not `releasedCounters()`: the alert covers the probe right after the release.
         app.buttons["uitest.probe.release"].tap()
 
-        // Two alerts, each confirmed with its OK, in either order.
-        let firstMessage = try confirmAlert(in: app, ordinal: "first")
-        let secondMessage = try confirmAlert(in: app, ordinal: "second")
+        let warning = app.alerts.staticTexts[warningMessage]
+        XCTAssertTrue(warning.waitForExistence(timeout: 10), "The unsaved-session warning was lost")
+        app.alerts.buttons["OK"].tap()
+        expectToGo(warning, "OK did not close the warning")
 
-        XCTAssertEqual(
-            Set([firstMessage, secondMessage]),
-            Set([errorMessage, warningMessage]),
-            "Expected the location error and the unsaved-session warning, one after the other"
-        )
+        // The message is still there after the warning's OK, under Back, and goes with its own OK.
+        let error = app.staticTexts[errorMessage]
+        XCTAssertTrue(error.waitForExistence(timeout: 10), "The location error was lost")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The location error is an alert")
+        XCTAssertGreaterThan(error.frame.minY, app.buttons["Back"].frame.maxY, "The error is not under Back")
+        app.buttons["OK"].tap()
+        expectToGo(error, "OK did not close the error")
+
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Pause not shown: the session is not running")
         let counters = try UITestProbe(app: app).refreshedCounters()
         XCTAssertEqual(counters.warning, 0, "The warning is still raised after its OK")
     }
 
-    /// Waits for an alert, returns which of the two known messages it shows, and taps its OK.
     @MainActor
-    private func confirmAlert(in app: XCUIApplication, ordinal: String) throws -> String {
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "No \(ordinal) alert: one of the two was lost")
-        let message = try XCTUnwrap(
-            [errorMessage, warningMessage].first { alert.staticTexts[$0].exists },
-            "The \(ordinal) alert shows neither the location error nor the warning"
-        )
-        alert.buttons["OK"].tap()
-        // The alert with this message is gone before the next one is looked for.
-        let gone = NSPredicate(format: "exists == false")
-        let shown = app.alerts.staticTexts[message]
-        expectation(for: gone, evaluatedWith: shown)
-        waitForExpectations(timeout: 10)
-        return message
+    private func expectToGo(_ element: XCUIElement, _ message: String) {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, message)
     }
 }

@@ -29,6 +29,15 @@ final class FinishedSessionDiscardUITests: XCTestCase {
         XCTAssertTrue(finishButton.waitForExistence(timeout: 10), "Finish not shown: the route was not completed")
         let discardButton = app.buttons["Discard"]
         XCTAssertTrue(discardButton.exists, "The finish card offers no Discard beside Finish")
+        // design/tracking/spec.md, tracking.completed: the card at the bottom, the metrics card and Back at the top.
+        let title = app.staticTexts["Route completed"]
+        XCTAssertTrue(title.exists, "The finish card does not say that the route is completed")
+        XCTAssertLessThan(title.frame.maxY, finishButton.frame.minY, "The title is not above the buttons")
+        XCTAssertLessThan(discardButton.frame.maxX, finishButton.frame.minX, "Discard is not on the left of Finish")
+        XCTAssertGreaterThan(title.frame.minY, app.frame.midY, "The finish card is not at the bottom")
+        XCTAssertTrue(app.trackingMetricsCard.exists, "The metrics are not shown with the finish card")
+        XCTAssertTrue(app.buttons["Back"].isHittable, "Back cannot be pressed")
+        app.assertTrackingLogoIsAbove(title.frame, state: "completed")
 
         discardButton.tap()
         let confirmation = app.alerts["Discard this recording?"]

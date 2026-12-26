@@ -17,7 +17,6 @@ import UIKit
 /// handling at all.
 struct TrackingMapView: UIViewRepresentable {
     private static let defaultZoom: Float = 15
-    private static let fitPadding: CGFloat = 64
 
     let startPoint: Coordinates
     let plannedRoutePoints: [Coordinates]
@@ -27,6 +26,10 @@ struct TrackingMapView: UIViewRepresentable {
     /// The lines drawn of `recordedPath` (`domain`'s `pathLines`), above the planned route and the traveled segment.
     let recordedLines: [PathLine]
     let currentLocation: Coordinates?
+    /// What the card and the controls cover (`trackingMapPadding`).
+    let padding: UIEdgeInsets
+    /// From the tap on Save or Finish until the save failed: the map stays as the picture needs it (`showWholePath`).
+    let isSaving: Bool
 
     // Inversion of control for the Finish-snapshot flow: TrackingView never holds a
     // raw GMSMapView. It requests a snapshot by writing a new UUID here; this view is
@@ -54,6 +57,10 @@ struct TrackingMapView: UIViewRepresentable {
         )
         let mapView = GMSMapView(options: options)
         mapView.delegate = context.coordinator
+        // `padding` is measured from the map's own edges, so it holds the safe areas.
+        mapView.paddingAdjustmentBehavior = .never
+        // The layout has no place for it (design/tracking/spec.md, "Layout"); the SDK has no zoom buttons on iOS.
+        mapView.settings.compassButton = false
         return mapView
     }
 
@@ -73,7 +80,11 @@ struct TrackingMapView: UIViewRepresentable {
         apply(trackingMapChanges(from: coordinator.shown, to: content), of: content, on: mapView, coordinator)
         coordinator.shown = content
 
-        updateCamera(mapView, markerCoordinates: markerCoordinates, coordinator: context.coordinator)
+        let isPaddingChanged = !isSaving && mapView.padding != padding
+        if isPaddingChanged { mapView.padding = padding }
+        updateCamera(
+            mapView, markerCoordinates: markerCoordinates, isPaddingChanged: isPaddingChanged, coordinator: coordinator
+        )
 
         // The request handling (once per id, the write off the main actor, a dropped result for a request that is no
         // longer current, the reset after delivery) is `MapSnapshotRequestHandler`'s, so a package test drives it.
@@ -170,28 +181,45 @@ struct TrackingMapView: UIViewRepresentable {
         }
     }
 
-    private func updateCamera(_ mapView: GMSMapView, markerCoordinates: Coordinates, coordinator: Coordinator) {
+    private func updateCamera(
+        _ mapView: GMSMapView, markerCoordinates: Coordinates, isPaddingChanged: Bool, coordinator: Coordinator
+    ) {
         let plan = cameraPlan(for: recordedPath, pathAlreadySeen: coordinator.pathAlreadySeen)
         if !recordedPath.isEmpty { coordinator.pathAlreadySeen = true }
+        let location = markerCoordinates.locationCoordinate
         if plan == .fitPath {
-            // A restored session: all of its path in view, once. The map has no size before its first
-            // layout, so the fit runs on the next main-actor turn.
-            var bounds = GMSCoordinateBounds()
-            for point in recordedPath {
-                bounds = bounds.includingCoordinate(point.locationCoordinate)
-            }
-            Task { @MainActor [weak mapView] in
-                mapView?.moveCamera(GMSCameraUpdate.fit(bounds, withPadding: Self.fitPadding))
-            }
+            fitRecordedPath(on: mapView)
+            coordinator.isShowingWholePath = true
             coordinator.lastCameraCoordinates = markerCoordinates
         } else if coordinator.lastCameraCoordinates != markerCoordinates {
-            let location = markerCoordinates.locationCoordinate
             if UIAccessibility.isReduceMotionEnabled {
                 mapView.moveCamera(GMSCameraUpdate.setTarget(location))
             } else {
                 mapView.animate(toLocation: location)
             }
+            coordinator.isShowingWholePath = false
             coordinator.lastCameraCoordinates = markerCoordinates
+        } else if isPaddingChanged {
+            // The free part of the map is another one: what was in its middle goes there again.
+            if coordinator.isShowingWholePath {
+                fitRecordedPath(on: mapView)
+            } else {
+                mapView.moveCamera(GMSCameraUpdate.setTarget(location))
+            }
+        }
+    }
+
+    /// A restored session: all of its path in view. The map has no size before its first layout, so the fit runs on
+    /// the next main-actor turn.
+    private func fitRecordedPath(on mapView: GMSMapView) {
+        var bounds = GMSCoordinateBounds()
+        for point in recordedPath {
+            bounds = bounds.includingCoordinate(point.locationCoordinate)
+        }
+        Task { @MainActor [weak mapView] in
+            guard let mapView else { return }
+            let margin = trackingFitMargin(mapSize: mapView.bounds.size, padding: mapView.padding)
+            mapView.moveCamera(GMSCameraUpdate.fit(bounds, withPadding: margin))
         }
     }
 
@@ -201,8 +229,9 @@ struct TrackingMapView: UIViewRepresentable {
         let mapSize = mapView.bounds.size
         let box = FinishSnapshotCamera.freeBox(mapSize: mapSize)
         guard !path.isEmpty, box != .zero else { return false }
-        // The box is around the picture's centre; with the safe area as padding, the camera's centre is another one.
-        mapView.paddingAdjustmentBehavior = .never
+        // The box is around the picture's centre; with a padding, the camera's centre is another one.
+        let hadPadding = mapView.padding != .zero
+        mapView.padding = .zero
         var bounds = GMSCoordinateBounds()
         for point in path {
             bounds = bounds.includingCoordinate(point.locationCoordinate)
@@ -212,7 +241,7 @@ struct TrackingMapView: UIViewRepresentable {
         let insets = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
         guard let fitted = mapView.camera(for: bounds, insets: insets) else { return false }
         let camera = GMSCameraPosition(target: fitted.target, zoom: min(fitted.zoom, FinishSnapshotCamera.maxZoom))
-        guard camera != mapView.camera else { return false }
+        guard hadPadding || camera != mapView.camera else { return false }
         mapView.camera = camera
         return true
     }
@@ -230,6 +259,8 @@ struct TrackingMapView: UIViewRepresentable {
         var lastCameraCoordinates: Coordinates?
         /// True once a non-empty recorded path was handled (`cameraPlan(for:pathAlreadySeen:)`).
         var pathAlreadySeen = false
+        /// The last camera move fitted a restored path; the first move to a location ends it.
+        var isShowingWholePath = false
         /// What the map shows now and the objects that draw it, so an update touches only what changed.
         var shown: TrackingMapContent?
         var plannedLine: GMSPolyline?
