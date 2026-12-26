@@ -12,6 +12,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -37,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,6 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
@@ -56,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -64,14 +71,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
 import androidx.lifecycle.withStarted
-import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
-import com.google.maps.android.compose.rememberCameraPositionState
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
@@ -82,6 +84,7 @@ import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
@@ -254,9 +257,6 @@ fun TrackingScreen(
     snackBarHostState: SnackbarHostState,
     platformActions: TrackingPlatformActions
 ) {
-    val cameraPositionState = rememberCameraPositionState()
-    val context = LocalContext.current
-
     val hasActiveSession = state.canStop
 
     BackHandler(enabled = hasActiveSession) { onAction(TrackingAction.Stop) }
@@ -265,53 +265,11 @@ fun TrackingScreen(
         if (hasActiveSession) onAction(TrackingAction.Stop) else platformActions.navigateBack()
     }
 
-    LaunchedEffect(initialStartPoint) {
-        cameraPositionState.position = CameraPosition.fromLatLngZoom(
-            LatLng(initialStartPoint.latitude, initialStartPoint.longitude),
-            DEFAULT_ZOOM
-        )
-    }
-
-    var googleMapRef by remember { mutableStateOf<GoogleMap?>(null) }
-
-    // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves, so the
-    // update is built only once googleMapRef is set (and again for the latest path when it is).
-    // Not saveable on purpose: after process death the flag must be false again, so the restored
-    // session is fitted. A recreated screen (rotation) fits a path of 2+ points once more.
-    var pathAlreadySeen by remember { mutableStateOf(false) }
-    val displayMetrics = context.resources.displayMetrics
-
-    LaunchedEffect(state.currentPath, googleMapRef) {
-        if (googleMapRef == null) return@LaunchedEffect
-        val path = state.currentPath
-        val plan = cameraPlanFor(path, pathAlreadySeen)
-        if (path.isNotEmpty()) pathAlreadySeen = true
-        when (plan) {
-            CameraPlan.None -> Unit
-            CameraPlan.FollowLastPoint -> path.last().let { coordinates ->
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLng(LatLng(coordinates.latitude, coordinates.longitude))
-                )
-            }
-            // The screen size stands in for the map's, which may not be laid out yet (the size-less
-            // newLatLngBounds overload throws then).
-            CameraPlan.FitPath -> cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngBounds(
-                    LatLngBounds.builder().apply {
-                        path.forEach { include(LatLng(it.latitude, it.longitude)) }
-                    }.build(),
-                    displayMetrics.widthPixels,
-                    displayMetrics.heightPixels,
-                    FIT_PADDING_PX
-                )
-            )
-        }
-    }
-
     // Set from a tap on Finish or Save until the snapshot path (or null) is delivered, so a repeated tap doesn't
     // write a second file. Leaving the composition cancels the save: its file is deleted, no Finish is sent.
     var isSnapshotPending by remember { mutableStateOf(false) }
     val snapshotScope = rememberCoroutineScope()
+    var googleMapRef by remember { mutableStateOf<GoogleMap?>(null) }
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -332,6 +290,35 @@ fun TrackingScreen(
         bottom = bottomMargin + with(density) { bottomAreaHeight.toDp() } + TrailSpacing.space2
     )
 
+    val camera = rememberTrackingCamera(initialStartPoint)
+    val mapLayout = TrackingMapLayout(
+        padding = coveredByScreen,
+        size = with(density) { DpSize(mapSize.width.toDp(), mapSize.height.toDp()) }
+    )
+    val isSaving = isSnapshotPending || state.isSaveStarted
+    TrackingCameraEffects(
+        camera = camera,
+        isMapReady = googleMapRef != null,
+        request = TrackingCameraRequest(
+            mode = state.mapViewMode,
+            isModeRead = state.knownMapViewMode != null,
+            heading = state.pathHeading.degrees,
+            location = state.currentPath.lastOrNull() ?: initialStartPoint,
+            isRecording = state.trackingState is TrackingState.Tracking,
+            isFollowing = camera.isFollowing,
+            isSaving = isSaving,
+            layout = mapLayout
+        ),
+        path = state.currentPath
+    )
+    val tilt = animateFloatAsState(
+        targetValue = if (camera.isTilted) 1f else 0f,
+        animationSpec = if (camera.isMoveAnimated) tween(TILT_PADDING_MILLIS) else snap(),
+        label = "tracking_map_tilt"
+    )
+    // Read only by the map, and at the tap on Save: the animation of the tilt does not recompose this screen.
+    val mapPadding: () -> PaddingValues = { camera.picturePadding ?: mapLayout.paddingAt(tilt.value, direction) }
+
     // Finish on the completed card and Save on the stop sheet.
     val onSave: () -> Unit = {
         val map = googleMapRef
@@ -343,15 +330,22 @@ fun TrackingScreen(
             onAction(TrackingAction.Finish(null))
         } else if (!isSnapshotPending) {
             isSnapshotPending = true
+            val paddingAtTap = mapPadding()
+            camera.holdForPicture(paddingAtTap)
             snapshotScope.launch {
-                val filePath = try {
-                    val mapPadding = MapPadding.of(coveredByScreen, density, direction)
-                    map.finishSnapshot(state.currentPath, finishSnapshotBox(mapSize, density), mapPadding)
-                        ?.let { platformActions.saveSnapshot(it) }
+                try {
+                    // The picture has the dot in both views: the second frame comes after the arrow was replaced.
+                    repeat(2) { withFrameNanos { } }
+                    val filePath = map.finishSnapshot(
+                        path = state.currentPath,
+                        box = finishSnapshotBox(mapSize, density),
+                        padding = MapPadding.of(paddingAtTap, density, direction)
+                    )?.let { platformActions.saveSnapshot(it) }
+                    // Before the flag is cleared, so the camera does not go back between the picture and the save.
+                    onAction(TrackingAction.Finish(filePath))
                 } finally {
                     isSnapshotPending = false
                 }
-                onAction(TrackingAction.Finish(filePath))
             }
         }
     }
@@ -395,55 +389,40 @@ fun TrackingScreen(
     // The flag goes with this node, so the screen may turn off again as soon as Tracking is left.
     Surface(modifier = Modifier.fillMaxSize().keepScreenOn(), color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.fillMaxSize()) {
-            TrailGoogleMap(
-                cameraPositionState = cameraPositionState,
-                modifier = Modifier.onSizeChanged { mapSize = it },
-                controls = TrailMapControls(
-                    contentPadding = coveredByScreen,
-                    zoomControlsEnabled = false,
-                    compassEnabled = false
-                )
-            ) {
-                if (state.plannedRoutePoints.isNotEmpty()) {
-                    RoutePolyline(
-                        points = state.plannedRoutePoints,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-
-                if (state.traveledSegmentToDraw.isNotEmpty()) {
-                    RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
-                }
-
-                // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
-                // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
-                state.recordedLines.forEachIndexed { index, line ->
-                    key(index) {
-                        RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                locationToShow(state.currentPath)?.let { CurrentLocationMarker(coordinates = it) }
-
-                // MapEffect is the only maps-compose hook that exposes the raw GoogleMap,
-                // which the Finish button needs for its picture (finishSnapshot).
-                @OptIn(MapsComposeExperimentalApi::class)
-                MapEffect(Unit) { map ->
-                    googleMapRef = map
-                }
-            }
+            TrackingMap(
+                state = state,
+                camera = camera,
+                isSaving = isSaving,
+                contentPadding = mapPadding,
+                onSizeChanged = { mapSize = it },
+                onMapReady = { googleMapRef = it }
+            )
 
             TrackingTopArea(
                 state = state,
                 elapsedMillis = elapsedMillis,
                 snackBarHostState = snackBarHostState,
-                onBack = onBackRequested,
+                actions = TrackingTopActions(
+                    onBack = onBackRequested,
+                    onSwitchMapView = { onAction(TrackingAction.SwitchMapView) }.takeIf { !isSaving }
+                ),
                 onHeightChanged = { topAreaHeight = it },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(besideBars)
                     .padding(top = topMargin)
             )
+
+            if (!camera.isFollowing) {
+                // On the line of the Google logo, which is at the left.
+                RecenterButton(
+                    onClick = camera::recenter,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(besideBars)
+                        .padding(end = TrailSpacing.space3, bottom = coveredByScreen.calculateBottomPadding())
+                )
+            }
 
             val bottomActions = TrackingBottomActions(
                 onAction = onAction,
@@ -486,6 +465,90 @@ fun TrackingScreen(
                 }
             }
         }
+    }
+}
+
+/** The map and what is drawn on it. [contentPadding] is read here only, as it moves with the camera's tilt. */
+@Composable
+private fun TrackingMap(
+    state: TrackingScreenState,
+    camera: TrackingCamera,
+    isSaving: Boolean,
+    contentPadding: () -> PaddingValues,
+    onSizeChanged: (IntSize) -> Unit,
+    onMapReady: (GoogleMap) -> Unit
+) {
+    TrailGoogleMap(
+        cameraPositionState = camera.positionState,
+        modifier = Modifier.onSizeChanged(onSizeChanged),
+        controls = TrailMapControls(
+            contentPadding = contentPadding(),
+            zoomControlsEnabled = false,
+            compassEnabled = false,
+            // Nobody moves the map away under the picture.
+            gesturesEnabled = !isSaving,
+            // While following, a pinch zooms around the location instead of moving it away.
+            panWhileZoomingEnabled = !camera.isFollowing
+        )
+    ) {
+        if (state.plannedRoutePoints.isNotEmpty()) {
+            RoutePolyline(
+                points = state.plannedRoutePoints,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+
+        if (state.traveledSegmentToDraw.isNotEmpty()) {
+            RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
+        }
+
+        // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
+        // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
+        state.recordedLines.forEachIndexed { index, line ->
+            key(index) {
+                RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        locationToShow(state.currentPath)?.let { location ->
+            CurrentLocationMarker(
+                coordinates = location,
+                // The picture is flat and the same in both views.
+                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving,
+                heading = state.pathHeading.degrees
+            )
+        }
+
+        // MapEffect is the only maps-compose hook that exposes the raw GoogleMap,
+        // which the Finish button needs for its picture (finishSnapshot).
+        @OptIn(MapsComposeExperimentalApi::class)
+        MapEffect(Unit) { map ->
+            onMapReady(map)
+        }
+    }
+}
+
+/** Hands [camera] each new [request] and each change of the map's camera. */
+@Composable
+private fun TrackingCameraEffects(
+    camera: TrackingCamera,
+    isMapReady: Boolean,
+    request: TrackingCameraRequest,
+    path: List<Coordinates>
+) {
+    val hasPath = path.isNotEmpty()
+    SideEffect { if (!hasPath) camera.onNoPath() }
+
+    // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves, so the camera is moved
+    // only then. The path is a key by its presence alone: the request has its last point.
+    LaunchedEffect(camera, isMapReady, request, hasPath) {
+        if (isMapReady) camera.update(request, path)
+    }
+
+    LaunchedEffect(camera) {
+        val position = camera.positionState
+        snapshotFlow { Triple(position.isMoving, position.cameraMoveStartedReason, position.position) }
+            .collect { camera.onCameraChanged() }
     }
 }
 
@@ -558,10 +621,7 @@ private fun TrackingScreenPreview() {
 
 internal typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
 
-private const val DEFAULT_ZOOM = 15f
-
-// Keeps the fitted path off the screen edge; well under half of any phone's width.
-private const val FIT_PADDING_PX = 120
+private const val TILT_PADDING_MILLIS = 300
 
 /**
  * Asks for the notification permission (API 33+) once [isDue], only when it is not granted at that moment. A refusal is

@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
@@ -155,13 +157,17 @@ class TrackingScreenLayoutTest {
     }
 
     @Test
-    fun `Back is a round button of 48 under the card and the place of the 2D and 3D button is free`() {
+    fun `Back and the 2D and 3D button are round buttons of 48 under the card, level with each other`() {
         show(PAUSED)
 
         val back = back()
         assertEquals(48.dp to 48.dp, back.width to back.height)
         assertNear(12.dp, back.left, "Back's left")
         assertTrue(back.top >= card().bottom, "Back at ${back.top} is under the card, which ends at ${card().bottom}")
+        val mapView = composeRule.onNodeWithContentDescription("Switch to 3D").getBoundsInRoot()
+        assertEquals(48.dp to 48.dp, mapView.width to mapView.height)
+        assertNear(screen().right - 12.dp, mapView.right, "the right margin of the 2D and 3D button")
+        assertEquals(back.top, mapView.top)
         assertTrue(chip().right <= screen().right - 60.dp, "the chip leaves the right end of the row free")
     }
 
@@ -219,6 +225,47 @@ class TrackingScreenLayoutTest {
         val map = assertNotNull(findView { it is com.google.android.gms.maps.MapView }, "the map")
         val root = composeRule.activity.window.decorView
         assertEquals(root.width to root.height, map.width to map.height)
+    }
+
+    /** Moves the map by hand, which shows Re-center, and returns the button's place. */
+    private fun recenterAfterMove(fontScale: Float = 1f): DpRect {
+        val camera = MovingCamera(fakeMap)
+        show(RECORDING, fontScale)
+        val padding = fakeMap.padding
+        listOf(
+            { camera.startByHand() },
+            { camera.moveByHandTo(CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 15f)) },
+            { camera.comeToRest() }
+        ).forEach { step ->
+            composeRule.runOnUiThread(step)
+            composeRule.waitForIdle()
+        }
+        assertEquals(padding, fakeMap.padding, "Re-center does not move the map")
+        return button(R.string.btn_map_recenter)
+    }
+
+    @Test
+    fun `Re-center is above the controls at the right, on the line of the logo`() {
+        val recenter = recenterAfterMove()
+
+        val pause = button(R.string.btn_tracking_pause)
+        assertNear(48.dp, recenter.height, "the height")
+        assertNear(screen().right - 12.dp, recenter.right, "the right margin")
+        assertNear(pause.top - 8.dp, recenter.bottom, "the gap to the controls")
+        assertTrue(recenter.left > mapPadding(LEFT) + LOGO_WIDTH, "the logo is free: Re-center is at $recenter")
+        assertLogoAbove(pause)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rIE-w360dp-h640dp")
+    fun `at the largest text size Re-center keeps its icon and leaves the logo free`() {
+        val recenter = recenterAfterMove(fontScale = 2f)
+
+        val icon = composeRule.onNodeWithTag(RECENTER_ICON_TAG, useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(20.dp to 20.dp, icon.width to icon.height)
+        assertTrue(icon.top >= recenter.top && icon.bottom <= recenter.bottom, "$icon is inside $recenter")
+        assertTrue(recenter.left > mapPadding(LEFT) + LOGO_WIDTH, "the logo is free: Re-center is at $recenter")
+        assertTrue(recenter.bottom <= button(R.string.btn_tracking_pause).top)
     }
 
     @Test
@@ -372,6 +419,9 @@ class TrackingScreenLayoutTest {
         const val LEFT = 0
         const val TOP = 1
         const val BOTTOM = 3
+
+        /** A little more than the Maps SDK's logo is wide. */
+        val LOGO_WIDTH = 80.dp
         const val ERROR = "Something went wrong."
 
         val START = Coordinates(latitude = 52.520, longitude = 13.405)

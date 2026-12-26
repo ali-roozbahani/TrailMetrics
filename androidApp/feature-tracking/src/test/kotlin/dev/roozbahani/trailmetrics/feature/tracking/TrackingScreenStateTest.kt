@@ -105,24 +105,35 @@ class TrackingScreenStateTest {
 
     @Test
     fun `camera does nothing for an empty path`() {
-        assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = false))
-        assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = true))
+        listOf(false, true).forEach { isRecording ->
+            assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = false, isRecording))
+            assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = true, isRecording))
+        }
     }
 
     @Test
-    fun `camera follows the first point of a live session`() {
-        assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = false))
+    fun `camera follows a live session from its first path on, with one point or more`() {
+        listOf(PATH.take(1), PATH).forEach { path ->
+            val plan = cameraPlanFor(path, pathAlreadySeen = false, isRecording = true)
+            assertEquals(CameraPlan.FollowLastPoint, plan, "for ${path.size} points")
+        }
     }
 
     @Test
-    fun `camera fits a path of two or more points once, when it is the first path seen`() {
-        assertEquals(CameraPlan.FitPath, cameraPlanFor(PATH, pathAlreadySeen = false))
+    fun `camera fits a restored path of two or more points once, when it is the first path seen`() {
+        assertEquals(CameraPlan.FitPath, cameraPlanFor(PATH, pathAlreadySeen = false, isRecording = false))
+        assertEquals(
+            CameraPlan.FollowLastPoint,
+            cameraPlanFor(PATH.take(1), pathAlreadySeen = false, isRecording = false)
+        )
     }
 
     @Test
     fun `camera follows the last point once a path was seen, so a live session is never fitted`() {
-        assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH, pathAlreadySeen = true))
-        assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = true))
+        listOf(false, true).forEach { isRecording ->
+            assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH, pathAlreadySeen = true, isRecording))
+            assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = true, isRecording))
+        }
     }
 
     @Test

@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
@@ -89,6 +90,7 @@ class TrackingViewModelDiscardFinishedTest {
             plannedRoutePoints = emptyList(),
             clock = clock,
             snapshotFileDeleter = snapshotFileDeleter,
+            mapViewModeRepository = FakeMapViewModeRepository(),
             savedStateHandle = SavedStateHandle()
         )
         // state is stateIn(WhileSubscribed): keep a subscriber for the whole test.

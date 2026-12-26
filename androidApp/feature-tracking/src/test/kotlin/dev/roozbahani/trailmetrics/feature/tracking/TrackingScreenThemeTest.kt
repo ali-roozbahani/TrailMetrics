@@ -21,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapColorScheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.MapOutlineWhite
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailColors
@@ -43,6 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * The colors of a live session in both themes: the map's style, the planned and the traveled line, the
@@ -192,6 +195,40 @@ class TrackingScreenThemeTest {
             assertEquals(colors.scheme.onSurfaceVariant, textColorOf("Distance"))
             val back = composeRule.onNodeWithContentDescription("Back")
             assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(back), "Back")
+        }
+    }
+
+    @Test
+    fun `the arrow of the 3D view is the location's blue with a white outline in both themes`() {
+        showLiveSession()
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+
+        assertInBothThemes { colors ->
+            val arrow = assertNotNull(fakeMap.markers.last { it.isOnMap }.icon, "the arrow is a bitmap")
+            assertTrue(arrow.height > arrow.width, "an arrow, not the dot")
+            assertEquals(colors.trail.location.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height / 2))
+            // The tip is the outline's.
+            assertEquals(MapOutlineWhite.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height * 3 / 44))
+        }
+    }
+
+    @Test
+    fun `the 2D and 3D button and Re-center have their roles in both themes`() {
+        val camera = MovingCamera(fakeMap)
+        showLiveSession()
+        listOf(
+            { camera.startByHand() },
+            { camera.moveByHandTo(CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 15f)) },
+            { camera.comeToRest() }
+        ).forEach { step ->
+            composeRule.runOnUiThread(step)
+            composeRule.waitForIdle()
+        }
+
+        assertInBothThemes { colors ->
+            val mapView = composeRule.onNodeWithContentDescription("Switch to 3D")
+            assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(mapView), "the 2D and 3D button")
+            assertButtonColors(R.string.btn_map_recenter, colors.scheme.surface, colors.scheme.primary)
         }
     }
 

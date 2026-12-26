@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -39,6 +40,11 @@ private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize, paddi
     val bounds = LatLngBounds.builder().apply {
         path.forEach { include(LatLng(it.latitude, it.longitude)) }
     }.build()
+    // Flat and north up whatever view was shown: a fit into a turned map would leave out a part of the path.
+    if (cameraPosition.tilt != 0f || cameraPosition.bearing != 0f) {
+        val flat = CameraPosition.builder(cameraPosition).tilt(0f).bearing(0f).build()
+        moveCamera(CameraUpdateFactory.newCameraPosition(flat))
+    }
     // The SDK takes the map's padding off the size a fit is given.
     val width = box.width + padding.left + padding.right
     val height = box.height + padding.top + padding.bottom
