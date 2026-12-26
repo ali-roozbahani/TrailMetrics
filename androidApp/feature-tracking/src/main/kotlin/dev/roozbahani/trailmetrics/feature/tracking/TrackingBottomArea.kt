@@ -1,12 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -28,12 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,50 +37,9 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 
-/**
- * The controls at the bottom of the screen, or the finish card (`design/tracking/spec.md`, "Layout" and
- * `#tracking.completed`). [onHeightChanged] gets the height of what is shown, at once and not during the animation.
- */
+/** The buttons of the session (`design/tracking/spec.md`, "Layout"). */
 @Composable
-internal fun TrackingBottomArea(
-    state: TrackingScreenState,
-    isSnapshotPending: Boolean,
-    actions: TrackingBottomActions,
-    onHeightChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
-    // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
-    // its change at a Finish updates the card without animating it again.
-    AnimatedContent(
-        targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
-        modifier = modifier.fillMaxWidth(),
-        contentKey = { (completed, discardable, _) -> completed to discardable },
-        transitionSpec = {
-            (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut() using
-                // The shadows reach outside of the content.
-                SizeTransform(clip = false)
-        },
-        contentAlignment = Alignment.BottomCenter,
-        label = "tracking_controls"
-    ) { (completed, discardable, saveStarted) ->
-        val measured = Modifier.onSizeChanged { onHeightChanged(it.height) }
-        if (completed) {
-            FinishCard(
-                onFinish = actions.onFinish,
-                onDiscard = actions.onDiscard.takeIf { discardable },
-                // Not while a Finish waits for its snapshot or saves the session.
-                isDiscardEnabled = !isSnapshotPending && !saveStarted,
-                modifier = measured
-            )
-        } else {
-            SessionControls(state = state, actions = actions, modifier = measured)
-        }
-    }
-}
-
-@Composable
-private fun SessionControls(
+internal fun SessionControls(
     state: TrackingScreenState,
     actions: TrackingBottomActions,
     modifier: Modifier = Modifier
@@ -163,7 +114,7 @@ private fun controlColors(container: Color, content: Color): ButtonColors = Butt
 
 /** `design/tracking/spec.md#tracking.completed`; without [onDiscard] it has Finish only. */
 @Composable
-private fun FinishCard(
+internal fun FinishCard(
     onFinish: () -> Unit,
     onDiscard: (() -> Unit)?,
     isDiscardEnabled: Boolean,

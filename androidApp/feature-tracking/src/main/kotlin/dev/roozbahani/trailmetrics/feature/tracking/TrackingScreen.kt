@@ -10,6 +10,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.AlertDialog
@@ -36,9 +43,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -228,7 +235,7 @@ class TrackingPlatformActions(
     val navigateBack: () -> Unit
 )
 
-/** What the buttons of [TrackingBottomArea] do. */
+/** What the buttons of [SessionControls] and [FinishCard] do. */
 internal class TrackingBottomActions(
     /** Pause, Resume and Stop. */
     val onAction: (TrackingAction) -> Unit,
@@ -438,22 +445,46 @@ fun TrackingScreen(
                     .padding(top = topMargin)
             )
 
-            TrackingBottomArea(
-                state = state,
-                isSnapshotPending = isSnapshotPending,
-                actions = TrackingBottomActions(
-                    onAction = onAction,
-                    onStart = platformActions.requestLocationAndStart,
-                    onDiscard = { showDiscardConfirmation = true },
-                    onFinish = onSave
-                ),
-                onHeightChanged = { bottomAreaHeight = it },
+            val bottomActions = TrackingBottomActions(
+                onAction = onAction,
+                onStart = platformActions.requestLocationAndStart,
+                onDiscard = { showDiscardConfirmation = true },
+                onFinish = onSave
+            )
+            // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
+            // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
+            // its change at a Finish updates the card without animating it again.
+            AnimatedContent(
+                targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(besideBars)
                     .padding(horizontal = TrailSpacing.space3)
                     .padding(bottom = bottomMargin)
-            )
+                    .fillMaxWidth(),
+                contentKey = { (completed, discardable, _) -> completed to discardable },
+                transitionSpec = {
+                    (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut() using
+                        // The shadows reach outside of the content.
+                        SizeTransform(clip = false)
+                },
+                contentAlignment = Alignment.BottomCenter,
+                label = "tracking_controls"
+            ) { (completed, discardable, saveStarted) ->
+                // The height of what is shown, at once and not during the animation.
+                val measured = Modifier.onSizeChanged { bottomAreaHeight = it.height }
+                if (completed) {
+                    FinishCard(
+                        onFinish = bottomActions.onFinish,
+                        onDiscard = bottomActions.onDiscard.takeIf { discardable },
+                        // Not while a Finish waits for its snapshot or saves the session.
+                        isDiscardEnabled = !isSnapshotPending && !saveStarted,
+                        modifier = measured
+                    )
+                } else {
+                    SessionControls(state = state, actions = bottomActions, modifier = measured)
+                }
+            }
         }
     }
 }
