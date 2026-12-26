@@ -13,6 +13,12 @@ enum TrackingLayout {
     /// Between two buttons, side by side or stacked, and between the two rows of the card.
     static let spacing = TrailSpacing.space2
     private static let columnsAtLargeText = 2
+    static let recenterHeight: CGFloat = 48
+
+    /// The icon grows with the text, but the pill keeps its height: it stays clear of the pill's edges.
+    static func recenterIconSize(scaled: CGFloat) -> CGFloat {
+        min(scaled, recenterHeight - 2 * TrailSpacing.space2)
+    }
 
     /// The cells of the metrics card, `width` wide in total. One row while their one-line widths (`idealWidths`) fit
     /// together, else rows of two equal columns.
@@ -80,6 +86,45 @@ enum TrackingLayout {
             defer { originX += width + spacing }
             return CGRect(x: originX, y: originY, width: width, height: rowHeight)
         }
+    }
+}
+
+/// The numbers of the landscape layout (design/tracking/spec.md, "Layout", Landscape and Margins). The margins are
+/// measured from the screen's edges, not from the safe areas at its sides.
+enum TrackingLandscape {
+    static let edgeMargin = TrailSpacing.space4
+    static let topMargin = TrailSpacing.space3
+    /// Of the metrics card, an error message, the finish card and the stop sheet.
+    static let maxCardWidth: CGFloat = 420
+    static let maxControlsWidth: CGFloat = 320
+
+    /// Half the length of a Dynamic Island and of the longest notch, with a little air. A notch's safe area is at most
+    /// 50 deep, the Dynamic Island's 59 or more.
+    private static let islandReach: CGFloat = 67
+    private static let notchReach: CGFloat = 120
+    private static let deepestNotch: CGFloat = 55
+
+    /// The margin at the left or the right of something between `top` and `bottom`: 16, unless it would reach under the
+    /// cutout, which is in the middle of one of the sides. The safe area is the same on both, so nothing moves from a
+    /// turn to the other landscape.
+    static func sideMargin(from top: CGFloat, to bottom: CGFloat, screenHeight: CGFloat, safeArea: CGFloat) -> CGFloat {
+        let reach = safeArea > deepestNotch ? islandReach : notchReach
+        let isBesideCutout = top < screenHeight / 2 + reach && bottom > screenHeight / 2 - reach
+        return isBesideCutout ? max(edgeMargin, safeArea) : edgeMargin
+    }
+
+    /// How much further than 16 from the right edge the controls are, which are at the bottom, and Re-center above
+    /// them, counted from the controls' own end.
+    static func controlsInsets(
+        controlsHeight: CGFloat, screenHeight: CGFloat, safeArea: CGFloat
+    ) -> (controls: CGFloat, recenter: CGFloat) {
+        let controlsMinY = screenHeight - edgeMargin - controlsHeight
+        let recenterMaxY = controlsMinY - TrackingLayout.spacing
+        let controls = sideMargin(from: controlsMinY, to: controlsMinY + controlsHeight, screenHeight: screenHeight,
+                                  safeArea: safeArea)
+        let recenter = sideMargin(from: recenterMaxY - TrackingLayout.recenterHeight, to: recenterMaxY,
+                                  screenHeight: screenHeight, safeArea: safeArea)
+        return (controls - edgeMargin, max(0, recenter - controls))
     }
 }
 

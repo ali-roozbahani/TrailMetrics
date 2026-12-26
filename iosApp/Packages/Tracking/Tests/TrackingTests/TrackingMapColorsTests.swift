@@ -103,3 +103,36 @@ final class TrackingMapColorsTests: XCTestCase {
         return UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).pngData(actions: draw)
     }
 }
+
+/// The types of the map's decisions as those of the Maps SDK (`TrackingMapView+Coordinates.swift`).
+@MainActor
+final class TrackingMapCoordinatesTests: XCTestCase {
+
+    func test_aCameraPosition_isTheSameAfterTheWayToTheSDKAndBack() {
+        let position = TrackingCameraPosition(
+            target: TrackingFixtures.startPoint, zoom: 16.5, bearing: 90, viewingAngle: 40
+        )
+
+        XCTAssertEqual(TrackingCameraPosition(GMSCameraPosition(position)), position)
+    }
+
+    func test_theBoundsOfAPath_containItsPointsAndNoOther() {
+        let bounds = GMSCoordinateBounds(TrackingFixtures.movingPath)
+
+        for point in TrackingFixtures.movingPath {
+            XCTAssertTrue(bounds.contains(point.locationCoordinate))
+        }
+        XCTAssertFalse(bounds.contains(CLLocationCoordinate2D(latitude: 52.38, longitude: 4.89)))
+    }
+
+    func test_aMarkerWithoutALocation_isTakenOffTheMap() {
+        let coordinator = TrackingMapView.Coordinator()
+        let marker = GMSMarker()
+        coordinator.marker = marker
+
+        coordinator.removeMarker()
+
+        XCTAssertNil(coordinator.marker)
+        XCTAssertNil(marker.map)
+    }
+}

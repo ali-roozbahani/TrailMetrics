@@ -195,12 +195,12 @@ struct RecenterButton: View {
     /// The map's Google logo is at the left end of the same line; large text gets smaller instead of covering it.
     private static let logoWidth: CGFloat = 108
     private static let smallestScale = 0.5
-    private static let height: CGFloat = 48
 
     let action: () -> Void
-    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .subheadline) private var scaledIconSize: CGFloat = 20
 
     var body: some View {
+        let iconSize = TrackingLayout.recenterIconSize(scaled: scaledIconSize)
         HStack(spacing: 0) {
             Spacer(minLength: Self.logoWidth)
             Button(action: action) {
@@ -217,7 +217,7 @@ struct RecenterButton: View {
                 }
                 .foregroundStyle(TrailColor.primary)
                 .padding(.horizontal, TrailSpacing.space4)
-                .frame(minHeight: Self.height)
+                .frame(minHeight: TrackingLayout.recenterHeight)
                 .background { Capsule().fill(TrailColor.surface).cardElevation() }
                 .contentShape(Capsule())
             }
@@ -305,6 +305,9 @@ struct StopSheet: View {
     let onDiscard: () -> Void
 
     @Environment(\.locale) private var locale
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// Of design/tracking/index.html: lower in landscape, so that all of the sheet fits.
+    private var buttonHeight: CGFloat { verticalSizeClass == .compact ? 44 : 56 }
     private var format: MetricsFormat { MetricsFormat(locale: locale) }
     private var distance: String { format.distance(meters: distanceMeters) }
     private var time: String { format.elapsedTime(milliseconds: elapsedMillis) }
@@ -332,14 +335,14 @@ struct StopSheet: View {
                 .foregroundStyle(TrailColor.onSurfaceVariant)
                 if canSave {
                     Button(action: onSave) { Text("Save", bundle: .module) }
-                        .buttonStyle(TrackingButtonStyle(kind: .primary))
+                        .buttonStyle(TrackingButtonStyle(kind: .primary, minHeight: buttonHeight))
                 }
                 Button(action: onResume) { Text("Resume", bundle: .module) }
-                    .buttonStyle(TrackingButtonStyle(kind: .tonal))
+                    .buttonStyle(TrackingButtonStyle(kind: .tonal, minHeight: buttonHeight))
                     // The screen under the sheet has a "Resume" too, when it is paused.
                     .accessibilityIdentifier("tracking.stopSheetResumeButton")
                 Button(role: .destructive, action: onDiscard) { Text("Discard", bundle: .module) }
-                    .buttonStyle(TrackingButtonStyle(kind: .text))
+                    .buttonStyle(TrackingButtonStyle(kind: .text, minHeight: buttonHeight))
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
@@ -349,8 +352,41 @@ struct StopSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(contentHeight)])
+        // In landscape a sheet would else fill the screen.
+        .presentationCompactAdaptation(horizontal: .automatic, vertical: .none)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(TrailRadius.radiusXl)
         .presentationBackground(TrailColor.surfaceContainer)
+    }
+}
+
+extension View {
+    /// The one alert of the Tracking screen, and of its stop sheet: SwiftUI may not present a second `.alert` while one
+    /// is up. Its buttons give the answer and so remove the alert; the binding's setter does nothing, so one OK never
+    /// removes two alerts.
+    func trackingAlert(
+        _ shown: TrackingAlert?,
+        onAnswer: @escaping (TrackingAlert, TrackingAlertAnswer) -> Void
+    ) -> some View {
+        let title = shown == .discardQuestion
+            ? Text("Discard this recording?", bundle: .module)
+            : Text("Error", bundle: .module)
+        return alert(title, isPresented: Binding(get: { shown != nil }, set: { _ in }), presenting: shown) { alert in
+            if alert == .discardQuestion {
+                Button(role: .destructive) { onAnswer(alert, .confirmed) } label: { Text("Discard", bundle: .module) }
+                Button(role: .cancel) { onAnswer(alert, .closed) } label: { Text("Cancel", bundle: .module) }
+            } else {
+                Button { onAnswer(alert, .closed) } label: { Text("OK", bundle: .module) }
+            }
+        } message: { alert in
+            switch alert {
+            case .error(let message):
+                Text(message)
+            case .sessionNotSaved:
+                Text("session_not_saved_message", bundle: .module)
+            case .discardQuestion:
+                Text("The recording will be deleted and cannot be recovered.", bundle: .module)
+            }
+        }
     }
 }

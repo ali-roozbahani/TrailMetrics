@@ -23,6 +23,8 @@ struct TrackingMapView: UIViewRepresentable {
     let recordedPath: [Coordinates]
     /// The lines drawn of `recordedPath` (`domain`'s `pathLines`), above the planned route and the traveled segment.
     let recordedLines: [PathLine]
+    /// `trackingMarkerLocation`.
+    let marker: Coordinates?
     /// The location and what the camera makes of it. While it says `isSaving`, from the tap on Save or Finish until the
     /// save failed, the map stays as the picture needs it (`showWholePath`).
     let camera: TrackingCameraRequest
@@ -66,7 +68,7 @@ struct TrackingMapView: UIViewRepresentable {
             plannedRoutePoints: plannedRoutePoints,
             traveledSegment: traveledSegment,
             recordedLines: recordedLines,
-            marker: camera.location,
+            marker: marker,
             // The picture is flat and the same in both views.
             markerMode: camera.isSaving ? .twoD : camera.mode,
             heading: camera.heading,
@@ -138,10 +140,11 @@ struct TrackingMapView: UIViewRepresentable {
         }
         let isMarkerNew = coordinator.marker == nil
         if changes.movesMarker {
-            if let marker = coordinator.marker {
-                marker.position = content.marker.locationCoordinate
-            } else {
-                let marker = GMSMarker(position: content.marker.locationCoordinate)
+            if content.marker == nil { coordinator.removeMarker() }
+            if let position = content.marker?.locationCoordinate, let marker = coordinator.marker {
+                marker.position = position
+            } else if let position = content.marker?.locationCoordinate {
+                let marker = GMSMarker(position: position)
                 // A tap on a marker moves the camera to it, and this one has nothing to tell.
                 marker.isTappable = false
                 marker.zIndex = TrackingMapLayer.positionMarker
@@ -217,12 +220,14 @@ struct TrackingMapView: UIViewRepresentable {
     final class Coordinator: NSObject, @preconcurrency GMSMapViewDelegate {
         /// The camera's last request, `isFollowing` ahead of the view's by one update after a move by hand.
         private var request: TrackingCameraRequest?
-        /// True once a non-empty recorded path was handled (`cameraPlan(for:pathAlreadySeen:)`).
+        /// True once a non-empty recorded path was handled (`cameraPlan`).
         private var pathAlreadySeen = false
         /// The last camera move fitted a restored path; the first move to a location ends it.
         private var isShowingWholePath = false
         /// The zoom to follow at: only the user changes it, no camera of a whole path or of a picture does.
         private var zoom = TrackingCameraRequest.defaultZoom
+        /// A camera set before the map came to rest for the first time can be lost: the SDK goes back to its first one.
+        private var hasBeenAtRest = false
         private var cameraBeforePicture: GMSCameraPosition?
         private var gesture = TrackingGestureWatch()
         var onMovedByHand: () -> Void = {}
@@ -239,6 +244,11 @@ struct TrackingMapView: UIViewRepresentable {
 
         func mapViewSnapshotReady(_ mapView: GMSMapView) {
             drawnWait.mapWasDrawn()
+        }
+
+        func removeMarker() {
+            marker?.map = nil
+            marker = nil
         }
 
         func recolor(with colors: TrackingMapColors) {
@@ -261,8 +271,10 @@ struct TrackingMapView: UIViewRepresentable {
         func updateCamera(of mapView: GMSMapView, to new: TrackingCameraRequest, path: [Coordinates]) {
             let old = request
             let move = trackingCameraMove(
-                from: old, to: new, plan: cameraPlan(for: path, pathAlreadySeen: pathAlreadySeen),
-                isWholePathShown: isShowingWholePath, reduceMotion: UIAccessibility.isReduceMotionEnabled
+                from: old, to: new,
+                plan: cameraPlan(for: path, pathAlreadySeen: pathAlreadySeen, isRecording: new.isRecording),
+                isWholePathShown: isShowingWholePath,
+                reduceMotion: UIAccessibility.isReduceMotionEnabled
             )
             if !path.isEmpty { pathAlreadySeen = true }
             request = new
@@ -295,10 +307,12 @@ struct TrackingMapView: UIViewRepresentable {
             case .none: break
             case .showWholePath: fit(path, on: mapView)
             case .follow(let animated):
-                show(GMSCameraPosition(request.position(target: request.location, zoom: zoom)), mapView, animated)
+                let camera = request.position(target: request.location, zoom: zoom)
+                mapView.show(GMSCameraPosition(camera), animated: animated)
             case .turn(let animated):
                 let center = Coordinates(latitude: target.latitude, longitude: target.longitude)
-                show(GMSCameraPosition(request.position(target: center, zoom: mapView.camera.zoom)), mapView, animated)
+                let camera = request.position(target: center, zoom: mapView.camera.zoom)
+                mapView.show(GMSCameraPosition(camera), animated: animated)
             case .restore:
                 if let cameraBeforePicture { mapView.camera = cameraBeforePicture }
             }
@@ -306,6 +320,7 @@ struct TrackingMapView: UIViewRepresentable {
 
         private func setPadding(_ padding: UIEdgeInsets, on mapView: GMSMapView, for move: TrackingCameraMove) {
             guard mapView.padding != padding else { return }
+            showAgainAfterResize(mapView)
             if move == .follow(animated: true) || move == .turn(animated: true) {
                 UIView.animate(withDuration: 0.3) { mapView.padding = padding }
             } else {
@@ -313,17 +328,33 @@ struct TrackingMapView: UIViewRepresentable {
             }
         }
 
-        private func show(_ camera: GMSCameraPosition, _ mapView: GMSMapView, _ animated: Bool) {
-            if animated { mapView.animate(to: camera) } else { mapView.camera = camera }
+        /// A turn of the phone brings the new padding before the map has its new size, and the SDK then keeps the
+        /// camera's centre where the old padding had it.
+        private func showAgainAfterResize(_ mapView: GMSMapView) {
+            let size = mapView.bounds.size
+            Task { @MainActor [weak self, weak mapView] in
+                guard let mapView, mapView.bounds.size != size else { return }
+                self?.showAgain(mapView)
+            }
+        }
+
+        /// A whole path is not shown again here: `fit` does it.
+        private func showAgain(_ mapView: GMSMapView) {
+            guard let request, !request.isSaving, !isShowingWholePath, !gesture.isActive else { return }
+            let followed = GMSCameraPosition(request.position(target: request.location, zoom: zoom))
+            mapView.showAgain(request.isFollowing ? followed : mapView.camera)
         }
 
         /// The map has no size before its first layout, so the fit runs on the next main-actor turn.
         private func fit(_ path: [Coordinates], on mapView: GMSMapView) {
             let bounds = GMSCoordinateBounds(path)
+            let coveredBottom = request?.coveredBottom ?? 0
             Task { @MainActor [weak mapView] in
                 guard let mapView else { return }
-                let margin = trackingFitMargin(mapSize: mapView.bounds.size, padding: mapView.padding)
-                mapView.moveCamera(GMSCameraUpdate.fit(bounds, withPadding: margin))
+                let insets = trackingFitInsets(
+                    mapSize: mapView.bounds.size, padding: mapView.padding, coveredBottom: coveredBottom
+                )
+                mapView.moveCamera(GMSCameraUpdate.fit(bounds, with: insets))
             }
         }
 
@@ -349,6 +380,10 @@ struct TrackingMapView: UIViewRepresentable {
         }
 
         func mapView(_ mapView: GMSMapView, idleAt position: GMSCameraPosition) {
+            if !hasBeenAtRest {
+                hasBeenAtRest = true
+                showAgain(mapView)
+            }
             guard gesture.isActive else { return }
             stopFollowingIfMovedByHand(mapView, to: TrackingCameraPosition(position), isAtRest: true)
             guard let request else { return }
@@ -359,37 +394,5 @@ struct TrackingMapView: UIViewRepresentable {
             gesture.end()
             perform(move, on: mapView)
         }
-    }
-}
-
-private extension GMSCoordinateBounds {
-    convenience init(_ path: [Coordinates]) {
-        let line = GMSMutablePath()
-        path.forEach { line.add($0.locationCoordinate) }
-        self.init(path: line)
-    }
-}
-
-private extension GMSCameraPosition {
-    convenience init(_ position: TrackingCameraPosition) {
-        self.init(
-            target: position.target.locationCoordinate, zoom: position.zoom,
-            bearing: position.bearing, viewingAngle: position.viewingAngle
-        )
-    }
-}
-
-private extension TrackingCameraPosition {
-    init(_ camera: GMSCameraPosition) {
-        self.init(
-            target: Coordinates(latitude: camera.target.latitude, longitude: camera.target.longitude),
-            zoom: camera.zoom, bearing: camera.bearing, viewingAngle: camera.viewingAngle
-        )
-    }
-}
-
-private extension Coordinates {
-    var locationCoordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 }

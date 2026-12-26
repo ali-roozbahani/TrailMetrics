@@ -5,6 +5,7 @@
 //  The metrics card's cells and the button rows (design/tracking/spec.md, "Layout" and "Edge cases", large text).
 //
 
+import DesignSystem
 import SwiftUI
 @testable import Tracking
 import XCTest
@@ -69,6 +70,20 @@ final class TrackingLayoutTests: XCTestCase {
             [CGRect(x: 0, y: 0, width: 378, height: 56)]
         )
         XCTAssertEqual(TrackingLayout.buttonFrames(width: 378, idealWidths: []) { _, _ in 56 }, [])
+    }
+
+    // MARK: - Re-center
+
+    func test_theRecenterIcon_growsWithTheText_butStaysInsideItsPill() {
+        XCTAssertEqual(TrackingLayout.recenterIconSize(scaled: 20), 20)
+        let largest = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let scaled = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 20, compatibleWith: largest)
+
+        let size = TrackingLayout.recenterIconSize(scaled: scaled)
+
+        XCTAssertGreaterThan(scaled, TrackingLayout.recenterHeight, "The icon would stick out of the pill")
+        XCTAssertGreaterThan(size, 20)
+        XCTAssertLessThanOrEqual(size + 2 * TrailSpacing.space2, TrackingLayout.recenterHeight)
     }
 
     // MARK: - The SwiftUI layout
