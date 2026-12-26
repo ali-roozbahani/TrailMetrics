@@ -11,6 +11,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.END
@@ -229,6 +230,26 @@ class TrackingScreenSnapshotTest {
         assertTrue(height in 1..(MAX_BOX_HEIGHT_DP * metrics.density).toInt(), "the fit is $height high")
         assertEquals(emptyList(), fakeMap.cameraZooms, "a path that needs less zoom keeps its fit")
         assertEquals(1, fakeMap.snapshotRequests)
+    }
+
+    @Test
+    fun `the picture of a session shown in 3D is flat and north up, with the dot`() {
+        val camera = MovingCamera(fakeMap)
+        fixture.mapViewModeRepository.finishFirstRead(MapViewMode.ThreeD)
+        showReachedDestination()
+        assertEquals(55f, camera.position.tilt)
+        val shapes = mutableListOf<Pair<Int, Int>>()
+        fun keepShape() = assertNotNull(fakeMap.markers.last().icon).let { shapes += it.width to it.height }
+        keepShape()
+        camera.onSnapshot = ::keepShape
+
+        robot.clickFinish().waitForIdle()
+
+        assertEquals(1, fakeMap.snapshotRequests)
+        assertEquals(0f to 0f, camera.position.tilt to camera.position.bearing)
+        val (arrow, dot) = shapes
+        assertTrue(arrow.first < arrow.second, "the arrow is $arrow")
+        assertEquals(dot.first, dot.second, "the dot is round")
     }
 
     @Test

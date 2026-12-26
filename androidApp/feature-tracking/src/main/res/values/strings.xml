@@ -18,6 +18,12 @@
     <string name="msg_stop_sheet_too_short">Record at least %1$s to save.</string>
     <string name="btn_stop_sheet_save">Save</string>
     <string name="cd_navigate_back">Back</string>
+    <!-- The 2D/3D button names the view it switches to. -->
+    <string name="btn_map_2d">2D</string>
+    <string name="btn_map_3d">3D</string>
+    <string name="cd_switch_to_2d">Switch to 2D</string>
+    <string name="cd_switch_to_3d">Switch to 3D</string>
+    <string name="btn_map_recenter">Re-center</string>
     <string name="msg_finding_location">Finding your location…</string>
     <string name="msg_tracking_paused">Paused</string>
     <string name="msg_location_permission_off">Location permission is off.</string>

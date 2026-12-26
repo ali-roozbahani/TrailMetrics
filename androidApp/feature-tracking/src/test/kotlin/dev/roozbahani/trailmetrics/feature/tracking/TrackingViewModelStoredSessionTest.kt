@@ -17,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,7 @@ class TrackingViewModelStoredSessionTest {
             plannedRoutePoints = emptyList(),
             clock = clock,
             snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            mapViewModeRepository = FakeMapViewModeRepository(),
             savedStateHandle = SavedStateHandle()
         )
         testScheduler.runCurrent()

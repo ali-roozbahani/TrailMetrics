@@ -25,6 +25,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeRouteDraftStore
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeThemeModeRepository
@@ -45,6 +46,7 @@ import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftKeeper
@@ -151,6 +153,7 @@ class NotificationStopOnStoredSessionTest {
                     factory { ObserveActivitiesUseCase(activityHistoryRepository = get()) }
                     single<SnapshotFileDeleter> { FakeSnapshotFileDeleter(deleteFromDisk = false) }
                     single<UserProfileRepository> { FakeUserProfileRepository(UserProfile(weightKg = 70.0)) }
+                    single<MapViewModeRepository> { FakeMapViewModeRepository() }
                     single<ThemeModeRepository> { FakeThemeModeRepository() }
                     factory { GetCurrentLocationUseCase(locationRepository) }
                     factory { GenerateClosedRouteUseCase(NoDirections) }

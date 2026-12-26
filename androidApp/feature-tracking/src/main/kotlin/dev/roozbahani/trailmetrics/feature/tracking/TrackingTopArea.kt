@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,25 +28,29 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailElevation
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 
 /**
- * What covers the top of the map (`design/tracking/spec.md`, "Layout"): the metrics card, the row of Back and the chip,
- * and under it the messages. [onHeightChanged] gets the height of the card and the row; a message, which comes and
- * goes, is not in it, so it does not move the map.
+ * What covers the top of the map (`design/tracking/spec.md`, "Layout"): the metrics card, the row of Back, the chip and
+ * the 2D/3D button, and under it the messages. [onHeightChanged] gets the height of the card and the row; a message,
+ * which comes and goes, is not in it, so it does not move the map.
  */
 @Composable
 internal fun TrackingTopArea(
     state: TrackingScreenState,
     elapsedMillis: () -> Long,
     snackBarHostState: SnackbarHostState,
-    onBack: () -> Unit,
+    actions: TrackingTopActions,
     onHeightChanged: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -66,7 +69,7 @@ internal fun TrackingTopArea(
                     calories = state.shownCalories
                 )
             }
-            BackRow(state = state, onBack = onBack)
+            BackRow(state = state, actions = actions)
         }
         state.notStartedReason?.let { reason ->
             NotStartedMessage(
@@ -82,19 +85,9 @@ internal fun TrackingTopArea(
 }
 
 @Composable
-private fun BackRow(state: TrackingScreenState, onBack: () -> Unit) {
+private fun BackRow(state: TrackingScreenState, actions: TrackingTopActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2)) {
-        FilledIconButton(
-            onClick = onBack,
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier
-                .shadow(elevation = TrailElevation.elevation1, shape = CircleShape)
-                .size(TrailSpacing.touchAndroid)
-        ) {
+        RoundMapButton(onClick = actions.onBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = stringResource(R.string.cd_navigate_back)
@@ -112,9 +105,52 @@ private fun BackRow(state: TrackingScreenState, onBack: () -> Unit) {
                 TrackingChip(text = stringResource(R.string.msg_tracking_paused))
             }
         }
-        // The place of the 2D/3D button, which also keeps the chip in the centre of the screen.
-        Spacer(modifier = Modifier.size(TrailSpacing.touchAndroid))
+        // Without the button its place stays, which keeps the row's height and the chip in the centre of the screen.
+        Box(modifier = Modifier.size(TrailSpacing.touchAndroid)) {
+            if (state.notStartedReason == null) {
+                MapViewButton(otherMode = state.mapViewMode.other, onClick = actions.onSwitchMapView)
+            }
+        }
     }
+}
+
+/** It names [otherMode], the view it switches to; disabled without [onClick]. */
+@Composable
+private fun MapViewButton(otherMode: MapViewMode, onClick: (() -> Unit)?) {
+    val (face, label) = when (otherMode) {
+        MapViewMode.TwoD -> R.string.btn_map_2d to R.string.cd_switch_to_2d
+        MapViewMode.ThreeD -> R.string.btn_map_3d to R.string.cd_switch_to_3d
+    }
+    val description = stringResource(label)
+    RoundMapButton(onClick = onClick ?: {}, enabled = onClick != null) {
+        Text(
+            text = stringResource(face),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+        )
+    }
+}
+
+@Composable
+private fun RoundMapButton(onClick: () -> Unit, enabled: Boolean = true, face: @Composable () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            // Opaque: Material's own disabled container would let the map through.
+            disabledContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+        ),
+        modifier = Modifier
+            .shadow(elevation = TrailElevation.elevation1, shape = CircleShape)
+            .size(TrailSpacing.touchAndroid),
+        content = face
+    )
 }
 
 /** The chip of `design/tracking/spec.md#tracking.waiting` and `#tracking.paused`. */

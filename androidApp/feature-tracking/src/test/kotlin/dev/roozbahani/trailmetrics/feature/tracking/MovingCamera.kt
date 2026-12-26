@@ -10,6 +10,7 @@ import com.google.android.gms.maps.internal.IUiSettingsDelegate
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import com.google.android.gms.maps.model.MarkerOptions
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
@@ -20,7 +21,7 @@ data class CameraMove(val position: CameraPosition, val isAnimated: Boolean)
 
 /**
  * Gives [fakeMap] a camera that moves, which [FakeGoogleMap] alone does not have: an update of the app sets [position],
- * an animated one at once, and the map's camera listeners hear of it and of each move [byHand] as on a device. Create
+ * an animated one at once, and the map's camera listeners hear of it and of each move by hand as on a device. Create
  * it after [FakeGoogleMap.installFactories]; `FakeGoogleMap.uninstallFactories` undoes it.
  */
 class MovingCamera(private val fakeMap: FakeGoogleMap) {
@@ -35,12 +36,20 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     /** The app's moves, in order. */
     val moves = mutableListOf<CameraMove>()
 
+    /** The options of each marker added to the map, in order. */
+    val markers = mutableListOf<MarkerOptions>()
+
+    /** Runs when the map is asked for its picture, before it takes it. */
+    var onSnapshot: () -> Unit = {}
+
     /** What the app set on the map's `UiSettings` last, by the setter's name. */
     val settings = mutableMapOf<String, Any?>()
 
     init {
         CameraUpdateFactory.zza(
-            proxy(ICameraUpdateFactoryDelegate::class.java) { _, method, args -> ObjectWrapper.wrap(update(method, args)) }
+            proxy(ICameraUpdateFactoryDelegate::class.java) { _, method, args ->
+                ObjectWrapper.wrap(update(method, args))
+            }
         )
         val delegate = GoogleMap::class.java.declaredFields.single { it.type == IGoogleMapDelegate::class.java }
         delegate.isAccessible = true
@@ -59,26 +68,29 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
                     "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                         moveByApp(args, isAnimated = true)
                     in LISTENERS -> listen(method, args?.firstOrNull())
+                    "addMarker" -> {
+                        markers += args?.first() as MarkerOptions
+                        method.invoke(original, *args)
+                    }
+                    "snapshot" -> {
+                        onSnapshot()
+                        method.invoke(original, *args.orEmpty())
+                    }
                     else -> method.invoke(original, *args.orEmpty())
                 }
             }
         )
     }
 
-    /** One gesture through [positions]; [betweenMoves] runs after its start and after each of them. */
-    fun byHand(vararg positions: CameraPosition, isLifted: Boolean = true, betweenMoves: () -> Unit = {}) {
-        tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE)
-        betweenMoves()
-        positions.forEach {
-            moved = it
-            tell(MOVE)
-            betweenMoves()
-        }
-        if (isLifted) lift()
+    fun startByHand() = tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE)
+
+    fun moveByHandTo(position: CameraPosition) {
+        moved = position
+        tell(MOVE)
     }
 
-    /** The end of a gesture that was not lifted. */
-    fun lift() = tell(IDLE)
+    /** The end of a gesture, its fling included. */
+    fun comeToRest() = tell(IDLE)
 
     private fun moveByApp(args: Array<out Any?>?, isAnimated: Boolean): Any? {
         @Suppress("UNCHECKED_CAST") // Only [update] makes these wrappers.
@@ -97,7 +109,7 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
         when (val first = args?.firstOrNull()) {
             is CameraPosition -> first
             is LatLng -> to.target(first).build()
-            is LatLngBounds -> CameraPosition.fromLatLngZoom(first.center, FITTED_ZOOM)
+            is LatLngBounds -> to.target(first.center).zoom(FITTED_ZOOM).build()
             is Float -> if (method.name == "zoomTo") to.zoom(first).build() else from
             else -> from
         }

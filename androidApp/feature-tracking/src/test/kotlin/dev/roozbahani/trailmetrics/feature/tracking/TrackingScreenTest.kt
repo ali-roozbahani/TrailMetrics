@@ -12,6 +12,7 @@ import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
@@ -326,6 +327,39 @@ class TrackingScreenTest {
     // endregion
 
     // region Pause, Resume
+
+    @Test
+    fun `the 2D and 3D button names the view it switches to and stores the choice`() {
+        showStartedSession().assertMapViewButton(R.string.cd_switch_to_3d)
+        composeRule.onNodeWithText("3D").assertDoesNotExist()
+
+        robot.clickMapView(R.string.cd_switch_to_3d).assertMapViewButton(R.string.cd_switch_to_2d)
+        assertEquals(listOf(MapViewMode.ThreeD), fixture.mapViewModeRepository.savedModes)
+
+        robot.clickMapView(R.string.cd_switch_to_2d).assertMapViewButton(R.string.cd_switch_to_3d)
+        assertEquals(listOf(MapViewMode.ThreeD, MapViewMode.TwoD), fixture.mapViewModeRepository.savedModes)
+    }
+
+    @Test
+    fun `the view chosen in an earlier session is shown again`() {
+        fixture.mapViewModeRepository.finishFirstRead(MapViewMode.ThreeD)
+
+        showStartedSession().assertMapViewButton(R.string.cd_switch_to_2d)
+    }
+
+    @Test
+    fun `a view that cannot be stored stays for this session and shows the error`() {
+        fixture.mapViewModeRepository.setMapViewModeFailure = IllegalStateException("disk full")
+
+        showStartedSession().clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+            .assertMapViewButton(R.string.cd_switch_to_2d)
+            .assertMessageShown(RouteUiError.General.stringRes)
+    }
+
+    @Test
+    fun `without a recording there is no 2D and 3D button`() {
+        showScreen().clickLocationNotNow().waitForIdle().assertMapViewButtonNotShown()
+    }
 
     @Test
     fun `Pause then Resume returns to Tracking`() {
