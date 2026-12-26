@@ -67,8 +67,10 @@ extension TrackingStopConfirmsUITests {
         let screen = app.frame
 
         let cells = metricCells(in: app)
-        XCTAssertEqual(cells[0].midY, cells[1].midY, accuracy: 1, "Distance and Time are not in one row")
-        XCTAssertEqual(cells[2].midY, cells[3].midY, accuracy: 1, "Speed and Calories are not in one row")
+        // A text that is scaled down to its column makes its cell a little lower than its neighbour, around one middle.
+        let accuracy = cells[0].height / 10
+        XCTAssertEqual(cells[0].midY, cells[1].midY, accuracy: accuracy, "Distance and Time are not in one row")
+        XCTAssertEqual(cells[2].midY, cells[3].midY, accuracy: accuracy, "Speed and Calories are not in one row")
         XCTAssertGreaterThanOrEqual(cells[2].minY, cells[0].maxY, "The second row is not under the first")
         for cell in cells {
             XCTAssertTrue(screen.contains(cell), "A cell leaves the screen: \(cell)")
