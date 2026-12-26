@@ -21,6 +21,8 @@ final class TrackingMapChangesTests: XCTestCase {
         traveled: [Coordinates] = [],
         recorded: [PathLine] = [],
         marker: Coordinates? = nil,
+        markerMode: MapViewMode = .twoD,
+        heading: Double? = nil,
         colorScheme: ColorScheme = .light
     ) -> TrackingMapContent {
         TrackingMapContent(
@@ -28,6 +30,8 @@ final class TrackingMapChangesTests: XCTestCase {
             traveledSegment: traveled,
             recordedLines: recorded,
             marker: marker ?? start,
+            markerMode: markerMode,
+            heading: heading,
             colorScheme: colorScheme
         )
     }
@@ -174,6 +178,27 @@ final class TrackingMapChangesTests: XCTestCase {
             removesRecordedLinesFrom: nil,
             movesMarker: false
         ))
+    }
+
+    func test_theOtherView_orAnotherHeading_turnsOnlyTheMarker() {
+        let shownLines = lines(walked)
+        let before = content(recorded: shownLines)
+        let arrow = content(recorded: shownLines, markerMode: .threeD)
+        let turned = content(recorded: shownLines, markerMode: .threeD, heading: 90)
+
+        for (old, new) in [(before, arrow), (arrow, turned), (turned, before)] {
+            let changes = trackingMapChanges(from: old, to: new)
+
+            XCTAssertEqual(changes, TrackingMapChanges(
+                redrawsPlannedRoute: false,
+                redrawsTraveledSegment: false,
+                redrawsRecordedLines: [],
+                removesRecordedLinesFrom: nil,
+                movesMarker: false,
+                turnsMarker: true
+            ))
+            XCTAssertFalse(changes.isEmpty)
+        }
     }
 
     func test_themeChanged_recolorsWhatStaysAndRedrawsNoLine() {

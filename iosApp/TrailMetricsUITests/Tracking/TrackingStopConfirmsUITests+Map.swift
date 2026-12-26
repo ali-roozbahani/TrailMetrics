@@ -1,0 +1,179 @@
+//
+//  TrackingStopConfirmsUITests+Map.swift
+//  TrailMetricsUITests
+//
+
+import XCTest
+
+// The camera of the Tracking map (design/tracking/spec.md, tracking.recording-2d, tracking.recording-3d and
+// tracking.map-moved) on the restored session of 200 m due north. The map tells XCUITest nothing about its camera, so
+// the tests read the screen: the location's blue where the camera has to keep it, and the recorded line under it, which
+// is the longer the closer the zoom.
+extension TrackingStopConfirmsUITests {
+
+    /// `location` of design/tokens.json, light.
+    private static let locationColor = TokenColor(hex: "#1a73e8")
+
+    @MainActor
+    func test_aPan_stopsTheFollowing_untilRecenter() throws {
+        let app = launchedWithRestoredSession()
+        XCTAssertFalse(app.buttons["Re-center"].exists, "Re-center before the map was moved")
+
+        app.panTrackingMap()
+        let recenter = app.buttons["Re-center"]
+        XCTAssertLessThanOrEqual(recenter.frame.maxY, app.buttons["Resume"].frame.minY, "Re-center covers the controls")
+        app.assertTrackingLogoIsAbove(app.buttons["Resume"].frame, state: "map moved")
+        assertLogoIsClearOfRecenter(in: app)
+        recenter.tap()
+
+        try expectLocation(at: middleOfFreeMap(in: app), in: app, "after Re-center")
+        XCTAssertFalse(recenter.exists, "Re-center is still there")
+
+        app.panTrackingMap()
+        XCTAssertFalse(try isLocation(at: middleOfFreeMap(in: app), in: app), "The camera did not stay")
+    }
+
+    /// Out with two-finger taps and in with a pinch, whose fingers so begin on the map and not on the card or a button.
+    @MainActor
+    func test_aZoomAlone_keepsFollowingAtTheNewZoom() throws {
+        let app = launchedWithRestoredSession()
+        app.panTrackingMap()
+        app.buttons["Re-center"].tap()
+        let middle = middleOfFreeMap(in: app)
+        try expectLocation(at: middle, in: app, "after Re-center")
+        XCTAssertTrue(try isLineLong(under: middle, in: app), "The line is short before the zoom")
+
+        var taps = 0
+        while try isLineLong(under: middle, in: app), taps < 5 {
+            app.twoFingerTap()
+            taps += 1
+            try expectLocation(at: middle, in: app, "after zooming out")
+        }
+        try expectLine(long: false, under: middle, in: app, "The taps did not zoom out")
+        XCTAssertFalse(app.buttons["Re-center"].exists, "Zooming out stopped the following")
+
+        app.pinch(withScale: 4, velocity: 4)
+
+        try expectLine(long: true, under: middle, in: app, "The pinch did not zoom in")
+        try expectLocation(at: middle, in: app, "after the pinch")
+        XCTAssertFalse(app.buttons["Re-center"].exists, "The pinch stopped the following")
+    }
+
+    @MainActor
+    func test_the3DView_hasTheLocationInTheLowerThird_andTheButtonNamesTheOtherView() throws {
+        let app = launchedWithRestoredSession()
+
+        app.buttons["Switch to 3D"].tap()
+
+        let backTo2D = app.buttons["Switch to 2D"]
+        XCTAssertTrue(backTo2D.waitForExistence(timeout: 10), "The button does not name the other view")
+        XCTAssertEqual(backTo2D.frame.width, 44, accuracy: 1)
+        XCTAssertEqual(backTo2D.frame.height, 44, accuracy: 1)
+        XCTAssertEqual(backTo2D.frame.maxX, app.frame.maxX - 12, accuracy: 1, "The button's margin")
+        XCTAssertEqual(backTo2D.frame.midY, app.buttons["Back"].frame.midY, accuracy: 1, "Not level with Back")
+        let lowerThird = CGPoint(x: app.frame.midX, y: app.frame.height * 0.68)
+        try expectLocation(at: lowerThird, in: app, "in 3D")
+        app.assertTrackingLogoIsAbove(app.buttons["Resume"].frame, state: "3D")
+
+        app.panTrackingMap()
+        app.buttons["Re-center"].tap()
+        try expectLocation(at: lowerThird, in: app, "after Re-center in 3D")
+
+        backTo2D.tap()
+        try expectLocation(at: middleOfFreeMap(in: app), in: app, "back in 2D")
+    }
+
+    /// The picture of a save moves the camera; after the save failed the map follows as before it.
+    @MainActor
+    func test_afterAFailedSaveAndResume_theMapHasItsZoomAgain() throws {
+        let app = launchedWithRestoredSession(scenario: "FailedSavesAtStop")
+        resumeRestoredSession(in: app)
+        app.panTrackingMap()
+        app.buttons["Re-center"].tap()
+        let middle = middleOfFreeMap(in: app)
+        try expectLocation(at: middle, in: app, "after Re-center")
+        XCTAssertTrue(try isLineLong(under: middle, in: app), "The line is short before the save")
+
+        app.buttons["Stop"].tap()
+        confirmAlert("Your recording may not be saved. Finish and save it before you close the app.", in: app)
+        expectStopSheet(in: app)
+        app.buttons["Save"].tap()
+        confirmAlert("Something went wrong. Please try again.", in: app)
+        app.buttons["tracking.stopSheetResumeButton"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "The session did not resume")
+
+        try expectLocation(at: middle, in: app, "after the failed save")
+        XCTAssertTrue(try isLineLong(under: middle, in: app), "The map kept the picture's zoom")
+    }
+
+    @MainActor
+    func test_recenter_atTheLargestTextSize_isClearOfTheLogoAndTheControls() {
+        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+
+        app.panTrackingMap()
+
+        let recenter = app.buttons["Re-center"].frame
+        XCTAssertTrue(app.frame.contains(recenter), "Re-center leaves the screen: \(recenter)")
+        XCTAssertLessThanOrEqual(recenter.maxY, app.buttons["Resume"].frame.minY, "Re-center covers the controls")
+        assertLogoIsClearOfRecenter(in: app)
+    }
+
+    // MARK: - Helpers
+
+    @MainActor
+    private func assertLogoIsClearOfRecenter(in app: XCUIApplication) {
+        let (logo, recenter) = (app.buttons["Google Maps"].firstMatch.frame, app.buttons["Re-center"].frame)
+        XCTAssertFalse(logo.intersects(recenter), "Re-center at \(recenter) covers the logo at \(logo)")
+    }
+
+    /// Where 2D keeps the location: the middle between the Back row and the logo's gap above the controls.
+    @MainActor
+    private func middleOfFreeMap(in app: XCUIApplication) -> CGPoint {
+        CGPoint(x: app.frame.midX, y: (app.buttons["Back"].frame.maxY + app.buttons["Stop"].frame.minY - 8) / 2)
+    }
+
+    @MainActor
+    private func isLocation(at point: CGPoint, in app: XCUIApplication) throws -> Bool {
+        let pixels = try ScreenPixels(screenshot: app.screenshot())
+        return pixels.matches(
+            column: Int(point.x * pixels.scale), row: Int(point.y * pixels.scale),
+            color: Self.locationColor, tolerance: 24
+        )
+    }
+
+    @MainActor
+    private func expectLocation(at point: CGPoint, in app: XCUIApplication, _ step: String) throws {
+        let deadline = Date().addingTimeInterval(10)
+        while try !isLocation(at: point, in: app) {
+            guard Date() < deadline else {
+                let picture = XCTAttachment(screenshot: app.screenshot())
+                picture.lifetime = .keepAlways
+                add(picture)
+                XCTFail("The location is not at \(point) \(step)")
+                return
+            }
+        }
+    }
+
+    @MainActor
+    private func expectLine(
+        long: Bool, under location: CGPoint, in app: XCUIApplication, _ message: String
+    ) throws {
+        let deadline = Date().addingTimeInterval(10)
+        while try isLineLong(under: location, in: app) != long {
+            guard Date() < deadline else {
+                XCTFail(message)
+                return
+            }
+        }
+    }
+
+    /// Whether the recorded line goes on for 120 points under the location: 200 m at the restored path's zoom do, at
+    /// the zoom of a picture (15 at most) they end after 70.
+    @MainActor
+    private func isLineLong(under location: CGPoint, in app: XCUIApplication) throws -> Bool {
+        let pixels = try ScreenPixels(screenshot: app.screenshot())
+        let end = CGPoint(x: location.x, y: location.y + 160)
+        return pixels.coverage(of: .primary(dark: false), from: location, to: end) > 0.9
+    }
+}

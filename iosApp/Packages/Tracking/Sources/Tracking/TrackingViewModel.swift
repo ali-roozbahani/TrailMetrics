@@ -9,8 +9,13 @@ import SharedKit
 @MainActor
 public class TrackingViewModel: ObservableObject {
     @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared {
-        didSet { recordedLines = trackingState.sessionMetrics()?.pathLines(previous: recordedLines) ?? [] }
+        didSet {
+            recordedLines = trackingState.sessionMetrics()?.pathLines(previous: recordedLines) ?? []
+            pathHeading.follow(recordedPath)
+        }
     }
+    /// The direction of travel along `recordedPath`, for the 3D view.
+    private(set) var pathHeading = PathHeading()
     /// The lines the map draws (`domain`'s `pathLines`): each state reuses the lines of the one before, so an unchanged
     /// line is the same instance and a fix gives the map one line to redraw (`tm-robustness` P4).
     @Published public private(set) var recordedLines: [PathLine] = []

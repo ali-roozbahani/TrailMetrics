@@ -10,7 +10,9 @@ import XCTest
 final class LocalizationTests: XCTestCase {
 
     func test_catalog_resolvesKeysThroughPackageBundle() {
-        LocalizationAssertions.assertResolves(key: "Route completed!", to: "Route completed!", in: .module)
+        LocalizationAssertions.assertResolves(key: "Route completed", to: "Route completed", in: .module)
+        LocalizationAssertions.assertResolves(key: "Re-center", to: "Re-center", in: .module)
+        LocalizationAssertions.assertResolves(key: "Paused", to: "Paused", in: .module)
         LocalizationAssertions.assertResolves(
             key: "Finding your location…", to: "Finding your location…", in: .module)
         LocalizationAssertions.assertResolves(

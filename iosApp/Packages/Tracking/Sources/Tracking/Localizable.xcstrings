@@ -21,6 +21,26 @@
         }
       }
     },
+    "2D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2D"
+          }
+        }
+      }
+    },
+    "3D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D"
+          }
+        }
+      }
+    },
     "Avg. Speed" : {
       "localizations" : {
         "en" : {
@@ -161,6 +181,26 @@
         }
       }
     },
+    "Paused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "Re-center" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Re-center"
+          }
+        }
+      }
+    },
     "Record at least %@ to save." : {
       "localizations" : {
         "en" : {
@@ -187,16 +227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Route completed"
-          }
-        }
-      }
-    },
-    "Route completed!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Route completed!"
           }
         }
       }
@@ -247,6 +277,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop tracking?"
+          }
+        }
+      }
+    },
+    "Switch to 2D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to 2D"
+          }
+        }
+      }
+    },
+    "Switch to 3D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to 3D"
           }
         }
       }
