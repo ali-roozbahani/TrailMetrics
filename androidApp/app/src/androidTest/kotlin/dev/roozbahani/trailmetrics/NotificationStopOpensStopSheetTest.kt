@@ -168,10 +168,13 @@ class NotificationStopOpensStopSheetTest {
         "not shown: $what. ${session.screenState()}"
     )
 
-    /** The label's own node is not the tab: the selected state is on the node of the item around it. */
+    /**
+     * The label's own node is not the tab: the selected state is on the node of the item around it. The screen can
+     * show the same text as its title, so every node with it is looked at.
+     */
     private fun isTabSelected(tab: String): Boolean = try {
-        generateSequence(session.device.findObject(By.pkg(session.packageName).text(tab))) { it.parent }
-            .any { it.isSelected }
+        session.device.findObjects(By.pkg(session.packageName).text(tab))
+            .any { label -> generateSequence(label) { it.parent }.any { it.isSelected } }
     } catch (_: StaleObjectException) {
         false
     }

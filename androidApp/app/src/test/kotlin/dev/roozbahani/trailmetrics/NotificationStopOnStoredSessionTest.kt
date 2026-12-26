@@ -41,6 +41,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
@@ -89,6 +90,7 @@ import org.robolectric.shadows.ShadowToast
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import dev.roozbahani.trailmetrics.feature.tracking.R as TrackingR
 
 /**
@@ -125,6 +127,7 @@ class NotificationStopOnStoredSessionTest {
         scope = sessionScope
     )
     private val stopTrackingRequested = mutableStateOf(false)
+    private val openTrackingRequested = mutableStateOf(false)
 
     @OptIn(ExperimentalCoroutinesApi::class) // setMain has no stable replacement
     @Before
@@ -183,7 +186,7 @@ class NotificationStopOnStoredSessionTest {
                 CompositionLocalProvider(LocalInspectionMode provides true) {
                     TrailMetricsRoot(
                         stopTrackingRequested = stopTrackingRequested,
-                        openTrackingRequested = mutableStateOf(false)
+                        openTrackingRequested = openTrackingRequested
                     )
                 }
             }
@@ -282,6 +285,43 @@ class NotificationStopOnStoredSessionTest {
 
         assertIs<TrackingState.Tracking>(manager.currentState.value)
         assertSheetNotShown()
+    }
+
+    // The app was swiped away while the session waited: the service kept the process and the session. Its path holds
+    // the point it was started at, so there is a screen to open.
+    @Test
+    fun `a Stop before the first fix, with no Tracking screen left, shows the short sheet`() {
+        manager.start(START, ActivityType.Running)
+        assertTrue(manager.currentState.value.isWaitingForFirstFix())
+        stopTrackingRequested.value = true
+
+        showApp()
+
+        assertSheetShown()
+        rule.onNodeWithText("Record at least", substring = true).assertExists()
+        rule.onNodeWithText(string(TrackingR.string.btn_stop_sheet_save)).assertDoesNotExist()
+
+        discardFromSheet()
+
+        tab(R.string.tab_route).assertIsSelected()
+        assertEquals(TrackingState.Idle, manager.currentState.value)
+        assertNull(store.stored)
+        assertEquals(1, launcher.stopCalls, "the service, and its notification with it, ends with the discard")
+        assertEquals(1, launcher.startCalls)
+    }
+
+    @Test
+    fun `the notification's body before the first fix opens the Tracking screen, still waiting`() {
+        showApp()
+        manager.start(START, ActivityType.Running)
+
+        openTrackingRequested.value = true
+        rule.waitForIdle()
+
+        rule.onNodeWithText(string(TrackingR.string.msg_finding_location)).assertExists()
+        rule.onNode(hasText(string(TrackingR.string.btn_tracking_stop)) and hasClickAction()).assertExists()
+        assertTrue(manager.currentState.value.isWaitingForFirstFix())
+        assertEquals(1, launcher.startCalls)
     }
 
     @Test
