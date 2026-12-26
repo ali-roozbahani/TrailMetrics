@@ -11,7 +11,7 @@ import Tracking
 /// (`iosApp/TrackingWidget/StopTrackingIntent.swift`) so its `Button(intent:)` compiles; with this copy in the
 /// app target the system performs the intent in the app's process: the running one, or one it launches for
 /// the intent when the app was terminated (#416). Keep the
-/// name, `title` and `description` the same as the widget's.
+/// name, `title`, `description` and `supportedModes` the same as the widget's.
 ///
 /// The manager: a process the system launches for the intent still starts through `TrailMetricsApp`, whose `init`
 /// starts Koin and sets [trackingSessionManager] before any intent is performed (`LiveActivityStopUITests`'
@@ -23,13 +23,16 @@ struct StopTrackingIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Stop Tracking"
     static var description = IntentDescription("Stops the current TrailMetrics tracking session.")
     static var isDiscoverable = false
+    /// The system brings the app to the front, launching it when it was terminated, and performs the intent there:
+    /// the stop sheet needs the user's answer (`LiveActivityStopUITests` shows both cases).
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     /// The composition root's manager, set by `TrailMetricsApp.init` (main actor) before any intent is performed.
     @MainActor static var trackingSessionManager: TrackingSessionManager?
 
-    /// The Live Activity's Stop: discards the session (the live one, or the stored one restored first) and ends the
-    /// Live Activities, as `stopFromLiveActivity(trackingSessionManager:)` in the Tracking package describes and its
-    /// tests show, failures included. A failure is thrown to the system.
+    /// The Live Activity's Stop: pauses the session (the live one, or the stored one restored first) and opens the
+    /// manager's stop request, which the Tracking screen shows as the stop sheet
+    /// (`stopFromLiveActivity(trackingSessionManager:)` in the Tracking package). A failure is thrown to the system.
     @MainActor
     func perform() async throws -> some IntentResult {
         try await stopFromLiveActivity(trackingSessionManager: Self.trackingSessionManager)
