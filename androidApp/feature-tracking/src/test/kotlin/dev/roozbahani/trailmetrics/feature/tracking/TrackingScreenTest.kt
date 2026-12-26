@@ -47,7 +47,8 @@ import kotlin.test.assertTrue
  * Robolectric. The map is not rendered, so location fixes come from the fake location repository
  * and the Finish button has no map to snapshot (`TrackingScreenSnapshotTest` covers that path).
  * Navigation lives in `androidApp/app`, so "went back" is a call of the `onNavigateBack` callback;
- * `TrackingEvent.Saved` is seen the same way, as the Root's only reaction to it.
+ * `TrackingEvent.Saved` is seen the same way, as the Root's only reaction to it. Stop, Back and the stop sheet are in
+ * [TrackingScreenStopSheetTest].
  */
 @RunWith(RobolectricTestRunner::class)
 // A phone-sized screen, as in the other feature modules' UI tests; en-IE, an English metric locale with "." as the
@@ -418,7 +419,7 @@ class TrackingScreenTest {
 
     // endregion
 
-    // region Pause, Resume, Stop
+    // region Pause, Resume
 
     @Test
     fun `Pause then Resume returns to Tracking`() {
@@ -430,102 +431,6 @@ class TrackingScreenTest {
 
         assertIs<TrackingState.Tracking>(trackingState())
         assertEquals(0, navigateBackCalls)
-    }
-
-    @Test
-    fun `Stop while tracking shows the exit dialog and does not navigate`() {
-        showStartedSession().clickStop().waitForIdle().assertExitDialogShown()
-
-        assertIs<TrackingState.Tracking>(trackingState())
-        assertEquals(0, fixture.trackingServiceLauncher.stopCalls)
-        assertEquals(0, navigateBackCalls)
-    }
-
-    @Test
-    fun `Stop while paused shows the exit dialog and does not navigate`() {
-        showStartedSession().clickPause().clickStop().waitForIdle().assertExitDialogShown()
-
-        assertIs<TrackingState.Paused>(trackingState())
-        assertEquals(0, navigateBackCalls)
-    }
-
-    @Test
-    fun `a tracking session keeps recording while the Stop dialog is open and after Cancel`() {
-        showStartedSession().clickStop().waitForIdle().assertExitDialogShown()
-
-        fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
-        robot.waitForIdle()
-        assertEquals(listOf(START, NEXT), assertIs<TrackingState.Tracking>(trackingState()).metrics.path)
-
-        robot.dismissExit().assertExitDialogNotShown().assertTrackingControls()
-
-        assertIs<TrackingState.Tracking>(trackingState())
-        assertEquals(0, fixture.trackingServiceLauncher.stopCalls)
-        assertEquals(0, navigateBackCalls)
-    }
-
-    @Test
-    fun `confirming the Stop dialog discards the session and navigates back once`() {
-        showStartedSession()
-            .clickStop()
-            .confirmExit()
-            .waitForIdle()
-            .assertExitDialogNotShown()
-
-        assertEquals(TrackingState.Idle, trackingState())
-        assertEquals(1, fixture.trackingServiceLauncher.stopCalls)
-        assertEquals(1, navigateBackCalls)
-    }
-
-    // endregion
-
-    // region Back and the exit dialog
-
-    @Test
-    fun `Back with no active session navigates back at once without a dialog`() {
-        showScreen().clickBackButton().assertExitDialogNotShown()
-
-        assertEquals(1, navigateBackCalls)
-    }
-
-    @Test
-    fun `Back during a session shows the exit dialog and does not navigate`() {
-        showStartedSession().clickBackButton().assertExitDialogShown()
-
-        assertEquals(0, navigateBackCalls)
-        assertIs<TrackingState.Tracking>(trackingState())
-    }
-
-    @Test
-    fun `system Back during a paused session shows the exit dialog`() {
-        showStartedSession().clickPause().pressSystemBack().assertExitDialogShown()
-
-        assertEquals(0, navigateBackCalls)
-    }
-
-    @Test
-    fun `dismissing the exit dialog keeps the session and does not navigate`() {
-        showStartedSession()
-            .clickBackButton()
-            .dismissExit()
-            .assertExitDialogNotShown()
-            .assertTrackingControls()
-
-        assertIs<TrackingState.Tracking>(trackingState())
-        assertEquals(0, navigateBackCalls)
-    }
-
-    @Test
-    fun `confirming the exit dialog discards the session and navigates back once`() {
-        showStartedSession()
-            .clickBackButton()
-            .confirmExit()
-            .waitForIdle()
-            .assertExitDialogNotShown()
-
-        assertEquals(TrackingState.Idle, trackingState())
-        assertEquals(1, fixture.trackingServiceLauncher.stopCalls)
-        assertEquals(1, navigateBackCalls)
     }
 
     // endregion

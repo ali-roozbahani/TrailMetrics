@@ -224,34 +224,35 @@ class TrackingViewModelTest {
     }
 
     @Test
-    fun `Stop while tracking discards the session and stops the tracking service`() = runTest(testScheduler) {
+    fun `Stop while tracking pauses the session and opens the stop sheet`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
+        assertFalse(viewModel.state.value.isStopSheetShown)
 
         viewModel.onAction(TrackingAction.Stop)
         testScheduler.runCurrent()
 
         val state = viewModel.state.value
-        assertEquals(TrackingState.Idle, state.trackingState)
-        assertNull(state.currentMetrics)
-        assertTrue(state.canStart)
-        assertFalse(state.canStop)
-        assertEquals(1, trackingServiceLauncher.stopCalls)
+        assertIs<TrackingState.Paused>(state.trackingState)
+        assertTrue(state.isStopSheetShown)
+        assertEquals(0, trackingServiceLauncher.stopCalls, "the session goes on, so its service stays")
     }
 
     @Test
-    fun `Stop while paused discards the session`() = runTest(testScheduler) {
+    fun `Stop while paused opens the stop sheet over the paused session`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
         viewModel.onAction(TrackingAction.Pause)
         testScheduler.runCurrent()
+        assertFalse(viewModel.state.value.isStopSheetShown)
 
         viewModel.onAction(TrackingAction.Stop)
         testScheduler.runCurrent()
 
-        assertEquals(TrackingState.Idle, viewModel.state.value.trackingState)
+        assertIs<TrackingState.Paused>(viewModel.state.value.trackingState)
+        assertTrue(viewModel.state.value.isStopSheetShown)
     }
 
     @Test

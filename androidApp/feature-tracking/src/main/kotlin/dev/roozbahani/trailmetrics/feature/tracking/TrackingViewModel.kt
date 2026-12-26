@@ -14,10 +14,15 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.availableControls
+import dev.roozbahani.trailmetrics.domain.model.canBeSaved
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.model.pathLines
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.tracking.clearSavedSession
+import dev.roozbahani.trailmetrics.domain.tracking.closeStopRequest
+import dev.roozbahani.trailmetrics.domain.tracking.requestStop
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
@@ -60,7 +65,8 @@ class TrackingViewModel(
     /**
      * Set synchronously by [finish] before the save is launched, so a second Finish (a double tap)
      * can't save the session again. Cleared by [start] for a new session, and if the save fails. The screen
-     * reads it as [TrackingScreenState.isSaveStarted]: no Discard while it is set.
+     * reads it as [TrackingScreenState.isSaveStarted]. While it is set, nothing changes or ends the session being
+     * saved: no Discard, no Resume, and the stop sheet stays open.
      */
     private val isSessionSaved = MutableStateFlow(false)
 
@@ -72,10 +78,20 @@ class TrackingViewModel(
 
     /**
      * The snapshot file kept after a Finish that did not save, so the retry reuses it instead of
-     * writing a new one. Deleted by [onCleared] if no retry used it: after a failed save the session stays
-     * Finished, so no new session starts. Deleted by [discardFinished] too: no retry follows a discard.
+     * writing a new one. Deleted by [onCleared] if no retry used it, by [discard] (no retry follows it), and once
+     * a Paused session records on, because the picture then lacks the new part of the path.
      */
     private val retainedSnapshotPath = MutableStateFlow<String?>(null)
+
+    /** Why the last save from the stop sheet failed: the sheet's window covers the snackbar, so the sheet shows it. */
+    private val stopSheetError = MutableStateFlow<RouteUiError?>(null)
+
+    /**
+     * The Paused session that [discard] is ending. `discard()` of the manager passes through Finished until the store
+     * is cleared; [state] shows this session instead, so no Finish card appears. Set before the manager's state
+     * changes and read on the main thread like it, so no state is built from the one without the other.
+     */
+    private var discardedPausedSession: TrackingState.Paused? = null
 
     private val _userProfile = MutableStateFlow<UserProfile?>(null)
 
@@ -153,9 +169,17 @@ class TrackingViewModel(
         trackingSessionManager.currentState,
         trackingSessionManager.routeProgress,
         _userProfile,
-        combine(retainedSnapshotPath, isSessionSaved, ::Pair),
-        isRestoring
-    ) { trackingState, routeProgress, userProfile, (retainedPath, saving), restoring ->
+        combine(
+            retainedSnapshotPath,
+            isSessionSaved,
+            isRestoring,
+            trackingSessionManager.stopRequest,
+            stopSheetError,
+            ::ScreenStatus
+        )
+    ) { managerState, routeProgress, userProfile, status ->
+        val trackingState =
+            if (managerState is TrackingState.Finished) discardedPausedSession ?: managerState else managerState
         val calories = trackingMetricsUseCase(trackingState, activityType, userProfile?.weightKg).calories
 
         TrackingScreenState(
@@ -163,9 +187,11 @@ class TrackingViewModel(
             calories = calories,
             plannedRoutePoints = plannedRoutePoints,
             routeProgress = routeProgress,
-            retainedSnapshotPath = retainedPath,
-            isSaveStarted = saving,
-            isRestoring = restoring
+            retainedSnapshotPath = status.retainedSnapshotPath,
+            isSaveStarted = status.isSaveStarted,
+            isRestoring = status.isRestoring,
+            stopRequest = status.stopRequest,
+            stopSheetError = status.stopSheetError
         )
     }.scan(initialState) { shown, next ->
         next.copy(recordedLines = next.currentMetrics?.pathLines(shown.recordedLines).orEmpty())
@@ -198,9 +224,10 @@ class TrackingViewModel(
             is TrackingAction.Start -> start(action.startCoordinates)
             is TrackingAction.LocationPermissionGranted -> start(action.startCoordinates)
             TrackingAction.Pause -> trackingSessionManager.pause()
-            TrackingAction.Resume -> trackingSessionManager.resume()
-            TrackingAction.Stop -> stop()
-            TrackingAction.DiscardFinished -> discardFinished()
+            TrackingAction.Resume -> leavePause { resume() }
+            TrackingAction.Stop -> trackingSessionManager.requestStop()
+            TrackingAction.CloseStopSheet -> leavePause { closeStopRequest() }
+            TrackingAction.Discard -> discard()
             is TrackingAction.Finish -> finish(action.snapshotFilePath)
             TrackingAction.SessionNotSavedShown -> trackingSessionManager.unsavedSessionWarning.markShown()
         }
@@ -211,41 +238,57 @@ class TrackingViewModel(
         if (!trackingSessionManager.currentState.value.availableControls(isRestoring.value).canStart) return
         isSessionSaved.value = false
         snapshotInUse = null
+        discardedPausedSession = null
         viewModelScope.launch {
             trackingSessionManager.start(startCoordinates, activityType, plannedRoutePoints)
         }
     }
 
     /**
-     * The screen leaves right after Stop (the exit dialog, which the Stop button and Back open), so the stopped session
-     * is discarded: its stored copy is cleared. A session that stops by itself at the route's end is
-     * ended by the session manager and stays stored until it is saved with Finish.
+     * Resume, or closing the stop sheet. Does nothing while a save runs, nor over a session that is not Paused:
+     * `resume()` starts the location updates and the service whatever the state is, and the screen still shows
+     * [discardedPausedSession] while the manager ends it.
      */
-    private fun stop() {
-        viewModelScope.launch { trackingSessionManager.discard() }
+    private fun leavePause(answer: TrackingSessionManager.() -> Unit) {
+        if (isSessionSaved.value || trackingSessionManager.currentState.value !is TrackingState.Paused) return
+        trackingSessionManager.answer()
+        stopSheetError.value = null
+        if (trackingSessionManager.currentState.value is TrackingState.Tracking) deleteRetainedSnapshot()
     }
 
     /**
-     * The user deletes a finished session instead of saving it, and the screen leaves for the previous one, as after
-     * Stop ([TrackingEvent.Discarded]; owner decision of 2026-11-28, it used to stay with Start offered). The discard
-     * is started first: its clear is not cancelled when the screen and this ViewModel are gone. Nothing happens, and
-     * the screen stays, while a Finish is saving it ([isSessionSaved]): the save then clears it.
+     * The user deletes a finished session, or the paused one of the open stop sheet, instead of saving it, and the
+     * screen leaves for the previous one ([TrackingEvent.Discarded]; owner decision of 2026-11-28, it used to stay
+     * with Start offered). The discard is started first: its clear is not cancelled when the screen and this ViewModel
+     * are gone. Nothing happens, and the screen stays, while a save runs ([isSessionSaved]): the save then clears it.
      */
-    private fun discardFinished() {
-        val controls = trackingSessionManager.currentState.value.availableControls(isRestoring.value)
-        if (!controls.canDiscard || isSessionSaved.value) return
-        retainedSnapshotPath.value?.let(::deleteSnapshotFile)
-        retainedSnapshotPath.value = null
+    private fun discard() {
+        if (isSessionSaved.value || discardedPausedSession != null) return
+        when (val session = trackingSessionManager.currentState.value) {
+            TrackingState.Idle, is TrackingState.Tracking -> return
+            is TrackingState.Paused -> {
+                if (trackingSessionManager.stopRequest.value == null) return
+                discardedPausedSession = session
+            }
+            is TrackingState.Finished -> Unit
+        }
+        stopSheetError.value = null
+        deleteRetainedSnapshot()
         viewModelScope.launch { trackingSessionManager.discard() }
         viewModelScope.launch { _events.send(TrackingEvent.Discarded) }
     }
 
+    /**
+     * Saves the session as an activity: a finished one, or the paused one of the stop sheet as it is, which stays
+     * Paused and stored until the activity is saved, so a failed save leaves the sheet open over it.
+     */
     private fun finish(snapshotFilePath: String?) {
-        val finishedState = trackingSessionManager.currentState.value as? TrackingState.Finished
+        val session = trackingSessionManager.currentState.value
+        val metrics = session.takeIf { it.canBeSaved() && discardedPausedSession == null }?.sessionMetrics()
         val loadedProfile = _userProfile.value
         // The first load is still running: Finish does nothing, as before, and a later tap works.
         val isProfileLoading = loadedProfile == null && initialProfileLoad.isActive
-        if (isSessionSaved.value || finishedState == null || isProfileLoading) {
+        if (isSessionSaved.value || metrics == null || isProfileLoading) {
             deleteIfUnreferenced(snapshotFilePath)
             return
         }
@@ -253,46 +296,55 @@ class TrackingViewModel(
         val path = retainedSnapshotPath.value ?: snapshotFilePath
         snapshotInUse = path
         retainedSnapshotPath.value = null
+        stopSheetError.value = null
         isSessionSaved.value = true
         val startedAtEpochMillis = trackingSessionManager.sessionDetails.value?.startedAtEpochMillis
             // A session stored by an older version has no start time: this is an estimate, the wall clock now
             // minus the time the session ran.
-            ?: (clock.nowMillis() - finishedState.metrics.elapsedMillis)
+            ?: (clock.nowMillis() - metrics.elapsedMillis)
         deleteIfUnreferenced(snapshotFilePath)
         viewModelScope.launch {
             try {
                 val userProfile = loadedProfile ?: readProfileAgain()
                 if (userProfile == null) {
-                    keepForRetry(path)
-                    _events.send(TrackingEvent.ShowError(RouteUiError.General))
+                    keepForRetry(session, path)
                     return@launch
                 }
                 saveActivityUseCase(
                     activityType = activityType,
                     plannedRoutePoints = plannedRoutePoints,
-                    metrics = finishedState.metrics,
+                    metrics = metrics,
                     weightKg = userProfile.weightKg,
                     startedAtEpochMillis = startedAtEpochMillis,
                     snapshotFilePath = path
                 )
                 // Only now is the recorded data safe elsewhere; a failed save above keeps the stored session.
-                // The session is Finished, so discard() only clears it.
-                trackingSessionManager.discard()
+                trackingSessionManager.clearSavedSession()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                keepForRetry(path)
-                _events.send(TrackingEvent.ShowError(RouteUiError.General))
+                keepForRetry(session, path)
                 return@launch
             }
             _events.send(TrackingEvent.Saved)
         }
     }
 
-    private fun keepForRetry(snapshotFilePath: String?) {
+    /** The save of [session] failed: shows the error where the user can see it and allows a retry. */
+    private suspend fun keepForRetry(session: TrackingState, snapshotFilePath: String?) {
         isSessionSaved.value = false
         snapshotInUse = null
         retainedSnapshotPath.value = snapshotFilePath
+        if (session is TrackingState.Paused) {
+            stopSheetError.value = RouteUiError.General
+        } else {
+            _events.send(TrackingEvent.ShowError(RouteUiError.General))
+        }
+    }
+
+    private fun deleteRetainedSnapshot() {
+        retainedSnapshotPath.value?.let(::deleteSnapshotFile)
+        retainedSnapshotPath.value = null
     }
 
     /** The screen only produces snapshot files; whether one is kept or deleted is decided here. */
@@ -325,17 +377,26 @@ class TrackingViewModel(
 
 private const val MILLIS_PER_SECOND = 1_000L
 
+/** The parts of [TrackingScreenState] beside the session itself; `combine` takes five flows at most. */
+private data class ScreenStatus(
+    val retainedSnapshotPath: String?,
+    val isSaveStarted: Boolean,
+    val isRestoring: Boolean,
+    val stopRequest: StopRequest?,
+    val stopSheetError: RouteUiError?
+)
+
 /** Named to avoid colliding with the domain [TrackingState] it wraps. */
 data class TrackingScreenState(
     val trackingState: TrackingState = TrackingState.Idle,
     val calories: Double? = null,
     val plannedRoutePoints: List<Coordinates> = emptyList(),
     val routeProgress: RouteProgress? = null,
-    /** Set after a Finish that did not save: the screen sends this file again instead of a new one. */
+    /** Set after a save that failed: the screen sends this file again instead of a new one. */
     val retainedSnapshotPath: String? = null,
     /**
      * True from a Finish's save on, until it fails or a new session starts (so also after a save that succeeded, while
-     * the screen leaves): Discard is not offered meanwhile.
+     * the screen leaves): Discard and the stop sheet's other answers are not offered meanwhile.
      */
     val isSaveStarted: Boolean = false,
     /** True until the stored session has been loaded; Start is not offered meanwhile. */
@@ -344,7 +405,11 @@ data class TrackingScreenState(
      * The lines the map draws of the recorded path ([recordedSegmentsToDraw] cut into `domain`'s [PathLine]s); the
      * ViewModel sets them, reusing the lines of its previous state, so an unchanged line is the same instance.
      */
-    val recordedLines: List<PathLine> = emptyList()
+    val recordedLines: List<PathLine> = emptyList(),
+    /** `domain`'s open Stop request, the only source of the stop sheet's visibility ([isStopSheetShown]). */
+    val stopRequest: StopRequest? = null,
+    /** Why the last save from the stop sheet failed; null once another starts or the sheet is answered. */
+    val stopSheetError: RouteUiError? = null
 ) {
     val currentPath: List<Coordinates>
         get() = trackingState.sessionMetrics()?.path.orEmpty()
@@ -394,6 +459,17 @@ data class TrackingScreenState(
         get() = controls.canDiscard
 
     /**
+     * The request belongs to a Paused session; the two arrive from two flows, so for a moment after a Resume the
+     * request can still be here with a Tracking session, over which no sheet is drawn.
+     */
+    val isStopSheetShown: Boolean
+        get() = stopRequest != null && trackingState is TrackingState.Paused
+
+    /** Whether the stop sheet offers Save (`domain`'s rule); without it the sheet says why. */
+    val canSaveFromStopSheet: Boolean
+        get() = trackingState.canBeSaved()
+
+    /**
      * The time the Time cell shows, given the latest [tick] of `TrackingViewModel.displayedElapsedMillis`. The tick
      * and this state come from two collectors, so at a state change one can arrive before the other: outside
      * Tracking the time is this state's own recorded time, and while Tracking the tick, never less than the recorded
@@ -428,11 +504,18 @@ sealed interface TrackingAction {
     data class LocationPermissionGranted(val startCoordinates: Coordinates) : TrackingAction
     data object Pause : TrackingAction
     data object Resume : TrackingAction
+
+    /** The Stop button or Back during a session: pauses it and opens the stop sheet. */
     data object Stop : TrackingAction
+
+    /** The stop sheet was closed without an answer: the session goes on as it was before [Stop]. */
+    data object CloseStopSheet : TrackingAction
+
+    /** Finish on the completed card, or Save on the stop sheet. */
     data class Finish(val snapshotFilePath: String?) : TrackingAction
 
-    /** The user confirmed deleting the finished session without saving it; the screen stays. */
-    data object DiscardFinished : TrackingAction
+    /** The user confirmed deleting the finished session, or the paused one of the stop sheet, without saving it. */
+    data object Discard : TrackingAction
 
     /** The screen showed [TrackingEvent.ShowSessionNotSaved]: the warning is not shown again for this session. */
     data object SessionNotSavedShown : TrackingAction
@@ -446,6 +529,6 @@ sealed interface TrackingEvent {
     data object ShowSessionNotSaved : TrackingEvent
     data object Saved : TrackingEvent
 
-    /** The finished session was discarded from the finish card: the screen leaves, as after Stop. */
+    /** The session was discarded, from the finish card or the stop sheet: the screen leaves. */
     data object Discarded : TrackingEvent
 }

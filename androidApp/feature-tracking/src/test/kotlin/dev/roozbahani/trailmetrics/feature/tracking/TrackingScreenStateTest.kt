@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.availableControls
+import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -171,6 +172,24 @@ class TrackingScreenStateTest {
                 assertEquals(expected.canStop, state.canStop, message)
                 assertEquals(expected.canSave, state.canSave, message)
             }
+        }
+    }
+
+    @Test
+    fun `the stop sheet is shown for an open Stop request over a paused session only`() {
+        ALL_STATES.forEach { trackingState ->
+            val request = StopRequest(wasRecording = true)
+            val state = TrackingScreenState(trackingState = trackingState, stopRequest = request)
+            assertEquals(trackingState == PAUSED, state.isStopSheetShown, "for $trackingState")
+            assertFalse(state.copy(stopRequest = null).isStopSheetShown, "no request, for $trackingState")
+        }
+    }
+
+    @Test
+    fun `the stop sheet offers Save from 200 m on`() {
+        listOf(199.9 to false, 200.0 to true).forEach { (meters, isOffered) ->
+            val paused = TrackingState.Paused(METRICS.copy(distanceMeters = meters))
+            assertEquals(isOffered, TrackingScreenState(trackingState = paused).canSaveFromStopSheet, "at $meters m")
         }
     }
 
