@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
@@ -87,7 +88,8 @@ class TrackingViewModelDiscardFinishedTest {
             activityType = ActivityType.Cycling,
             plannedRoutePoints = emptyList(),
             clock = clock,
-            snapshotFileDeleter = snapshotFileDeleter
+            snapshotFileDeleter = snapshotFileDeleter,
+            savedStateHandle = SavedStateHandle()
         )
         // state is stateIn(WhileSubscribed): keep a subscriber for the whole test.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
@@ -133,7 +135,7 @@ class TrackingViewModelDiscardFinishedTest {
     }
 
     @Test
-    fun `a discarded finished session becomes Idle, its stored copy is cleared and Start is offered`() =
+    fun `a discarded finished session becomes Idle, its stored copy is cleared and no Start is offered`() =
         runTest(testScheduler) {
             val viewModel = createViewModel()
             startAndFinishSession(viewModel)
@@ -148,7 +150,9 @@ class TrackingViewModelDiscardFinishedTest {
             assertEquals(emptyList(), activityHistoryRepository.savedActivities)
             assertFalse(viewModel.state.value.canDiscard)
             assertFalse(viewModel.state.value.canSave)
-            assertTrue(viewModel.state.value.canStart)
+            assertFalse(viewModel.state.value.canStart)
+            assertFalse(viewModel.state.value.isStartDue)
+            assertFalse(viewModel.state.value.isSessionGone, "Discarded leaves the screen already")
         }
 
     // The screen leaves after a discard, but the shared manager is Idle: the next screen's Start begins a new session.

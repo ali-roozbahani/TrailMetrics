@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
@@ -14,6 +15,8 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
+import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
+import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
@@ -98,7 +101,8 @@ class TrackingViewModelTest {
             activityType = activityType,
             plannedRoutePoints = plannedRoutePoints,
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            savedStateHandle = SavedStateHandle()
         )
         if (observeState) observeState(viewModel)
         testScheduler.runCurrent()
@@ -160,7 +164,7 @@ class TrackingViewModelTest {
     // region state transitions
 
     @Test
-    fun `initial state is Idle with no calories and only start enabled`() = runTest(testScheduler) {
+    fun `a new screen is Idle with no calories and starts by itself, with no Start offered`() = runTest(testScheduler) {
         val viewModel = createViewModel()
 
         val state = viewModel.state.value
@@ -168,7 +172,9 @@ class TrackingViewModelTest {
         assertNull(state.calories)
         assertNull(state.currentMetrics)
         assertEquals(emptyList(), state.currentPath)
-        assertTrue(state.canStart)
+        assertTrue(state.isStartDue)
+        assertFalse(state.canStart)
+        assertNull(state.notStartedReason)
         assertFalse(state.canPause)
         assertFalse(state.canResume)
         assertFalse(state.canStop)
@@ -614,14 +620,142 @@ class TrackingViewModelTest {
 
     // endregion
 
+    // region the start on opening
+
+    @Test
+    fun `the start is due once and over as soon as the session runs`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        assertTrue(viewModel.state.value.isStartDue)
+        assertEquals(TrackingState.Idle, viewModel.state.value.trackingState, "only the screen may start it")
+
+        viewModel.onAction(TrackingAction.LocationPermissionGranted(START))
+        viewModel.onAction(TrackingAction.LocationRequested)
+        testScheduler.runCurrent()
+
+        assertFalse(viewModel.state.value.isStartDue)
+        assertNull(viewModel.state.value.notStartedReason)
+        assertIs<TrackingState.Tracking>(viewModel.state.value.trackingState)
+        assertEquals(1, trackingServiceLauncher.startCalls)
+    }
+
+    @Test
+    fun `location asked for and not granted is the not-started state until Start gets it`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+
+        viewModel.onAction(TrackingAction.LocationRequested)
+        testScheduler.runCurrent()
+
+        assertFalse(viewModel.state.value.isStartDue)
+        assertEquals(NotStartedReason.PermissionRefused, viewModel.state.value.notStartedReason)
+        assertTrue(viewModel.state.value.canStart)
+        assertFalse(viewModel.state.value.canStop, "Back leaves without a sheet")
+
+        viewModel.onAction(TrackingAction.LocationPermissionGranted(START))
+        testScheduler.runCurrent()
+
+        assertIs<TrackingState.Tracking>(viewModel.state.value.trackingState)
+        assertNull(viewModel.state.value.notStartedReason)
+        assertFalse(viewModel.state.value.canStart)
+    }
+
+    @Test
+    fun `a session waits with zeros and no Pause until its first fix`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        viewModel.onAction(TrackingAction.Start(START))
+        testScheduler.runCurrent()
+
+        val waiting = viewModel.state.value
+        assertTrue(waiting.isWaitingForFirstFix)
+        assertFalse(waiting.isPauseEnabled)
+        assertTrue(waiting.canStop)
+        assertEquals(ShownSpeed(SpeedKind.Current, 0f), waiting.shownSpeed)
+        assertEquals(0.0, waiting.shownCalories)
+
+        receiveLocation(START, millisAfterStart = 0L)
+
+        val recording = viewModel.state.value
+        assertFalse(recording.isWaitingForFirstFix)
+        assertTrue(recording.isPauseEnabled)
+        assertEquals(ShownSpeed(SpeedKind.Current, null), recording.shownSpeed)
+        assertNull(recording.shownCalories)
+    }
+
+    @Test
+    fun `an unavailable location before the first fix ends the empty session and the screen stays`() =
+        runTest(testScheduler) {
+            val viewModel = createViewModel()
+            val events = collectEvents(viewModel)
+            viewModel.onAction(TrackingAction.Start(START))
+            testScheduler.runCurrent()
+            repeat(UNAVAILABLE_THRESHOLD - 1) { receiveUnavailable(RouteError.LocationUnavailable()) }
+            assertIs<TrackingState.Tracking>(sessionManager.currentState.value, "under the threshold")
+
+            receiveUnavailable(RouteError.LocationUnavailable())
+
+            val state = viewModel.state.value
+            assertEquals(TrackingState.Idle, state.trackingState)
+            assertEquals(NotStartedReason.LocationUnavailable, state.notStartedReason)
+            assertTrue(state.canStart)
+            assertFalse(state.isSessionGone)
+            assertEquals(1, trackingServiceLauncher.stopCalls)
+            assertEquals(emptyList(), events)
+            assertEquals(emptyList(), activityHistoryRepository.savedActivities)
+        }
+
+    // The screen is not visible, so nothing collects the state or the events; the service must not run on.
+    @Test
+    fun `an empty session ends also while nobody collects`() = runTest(testScheduler) {
+        val viewModel = createViewModel(observeState = false)
+        viewModel.onAction(TrackingAction.Start(START))
+        testScheduler.runCurrent()
+
+        repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.LocationUnavailable()) }
+
+        assertEquals(TrackingState.Idle, sessionManager.currentState.value)
+        assertEquals(1, trackingServiceLauncher.stopCalls)
+    }
+
+    @Test
+    fun `a session ended elsewhere is left and a late permission starts nothing`() = runTest(testScheduler) {
+        val viewModel = createViewModel()
+        startWithFirstFix(viewModel)
+        assertFalse(viewModel.state.value.isSessionGone)
+
+        sessionManager.discard()
+        testScheduler.runCurrent()
+
+        assertTrue(viewModel.state.value.isSessionGone)
+        assertFalse(viewModel.state.value.isStartDue)
+        assertFalse(viewModel.state.value.canStart)
+        viewModel.onAction(TrackingAction.LocationPermissionGranted(START))
+        viewModel.onAction(TrackingAction.LocationRequested)
+        testScheduler.runCurrent()
+        assertEquals(TrackingState.Idle, viewModel.state.value.trackingState)
+        assertNull(viewModel.state.value.notStartedReason)
+        assertEquals(1, trackingServiceLauncher.startCalls)
+    }
+
+    @Test
+    fun `the screen's own Save is not a session ended elsewhere`() = runTest(testScheduler) {
+        userProfileRepository.userProfile = PROFILE
+        val viewModel = createViewModel()
+        startAndStop(viewModel)
+
+        assertEquals(1, finish(viewModel, SNAPSHOT_PATH))
+
+        assertEquals(TrackingState.Idle, viewModel.state.value.trackingState)
+        assertFalse(viewModel.state.value.isSessionGone)
+    }
+
+    // endregion
+
     // region location issues
 
     @Test
     fun `missing location permission is mapped to RequestLocationPermission`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.MissingLocationPermission()) }
 
@@ -632,8 +766,7 @@ class TrackingViewModelTest {
     fun `other location errors are mapped to ShowError`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.LocationUnavailable()) }
 
@@ -644,8 +777,7 @@ class TrackingViewModelTest {
     fun `a location error with no specific UI error is shown as a general error`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.DirectionsApiError(IllegalStateException())) }
 
@@ -655,8 +787,7 @@ class TrackingViewModelTest {
     @Test
     fun `location issues raised while nobody collects events are dropped`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.MissingLocationPermission()) }
 
         val events = collectEvents(viewModel)

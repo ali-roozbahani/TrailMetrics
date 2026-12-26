@@ -25,7 +25,8 @@ val trackingUiModule = module {
             activityType = params.get(),
             plannedRoutePoints = params.get(),
             clock = get(),
-            snapshotFileDeleter = get()
+            snapshotFileDeleter = get(),
+            savedStateHandle = get()
         )
     }
 }

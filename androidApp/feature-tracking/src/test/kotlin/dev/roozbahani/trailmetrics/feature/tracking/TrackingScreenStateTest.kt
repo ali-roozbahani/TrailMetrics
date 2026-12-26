@@ -132,8 +132,11 @@ class TrackingScreenStateTest {
     }
 
     @Test
-    fun `canStart is true only when idle`() {
-        assertForEveryState(mapOf(IDLE to true, TRACKING to false, PAUSED to false, FINISHED to false)) { it.canStart }
+    fun `canStart is true only when idle and the recording could not start`() {
+        assertForEveryState(mapOf(IDLE to false, TRACKING to false, PAUSED to false, FINISHED to false)) { it.canStart }
+        assertForEveryState(mapOf(IDLE to true, TRACKING to false, PAUSED to false, FINISHED to false)) {
+            it.copy(notStartedReason = NotStartedReason.PermissionRefused).canStart
+        }
     }
 
     @Test
@@ -163,7 +166,12 @@ class TrackingScreenStateTest {
     fun `the controls are exactly what domain says, for every state and both restoring values`() {
         ALL_STATES.forEach { trackingState ->
             listOf(false, true).forEach { restoring ->
-                val state = TrackingScreenState(trackingState = trackingState, isRestoring = restoring)
+                // Start is offered in the not-started state only, so that one is compared.
+                val state = TrackingScreenState(
+                    trackingState = trackingState,
+                    isRestoring = restoring,
+                    notStartedReason = NotStartedReason.LocationUnavailable
+                )
                 val expected = trackingState.availableControls(isRestoring = restoring)
                 val message = "for $trackingState, restoring $restoring"
                 assertEquals(expected.canStart, state.canStart, message)

@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
@@ -86,7 +87,8 @@ class TrackingViewModelPlannedRouteTest {
         activityType = ActivityType.Cycling,
         plannedRoutePoints = plannedRoutePoints,
         clock = clock,
-        snapshotFileDeleter = FakeSnapshotFileDeleter()
+        snapshotFileDeleter = FakeSnapshotFileDeleter(),
+        savedStateHandle = SavedStateHandle()
     ).also { testScheduler.runCurrent() }
 
     @Test

@@ -90,6 +90,7 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         rule.waitForIdle()
     }
 
+    /** Start of the not-started state: tries again. */
     fun clickStart() = apply { button(R.string.btn_tracking_start).performClick() }
 
     fun clickPause() = apply { button(R.string.btn_tracking_pause).performClick() }
@@ -168,6 +169,29 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         ).performClick()
     }
 
+    /** The Not now button of the location disclosure: the system is not asked. */
+    fun clickLocationNotNow() = apply {
+        dialogButton(
+            CoreStrings.permission_location_not_now,
+            CoreStrings.permission_location_disclosure_title
+        ).performClick()
+    }
+
+    /** The button of the dialog that a refusal for good shows, which opens the app's settings. */
+    fun clickOpenLocationSettings() = apply {
+        dialogButton(
+            CoreStrings.permission_location_open_settings,
+            CoreStrings.permission_location_denied_title
+        ).performClick()
+    }
+
+    fun dismissLocationRefusedForGood() = apply {
+        dialogButton(
+            CoreStrings.permission_location_not_now,
+            CoreStrings.permission_location_denied_title
+        ).performClick()
+    }
+
     /** The Settings action of the notifications-denied snackbar. */
     fun clickNotificationSettings() = apply {
         rule.onNode(hasText(string(R.string.btn_notification_settings)) and hasClickAction()).performClick()
@@ -203,12 +227,36 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         if (enabled) discard.assertIsEnabled() else discard.assertIsNotEnabled()
     }
 
-    fun assertIdleControls() = apply {
+    /** The not-started state: Back, [message] and Start, and neither metrics nor a session's controls. */
+    fun assertNotStarted(message: String) = apply {
+        rule.onNodeWithText(message).assertIsDisplayed()
+        rule.onNodeWithContentDescription(string(R.string.cd_navigate_back)).assertIsDisplayed()
         assertButtons(shown = listOf(R.string.btn_tracking_start))
+        button(R.string.btn_tracking_start).assertIsEnabled()
+        assertMetricsNotShown()
     }
+
+    /** A screen with no session that is not to start one: it is opening, or it is being left. */
+    fun assertNoControls() = apply { assertButtons(shown = emptyList()) }
 
     fun assertTrackingControls() = apply {
         assertButtons(shown = listOf(R.string.btn_tracking_pause, R.string.btn_tracking_stop))
+    }
+
+    /** A session without its first fix: the chip, Pause that cannot be tapped yet, and Stop. */
+    fun assertWaitingForLocation() = apply {
+        assertTrackingControls()
+        rule.onNodeWithText(FINDING_LOCATION).assertIsDisplayed()
+        button(R.string.btn_tracking_pause).assertIsNotEnabled()
+        button(R.string.btn_tracking_stop).assertIsEnabled()
+    }
+
+    /** A session that has a fix: no chip, and Pause can be tapped. */
+    fun assertRecording() = apply {
+        assertTrackingControls()
+        rule.onNodeWithText(FINDING_LOCATION).assertDoesNotExist()
+        button(R.string.btn_tracking_pause).assertIsEnabled()
+        button(R.string.btn_tracking_stop).assertIsEnabled()
     }
 
     fun assertPausedControls() = apply {
@@ -344,6 +392,8 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
         rule.onNodeWithText(string(message)).assertDoesNotExist()
     }
 
+    fun assertTextNotShown(text: String) = apply { rule.onNodeWithText(text).assertDoesNotExist() }
+
     /** Lets the shown snackbar's short duration (4 s) and its exit pass on the test clock. */
     fun waitForSnackbarToHide() = apply {
         rule.mainClock.advanceTimeBy(SNACKBAR_SHORT_MILLIS)
@@ -400,6 +450,9 @@ class TrackingScreenRobot(private val rule: AndroidComposeTestRule<*, ComponentA
     private fun string(@StringRes id: Int): String = rule.activity.getString(id)
 
     private companion object {
+        /** Word for word from `design/tracking/spec.md#tracking.waiting`. */
+        const val FINDING_LOCATION = "Finding your location…"
+
         /** `SnackbarDuration.Short` without accessibility services, plus a margin. */
         const val SNACKBAR_SHORT_MILLIS = 5_000L
 

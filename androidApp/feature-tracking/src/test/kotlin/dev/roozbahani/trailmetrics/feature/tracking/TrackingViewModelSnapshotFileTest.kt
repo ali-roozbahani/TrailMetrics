@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -98,7 +99,8 @@ class TrackingViewModelSnapshotFileTest {
                     activityType = ActivityType.Cycling,
                     plannedRoutePoints = emptyList(),
                     clock = clock,
-                    snapshotFileDeleter = snapshotFileDeleter
+                    snapshotFileDeleter = snapshotFileDeleter,
+                    savedStateHandle = SavedStateHandle()
                 )
             }
         })[TrackingViewModel::class]

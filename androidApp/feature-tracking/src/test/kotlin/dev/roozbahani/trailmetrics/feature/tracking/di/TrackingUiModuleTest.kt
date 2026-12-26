@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking.di
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
@@ -79,6 +80,8 @@ class TrackingUiModuleTest {
         single<Clock> { clock }
         single<SnapshotFileDeleter> { FakeSnapshotFileDeleter() }
         single { SaveActivityUseCase(get(), get(), get()) }
+        // koinViewModel() gives the real one from the Activity's saved state.
+        factory { SavedStateHandle() }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement

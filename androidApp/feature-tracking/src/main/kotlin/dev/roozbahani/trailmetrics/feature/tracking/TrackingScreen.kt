@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -48,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -78,6 +80,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
+import androidx.lifecycle.withStarted
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
@@ -89,6 +93,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
 import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
@@ -137,11 +142,52 @@ fun TrackingRoot(
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    val activity = LocalActivity.current
+    // View-local, kept through a recreation: what the user answered on this screen, never the permission itself.
+    var isLocationRefused by rememberSaveable { mutableStateOf(false) }
+    var showLocationRefusedForGood by rememberSaveable { mutableStateOf(false) }
+
     val locationPermission = rememberLocationPermissionRequest(
-        onGranted = { viewModel.onAction(TrackingAction.LocationPermissionGranted(initialStartPoint)) }
+        onGranted = { viewModel.onAction(TrackingAction.LocationPermissionGranted(initialStartPoint)) },
+        onRefused = {
+            isLocationRefused = true
+            showLocationRefusedForGood = isLocationRefusedForGood(activity)
+        }
+    )
+    val requestLocationAndStart: () -> Unit = remember(locationPermission, viewModel) {
+        {
+            locationPermission.request()
+            viewModel.onAction(TrackingAction.LocationRequested)
+        }
+    }
+
+    if (showLocationRefusedForGood) {
+        LocationRefusedForGoodDialog(
+            onOpenSettings = {
+                showLocationRefusedForGood = false
+                locationPermission.openAppSettings()
+            },
+            onDismiss = { showLocationRefusedForGood = false }
+        )
+    }
+
+    // The system shows one permission request at a time, and location comes first: a session means that its question
+    // was answered, or that none was needed.
+    AskForNotifications(
+        isDue = state.trackingState !is TrackingState.Idle || (isLocationRefused && !showLocationRefusedForGood),
+        snackBarHostState = snackBarHostState
     )
 
-    AskForNotificationsOnEntry(snackBarHostState)
+    // Only from a visible screen: Android refuses to start the foreground service from the background.
+    LaunchedEffect(state.isStartDue) {
+        if (state.isStartDue) lifecycleOwner.lifecycle.withStarted { requestLocationAndStart() }
+    }
+
+    // Resumed, not only started: the notification's Stop has the app go back to Route as well, and a screen that is
+    // already on its way out is not resumed again, so it does not go back a second time, past Route.
+    LaunchedEffect(state.isSessionGone) {
+        if (state.isSessionGone) lifecycleOwner.lifecycle.withResumed { currentOnNavigateBack() }
+    }
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -182,9 +228,9 @@ fun TrackingRoot(
         }
     }
 
-    val platformActions = remember(locationPermission, context, snapshotDispatcher) {
+    val platformActions = remember(requestLocationAndStart, context, snapshotDispatcher) {
         TrackingPlatformActions(
-            requestLocationAndStart = { locationPermission.request() },
+            requestLocationAndStart = requestLocationAndStart,
             saveSnapshot = { bitmap -> saveSnapshotToFile(context, bitmap, snapshotDispatcher) },
             navigateBack = { currentOnNavigateBack() }
         )
@@ -409,8 +455,12 @@ fun TrackingScreen(
                         metrics = metrics,
                         elapsedMillis = elapsedMillis,
                         speed = state.shownSpeed,
-                        calories = state.calories
+                        calories = state.shownCalories
                     )
+                    if (state.isWaitingForFirstFix) {
+                        Spacer(modifier = Modifier.height(TrailSpacing.space2))
+                        FindingLocationChip()
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
@@ -487,6 +537,7 @@ fun TrackingScreen(
                             if (state.canPause) {
                                 Button(
                                     onClick = { onAction(TrackingAction.Pause) },
+                                    enabled = state.isPauseEnabled,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.trailColors.warning,
                                         contentColor = MaterialTheme.trailColors.onWarning
@@ -530,10 +581,22 @@ fun TrackingScreen(
                 }
             }
 
-            ErrorSnackbarHost(
-                hostState = snackBarHostState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            val notStartedReason = state.notStartedReason
+            if (notStartedReason == null) {
+                ErrorSnackbarHost(
+                    hostState = snackBarHostState,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            } else {
+                // The message has the place of the snackbars, which come under it.
+                Column(modifier = Modifier.align(Alignment.TopCenter).padding(top = NOT_STARTED_MESSAGE_TOP)) {
+                    NotStartedMessage(
+                        reason = notStartedReason,
+                        modifier = Modifier.padding(horizontal = TrailSpacing.space3)
+                    )
+                    SnackbarHost(hostState = snackBarHostState)
+                }
+            }
         }
     }
 }
@@ -662,20 +725,23 @@ private fun TrackingScreenPreview() {
     }
 }
 
-private typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
+internal typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
 
 private const val DEFAULT_ZOOM = 15f
+
+// Under the Back button, level with ErrorSnackbarHost.
+private val NOT_STARTED_MESSAGE_TOP = 72.dp
 
 // Keeps the fitted path off the screen edge; well under half of any phone's width.
 private const val FIT_PADDING_PX = 120
 
 /**
- * Asks for the notification permission (API 33+) on entry, only when it is not granted at that moment. A refusal is
+ * Asks for the notification permission (API 33+) once [isDue], only when it is not granted at that moment. A refusal is
  * explained by a snackbar whose action opens the app's notification settings: without the permission, the
  * recording's notification and its Stop button are not shown.
  */
 @Composable
-private fun AskForNotificationsOnEntry(snackBarHostState: SnackbarHostState) {
+private fun AskForNotifications(isDue: Boolean, snackBarHostState: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val deniedMessage = stringResource(R.string.msg_notifications_denied)
@@ -703,8 +769,8 @@ private fun AskForNotificationsOnEntry(snackBarHostState: SnackbarHostState) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!isAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    LaunchedEffect(isDue) {
+        if (isDue && !isAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {

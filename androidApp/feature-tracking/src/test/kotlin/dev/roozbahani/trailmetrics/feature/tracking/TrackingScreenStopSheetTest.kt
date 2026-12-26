@@ -8,6 +8,7 @@ import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.ui.permission.LOCATION_PERMISSIONS
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.END
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.NEXT
@@ -63,8 +64,15 @@ class TrackingScreenStopSheetTest {
         )
     }
 
-    /** Starts a session and keeps it at [START]. */
-    private fun showStartedSession() = showScreen().clickStart()
+    /** Opens the screen, which starts a session; it has no fix yet. */
+    private fun showStartedSession() = showScreen().waitForIdle()
+
+    /** [showStartedSession] with the first fix at [START], so the session can be paused. */
+    private fun showRecordingSession(): TrackingScreenRobot {
+        showStartedSession()
+        fixture.receiveFirstFixAtStart()
+        return robot.waitForIdle()
+    }
 
     /** Starts a session and walks the planned route to its end, which stops the session. */
     private fun showReachedDestination(): TrackingScreenRobot {
@@ -75,7 +83,7 @@ class TrackingScreenStopSheetTest {
 
     /** Starts a session with no plan, so nothing but the user ends it, and walks more than 200 m. */
     private fun showSaveableSession(): TrackingScreenRobot {
-        showScreen(plannedRoutePoints = emptyList()).clickStart()
+        showScreen(plannedRoutePoints = emptyList()).waitForIdle()
         fixture.walkSaveableDistance()
         return robot.waitForIdle()
     }
@@ -117,7 +125,7 @@ class TrackingScreenStopSheetTest {
 
     @Test
     fun `the Back button while paused shows the sheet`() {
-        showStartedSession().clickPause().clickBackButton().waitForIdle().assertStopSheetShown()
+        showRecordingSession().clickPause().clickBackButton().waitForIdle().assertStopSheetShown()
 
         assertIs<TrackingState.Paused>(trackingState())
         assertEquals(0, navigateBackCalls)
@@ -132,8 +140,17 @@ class TrackingScreenStopSheetTest {
     }
 
     @Test
+    fun `Stop before the first fix shows the short sheet with 0 m`() {
+        showStartedSession().assertWaitingForLocation().clickStop().waitForIdle()
+            .assertStopSheetShown(distance = "0 m", time = "00:00", tooShortReason = "Record at least 200 m to save.")
+
+        robot.closeStopSheet().assertStopSheetNotShown().assertWaitingForLocation()
+        assertNothingSavedAndNoWayBack()
+    }
+
+    @Test
     fun `system Back during a paused session shows the sheet`() {
-        showStartedSession().clickPause().pressSystemBack().waitForIdle().assertStopSheetShown()
+        showRecordingSession().clickPause().pressSystemBack().waitForIdle().assertStopSheetShown()
 
         assertIs<TrackingState.Paused>(trackingState())
         assertEquals(0, navigateBackCalls)
@@ -141,7 +158,11 @@ class TrackingScreenStopSheetTest {
 
     @Test
     fun `Back with no active session navigates back at once without a sheet`() {
-        showScreen().clickBackButton().waitForIdle().assertStopSheetNotShown().assertDiscardDialogNotShown()
+        showStartedSession()
+        fixture.receiveUnavailable(RouteError.LocationUnavailable())
+        assertEquals(TrackingState.Idle, trackingState())
+
+        robot.waitForIdle().clickBackButton().waitForIdle().assertStopSheetNotShown().assertDiscardDialogNotShown()
 
         assertEquals(1, navigateBackCalls)
     }
@@ -180,7 +201,7 @@ class TrackingScreenStopSheetTest {
 
     @Test
     fun `closing the sheet of a session that was paused leaves it paused`() {
-        showStartedSession().clickPause().clickStop().waitForIdle().closeStopSheet()
+        showRecordingSession().clickPause().clickStop().waitForIdle().closeStopSheet()
             .assertStopSheetNotShown()
             .assertPausedControls()
 
@@ -190,7 +211,7 @@ class TrackingScreenStopSheetTest {
 
     @Test
     fun `Resume in the sheet records also when the session was paused before Stop`() {
-        showStartedSession().clickPause().clickStop().waitForIdle().clickSheetResume().waitForIdle()
+        showRecordingSession().clickPause().clickStop().waitForIdle().clickSheetResume().waitForIdle()
             .assertStopSheetNotShown()
             .assertTrackingControls()
 
