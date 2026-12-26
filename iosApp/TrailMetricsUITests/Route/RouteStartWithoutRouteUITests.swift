@@ -8,7 +8,7 @@ import XCTest
 // Scenario GenerateTwice (docs/epics/ios-ui-tests.md): empty history, a saved profile, every directions request held.
 // No directions request is expected here, so the held call is never reached. With a type and no point the Route panel
 // offers Start (design/route/spec.md#route.empty-type), which opens Tracking with no planned route (D4); the first
-// point takes it away. Start is found by its identifier: the Tracking screen has a "Start" too (D6).
+// point takes it away. Start is found by its identifier: the Tracking screen can have a "Start" too (D6).
 // The streak pill's states are here as well: it shows on this screen before anything is chosen or planned (scenarios
 // Streak*, five active days under a fixed clock).
 final class RouteStartWithoutRouteUITests: XCTestCase {
@@ -59,15 +59,8 @@ final class RouteStartWithoutRouteUITests: XCTestCase {
         )
         start.tap()
 
-        // Tracking's own Start, not the Route one: the Route screen stays below the pushed Tracking screen.
-        let isTrackingStart = NSPredicate(
-            format: "label == %@ AND identifier != %@", "Start", Self.startWithoutRouteIdentifier
-        )
-        let trackingStart = app.buttons.matching(isTrackingStart).firstMatch
-        XCTAssertTrue(trackingStart.waitForExistence(timeout: 10), "The Tracking screen was not shown")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Tracking did not start by itself")
         XCTAssertTrue(app.buttons["Back"].exists, "The Tracking screen's Back is not shown")
-        trackingStart.tap()
-        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Tracking did not start")
 
         XCTAssertEqual(try UITestProbe(app: app).refreshedCounters().directions, 0, "A route was requested")
     }

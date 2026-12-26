@@ -113,8 +113,6 @@ final class TrackingStopConfirmsUITests: XCTestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: routeStart)
         XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "Start not enabled on Route")
         routeStart.tap()
-        XCTAssertTrue(app.trackingStartButton.waitForExistence(timeout: 10), "No Start on the Tracking screen")
-        app.trackingStartButton.tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "The session did not start")
 
         app.buttons["Stop"].tap()

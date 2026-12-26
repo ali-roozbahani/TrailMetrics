@@ -17,9 +17,9 @@ final class TrackingViewModelNotificationTests: TrackingTestCase {
         let center = FakeNotificationCenterClient()
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates, notificationCenter: center)
         let viewModel = subject.viewModel
-        XCTAssertEqual(center.authorizationRequestCount, 0, "Nothing is asked before Start")
+        XCTAssertEqual(center.authorizationRequestCount, 0, "Nothing is asked before the session starts")
 
-        viewModel.onStartClicked()
+        viewModel.onScreenShown()
         await waitUntil { center.authorizationRequestCount == 1 }
         viewModel.onPauseClicked()
         await waitUntil { viewModel.trackingState is TrackingStatePaused }
@@ -36,11 +36,11 @@ final class TrackingViewModelNotificationTests: TrackingTestCase {
         let allowedCenter = FakeNotificationCenterClient(status: .authorized)
         let allowed = makeSubject(updates: TrackingFixtures.movingUpdates, notificationCenter: allowedCenter)
 
-        denied.viewModel.onStartClicked()
-        allowed.viewModel.onStartClicked()
+        denied.viewModel.onScreenShown()
+        allowed.viewModel.onScreenShown()
 
-        await waitUntil { denied.viewModel.trackingState is TrackingStateTracking }
-        await waitUntil { allowed.viewModel.trackingState is TrackingStateTracking }
+        await waitUntil { denied.viewModel.canPause }
+        await waitUntil { allowed.viewModel.canPause }
         await Task.yield()
         XCTAssertEqual(deniedCenter.authorizationRequestCount, 0)
         XCTAssertEqual(allowedCenter.authorizationRequestCount, 0)
@@ -55,9 +55,9 @@ final class TrackingViewModelNotificationTests: TrackingTestCase {
             plannedRoutePoints: []
         )
 
-        subject.viewModel.onStartClicked()
+        subject.viewModel.onScreenShown()
 
-        await waitUntil { subject.viewModel.trackingState is TrackingStateTracking }
+        await waitUntil { subject.viewModel.canPause }
         await Task.yield()
         XCTAssertEqual(center.authorizationRequestCount, 0)
     }

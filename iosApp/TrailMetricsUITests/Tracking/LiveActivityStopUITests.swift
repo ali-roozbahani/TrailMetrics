@@ -20,7 +20,7 @@ import XCTest
 /// launch with the same Paused session; every launch without arguments after it (the intent's process, the
 /// relaunch) runs RoomStoredSession, the same fakes on the Room store as that launch left it. So the relaunch
 /// reads what the intent's process left in the store: it offers nothing, and a Tracking screen opened from the
-/// Route screen offers Start, which it does only once the launch's read of the store has ended with no session
+/// Route screen records, which it does only once the launch's read of the store has ended with no session
 /// (a restored one would offer Resume): the store is empty. The tear-down launches ClearedRoomSessionStore, which
 /// clears the Room session store and removes the persisted choice, so no later launch or test sees either. The
 /// lock-screen rendering and a real device's termination are the simulator's limits (`tm-testing`, "XCUITest").
@@ -65,7 +65,7 @@ final class LiveActivityStopUITests: XCTestCase {
         app.launch()
         expectRouteScreenWithNoSession(in: app, after: "the relaunch")
 
-        // The store is empty: a Tracking screen offers Start only after the launch's read of the store has ended
+        // The store is empty: a Tracking screen records by itself only after the launch's read of the store has ended
         // with nothing restored.
         try app.addRouteWaypoints(count: 3)
         app.buttons["route.generateButton"].tap()
@@ -73,10 +73,19 @@ final class LiveActivityStopUITests: XCTestCase {
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
         XCTAssertTrue(
-            app.trackingStartButton.waitForExistence(timeout: 10),
-            "The Tracking screen did not offer Start: the store still held a session, or its read did not end"
+            app.buttons["Pause"].waitForExistence(timeout: 10),
+            "The Tracking screen does not record: the store still held a session, or its read did not end"
         )
         XCTAssertFalse(app.buttons["Resume"].exists, "The discarded session came back from the store")
+
+        // This session has a Live Activity too, which would outlive the terminated app.
+        app.buttons["Stop"].tap()
+        XCTAssertTrue(app.buttons["Discard"].waitForExistence(timeout: 10), "The stop sheet is not shown")
+        app.buttons["Discard"].tap()
+        let question = app.alerts["Discard this recording?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Discard did not ask first")
+        question.buttons["Discard"].tap()
+        expectRouteScreenWithNoSession(in: app, after: "Discard")
         app.terminate()
     }
 

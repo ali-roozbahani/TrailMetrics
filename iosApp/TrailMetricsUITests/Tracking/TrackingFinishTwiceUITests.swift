@@ -6,7 +6,7 @@
 import XCTest
 
 // Scenario FinishTwice (docs/epics/ios-ui-tests.md): empty history, every save is held until the
-// probe's release, and the location updates walk the planned loop to its end once Start is tapped.
+// probe's release, and the location updates walk the planned loop to its end once the Tracking screen has opened.
 // Finish is tapped twice quickly while the first save is held; after the release the History tab
 // must show exactly one activity and the fake must have saved once.
 final class TrackingFinishTwiceUITests: XCTestCase {
@@ -29,10 +29,6 @@ final class TrackingFinishTwiceUITests: XCTestCase {
         let startTracking = app.routeStartButton
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
-
-        let startButton = app.trackingStartButton
-        XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
-        startButton.tap()
 
         // The walk reached the end of the loop: the completion card replaces the controls.
         let finishButton = app.buttons["Finish"]

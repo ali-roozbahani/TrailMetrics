@@ -61,6 +61,26 @@ class TrackingTestCase: XCTestCase {
         await waitUntil { subject.viewModel.trackingState is TrackingStateFinished }
     }
 
+    /// Every collection of the location that the manager begins from now on reports it unavailable (three times in a
+    /// row, `locationIssues`' threshold). The ViewModel subscribes to the issues in a task of its own and misses those
+    /// before that, so the manager is asked to collect again (what `resume()` does while Tracking) until `condition`
+    /// holds.
+    func reportLocationUnavailable(
+        _ reason: RouteError = RouteError.LocationUnavailable(ex: nil),
+        from locationRepository: ChangingLocationRepository,
+        to subject: TrackingSubject,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        until condition: () -> Bool
+    ) async {
+        locationRepository.setUpdates(Array(repeating: LocationUpdateUnavailable(reason: reason), count: 3))
+        await waitUntil(file: file, line: line) {
+            if condition() { return true }
+            subject.trackingSessionManager.resume()
+            return false
+        }
+    }
+
     /// A session with a loaded profile, both moving fixes recorded (222 m), then paused by Stop with the sheet open.
     func makeStoppedSubject(
         activityHistoryRepository: FakeActivityHistoryRepository = FakeActivityHistoryRepository(),
@@ -99,7 +119,7 @@ class TrackingTestCase: XCTestCase {
             sessionStore: sessionStore
         )
         let viewModel = subject.viewModel
-        viewModel.onStartClicked()
+        viewModel.onScreenShown()
         // calories != nil means the profile has been loaded into the ViewModel.
         await waitUntil {
             viewModel.currentPath.count == TrackingFixtures.movingPath.count && viewModel.calories != nil

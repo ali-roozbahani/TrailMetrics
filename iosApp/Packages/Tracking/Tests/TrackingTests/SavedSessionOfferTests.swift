@@ -139,6 +139,7 @@ final class SavedSessionOfferTests: TrackingTestCase {
 
         XCTAssertTrue(model.isRestoring)
         XCTAssertFalse(viewModel.canStart)
+        viewModel.onScreenShown()
         viewModel.onStartClicked()
         XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStateIdle)
         XCTAssertEqual(subject.serviceLauncher.startCount, 0)
@@ -150,19 +151,52 @@ final class SavedSessionOfferTests: TrackingTestCase {
         XCTAssertNotNil(model.offer, "The stored session was restored, not replaced by a started one")
         XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStatePaused)
         await waitUntil { viewModel.trackingState is TrackingStatePaused }
+        viewModel.onScreenShown()
         XCTAssertFalse(viewModel.canStart, "A restored Paused session is not started over")
+        XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStatePaused)
+        XCTAssertEqual(subject.serviceLauncher.startCount, 0)
     }
 
-    func test_restoreOnce_withNothingStored_startIsAvailableOnceTheReadReturns() async {
+    func test_restoreOnce_withNothingStored_theScreenRecordsOnceTheReadReturns() async {
         let store = FakeTrackingSessionStore()
         let subject = makeSubject(sessionStore: store, isRestoring: true)
         let model = subject.savedSessionOffer
+        subject.viewModel.onScreenShown()
         XCTAssertFalse(subject.viewModel.canStart)
+        XCTAssertEqual(subject.serviceLauncher.startCount, 0)
 
         await model.restoreOnce()
 
         XCTAssertFalse(model.isRestoring)
         XCTAssertTrue(subject.viewModel.canStart)
+        subject.viewModel.onScreenShown()
+        XCTAssertTrue(subject.viewModel.trackingState is TrackingStateTracking)
+        XCTAssertEqual(subject.serviceLauncher.startCount, 1)
+    }
+
+    /// A session may still be stored: recording by itself would replace it, so the user decides with Start.
+    func test_restoreOnce_whenTheStoreFails_nothingRecordsByItself_andTheScreenOffersStart() async {
+        let paused = TrackingStatePaused(metrics: TrackingFixtures.metrics(path: TrackingFixtures.movingPath))
+        let store = FakeTrackingSessionStore(stored: TrackingFixtures.storedSession(paused))
+        store.setLoadFailing(true)
+        let subject = makeSubject(sessionStore: store, isRestoring: true)
+        let viewModel = subject.viewModel
+        await subject.savedSessionOffer.restoreOnce()
+        // The app's alert about it is answered before a Tracking screen can be opened.
+        subject.savedSessionOffer.restoreFailureAcknowledged()
+
+        viewModel.onScreenShown()
+
+        XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStateIdle)
+        XCTAssertEqual(subject.serviceLauncher.startCount, 0)
+        XCTAssertNotNil(store.storedSession)
+        XCTAssertTrue(viewModel.startFailure is RouteUiErrorGeneral)
+        XCTAssertTrue(viewModel.canStart)
+
+        viewModel.onStartClicked()
+
+        XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
+        XCTAssertNil(viewModel.startFailure)
     }
 
     func test_restoreOnce_whenTheStoreFails_isNoLongerRestoring() async {

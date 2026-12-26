@@ -22,9 +22,10 @@ extension TrackingViewModel {
     /// `StopTrackingIntent`, `TrackingSessionManager.discardLiveOrStored()`, which also ends every Live Activity):
     /// a Tracking or Paused session went straight to Idle, or a screen opened for an offered session first saw
     /// Idle (the discard came before its first look, `opensRestoredSession`). A session this screen itself
-    /// saves or discards also goes to Idle: those leave through their own answer, not through here.
+    /// saves or discards also goes to Idle: those leave through their own answer, not through here. One that ended
+    /// because no location came (`startFailure`) does not leave at all: the screen offers Start.
     func leaveAfterDiscardElsewhere() {
-        guard !isDiscarding, !isSessionSaved else { return }
+        guard !isDiscarding, !isSessionSaved, startFailure == nil else { return }
         markLeaving()
     }
 }

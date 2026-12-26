@@ -93,8 +93,6 @@ final class HistoryScreensUITests: XCTestCase {
         app.expectEnabledRouteStart()
         app.routeStartButton.tap()
 
-        XCTAssertTrue(app.trackingStartButton.waitForExistence(timeout: 10), "Tracking did not open")
-        app.trackingStartButton.tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "The session does not run")
         XCTAssertFalse(app.buttons["Save"].exists, "The loop was completed right at the start")
     }

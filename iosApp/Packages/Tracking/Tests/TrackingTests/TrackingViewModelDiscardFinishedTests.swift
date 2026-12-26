@@ -90,8 +90,8 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
 
         // The screen leaves, but the shared manager is Idle: a Start begins a new session.
         viewModel.onStartClicked()
-        await waitUntil { viewModel.trackingState is TrackingStateTracking }
-        XCTAssertTrue(viewModel.canPause)
+        XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
+        await waitUntil { viewModel.canPause }
     }
 
     func test_onDiscardFinishedClicked_twice_discardsOnce() async {

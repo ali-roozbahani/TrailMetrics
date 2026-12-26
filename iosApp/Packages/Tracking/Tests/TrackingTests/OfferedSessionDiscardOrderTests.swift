@@ -82,10 +82,12 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
 
         let screen = makeScreen(on: subject, opensRestoredSession: true)
         let recorder = EventRecorder(screen.makeEventsStream())
+        screen.onScreenShown()
         await waitUntil { screen.isDiscarding }
         await recorder.stopAndDrain()
 
         XCTAssertEqual(recorder.events.filter(\.isDismissed).count, 1)
+        XCTAssertEqual(subject.serviceLauncher.startCount, 0, "Nothing is started in place of the session that is gone")
     }
 
     func test_aScreenOpenedForAnOfferedSession_beforeItWasDiscarded_leaves() async throws {
@@ -102,13 +104,13 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
         XCTAssertEqual(recorder.events.filter(\.isDismissed).count, 1)
     }
 
-    func test_aScreenOpenedWithStart_staysIdleAndStarts() async {
+    func test_aScreenOpenedWithStart_staysAndRecords() async {
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
         let screen = makeScreen(on: subject, opensRestoredSession: false)
         let recorder = EventRecorder(screen.makeEventsStream())
 
-        screen.onStartClicked()
-        await waitUntil { screen.trackingState is TrackingStateTracking }
+        screen.onScreenShown()
+        await waitUntil { screen.canPause }
         await recorder.stopAndDrain()
 
         XCTAssertTrue(recorder.events.filter(\.isDismissed).isEmpty, "An Idle screen opened with Start stays")
@@ -152,6 +154,7 @@ final class OfferedSessionDiscardOrderTests: TrackingTestCase {
                 calorieCalculator: calorieCalculator,
                 clock: subject.clock
             ),
+            getCurrentLocationUseCase: subject.getCurrentLocationUseCase,
             clock: subject.clock,
             liveActivityClient: FakeLiveActivityClient()
         )
