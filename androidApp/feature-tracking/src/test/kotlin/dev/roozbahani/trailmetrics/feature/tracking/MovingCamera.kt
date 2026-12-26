@@ -16,6 +16,9 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
+/** What a camera update of the app makes of the camera before it. */
+private class CameraChange(val from: (CameraPosition) -> CameraPosition)
+
 /** A move the app asked the map for, and the camera it led to. */
 data class CameraMove(val position: CameraPosition, val isAnimated: Boolean)
 
@@ -93,9 +96,8 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     fun comeToRest() = tell(IDLE)
 
     private fun moveByApp(args: Array<out Any?>?, isAnimated: Boolean): Any? {
-        @Suppress("UNCHECKED_CAST") // Only [update] makes these wrappers.
-        val update = ObjectWrapper.unwrap<Any>(args?.first() as IObjectWrapper) as (CameraPosition) -> CameraPosition
-        val target = update(position)
+        val update = ObjectWrapper.unwrap<CameraChange>(args?.first() as IObjectWrapper)
+        val target = update.from(position)
         moved = target
         moves += CameraMove(target, isAnimated)
         tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_DEVELOPER_ANIMATION)
@@ -104,7 +106,7 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
         return null
     }
 
-    private fun update(method: Method, args: Array<out Any?>?): (CameraPosition) -> CameraPosition = { from ->
+    private fun update(method: Method, args: Array<out Any?>?) = CameraChange { from ->
         val to = CameraPosition.builder(from)
         when (val first = args?.firstOrNull()) {
             is CameraPosition -> first
