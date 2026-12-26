@@ -199,8 +199,17 @@ class TrackingSpecScreenshotTest {
             waitFor(By.text("Pause"), "no Pause").click()
             waitFor(By.text("Paused"), "no tracking.paused chip")
             shot("tracking.paused")
+            if (look.large && look.landscape) mapMovedOverStackedControls()
             stopSheetAndCompleted()
         }
+    }
+
+    /** Resume and Stop are stacked at this size, which leaves Re-center the least room of all looks. */
+    private fun mapMovedOverStackedControls() {
+        panMap()
+        shot("tracking.map-moved-paused")
+        waitFor(By.text("Re-center"), "no Re-center").click()
+        gone(By.text("Re-center"), "Re-center did not follow again")
     }
 
     private fun stopSheetAndCompleted() {
