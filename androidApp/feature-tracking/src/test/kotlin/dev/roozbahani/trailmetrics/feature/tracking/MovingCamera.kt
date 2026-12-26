@@ -133,11 +133,14 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
 
     /** In pixels on the ground at the zoom of [view]. */
     private fun targetFromMiddle(view: CameraPosition): Pair<Double, Double> {
-        val (left, top, right, bottom) = fakeMap.padding?.takeUnless { ignoresPadding } ?: return 0.0 to 0.0
-        val sideways = (left - right) / 2.0
-        val towardsEye = (top - bottom) / 2.0 / cos(Math.toRadians(view.tilt.toDouble()))
+        // Left, top, right and bottom.
+        val padding = fakeMap.padding?.takeUnless { ignoresPadding } ?: return 0.0 to 0.0
+        val sideways = (padding[0] - padding[2]) / 2.0
+        val towardsEye = (padding[1] - padding[3]) / 2.0 / cos(Math.toRadians(view.tilt.toDouble()))
         val bearing = Math.toRadians(view.bearing.toDouble())
-        return sideways * cos(bearing) - towardsEye * sin(bearing) to sideways * sin(bearing) + towardsEye * cos(bearing)
+        val east = sideways * cos(bearing) - towardsEye * sin(bearing)
+        val south = sideways * sin(bearing) + towardsEye * cos(bearing)
+        return east to south
     }
 
     private fun MapWorldPoint.plus(way: Pair<Double, Double>, zoom: Float): MapWorldPoint {
