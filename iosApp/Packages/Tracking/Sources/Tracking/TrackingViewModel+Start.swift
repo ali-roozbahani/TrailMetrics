@@ -18,12 +18,16 @@ extension TrackingViewModel {
 
     /// The View calls this when it appears and when the read of the stored session ends. Starts recording once per
     /// screen, however often SwiftUI rebuilds the view: not on a screen opened for a restored session, not while the
-    /// stored session is read, and not over a session that is held.
+    /// stored session is read, and not over a session that is held. When that read failed, the screen offers Start.
     public func onScreenShown() {
         guard !isAutomaticStartUsed, !opensRestoredSession, !storedSessionReadState.isRestoring else { return }
         isAutomaticStartUsed = true
         // A session restored a moment ago may not have reached `trackingState`, which `onStartClicked()` checks.
         syncWithManager()
+        if storedSessionReadState.hasReadFailed, canStart {
+            startFailure = RouteUiErrorGeneral.shared
+            return
+        }
         onStartClicked()
     }
 

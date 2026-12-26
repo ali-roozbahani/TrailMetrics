@@ -129,6 +129,7 @@ final class TrackingViewModelAutomaticStartTests: TrackingTestCase {
 
         await waitUntil { viewModel.startFailure != nil }
         XCTAssertTrue(viewModel.startFailure is RouteUiErrorMissingLocationPermission)
+        XCTAssertEqual(viewModel.startFailure?.startFailureMessage, "Location permission is off.")
         await expectNotStarted(subject)
 
         viewModel.onStartClicked()

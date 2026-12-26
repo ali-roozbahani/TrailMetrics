@@ -59,7 +59,7 @@ public struct TrackingView: View {
 
             VStack {
                 if let startFailure = viewModel.startFailure {
-                    StartFailureMessage(text: startFailure.message)
+                    StartFailureMessage(text: startFailure.startFailureMessage)
                         .padding(.horizontal, TrailSpacing.space3)
                 }
                 Spacer()

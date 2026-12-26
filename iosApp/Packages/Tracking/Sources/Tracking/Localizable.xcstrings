@@ -121,6 +121,16 @@
         }
       }
     },
+    "Location permission is off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location permission is off."
+          }
+        }
+      }
+    },
     "Location permission is required to track this activity." : {
       "localizations" : {
         "en" : {

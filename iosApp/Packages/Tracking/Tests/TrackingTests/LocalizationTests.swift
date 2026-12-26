@@ -14,6 +14,8 @@ final class LocalizationTests: XCTestCase {
         LocalizationAssertions.assertResolves(
             key: "Finding your location…", to: "Finding your location…", in: .module)
         LocalizationAssertions.assertResolves(
+            key: "Location permission is off.", to: "Location permission is off.", in: .module)
+        LocalizationAssertions.assertResolves(
             key: "general_error_message", to: "Something went wrong. Please try again.", in: .module)
     }
 }
