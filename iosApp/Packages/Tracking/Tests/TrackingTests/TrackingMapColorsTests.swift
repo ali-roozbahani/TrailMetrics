@@ -22,7 +22,7 @@ final class TrackingMapColorsTests: XCTestCase {
 
             XCTAssertEqual(colors.plannedLine, resolved(.outline, style))
             XCTAssertEqual(colors.travelLine, resolved(.primary, style))
-            XCTAssertEqual(colors.locationDot, resolved(.primary, style))
+            XCTAssertEqual(colors.locationDot, resolved(.location, style))
         }
     }
 
@@ -33,7 +33,7 @@ final class TrackingMapColorsTests: XCTestCase {
             let dot = locationDotImage(colors: colors)
 
             XCTAssertEqual(dot.size, CGSize(width: 20, height: 20))
-            XCTAssertEqual(pixel(of: dot, left: 10), pixel(of: colors.locationDot))
+            XCTAssertEqual(pixel(of: dot, left: 10), pixel(of: resolved(.location, scheme == .dark ? .dark : .light)))
             XCTAssertEqual(pixel(of: dot, left: 1), pixel(of: UIColor(TrailColor.mapOutlineWhite)))
         }
     }
