@@ -8,6 +8,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.calculateRouteProgress
 import dev.roozbahani.trailmetrics.domain.model.toSummary
+import dev.roozbahani.trailmetrics.domain.tracking.RouteCompletionTracker
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
@@ -259,14 +260,21 @@ class UiTestFakesTest {
     }
 
     @Test
-    fun `of the in-memory stores only two store a session and it restores as Paused`() = runTest {
+    fun `of the in-memory stores only three store a session and it restores as Paused`() = runTest {
         val storing = inMemorySessionStoreScenarios().filter { scenario ->
             launchUiTest(scenario).controls.releaseHeldCalls()
             val stored = KoinPlatform.getKoin().get<TrackingSessionStore>().load()
             stopKoin()
             stored != null
         }
-        assertEquals(listOf(UiTestScenario.RestoredPausedSession, UiTestScenario.FailedSavesAtStop), storing)
+        assertEquals(
+            listOf(
+                UiTestScenario.RestoredPausedSession,
+                UiTestScenario.FailedSavesAtStop,
+                UiTestScenario.RestoredPlannedSession
+            ),
+            storing
+        )
         launchUiTest(UiTestScenario.RestoredPausedSession)
 
         val restored = KoinPlatform.getKoin().get<TrackingSessionManager>().restore()
@@ -408,6 +416,33 @@ class UiTestFakesTest {
     }
 
     @Test
+    fun `RestoredPlannedSession records on after the first Resume and completes its route after the second`() =
+        runTest {
+            val launch = launchUiTest(UiTestScenario.RestoredPlannedSession)
+            val stored = UiTestFixtures.plannedSession
+            val metrics = assertIs<TrackingState.Paused>(stored.state).metrics
+            val pathLength = metrics.path.zipWithNext { from, to -> from.distanceTo(to) }.sum()
+            assertEquals(pathLength, metrics.distanceMeters, absoluteTolerance = 1.0)
+
+            val collections = List(2) {
+                mutableListOf<LocationUpdate>().also { updates ->
+                    backgroundScope.launch { launch.location.observeLocationUpdates().toList(updates) }
+                    testScheduler.runCurrent()
+                }
+            }
+
+            val tracker = RouteCompletionTracker(stored.plannedRoute)
+            val completions = collections.map { updates ->
+                updates.map { update ->
+                    val fix = assertIs<LocationUpdate.Success>(update).coordinates
+                    tracker.update(fix, TrackingState.Tracking(metrics)).reachedNow
+                }
+            }
+            assertEquals(listOf(false, false), completions.first())
+            assertEquals(listOf(4), completions.last().indices.filter { completions.last()[it] })
+        }
+
+    @Test
     fun `the end of the walk completes the route when route progress jumps there at once`() {
         val planned = UiTestFixtures.route.points.map { it.coordinates }
         val walkEnd = planned[planned.size - 2]
@@ -423,7 +458,9 @@ class UiTestFakesTest {
     @Test
     fun `scenarios that do not walk emit no location update and stay open`() = runTest {
         val silent = UiTestScenario.entries
-            .filterNot { it.walksRoute || it.locationIssue != null || it.onlyFix != null }
+            .filterNot {
+                it.walksRoute || it.locationIssue != null || it.onlyFix != null || it.fixesPerCollection != null
+            }
         silent.forEach { scenario ->
             val launch = launchUiTest(scenario)
             val updates = mutableListOf<LocationUpdate>()

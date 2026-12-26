@@ -55,21 +55,23 @@ import platform.Foundation.writeToFile
  * emits [ISSUE_UPDATES] unavailable updates (a location issue) and records the issue in [controls], when and with which
  * fixes [UiTestLocationIssue] says. When [holdsWalkUntilRelease], the walk waits for
  * [UiTestControls.releaseHeldCalls] first (through the scenario's held call), so a test chooses when the route ends.
- * With [onlyFix], it emits that one fix.
+ * With [onlyFix], it emits that one fix. With [fixesPerCollection], the first collection emits the first list, the next
+ * one the second, and a collection after the last list nothing.
  */
 internal class UiTestLocationRepository(
     private val walksRoute: Boolean,
     private val controls: UiTestControls,
     private val issue: UiTestLocationIssue? = null,
     private val holdsWalkUntilRelease: Boolean = false,
-    private val onlyFix: Coordinates? = null
+    private val onlyFix: Coordinates? = null,
+    private val fixesPerCollection: List<List<Coordinates>>? = null
 ) : LocationRepository {
     private val collections = MutableStateFlow(0)
 
     override suspend fun getCurrentLocation(): Result<Coordinates> = Result.success(UiTestFixtures.start)
 
     override fun observeLocationUpdates(): Flow<LocationUpdate> = flow {
-        val isFirstCollection = collections.getAndUpdate { it + 1 } == 0
+        val collection = collections.getAndUpdate { it + 1 }
         when (issue) {
             UiTestLocationIssue.AfterTheFirstFix -> {
                 emit(fixAt(UiTestFixtures.route.points[1].coordinates))
@@ -77,7 +79,7 @@ internal class UiTestLocationRepository(
                 emit(fixAt(UiTestFixtures.route.points[2].coordinates))
             }
             UiTestLocationIssue.InsteadOfTheFirstFix ->
-                if (isFirstCollection) {
+                if (collection == 0) {
                     emitIssueOnceReleased()
                 } else {
                     emit(fixAt(UiTestFixtures.route.points[1].coordinates))
@@ -85,6 +87,9 @@ internal class UiTestLocationRepository(
             null -> Unit
         }
         onlyFix?.let { emit(fixAt(it)) }
+        fixesPerCollection?.getOrNull(collection)?.forEach {
+            emit(fixAt(it, UiTestFixtures.PLANNED_SESSION_SPEED_METERS_PER_SECOND))
+        }
         if (walksRoute) {
             if (holdsWalkUntilRelease) controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
             UiTestFixtures.route.points.dropLast(1).forEach { point -> emit(fixAt(point.coordinates)) }
@@ -98,9 +103,12 @@ internal class UiTestLocationRepository(
         controls.markLocationIssueReported()
     }
 
-    private fun fixAt(coordinates: Coordinates) = LocationUpdate.Success(
+    private fun fixAt(
+        coordinates: Coordinates,
+        speedMetersPerSecond: Float = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND
+    ) = LocationUpdate.Success(
         coordinates = coordinates,
-        speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
+        speedMetersPerSecond = speedMetersPerSecond,
         accuracyMeters = UiTestFixtures.WALK_ACCURACY_METERS
     )
 
@@ -132,7 +140,8 @@ internal class UiTestTrackingSessionStore(
     override suspend fun save(session: StoredTrackingSession) {
         if (session.state is TrackingState.Tracking) hasSavedTracking.value = true
         val fails = when (sessionStore) {
-            UiTestSessionStore.Empty, UiTestSessionStore.StoresPausedSession -> false
+            UiTestSessionStore.Empty, UiTestSessionStore.StoresPausedSession,
+            UiTestSessionStore.StoresPlannedSession -> false
             UiTestSessionStore.StoresPausedSessionAndFailsAtStop ->
                 hasSavedTracking.value && session.state is TrackingState.Paused
             UiTestSessionStore.FailsEverySave -> true
