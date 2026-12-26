@@ -46,7 +46,7 @@ struct TrackingMapView: UIViewRepresentable {
     /// The app's effective theme, which can differ from the system's.
     @Environment(\.colorScheme) private var colorScheme
 
-    func makeUIView(context: Context) -> ResizeReportingView<GMSMapView> {
+    func makeUIView(context: Context) -> GMSMapView {
         let options = GMSMapViewOptions()
         options.frame = .zero
         options.camera = GMSCameraPosition.camera(
@@ -61,11 +61,13 @@ struct TrackingMapView: UIViewRepresentable {
         // The layout has no place for it (design/tracking/spec.md, "Layout"); the SDK has no zoom buttons on iOS.
         mapView.settings.compassButton = false
         let coordinator = context.coordinator
-        return ResizeReportingView(content: mapView) { [weak coordinator] in coordinator?.mapWasResized($0) }
+        _ = ResizeReporter(in: mapView) { [weak coordinator, weak mapView] in
+            if let mapView { coordinator?.mapWasResized(mapView) }
+        }
+        return mapView
     }
 
-    func updateUIView(_ container: ResizeReportingView<GMSMapView>, context: Context) {
-        let mapView = container.content
+    func updateUIView(_ mapView: GMSMapView, context: Context) {
         let content = TrackingMapContent(
             plannedRoutePoints: plannedRoutePoints,
             traveledSegment: traveledSegment,
@@ -182,7 +184,7 @@ struct TrackingMapView: UIViewRepresentable {
         return true
     }
 
-    static func dismantleUIView(_ container: ResizeReportingView<GMSMapView>, coordinator: Coordinator) {
+    static func dismantleUIView(_ mapView: GMSMapView, coordinator: Coordinator) {
         coordinator.snapshotRequests.cancel()
         coordinator.centreWatch?.cancel()
     }
