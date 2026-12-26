@@ -151,16 +151,20 @@ struct TrackingMessage: View {
     }
 }
 
-/// A round button over the map: Back.
+/// A round button over the map: Back, and the 2D/3D button.
 struct RoundMapButton: View {
-    let systemImage: String
+    enum Face {
+        case symbol(String)
+        case text(Text)
+    }
+
+    let face: Face
     let label: Text
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(TrailFont.titleMedium)
+            faceView
                 // The button keeps its 44 pt; a long press shows it large instead.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(TrailColor.onSurface)
@@ -171,7 +175,53 @@ struct RoundMapButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer {
-            Label { label } icon: { Image(systemName: systemImage) }
+            switch face {
+            case .symbol(let name): Label { label } icon: { Image(systemName: name) }
+            case .text: label
+            }
+        }
+    }
+
+    @ViewBuilder private var faceView: some View {
+        switch face {
+        case .symbol(let name): Image(systemName: name).font(TrailFont.titleMedium)
+        case .text(let text): text.font(TrailFont.labelLarge.weight(.bold))
+        }
+    }
+}
+
+/// "Re-center" (tracking.map-moved), at the right end of the space above the controls.
+struct RecenterButton: View {
+    /// The map's Google logo is at the left end of the same line; large text gets smaller instead of covering it.
+    private static let logoWidth: CGFloat = 108
+    private static let smallestScale = 0.5
+    private static let height: CGFloat = 48
+
+    let action: () -> Void
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: Self.logoWidth)
+            Button(action: action) {
+                HStack(spacing: TrailSpacing.space2) {
+                    Image(systemName: "scope")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: iconSize, height: iconSize)
+                        .accessibilityHidden(true)
+                    Text("Re-center", bundle: .module)
+                        .font(TrailFont.labelLarge)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Self.smallestScale)
+                }
+                .foregroundStyle(TrailColor.primary)
+                .padding(.horizontal, TrailSpacing.space4)
+                .frame(minHeight: Self.height)
+                .background { Capsule().fill(TrailColor.surface).cardElevation() }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 }
