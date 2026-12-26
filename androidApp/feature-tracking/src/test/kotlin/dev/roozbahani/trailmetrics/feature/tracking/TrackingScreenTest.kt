@@ -638,7 +638,7 @@ class TrackingScreenTest {
         assertEquals(1, fixture.trackingServiceLauncher.startCalls)
     }
 
-    // A screen on its way out is not resumed; with the notification's Stop the app goes back to Route by itself.
+    // A screen on its way out is not resumed: going back from it would leave the screen under it as well.
     @Test
     fun `a screen that is not resumed does not go back until it is`() {
         showStartedSession()

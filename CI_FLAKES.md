@@ -879,6 +879,8 @@ run, and the jobs it hit are counted below.
 - Learned: a test that looks for its own notification's action in the shade depends on every other app's notification
   above it; another app's expanded notification collapses it. The test now taps the expand button of its own row only while
   it says "Expand", so it never collapses it again, and taps it again while it is still collapsed.
+- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (epic tracking-redesign, A3: Stop
+  pauses and opens the stop sheet, it no longer ends the session).
 - Occurrences:
   - 2026-12-01, a measurement on the integration branch of the epic of the session-ended notification, with no change to the
     Android foreground notification (the Android code of the integration tip 3837349e), run 4 of 8 (the epic's run record),
@@ -898,6 +900,8 @@ run, and the jobs it hit are counted below.
   notification's Stop"
 - Count: 1
 - Status: open
+- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (epic tracking-redesign, A3: Stop
+  pauses and opens the stop sheet, it no longer ends the session).
 - Occurrences:
   - 2026-12-01, the same 8-run measurement as `android-ui-notification-stop-action-hidden`, run 1 of 8, re-run: no.
 - Notes: seen once and not explained, and it stays open: #481 fixes the hidden Stop only. Its wording is explained: the message is
@@ -1011,6 +1015,8 @@ run, and the jobs it hit are counted below.
   session is still Tracking after the notification's Stop"
 - Count: 1
 - Status: open
+- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (epic tracking-redesign, A3: Stop
+  pauses and opens the stop sheet, it no longer ends the session).
 - Occurrences:
   - 2026-12-07, local gate on commit 3debeff9 (#543, the smoke test without mock locations, which does not touch this test or
     the code it covers; failed 23:25:11Z, the next gate run on the same commit passed the Android UI tests at 23:30:28Z),

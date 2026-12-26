@@ -139,7 +139,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         testScheduler.runCurrent()
     }
 
-    /** The session is discarded by something other than this screen (as the notification's Stop does). */
+    /** The session is discarded by something other than this screen. */
     fun discardSessionElsewhere() {
         sessionScope.launch { sessionManager.discard() }
         testScheduler.runCurrent()

@@ -17,6 +17,7 @@ import dev.roozbahani.trailmetrics.data.fakes.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.data.fakes.FakeTrackingSessionStore
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.tracking.StoredTrackingSession
@@ -65,8 +66,10 @@ open class TrackingServiceHostFixture {
     protected val fakeLogger = FakeLogger()
     protected val metricTexts = FakeNotificationMetricTexts(distanceText = "850 m", elapsedTimeText = "01:00")
 
+    protected val locationRepository = FakeLocationRepository()
+
     protected val manager = TrackingSessionManager(
-        locationRepository = FakeLocationRepository(),
+        locationRepository = locationRepository,
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
         trackingServiceLauncher = FakeTrackingServiceLauncher(),
         speedCalculator = SpeedCalculator(),
@@ -196,6 +199,10 @@ class TrackingServiceAndroidHostTest : TrackingServiceHostFixture() {
         assertEquals("Setting up...", posted(NOTIFICATION_ID)?.text())
 
         manager.start(Coordinates(47.0, 8.0), ActivityType.Running)
+        // The recorded time, and with it the chronometer, starts at the first fix.
+        locationRepository.emit(
+            LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
+        )
         shadowOf(Looper.getMainLooper()).idle()
 
         val tracking = assertNotNull(posted(NOTIFICATION_ID))
