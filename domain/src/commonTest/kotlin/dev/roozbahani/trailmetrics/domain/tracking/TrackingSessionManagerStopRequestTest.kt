@@ -190,10 +190,9 @@ class TrackingSessionManagerStopRequestTest {
             "resume" to { manager.resume() },
             "stop" to { manager.stop() },
             "discard" to { manager.discard() },
-            "discardLiveOrStored" to { manager.discardLiveOrStored() },
             "clearSavedSession" to { manager.clearSavedSession() }
         )
-        // discardLiveOrStored and clearSavedSession keep this manager from restoring, not from starting again.
+        // discard and clearSavedSession keep this manager from restoring, not from starting again.
         answers.forEach { (name, answer) ->
             startOnRoute()
             manager.requestStop()
@@ -218,7 +217,6 @@ class TrackingSessionManagerStopRequestTest {
         }
         val endings = listOf<suspend () -> Unit>(
             { manager.stop() },
-            { manager.discardLiveOrStored() },
             { manager.clearSavedSession() }
         )
 
@@ -229,7 +227,7 @@ class TrackingSessionManagerStopRequestTest {
         }
 
         // The first Idle, then one end for each.
-        assertEquals(listOf<StopRequest?>(null, null, null, null), requestsAtEnd)
+        assertEquals(listOf<StopRequest?>(null, null, null), requestsAtEnd)
     }
 
     @Test
