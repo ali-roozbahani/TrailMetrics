@@ -4,7 +4,8 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -39,19 +40,28 @@ class SavedSessionOfferEffectTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var navController: NavHostController
-    private val offer = mutableStateOf<AppRoute.Tracking?>(null)
-    private val stopTrackingRequested = mutableStateOf(false)
+    private val offer = mutableStateOf(SavedSessionOfferState())
+    private val recompositions = mutableIntStateOf(0)
+    private var offersLeft = 1
     private var consumed = 0
 
     private fun setContent(startDestination: Any) {
         rule.setContent {
             navController = rememberNavController()
-            TestNavHost(navController, startDestination, offer, stopTrackingRequested) {
+            recompositions.intValue
+            TestNavHost(navController, startDestination, offer) {
                 consumed++
-                offer.value = null
+                offersLeft--
+                offer.value = offer.value.copy(offer = null)
+                if (offersLeft > 0) offerSession()
             }
         }
         rule.waitForIdle()
+    }
+
+    /** As the ViewModel does for each offer. */
+    private fun offerSession() {
+        offer.value = SavedSessionOfferState(OFFER, offer.value.offerNumber + 1)
     }
 
     private fun trackingEntries(): Int =
@@ -63,24 +73,22 @@ class SavedSessionOfferEffectTest {
     fun `the offer navigates to the Tracking screen once and is consumed`() {
         setContent(AppRoute.RoutePlanning)
 
-        offer.value = OFFER
+        offerSession()
         rule.waitForIdle()
 
         assertTrue(isOnTracking())
         assertEquals(1, trackingEntries())
         assertEquals(1, consumed)
-        assertNull(offer.value)
+        assertNull(offer.value.offer)
     }
 
     @Test
     fun `a recomposition after the navigation does not navigate again`() {
         setContent(AppRoute.RoutePlanning)
-        offer.value = OFFER
+        offerSession()
         rule.waitForIdle()
 
-        stopTrackingRequested.value = false
-        stopTrackingRequested.value = true
-        stopTrackingRequested.value = false
+        recompositions.intValue++
         rule.waitForIdle()
 
         assertEquals(1, trackingEntries())
@@ -91,18 +99,18 @@ class SavedSessionOfferEffectTest {
     fun `the offer is consumed without navigating when the back stack is already on the Tracking screen`() {
         setContent(OFFER)
 
-        offer.value = OFFER
+        offerSession()
         rule.waitForIdle()
 
         assertTrue(isOnTracking())
         assertEquals(1, trackingEntries())
         assertEquals(1, consumed)
-        assertNull(offer.value)
+        assertNull(offer.value.offer)
     }
 
     @Test
     fun `an offer present at the first composition is handled after the NavHost`() {
-        offer.value = OFFER
+        offerSession()
 
         setContent(AppRoute.RoutePlanning)
 
@@ -111,16 +119,19 @@ class SavedSessionOfferEffectTest {
         assertEquals(1, consumed)
     }
 
+    // The launch's restore and the notification's Stop each offer the session, the second before the composition saw
+    // that the first was consumed. Left pending, it would open a Tracking screen for a session that is long over.
     @Test
-    fun `the offer is consumed without navigating when the notification Stop discards the session`() {
+    fun `a second offer of the same session right after the first is consumed too and opens nothing`() {
+        offersLeft = 2
         setContent(AppRoute.RoutePlanning)
-        stopTrackingRequested.value = true
 
-        offer.value = OFFER
+        offerSession()
         rule.waitForIdle()
 
-        assertEquals(0, trackingEntries())
-        assertEquals(1, consumed)
+        assertEquals(1, trackingEntries())
+        assertEquals(2, consumed)
+        assertNull(offer.value.offer)
     }
 
     private companion object {
@@ -132,8 +143,7 @@ class SavedSessionOfferEffectTest {
 private fun TestNavHost(
     navController: NavHostController,
     startDestination: Any,
-    offer: MutableState<AppRoute.Tracking?>,
-    stopTrackingRequested: MutableState<Boolean>,
+    offer: State<SavedSessionOfferState>,
     onConsumed: () -> Unit
 ) {
     NavHost(navController = navController, startDestination = startDestination) {
@@ -145,5 +155,5 @@ private fun TestNavHost(
             )
         ) { Text("tracking") }
     }
-    SavedSessionOfferEffect(navController, offer.value, stopTrackingRequested, onConsumed)
+    SavedSessionOfferEffect(navController, offer.value, onConsumed)
 }

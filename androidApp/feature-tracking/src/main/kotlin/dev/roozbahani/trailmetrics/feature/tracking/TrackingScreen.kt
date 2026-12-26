@@ -183,8 +183,8 @@ fun TrackingRoot(
         if (state.isStartDue) lifecycleOwner.lifecycle.withStarted { requestLocationAndStart() }
     }
 
-    // Resumed, not only started: the notification's Stop has the app go back to Route as well, and a screen that is
-    // already on its way out is not resumed again, so it does not go back a second time, past Route.
+    // Resumed, not only started: a screen that is already on its way out is not resumed again, so it does not go back a
+    // second time, past the screen under it.
     LaunchedEffect(state.isSessionGone) {
         if (state.isSessionGone) lifecycleOwner.lifecycle.withResumed { currentOnNavigateBack() }
     }

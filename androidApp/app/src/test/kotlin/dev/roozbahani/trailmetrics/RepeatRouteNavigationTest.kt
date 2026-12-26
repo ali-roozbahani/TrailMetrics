@@ -3,8 +3,6 @@ package dev.roozbahani.trailmetrics
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -121,7 +119,7 @@ class RepeatRouteNavigationTest {
         rule.setContent {
             TrailMetricsTheme {
                 CompositionLocalProvider(LocalInspectionMode provides true) {
-                    TrailMetricsNavHost(stopTrackingRequested = remember { mutableStateOf(false) })
+                    TrailMetricsNavHost()
                 }
             }
         }

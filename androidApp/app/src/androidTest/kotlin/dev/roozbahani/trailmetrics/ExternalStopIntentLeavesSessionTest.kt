@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -40,6 +41,7 @@ class ExternalStopIntentLeavesSessionTest {
         device.waitForIdle()
 
         assertIs<TrackingState.Tracking>(session.manager.currentState.value)
+        assertNull(session.manager.stopRequest.value, "the external intent opened a Stop request")
         val notifications = InstrumentationRegistry.getInstrumentation().targetContext
             .getSystemService(NotificationManager::class.java)
         assertEquals(1, notifications.activeNotifications.size, "the foreground notification is gone")

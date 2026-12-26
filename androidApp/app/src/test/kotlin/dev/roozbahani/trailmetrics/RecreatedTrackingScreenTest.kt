@@ -167,7 +167,7 @@ class RecreatedTrackingScreenTest {
     private fun openOfferedTrackingScreen() {
         val manager = newManager()
         startKoinWith(manager)
-        val offer = checkNotNull(SavedSessionOfferViewModel(manager, FakeLogger(), sessionScope).state.value.offer) {
+        val offer = checkNotNull(SavedSessionOfferViewModel(manager, FakeLogger()).state.value.offer) {
             "the stored session was not offered"
         }
         rule.runOnUiThread { showTrackingScreen(rule.activity, offer) }

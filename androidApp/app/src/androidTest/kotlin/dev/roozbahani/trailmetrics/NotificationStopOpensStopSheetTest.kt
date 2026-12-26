@@ -1,22 +1,36 @@
 package dev.roozbahani.trailmetrics
 
+import android.app.NotificationManager
+import androidx.annotation.StringRes
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
+import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 import java.util.regex.Pattern
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import dev.roozbahani.trailmetrics.feature.tracking.R as TrackingR
 
 /**
- * The notification's own Stop ends the session: the real tap crosses the `PendingIntent` that carries
- * the `StopTrackingAuthorization` secret, the Activity launch and the discard that `MainActivity` requests
- * from `SavedSessionOfferViewModel`.
+ * The notification's own Stop pauses the session and shows the Tracking screen with the stop sheet
+ * (`design/tracking/spec.md#tracking.stop-sheet`), whatever the app showed before. Not provable on the JVM: it needs
+ * the real shade, the `PendingIntent` with the `StopTrackingAuthorization` secret, the Activity the system creates or
+ * brings to the front, and the real service, whose notification stays until the sheet's Discard. A Stop on a session
+ * that is only stored is `NotificationStopOnStoredSessionTest`, on the JVM.
  *
  * Another app's notification can rank above the service's one and be shown expanded (a Google Play Protect
  * notification on a freshly wiped emulator, `CI_FLAKES.md` `android-ui-notification-stop-action-hidden`), which
@@ -24,21 +38,79 @@ import kotlin.test.assertNotNull
  * body text) when its Stop is not shown; it never touches another notification.
  */
 @RunWith(AndroidJUnit4::class)
-class NotificationStopEndsSessionTest {
+class NotificationStopOpensStopSheetTest {
 
     @get:Rule
     val session = LiveSessionRule()
 
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
     @Test
-    fun tappingTheNotificationStopEndsTheSession() {
+    fun withNoActivityTheStopOpensTheSheetAndClosingItRecordsOn() {
+        tapTheNotificationStop()
+
+        assertStopSheetOverThePausedSession()
+        assertServiceNotificationIsShown()
+        assertNotNull(
+            runBlocking { GlobalContext.get().get<TrackingSessionStore>().load() },
+            "the session is not stored any more"
+        )
+
+        session.device.pressBack()
+
+        assertShown(text(TrackingR.string.btn_tracking_pause), "the recording Tracking screen after the sheet closed")
+        assertIs<TrackingState.Tracking>(session.manager.currentState.value, "closing the sheet did not record on")
+    }
+
+    @Test
+    fun fromHistoryTheStopOpensTheSheetAndDiscardGoesBackToHistory() {
+        startTheSessionBehindTheHistoryTab()
+
+        tapTheNotificationStop()
+        assertStopSheetOverThePausedSession()
+        assertServiceNotificationIsShown()
+
+        discardFromTheSheet()
+
+        // History, and no second Tracking screen in between.
+        session.eventually({ "the History tab is not shown after Discard. ${session.screenState()}" }) {
+            isTabSelected(HISTORY_TAB)
+        }
+        assertSessionAndNotificationAreGone()
+    }
+
+    @Test
+    fun withTheTrackingScreenOpenTheStopOpensNoSecondOne() {
+        session.device.openNotification()
+        assertNotNull(
+            session.device.wait(Until.findObject(OWN_BODY), LiveSessionRule.WAIT_MS),
+            "the service's notification never appeared"
+        )
+        session.clickInShade(OWN_BODY, "the notification body could not be tapped")
+        assertShown(text(TrackingR.string.btn_tracking_pause), "the Tracking screen after tapping the body")
+
+        tapTheNotificationStop()
+        assertStopSheetOverThePausedSession()
+
+        discardFromTheSheet()
+
+        // The only Tracking screen left: a second one under it would be shown now.
+        session.eventually({ "Route is not shown after Discard. ${session.screenState()}" }) {
+            isTabSelected(ROUTE_TAB)
+        }
+        assertSessionAndNotificationAreGone()
+    }
+
+    private fun tapTheNotificationStop() {
         val device = session.device
         device.openNotification()
         assertNotNull(
             device.wait(Until.findObject(OWN_BODY), LiveSessionRule.WAIT_MS),
             "the service's notification never appeared",
         )
-        // Matched case-insensitively: a notification action label can render in capitals.
-        val stop = By.text(Pattern.compile("Stop", Pattern.CASE_INSENSITIVE))
+        // Matched case-insensitively: a notification action label can render in capitals. Only the shade's own: the
+        // Tracking screen behind it has a Stop button too.
+        val stop = By.pkg(SYSTEM_UI).text(Pattern.compile("Stop", Pattern.CASE_INSENSITIVE))
         // Collapsed under another app's expanded notification, the service's own one is expanded; its button says
         // "Expand" only while collapsed, so an expanded notification is never collapsed again, and a tap lost to a
         // re-post of the notification is followed by another.
@@ -47,13 +119,61 @@ class NotificationStopEndsSessionTest {
         }
 
         session.clickInShade(stop, "the notification's Stop action could not be tapped")
+    }
 
-        session.eventually({
-            "the session is still ${session.manager.currentState.value::class.simpleName} " +
-                "after the notification's Stop"
-        }) {
+    private fun assertStopSheetOverThePausedSession() {
+        assertShown(text(TrackingR.string.title_stop_sheet), "the stop sheet after the notification's Stop")
+        assertIs<TrackingState.Paused>(session.manager.currentState.value, "the session is not paused under the sheet")
+    }
+
+    private fun assertServiceNotificationIsShown() =
+        assertEquals(1, ownNotifications(), "the service's notification while the sheet is open")
+
+    private fun assertSessionAndNotificationAreGone() {
+        session.eventually({ "the session is still ${session.manager.currentState.value::class.simpleName}" }) {
             session.manager.currentState.value == TrackingState.Idle
         }
+        session.eventually({ "the service's notification is still shown after Discard" }) { ownNotifications() == 0 }
+    }
+
+    private fun ownNotifications(): Int =
+        context.getSystemService(NotificationManager::class.java).activeNotifications.size
+
+    /** The app on its History tab, and a session that was started after it: no Tracking screen on the back stack. */
+    private fun startTheSessionBehindTheHistoryTab() {
+        // The rule's session is replaced. Not before its service is in the foreground: stopping it earlier is a crash.
+        session.eventually({ "the service's notification never appeared" }) { ownNotifications() == 1 }
+        runBlocking { session.manager.discard() }
+        session.eventually({ "the service's notification is still shown" }) { ownNotifications() == 0 }
+        val result = session.device.executeShellCommand("am start -n ${session.packageName}/.MainActivity")
+        assertTrue(!result.contains("Error"), "am start failed: $result")
+        assertShown(By.pkg(session.packageName).text(HISTORY_TAB), "the bottom bar").click()
+        session.eventually({ "the History tab is not shown. ${session.screenState()}" }) { isTabSelected(HISTORY_TAB) }
+        session.manager.start(Coordinates(47.0, 8.0), ActivityType.Running)
+    }
+
+    private fun discardFromTheSheet() {
+        assertShown(text(TrackingR.string.btn_tracking_discard), "the sheet's Discard").click()
+        val cancel = assertShown(text(TrackingR.string.dialog_discard_dismiss), "the question before the discard")
+        // The sheet under the question has a button of the same name: the one next to Cancel is meant.
+        val confirm = generateSequence(cancel.parent) { it.parent }
+            .firstNotNullOfOrNull { it.findObject(By.text(context.getString(TrackingR.string.dialog_discard_confirm))) }
+        assertNotNull(confirm, "the question has no Discard").click()
+    }
+
+    private fun text(@StringRes id: Int): BySelector = By.pkg(session.packageName).text(context.getString(id))
+
+    private fun assertShown(selector: BySelector, what: String): UiObject2 = assertNotNull(
+        session.device.wait(Until.findObject(selector), LiveSessionRule.WAIT_MS),
+        "not shown: $what. ${session.screenState()}"
+    )
+
+    /** The label's own node is not the tab: the selected state is on the node of the item around it. */
+    private fun isTabSelected(tab: String): Boolean = try {
+        generateSequence(session.device.findObject(By.pkg(session.packageName).text(tab))) { it.parent }
+            .any { it.isSelected }
+    } catch (_: StaleObjectException) {
+        false
     }
 
     /**
@@ -98,6 +218,8 @@ class NotificationStopEndsSessionTest {
     private companion object {
         val OWN_BODY: BySelector = By.textContains("Tracking ·")
         val EXPAND_BUTTON: BySelector = By.res("android", "expand_button")
+        const val ROUTE_TAB = "Route"
+        const val HISTORY_TAB = "History"
         const val SYSTEM_UI = "com.android.systemui"
         const val NOTIFICATION_ROW = "$SYSTEM_UI:id/expandableNotificationRow"
 
