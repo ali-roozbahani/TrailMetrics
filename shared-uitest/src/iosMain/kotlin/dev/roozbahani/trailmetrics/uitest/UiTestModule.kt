@@ -42,7 +42,8 @@ internal fun uiTestOverrideModule(
             controls = controls,
             issue = scenario.locationIssue,
             holdsWalkUntilRelease = scenario.holdsWalkUntilRelease,
-            onlyFix = scenario.onlyFix
+            onlyFix = scenario.onlyFix,
+            fixesPerCollection = scenario.fixesPerCollection
         )
     }
     single<TrackingServiceLauncher> { UiTestTrackingServiceLauncher() }
@@ -106,6 +107,7 @@ private fun UiTestScenario.storedSession(): StoredTrackingSession? =
     when (sessionStore) {
         UiTestSessionStore.StoresPausedSession, UiTestSessionStore.StoresPausedSessionAndFailsAtStop ->
             UiTestFixtures.pausedSession
+        UiTestSessionStore.StoresPlannedSession -> UiTestFixtures.plannedSession
         UiTestSessionStore.Empty, UiTestSessionStore.FailsEverySave, UiTestSessionStore.FailsSavesAfterLocationIssue,
         UiTestSessionStore.ProductionReplacedByPausedSession, UiTestSessionStore.ProductionAsStored,
         UiTestSessionStore.ProductionCleared -> null

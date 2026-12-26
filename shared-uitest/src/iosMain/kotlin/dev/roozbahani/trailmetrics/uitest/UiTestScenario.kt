@@ -115,6 +115,21 @@ enum class UiTestScenario(
     ),
 
     /**
+     * Empty history. The session store holds a Paused run along a planned route ([UiTestFixtures.plannedSession]). Its
+     * read is held until release, so a test can choose the theme on Route before the app offers the session. The
+     * location updates of the first Resume move it on a little, those of the second one take it to the route's end
+     * ([UiTestFixtures.plannedSessionFixes]), so the manager completes the route. Only the Tracking screenshots
+     * (`RouteSpecScreenshotUITests+Tracking`) use it.
+     */
+    RestoredPlannedSession(
+        seedsHistory = false,
+        heldCall = UiTestHeldCall.Load,
+        failsDelete = false,
+        walksRoute = false,
+        sessionStore = UiTestSessionStore.StoresPlannedSession
+    ),
+
+    /**
      * Empty history, nothing stored. The session store's read is held until release, as a slow
      * read at launch: an opened Tracking screen must not record while it lasts, and records after.
      */
@@ -311,7 +326,7 @@ enum class UiTestScenario(
             StoredTheme -> UiTestProductionThemeMode.AsStored
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession, FailedSavesAtStop,
+            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
@@ -335,7 +350,7 @@ enum class UiTestScenario(
             ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession, FailedSavesAtStop,
+            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             NoLocationAtFirst,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
@@ -370,12 +385,16 @@ enum class UiTestScenario(
             RepeatRouteTooFar -> UiTestFixtures.farFromEveryRoute
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession, FailedSavesAtStop,
-            HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
-            NoLocationAtFirst,
+            RestoredPlannedSession, HeldSessionRead, NoConnectionThenRoute, FailedSessionSave,
+            LocationIssueThenFailedSessionSave, NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme, StreakNotNear,
             StreakEndsTomorrow, StreakEndsToday -> null
         }
+
+    /** The fixes of each location collection, in order; null in every scenario but [RestoredPlannedSession]. */
+    internal val fixesPerCollection: List<List<Coordinates>>?
+        get() = UiTestFixtures.plannedSessionFixes.takeIf { this == RestoredPlannedSession }
 
     /**
      * The wall clock of a scenario whose streak would otherwise depend on the day the test runs, in UTC; null in the
@@ -401,7 +420,7 @@ enum class UiTestScenario(
             StreakEndsToday -> 6
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession, FailedSavesAtStop,
+            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
@@ -435,6 +454,9 @@ internal enum class UiTestSessionStore {
     /** Holds [UiTestFixtures.pausedSession]; a save of a Paused session throws once a Tracking one was saved. */
     StoresPausedSessionAndFailsAtStop,
 
+    /** Holds [UiTestFixtures.plannedSession]; every save succeeds. */
+    StoresPlannedSession,
+
     /** Nothing stored; every save throws. */
     FailsEverySave,
 
@@ -453,7 +475,7 @@ internal enum class UiTestSessionStore {
     /** The production store's use for the three `Production` values; null for the in-memory fake. */
     val production: UiTestProductionSessionStore?
         get() = when (this) {
-            Empty, StoresPausedSession, StoresPausedSessionAndFailsAtStop, FailsEverySave,
+            Empty, StoresPausedSession, StoresPausedSessionAndFailsAtStop, StoresPlannedSession, FailsEverySave,
             FailsSavesAfterLocationIssue -> null
             ProductionReplacedByPausedSession -> UiTestProductionSessionStore.ReplacedByPausedSession
             ProductionAsStored -> UiTestProductionSessionStore.AsStored
