@@ -221,8 +221,12 @@ class TrackingScreenSnapshotTest {
         val bounds = LatLngBounds.builder().apply { listOf(START, END).asLatLngs().forEach { include(it) } }.build()
         assertEquals(bounds, fit.bounds)
         val metrics = composeRule.activity.resources.displayMetrics
-        assertTrue(fit.width in 1 until metrics.widthPixels, "the fit is ${fit.width} wide")
-        assertTrue(fit.height in 1..(MAX_BOX_HEIGHT_DP * metrics.density).toInt(), "the fit is ${fit.height} high")
+        // The SDK takes the map's padding off the size a fit is given.
+        val padding = assertNotNull(fakeMap.padding, "left, top, right, bottom")
+        val width = fit.width - padding[0] - padding[2]
+        val height = fit.height - padding[1] - padding[3]
+        assertTrue(width in 1 until metrics.widthPixels, "the fit is $width wide")
+        assertTrue(height in 1..(MAX_BOX_HEIGHT_DP * metrics.density).toInt(), "the fit is $height high")
         assertEquals(emptyList(), fakeMap.cameraZooms, "a path that needs less zoom keeps its fit")
         assertEquals(1, fakeMap.snapshotRequests)
     }

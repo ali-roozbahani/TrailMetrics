@@ -14,14 +14,15 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
 - **`designsystem/theme/`**: the values of `design/tokens.json`. `Color.kt` has one color per token and theme,
   `Theme.kt` (`TrailMetricsTheme`) the light and dark Material3 color schemes, `TrailColors.kt` the six roles that
   Material does not have (`MaterialTheme.trailColors`: the warning colors, the waypoint pin and the live location),
-  `Type.kt` the type scale, `TrailSpacing.kt` and `TrailRadius.kt` the spacing and corner radii. Screens read the
+  `Type.kt` the type scale, `TrailSpacing.kt` and `TrailRadius.kt` the spacing and corner radii,
+  `TrailElevation.kt` the shadows as Material 3 levels. Screens read the
   roles; the colors themselves are `internal`, except `MapOutlineWhite`, which has no token.
 - **`designsystem/component/`**: `MetricCell.kt` and other small, reusable
   Composables shared across two or more feature modules. A Composable used
   by only one feature stays in that feature module — it only moves here
   once a second feature needs it.
-- **`designsystem/component/ErrorSnackbarHost.kt`**: the error snackbar of Route and Tracking, placed at
-  the top so it does not cover their bottom controls.
+- **`designsystem/component/ErrorSnackbarHost.kt`**: the error snackbar of Route, placed at
+  the top so it does not cover the bottom controls. Tracking places its snackbars under its own Back row.
 - **`ui/format/`**: `MetricTexts` (the locale-aware texts of distance, speed, calories and elapsed time:
   ICU `NumberFormat` numbers, unit symbols and placeholders from `res/values/strings.xml`), `rememberMetricTexts()`
   for a composition's locale, and `UnitSystem.kt` (metric or imperial for a locale). `data`'s notifications use it

@@ -558,6 +558,14 @@ fun cameraPlanFor(path: List<Coordinates>, pathAlreadySeen: Boolean): CameraPlan
     else -> CameraPlan.FollowLastPoint
 }
 
+/**
+ * Where the map shows the location: nowhere until the session has its first fix, and nowhere without a session. The
+ * first point of [path] is where the session was started, not a fix of it (`domain`'s `isWaitingForFirstFix`, which
+ * holds while Tracking only: a session paused before its first fix has no location either).
+ */
+fun locationToShow(path: List<Coordinates>): Coordinates? =
+    path.lastOrNull().takeIf { path.size > 1 }
+
 sealed interface TrackingAction {
     data class Start(val startCoordinates: Coordinates) : TrackingAction
     data class LocationPermissionGranted(val startCoordinates: Coordinates) : TrackingAction

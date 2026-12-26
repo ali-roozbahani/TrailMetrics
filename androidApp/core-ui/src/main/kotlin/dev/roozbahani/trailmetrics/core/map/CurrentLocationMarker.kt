@@ -14,11 +14,12 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import dev.roozbahani.trailmetrics.core.designsystem.theme.MapOutlineWhite
+import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 
 @Composable
 fun CurrentLocationMarker(coordinates: Coordinates) {
-    val color = MaterialTheme.colorScheme.primary
+    val color = MaterialTheme.trailColors.location
     // The color is a key: maps-compose draws the content to a bitmap once and again only when a key changes.
     MarkerComposable(
         color,
