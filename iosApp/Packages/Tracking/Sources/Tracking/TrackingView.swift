@@ -103,7 +103,8 @@ public struct TrackingView: View {
                     .overlay(alignment: .top) {
                         if !isMapFollowing {
                             RecenterButton { isMapFollowing = true }
-                                .alignmentGuide(.top) { $0[.bottom] + TrailSpacing.space2 }
+                                .padding(.bottom, TrailSpacing.space2)
+                                .frame(height: 0, alignment: .bottom)
                         }
                     }
             }

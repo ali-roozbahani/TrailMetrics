@@ -215,6 +215,20 @@ final class TrackingMapCameraTests: XCTestCase {
         XCTAssertTrue(isMoreThanZoom(camera(), camera(zoom: 16, eastPoints: 400)))
     }
 
+    func test_aTwistOfAWidePinch_isAZoomAlone_butARotationThatHardlyZoomsIsNot() {
+        XCTAssertFalse(isMoreThanZoom(camera(), camera(zoom: 16.5, bearing: 338)))
+        XCTAssertTrue(isMoreThanZoom(camera(), camera(zoom: 15.2, bearing: 338)))
+        XCTAssertTrue(isMoreThanZoom(camera(), camera(zoom: 18, bearing: 90)))
+    }
+
+    func test_aTurnOfTheMap_isJudgedOnlyAtRest() {
+        var watch = TrackingGestureWatch()
+        watch.cameraWillMove(byHand: true, from: camera())
+
+        XCTAssertFalse(watch.stopsFollowing(at: camera(bearing: 20), mapSize: phone, isAtRest: false))
+        XCTAssertTrue(watch.stopsFollowing(at: camera(bearing: 20), mapSize: phone, isAtRest: true))
+    }
+
     func test_aTouchThatHardlyMovesTheMap_isNoMove() {
         XCTAssertFalse(isMoreThanZoom(camera(bearing: 359), camera(bearing: 1, eastPoints: 5)))
     }
@@ -229,7 +243,8 @@ final class TrackingMapCameraTests: XCTestCase {
         watch.cameraWillMove(byHand: false, from: camera())
 
         XCTAssertFalse(watch.isActive)
-        XCTAssertFalse(watch.stopsFollowing(at: camera(zoom: 10, bearing: 90, eastPoints: 900), mapSize: phone))
+        let faraway = camera(zoom: 10, bearing: 90, eastPoints: 900)
+        XCTAssertFalse(watch.stopsFollowing(at: faraway, mapSize: phone, isAtRest: true))
         XCTAssertFalse(watch.isZoomed(at: camera(zoom: 10)))
     }
 
@@ -239,12 +254,12 @@ final class TrackingMapCameraTests: XCTestCase {
         // The map says so again when a second finger comes down.
         watch.cameraWillMove(byHand: true, from: camera(eastPoints: 60))
 
-        XCTAssertTrue(watch.stopsFollowing(at: camera(eastPoints: 60), mapSize: phone))
+        XCTAssertTrue(watch.stopsFollowing(at: camera(eastPoints: 60), mapSize: phone, isAtRest: false))
         XCTAssertFalse(watch.isZoomed(at: camera(eastPoints: 60)))
         XCTAssertTrue(watch.isZoomed(at: camera(zoom: 15.5)))
 
         watch.end()
-        XCTAssertFalse(watch.stopsFollowing(at: camera(eastPoints: 60), mapSize: phone))
+        XCTAssertFalse(watch.stopsFollowing(at: camera(eastPoints: 60), mapSize: phone, isAtRest: false))
     }
 
     func test_afterAGesture_aZoomIsFollowed_andAMoveIsNot() {

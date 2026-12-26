@@ -10,6 +10,14 @@ extension XCUIApplication {
         descendants(matching: .any).matching(identifier: "tracking.metricsCard").firstMatch
     }
 
+    /// Drags the Tracking map down and to the right, clear of the card and the controls, and waits for Re-center.
+    @MainActor
+    func panTrackingMap() {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45))
+            .press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.62)))
+        XCTAssertTrue(buttons["Re-center"].waitForExistence(timeout: 10), "No Re-center after the map was moved")
+    }
+
     /// The Tracking map's Google logo is on the left, above `controls` and under Back, so nothing covers it
     /// (design/tracking/spec.md, "Layout"). The Maps SDK's logo is a button that XCUITest sees ("Google Maps") and
     /// never reports as hittable, so the frames are compared; the wait is for the map to take over its padding.

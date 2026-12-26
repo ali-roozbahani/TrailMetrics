@@ -177,13 +177,13 @@ final class TrackingStopConfirmsUITests: XCTestCase {
     }
 
     @MainActor
-    private func resumeRestoredSession(in app: XCUIApplication) {
+    func resumeRestoredSession(in app: XCUIApplication) {
         app.buttons["Resume"].tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "The session did not resume")
     }
 
     @MainActor
-    private func expectStopSheet(in app: XCUIApplication) {
+    func expectStopSheet(in app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["Stop tracking?"].waitForExistence(timeout: 10), "The stop sheet is not shown")
     }
 
@@ -215,7 +215,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
     }
 
     @MainActor
-    private func confirmAlert(_ message: String, in app: XCUIApplication) {
+    func confirmAlert(_ message: String, in app: XCUIApplication) {
         let shown = app.alerts.staticTexts[message]
         XCTAssertTrue(shown.waitForExistence(timeout: 10), "Not shown: \(message)")
         app.alerts.buttons["OK"].tap()

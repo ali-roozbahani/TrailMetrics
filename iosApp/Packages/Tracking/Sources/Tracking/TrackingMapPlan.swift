@@ -160,18 +160,22 @@ struct TrackingGestureWatch {
         start.map { abs(now.zoom - $0.zoom) > 0.01 } ?? false
     }
 
-    func stopsFollowing(at now: TrackingCameraPosition, mapSize: CGSize) -> Bool {
-        start.map { isMoreThanZoom(from: $0, to: now, mapSize: mapSize) } ?? false
+    /// A pan stops the following at once. A gesture that zooms or turns the map is judged when it is at rest: a pinch
+    /// can begin with a twist.
+    func stopsFollowing(at now: TrackingCameraPosition, mapSize: CGSize, isAtRest: Bool) -> Bool {
+        guard let start, isAtRest || (!isZoomed(at: now) && now.bearing == start.bearing) else { return false }
+        return isMoreThanZoom(from: start, to: now, mapSize: mapSize)
     }
 }
 
 /// Whether the camera did more than zoom. A zoom by the factor f around a point d from the middle moves the target
 /// by d * (1 - 1/f), and d is at most half the map's diagonal: a target that moved further was panned. A little of
-/// each is allowed for fingers that are not exact.
+/// each is allowed for fingers that are not exact, and more of a turn the more they zoom: a wide pinch twists.
 func isMoreThanZoom(from start: TrackingCameraPosition, to now: TrackingCameraPosition, mapSize: CGSize) -> Bool {
     let allowedDegrees = 5.0
+    let allowedTurn = min(30, allowedDegrees + 20 * abs(Double(now.zoom - start.zoom)))
     let allowedPoints = 16.0
-    if abs((now.bearing - start.bearing).remainder(dividingBy: 360)) > allowedDegrees { return true }
+    if abs((now.bearing - start.bearing).remainder(dividingBy: 360)) > allowedTurn { return true }
     let tilt = now.viewingAngle - start.viewingAngle
     // The SDK lowers the tilt itself as the map zooms out.
     let isLoweredByZoom = tilt < 0 && now.zoom < start.zoom - 0.1

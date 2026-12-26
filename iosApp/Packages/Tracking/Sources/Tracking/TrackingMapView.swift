@@ -334,15 +334,24 @@ struct TrackingMapView: UIViewRepresentable {
         func mapView(_ mapView: GMSMapView, didChange position: GMSCameraPosition) {
             guard gesture.isActive else { return }
             let now = TrackingCameraPosition(position)
-            if request?.isFollowing == true, gesture.stopsFollowing(at: now, mapSize: mapView.bounds.size) {
-                request?.isFollowing = false
-                onMovedByHand()
-            }
+            stopFollowingIfMovedByHand(mapView, to: now, isAtRest: false)
             if request?.isFollowing == false || gesture.isZoomed(at: now) { zoom = position.zoom }
         }
 
+        private func stopFollowingIfMovedByHand(
+            _ mapView: GMSMapView, to now: TrackingCameraPosition, isAtRest: Bool
+        ) {
+            guard request?.isFollowing == true,
+                  gesture.stopsFollowing(at: now, mapSize: mapView.bounds.size, isAtRest: isAtRest) else { return }
+            request?.isFollowing = false
+            zoom = now.zoom
+            onMovedByHand()
+        }
+
         func mapView(_ mapView: GMSMapView, idleAt position: GMSCameraPosition) {
-            guard gesture.isActive, let request else { return }
+            guard gesture.isActive else { return }
+            stopFollowingIfMovedByHand(mapView, to: TrackingCameraPosition(position), isAtRest: true)
+            guard let request else { return }
             let move = cameraMoveAfterGesture(
                 isFollowing: request.isFollowing, isZoomed: gesture.isZoomed(at: TrackingCameraPosition(position)),
                 isWholePathShown: isShowingWholePath, reduceMotion: UIAccessibility.isReduceMotionEnabled
