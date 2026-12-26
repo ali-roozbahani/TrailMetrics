@@ -40,9 +40,7 @@ fun TrailGoogleMap(
     controls: TrailMapControls = TrailMapControls(),
     content: @Composable () -> Unit
 ) {
-    val zoomControlsEnabled = controls.zoomControlsEnabled
-    val compassEnabled = controls.compassEnabled
-    val uiSettings = remember(zoomControlsEnabled, compassEnabled) { controls.toUiSettings() }
+    val uiSettings = remember(controls) { controls.toUiSettings() }
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -86,16 +84,27 @@ internal fun CameraPosition.withoutPadding(
 /**
  * The map's own controls on a screen: [contentPadding] keeps them (the Google logo, the zoom controls) out of the area
  * the screen covers with its own content; [zoomControlsEnabled] false hides the SDK's zoom controls for a screen that
- * draws its own or has no place for them, and [compassEnabled] false the compass of a turned map.
+ * draws its own or has no place for them, and [compassEnabled] false the compass of a turned map. [gesturesEnabled]
+ * false keeps the user from moving the map, and [panWhileZoomingEnabled] false keeps the middle of the map in its place
+ * while he zooms or turns it.
  */
 @Immutable
 data class TrailMapControls(
     val contentPadding: PaddingValues = PaddingValues(),
     val zoomControlsEnabled: Boolean = true,
-    val compassEnabled: Boolean = true
+    val compassEnabled: Boolean = true,
+    val gesturesEnabled: Boolean = true,
+    val panWhileZoomingEnabled: Boolean = true
 )
 
-internal fun TrailMapControls.toUiSettings() =
-    MapUiSettings(compassEnabled = compassEnabled, zoomControlsEnabled = zoomControlsEnabled)
+internal fun TrailMapControls.toUiSettings() = MapUiSettings(
+    compassEnabled = compassEnabled,
+    zoomControlsEnabled = zoomControlsEnabled,
+    rotationGesturesEnabled = gesturesEnabled,
+    scrollGesturesEnabled = gesturesEnabled,
+    tiltGesturesEnabled = gesturesEnabled,
+    zoomGesturesEnabled = gesturesEnabled,
+    scrollGesturesEnabledDuringRotateOrZoom = panWhileZoomingEnabled
+)
 
 private const val DARK_LUMINANCE = 0.5f
