@@ -36,6 +36,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -149,7 +150,8 @@ class TrackingScreenCameraTest {
         assertCameraAt(FAR_EAST)
         assertView(tilt = 0f, bearing = 0f)
         assertEquals(15f, camera.position.zoom)
-        assertTrue(camera.moves.last().isAnimated)
+        val onTheWay = camera.moves.map { it.position.target.longitude }.filter { it in 13.001..13.009 }
+        assertTrue(onTheWay.size > 10, "the camera glides: $onTheWay")
     }
 
     @Test
@@ -196,9 +198,17 @@ class TrackingScreenCameraTest {
         showScreen()
         fixture.receiveFirstFixAtStart()
         fixture.receiveLocation(NEXT, millisAfterStart = 60_000L)
-        robot.waitForIdle().clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+        robot.waitForIdle()
+        val latitudes = camera.moves.map { it.position.target.latitude }
+        assertTrue(
+            latitudes.all { abs(it - START.latitude) < TOLERANCE || abs(it - NEXT.latitude) < TOLERANCE },
+            "nothing between two locations: $latitudes"
+        )
+
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
 
         assertCameraAt(NEXT)
+        assertEquals(setOf(0f, 55f), camera.moves.map { it.position.tilt }.toSet())
         assertTrue(camera.moves.none { it.isAnimated }, "the moves: ${camera.moves}")
     }
 

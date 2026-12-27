@@ -53,6 +53,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
@@ -116,15 +117,19 @@ class TrackingScreenLandscapeTest {
         composeRule.waitForIdle()
     }
 
-    private fun dispatchInsets(bars: Insets = Insets.NONE, cutout: Rect? = null) {
+    /** The top of [bars] is the status bar's, the rest the navigation bar's. */
+    private fun dispatchInsets(bars: Insets = Insets.NONE, cutout: Rect? = null, captionBar: Int = 0) {
         val window = composeRule.activity.window.decorView
         val besideCutout = when {
             cutout == null -> Insets.NONE
+            cutout.left > 0 && cutout.right < window.width -> Insets.of(0, cutout.bottom, 0, 0)
             cutout.left == 0 -> Insets.of(cutout.right, 0, 0, 0)
             else -> Insets.of(0, 0, window.width - cutout.left, 0)
         }
         val insets = WindowInsetsCompat.Builder()
-            .setInsets(WindowInsetsCompat.Type.systemBars(), bars)
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, bars.top, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(bars.left, 0, bars.right, bars.bottom))
+            .setInsets(WindowInsetsCompat.Type.captionBar(), Insets.of(0, captionBar, 0, 0))
             .setInsets(WindowInsetsCompat.Type.displayCutout(), besideCutout)
             .setDisplayCutout(cutout?.let { DisplayCutoutCompat(besideCutout.toRect(), listOf(it)) })
             .build()
@@ -301,18 +306,65 @@ class TrackingScreenLandscapeTest {
         assertNear(window.right - 16.dp, button(R.string.btn_tracking_stop).right, "Stop, away from it")
     }
 
+    private fun assertTopRowAt(top: Dp) =
+        assertEquals(listOf(top, top, top), listOf(card().top, back().top, mapView().top))
+
     @Test
-    fun `nothing is under a system bar`() {
+    fun `nothing is under the navigation bar`() {
         show(RECORDING)
 
-        dispatchInsets(bars = Insets.of(0, 28, 48, 24))
+        dispatchInsets(bars = Insets.of(0, 0, 48, 24))
 
-        assertEquals(listOf(28.dp, 28.dp, 28.dp), listOf(card().top, back().top, mapView().top))
+        assertTopRowAt(12.dp)
         assertNear(window.right - 48.dp, mapView().right, "2D/3D")
         val stop = button(R.string.btn_tracking_stop)
         assertNear(window.right - 48.dp, stop.right, "Stop's right")
         assertNear(window.bottom - 24.dp, stop.bottom, "Stop's bottom")
         assertEquals(24.dp, mapPadding(BOTTOM))
+    }
+
+    @Test
+    fun `a status bar that shows for a moment does not move the card, also with the sheet open`() {
+        show(PAUSED)
+        val padding = fakeMap.padding
+
+        dispatchInsets(bars = Insets.of(0, 28, 0, 0))
+        assertTopRowAt(12.dp)
+
+        change(PAUSED.copy(stopRequest = StopRequest(wasRecording = false)))
+        dispatchInsets(bars = Insets.NONE)
+        assertTopRowAt(12.dp)
+        dispatchInsets(bars = Insets.of(0, 28, 0, 0))
+        assertTopRowAt(12.dp)
+        assertEquals(padding, fakeMap.padding)
+    }
+
+    @Test
+    fun `nothing is under a cutout at the top`() {
+        show(RECORDING)
+
+        dispatchInsets(cutout = Rect(400, 0, 480, 40))
+
+        assertTopRowAt(40.dp)
+    }
+
+    @Test
+    fun `nothing is under a window's caption bar`() {
+        show(RECORDING)
+
+        dispatchInsets(captionBar = 42)
+
+        assertTopRowAt(42.dp)
+    }
+
+    @Test
+    fun `in split screen, where the system keeps the status bar, nothing is under it`() {
+        shadowOf(composeRule.activity).setInMultiWindowMode(true)
+        show(RECORDING)
+
+        dispatchInsets(bars = Insets.of(0, 28, 0, 0))
+
+        assertTopRowAt(28.dp)
     }
 
     @Test

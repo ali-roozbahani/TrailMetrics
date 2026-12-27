@@ -143,6 +143,39 @@ class MetricTextsTest {
     }
 
     @Test
+    fun `a stated minimum is rounded up, so the distance does not read it before it is reached`() {
+        val imperial = texts(enUs)
+        assertEquals("0.12 mi", imperial.distance(200.0))
+        assertEquals("0.13 mi", imperial.distanceRoundedUp(200.0))
+        assertEquals("0.13 mi", texts(enGb).distanceRoundedUp(200.0))
+        assertEquals("٠٫١٣ mi", texts(Locale.forLanguageTag("en-US-u-nu-arab")).distanceRoundedUp(200.0))
+
+        val metric = texts(enIe)
+        assertEquals("200 m", metric.distanceRoundedUp(200.0))
+        assertEquals("200 m", metric.distanceRoundedUp(199.2))
+        assertEquals("1.00 km", metric.distanceRoundedUp(999.5))
+        assertEquals("1.24 km", metric.distanceRoundedUp(1234.5))
+        assertEquals("1,24 km", texts(deDe).distanceRoundedUp(1234.5))
+        assertEquals("٢٠٠ m", texts(arEg).distanceRoundedUp(200.0))
+    }
+
+    @Test
+    fun `a distance that is exact at the shown decimals is not raised`() {
+        val imperial = texts(enUs)
+        (0..300).forEach { hundredths ->
+            val meters = hundredths / 100.0 * 1609.344
+            assertEquals(imperial.distance(meters), imperial.distanceRoundedUp(meters), "$hundredths hundredths")
+        }
+        val metric = texts(enIe)
+        (0..300).forEach { hundredths ->
+            val meters = 1000.0 + hundredths * 10.0
+            assertEquals(metric.distance(meters), metric.distanceRoundedUp(meters), "$meters m")
+        }
+        assertEquals("0.00 mi", imperial.distanceRoundedUp(Double.NaN))
+        assertEquals("0 m", metric.distanceRoundedUp(-0.5))
+    }
+
+    @Test
     fun `de-DE writes a comma and kilometres`() {
         val texts = texts(deDe)
 

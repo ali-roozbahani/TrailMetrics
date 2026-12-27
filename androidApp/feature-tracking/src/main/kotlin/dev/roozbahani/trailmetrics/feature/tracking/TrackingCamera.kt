@@ -11,8 +11,6 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.LayoutDirection
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraMoveStartedReason
@@ -20,8 +18,6 @@ import com.google.maps.android.compose.CameraPositionState
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /**
  * The camera of the tracking map: carries out what `TrackingCameraPlan.kt` decides and listens for moves by hand. A
@@ -31,7 +27,7 @@ import kotlinx.coroutines.launch
  * [isWholePathShown] and [isPathSeen] belong to the session on the screen ([onNoPath]).
  */
 internal class TrackingCamera(
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     position: CameraPosition,
     isFollowing: Boolean = true,
     private var zoom: Float = position.zoom,
@@ -54,16 +50,27 @@ internal class TrackingCamera(
     var picturePadding by mutableStateOf<PaddingValues?>(null)
         private set
 
-    /** The map and the padding it has now, which is not yet the one of a move that has just begun. */
-    var map: GoogleMap? = null
-    var mapPadding = PaddingValues()
+    val shownMap = ShownMap(positionState)
 
     /** Where the app's last move ends, also while it still runs; null from a move by hand on. */
     private var shown: CameraPosition? = null
     private var beforePicture: CameraPosition? = null
     private var request: TrackingCameraRequest? = null
     private val gesture = TrackingGestureWatch()
-    private var animation: Job? = null
+
+    /** Where a touch had left the map that [endCutOffGesture] ended: the SDK still calls that one a gesture. */
+    private var cutOffAt: CameraPosition? = null
+    private val following = TrackingFollowing(
+        scope = scope,
+        zoom = { positionState.position.zoom },
+        moveMap = shownMap::moveTo,
+        // The touch of this frame, which the screen's effect hears of only after it.
+        onFrame = ::onCameraChanged
+    )
+
+    /** Changes in every frame of a move: read it only in the map's content. Null until the first location. */
+    val shownLocation: ShownLocation?
+        get() = following.shownLocation
 
     fun recenter() {
         isFollowing = true
@@ -80,7 +87,7 @@ internal class TrackingCamera(
 
     /** Called right before the picture's camera moves; [padding] is the map's own at this moment. */
     fun holdForPicture(padding: PaddingValues) {
-        animation?.cancel()
+        following.finishLocation()
         // A second tap during a slow save takes another picture, over the camera of the first.
         if (beforePicture == null) beforePicture = positionState.position
         if (picturePadding == null) picturePadding = padding
@@ -103,7 +110,11 @@ internal class TrackingCamera(
         // A location that comes during a gesture waits for its end; a button of the screen does not.
         val isButton = old != null &&
             (old.isFollowing != new.isFollowing || old.mode != new.mode || old.isRecording != new.isRecording)
-        if (!gesture.isActive || isButton || move == TrackingCameraMove.ShowWholePath) perform(move, path)
+        if (!gesture.isActive || isButton || move == TrackingCameraMove.ShowWholePath) {
+            perform(move, path)
+        } else if (!isFollowing) {
+            following.moveLocationTo(new, ValueAnimator.areAnimatorsEnabled())
+        }
         if (old?.isSaving == true) {
             beforePicture = null
             picturePadding = null
@@ -112,41 +123,48 @@ internal class TrackingCamera(
 
     private fun perform(move: TrackingCameraMove, path: List<Coordinates> = emptyList()) {
         val request = request ?: return
-        when (move) {
-            TrackingCameraMove.ShowWholePath -> isWholePathShown = true
-            is TrackingCameraMove.Follow -> isWholePathShown = false
-            TrackingCameraMove.None, is TrackingCameraMove.Turn, TrackingCameraMove.Restore -> Unit
-        }
-        val (position, isAnimated) = when (move) {
-            TrackingCameraMove.None -> null to false
-            TrackingCameraMove.ShowWholePath -> wholePathPosition(path, request.layout) to false
-            is TrackingCameraMove.Follow -> request.positionAt(request.location.toLatLng(), zoom) to move.isAnimated
-            is TrackingCameraMove.Turn -> {
-                // Not [positionState]: it does not hear of a new padding, which gives the map another target.
-                val place = shown ?: map?.cameraPosition ?: positionState.position
-                request.positionAt(place.target, place.zoom) to move.isAnimated
-            }
-            TrackingCameraMove.Restore -> beforePicture to false
-        }
-        isMoveAnimated = isAnimated
+        val isNear = following.moveLocationTo(request, ValueAnimator.areAnimatorsEnabled())
+        val isWholePath = move == TrackingCameraMove.ShowWholePath
+        if (isWholePath || move is TrackingCameraMove.Follow) isWholePathShown = isWholePath
         isTilted = request.mode == MapViewMode.ThreeD && !isWholePathShown
-        if (position != null) show(position, request.layout, isAnimated)
+        isMoveAnimated = false
+        when (move) {
+            TrackingCameraMove.None -> Unit
+            TrackingCameraMove.ShowWholePath -> wholePathPosition(path, request.layout)?.let { show(it, request) }
+            TrackingCameraMove.Restore -> beforePicture?.let { show(it, request) }
+            is TrackingCameraMove.Follow -> {
+                val position = request.positionAt(request.location.toLatLng(), zoom)
+                glide(position, request, isAnimated = move.isAnimated && isNear, isWithLocation = true)
+            }
+            is TrackingCameraMove.Turn -> {
+                val place = shown ?: shownMap.camera
+                val position = request.positionAt(place.target, place.zoom)
+                glide(position, request, move.isAnimated, isWithLocation = false)
+            }
+        }
     }
 
-    private fun show(position: CameraPosition, layout: TrackingMapLayout, isAnimated: Boolean) {
+    private fun show(position: CameraPosition, request: TrackingCameraRequest) {
         gesture.end()
-        animation?.cancel()
+        following.releaseCamera()
         shown = position
-        val paddingAtEnd = layout.paddingAt(if (isTilted) 1f else 0f, LayoutDirection.Ltr)
-        // Built right before the SDK reads it: the padding and the view of the map can still change until then.
-        val update = {
-            val asked = map?.let { positionToAskFor(position, paddingAtEnd, it.cameraPosition, mapPadding) }
-            CameraUpdateFactory.newCameraPosition(asked ?: position)
-        }
-        if (isAnimated) {
-            animation = scope.launch { positionState.animate(update()) }
+        shownMap.moveTo(position, request.layout.paddingAtEnd(isTilted))
+    }
+
+    private fun glide(
+        position: CameraPosition,
+        request: TrackingCameraRequest,
+        isAnimated: Boolean,
+        isWithLocation: Boolean
+    ) {
+        gesture.end()
+        shown = position
+        isMoveAnimated = isAnimated
+        val padding = request.layout.paddingAtEnd(isTilted)
+        if (isWithLocation && !isAnimated) {
+            following.joinCameraToLocation(position, padding, isTurned = request.mode == MapViewMode.ThreeD)
         } else {
-            positionState.move(update())
+            following.moveCameraTo(position, padding, now = shownMap.cameraUnder(padding), isAnimated)
         }
     }
 
@@ -156,34 +174,58 @@ internal class TrackingCamera(
      */
     fun onCameraChanged() {
         val request = request ?: return
-        val isByHand = when (positionState.cameraMoveStartedReason) {
+        val now = positionState.position
+        val isAtRest = !positionState.isMoving
+        if (!isLastMoveByHand || request.isSaving) {
+            cutOffAt = null
+            gesture.end()
+            return
+        }
+        if (isAtRest || now != cutOffAt) cutOffAt = null
+        if (cutOffAt != null) return
+        if (!isAtRest) onMovedByHand(now)
+        if (!gesture.isActive) return
+
+        val isZoomed = gesture.isZoomedAt(now)
+        if (isFollowing && gesture.stopsFollowingAt(now, request.layout.size, isAtRest)) {
+            isFollowing = false
+            val moved = request.copy(isFollowing = false)
+            this.request = moved
+            following.moveLocationTo(moved, ValueAnimator.areAnimatorsEnabled())
+        }
+        if (!isFollowing || isZoomed) zoom = now.zoom
+        if (isAtRest) onGestureEnded(isZoomed)
+    }
+
+    private val isLastMoveByHand: Boolean
+        get() = when (positionState.cameraMoveStartedReason) {
             CameraMoveStartedReason.GESTURE, CameraMoveStartedReason.API_ANIMATION -> true
             CameraMoveStartedReason.DEVELOPER_ANIMATION,
             CameraMoveStartedReason.UNKNOWN,
             CameraMoveStartedReason.NO_MOVEMENT_YET -> false
         }
-        if (!isByHand || request.isSaving) {
-            gesture.end()
-            return
-        }
-        val now = positionState.position
-        val isAtRest = !positionState.isMoving
-        if (!isAtRest) {
-            gesture.onMoveByHand(now)
-            shown = null
-        }
-        if (!gesture.isActive) return
 
-        if (isFollowing && gesture.stopsFollowingAt(now, request.layout.size, isAtRest)) {
-            isFollowing = false
-            this.request = request.copy(isFollowing = false)
-            zoom = now.zoom
-        }
-        val isZoomed = gesture.isZoomedAt(now)
-        if (!isFollowing || isZoomed) zoom = now.zoom
-        if (!isAtRest) return
+    private fun onMovedByHand(now: CameraPosition) {
+        // A location that comes during a pinch waits for its end, and so does the one on its way.
+        if (!gesture.isActive && isFollowing) following.hold() else following.releaseCamera()
+        gesture.onMoveByHand(now)
+        shown = null
+    }
+
+    private fun onGestureEnded(isZoomed: Boolean) {
         gesture.end()
         perform(cameraMoveAfterGesture(isFollowing, isZoomed, isWholePathShown, ValueAnimator.areAnimatorsEnabled()))
+    }
+
+    /**
+     * The app leaves the foreground or comes back to it: the map of a stopped screen may never say that a touch ended,
+     * which would hold back every location.
+     */
+    fun endCutOffGesture() {
+        if (!gesture.isActive && !(isLastMoveByHand && positionState.isMoving)) return
+        val now = positionState.position
+        cutOffAt = now
+        onGestureEnded(gesture.isZoomedAt(now))
     }
 
     companion object {
@@ -227,4 +269,7 @@ internal fun rememberTrackingCamera(startPoint: Coordinates): TrackingCamera {
     }
 }
 
-private fun Coordinates.toLatLng() = LatLng(latitude, longitude)
+private fun TrackingMapLayout.paddingAtEnd(isTilted: Boolean) =
+    paddingAt(if (isTilted) 1f else 0f, LayoutDirection.Ltr)
+
+internal fun Coordinates.toLatLng() = LatLng(latitude, longitude)
