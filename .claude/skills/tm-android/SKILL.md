@@ -154,6 +154,8 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   needs a human check that the keyboard does not cover it (Tier 2, `pr-workflow`).
 - No `android:configChanges` and no `android:screenOrientation` in the manifest to avoid recreation: state
   that a recreation loses is fixed by R1 of `tm-robustness`, not by suppressing the recreation.
+  `MainActivity`'s `screenOrientation="portrait"` has another reason, the owner's product decision of 2026-12-27: the app
+  starts in portrait and only Tracking turns with the phone (`navigation/ScreenOrientation.kt`), as on iOS.
 - Every new Screen composable gets at least one `@Preview` with realistic sample state,
   wrapped in `TrailMetricsTheme`. A preview doesn't replace running the app. Each of the
   four screens has one (`RouteScreenPreview`, `TrackingScreenPreview`,
