@@ -54,6 +54,9 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     /** Set for a map whose target stays what it was asked for under any padding, which the SDK's does not. */
     var ignoresPadding = false
 
+    /** Set for a map whose animated moves take their time, as the SDK's do: none arrives while the test looks. */
+    var holdsAnimations = false
+
     /** The app's moves, in order. */
     val moves = mutableListOf<CameraMove>()
 
@@ -115,6 +118,7 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
 
     private fun moveByApp(args: Array<out Any?>?, isAnimated: Boolean): Any? {
         val update = ObjectWrapper.unwrap<CameraChange>(args?.first() as IObjectWrapper)
+        if (isAnimated && holdsAnimations) return null
         val target = update.from(position)
         look(target, targetFromMiddle(position))
         moves += CameraMove(position, isAnimated)
