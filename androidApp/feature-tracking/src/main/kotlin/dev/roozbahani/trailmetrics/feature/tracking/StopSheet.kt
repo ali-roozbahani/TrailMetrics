@@ -74,6 +74,7 @@ internal fun StopSheet(
         shape = RoundedCornerShape(topStart = TrailRadius.radiusXl, topEnd = TrailRadius.radiusXl),
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
+        HideStatusBarInLandscape()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
