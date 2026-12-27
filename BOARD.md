@@ -166,6 +166,15 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 - Done when: the evidence of the next failure (`gate-logs/<run>/<n>-Android-UI-tests-logcat-stream.log`, `-emulator.log` and `-boot.log`) names the cause, and the cause is fixed, shown on 5 consecutive passing gate runs of the Android UI step (`scripts/ui-flake.sh` history). A fix that changes the emulator setup waits for the owner. If it never recurs, the owner closes the record.
 - Refs: `CI_FLAKES.md` (`android-ui-minified-smoke-emulator-reboot`); `androidApp/benchmark` (`MinifiedAppSmokeTest`); `scripts/android-ui-tests.sh` ("The device log from the start of the run"); `scripts/ui-flake.sh`; #544 (the mock location dropped).
 
+### android-moved-3d-map-after-a-turn
+- Type: task
+- Area: androidApp/feature-tracking (`TrackingCamera`, `TrackingMapLayout.kt`)
+- Order: 710
+- Source: owner decision 2026-12-26 (acceptance of the fix unit F1 of the Tracking epic)
+- Problem: On Android, a Tracking map that was moved by hand in 3D may stand a little beside its place after the phone is turned. It is expected from a measured rule of the Maps SDK (a padding set later leaves the view as it is and gives the map another target; `positionToAskFor` makes up for it in the app's own moves), because after a turn the padding is set when the new map already exists. It has not been seen or measured on an emulator or a phone. The JVM test of the turn (`TrackingScreenCameraTest`, "a turn to landscape keeps the session, the open sheet and a stopped following in its place") sets `ignoresPadding`, so it does not cover this. Reason for a record: the owner asked for it, and the owner's check on a real phone is part of it.
+- Done when: the place of the map's middle before and after a turn (portrait to landscape and back, 3D, map moved by hand) is measured on the emulator, and the owner's phone check is known. If the map shifts, it is fixed with a test that is red before the fix, and the JVM test runs without `ignoresPadding`; if it does not, the test's comment says so. Then this record is deleted.
+- Refs: `androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/TrackingCamera.kt`; `androidApp/feature-tracking/src/main/kotlin/dev/roozbahani/trailmetrics/feature/tracking/TrackingMapLayout.kt`; `androidApp/app/src/androidTest/kotlin/dev/roozbahani/trailmetrics/seam/TrackingMapViewSwitchTest.kt`; `design/tracking/spec.md`.
+
 ### release-step-calls-main-ui-run
 - Type: task
 - Area: scripts, release

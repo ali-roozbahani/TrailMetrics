@@ -14,7 +14,7 @@
 - **Roadmap step:** P5
 - **Design ids:** tracking
 - **Board records:** tracking-redesign
-- **Status:** planned
+- **Status:** done
 
 ## Why an epic
 
