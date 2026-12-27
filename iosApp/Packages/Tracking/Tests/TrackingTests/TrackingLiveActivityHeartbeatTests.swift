@@ -27,7 +27,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
             uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
-            heartbeatSleep: { [sleeper] duration in try await sleeper.sleep(duration) },
+            sleep: { [sleeper] duration in try await sleeper.sleep(duration) },
             locale: Locale(identifier: "en_IE")   // metric texts whatever the simulator's locale (D9)
         )
     }
@@ -125,7 +125,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: true)
         await settle { client.updates.count == 1 }
         await settle { sleeper.cancelled > 0 }
-        pass(seconds: 2)
+        pass(seconds: 5)
         controller.sendHeartbeat()
         await settle { client.updates.count > 1 }
 
@@ -168,7 +168,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         pass(seconds: 2)
         controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: false)
         await settle { sleeper.waiting > 0 }
-        pass(seconds: 2)
+        pass(seconds: 5)
         sleeper.wakeAll()
         await settle { client.updates.count == 3 }
 
@@ -201,17 +201,19 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         controller.sendHeartbeat()
         await settle { client.updates.count > 1 }
 
-        XCTAssertEqual(client.updates.count, 1, "Inside the 1 s minimum between updates")
+        XCTAssertEqual(client.updates.count, 1, "Inside the 5 s minimum between updates")
     }
 }
 
-/// The heartbeat's sleep, woken by the test: each `sleep` waits until `wakeAll()` or its task is cancelled.
+/// The controller's sleep, woken by the test: each `sleep` waits until `wakeAll()`, `wake(_:)` of its duration, or its
+/// task is cancelled.
 @MainActor
 final class ManualSleeper {
-    private var continuations: [UUID: CheckedContinuation<Void, Error>] = [:]
+    private var continuations: [UUID: (duration: Duration, wake: CheckedContinuation<Void, Error>)] = [:]
     private(set) var requested: [Duration] = []
     private(set) var cancelled = 0
     var waiting: Int { continuations.count }
+    var waitingDurations: [Duration] { continuations.values.map(\.duration) }
 
     func sleep(_ duration: Duration) async throws {
         requested.append(duration)
@@ -220,30 +222,37 @@ final class ManualSleeper {
             operation: { () async throws in
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                     // The body runs at once, on the caller's actor: the main actor.
-                    MainActor.assumeIsolated { self.store(continuation, id: id) }
+                    MainActor.assumeIsolated { self.store(continuation, id: id, duration: duration) }
                 }
             },
             onCancel: { Task { @MainActor in self.cancel(id) } }
         )
     }
 
-    private func store(_ continuation: CheckedContinuation<Void, Error>, id: UUID) {
+    private func store(_ continuation: CheckedContinuation<Void, Error>, id: UUID, duration: Duration) {
         if Task.isCancelled {
             continuation.resume(throwing: CancellationError())
         } else {
-            continuations[id] = continuation
+            continuations[id] = (duration, continuation)
         }
     }
 
     func wakeAll() {
         let waiting = continuations.values
         continuations = [:]
-        waiting.forEach { $0.resume() }
+        waiting.forEach { $0.wake.resume() }
+    }
+
+    /// Wakes the sleeps of exactly `duration`.
+    func wake(_ duration: Duration) {
+        let due = continuations.filter { $0.value.duration == duration }
+        due.keys.forEach { continuations[$0] = nil }
+        due.values.forEach { $0.wake.resume() }
     }
 
     private func cancel(_ id: UUID) {
-        guard let continuation = continuations.removeValue(forKey: id) else { return }
+        guard let sleeping = continuations.removeValue(forKey: id) else { return }
         cancelled += 1
-        continuation.resume(throwing: CancellationError())
+        sleeping.wake.resume(throwing: CancellationError())
     }
 }

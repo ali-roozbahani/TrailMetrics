@@ -29,6 +29,10 @@ final class FakeLiveActivityClient: LiveActivityClient {
     private(set) var requested: [Sent] = []
     private(set) var updates: [Sent] = []
     private var nextID = 1
+    /// While true, an `update` stays in the system, not yet recorded, until `releaseUpdates()`.
+    var holdsUpdates = false
+    private var heldUpdates: [CheckedContinuation<Void, Never>] = []
+    var heldUpdateCount: Int { heldUpdates.count }
 
     init(existingIDs: [String] = []) {
         self.existingIDs = existingIDs
@@ -51,8 +55,15 @@ final class FakeLiveActivityClient: LiveActivityClient {
         return id
     }
 
-    // swiftlint:disable:next async_without_await - `LiveActivityClient` declares it `async`
+    func releaseUpdates() {
+        holdsUpdates = false
+        let held = heldUpdates
+        heldUpdates = []
+        held.forEach { $0.resume() }
+    }
+
     func update(id: String, state: TrackingActivityAttributes.ContentState, staleDate: Date?) async {
+        if holdsUpdates { await withCheckedContinuation { heldUpdates.append($0) } }
         updatedIDs.append(id)
         updates.append(Sent(state: state, staleDate: staleDate))
     }

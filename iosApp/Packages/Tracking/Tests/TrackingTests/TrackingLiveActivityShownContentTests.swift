@@ -42,15 +42,16 @@ final class TrackingLiveActivityShownContentTests: XCTestCase {
         return controller
     }
 
-    /// The next fix, two seconds later on both clocks, with the elapsed time accounted for those two seconds.
+    /// The next fix, five seconds later on both clocks (the minimum between two updates), with the elapsed time
+    /// accounted for those five seconds.
     private func nextFix(
         _ controller: TrackingLiveActivityController,
         distanceMeters: Double,
         speed: Double?,
-        accountedMillis: Int64 = 62_000
+        accountedMillis: Int64 = 65_000
     ) {
-        clockNow = origin.addingTimeInterval(12)
-        uptimeNow = uptimeOrigin.advanced(by: .seconds(12))
+        clockNow = origin.addingTimeInterval(15)
+        uptimeNow = uptimeOrigin.advanced(by: .seconds(15))
         controller.update(
             distanceMeters: distanceMeters,
             elapsedMillis: accountedMillis,
@@ -118,8 +119,8 @@ final class TrackingLiveActivityShownContentTests: XCTestCase {
         let client = FakeLiveActivityClient()
         let controller = await controllerWithOneRunningUpdate(client)
 
-        // Two seconds passed but only one was accounted: the timer would start a second later.
-        nextFix(controller, distanceMeters: 400, speed: 2, accountedMillis: 61_000)
+        // Five seconds passed but only four were accounted: the timer would start a second later.
+        nextFix(controller, distanceMeters: 400, speed: 2, accountedMillis: 64_000)
         await waitUntil { client.updates.count == 2 }
 
         XCTAssertEqual(
@@ -160,9 +161,9 @@ final class TrackingLiveActivityShownContentTests: XCTestCase {
         let controller = await controllerWithOneRunningUpdate(client)
         nextFix(controller, distanceMeters: 400.6, speed: 2)   // "400 m": skipped
 
-        clockNow = origin.addingTimeInterval(14)
-        uptimeNow = uptimeOrigin.advanced(by: .seconds(14))
-        controller.update(distanceMeters: 401.2, elapsedMillis: 64_000, currentSpeedMetersPerSecond: 2, isPaused: false)
+        clockNow = origin.addingTimeInterval(20)
+        uptimeNow = uptimeOrigin.advanced(by: .seconds(20))
+        controller.update(distanceMeters: 401.2, elapsedMillis: 70_000, currentSpeedMetersPerSecond: 2, isPaused: false)
         await waitUntil { client.updates.count == 2 }
 
         XCTAssertEqual(client.updates.map(\.state.distanceMeters), [400, 401.2])
