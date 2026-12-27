@@ -1190,7 +1190,7 @@ self_test() {
     case "$(sed -n '5,$p' "$LOCAL_REVIEWS_DIR/$s3/report")" in
         "$bf"$'\n2. [note] critical: '*) echo "ok   split: the findings of the parts are numbered through" ;;
         *) echo "FAIL split: the findings are: $(sed -n '5,$p' "$LOCAL_REVIEWS_DIR/$s3/report")" >&2; fails=$((fails + 1)) ;; esac
-    all3; prt 2/3 CHANGES "$P2L"; prt 1/3 ESCALATE_TO_HUMAN "$P1"
+    all3; prt 1/3 CHANGES "$P1"; prt 3/3 ESCALATE_TO_HUMAN "$P3L"
     run "split: CHANGES without a finding is not hidden by an escalation" 1 chk "$s3"
     all3; prt 3/3 ESCALATE_TO_HUMAN "$P3L" "1. [note] critical: front/ui/src/main/Panel.k (g): the owner decides"
     run "split: one part escalates without blocking: allowed" 0 chk "$s3"
