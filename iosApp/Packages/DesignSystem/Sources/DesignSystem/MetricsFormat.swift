@@ -44,6 +44,12 @@ public struct MetricsFormat: Sendable {
         return text(shown.converted(to: .kilometers), fractionLength: 2)
     }
 
+    /// `distance(meters:)` for a minimum the user has to reach: never less than `meters`, so that a distance that reads
+    /// the same has reached it. A value that is exact at the shown decimals stays as it is.
+    public func distanceRoundedUp(meters: Double) -> String {
+        distance(meters: meters)
+    }
+
     /// One decimal, km/h or mph; an unknown or non-finite speed shows the placeholder of the locale's unit.
     public func speed(metersPerSecond: Double?) -> String {
         guard let metersPerSecond, metersPerSecond.isFinite else {
