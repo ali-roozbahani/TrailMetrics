@@ -38,7 +38,9 @@
 # started on (the `SHA:` line of its first message, read from `.agent_transcript_path`); the gate
 # refuses a report whose REVIEWED_SHA differs. Only a reviewer that ran from the review tree
 # (`<the clone's git dir>/review-tree`, which scripts/local-review-prepare.sh makes at that SHA with the
-# base's instruction files) is recorded, in the clone that holds the tree. The transcript is read line by line (a line that is
+# base's instruction files) is recorded, in the clone that holds the tree. A reviewer of one part of a split review has a
+# `PART: <k>/<n>` line in its first message too; its report is recorded for that part only, and the gate accepts the parts only
+# together. A PART line in another form, or more than one, records nothing. The transcript is read line by line (a line that is
 # not valid JSON is skipped) and polled every 0.25 s until the report appears or
 # LOCAL_REVIEW_CAPTURE_WAIT_SECONDS (default 10) are over, because the hook can run before the
 # handback line is flushed; a wait that ends with no report says the lines read, the type of the last
@@ -547,11 +549,21 @@ handle_subagent_stop() {
     fi
     # The SHA the reviewer was started on: the `SHA: <full sha>` line of the first user message
     # of its transcript (the session's four inputs), before anything the reviewer read.
-    sha="$(transcript_entries "$transcript" | jq -rs '[.[] | select(.type == "user")][0] | .message.content | if type == "array" then map(.text // "") | join("\n") else . end // empty' 2>/dev/null \
-        | grep -E -m1 '^SHA: ([0-9a-f]{40}|[0-9a-f]{64})$' | sed 's/^SHA: //' || true)"
+    local first part
+    first="$(transcript_entries "$transcript" | jq -rs '[.[] | select(.type == "user")][0] | .message.content | if type == "array" then map(.text // "") | join("\n") else . end // empty' 2>/dev/null || true)"
+    sha="$(grep -E -m1 '^SHA: ([0-9a-f]{40}|[0-9a-f]{64})$' <<<"$first" | sed 's/^SHA: //' || true)"
     if [ -z "$sha" ]; then
         not_recorded "${sha:--}" "no 'SHA: <full sha>' line in the reviewer's first message"
         return 0
+    fi
+    # The part of a split review, from the same message. Any other PART line would record a part's report as something else.
+    part="$(grep -E '^[[:space:]]*PART:' <<<"$first" || true)"
+    if [ -n "$part" ]; then
+        if ! [[ "$part" =~ ^PART:\ ([1-9][0-9]*/[1-9][0-9]*)$ ]]; then
+            not_recorded "$sha" "the reviewer's first message has no single line of the form 'PART: <k>/<n>'; use the prompt as scripts/local-review-prepare.sh --split printed it"
+            return 0
+        fi
+        part="${BASH_REMATCH[1]}"
     fi
     # The reviewer reads the repository's files from the session's working directory, and judges the PR by the rule files
     # it finds there. So only a review run from the review tree is recorded: `<the clone's git dir>/review-tree`, the
@@ -585,10 +597,10 @@ handle_subagent_stop() {
         return 0
     fi
     local out
-    if out="$(printf '%s\n' "$msg" | (cd "$root" && "$GATE" record "$sha") 2>&1)"; then
+    if out="$(printf '%s\n' "$msg" | (cd "$root" && "$GATE" record "$sha" ${part:+"$part"}) 2>&1)"; then
         echo "$out" >&2
     else
-        not_recorded "$sha" "the record step refused the report: $out"
+        not_recorded "$sha" "the record step refused the report${part:+ of part $part}: $out"
     fi
     return 0
 }
@@ -1018,6 +1030,43 @@ EOF"
     fi
     expect "a review from a tree at another commit is not recorded" 2 "git push"
     rmdir "$repo/sub"
+
+    # A split review (scripts/local-review-gate.sh, header): origin/main has the READ rule and the diff makes two parts.
+    local om p_sha p_line
+    om="$(git -C "$repo" rev-parse refs/remotes/origin/main)"
+    mkdir -p "$repo/.claude/skills/pr-review" "$repo/a/src" "$repo/b/src"
+    printf 'READ: none | <file>, <file>\n' > "$repo/.claude/skills/pr-review/SKILL.md"
+    git -C "$repo" add -A && git -C "$repo" commit -q -m rule
+    git -C "$repo" update-ref refs/remotes/origin/main "$(git -C "$repo" rev-parse HEAD)"
+    awk 'BEGIN { for (i = 0; i < 1500; i++) print i }' | tee "$repo/a/src/x.k" > "$repo/b/src/y.k"
+    git -C "$repo" add -A && git -C "$repo" commit -q -m "two parts"
+    p_sha="$(git -C "$repo" rev-parse HEAD)"
+    part_capture() { # part_capture <the PART line or lines> <report's last lines>: a reviewer started with that prompt
+        at_tree "$p_sha"
+        jq -nc --arg c "SHA: $p_sha"$'\n'"${1:+$1$'\n'}MESSAGE_FILE: /x" --arg m "$(printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\n%s' "$p_sha" "$2")" \
+            '{type:"user",message:{role:"user",content:$c}},{type:"assistant",message:{role:"assistant",content:[{type:"tool_use",name:"SubagentHandback",input:{message:$m}}]}}' >"$tr"
+        jq -n --arg p "$tr" --arg d "$rtree" '{hook_event_name:"SubagentStop",agent_type:"demo-reviewer",agent_transcript_path:$p,cwd:$d}' | bash "$hook" >/dev/null 2>"$tmp/err" || fails=$((fails + 1))
+    }
+    part_capture "PART: 1/2" $'READ: a/src/x.k\nNo findings.'
+    expect "split review: one part of two recorded blocks the push" 2 "git push"
+    part_capture "PART: 2/2" $'READ: none\nNo findings.'
+    expect "split review: a part that leaves out a file blocks the push" 2 "git push"
+    part_capture "PART: 2/2" $'READ: b/src/y.k\n1. [blocking] b/src/y.k (y): item 2: a defect; fix it'
+    expect "split review: a part with a [blocking] finding blocks the push" 2 "git push"
+    expect "split review: and the PR creation" 2 "gh pr create --base main --body-file b.md"
+    part_capture "PART: 2/2" $'READ: b/src/y.k\nNo findings.'
+    expect "split review: every part complete allows the push" 0 "git push"
+    rm -rf -- "${LOCAL_REVIEWS_DIR:?}/$p_sha"
+    part_capture "PART: 1/2" $'READ: a/src/x.k\nNo findings.'
+    for p_line in "PART: 2" "PART: 2/3" "PART: two/2" " PART: 2/2" "PART: 2/2 " $'PART: 2/2\nPART: 1/2'; do
+        part_capture "$p_line" $'READ: b/src/y.k\nNo findings.'
+        if grep -q "local review not recorded: " "$tmp/err"; then echo "ok   split review: '${p_line//$'\n'/\\n}' is not recorded"; else echo "FAIL split review: '$p_line' is recorded: $(head -c 300 "$tmp/err")" >&2; fails=$((fails + 1)); fi
+        expect "split review: after '${p_line//$'\n'/\\n}' the push is still blocked" 2 "git push"
+    done
+    # The report of a part without its PART line is a report of the whole diff, and incomplete as one.
+    part_capture "" $'READ: b/src/y.k\nNo findings.'
+    expect "split review: a part's report without the PART line blocks the push" 2 "git push"
+    git -C "$repo" update-ref refs/remotes/origin/main "$om"
 
     # The report may reach the transcript after the hook starts (SubagentStop can run before the
     # handback line is flushed). Each case runs on a new commit so an earlier record cannot allow it.

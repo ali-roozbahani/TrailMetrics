@@ -165,6 +165,9 @@ section 8's reason rule; in an epic subtask's review also `fixed in a later subt
   `APPROVE` or `ESCALATE_TO_HUMAN` that does not name every changed file as read or as `cannot judge`, and names the first one
   missing. Ask the reviewer again on the same commit; it is not a review fix attempt. After 2 incomplete reviews of one
   commit: stop, don't push, report the files that stayed unread.
+- A diff larger than one reviewer reads (`scripts/local-review-prepare.sh` says so in a `NOTE:` line) gets a split review
+  (`--split`; `pr-review`, "A split review"): several reviewers, each with a fixed part of the files, accepted only when every
+  part is complete, with the strictest verdict. It counts as one review in the budgets above.
 
 ## 5. Gate, push, PR
 
