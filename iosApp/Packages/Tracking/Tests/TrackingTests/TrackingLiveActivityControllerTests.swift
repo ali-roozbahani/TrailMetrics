@@ -17,12 +17,14 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
     private var clockNow = Date(timeIntervalSinceReferenceDate: 1_000_000)
     private let uptimeOrigin = ContinuousClock.now
     private lazy var uptimeNow = uptimeOrigin
+    private let sleeper = ManualSleeper()
 
     private func makeController(_ client: FakeLiveActivityClient) -> TrackingLiveActivityController {
         TrackingLiveActivityController(
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
             uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
+            sleep: { [sleeper] duration in try await sleeper.sleep(duration) },
             // Metric texts whatever the simulator's locale (D9): in en_US 1 m and 2 m both show "0.00 mi", so an update
             // that changes the distance by a metre would not be sent and the throttle cases would not see it.
             locale: Locale(identifier: "en_IE")
@@ -165,7 +167,7 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         controller.update(distanceMeters: 2, elapsedMillis: 2, currentSpeedMetersPerSecond: nil, isPaused: false)
         await waitUntil { !client.updatedIDs.isEmpty }
 
-        XCTAssertEqual(client.updatedIDs, ["new-1"], "The second update falls inside the 1 s throttle")
+        XCTAssertEqual(client.updatedIDs, ["new-1"], "The second update falls inside the 5 s minimum")
     }
 
     func test_endAllLiveActivities_endsEveryExistingActivityImmediately() async {
@@ -291,30 +293,30 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         let client = FakeLiveActivityClient()
         let controller = startedController(client)
         controller.update(distanceMeters: 1, elapsedMillis: 1_000, currentSpeedMetersPerSecond: nil, isPaused: false)
-        // The system time is set back an hour; 1.5 s pass on the monotonic clock.
+        // The system time is set back an hour; 5.5 s pass on the monotonic clock.
         clockNow = origin.addingTimeInterval(-3_600)
-        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(1_500))
+        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(5_500))
 
-        controller.update(distanceMeters: 2, elapsedMillis: 2_500, currentSpeedMetersPerSecond: nil, isPaused: false)
+        controller.update(distanceMeters: 2, elapsedMillis: 6_500, currentSpeedMetersPerSecond: nil, isPaused: false)
         await waitUntil { client.updates.count == 2 }
 
         XCTAssertEqual(client.updates.map(\.state.distanceMeters), [1, 2])
     }
 
-    func test_update_whenTheWallClockJumpsForward_isStillThrottledWithinOneSecond() async {
+    func test_update_whenTheWallClockJumpsForward_isStillThrottledWithinFiveSeconds() async {
         let client = FakeLiveActivityClient()
         let controller = startedController(client)
         controller.update(distanceMeters: 1, elapsedMillis: 1_000, currentSpeedMetersPerSecond: nil, isPaused: false)
-        // The system time jumps an hour forward; only 0.5 s pass on the monotonic clock.
+        // The system time jumps an hour forward; only 4.9 s pass on the monotonic clock.
         clockNow = origin.addingTimeInterval(3_600)
-        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(500))
-        controller.update(distanceMeters: 2, elapsedMillis: 1_500, currentSpeedMetersPerSecond: nil, isPaused: false)
-        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(1_000))
+        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(4_900))
+        controller.update(distanceMeters: 2, elapsedMillis: 5_900, currentSpeedMetersPerSecond: nil, isPaused: false)
+        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(5_000))
 
-        controller.update(distanceMeters: 3, elapsedMillis: 2_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        controller.update(distanceMeters: 3, elapsedMillis: 6_000, currentSpeedMetersPerSecond: nil, isPaused: false)
         await waitUntil { client.updates.count == 2 }
 
-        // Only the update 1 s later on the monotonic clock is sent.
+        // Only the update 5 s later on the monotonic clock is sent.
         XCTAssertEqual(client.updates.map(\.state.distanceMeters), [1, 3])
     }
 
