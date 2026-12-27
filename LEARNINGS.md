@@ -661,9 +661,12 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    state emission (several per second) got the app SIGKILLed mid-session —
    confirmed from the console: 16 rapid "Updating content for activity" lines
    immediately followed by "Debug session ended with code 9: killed". Fix:
-   throttle intermediate updates to once per second *inside the controller*
-   (callers keep calling on every emission, unaware of the limit), while the
-   first update of a session and `end()` are deliberately never throttled.
+   limit intermediate updates *inside the controller* (callers keep calling on
+   every emission, unaware of the limit), while the first update of a session,
+   Pause, Resume and `end()` are deliberately never held. The limit was once per
+   second; since 2026-12-27 it is once per 5 seconds, and the newest state that
+   came too soon is sent when they are over (why 5: "A Live Activity button's tap
+   lost during an update of the Activity").
    See `TrackingLiveActivityController.swift`
    (`iosApp/Packages/Tracking/Sources/Tracking/`).
 
@@ -1182,6 +1185,16 @@ nothing new to show. Since #479 (a 60 s heartbeat, and no update whose shown con
 which has no location fixes, sends one update at the Resume and none after it within the test, and none of the 78 full
 iOS UI runs since has failed. For a UI test that taps a Live Activity's button: keep the app from updating the
 Activity in the moments around the tap; a wait after the tap does not help, because the lost tap never runs anything.
+
+Measured on 2026-12-27 (iOS 26.5 simulator, a temporary UI test that taps Stop in the Notification Center while the
+session records): of 224 taps 7 were lost, all 25 to 107 ms after a redraw of the Activity. Of the 15 taps up to 115 ms
+after a redraw 7 were lost, of the 209 others none. The touch reaches the system (`presence: touching`), the renderer
+logs no `Handle action`, and the app is never called, so no code of the app can catch it. By rate: 3 of 28 lost at 4
+updates per second, 2 of 56 at 1 per second, 0 of 28 with no added update, and 2 of 112 with the 5 s limit
+(`TrackingLiveActivityController`) and tap moments spread evenly over the 5 s. The losses are too few to compare the
+rates with each other. Not tested on a device, where the system draws Live Activities too, so expect it there. A trap
+of such a test: Pause and Resume update at once and start the 5 s again, so taps at a fixed time after Resume all
+come at the same distance from a redraw; a first run lost 0 of 95 that way and showed nothing.
 
 ## An unanswered location alert outlives its app and the reset (2026-12-08)
 

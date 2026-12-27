@@ -112,9 +112,9 @@ final class TrackingLiveActivityController {
     // update frequencies are throttled too, with no number (developer.apple.com/forums/thread/748569, 2024). Read on
     // 2026-12-04. So an update is sent only when what the Activity shows changes (`showsTheSame`), and the minimum
     // between two updates of a running session is this app's own bound, for two reasons:
-    // - A tap on the Activity's Stop is lost when the system redrew the Activity about 50 to 115 ms before the touch
-    //   (simulator, 112 taps: 5 of 7 lost in that window, 0 of 105 outside it): the touch arrives, the intent never
-    //   runs. The app cannot prevent it; fewer redraws make it rarer. 5 s is the owner's decision of 2026-12-27.
+    // - A tap on the Activity's Stop can be lost when the system redrew the Activity up to about 0.1 s before the touch
+    //   (simulator, 224 taps: 7 of 15 lost there, 0 of 209 outside it): the touch arrives, the intent never runs.
+    //   The app cannot prevent it; fewer redraws make it rarer. 5 s is the owner's decision of 2026-12-27.
     // - Bursting updates has been observed to get the whole process SIGKILLed ("Updating content for activity <id>"
     //   logged many times in rapid succession, immediately followed by "Debug session ended with code 9: killed").
     // TrackingViewModel calls `update(...)` on every location-driven state emission and needs no awareness of the
