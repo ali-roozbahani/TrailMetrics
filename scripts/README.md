@@ -66,8 +66,8 @@ a line names a file that does not exist. Each script's header says how to run it
 
 - `scripts/review-task.sh`: prints the local `pr-reviewer`'s message.
 - `scripts/gate-result.sh`: the result of a gate run, read from the gate's own `GATE_EXIT <n> HEAD <sha>` line, never from the exit code of what started it.
-- `scripts/local-review-gate.sh`: records the local reviewer's report per commit and decides whether a push is allowed.
-- `scripts/local-review-prepare.sh`: fills the review input directory, writes the reviewer's whole message to a file in it, and makes the review tree (`.git/review-tree`, a repository of its own that borrows the clone's objects: HEAD's files with the base's instruction files) that the reviewer runs from.
+- `scripts/local-review-gate.sh`: records the local reviewer's report per commit and decides whether a push is allowed; computes the parts of a split review and joins their reports.
+- `scripts/local-review-prepare.sh`: fills the review input directory, writes the reviewer's whole message to a file in it, and makes the review tree (`.git/review-tree`, a repository of its own that borrows the clone's objects: HEAD's files with the base's instruction files) that the reviewer runs from; `--split` prepares one input directory and one prompt per part for a diff too large for one reviewer.
 - `scripts/local-review-record-verdict.sh`: writes `.review-verdict` from the reviewer's recorded report after checking its format.
 - `scripts/skill-changes-digest.sh`: what changed in the skills and `CLAUDE.md` files on `main` since a date.
 - `scripts/check-pr-description.sh`: checks a description draft against the rules the local reviewer reads it by (headings, `Board:`, an ending on every follow-up bullet; `--final`: no placeholder, the gate's line `GATE_EXIT 0 HEAD <sha>` in Tier 1, with `--head` for that SHA, the attribution line); the local review preparation runs it.

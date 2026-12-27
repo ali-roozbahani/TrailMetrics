@@ -3,7 +3,7 @@
 # command: fills the review input directory from git and writes the reviewer's whole message to a
 # file in it, so the session pastes neither the input block nor the ~7 KB message by hand.
 #
-#   scripts/local-review-prepare.sh [--base <ref>] <body file>     <body file> = the draft PR description,
+#   scripts/local-review-prepare.sh [--base <ref>] [--split] <body file>     <body file> = the draft PR description,
 #                                                   <workspace>/pr-body-<slug>.md
 #   scripts/local-review-prepare.sh --self-test
 #
@@ -55,18 +55,26 @@
 # or `none`. When the base has no such script the file says so after `none`; when the copy fails, no file is written, a
 # warning says it, and the reviewer answers NO_VERDICT (scripts/review-input-check.sh).
 #
+# --split prepares a split review (owner decision of 2026-12-27; pr-review, "A split review"), for a diff that is too large for
+# one reviewer: scripts/local-review-gate.sh parts gives each changed file to one part, and this script writes, next to the
+# files above, `parts` (its output) and for each part k the input directory `part-<k>`, with the same files. In it `diff`,
+# `protected` and `rule-changes` hold what concerns the part's files; the others are the same as for the whole; `message` has a
+# section "Part <k> of <n>" and lists the part's files to read. No message of the whole is written. It prints one prompt per
+# part, with a `PART: <k>/<n>` line from which the hook knows the part. A diff that makes one part only is refused with --split;
+# without --split, a diff that makes more is prepared as always, with a note that names the option.
+#
 # Bash 3.2 compatible.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 READER="$SCRIPT_DIR/lib/project-config.sh"
-USAGE="usage: scripts/local-review-prepare.sh [--base <ref>] <body file> | --self-test"
+USAGE="usage: scripts/local-review-prepare.sh [--base <ref>] [--split] <body file> | --self-test"
 
 refuse() { echo "local-review-prepare: refused: $*" >&2; exit 1; }
 
 prepare() {
-    local body="$1" against="${2:-origin/main}" sha base in rc_on_base rc_reader rc status problems tree
+    local body="$1" against="${2:-origin/main}" split="${3:-}" plan n k sha base in rc_on_base rc_reader rc status problems tree
     [ -f "$body" ] || refuse "the PR description draft '$body' does not exist"
     local root here gd reviewer why config_check file
     if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
@@ -95,8 +103,15 @@ $problems"
     sha="$(git rev-parse HEAD)"
     base="$(git merge-base HEAD "$against")" || refuse "no merge-base with $against (git fetch origin first, or name an existing branch)"
     [ "$base" != "$sha" ] || refuse "HEAD is already in $against: there is nothing to review against it"
+    plan="$("$SCRIPT_DIR/local-review-gate.sh" parts "$sha" "$base")" || plan=""
+    n="$(printf '%s\n' "$plan" | tail -n 1 | cut -f1)"
+    if [ -n "$split" ]; then
+        [ -n "$plan" ] || refuse "the parts of the diff cannot be listed (scripts/local-review-gate.sh parts)"
+        [ "$n" -ge 2 ] || refuse "the diff makes one part only: one reviewer reads it, run this without --split"
+    fi
     in="$(git rev-parse --path-format=absolute --git-path review-input)"
     mkdir -p "$in"
+    rm -rf -- "${in:?}"/part-* "${in:?}/parts"
     rm -f -- "${in:?}/head" "${in:?}/base" "${in:?}/branch" "${in:?}/status" "${in:?}/commits" \
         "${in:?}/diff" "${in:?}/protected" "${in:?}/rule-changes" "${in:?}/config-changes" "${in:?}/message"
     echo "$sha" > "$in/head"
@@ -149,26 +164,120 @@ $problems"
         rm -rf -- "$rc"
     fi
     "$SCRIPT_DIR/review-task.sh" --base "$base" "$body" > "$in/message.tmp"
-    reading_sections "$sha" "$base" "$in" >> "$in/message.tmp" || refuse "the files to read line by line cannot be listed (scripts/local-review-gate.sh must-read)"
-    mv -- "$in/message.tmp" "$in/message"
+    if [ -n "$split" ]; then
+        printf '%s\n' "$plan" > "$in/parts"
+        for ((k = 1; k <= n; k++)); do
+            part_input "$sha" "$base" "$in" "$k" "$n" || refuse "the input of part $k of $n cannot be written"
+        done
+        rm -f -- "$in/message.tmp"
+    else
+        reading_sections "$sha" "$base" "$in" >> "$in/message.tmp" || refuse "the files to read line by line cannot be listed (scripts/local-review-gate.sh must-read)"
+        mv -- "$in/message.tmp" "$in/message"
+    fi
     review_tree "$sha" "$(git rev-parse "$against^{commit}")"
-    echo "prepared the review of $sha (base $base)"
+    echo "prepared the review of $sha (base $base)${split:+ in $n parts}"
     echo "input directory: $in"
-    echo "message file: $in/message ($(wc -c < "$in/message" | tr -d ' ') bytes)"
+    if [ -n "$split" ]; then
+        for ((k = 1; k <= n; k++)); do
+            echo "part $k: $(awk -F '\t' -v k="$k" '$1 == k { c++ } END { print c }' "$in/parts") files, $(wc -l < "$in/part-$k/diff" | tr -d ' ') diff lines, $(awk -F '\t' -v k="$k" '$1 == k { split($2, d, "/"); if (!(d[1] in s)) { s[d[1]]; o = o (o ? ", " : "") d[1] } } END { print o }' "$in/parts")"
+        done
+    else
+        echo "message file: $in/message ($(wc -c < "$in/message" | tr -d ' ') bytes)"
+    fi
     echo "review tree: $tree (HEAD's files, with the instruction files of $against)"
     echo "Start the reviewer from the review tree, in three turns: run 'cd $tree' as a tool call of its own (and pwd); then,"
-    echo "in a later message and alone, start the reviewer (Agent tool, subagent_type $reviewer) with exactly this prompt and"
-    echo "nothing else; then run 'cd $root' as a tool call of its own. A cd sent in the same message as the Agent call does not"
+    if [ -n "$split" ]; then
+        echo "in a later message, start one reviewer per part (Agent tool, subagent_type $reviewer), each with exactly its prompt below"
+        echo "and nothing else, several at once if you like and with no other tool call beside them; when all have ended, run"
+        echo "'cd $root' as a tool call of its own. A cd sent in the same message as the Agent calls does not"
+    else
+        echo "in a later message and alone, start the reviewer (Agent tool, subagent_type $reviewer) with exactly this prompt and"
+        echo "nothing else; then run 'cd $root' as a tool call of its own. A cd sent in the same message as the Agent call does not"
+    fi
     echo "move the reviewer, and the hook then records nothing (scripts/local-review-gate.sh check <sha> prints its reason):"
     echo "---"
-    printf 'SHA: %s\nMESSAGE_FILE: %s\n' "$sha" "$in/message"
-    echo "---"
+    if [ -n "$split" ]; then
+        for ((k = 1; k <= n; k++)); do
+            printf 'SHA: %s\nPART: %s/%s\nMESSAGE_FILE: %s\n---\n' "$sha" "$k" "$n" "$in/part-$k/message"
+        done
+    else
+        printf 'SHA: %s\nMESSAGE_FILE: %s\n' "$sha" "$in/message"
+        echo "---"
+        [ "${n:-1}" -le 1 ] || echo "NOTE: this diff is larger than one reviewer reads in full (it makes $n parts); prepare it with --split (pr-review, \"A split review\")"
+    fi
     for file in rule-changes config-changes; do
         [ -s "$in/$file" ] || echo "WARNING: $in/$file was not written; the reviewer will answer NO_VERDICT: INPUT_MISSING $file" >&2
     done
 }
 
-# reading_sections <sha> <base> <input dir>: the two sections appended to the reviewer's message (owner decision of
+# part_input <sha> <base> <input dir> <k> <n>: the input directory `part-<k>` of a split review (header), from the files of the
+# whole, `parts` and the whole's message without its reading sections (message.tmp). A line of `protected` or `rule-changes`
+# goes to the part that holds its file; when one names no file of the diff, or the file is not in its form, every part gets it
+# whole: a line is never lost.
+part_input() {
+    local sha="$1" base="$2" in="$3" k="$4" n="$5" d="$3/part-$4" files f gone
+    local -a paths
+    files="$(awk -F '\t' -v k="$k" '$1 == k { print $2 }' "$in/parts")"
+    [ -n "$files" ] || return 1
+    paths=()
+    while IFS= read -r f; do paths+=("$f"); done <<<"$files"
+    mkdir -p "$d" || return 1
+    for f in head base branch status commits rule-changes config-changes protected; do
+        [ ! -e "$in/$f" ] || cp -- "$in/$f" "$d/$f" || return 1
+    done
+    git --literal-pathspecs diff --no-color --find-renames "$base" "$sha" -- "${paths[@]}" > "$d/diff" || return 1
+    python3 -I - "$in" "$d" "$k" <<'EOF' || return 1
+import os, sys
+whole, part, k = sys.argv[1:]
+
+
+def read(folder, name):
+    with open(os.path.join(folder, name), encoding="utf-8", errors="surrogateescape") as f:
+        return f.read().split("\n")
+
+
+def write(name, lines):
+    with open(os.path.join(part, name), "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+owner = {path: number for number, path in (line.split("\t", 1) for line in read(whole, "parts") if line)}
+
+
+def file_of(line, end):
+    """The longest file of the diff that the line starts with, followed by <end> or nothing."""
+    return max((p for p in owner if line == p or line.startswith(p + end)), key=len, default=None)
+
+
+lines = [line for line in read(whole, "protected") if line]
+if lines and lines[0] == "protected" and all(file_of(line, "  (") for line in lines[1:]):
+    mine = [line for line in lines[1:] if owner[file_of(line, "  (")] == k]
+    write("protected", ["protected"] + mine if mine else ["unprotected"])
+if os.path.exists(os.path.join(whole, "rule-changes")):
+    lines = [line for line in read(whole, "rule-changes") if line]
+    if lines and not lines[0].startswith("none") and all(file_of(line, ":") for line in lines):
+        write("rule-changes", [line for line in lines if owner[file_of(line, ":")] == k] or ["none"])
+EOF
+    {
+        sed "3s|^INPUT_DIR: .*|INPUT_DIR: $d|" "$in/message.tmp"
+        printf '\n## Part %s of %s\n\n' "$k" "$n"
+        printf '(Added by scripts/local-review-prepare.sh --split.) %s reviewers read this change, each a part of its files, and yours\n' "$n"
+        printf 'is part %s. In INPUT_DIR, "diff", "protected" and "rule-changes" hold your part only; "commits" and "config-changes" are\n' "$k"
+        printf 'those of the whole change. The whole diff is %s/diff, and %s/parts\n' "$in" "$in"
+        printf 'names the part of every file. Review the files of your part by the whole checklist. A test, a doc or a caller that you\n'
+        printf 'miss may be in another part: look in these two files before you call it missing. The items about the change as a\n'
+        printf 'whole (the description, the commits, the board, the follow-ups) belong to part 1; in another part, report such a\n'
+        printf 'defect only when you see one. Name the files of your part in the READ line.\n'
+        gone="$(git -c core.quotepath=off --literal-pathspecs diff --name-only --no-renames --diff-filter=D "$base" "$sha" -- "${paths[@]}")" || return 1
+        if [ -n "$gone" ]; then
+            printf '\nDeleted files of your part (judge the deletion from the diff; they are not in the READ line):\n\n'
+            printf '%s\n' "$gone" | sed 's/^/- /'
+        fi
+        reading_sections "$sha" "$base" "$d" "$files"
+    } > "$d/message"
+}
+
+# reading_sections <sha> <base> <input dir> [<files>]: with <files> (one per line) only for these. The two sections appended to the reviewer's message (owner decision of
 # 2026-12-16, queue entry reviewer-reads-code-before-cannot-judge). "Files to read line by line": the list of
 # scripts/local-review-gate.sh must-read, the one that `record` writes with the report and `check` holds the report to:
 # every changed file that is not deleted, in two parts, the files of `must-read-full` ("In full") and the others ("Every
@@ -181,9 +290,13 @@ $problems"
 # docs/architecture or a build file; the paths come from CODEOWNERS, not from a second list here; a `protected` file that
 # is missing or cannot be read adds the section), or a rule line that rule-changes lists.
 reading_sections() {
-    local sha="$1" base="$2" in="$3" list full rest rules
+    local sha="$1" base="$2" in="$3" only="${4:-}" list full rest rules
     list="$("$SCRIPT_DIR/local-review-gate.sh" must-read "$sha" "$base")" || return 1
     full="$("$SCRIPT_DIR/local-review-gate.sh" must-read-full "$sha" "$base")" || return 1
+    if [ -n "$only" ]; then
+        list="$(grep -xF -e "$only" <<<"$list" || true)"
+        full="$(grep -xF -e "$only" <<<"$full" || true)"
+    fi
     rest="$list"
     [ -z "$full" ] || rest="$(printf '%s\n' "$list" | grep -vxF -e "$full" || true)"
     printf '\n## Files to read line by line\n\n'
@@ -196,6 +309,7 @@ reading_sections() {
     if [ -n "$rest" ]; then printf '%s\n' "$rest" | sed 's/^/- /'; else echo "none"; fi
     rules="$(git -c core.quotepath=off diff --name-only --no-renames "$base" "$sha" \
         | grep -E '^(scripts/|config/workflow/|\.claude/|\.github/CODEOWNERS$)|(^|/)CLAUDE\.md$' || true)"
+    [ -z "$only" ] || rules="$(grep -xF -e "$only" <<<"$rules" || true)"
     # Every protected file of the diff, from the review input's `protected` (the classification by .github/CODEOWNERS,
     # so no second list of paths here). When that file is missing or its first line is not `protected` or
     # `unprotected`, the section is added: more review, not less.
@@ -548,6 +662,57 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
     printf 'floor=12\n' > "$repo/floors.properties"; commit "chore: an unprotected file"
     run "$tmp/body.md" >/dev/null 2>&1 || true
     check "try section: an unprotected file outside the folders gets none" "absent" 0 bash -c "grep -q '^## Try to get around the rule' '$in/message' && echo present || echo absent"
+    # --split: part 1 the skill page and a doc, part 2 one/, part 3 two/ with a script.
+    git -C "$repo" switch -q main
+    printf 'the first rule: never skip it\n' > "$repo/.claude/skills/s/RULES.md"; mkdir -p "$repo/one/src"; echo x > "$repo/one/src/gone.k"
+    # A stand-in for the base's rule script: one line for the skill page.
+    printf '#!/bin/bash\necho ".claude/skills/s/RULES.md:1: the first rule: never skip it"\n' > "$repo/scripts/check-skill-rule-changes.sh"; : > "$repo/scripts/check-skill-rule-changes.py"
+    commit "chore: a rule"; git -C "$repo" push -q origin main 2>/dev/null; git -C "$repo" fetch -q origin
+    git -C "$repo" switch -q -c chore/split main
+    echo small > "$repo/docs.md"; commit "docs: one file"
+    check "--split: a diff that makes one part is refused" "the diff makes one part only" 1 run --split "$tmp/body.md"
+    check "without --split a small diff gets no note" "absent" 0 bash -c "cd '$repo' && bash scripts/local-review-prepare.sh '$tmp/body.md' | grep -q 'NOTE:' && echo present || echo absent"
+    printf 'another rule\n' > "$repo/.claude/skills/s/RULES.md"; git -C "$repo" rm -q one/src/gone.k; mkdir -p "$repo/one/src" "$repo/two/src"
+    awk 'BEGIN { for (i = 0; i < 1999; i++) print "l" i }' | tee "$repo/one/src/x.k" > "$repo/two/src/y.k"; echo '#' > "$repo/scripts/z.sh"
+    commit "feat: two modules"
+    sha="$(git -C "$repo" rev-parse HEAD)"
+    printf '\nINPUT_DIR: a line of the description\n' >> "$tmp/body.md"
+    check "without --split a large diff is prepared, with a note" "it makes 3 parts" 0 run "$tmp/body.md"
+    check "--split: prepared in parts" "prepared the review of $sha" 0 run --split "$tmp/body.md"
+    check "--split: a prompt for each part, with its PART line and message" "SHA: $sha
+PART: 2/3
+MESSAGE_FILE: $(cd "$repo/.git" && pwd -P)/review-input/part-2/message" 0 run --split "$tmp/body.md"
+    check "--split: no message of the whole" "absent" 0 bash -c "[ -e '$in/message' ] && echo present || echo absent"
+    check "--split: the parts file is the gate's list" "same" 0 bash -c "cd '$repo' && bash scripts/local-review-gate.sh parts '$sha' \"\$(cat '$in/base')\" | cmp - '$in/parts' && echo same"
+    check "--split: the diffs of the parts hold every changed file once" "same" 0 bash -c "[ \"\$(cat '$in'/part-*/diff | grep '^diff --git' | sort)\" = \"\$(grep '^diff --git' '$in/diff' | sort)\" ] && echo same"
+    check "--split: a part's diff holds no file of another part" "0" 0 bash -c "grep -c 'two/src' '$in/part-2/diff' || true"
+    local k3
+    for k3 in 1 2 3; do
+        check "--split: the reviewer's input check accepts part $k3" "OK" 0 bash "$SCRIPT_DIR/review-input-check.sh" "$repo" "$in/part-$k3" "$sha" "$(cat "$in/base")"
+    done
+    check "--split: the message names the part's own input directory" "/review-input/part-2" 0 sed -n '3s/^INPUT_DIR: //p' "$in/part-2/message"
+    check "--split: a description line of that form is left alone" "INPUT_DIR: a line of the description" 0 cat "$in/part-2/message"
+    check "--split: the message says which part it is" "## Part 2 of 3" 0 cat "$in/part-2/message"
+    check "--split: the message lists the part's files" "- one/src/x.k" 0 sed -n '/^### Every line of the diff$/,$p' "$in/part-2/message"
+    check "--split: and the deleted one apart" "- one/src/gone.k" 0 sed -n '/^Deleted files of your part/,/^## Files/p' "$in/part-2/message"
+    check "--split: and no file of another part" "0" 0 bash -c "sed -n '/^## Files to read/,\$p' '$in/part-2/message' | grep -c 'two/src\|RULES.md\|z.sh' || true"
+    check "--split: protected holds the part's files" "scripts/z.sh" 0 cat "$in/part-3/protected"
+    check "--split: a part without a protected file says unprotected" "unprotected" 0 cat "$in/part-2/protected"
+    check "--split: a rule line goes to the part of its file" "RULES.md:1: the first rule" 0 cat "$in/part-1/rule-changes"
+    check "--split: the other parts have none" "none" 0 cat "$in/part-3/rule-changes"
+    check "--split: the part with the script gets the section to get around the rule" "- scripts/z.sh" 0 sed -n '/^## Try to get around the rule$/,$p' "$in/part-3/message"
+    check "--split: a part with no such file does not" "0" 0 bash -c "grep -c '^## Try to get around the rule' '$in/part-2/message' || true"
+    check "--base and --split together" "in 3 parts" 0 run --base origin/main --split "$tmp/body.md"
+    check "--split without a body is a usage error" "usage:" 2 run --split
+    run "$tmp/body.md" >/dev/null 2>&1 || true
+    check "a later run without --split leaves no part behind" "absent" 0 bash -c "ls '$in' | grep -q '^part' && echo present || echo absent"
+    # A rule line whose file the diff does not hold is not lost: every part gets the whole file.
+    git -C "$repo" switch -q main; printf '#!/bin/bash\necho "somewhere else: a line"\n' > "$repo/scripts/check-skill-rule-changes.sh"
+    commit "chore: another stand-in"; git -C "$repo" push -q origin main 2>/dev/null; git -C "$repo" fetch -q origin
+    git -C "$repo" switch -q chore/split; git -C "$repo" merge -q --no-edit main
+    run --split "$tmp/body.md" >/dev/null 2>&1 || true
+    check "--split: a rule line of no known file goes to every part" "somewhere else: a line" 0 cat "$in/part-3/rule-changes"
+    git -C "$repo" switch -q chore/floor-file; run "$tmp/body.md" >/dev/null 2>&1 || true
     sections_here() { (cd "$repo" && reading_sections "$(cat "$in/head")" "$(cat "$in/base")" "$in"); }
     rm -f -- "$in/protected"
     check "try section: a missing protected file adds it" "the review input's protected file could not be read" 0 sections_here
@@ -560,7 +725,10 @@ WEAKER config/workflow/project.json: reviewer_agent: demo-reviewer -> other-revi
 
 case "${1:-}" in
     --self-test) [ "$#" = 1 ] || { echo "$USAGE" >&2; exit 2; }; self_test ;;
-    --base) [ "$#" = 3 ] || { echo "$USAGE" >&2; exit 2; }; prepare "$3" "$2" ;;
-    "" | -*) echo "$USAGE" >&2; exit 2 ;;
-    *) [ "$#" = 1 ] || { echo "$USAGE" >&2; exit 2; }; prepare "$1" ;;
+    *)
+        against="" split=""
+        if [ "${1:-}" = --base ] && [ "$#" -ge 3 ]; then against="$2"; shift 2; fi
+        if [ "${1:-}" = --split ]; then split=1; shift; fi
+        case "$#:${1:-}" in 1:-* | 1:) echo "$USAGE" >&2; exit 2 ;; 1:*) prepare "$1" "$against" "$split" ;; *) echo "$USAGE" >&2; exit 2 ;; esac
+        ;;
 esac
