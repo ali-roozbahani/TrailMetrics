@@ -58,7 +58,10 @@ private val NotStartedReason.message: Int
 internal fun LocationRefusedForGoodDialog(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(CoreStrings.permission_location_denied_title)) },
+        title = {
+            HideStatusBarInLandscape()
+            Text(stringResource(CoreStrings.permission_location_denied_title))
+        },
         text = { Text(stringResource(CoreStrings.permission_location_denied_text)) },
         confirmButton = {
             TextButton(onClick = onOpenSettings) {

@@ -8,6 +8,8 @@ import androidx.annotation.StringRes
 import dev.roozbahani.trailmetrics.core.ui.R
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.round
 import kotlin.math.truncate
 
 /**
@@ -57,6 +59,24 @@ class MetricTexts(locale: Locale, private val resources: Resources) {
             )
             else -> unitText(R.string.metric_value_meters, wholeNumbers.formatWithoutNegativeZero(truncate(shown)))
         }
+    }
+
+    /**
+     * As [distance], but never less than [meters]: for a minimum the user has to reach, which [distance] can already
+     * read before it is reached (200 m is 0.1243 mi, so "0.12 mi"). A value that is exact as shown is not raised.
+     */
+    fun distanceRoundedUp(meters: Double): String {
+        if (!meters.isFinite()) return distance(meters)
+        val shownStep = when {
+            imperial -> METERS_PER_MILE / HUNDREDTHS
+            meters >= METERS_PER_KILOMETER -> METERS_PER_KILOMETER / HUNDREDTHS
+            else -> 1.0
+        }
+        val steps = meters / shownStep
+        val nearest = round(steps)
+        // The division leaves a rest in the last bits of an exact value.
+        val raised = if (abs(steps - nearest) < ROUNDING_NOISE) nearest else ceil(steps)
+        return distance(raised * shownStep)
     }
 
     fun speed(metersPerSecond: Float?): String {
@@ -129,6 +149,8 @@ class MetricTexts(locale: Locale, private val resources: Resources) {
     }
 
     private companion object {
+        const val HUNDREDTHS = 100
+        const val ROUNDING_NOISE = 1e-6
         const val METERS_PER_KILOMETER = 1000.0
         const val METERS_PER_MILE = 1609.344
         const val KILOMETERS_PER_HOUR_PER_METER_PER_SECOND = 3.6

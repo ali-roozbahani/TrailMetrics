@@ -295,6 +295,7 @@ fun TrackingScreen(
         bottom = bottomMargin + with(density) { bottomAreaSize.height.toDp() } + TrailSpacing.space2
     )
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    HideStatusBarInLandscape()
     var cutouts by remember { mutableStateOf(emptyList<IntRect>()) }
     val edges = landscapeEdges(cutouts)
     var landscapeCover by remember { mutableStateOf(LandscapeCover(0, 0, 0, 0, 0)) }
@@ -621,7 +622,10 @@ private fun TrackingCameraEffects(
 private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_discard_title)) },
+        title = {
+            HideStatusBarInLandscape()
+            Text(stringResource(R.string.dialog_discard_title))
+        },
         // On a low screen large text leaves less height than the message needs.
         text = {
             Text(stringResource(R.string.dialog_discard_message), Modifier.verticalScroll(rememberScrollState()))
