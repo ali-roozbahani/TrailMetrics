@@ -146,13 +146,11 @@ class TrackingRotationTest {
     }
 
     /** Read in the process: with a sheet in front, UI Automator does not see the screen under it. */
-    private fun Activity.cardTopDp(): Int? {
-        val card = window.decorView.descendants().filterIsInstance<ViewRootForTest>()
+    private fun Activity.cardTopDp(): Int? =
+        window.decorView.descendants().filterIsInstance<ViewRootForTest>()
             .flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
             .firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == METRICS_CARD_TAG }
-            ?: return null
-        return (card.boundsInWindow.top / resources.displayMetrics.density).roundToInt()
-    }
+            ?.let { (it.boundsInWindow.top / resources.displayMetrics.density).roundToInt() }
 
     private fun View.descendants(): Sequence<View> = sequence {
         yield(this@descendants)
