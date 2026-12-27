@@ -1,7 +1,6 @@
 package dev.roozbahani.trailmetrics.core.map
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -23,7 +22,7 @@ class LocationArrowTest {
     fun `the arrow points up, with a white outline and a notch at its bottom`() {
         val bitmap = drawMarker(LocationArrowSize, Density(1f), LayoutDirection.Ltr) {
             drawLocationArrow(color = Color.Blue)
-        }.asAndroidBitmap()
+        }
         fun pixel(x: Int, y: Int) = bitmap.getPixel(x, y)
 
         assertEquals(36 to 44, bitmap.width to bitmap.height)

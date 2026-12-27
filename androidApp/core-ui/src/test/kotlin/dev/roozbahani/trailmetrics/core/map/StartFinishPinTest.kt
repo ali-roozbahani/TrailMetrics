@@ -1,7 +1,6 @@
 package dev.roozbahani.trailmetrics.core.map
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -22,7 +21,7 @@ class StartFinishPinTest {
     fun `the pin is filled from its head to its tip, with the dot in the head and nothing beside the tip`() {
         val bitmap = drawMarker(StartFinishPinSize, Density(1f), LayoutDirection.Ltr) {
             drawStartFinishPin(color = Color.Blue, dotColor = Color.Yellow)
-        }.asAndroidBitmap()
+        }
         fun pixel(x: Int, y: Int) = bitmap.getPixel(x, y)
 
         assertEquals(27 to 43, bitmap.width to bitmap.height)
