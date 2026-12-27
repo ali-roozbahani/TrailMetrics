@@ -10,7 +10,9 @@
 # `REVIEWED_SHA: <full sha>`, and that sha is HEAD. A `NO_VERDICT:` line, another sha, a malformed
 # line 1 or 2, or no recorded report refuses (exit 1, nothing written). So does an APPROVE or ESCALATE_TO_HUMAN that does
 # not name every file of the diff the reviewer had to read (scripts/local-review-gate.sh read-check; owner decision of
-# 2026-12-22): an incomplete review is no verdict, and the full gate does not start on it. On success it writes
+# 2026-12-22): an incomplete review is no verdict, and the full gate does not start on it. A split review (scripts/local-review-gate.sh,
+# header; owner decision of 2026-12-27) refuses while a part is missing or incomplete, and when a part has a [blocking] finding under
+# another verdict than CHANGES; its verdict is the strictest of its parts. On success it writes
 # `<sha> <VERDICT>` to the git dir's `.review-verdict` (never committed) and prints it. This only
 # writes the older push hook's record; the push is allowed by the hook's own check of the recorded
 # report and dispositions (scripts/local-review-gate.sh check), which this script does not replace.
@@ -41,6 +43,8 @@ record() {
     file="$(mktemp)"
     trap 'rm -f -- "$file"' RETURN
     if [ -z "$src" ]; then
+        # A split review: its parts are joined to the one report read below, or it refuses and says what is missing.
+        why="$(LOCAL_REVIEWS_DIR="$REVIEWS_DIR" bash "$(dirname "$SELF")/local-review-gate.sh" split-check "$head" 2>&1)" || refuse "${why#Blocked: }"
         if [ ! -f "$REVIEWS_DIR/$head/report" ]; then
             why=""
             if [ -f "$REVIEWS_DIR/$head/not-recorded" ]; then
@@ -172,6 +176,27 @@ self_test() {
     check "an incomplete CHANGES is written (it allows nothing)" "$sha CHANGES" 0 run "$tmp/partial-changes"
     report APPROVE "READ: app/a.kt, app/b.kt" > "$tmp/whole"
     check "a report that names every changed file is written" "$sha APPROVE" 0 run "$tmp/whole"
+    # A split review (scripts/local-review-gate.sh, header): two parts, recorded as the hook does.
+    mkdir -p "$repo/a/src" "$repo/b/src"
+    git -C "$repo" update-ref refs/remotes/origin/main "$sha"
+    awk 'BEGIN { for (i = 0; i < 1500; i++) print i }' | tee "$repo/a/src/x.k" > "$repo/b/src/y.k"
+    git -C "$repo" add -A && git -C "$repo" commit -q -m "two parts"
+    sha="$(git -C "$repo" rev-parse HEAD)"
+    part() { report "$2" "$3" | (cd "$repo" && bash "$(dirname "$SELF")/local-review-gate.sh" record "$sha" "$1") >/dev/null; } # part <k>/<n> <verdict> <lines from READ on>
+    rm -f "$vfile"
+    part 1/2 APPROVE "READ: a/src/x.k"
+    check "split review: a missing part refuses, naming it" "these have no recorded report: 2" 1 run
+    part 2/2 APPROVE "READ: none"
+    check "split review: a part that leaves out a file refuses, naming it" "does not name b/src/y.k" 1 run
+    part 2/2 ESCALATE_TO_HUMAN $'READ: b/src/y.k\n1. [blocking] b/src/y.k (y): item 2: a defect; fix it'
+    check "split review: a [blocking] finding of a part refuses" "has 1 [blocking] finding(s)" 1 run
+    check "split review: nothing was written by the refusals" "absent" 0 sh -c "[ ! -e '$vfile' ] && echo absent"
+    part 2/2 CHANGES "READ: b/src/y.k"
+    check "split review: CHANGES of one part is the verdict" "$sha CHANGES" 0 run
+    part 2/2 ESCALATE_TO_HUMAN "READ: b/src/y.k"
+    check "split review: an escalation of one part is the verdict" "$sha ESCALATE_TO_HUMAN" 0 run
+    part 2/2 APPROVE "READ: b/src/y.k"
+    check "split review: every part complete is written" "$sha APPROVE" 0 run
     check "usage error exits 2" "usage:" 2 bash "$SELF" a b
     if [ "$fails" = 0 ]; then echo "local-review-record-verdict.sh self-test: all passed"; else echo "local-review-record-verdict.sh self-test: $fails failed" >&2; fi
     [ "$fails" = 0 ]

@@ -15,7 +15,8 @@ The session's message to the reviewer contains exactly these, and nothing else (
 output, no reasoning, no summary of the change). The message may be those four items, or the two
 lines `SHA: <full sha>` and `MESSAGE_FILE: <absolute path>`: then the file holds the four items
 (`scripts/local-review-prepare.sh` writes it) and the reviewer reads it first; its `SHA` line must
-equal the prompt's.
+equal the prompt's. In a split review ("A split review") a line `PART: <k>/<n>` stands between these two, and the file's
+section "Part <k> of <n>" says which files are the reviewer's.
 
 - `SHA`: the full commit SHA to review, which is HEAD.
 - `BASE`: the commit the inputs were made against, the one in `INPUT_DIR`'s `base`: `git merge-base HEAD origin/main`, or,
@@ -375,6 +376,34 @@ number. Nothing else: no summary of the change, no checklist walk-through.
 
 No line other than a numbered finding may contain `[blocking]` or `[important]`, and a `[note]`
 that needs to refer to a severity says the word without brackets (blocking, important).
+
+## A split review
+
+A diff that one reviewer cannot read in full is reviewed by several, each with a fixed part of the files (owner decision of
+2026-12-27: three reviews of an epic with 244 changed files stayed incomplete). It changes who reads which file, and nothing
+else: every file is still read, and each part is held to all the rules of this skill.
+
+- **When.** `scripts/local-review-prepare.sh` ends with a `NOTE:` line when the diff is larger than one reviewer reads (it
+  makes more than one part). Then the session prepares it again with `--split`; a diff that makes one part is refused there.
+- **The parts** come from git alone (`scripts/local-review-gate.sh parts <sha> <base>`), so the session does not choose or
+  change them. Files are grouped by platform or layer and by module, and a module too large for one part is cut between code
+  files, each kept with the tests named after it. A deleted file is in a part too.
+- **The reviewer of a part** gets its own input directory: `diff`, `protected` and `rule-changes` hold its part, `commits` and
+  `config-changes` the whole change. It applies the whole checklist to its files, looks in the whole diff and the list of
+  parts (the message names both) before it calls a test, a doc or a caller missing, and names every file of its part in
+  `READ:`. The items about the change as a whole (the description, the commits, the board, the follow-ups) belong to part 1;
+  another part reports such a defect when it sees one. The report format and the verdict rules are the same.
+- **Starting them.** As in "Orchestrator's part", step 2, with one prompt per part, exactly as printed (three lines, the
+  `PART:` line included). The Agent calls may go in one message, with no other tool call in it. The hook records each report
+  for its part.
+- **The result.** `scripts/local-review-record-verdict.sh`, `disposition` and `check` join the parts and refuse when a part has
+  no report, when a part's report is incomplete, or when the parts do not hold every changed file exactly once. The verdict
+  is the strictest of the parts: `CHANGES` of any part first (it allows nothing, so an escalation of another part must not
+  hide it), then `ESCALATE_TO_HUMAN`, then `APPROVE`. A `[blocking]` finding of any part blocks. The findings of all parts are
+  numbered through, in the order of the parts, and each `[important]` one needs its disposition in that order.
+- **A missing or incomplete part**: start its reviewer again, once, on the same commit, with the same prompt. A split review counts as
+  one review: a part that is still incomplete after that is the second incomplete review of the commit (`agent-loop`, section 4).
+- A fix is a new commit, and a new commit needs all its parts reviewed again.
 
 ## Orchestrator's part
 

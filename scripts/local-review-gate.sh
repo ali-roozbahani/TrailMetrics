@@ -3,13 +3,15 @@
 # commit is allowed. Used by scripts/claude-hooks/require-local-review.sh (SubagentStop: record;
 # PreToolUse: check); the hook is the only caller of `record`.
 #
-#   local-review-gate.sh record <run-on-sha>          the reviewer's final report on stdin
+#   local-review-gate.sh record <run-on-sha> [<k>/<n>]  the reviewer's final report on stdin; <k>/<n>: of part k of a split review
 #   local-review-gate.sh disposition <sha> <disp>...  one argument per [important] finding, in order
 #   local-review-gate.sh check <sha>                  exit 0 allowed, 1 blocked (reason on stderr)
 #   local-review-gate.sh not-recorded <sha|-> <reason>  the SubagentStop hook's reason for not recording a review
 #   local-review-gate.sh must-read <sha> <base>       the files the reviewer has to read, one per line
 #   local-review-gate.sh must-read-full <sha> <base>  those of them that it reads in full, not only their diff
 #   local-review-gate.sh read-check <sha> [<report>]  exit 0 when the report names every file it had to read, 1 when not
+#   local-review-gate.sh parts <sha> <base>           the parts of a split review, one line `<part><TAB><file>` per changed file
+#   local-review-gate.sh split-check <sha>            exit 0 when <sha> has no split review, or a whole one that lets the gate start
 #   local-review-gate.sh --self-test
 #
 # `record` accepts a report only if line 1 is `VERDICT: APPROVE|CHANGES|ESCALATE_TO_HUMAN`, line 2 is
@@ -91,6 +93,25 @@
 # It also blocks a review recorded without a list, once the rule binds. Its limit: it checks what the report says it read, not that the
 # reviewer read it. A known limit (queue entry review-gate-epic-base-bound): a made-up local feature/epic/* branch is taken
 # as an epic base, which can shorten the list; the epic's final review against main reads every file. When origin/main cannot be read, `record` records nothing and `check` blocks a review without a list.
+#
+# A split review (owner decision of 2026-12-27): a diff too large for one reviewer is read by several, each with a fixed part
+# of the files (scripts/local-review-prepare.sh --split starts one). `parts` computes the parts from git alone, so nobody
+# chooses them: every changed file, a deleted one too, is in exactly one part. The files are grouped by related code, not by
+# count alone: by their top folder (a platform or a layer) and their module (the path before `src`, `Sources` or `Tests`,
+# otherwise the first two folders). Whole modules go together while a part stays within MAX_FILES and MAX_LINES (parts_of); a
+# module over that is cut between code files, each kept with the test files named after it, also when that makes a part
+# larger than the limits.
+# `record <sha> <k>/<n>` writes the report of part k to <sha>/parts/<k>/ with its own must-read list (first line
+# `# required, base <sha>, part <k> of <n>`). It refuses a number that `parts` does not give, and any part while the READ rule
+# is not on origin/main. The parts count only together (join_parts, run by `check`, `disposition`, `read-check` and
+# `split-check`): they are computed again from git and compared with the full list of changed files. It blocks when a file is
+# in no part or in two, when a part has no report, and when a part's report is incomplete by the rules above (a file of the
+# part neither read nor `cannot judge`, a finding line the gate cannot parse). Only then is <sha>/report written: the strictest
+# verdict of the parts (CHANGES, which allows nothing, then ESCALATE_TO_HUMAN, then APPROVE; one reviewer lets an escalation
+# win over CHANGES, but here that would hide a part that says CHANGES), their PROTECTED and READ files and all their findings,
+# numbered through. Every rule above then applies to it as to the report of one reviewer: a [blocking] finding of any part
+# blocks, and every [important] one needs its disposition. As a later report of a commit replaces an earlier one, a later
+# review by one reviewer sets the parts aside (parts.<n>), and a later part sets the report aside (report.<n>).
 #
 # Records: ${LOCAL_REVIEWS_DIR:-<state_dir>/local-reviews}/<sha>/report (latest report),
 # report.<n> (earlier reports of the same sha, kept), dispositions (first line `report <sha256>`,
@@ -214,6 +235,199 @@ must_read_record() {
     must_read_files "$sha" "$base"
 }
 
+# parts_of <sha> <base>: the parts of a split review (header), one line `<part><TAB><file>` per changed file.
+# MAX_FILES and MAX_LINES (changed lines) come from the reviews of the epic tracking-redesign: one reviewer read up to 47
+# files and 2611 lines in full, and three tries did not get through 244 files with 22337 lines.
+PARTS_PY='
+import re, sys
+
+MAX_FILES, MAX_LINES = 40, 2000
+MODULE_ENDS = ("src", "Sources", "Tests")
+TEST_FOLDER = re.compile(r"tests?$|^test", re.I)
+
+
+def describe(path):
+    """(top folder, module, name up to its first . or +, whether it is in a test folder)"""
+    names = path.split("/")
+    end = next((i for i, x in enumerate(names[:-1]) if x in MODULE_ENDS and i), None)
+    module = "/".join(names[:end] if end else names[:-1][:2]) or "."
+    stem = re.split(r"[.+]", names[-1].lstrip("."))[0]
+    return names[0] if len(names) > 1 else ".", module, stem, any(TEST_FOLDER.search(x) for x in names[:-1])
+
+
+def fits(files, lines):
+    return len(files) <= MAX_FILES and sum(lines[f] for f in files) <= MAX_LINES
+
+
+def pack(units, lines):
+    """Neighbouring units in as few groups as the limits allow; a unit is never cut."""
+    groups = []
+    for unit in units:
+        if groups and fits(groups[-1] + unit, lines):
+            groups[-1] += unit
+        else:
+            groups.append(list(unit))
+    return groups
+
+
+def code_with_tests(files, info):
+    """The files of one module as units: a code file with the test files whose name starts with its name."""
+    code = {info[f][2] for f in files if not info[f][3]}
+    units = {}
+    for f in files:
+        key = info[f][2]
+        if info[f][3]:
+            key = max((c for c in code if key.startswith(c)), key=len, default=key)
+        units.setdefault(key, []).append(f)
+    return [units[key] for key in sorted(units)]
+
+
+def split(lines):
+    info = {f: describe(f) for f in lines}
+    small, large = [], []
+    for top in sorted({i[0] for i in info.values()}):
+        modules = {}
+        for f in sorted(f for f in info if info[f][0] == top):
+            modules.setdefault(info[f][1], []).append(f)
+        units = []
+        for m in sorted(modules):
+            units += [modules[m]] if fits(modules[m], lines) else code_with_tests(modules[m], info)
+        groups = pack(units, lines)
+        (small if len(groups) == 1 else large).extend(groups)
+    return pack(small, lines) + large
+
+
+lines = {}
+for record in sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0"):
+    if record:
+        added, deleted, path = record.split("\t", 2)
+        if re.search(r"[\t\r\n]|, ", path):
+            sys.exit("a changed file has a tab, a line break or a comma and a space in its name: " + repr(path))
+        lines[path] = 0 if added == "-" else int(added) + int(deleted)
+out = "".join(f"{k}\t{f}\n" for k, part in enumerate(split(lines), 1) for f in part)
+sys.stdout.buffer.write(out.encode("utf-8", "surrogateescape"))
+'
+parts_of() {
+    git diff --numstat --no-renames -z "$2" "$1" | python3 -I -c "$PARTS_PY"
+}
+
+# part_count <plan>: the number of parts of a plan that parts_of printed.
+part_count() { printf '%s\n' "$1" | tail -n 1 | cut -f1; }
+
+# part_must_read <sha> <base> <k> <plan>: the must-read record of part k: its files of the plan that are not deleted.
+part_must_read() {
+    local all mine
+    all="$(must_read_files "$1" "$2")" || return 1
+    mine="$(printf '%s\n' "$4" | awk -F '\t' -v k="$3" '$1 == k { print $2 }')"
+    echo "# required, base $2, part $3 of $(part_count "$4")"
+    [ -z "$all" ] || grep -xF -e "$all" <<<"$mine" || true
+}
+
+# set_aside <path>: moves a record that a later one replaces to the first free <path>.<n>.
+set_aside() {
+    local n=1
+    [ -e "$1" ] || return 0
+    while [ -e "$1.$n" ]; do n=$((n + 1)); done
+    mv -- "$1" "$1.$n"
+}
+
+# part_ok <sha> <base> <k> <plan>: part k's report is of <sha>, over the files the plan gives it, and complete. Blocks, or
+# returns 0.
+part_ok() {
+    local sha="$1" d="$REVIEWS_DIR/$1/parts/$3" want verdict unparsed
+    want="$(part_must_read "$1" "$2" "$3" "$4")" || block "its files cannot be listed."
+    [ "$(cat "$d/must-read" 2>/dev/null)" = "$want" ] || block "its report was recorded for another list of files."
+    [[ "$(sed -n 1p "$d/report")" =~ ^VERDICT:\ (APPROVE|CHANGES|ESCALATE_TO_HUMAN)$ ]] || block "its report has no VERDICT line."
+    verdict="${BASH_REMATCH[1]}"
+    [ "$(sed -n 2p "$d/report")" = "REVIEWED_SHA: $sha" ] || block "its report is not of ${sha:0:12}."
+    [[ "$(sed -n 3p "$d/report")" =~ ^PROTECTED:\ .+$ ]] || block "its report has no PROTECTED line as its third line."
+    unparsed="$(count_unparsed "$d/report")"
+    [ "$unparsed" -eq 0 ] || block "its report has a finding line the gate cannot parse: $unparsed line(s) mention [blocking] or [important] without being a numbered finding line."
+    reading_ok "$d/report" "$d/must-read" "$sha" "$verdict"
+}
+
+# join_parts <sha>: nothing without a split review; otherwise the parts' reports as one report (header), or a block that says
+# what is missing. REVIEWS_DIR is set.
+join_parts() {
+    local sha="$1" dir="$REVIEWS_DIR/$1" base="" plan="" n k f v why list ask missing="" verdict=APPROVE prot="" reads="" finds="" tmp
+    [ -d "$dir/parts" ] || return 0
+    ask="Start the $(reviewer_name) for each part that is missing or incomplete (pr-review, \"A split review\")."
+    for f in "$dir"/parts/*/must-read; do
+        [ -f "$f" ] || continue
+        if [[ "$(sed -n 1p "$f")" =~ ^#\ required,\ base\ ([0-9a-f]+),\ part\ [0-9]+\ of\ [0-9]+$ ]]; then base="${BASH_REMATCH[1]}"; fi
+        break
+    done
+    # On every block below, a whole report that an earlier state of the parts left does not count any more.
+    if [ -z "$base" ] || ! plan="$(parts_of "$sha" "$base" 2>/dev/null)" || [ -z "$plan" ]; then
+        set_aside "$dir/report"
+        block "the parts of the split review of ${sha:0:12} cannot be listed from git. $ask"
+    fi
+    if [ "$(printf '%s\n' "$plan" | cut -f2- | LC_ALL=C sort)" != "$(git -c core.quotepath=off diff --name-only --no-renames "$base" "$sha" | LC_ALL=C sort)" ]; then
+        set_aside "$dir/report"
+        block "the parts of the split review of ${sha:0:12} do not hold every changed file exactly once."
+    fi
+    n="$(part_count "$plan")"
+    for ((k = 1; k <= n; k++)); do [ -f "$dir/parts/$k/report" ] || missing="$missing $k"; done
+    if [ -n "$missing" ]; then
+        set_aside "$dir/report"
+        why="$(not_recorded_reason "$sha")"
+        block "the split review of ${sha:0:12} is incomplete: of its $n parts, these have no recorded report:$missing. $ask${why:+
+$why}"
+    fi
+    for ((k = 1; k <= n; k++)); do
+        if ! why="$(part_ok "$sha" "$base" "$k" "$plan" 2>&1)"; then
+            set_aside "$dir/report"
+            block "the split review of ${sha:0:12} is incomplete: part $k of $n: ${why#Blocked: } $ask"
+        fi
+        f="$dir/parts/$k/report"
+        case "$(sed -n 1p "$f")" in
+            *CHANGES) verdict=CHANGES ;;
+            *ESCALATE_TO_HUMAN) [ "$verdict" = CHANGES ] || verdict=ESCALATE_TO_HUMAN ;;
+        esac
+        v="$(sed -n '3s/^PROTECTED: //p' "$f")"
+        [ "$v" = none ] || prot="$prot${prot:+, }$v"
+        finds="$finds$(sed -n '5,$p' "$f" | grep -vxE '[[:space:]]*|No findings\.' || true)
+"
+        # Only the part's own files: a file of another part that this reviewer opened is that part's to name.
+        v=", $(sed -n '4s/^READ: //p' "$f"), "
+        while IFS= read -r f; do
+            case "$v" in *", $f, "*) reads="$reads${reads:+, }$f" ;; esac
+        done < <(sed -n '2,$p' "$dir/parts/$k/must-read")
+    done
+    list="$(must_read_files "$sha" "$base")" || block "the files of ${sha:0:12} cannot be listed."
+    tmp="$(mktemp)"
+    {
+        printf 'VERDICT: %s\nREVIEWED_SHA: %s\nPROTECTED: %s\nREAD: %s\n' "$verdict" "$sha" "${prot:-none}" "${reads:-none}"
+        printf '%s' "$finds" | awk '/^[[:space:]]*[0-9]+\.[[:space:]]/ { sub(/^[[:space:]]*[0-9]+/, ++i) } NF { print; any = 1 } END { if (!any) print "No findings." }'
+    } >"$tmp"
+    if ! cmp -s "$tmp" "$dir/report"; then
+        set_aside "$dir/report"
+        cp -- "$tmp" "$dir/report"
+    fi
+    rm -f -- "$tmp"
+    printf '# required, base %s\n%s\n' "$base" "$list" >"$dir/must-read"
+}
+
+# cmd_parts <sha> <base>
+cmd_parts() {
+    [ "$#" -eq 2 ] && [[ "$1" =~ $SHA_RE ]] || die "parts: usage: parts <full sha> <base>"
+    git cat-file -e "$2^{commit}" 2>/dev/null || die "parts: $2 is not a commit"
+    parts_of "$1" "$2" || die "parts: the parts cannot be computed"
+}
+
+# cmd_split_check <sha>: for scripts/local-review-record-verdict.sh, so that a split review that is not whole, or that has a
+# [blocking] finding under a verdict that lets the full gate start, stops before that gate and not only at the push.
+cmd_split_check() {
+    local sha="${1:-}" n
+    [ "$#" -eq 1 ] && [[ "$sha" =~ $SHA_RE ]] || die "split-check: usage: split-check <full sha>"
+    need_reviews_dir || block "$SETTINGS_PROBLEM"
+    [ -d "$REVIEWS_DIR/$sha/parts" ] || return 0
+    join_parts "$sha"
+    n="$(count_tag "$REVIEWS_DIR/$sha/report" blocking)"
+    [ "$n" -eq 0 ] || [ "$(sed -n 1p "$REVIEWS_DIR/$sha/report")" = "VERDICT: CHANGES" ] \
+        || block "the split review of ${sha:0:12} has $n [blocking] finding(s). Fix them as a new commit and review the new HEAD."
+}
+
 # cmd_must_read <must-read|must-read-full> <sha> <base>
 cmd_must_read() {
     local cmd="$1"; shift
@@ -226,8 +440,9 @@ cmd_must_read() {
 }
 
 cmd_record() {
-    local run_on="${1:-}" tmp l1 l2 verdict reviewed dir n state must
-    [[ "$run_on" =~ $SHA_RE ]] || die "record: usage: record <full run-on sha> < report"
+    local run_on="${1:-}" part="${2:-}" tmp l1 l2 verdict reviewed dir n state must plan base
+    [[ "$run_on" =~ $SHA_RE ]] && [ "$#" -le 2 ] && { [ "$#" -lt 2 ] || [[ "$part" =~ ^[1-9][0-9]{0,3}/[1-9][0-9]{0,3}$ ]]; } \
+        || die "record: usage: record <full run-on sha> [<part>/<parts>] < report"
     # Also when LOCAL_REVIEWS_DIR names the folder: a report is recorded only for a project whose settings can be read.
     state="$(setting state_dir)" || die "record: $state"
     REVIEWS_DIR="${REVIEWS_DIR:-$state/local-reviews}"
@@ -258,16 +473,26 @@ cmd_record() {
     git cat-file -e "$run_on^{commit}" 2>/dev/null || die "record: $run_on is not a commit of this repository"
     must="$(must_read_record "$run_on")" || die "record: the files the reviewer had to read cannot be listed for ${run_on:0:12} (origin/main, the diff or scripts/check-protected-paths.sh)"
     dir="$REVIEWS_DIR/$run_on"
-    mkdir -p "$dir"
-    if [ -e "$dir/report" ]; then
-        n=1
-        while [ -e "$dir/report.$n" ]; do n=$((n + 1)); done
-        mv -- "$dir/report" "$dir/report.$n"
+    if [ -n "$part" ]; then
+        [[ "$(sed -n 1p <<<"$must")" =~ ^#\ required,\ base\ ([0-9a-f]+)$ ]] || die "record: a split review needs the READ rule on origin/main (part $part of ${run_on:0:12})"
+        base="${BASH_REMATCH[1]}"
+        plan="$(parts_of "$run_on" "$base")" || die "record: the parts of ${run_on:0:12} cannot be computed"
+        n="$(part_count "$plan")"
+        [ "${n:-0}" -ge 2 ] && [ "${part#*/}" = "$n" ] && [ "${part%/*}" -le "$n" ] \
+            || die "record: $part is no part of ${run_on:0:12}, whose diff makes ${n:-0} part(s) (a split review has two or more); run scripts/local-review-prepare.sh --split again and use its prompts"
+        must="$(part_must_read "$run_on" "$base" "${part%/*}" "$plan")" || die "record: the files of part $part cannot be listed"
+        # Two parts can end at the same time: the one that finds the whole report already set aside goes on.
+        set_aside "$dir/report" 2>/dev/null || [ ! -e "$dir/report" ] || die "record: the earlier report of ${run_on:0:12} cannot be set aside"
+        dir="$dir/parts/${part%/*}"
+    else
+        set_aside "$dir/parts"
     fi
+    mkdir -p "$dir"
+    set_aside "$dir/report"
     cp -- "$tmp" "$dir/report"
     printf '%s\n' "$must" >"$dir/must-read"
     rm -f -- "$(git_dir_note)"
-    echo "recorded ${run_on:0:12}: $verdict, blocking $(count_tag "$dir/report" blocking), important $(count_tag "$dir/report" important)"
+    echo "recorded ${run_on:0:12}${part:+ part $part}: $verdict, blocking $(count_tag "$dir/report" blocking), important $(count_tag "$dir/report" important)"
 }
 
 # count_unparsed <file>: lines that mention [blocking] or [important] and are not a numbered finding line.
@@ -408,6 +633,7 @@ cmd_disposition() {
     shift
     need_reviews_dir || die "disposition: $SETTINGS_PROBLEM"
     dir="$REVIEWS_DIR/$sha"
+    join_parts "$sha"
     [ -f "$dir/report" ] || die "disposition: no review recorded for ${sha:0:12}"
     imp="$(count_tag "$dir/report" important)"
     [ "$#" -eq "$imp" ] || die "disposition: the review of ${sha:0:12} has $imp [important] finding(s), got $# disposition(s)"
@@ -492,6 +718,7 @@ cmd_read_check() {
     need_reviews_dir || block "$SETTINGS_PROBLEM"
     list="$(mktemp)" # not local: the trap reads it after this function returned
     trap 'rm -f -- "$list"' EXIT
+    [ -n "$report" ] || join_parts "$sha"
     if [ -z "$report" ] && [ -f "$REVIEWS_DIR/$sha/must-read" ]; then
         cp -- "$REVIEWS_DIR/$sha/must-read" "$list"
     else
@@ -547,6 +774,7 @@ cmd_check() {
     need_reviews_dir || block "$SETTINGS_PROBLEM. So it is not known whether a review of ${sha:0:12} is recorded."
     dir="$REVIEWS_DIR/$sha"
     report="$dir/report"
+    join_parts "$sha"
     if [ ! -f "$report" ]; then
         why="$(not_recorded_reason "$sha")"
         block "no local review is recorded for ${sha:0:12}. Run the $(reviewer_name) on this exact commit (pr-review, \"Orchestrator's part\"); a review of another commit does not count.${why:+
@@ -878,6 +1106,118 @@ self_test() {
     case "$(sed -n 1p "$LOCAL_REVIEWS_DIR/$s2/must-read")" in "# not required"*) echo "ok   read rule: record says not required" ;;
         *) echo "FAIL read rule: not required expected: $(sed -n 1p "$LOCAL_REVIEWS_DIR/$s2/must-read")" >&2; fails=$((fails + 1)) ;; esac
 
+    # A split review (header; owner decision of 2026-12-27): a repository whose diff makes three parts. Part 1: back/ (one
+    # changed, one deleted file) and docs/; part 2: List with its test; part 3: Panel with its test, together over MAX_LINES.
+    local r3="$tmp/repo3" s3 b3 got3
+    git init -q -b main "$r3"
+    git -C "$r3" config user.email t@example.com
+    git -C "$r3" config user.name t
+    mkdir -p "$r3/config/workflow" "$r3/.github" "$r3/.claude/skills/pr-review" "$r3/back/src" "$r3/docs" "$r3/front/ui/src/main" "$r3/front/ui/src/test"
+    cp "$r2/config/workflow/project.json" "$r3/config/workflow/project.json"
+    printf '/scripts/ @owner\n' >"$r3/.github/CODEOWNERS"
+    printf '# Review\n\nREAD: none | <file>, <file>\n' >"$r3/.claude/skills/pr-review/SKILL.md"
+    echo x >"$r3/back/src/gone.k"
+    git -C "$r3" add -A && git -C "$r3" commit -q -m base
+    b3="$(git -C "$r3" rev-parse HEAD)"
+    git -C "$r3" update-ref refs/remotes/origin/main "$b3"
+    git -C "$r3" rm -q back/src/gone.k; mkdir -p "$r3/back/src"
+    echo x >"$r3/back/src/core.k"; echo x >"$r3/docs/a.md"
+    lines3() { awk -v n="$1" 'BEGIN { for (i = 0; i < n; i++) print i }'; }
+    lines3 300 >"$r3/front/ui/src/main/List.k"; lines3 10 >"$r3/front/ui/src/test/ListTest.k"
+    lines3 1500 >"$r3/front/ui/src/main/Panel.k"; lines3 800 >"$r3/front/ui/src/test/PanelCameraTest.k"
+    git -C "$r3" add -A && git -C "$r3" commit -q -m change
+    s3="$(git -C "$r3" rev-parse HEAD)"
+    cd "$r3"
+    got3="$(bash "$SCRIPT_DIR/local-review-gate.sh" parts "$s3" "$b3")"
+    if [ "$got3" = $'1\tback/src/core.k\n1\tback/src/gone.k\n1\tdocs/a.md\n2\tfront/ui/src/main/List.k\n2\tfront/ui/src/test/ListTest.k\n3\tfront/ui/src/main/Panel.k\n3\tfront/ui/src/test/PanelCameraTest.k' ]; then
+        echo "ok   split: every changed file is in one part, by module, each code file with its tests"
+    else
+        echo "FAIL split: the parts are: $got3" >&2; fails=$((fails + 1))
+    fi
+    local P1="back/src/core.k, docs/a.md" P2L="front/ui/src/main/List.k, front/ui/src/test/ListTest.k" P3L="front/ui/src/main/Panel.k, front/ui/src/test/PanelCameraTest.k"
+    prt() { # prt <k>/<n> <verdict> <READ files> [<finding line>]: records a part's report
+        printf 'VERDICT: %s\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: %s\n%s\n' "$2" "$s3" "$3" "${4:-No findings.}" \
+            | bash "$SCRIPT_DIR/local-review-gate.sh" record "$s3" "$1" >/dev/null
+    }
+    spl() { bash "$SCRIPT_DIR/local-review-gate.sh" split-check "$s3"; }
+    blocked3() { # blocked3 <what> <reason>: check and split-check both block, with that reason, and no whole report is left
+        run "split: $1: check blocks" 1 chk "$s3"; says "split: $1: the reason" "$2"
+        run "split: $1: split-check blocks (so the full gate does not start)" 1 spl; says "split: $1: split-check's reason" "$2"
+    }
+    no_report3() { [ ! -e "$LOCAL_REVIEWS_DIR/$s3/report" ] && echo "ok   split: $1: no whole report" || { echo "FAIL split: $1: a whole report is there" >&2; fails=$((fails + 1)); }; }
+    all3() { reset; prt 1/3 APPROVE "$P1"; prt 2/3 APPROVE "$P2L"; prt 3/3 APPROVE "$P3L"; }
+    all3; run "split: every part complete: allowed" 0 chk "$s3"; run "split: every part complete: split-check passes" 0 spl
+    case "$(cat "$LOCAL_REVIEWS_DIR/$s3/report")" in
+        "VERDICT: APPROVE"$'\n'"REVIEWED_SHA: $s3"$'\nPROTECTED: none\nREAD: '"$P1, $P2L, $P3L"$'\nNo findings.') echo "ok   split: the whole report names the files of all parts" ;;
+        *) echo "FAIL split: the whole report is: $(cat "$LOCAL_REVIEWS_DIR/$s3/report")" >&2; fails=$((fails + 1)) ;; esac
+    run "split: split-check without a split review passes" 0 bash "$SCRIPT_DIR/local-review-gate.sh" split-check "$b3"
+    # A part with no report.
+    reset; prt 1/3 APPROVE "$P1"; prt 3/3 APPROVE "$P3L"
+    blocked3 "a part is missing" "these have no recorded report: 2"; no_report3 "a part is missing"
+    # A file left out: of a part's READ line, also when another part's reviewer names it, and of the parts themselves.
+    reset; prt 1/3 APPROVE "$P1"; prt 2/3 APPROVE "front/ui/src/main/List.k"; prt 3/3 APPROVE "$P3L"
+    blocked3 "a part leaves out a file" "part 2 of 3: the local review of ${s3:0:12} does not name front/ui/src/test/ListTest.k"; no_report3 "a part leaves out a file"
+    reset; prt 1/3 APPROVE "$P1"; prt 2/3 APPROVE "front/ui/src/main/List.k"; prt 3/3 APPROVE "$P3L, front/ui/src/test/ListTest.k"
+    blocked3 "another part names the file left out" "does not name front/ui/src/test/ListTest.k"
+    all3; sed -i.bak '/ListTest/d' "$LOCAL_REVIEWS_DIR/$s3/parts/2/must-read"
+    blocked3 "a part's own list lacks a file" "part 2 of 3: its report was recorded for another list of files"
+    local cut3="$tmp/cut-gate"
+    mkdir -p "$cut3"; cp -R "$SCRIPT_DIR/lib" "$SCRIPT_DIR/check-protected-paths.sh" "$SCRIPT_DIR/check-protected-paths.py" "$cut3/"
+    # The same script with parts that forget the test files: the comparison with git's list of changed files finds it.
+    sed 's|^lines = {}$|&\nDROP = "ListTest"|; s|^out = .*|out = "".join(f"{k}\\t{f}\\n" for k, part in enumerate(split(lines), 1) for f in part if DROP not in f)|' \
+        "$SCRIPT_DIR/local-review-gate.sh" >"$cut3/local-review-gate.sh"
+    all3; run "split: parts that leave out a changed file: check blocks" 1 bash "$cut3/local-review-gate.sh" check "$s3"
+    says "split: parts that leave out a changed file: the reason" "do not hold every changed file exactly once"
+    # An incomplete part: no READ line, a finding in no form, cannot judge under APPROVE, no PROTECTED line; CHANGES is held to it too.
+    reset; prt 1/3 APPROVE "$P1"; prt 3/3 APPROVE "$P3L"
+    printf 'VERDICT: APPROVE\nREVIEWED_SHA: %s\nPROTECTED: none\nNo findings.\n' "$s3" | bash "$SCRIPT_DIR/local-review-gate.sh" record "$s3" 2/3 >/dev/null
+    blocked3 "a part has no READ line" "part 2 of 3: the local review of ${s3:0:12} has no 'READ: "
+    all3; prt 2/3 APPROVE "$P2L" "- [blocking] front/ui/src/main/List.k: a defect"
+    blocked3 "a part has a finding in no form" "part 2 of 3: its report has a finding line the gate cannot parse"
+    all3; prt 2/3 APPROVE "front/ui/src/main/List.k" "1. [note] cannot judge: front/ui/src/test/ListTest.k: binary file: Read returned no text"
+    prt 1/3 ESCALATE_TO_HUMAN "$P1"
+    blocked3 "a part's cannot judge under APPROVE is not covered by another part's escalation" "part 2 of 3: the local review of ${s3:0:12} says cannot judge"
+    reset; prt 1/3 APPROVE "$P1"; prt 2/3 CHANGES "front/ui/src/main/List.k"; prt 3/3 APPROVE "$P3L"
+    blocked3 "an incomplete part that says CHANGES" "does not name front/ui/src/test/ListTest.k"
+    # A blocking finding of one part, under each verdict; the strictest verdict; findings numbered through; dispositions.
+    local bf="1. [blocking] front/ui/src/main/List.k (f): item 2: a defect; fix it" v3
+    for v3 in APPROVE ESCALATE_TO_HUMAN; do
+        all3; prt 2/3 "$v3" "$P2L" "$bf"
+        blocked3 "a part has a [blocking] finding under $v3" "1 [blocking] finding(s)"
+    done
+    all3; prt 2/3 CHANGES "$P2L" "$bf"; prt 3/3 ESCALATE_TO_HUMAN "$P3L" "1. [note] critical: front/ui/src/main/Panel.k (g): the owner decides"
+    run "split: a part says CHANGES, another escalates: check blocks" 1 chk "$s3"; says "split: CHANGES is the strictest verdict" "is CHANGES"
+    case "$(sed -n '5,$p' "$LOCAL_REVIEWS_DIR/$s3/report")" in
+        "$bf"$'\n2. [note] critical: '*) echo "ok   split: the findings of the parts are numbered through" ;;
+        *) echo "FAIL split: the findings are: $(sed -n '5,$p' "$LOCAL_REVIEWS_DIR/$s3/report")" >&2; fails=$((fails + 1)) ;; esac
+    all3; prt 2/3 CHANGES "$P2L"; prt 1/3 ESCALATE_TO_HUMAN "$P1"
+    run "split: CHANGES without a finding is not hidden by an escalation" 1 chk "$s3"
+    all3; prt 3/3 ESCALATE_TO_HUMAN "$P3L" "1. [note] critical: front/ui/src/main/Panel.k (g): the owner decides"
+    run "split: one part escalates without blocking: allowed" 0 chk "$s3"
+    [ "$(sed -n 1p "$LOCAL_REVIEWS_DIR/$s3/report")" = "VERDICT: ESCALATE_TO_HUMAN" ] && echo "ok   split: an escalation wins over APPROVE" || { echo "FAIL split: an escalation does not win over APPROVE" >&2; fails=$((fails + 1)); }
+    all3; prt 1/3 APPROVE "$P1" "1. [important] docs/a.md (x): item 9: maybe"; prt 3/3 APPROVE "$P3L" "1. [important] front/ui/src/main/Panel.k (g): R1: maybe"
+    run "split: [important] findings of two parts, none disposed: blocked" 1 chk "$s3"
+    run "split: one disposition for two findings is refused" 1 disp "$s3" "board record some-slug"
+    run "split: a disposition for each" 0 disp "$s3" "board record some-slug" "board record other-slug"
+    run "split: both disposed: allowed" 0 chk "$s3"
+    prt 3/3 APPROVE "$P3L" "1. [important] front/ui/src/main/Panel.k (g): R2: another"
+    run "split: a new report of a part voids the dispositions" 1 chk "$s3"
+    # The latest review counts, whole or split; a part that is asked again replaces only itself.
+    all3; run "split: allowed before a part is asked again" 0 chk "$s3"
+    prt 2/3 APPROVE "front/ui/src/main/List.k"; no_report3 "a part asked again sets the whole report aside"
+    blocked3 "a part asked again is incomplete" "part 2 of 3"
+    all3; printf 'VERDICT: CHANGES\nREVIEWED_SHA: %s\nPROTECTED: none\nREAD: none\nNo findings.\n' "$s3" | bash "$SCRIPT_DIR/local-review-gate.sh" record "$s3" >/dev/null
+    run "split: a later review by one reviewer counts instead of the parts" 1 chk "$s3"; says "split: that review's verdict" "is CHANGES"
+    prt 1/3 APPROVE "$P1"; run "split: a part after it does not bring the other parts back" 1 chk "$s3"; says "split: the parts set aside stay so" "no recorded report: 2 3"
+    # What is no part.
+    local w3
+    for w3 in 4/3 1/2 0/3 3 1/3x "1/3 "; do reset; run "split: '$w3' is not recorded" 1 prt "$w3" APPROVE "$P1"; done
+    reset; run "split: a diff of one part has no parts to record" 1 bash -c "printf 'VERDICT: APPROVE\nREVIEWED_SHA: $s2\nPROTECTED: none\nREAD: none\nNo findings.\n' | (cd '$r2' && git update-ref refs/remotes/origin/main '$s2~1' && bash '$SCRIPT_DIR/local-review-gate.sh' record '$s2' 1/1)"
+    says "split: the reason says one part" "makes 1 part(s)"
+    git update-ref refs/remotes/origin/main "$(git commit-tree -m norule "$(git mktree </dev/null)")"
+    reset; run "split: origin/main without the READ rule: no part is recorded" 1 prt 1/3 APPROVE "$P1"
+    cd "$r2"
+
     # fixed in a later subtask of epic <slug> subtask <id>: <phrase> (queue entry review-later-subtask-disposition).
     # epic <dir> [<plan file>|-]: a scratch epic demo. main has the settings, a CODEOWNERS and the review skill with the READ
     # rule; feature/epic/demo adds the plan (none with -) and the merged subtask S4 (its trailer, its branch deleted); S1
@@ -1038,6 +1378,8 @@ case "${1:-}" in
     check) shift; cmd_check "$@" ;;
     not-recorded) shift; cmd_not_recorded "$@" ;;
     must-read | must-read-full) cmd_must_read "$@" ;;
+    parts) shift; cmd_parts "$@" ;;
+    split-check) shift; cmd_split_check "$@" ;;
     read-check) shift; cmd_read_check "$@" ;;
-    *) echo "usage: $0 record <run-on-sha> | disposition <sha> <disp>... | check <sha> | not-recorded <sha|-> <reason> | must-read <sha> <base> | must-read-full <sha> <base> | read-check <sha> [<report file>] | --self-test" >&2; exit 2 ;;
+    *) echo "usage: $0 parts <sha> <base> | split-check <sha> | record <run-on-sha> [<part>/<parts>] | disposition <sha> <disp>... | check <sha> | not-recorded <sha|-> <reason> | must-read <sha> <base> | must-read-full <sha> <base> | read-check <sha> [<report file>] | --self-test" >&2; exit 2 ;;
 esac
