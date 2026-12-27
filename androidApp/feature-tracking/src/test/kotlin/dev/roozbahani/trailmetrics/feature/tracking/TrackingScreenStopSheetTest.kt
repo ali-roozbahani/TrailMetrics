@@ -240,7 +240,7 @@ class TrackingScreenStopSheetTest {
         robot.clickStop().waitForIdle().assertStopSheetShown(
             distance = "0.10 mi",
             time = WALKED_TIME,
-            tooShortReason = "Record at least 0.12 mi to save."
+            tooShortReason = "Record at least 0.13 mi to save."
         )
     }
 

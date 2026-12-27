@@ -126,7 +126,10 @@ private fun StopSheetTexts(state: TrackingScreenState) {
     }
     if (!state.canSaveFromStopSheet) {
         SheetLine(
-            stringResource(R.string.msg_stop_sheet_too_short, metricTexts.distance(MIN_SAVEABLE_DISTANCE_METERS))
+            stringResource(
+                R.string.msg_stop_sheet_too_short,
+                metricTexts.distanceRoundedUp(MIN_SAVEABLE_DISTANCE_METERS)
+            )
         )
     }
     state.stopSheetError?.let { error ->
