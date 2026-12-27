@@ -315,6 +315,10 @@ struct StopSheet: View {
     /// higher than the screen (large text) scrolls.
     @State private var contentHeight: CGFloat = 320
 
+    static func minimumDistance(locale: Locale) -> String {
+        MetricsFormat(locale: locale).distanceRoundedUp(meters: MIN_SAVEABLE_DISTANCE_METERS)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: TrailSpacing.space2) {
@@ -326,7 +330,7 @@ struct StopSheet: View {
                     Text("\(distance) · \(time)", bundle: .module)
                     if !canSave {
                         Text(
-                            "Record at least \(format.distance(meters: MIN_SAVEABLE_DISTANCE_METERS)) to save.",
+                            "Record at least \(Self.minimumDistance(locale: locale)) to save.",
                             bundle: .module
                         )
                     }
