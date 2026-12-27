@@ -44,8 +44,6 @@ import kotlin.test.fail
  * user who stands still keeps what the move left (design/tracking/spec.md#tracking.recording-3d). Not provable on the
  * JVM: where a move that turns the map or changes its padding ends is the Maps SDK's own rule, which
  * `positionToAskFor` makes up for.
- *
- * The session is on the open sea, where the map has no tile that loads late.
  */
 @RunWith(AndroidJUnit4::class)
 class TrackingMapViewSwitchTest {
@@ -53,14 +51,70 @@ class TrackingMapViewSwitchTest {
     @get:Rule
     val fakeEdges = FakeEdgesRule()
 
+    private val map = RestoredTrackingMap(fakeEdges)
+
+    @After
+    fun endSessionAndSystemBack() = map.close()
+
+    @Test
+    fun locationRestsInItsPlaceInPortrait() = assertPlaces(isLandscape = false, areAnimationsOn = true)
+
+    @Test
+    fun locationRestsInItsPlaceInLandscape() = assertPlaces(isLandscape = true, areAnimationsOn = true)
+
+    @Test
+    fun locationRestsInItsPlaceWithoutAnimations() = assertPlaces(isLandscape = false, areAnimationsOn = false)
+
+    private fun assertPlaces(isLandscape: Boolean, areAnimationsOn: Boolean) = map.open(
+        isLandscape,
+        areAnimationsOn
+    ) {
+        map.resume()
+        val flat = map.settledLocation("after Resume")
+
+        map.switchTo("3D")
+        val tilted = map.settledLocation("after 2D to 3D")
+        val tolerance = RestoredTrackingMap.TOLERANCE_DP
+        assertEquals(flat.x, tilted.x, tolerance, "2D to 3D: the location is at $tilted dp, in 2D it was at $flat")
+        // In landscape the controls beside it leave the location less room.
+        if (!isLandscape) {
+            assertTrue(tilted.y > map.heightDp() * 2 / 3, "2D to 3D: not in the lower third, at $tilted dp")
+        }
+        assertFalse(map.isMovedByHand(), "the app's own move counted as one by hand")
+
+        map.switchTo("2D")
+        map.assertSamePlace(flat, map.settledLocation("after 3D to 2D"), "3D to 2D")
+
+        map.switchTo("3D")
+        map.pan()
+        map.recenter()
+        // The view stays the same in this move, as in one to a new fix: the SDK alone puts the location in its place.
+        map.assertSamePlace(map.settledLocation("after Re-center"), tilted, "2D to 3D, against Re-center in 3D")
+
+        // On a map moved by hand its middle stays, so there and back the location is where it was.
+        map.pan()
+        val moved = map.settledLocation("after a pan")
+        map.switchTo("2D")
+        map.settledLocation("after 3D to 2D on a moved map")
+        map.switchTo("3D")
+        val movedBack = map.settledLocation("after 2D to 3D on a moved map")
+        map.assertSamePlace(moved, movedBack, "there and back on a moved map")
+    }
+}
+
+/**
+ * The app's Tracking screen on a stored paused session, opened by a test on the real map: what the tests of the map do
+ * there and read from its pictures. The session is on the open sea, where the map has no tile that loads late.
+ */
+class RestoredTrackingMap(private val fakeEdges: FakeEdgesRule) {
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val device: UiDevice = UiDevice.getInstance(instrumentation)
-    private val packageName: String = instrumentation.targetContext.packageName
+    val device: UiDevice = UiDevice.getInstance(instrumentation)
+    val packageName: String = instrumentation.targetContext.packageName
     private val density: Float = instrumentation.targetContext.resources.displayMetrics.density
     private val animatorScaleBefore = device.executeShellCommand("settings get global $ANIMATOR_SCALE").trim()
 
-    @After
-    fun endSessionAndSystemBack() {
+    fun close() {
         try {
             // Its service must not outlive the fakes it runs on.
             runBlocking { GlobalContext.get().get<TrackingSessionManager>().discard() }
@@ -73,49 +127,7 @@ class TrackingMapViewSwitchTest {
         }
     }
 
-    @Test
-    fun locationRestsInItsPlaceInPortrait() = assertPlaces(isLandscape = false, areAnimationsOn = true)
-
-    @Test
-    fun locationRestsInItsPlaceInLandscape() = assertPlaces(isLandscape = true, areAnimationsOn = true)
-
-    @Test
-    fun locationRestsInItsPlaceWithoutAnimations() = assertPlaces(isLandscape = false, areAnimationsOn = false)
-
-    private fun assertPlaces(isLandscape: Boolean, areAnimationsOn: Boolean) = onRestoredSession(
-        isLandscape,
-        areAnimationsOn
-    ) {
-        waitFor(By.text("Resume"), "no Resume").click()
-        waitFor(By.text("Pause"), "the session does not record on")
-        val flat = settledLocation("after Resume")
-
-        switchTo("3D")
-        val tilted = settledLocation("after 2D to 3D")
-        assertEquals(flat.x, tilted.x, TOLERANCE_DP, "2D to 3D: the location is at $tilted dp, in 2D it was at $flat")
-        // In landscape the controls beside it leave the location less room.
-        if (!isLandscape) assertTrue(tilted.y > heightDp() * 2 / 3, "2D to 3D: not in the lower third, at $tilted dp")
-        assertFalse(device.hasObject(By.text("Re-center")), "the app's own move counted as one by hand")
-
-        switchTo("2D")
-        assertSamePlace(flat, settledLocation("after 3D to 2D"), "3D to 2D")
-
-        switchTo("3D")
-        panMap()
-        waitFor(By.text("Re-center"), "no Re-center").click()
-        // The view stays the same in this move, as in one to a new fix: the SDK alone puts the location in its place.
-        assertSamePlace(settledLocation("after Re-center"), tilted, "2D to 3D, against Re-center in 3D")
-
-        // On a map moved by hand its middle stays, so there and back the location is where it was.
-        panMap()
-        val moved = settledLocation("after a pan")
-        switchTo("2D")
-        settledLocation("after 3D to 2D on a moved map")
-        switchTo("3D")
-        assertSamePlace(moved, settledLocation("after 2D to 3D on a moved map"), "there and back on a moved map")
-    }
-
-    private fun onRestoredSession(isLandscape: Boolean, areAnimationsOn: Boolean, steps: () -> Unit) {
+    fun open(isLandscape: Boolean, areAnimationsOn: Boolean, steps: () -> Unit) {
         runBlocking { fakeEdges.edges.trackingSessionStore.save(STORED_SESSION) }
         loadKoinModules(module { single<MapViewModeRepository> { InMemoryMapViewMode() } })
         listOf(
@@ -137,7 +149,17 @@ class TrackingMapViewSwitchTest {
         }
     }
 
-    private fun switchTo(view: String) {
+    fun resume() {
+        waitFor(By.text("Resume"), "no Resume").click()
+        waitFor(By.text("Pause"), "the session does not record on")
+    }
+
+    fun recenter() = waitFor(By.text("Re-center"), "no Re-center").click()
+
+    /** Whether the map offers Re-center. */
+    fun isMovedByHand(): Boolean = device.hasObject(By.text("Re-center"))
+
+    fun switchTo(view: String) {
         waitFor(By.desc("Switch to $view"), "no $view button").click()
         assertTrue(
             device.wait(Until.gone(By.pkg(packageName).desc("Switch to $view")), LiveSessionRule.WAIT_MS),
@@ -146,19 +168,19 @@ class TrackingMapViewSwitchTest {
     }
 
     /** Up and to the left, where nothing covers the map and the location stays in view. */
-    private fun panMap() {
+    fun pan() {
         val (width, height) = device.displayWidth to device.displayHeight
         device.swipe(width * 4 / 10, height * 6 / 10, width * 3 / 10, height * 5 / 10, SWIPE_STEPS)
         waitFor(By.text("Re-center"), "the map did not move by hand")
     }
 
-    private fun assertSamePlace(expected: PointF, actual: PointF, move: String) = assertTrue(
+    fun assertSamePlace(expected: PointF, actual: PointF, move: String) = assertTrue(
         abs(expected.x - actual.x) <= TOLERANCE_DP && abs(expected.y - actual.y) <= TOLERANCE_DP,
         "$move: the location is at $actual dp, not at $expected, on ${widthDp()} x ${heightDp()}"
     )
 
     /** The middle of the location's shape in dp, once no pixel under the ticking time cell changed for [SETTLED_MS]. */
-    private fun settledLocation(step: String): PointF {
+    fun settledLocation(step: String): PointF {
         val area = Rect(0, device.displayHeight * 2 / 5, device.displayWidth, device.displayHeight)
         val deadline = System.currentTimeMillis() + LiveSessionRule.WAIT_MS
         var last = capture()
@@ -172,17 +194,17 @@ class TrackingMapViewSwitchTest {
         return assertNotNull(last.locationShape(dark = false), "no location on the screen $step").middle
     }
 
-    private fun capture() =
+    fun capture() =
         ScreenPixels(checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }, density)
 
     private fun widthDp() = device.displayWidth / density
 
-    private fun heightDp() = device.displayHeight / density
+    fun heightDp() = device.displayHeight / density
 
-    private fun waitFor(selector: BySelector, message: String): UiObject2 =
+    fun waitFor(selector: BySelector, message: String): UiObject2 =
         assertNotNull(device.wait(Until.findObject(selector.pkg(packageName)), LiveSessionRule.WAIT_MS), message)
 
-    private fun waitUntil(message: String, condition: () -> Boolean) {
+    fun waitUntil(message: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + LiveSessionRule.WAIT_MS
         while (!condition()) {
             if (System.currentTimeMillis() > deadline) fail(message)
@@ -200,15 +222,15 @@ class TrackingMapViewSwitchTest {
         }
     }
 
-    private companion object {
-        const val ANIMATOR_SCALE = "animator_duration_scale"
-        const val SETTLED_MS = 1_000L
-        const val SWIPE_STEPS = 40
+    companion object {
         const val TOLERANCE_DP = 4f
+        private const val ANIMATOR_SCALE = "animator_duration_scale"
+        private const val SETTLED_MS = 1_000L
+        private const val SWIPE_STEPS = 40
 
         /** Eastwards on the Atlantic, so the 3D view is also turned. */
-        val PATH = listOf(Coordinates(0.0, -30.004), Coordinates(0.0, -30.002), Coordinates(0.0, -30.0))
-        val STORED_SESSION = StoredTrackingSession(
+        private val PATH = listOf(Coordinates(0.0, -30.004), Coordinates(0.0, -30.002), Coordinates(0.0, -30.0))
+        private val STORED_SESSION = StoredTrackingSession(
             state = TrackingState.Paused(
                 TrackingMetrics(
                     elapsedMillis = 200_000L,

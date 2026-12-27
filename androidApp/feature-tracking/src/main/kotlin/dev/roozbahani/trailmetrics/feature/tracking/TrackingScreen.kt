@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -410,9 +411,10 @@ fun TrackingScreen(
                 onSizeChanged = { mapSize = it },
                 onMapReady = {
                     googleMapRef = it
-                    camera.map = it
+                    camera.shownMap.map = it
                 }
             )
+            SystemGestureStrips(Modifier.fillMaxSize())
 
             val topActions = TrackingTopActions(
                 onBack = onBackRequested,
@@ -555,7 +557,7 @@ private fun TrackingMap(
         )
     ) {
         // In the map's own composition, so it runs when the map was given this padding.
-        SideEffect { camera.mapPadding = padding }
+        SideEffect { camera.shownMap.padding = padding }
 
         if (state.plannedRoutePoints.isNotEmpty()) {
             RoutePolyline(
@@ -577,11 +579,11 @@ private fun TrackingMap(
         }
 
         locationToShow(state.currentPath)?.let { location ->
-            CurrentLocationMarker(
-                coordinates = location,
+            ShownLocationMarker(
+                camera = camera,
+                last = ShownLocation(location, state.pathHeading.degrees ?: 0.0),
                 // The picture is flat and the same in both views.
-                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving,
-                heading = state.pathHeading.degrees
+                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving
             )
         }
 
@@ -592,6 +594,13 @@ private fun TrackingMap(
             onMapReady(map)
         }
     }
+}
+
+/** On its own, as the shown location changes in every frame of a move. [last] is shown until there is one. */
+@Composable
+private fun ShownLocationMarker(camera: TrackingCamera, last: ShownLocation, isArrow: Boolean) {
+    val shown = camera.shownLocation ?: last
+    CurrentLocationMarker(coordinates = shown.coordinates, isArrow = isArrow, heading = shown.heading)
 }
 
 /** Hands [camera] each new [request] and each change of the map's camera. */
@@ -615,6 +624,11 @@ private fun TrackingCameraEffects(
         val position = camera.positionState
         snapshotFlow { Triple(position.isMoving, position.cameraMoveStartedReason, position.position) }
             .collect { camera.onCameraChanged() }
+    }
+
+    LifecycleStartEffect(camera) {
+        camera.endCutOffGesture()
+        onStopOrDispose { camera.endCutOffGesture() }
     }
 }
 

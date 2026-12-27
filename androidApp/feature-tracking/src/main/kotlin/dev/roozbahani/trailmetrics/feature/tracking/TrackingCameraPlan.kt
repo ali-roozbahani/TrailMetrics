@@ -167,7 +167,7 @@ fun isMoreThanZoom(start: CameraPosition, now: CameraPosition, mapSize: DpSize):
     return abs(turnedBy) > allowedTurn || isTilted || dpBetween(start.target, now.target, start.zoom) > allowedDistance
 }
 
-private fun dpBetween(start: LatLng, end: LatLng, zoom: Float): Double {
+internal fun dpBetween(start: LatLng, end: LatLng, zoom: Float): Double {
     val (from, to) = start.toMapWorldPoint() to end.toMapWorldPoint()
     return hypot((to.x - from.x).IEEErem(1.0), to.y - from.y) * MAP_WORLD_SIZE_DP * 2.0.pow(zoom.toDouble())
 }
