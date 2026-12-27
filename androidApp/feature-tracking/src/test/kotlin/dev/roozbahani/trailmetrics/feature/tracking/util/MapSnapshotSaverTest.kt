@@ -89,6 +89,27 @@ class MapSnapshotSaverTest {
     }
 
     @Test
+    fun `the files directory is looked up on the injected dispatcher, because that reads the disk`() = runTest {
+        val caller = QueueDispatcher()
+        val io = QueueDispatcher()
+        var lookUps = 0
+        val counting = object : ContextWrapper(context) {
+            override fun getFilesDir(): File = super.getFilesDir().also { lookUps++ }
+        }
+
+        val job = launch(caller) { saveSnapshotToFile(counting, bitmap(width = 100, height = 100), io) }
+        caller.runNext()
+        val lookUpsOnCaller = lookUps
+        io.runNext()
+        val lookUpsOnIo = lookUps - lookUpsOnCaller
+        caller.runNext()
+
+        assertTrue(job.isCompleted)
+        assertEquals(0, lookUpsOnCaller, "on the caller's dispatcher")
+        assertEquals(1, lookUpsOnIo, "on the I/O dispatcher")
+    }
+
+    @Test
     fun `a failed write returns null from the injected dispatcher`() = runTest {
         val recording = RecordingDispatcher()
         val notADirectory = File.createTempFile("filesDir", ".txt").apply { deleteOnExit() }
