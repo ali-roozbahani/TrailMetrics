@@ -374,7 +374,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 31 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 28 (the current name of the first two jobs' merged job)
+- Count: 33 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 30 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -511,6 +511,13 @@ run, and the jobs it hit are counted below.
     it waited 12:48:26Z to 13:03:27Z. Tooling passed; #729 changed iOS code only, so no Android job ran. The full UI run of `main` on
     630b9288 itself (`scripts/main-ui-run.sh --auto`: Android pass, iOS pass with the Release smoke test) was green, so the agent
     acknowledged the run itself (`scripts/main-ci-status.sh --ack 51787502706`).
+  - 2026-12-27, run 52153235811, attempt 1 (epic PR #736, ad5fa40b), the same job and the same lines (0 steps), re-run: yes, green;
+    it waited 18:34:36Z to 18:49:36Z. Android and tooling passed.
+  - 2026-12-27, run 52169122761 (push to `main`, merge of #736, 6f8ed648), the same job and the same lines (0 steps), re-run: no;
+    it waited 20:46:44Z to 21:01:45Z. Android and tooling passed. The full UI run of `main` on 6f8ed648 itself
+    (`scripts/main-ui-run.sh --run`: iOS pass with the Release smoke test; the UI suites of both platforms had passed in the
+    gate of ad5fa40b on the same files and were not run again) was green, so the agent acknowledged the run itself
+    (`scripts/main-ci-status.sh --ack 52169122761`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
@@ -1024,3 +1031,34 @@ run, and the jobs it hit are counted below.
 - Notes: not explained. The same test's `android-ui-notification-stop-session-still-idle` is a neighbour (a Stop that took
   about 15 s); here the session had not left Tracking at the 15 s deadline after the tap. The kept device log of the failed run
   is `gate-logs/20261208-001729-69902/82-Android-UI-tests-logcat.log` on the gate machine.
+
+## android-ui-start-marker-measured-to-zero
+
+- Signature: job `local gate: Android UI tests`, step `Run Android UI tests`, test
+  `NotificationStopOpensStopSheetTest.fromHistoryTheStopOpensTheSheetAndDiscardGoesBackToHistory`, first error line
+  "IllegalStateException: The ComposeView was measured to have a width or height of zero"
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-26, local gate on commit e4f160e1 (epic tracking-redesign, A4, which does not touch the marker; failed 14:42:17Z, the
+    next gate run on the same commit passed the Android UI tests at 14:47:00Z), re-run: no (`scripts/ui-flake.sh` id
+    `20261226-144700-android`).
+- Notes: a crash of the app, not of the test: maps-compose 8.3.0 (`rememberComposeBitmapDescriptor`) throws it when it draws
+  Route's `StartFinishMarker` while the screen is being left. The app can end the same way for a user who leaves a map in the
+  moment its marker is first drawn. Queue entry `marker-crash-when-leaving-a-map`. The kept logs are
+  `epics/tracking-redesign/keep-failed-A4-gate1/` in the workspace of the gate machine.
+
+## ios-tracking-automatic-start-held-session-wait
+
+- Signature: job `local gate: iOS package tests`, step `iOS package tests`, test
+  `TrackingViewModelAutomaticStartTests.test_overASessionThatIsHeld_nothingStarts_alsoNotLater`, first error line "failed -
+  Condition not met within 10.0 seconds"
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-26, local gate on commit 0ead72f5 (epic tracking-redesign, I6, which does not touch the test; failed 15:55 local time,
+    load average 77), re-run: no. The test had passed in the 5 earlier gates that ran it.
+- Notes: the cause is read from the code, not reproduced: `syncWithManager()` can take Paused from the manager while the observer of
+  `currentState` still holds Idle, and a change back to Idle before the observer resumes is then never sent, so the view model stays
+  on Paused. Queue entry `ios-sync-with-manager-skipped-value`. The epic's subtask S2 changed the test afterwards. The kept logs are
+  `epics/tracking-redesign/keep-failed-I6-gate1/` in the workspace of the gate machine.
