@@ -1,7 +1,10 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,7 +23,7 @@ import kotlin.math.roundToInt
  * The margins of `design/tracking/spec.md`, "Layout" (Landscape), in pixels. They are measured from the window's edges
  * and not from the side safe areas: beside a camera cutout only what is level with it moves in, to its inner edge
  * ([leftAt], [rightAt]). A system bar that is wider than a margin takes the margin's place, as in portrait: what is
- * under it cannot be tapped.
+ * under it cannot be tapped. The status bar does so only where the system keeps it ([HideStatusBarInLandscape]).
  */
 internal data class LandscapeEdges(
     val left: Int,
@@ -64,13 +67,23 @@ internal fun landscapeEdges(cutouts: List<IntRect>): LandscapeEdges {
     val density = LocalDensity.current
     val bars = WindowInsets.systemBars
     val cutout = WindowInsets.displayCutout
+    val captionBar = WindowInsets.captionBar
+    val statusBar = WindowInsets.statusBars
+    // In split screen an app cannot hide the bar. Elsewhere a visible one is there for a moment, after a swipe or
+    // before it is hidden, and moves nothing.
+    val isStatusBarKept = LocalActivity.current?.isInMultiWindowMode == true
     return with(density) {
         val side = TrailSpacing.space4.roundToPx()
         val left = maxOf(side, bars.getLeft(density, direction))
         val right = maxOf(side, bars.getRight(density, direction))
         LandscapeEdges(
             left = left,
-            top = maxOf(TrailSpacing.space3.roundToPx(), bars.getTop(density), cutout.getTop(density)),
+            top = maxOf(
+                TrailSpacing.space3.roundToPx(),
+                cutout.getTop(density),
+                captionBar.getTop(density),
+                if (isStatusBarKept) statusBar.getTop(density) else 0
+            ),
             right = right,
             bottom = maxOf(side, bars.getBottom(density), cutout.getBottom(density)),
             besideCentre = maxOf(left, right, cutout.getLeft(density, direction), cutout.getRight(density, direction)),

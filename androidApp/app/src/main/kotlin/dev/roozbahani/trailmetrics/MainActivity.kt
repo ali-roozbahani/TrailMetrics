@@ -44,6 +44,7 @@ import dev.roozbahani.trailmetrics.feature.route.RouteRoot
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingRoot
 import dev.roozbahani.trailmetrics.navigation.CoordinatesNavType
 import dev.roozbahani.trailmetrics.navigation.PlannedRoutePointsNavType
+import dev.roozbahani.trailmetrics.navigation.ScreenOrientationEffect
 import dev.roozbahani.trailmetrics.navigation.TrailMetricsBottomBar
 import dev.roozbahani.trailmetrics.navigation.navigateToTab
 import kotlin.reflect.typeOf
@@ -255,6 +256,7 @@ fun TrailMetricsNavHost(
             )
         }
     }
+    ScreenOrientationEffect(navController)
     // After the NavHost call, so a back stack that Android restored is already in place.
     SavedSessionOfferEffect(
         navController = navController,
