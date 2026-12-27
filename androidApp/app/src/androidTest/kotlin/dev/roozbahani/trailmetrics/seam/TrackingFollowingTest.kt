@@ -81,20 +81,25 @@ class TrackingFollowingTest {
         assertEquals(GESTURE_NAVIGATION, mode, "this test needs gesture navigation on the emulator: navigation_mode")
         val (middle, height) = map.device.displayWidth / 2 to map.device.displayHeight
 
-        map.device.swipe(middle, height - 9, middle, height / 2, SLOW_SWIPE_STEPS)
-        assertTrue(
-            map.device.wait(Until.gone(By.pkg(map.packageName)), LiveSessionRule.WAIT_MS),
-            "the swipe did not go home"
-        )
-        map.device.executeShellCommand(
-            "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
-                "-n ${map.packageName}/${MainActivity::class.java.name}"
-        )
-        map.waitFor(By.text("Pause"), "the session is not shown again")
-        sendFixTowards(NORTH)
+        // How much of a swipe the map would get before the system takes it differs from one speed to the next.
+        SLOW_SWIPES_MS.forEach { millis ->
+            // Not UiDevice.swipe: its events come so slowly that the map would get nearly none.
+            map.device.executeShellCommand("input swipe $middle ${height - 9} $middle ${height / 2} $millis")
+            assertTrue(
+                map.device.wait(Until.gone(By.pkg(map.packageName)), LiveSessionRule.WAIT_MS),
+                "the swipe of $millis ms did not go home"
+            )
+            map.device.executeShellCommand(
+                "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+                    "-n ${map.packageName}/${MainActivity::class.java.name}"
+            )
+            map.waitFor(By.text("Pause"), "the session is not shown again")
+            sendFixTowards(NORTH)
 
-        map.assertSamePlace(place, map.settledLocation("after the return"), "after the return")
-        assertFalse(map.isMovedByHand(), "the swipe home stopped the following")
+            val shown = map.settledLocation("after the return")
+            assertFalse(map.isMovedByHand(), "the swipe home of $millis ms stopped the following")
+            map.assertSamePlace(place, shown, "after the return from a swipe of $millis ms")
+        }
     }
 
     /** Runs [steps] on a session that records in 3D, with the place its arrow rests at. */
@@ -127,8 +132,6 @@ class TrackingFollowingTest {
         const val STEP_DEGREES = 7.2e-5
         const val MOVING_TOLERANCE_DP = 4f
         const val GESTURE_NAVIGATION = "2"
-
-        /** 5 ms each. */
-        const val SLOW_SWIPE_STEPS = 160
+        val SLOW_SWIPES_MS = listOf(600, 1_000, 800)
     }
 }

@@ -1,9 +1,23 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsEndWidth
+import androidx.compose.foundation.layout.windowInsetsStartWidth
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -30,6 +44,24 @@ data class TrackingMapLayout(
     val size: DpSize,
     val logoBottom: Dp = padding.calculateBottomPadding()
 )
+
+/**
+ * Lies on the map where the system's own gestures begin (home, back, the notification shade): such a touch never
+ * reaches the map, which would take its first part as a pan. The screen's controls lie above it.
+ */
+@Composable
+internal fun SystemGestureStrips(modifier: Modifier = Modifier) {
+    val insets = WindowInsets.systemGestures
+    Box(modifier) {
+        Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(insets).takesTouches())
+        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(insets).takesTouches())
+        Spacer(Modifier.align(Alignment.CenterStart).fillMaxHeight().windowInsetsStartWidth(insets).takesTouches())
+        Spacer(Modifier.align(Alignment.CenterEnd).fillMaxHeight().windowInsetsEndWidth(insets).takesTouches())
+    }
+}
+
+/** An input modifier alone keeps a touch from what lies under it. */
+private fun Modifier.takesTouches() = pointerInput(Unit) {}
 
 /**
  * The map's top padding in 3D. The map shows its target in the middle of what the padding leaves free, so a larger top

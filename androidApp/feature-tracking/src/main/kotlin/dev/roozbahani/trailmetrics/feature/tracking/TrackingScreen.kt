@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -412,6 +413,7 @@ fun TrackingScreen(
                     camera.shownMap.map = it
                 }
             )
+            SystemGestureStrips(Modifier.fillMaxSize())
 
             val topActions = TrackingTopActions(
                 onBack = onBackRequested,
@@ -621,6 +623,11 @@ private fun TrackingCameraEffects(
         val position = camera.positionState
         snapshotFlow { Triple(position.isMoving, position.cameraMoveStartedReason, position.position) }
             .collect { camera.onCameraChanged() }
+    }
+
+    LifecycleStartEffect(camera) {
+        camera.endCutOffGesture()
+        onStopOrDispose { camera.endCutOffGesture() }
     }
 }
 
