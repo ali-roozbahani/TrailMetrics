@@ -50,7 +50,11 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   debug builds (a release build has no policy): a thread policy (`detectAll`) and a VM policy (leaked
   closables, activities and SQLite objects), penalty log, not death (a crash would make the instrumented
   tests flaky on CI emulators). It reports what the framework instruments: a disk or network call on the
-  main thread, a closable, `Activity` or SQLite object that is garbage collected unclosed. It does not catch
+  main thread, a closable, `Activity` or SQLite object that is garbage collected unclosed. The thread policy
+  ends when the first map is shown (`TrailGoogleMap`, `MapThreadPolicy.kt`; owner decision of 2026-12-27: its
+  reports grew with every camera move and made the map stand still), and Route, the first screen, shows one: from
+  there no tool reports a disk read on the main thread, and a network call there ends the app, as in a release
+  build. The VM policy stays on. It does not catch
   a leaked `View`, `Fragment` or `ViewModel`, a leak through the app's own scope or listener, or a long
   computation on the main thread. Enforced: reviewer only. Severity: important.
 - **M9** A new non-UI class (a use case, repository, manager or saver) does not create or keep a
