@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -93,13 +94,13 @@ class TrackingFollowingTest {
         composeRule.mainClock.autoAdvance = false
     }
 
-    private data class Frame(val marker: LatLng, val rotation: Float, val camera: CameraPosition)
+    private data class Frame(val marker: LatLng, val rotation: Float, val camera: CameraPosition, val icon: Bitmap?)
 
     private fun nextFrames(count: Int): List<Frame> = List(count) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.runOnIdle {
             val marker = fakeMap.markers.last { it.isOnMap }
-            Frame(assertNotNull(marker.position), marker.rotation, camera.position)
+            Frame(assertNotNull(marker.position), marker.rotation, camera.position, marker.icon)
         }
     }
 
@@ -134,6 +135,7 @@ class TrackingFollowingTest {
         assertTrue(frames.count { it.rotation in 5f..85f } > 10, "the turn takes several frames")
         assertAt(EAST_OF_NEXT, frames.last().marker)
         assertEquals(90f, frames.last().rotation, 0.1f)
+        assertEquals(1, frames.map { it.icon }.distinct().size, "the arrow is drawn once, not in every frame")
     }
 
     @Test
@@ -158,7 +160,8 @@ class TrackingFollowingTest {
         val after = nextFrames(SETTLED_FRAMES)
 
         assertAgree(before + after, isTurned = true)
-        val steps = (before.takeLast(5) + after.take(30)).zipWithNext { a, b -> b.marker.longitude - a.marker.longitude }
+        val longitudes = (before.takeLast(5) + after.take(30)).map { it.marker.longitude }
+        val steps = longitudes.zipWithNext { a, b -> b - a }
         assertTrue(steps.all { it > 0 }, "the way goes on in every frame: $steps")
         val whole = FURTHER_EAST.longitude - NEXT.longitude
         assertTrue(steps.all { it < whole / 10 }, "no step is a jump: $steps")

@@ -409,7 +409,7 @@ fun TrackingScreen(
                 onSizeChanged = { mapSize = it },
                 onMapReady = {
                     googleMapRef = it
-                    camera.map = it
+                    camera.shownMap.map = it
                 }
             )
 
@@ -554,7 +554,7 @@ private fun TrackingMap(
         )
     ) {
         // In the map's own composition, so it runs when the map was given this padding.
-        SideEffect { camera.mapPadding = padding }
+        SideEffect { camera.shownMap.padding = padding }
 
         if (state.plannedRoutePoints.isNotEmpty()) {
             RoutePolyline(
@@ -576,11 +576,11 @@ private fun TrackingMap(
         }
 
         locationToShow(state.currentPath)?.let { location ->
-            CurrentLocationMarker(
-                coordinates = location,
+            ShownLocationMarker(
+                camera = camera,
+                last = ShownLocation(location, state.pathHeading.degrees ?: 0.0),
                 // The picture is flat and the same in both views.
-                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving,
-                heading = state.pathHeading.degrees
+                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving
             )
         }
 
@@ -591,6 +591,13 @@ private fun TrackingMap(
             onMapReady(map)
         }
     }
+}
+
+/** On its own, as the shown location changes in every frame of a move. [last] is shown until there is one. */
+@Composable
+private fun ShownLocationMarker(camera: TrackingCamera, last: ShownLocation, isArrow: Boolean) {
+    val shown = camera.shownLocation ?: last
+    CurrentLocationMarker(coordinates = shown.coordinates, isArrow = isArrow, heading = shown.heading)
 }
 
 /** Hands [camera] each new [request] and each change of the map's camera. */
