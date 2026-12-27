@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -12,11 +13,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapColorScheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.MapOutlineWhite
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailColors
@@ -39,10 +45,11 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * The colors of a live session in both themes: the map's style, the planned and the traveled line, the
- * location dot and Pause.
+ * location dot, the card, Back, the chip, the controls and the finish card.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // The marker bitmaps and the drawn button have pixels only with it.
@@ -73,7 +80,8 @@ class TrackingScreenThemeTest {
         FakeGoogleMap.uninstallFactories()
     }
 
-    private fun showLiveSession() {
+    /** Opens the screen, which starts a session; it has no fix yet. */
+    private fun openScreen() {
         shadowOf(composeRule.activity.application).grantPermissions(
             Manifest.permission.POST_NOTIFICATIONS,
             Manifest.permission.ACCESS_FINE_LOCATION
@@ -84,7 +92,12 @@ class TrackingScreenThemeTest {
             onNavigateBack = {},
             inspectionMode = false,
             isDarkTheme = isDarkTheme
-        ).clickStart()
+        ).waitForIdle()
+    }
+
+    private fun showLiveSession() {
+        openScreen()
+        fixture.receiveLocation(START, millisAfterStart = 0L)
         fixture.receiveLocation(NEXT, millisAfterStart = 30_000L)
         robot.waitForIdle()
     }
@@ -110,18 +123,28 @@ class TrackingScreenThemeTest {
         assertEquals(colors.scheme.outline.toArgb(), fakeMap.polylines.first().color, "the planned route")
         assertEquals(colors.scheme.primary.toArgb(), fakeMap.polylines.last().color, "the recorded path")
         val dot = assertNotNull(fakeMap.markers.single().icon, "the location dot is a bitmap")
-        assertEquals(colors.scheme.primary.toArgb(), dot.getPixel(dot.width / 2, dot.height / 2))
+        assertEquals(colors.trail.location.toArgb(), dot.getPixel(dot.width / 2, dot.height / 2))
         assertEquals(MapOutlineWhite.toArgb(), dot.getPixel(dot.width / 2, 1))
     }
 
-    private fun assertPauseColors(colors: Colors) {
-        val label = composeRule.activity.getString(R.string.btn_tracking_pause)
-        val button = composeRule.onNode(hasText(label) and hasClickAction())
-        val bounds = button.fetchSemanticsNode().boundsInWindow
+    private fun assertButtonColors(@StringRes label: Int, container: Color, content: Color) {
+        val text = composeRule.activity.getString(label)
         // Left of the icon: inside the button's content padding.
-        val pixel = drawnWindow().getPixel((bounds.left + 12).roundToInt(), bounds.center.y.roundToInt())
-        assertEquals(colors.trail.warning.toArgb(), pixel)
-        assertEquals(colors.trail.onWarning, textColorOf(label))
+        assertEquals(container.toArgb(), pixelAtLeftOf(composeRule.onNode(hasText(text) and hasClickAction())), text)
+        assertEquals(content, textColorOf(text), text)
+    }
+
+    /** The color 12 px inside the left edge of [node], at half its height. */
+    private fun pixelAtLeftOf(node: SemanticsNodeInteraction): Int {
+        val bounds = node.fetchSemanticsNode().boundsInWindow
+        return drawnWindow().getPixel((bounds.left + 12).roundToInt(), bounds.center.y.roundToInt())
+    }
+
+    private fun assertInBothThemes(assertColors: (Colors) -> Unit) {
+        assertColors(colorsOf(isDark = false))
+        isDarkTheme.value = true
+        composeRule.waitForIdle()
+        assertColors(colorsOf(isDark = true))
     }
 
     private fun drawnWindow(): Bitmap {
@@ -156,12 +179,98 @@ class TrackingScreenThemeTest {
     @Test
     fun `Pause has the warning roles in both themes`() {
         showLiveSession()
-        assertPauseColors(colorsOf(isDark = false))
 
-        isDarkTheme.value = true
-        composeRule.waitForIdle()
+        assertInBothThemes { assertButtonColors(R.string.btn_tracking_pause, it.trail.warning, it.trail.onWarning) }
+    }
 
-        assertPauseColors(colorsOf(isDark = true))
+    @Test
+    fun `Stop, the card and Back have their roles in both themes`() {
+        showLiveSession()
+
+        assertInBothThemes { colors ->
+            assertButtonColors(R.string.btn_tracking_stop, colors.scheme.error, colors.scheme.onError)
+            val card = composeRule.onNodeWithTag(METRICS_CARD_TAG)
+            assertEquals(colors.scheme.surfaceContainer.toArgb(), pixelAtLeftOf(card), "the card")
+            assertEquals(colors.scheme.onSurface, textColorOf("00:30"))
+            assertEquals(colors.scheme.onSurfaceVariant, textColorOf("Distance"))
+            val back = composeRule.onNodeWithContentDescription("Back")
+            assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(back), "Back")
+        }
+    }
+
+    @Test
+    fun `the arrow of the 3D view is the location's blue with a white outline in both themes`() {
+        showLiveSession()
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+
+        assertInBothThemes { colors ->
+            val arrow = assertNotNull(fakeMap.markers.last { it.isOnMap }.icon, "the arrow is a bitmap")
+            assertTrue(arrow.height > arrow.width, "an arrow, not the dot")
+            assertEquals(colors.trail.location.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height / 2))
+            // The tip is the outline's.
+            assertEquals(MapOutlineWhite.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height * 3 / 44))
+        }
+    }
+
+    @Test
+    fun `the 2D and 3D button and Re-center have their roles in both themes`() {
+        val camera = MovingCamera(fakeMap)
+        showLiveSession()
+        listOf(
+            { camera.startByHand() },
+            { camera.moveByHandTo(CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 15f)) },
+            { camera.comeToRest() }
+        ).forEach { step ->
+            composeRule.runOnUiThread(step)
+            composeRule.waitForIdle()
+        }
+
+        assertInBothThemes { colors ->
+            val mapView = composeRule.onNodeWithContentDescription("Switch to 3D")
+            assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(mapView), "the 2D and 3D button")
+            assertButtonColors(R.string.btn_map_recenter, colors.scheme.surface, colors.scheme.primary)
+        }
+    }
+
+    @Test
+    fun `the Paused chip and Resume have their roles in both themes`() {
+        showLiveSession()
+        robot.clickPause().waitForIdle()
+
+        assertInBothThemes { colors ->
+            assertButtonColors(R.string.btn_tracking_resume, colors.scheme.primary, colors.scheme.onPrimary)
+            val chip = composeRule.onNodeWithTag(TRACKING_CHIP_TAG)
+            assertEquals(colors.trail.warningContainer.toArgb(), pixelAtLeftOf(chip), "the chip")
+            assertEquals(colors.trail.onWarningContainer, textColorOf("Paused"))
+        }
+    }
+
+    @Test
+    fun `Pause that cannot be tapped before the first fix hides the map under it in both themes`() {
+        openScreen()
+
+        assertInBothThemes { colors ->
+            assertButtonColors(
+                R.string.btn_tracking_pause,
+                container = colors.scheme.surfaceContainerHigh,
+                content = colors.scheme.onSurface.copy(alpha = 0.38f)
+            )
+        }
+    }
+
+    @Test
+    fun `the finish card has its roles in both themes`() {
+        openScreen()
+        fixture.receiveLocation(PLANNED_END, millisAfterStart = 30_000L)
+        robot.waitForIdle()
+
+        assertInBothThemes { colors ->
+            val card = composeRule.onNodeWithTag(FINISH_CARD_TAG)
+            assertEquals(colors.scheme.surfaceContainer.toArgb(), pixelAtLeftOf(card), "the finish card")
+            assertEquals(colors.scheme.onSurface, textColorOf("Route completed"))
+            assertEquals(colors.scheme.error, textColorOf("Discard"))
+            assertButtonColors(R.string.btn_tracking_finish, colors.scheme.primary, colors.scheme.onPrimary)
+        }
     }
 
     private companion object {

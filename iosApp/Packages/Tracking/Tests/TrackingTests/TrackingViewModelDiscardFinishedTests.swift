@@ -3,7 +3,7 @@
 //  TrackingTests
 //
 //  Discard of a Finished session: offered for Finished only (`domain`'s `canDiscard`), it deletes the session
-//  without saving it and tells the View to leave (it returns true; the View calls `dismiss()`, as after Stop).
+//  without saving it and tells the View to leave (it returns true; the View calls `dismiss()`).
 //
 
 import SharedKit
@@ -14,8 +14,7 @@ import XCTest
 @MainActor
 final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
 
-    /// A session with a loaded profile and both moving fixes, finished by the manager as at the route's end: the
-    /// ViewModel keeps observing, unlike after `onStopClicked()` (which only a leaving screen calls).
+    /// A session with a loaded profile and both moving fixes, finished by the manager as at the route's end.
     private func makeSessionFinishedByTheManager(sessionStore: FakeTrackingSessionStore) async -> TrackingSubject {
         let subject = makeSubject(
             updates: TrackingFixtures.movingUpdates,
@@ -33,7 +32,8 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
     }
 
     func test_canDiscardFinished_isOfferedForAFinishedSessionOnly() async {
-        let viewModel = makeSubject(updates: TrackingFixtures.movingUpdates).viewModel
+        let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
+        let viewModel = subject.viewModel
         XCTAssertFalse(viewModel.canDiscardFinished, "idle")
 
         viewModel.onStartClicked()
@@ -45,7 +45,9 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         XCTAssertFalse(viewModel.canDiscardFinished, "paused")
 
         viewModel.onStopClicked()
-        XCTAssertTrue(viewModel.trackingState is TrackingStateFinished)
+        XCTAssertFalse(viewModel.canDiscardFinished, "paused with the stop sheet open")
+
+        await finishAsAtTheRouteEnd(subject)
         XCTAssertTrue(viewModel.canDiscardFinished, "finished")
         XCTAssertTrue(viewModel.canFinish, "finished")
     }
@@ -88,8 +90,8 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
 
         // The screen leaves, but the shared manager is Idle: a Start begins a new session.
         viewModel.onStartClicked()
-        await waitUntil { viewModel.trackingState is TrackingStateTracking }
-        XCTAssertTrue(viewModel.canPause)
+        XCTAssertTrue(viewModel.trackingState is TrackingStateTracking)
+        await waitUntil { viewModel.canPause }
     }
 
     func test_onDiscardFinishedClicked_twice_discardsOnce() async {
@@ -134,14 +136,28 @@ final class TrackingViewModelDiscardFinishedTests: TrackingTestCase {
         XCTAssertEqual(store.clearCount, 1)
     }
 
-    func test_canDiscardFinished_isFalseWhileTheScreenLeavesThroughStop() async {
+    func test_onDiscardFinishedClicked_whileThePictureOfAFinishIsTaken_doesNothing() async {
+        let store = FakeTrackingSessionStore()
+        let viewModel = await makeSessionFinishedByTheManager(sessionStore: store).viewModel
+        viewModel.onSaveClicked(requestPicture: {}, onSaved: {})
+
+        XCTAssertFalse(viewModel.onDiscardFinishedClicked())
+
+        XCTAssertEqual(store.clearCount, 0)
+    }
+
+    func test_canDiscardFinished_isFalseWhileTheScreenLeavesThroughTheStopSheetsDiscard() async {
         let subject = makeSubject(updates: TrackingFixtures.movingUpdates)
         let viewModel = subject.viewModel
         viewModel.onStartClicked()
         await waitUntil { viewModel.currentPath.count == TrackingFixtures.movingPath.count }
 
+        viewModel.onStopClicked()
+
         viewModel.onDiscardClicked()
 
+        XCTAssertFalse(viewModel.canDiscardFinished)
+        await waitUntil { viewModel.trackingState is TrackingStateIdle }
         XCTAssertFalse(viewModel.canDiscardFinished)
     }
 }

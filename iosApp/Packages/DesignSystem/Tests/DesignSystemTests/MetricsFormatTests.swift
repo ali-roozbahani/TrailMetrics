@@ -77,6 +77,36 @@ final class MetricsFormatTests: XCTestCase {
         assertMilesAndMph(british)
     }
 
+    func test_distanceRoundedUp_raisesToTheNextShownDecimal() {
+        XCTAssertEqual(american.distanceRoundedUp(meters: 200), "0.13 mi")   // 0.1243 mi
+        XCTAssertEqual(british.distanceRoundedUp(meters: 200), "0.13 mi")
+        XCTAssertEqual(irish.distanceRoundedUp(meters: 200.2), "201 m")
+        XCTAssertEqual(irish.distanceRoundedUp(meters: 999.5), "1.00 km")
+        XCTAssertEqual(german.distanceRoundedUp(meters: 1_001), "1,01 km")
+    }
+
+    func test_distanceRoundedUp_keepsAnExactValue() {
+        XCTAssertEqual(irish.distanceRoundedUp(meters: 200), "200 m")
+        XCTAssertEqual(irish.distanceRoundedUp(meters: 1_500), "1.50 km")
+        XCTAssertEqual(american.distanceRoundedUp(meters: 0), "0.00 mi")
+        XCTAssertEqual(american.distanceRoundedUp(meters: 1_609.344), "1.00 mi")
+        // 0.07 * 100 is 7.000000000000001 in floating point.
+        XCTAssertEqual(american.distanceRoundedUp(meters: 0.07 * 1_609.344), "0.07 mi")
+    }
+
+    func test_distanceRoundedUp_writesTheLocalesDigits() {
+        let egyptian = MetricsFormat(locale: Locale(identifier: "ar_EG"))
+        XCTAssertEqual(egyptian.distanceRoundedUp(meters: 200), egyptian.distance(meters: 200))
+        XCTAssertTrue(egyptian.distanceRoundedUp(meters: 200).contains("٢٠٠"))
+        XCTAssertEqual(egyptian.distanceRoundedUp(meters: 1_001), egyptian.distance(meters: 1_010))
+    }
+
+    func test_distanceRoundedUp_showsZeroForANegativeRestOrANonFiniteValue() {
+        XCTAssertEqual(irish.distanceRoundedUp(meters: -0.5), "0 m")
+        XCTAssertEqual(american.distanceRoundedUp(meters: -1), "0.00 mi")
+        XCTAssertEqual(irish.distanceRoundedUp(meters: .infinity), "0 m")
+    }
+
     func test_deDE_writesACommaAndKilometres() {
         XCTAssertEqual(german.distance(meters: 999.9), "999 m")
         XCTAssertEqual(german.distance(meters: 1_500), "1,50 km")

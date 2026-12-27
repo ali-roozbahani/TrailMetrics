@@ -65,4 +65,57 @@ final class TrackingAlertQueueTests: XCTestCase {
 
         XCTAssertEqual(queue.alerts, [.sessionNotSaved])
     }
+
+    // MARK: - The discard question
+
+    func test_theDiscardQuestion_isQueuedOnce_andAnErrorWaitsBehindIt() {
+        var queue = TrackingAlertQueue()
+        queue.enqueue(.discardQuestion)
+        queue.enqueue(.discardQuestion)
+
+        queue.enqueue(.error("Location unavailable"))
+
+        XCTAssertEqual(queue.alerts, [.discardQuestion, .error("Location unavailable")])
+        XCTAssertTrue(queue.dismiss(.discardQuestion))
+        XCTAssertEqual(queue.current, .error("Location unavailable"))
+    }
+
+    // MARK: - The stop sheet
+
+    func test_whileTheSheetComesUp_noAlertIsAskedFor_thenTheSheetShowsIt() {
+        var queue = TrackingAlertQueue()
+        queue.enqueue(.sessionNotSaved)
+        XCTAssertEqual(queue.alertOnScreen(isSheetRequested: false), .sessionNotSaved)
+        XCTAssertNil(queue.alertOnSheet(isSheetRequested: false))
+
+        XCTAssertNil(queue.alertOnScreen(isSheetRequested: true), "the sheet is asked for now")
+        XCTAssertNil(queue.alertOnSheet(isSheetRequested: true), "the sheet is not up yet")
+
+        queue.sheetAppeared()
+        XCTAssertNil(queue.alertOnScreen(isSheetRequested: true))
+        XCTAssertEqual(queue.alertOnSheet(isSheetRequested: true), .sessionNotSaved)
+    }
+
+    func test_whileTheSheetGoesAway_noAlertIsAskedFor_thenTheScreenShowsIt() {
+        var queue = TrackingAlertQueue()
+        queue.sheetAppeared()
+        queue.enqueue(.error("Location unavailable"))
+
+        XCTAssertNil(queue.alertOnScreen(isSheetRequested: false), "the sheet is still going away")
+        XCTAssertNil(queue.alertOnSheet(isSheetRequested: false))
+
+        queue.sheetWentAway()
+        XCTAssertEqual(queue.alertOnScreen(isSheetRequested: false), .error("Location unavailable"))
+    }
+
+    func test_theDiscardQuestion_goesWithTheSheetThatAskedIt() {
+        var queue = TrackingAlertQueue()
+        queue.sheetAppeared()
+        queue.enqueue(.discardQuestion)
+        queue.enqueue(.sessionNotSaved)
+
+        queue.sheetWentAway()
+
+        XCTAssertEqual(queue.alerts, [.sessionNotSaved])
+    }
 }

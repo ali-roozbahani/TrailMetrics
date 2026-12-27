@@ -3,13 +3,17 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
@@ -23,6 +27,7 @@ import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +62,18 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
     val userProfileRepository = FakeUserProfileRepository(PROFILE)
     val activityHistoryRepository = FakeActivityHistoryRepository()
     val store = FakeTrackingSessionStore()
+    val mapViewModeRepository = FakeMapViewModeRepository(MapViewMode.TwoD)
+
+    /** When set, clearing the stored session suspends until it is completed. */
+    var storeClearGate: CompletableDeferred<Unit>? = null
+
+    private val gatedStore = object : TrackingSessionStore by store {
+        override suspend fun clear() {
+            storeClearGate?.await()
+            store.clear()
+        }
+    }
+
     val sessionManager = TrackingSessionManager(
         locationRepository = locationRepository,
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
@@ -64,7 +81,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         speedCalculator = SpeedCalculator(),
         clock = clock,
         logger = FakeLogger(),
-        trackingSessionStore = store,
+        trackingSessionStore = gatedStore,
         scope = sessionScope
     )
 
@@ -77,6 +94,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
                 module {
                     single { sessionManager }
                     single<UserProfileRepository> { userProfileRepository }
+                    single<MapViewModeRepository> { mapViewModeRepository }
                     single { CalorieCalculator() }
                     single { TrackingMetricsUseCase(get()) }
                     single<Clock> { clock }
@@ -101,6 +119,24 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         locationRepository.emit(LocationUpdate.Success(coordinates, speedMetersPerSecond = null, accuracyMeters = null))
     }
 
+    /** The first fix comes at [START] at once, so the recorded time starts with the session. */
+    fun receiveFirstFixAtStart() = receiveLocation(START, millisAfterStart = 0L)
+
+    /**
+     * Two fixes short of the route's end, so the speed (it needs two) and the calories have values. The recorded time
+     * starts at the first one.
+     */
+    fun walkTwoFixes() {
+        receiveLocation(NEXT, millisAfterStart = 0L)
+        receiveLocation(NEAR_END, millisAfterStart = 60_000L)
+    }
+
+    /** 222 m in one minute, more than the 200 m a session needs to be saved. Without a plan it goes on. */
+    fun walkSaveableDistance() {
+        receiveFirstFixAtStart()
+        receiveLocation(END, millisAfterStart = 60_000L)
+    }
+
     /** Time passes with no location event: the monotonic clock and the coroutines' virtual time move together. */
     fun passTime(millis: Long) {
         clock.elapsedRealtimeMillis += millis
@@ -108,7 +144,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         testScheduler.runCurrent()
     }
 
-    /** The session is discarded by something other than this screen (as the notification's Stop does). */
+    /** The session is discarded by something other than this screen. */
     fun discardSessionElsewhere() {
         sessionScope.launch { sessionManager.discard() }
         testScheduler.runCurrent()
@@ -129,6 +165,9 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
         val PROFILE = UserProfile(weightKg = 70.0)
         val START = Coordinates(latitude = 52.000, longitude = 13.000)
         val NEXT = Coordinates(latitude = 52.001, longitude = 13.000)
+
+        /** ~56 m before the route's end: farther than the completion threshold (25 m). */
+        private val NEAR_END = Coordinates(latitude = 52.0015, longitude = 13.000)
 
         /** A short planned route from [START] to [END] (~222 m): reaching [END] completes it. */
         val END = Coordinates(latitude = 52.002, longitude = 13.000)

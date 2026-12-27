@@ -17,12 +17,14 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
     private var clockNow = Date(timeIntervalSinceReferenceDate: 1_000_000)
     private let uptimeOrigin = ContinuousClock.now
     private lazy var uptimeNow = uptimeOrigin
+    private let sleeper = ManualSleeper()
 
     private func makeController(_ client: FakeLiveActivityClient) -> TrackingLiveActivityController {
         TrackingLiveActivityController(
             client: client,
             now: { [weak self] in self?.clockNow ?? .distantPast },
             uptime: { [weak self] in self?.uptimeNow ?? ContinuousClock.now },
+            sleep: { [sleeper] duration in try await sleeper.sleep(duration) },
             // Metric texts whatever the simulator's locale (D9): in en_US 1 m and 2 m both show "0.00 mi", so an update
             // that changes the distance by a metre would not be sent and the throttle cases would not see it.
             locale: Locale(identifier: "en_IE")
@@ -111,6 +113,49 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         XCTAssertEqual(client.endCalls, [.init(id: "orphan", finalState: nil, dismissal: .immediate)])
     }
 
+    // MARK: - The Activity an ended process left for a restored Paused session
+
+    private func updatePaused(_ controller: TrackingLiveActivityController) {
+        controller.update(distanceMeters: 30, elapsedMillis: 7_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+    }
+
+    func test_aRestoredPausedSession_takesOverTheActivity_showsItPaused_andResumeGoesOnWithIt() async {
+        let client = FakeLiveActivityClient(existingIDs: ["left", "older"])
+        let controller = makeController(client)
+
+        updatePaused(controller)
+        await waitUntil { client.updates.count == 1 && client.endCalls.count == 1 }
+
+        XCTAssertEqual(client.updatedIDs, ["left"])
+        XCTAssertEqual(client.updates.first?.state, .init(
+            distanceMeters: 30,
+            currentSpeedMetersPerSecond: nil,
+            timerStart: origin.addingTimeInterval(-7),
+            pausedAt: origin
+        ))
+        XCTAssertNil(client.updates.first?.staleDate)
+        XCTAssertEqual(client.existingIDs, ["left"])
+
+        controller.start(activityType: "Running")
+        controller.update(distanceMeters: 30, elapsedMillis: 7_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        await waitUntil { client.updates.count == 2 }
+
+        XCTAssertEqual(client.requestedTypes, [], "No second Live Activity")
+        XCTAssertNil(client.updates.last?.state.pausedAt)
+        XCTAssertNotNil(client.updates.last?.staleDate)
+    }
+
+    func test_anActivityThatIsEnding_isNotTakenOver() async {
+        let client = FakeLiveActivityClient(existingIDs: ["left"])
+        let controller = makeController(client)
+        controller.end(distanceMeters: 30, elapsedMillis: 7_000, currentSpeedMetersPerSecond: nil)
+
+        updatePaused(controller)
+        await waitUntil { client.endCalls.count == 1 }
+
+        XCTAssertEqual(client.updatedIDs, [])
+    }
+
     func test_update_isSentToItsOwnActivityOnlyAndThrottled() async {
         let client = FakeLiveActivityClient(existingIDs: ["orphan"])
         let controller = makeController(client)
@@ -122,7 +167,7 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         controller.update(distanceMeters: 2, elapsedMillis: 2, currentSpeedMetersPerSecond: nil, isPaused: false)
         await waitUntil { !client.updatedIDs.isEmpty }
 
-        XCTAssertEqual(client.updatedIDs, ["new-1"], "The second update falls inside the 1 s throttle")
+        XCTAssertEqual(client.updatedIDs, ["new-1"], "The second update falls inside the 5 s minimum")
     }
 
     func test_endAllLiveActivities_endsEveryExistingActivityImmediately() async {
@@ -198,34 +243,80 @@ final class TrackingLiveActivityControllerTests: XCTestCase {
         ])
     }
 
+    // MARK: - Waiting for the first fix (D5): held at 0:00, but not as a paused session
+
+    func test_whileWaitingForTheFirstFix_theTimerStandsAtZeroAndTheActivityStaysLive() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+
+        controller.start(activityType: "Running", isWaitingForFirstFix: true)
+        clockNow = origin.addingTimeInterval(30)
+        uptimeNow = uptimeOrigin.advanced(by: .seconds(30))
+        controller.update(
+            distanceMeters: 0,
+            elapsedMillis: 0,
+            currentSpeedMetersPerSecond: nil,
+            isPaused: false,
+            isWaitingForFirstFix: true
+        )
+        controller.sendHeartbeat()
+        await waitUntil { !client.updates.isEmpty }
+
+        let atZero = TrackingActivityAttributes.ContentState(
+            distanceMeters: 0, currentSpeedMetersPerSecond: nil, timerStart: origin, pausedAt: origin
+        )
+        let staleInterval = TrackingLiveActivityController.staleInterval
+        XCTAssertEqual(client.requested, [.init(state: atZero, staleDate: origin.addingTimeInterval(staleInterval))])
+        XCTAssertEqual(
+            client.updates,
+            [.init(state: atZero, staleDate: origin.addingTimeInterval(30 + staleInterval))],
+            "The heartbeat alone: nothing new to show, but unlike a paused session it has a stale date"
+        )
+    }
+
+    func test_theFirstFix_startsTheTimerAtOnceFromZero() async {
+        let client = FakeLiveActivityClient()
+        let controller = makeController(client)
+        controller.start(activityType: "Running", isWaitingForFirstFix: true)
+        clockNow = origin.addingTimeInterval(30)
+        // Right after a heartbeat: the change is sent all the same.
+        controller.sendHeartbeat()
+
+        controller.update(distanceMeters: 5, elapsedMillis: 0, currentSpeedMetersPerSecond: 1, isPaused: false)
+        await waitUntil { client.updates.count == 2 }
+
+        XCTAssertEqual(client.updates.last?.state.timerStart, origin.addingTimeInterval(30))
+        XCTAssertNil(client.updates.last?.state.pausedAt, "The timer runs")
+    }
+
     func test_update_whenTheWallClockGoesBack_isThrottledByTheMonotonicClockOnly() async {
         let client = FakeLiveActivityClient()
         let controller = startedController(client)
         controller.update(distanceMeters: 1, elapsedMillis: 1_000, currentSpeedMetersPerSecond: nil, isPaused: false)
-        // The system time is set back an hour; 1.5 s pass on the monotonic clock.
+        // The system time is set back an hour; 5.5 s pass on the monotonic clock.
         clockNow = origin.addingTimeInterval(-3_600)
-        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(1_500))
+        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(5_500))
 
-        controller.update(distanceMeters: 2, elapsedMillis: 2_500, currentSpeedMetersPerSecond: nil, isPaused: false)
+        controller.update(distanceMeters: 2, elapsedMillis: 6_500, currentSpeedMetersPerSecond: nil, isPaused: false)
         await waitUntil { client.updates.count == 2 }
 
         XCTAssertEqual(client.updates.map(\.state.distanceMeters), [1, 2])
     }
 
-    func test_update_whenTheWallClockJumpsForward_isStillThrottledWithinOneSecond() async {
+    func test_update_whenTheWallClockJumpsForward_isStillThrottledWithinFiveSeconds() async {
         let client = FakeLiveActivityClient()
         let controller = startedController(client)
         controller.update(distanceMeters: 1, elapsedMillis: 1_000, currentSpeedMetersPerSecond: nil, isPaused: false)
-        // The system time jumps an hour forward; only 0.5 s pass on the monotonic clock.
+        // The system time jumps an hour forward; only 4.9 s pass on the monotonic clock.
         clockNow = origin.addingTimeInterval(3_600)
-        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(500))
-        controller.update(distanceMeters: 2, elapsedMillis: 1_500, currentSpeedMetersPerSecond: nil, isPaused: false)
-        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(1_000))
+        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(4_900))
+        controller.update(distanceMeters: 2, elapsedMillis: 5_900, currentSpeedMetersPerSecond: nil, isPaused: false)
+        uptimeNow = uptimeOrigin.advanced(by: .milliseconds(5_000))
 
-        controller.update(distanceMeters: 3, elapsedMillis: 2_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        controller.update(distanceMeters: 3, elapsedMillis: 6_000, currentSpeedMetersPerSecond: nil, isPaused: false)
         await waitUntil { client.updates.count == 2 }
 
-        // Only the update 1 s later on the monotonic clock is sent.
+        // Only the update 5 s later on the monotonic clock is sent.
         XCTAssertEqual(client.updates.map(\.state.distanceMeters), [1, 3])
     }
 

@@ -3,108 +3,100 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.gms.maps.CameraUpdateFactory
+import androidx.lifecycle.withResumed
+import androidx.lifecycle.withStarted
 import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
-import com.google.maps.android.compose.rememberCameraPositionState
-import dev.roozbahani.trailmetrics.core.designsystem.component.ErrorSnackbarHost
-import dev.roozbahani.trailmetrics.core.designsystem.component.MetricCell
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
-import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
-import dev.roozbahani.trailmetrics.core.ui.format.rememberMetricTexts
+import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.pathLines
-import dev.roozbahani.trailmetrics.domain.usecase.ShownSpeed
-import dev.roozbahani.trailmetrics.domain.usecase.SpeedKind
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
+import dev.roozbahani.trailmetrics.feature.tracking.util.MapPadding
 import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshot
 import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshotBox
 import dev.roozbahani.trailmetrics.feature.tracking.util.saveSnapshotToFile
@@ -137,11 +129,52 @@ fun TrackingRoot(
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    val activity = LocalActivity.current
+    // View-local, kept through a recreation: what the user answered on this screen, never the permission itself.
+    var isLocationRefused by rememberSaveable { mutableStateOf(false) }
+    var showLocationRefusedForGood by rememberSaveable { mutableStateOf(false) }
+
     val locationPermission = rememberLocationPermissionRequest(
-        onGranted = { viewModel.onAction(TrackingAction.LocationPermissionGranted(initialStartPoint)) }
+        onGranted = { viewModel.onAction(TrackingAction.LocationPermissionGranted(initialStartPoint)) },
+        onRefused = {
+            isLocationRefused = true
+            showLocationRefusedForGood = isLocationRefusedForGood(activity)
+        }
+    )
+    val requestLocationAndStart: () -> Unit = remember(locationPermission, viewModel) {
+        {
+            locationPermission.request()
+            viewModel.onAction(TrackingAction.LocationRequested)
+        }
+    }
+
+    if (showLocationRefusedForGood) {
+        LocationRefusedForGoodDialog(
+            onOpenSettings = {
+                showLocationRefusedForGood = false
+                locationPermission.openAppSettings()
+            },
+            onDismiss = { showLocationRefusedForGood = false }
+        )
+    }
+
+    // The system shows one permission request at a time, and location comes first: a session means that its question
+    // was answered, or that none was needed.
+    AskForNotifications(
+        isDue = state.trackingState !is TrackingState.Idle || (isLocationRefused && !showLocationRefusedForGood),
+        snackBarHostState = snackBarHostState
     )
 
-    AskForNotificationsOnEntry(snackBarHostState)
+    // Only from a visible screen: Android refuses to start the foreground service from the background.
+    LaunchedEffect(state.isStartDue) {
+        if (state.isStartDue) lifecycleOwner.lifecycle.withStarted { requestLocationAndStart() }
+    }
+
+    // Resumed, not only started: a screen that is already on its way out is not resumed again, so it does not go back a
+    // second time, past the screen under it.
+    LaunchedEffect(state.isSessionGone) {
+        if (state.isSessionGone) lifecycleOwner.lifecycle.withResumed { currentOnNavigateBack() }
+    }
 
     // Lint flags Context.getString on LocalContext.current because a value read in composition goes stale when the
     // Configuration changes. Here it is read once per event, when the snackbar is shown, and not kept in state.
@@ -182,9 +215,9 @@ fun TrackingRoot(
         }
     }
 
-    val platformActions = remember(locationPermission, context, snapshotDispatcher) {
+    val platformActions = remember(requestLocationAndStart, context, snapshotDispatcher) {
         TrackingPlatformActions(
-            requestLocationAndStart = { locationPermission.request() },
+            requestLocationAndStart = requestLocationAndStart,
             saveSnapshot = { bitmap -> saveSnapshotToFile(context, bitmap, snapshotDispatcher) },
             navigateBack = { currentOnNavigateBack() }
         )
@@ -211,6 +244,16 @@ class TrackingPlatformActions(
     val navigateBack: () -> Unit
 )
 
+/** What the buttons of [SessionControls] and [FinishCard] do. */
+internal class TrackingBottomActions(
+    /** Pause, Resume and Stop. */
+    val onAction: (TrackingAction) -> Unit,
+    val onStart: () -> Unit,
+    /** Asks first: the recording is deleted. */
+    val onDiscard: () -> Unit,
+    val onFinish: () -> Unit
+)
+
 @Composable
 fun TrackingScreen(
     state: TrackingScreenState,
@@ -220,408 +263,407 @@ fun TrackingScreen(
     snackBarHostState: SnackbarHostState,
     platformActions: TrackingPlatformActions
 ) {
-    val cameraPositionState = rememberCameraPositionState()
-    val context = LocalContext.current
-
-    var showExitConfirmation by remember { mutableStateOf(false) }
     val hasActiveSession = state.canStop
 
-    BackHandler(enabled = hasActiveSession) {
-        showExitConfirmation = true
-    }
+    BackHandler(enabled = hasActiveSession) { onAction(TrackingAction.Stop) }
 
     val onBackRequested: () -> Unit = {
-        if (hasActiveSession) {
-            showExitConfirmation = true
-        } else {
-            platformActions.navigateBack()
-        }
+        if (hasActiveSession) onAction(TrackingAction.Stop) else platformActions.navigateBack()
     }
 
-    if (showExitConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showExitConfirmation = false },
-            title = { Text(stringResource(R.string.dialog_exit_tracking_title)) },
-            text = { Text(stringResource(R.string.dialog_exit_tracking_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showExitConfirmation = false
-                    onAction(TrackingAction.Stop)
-                    platformActions.navigateBack()
-                }) {
-                    Text(stringResource(R.string.dialog_exit_tracking_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitConfirmation = false }) {
-                    Text(stringResource(R.string.dialog_exit_tracking_dismiss))
-                }
-            }
-        )
-    }
-
-    var showDiscardConfirmation by remember { mutableStateOf(false) }
-    // A confirmation the session's end closed (a save, a discard elsewhere) is not opened again by the next finish.
-    LaunchedEffect(state.canDiscard) {
-        if (!state.canDiscard) showDiscardConfirmation = false
-    }
-
-    // Only while a finished session can be discarded: a dialog left open over a saved or discarded one does nothing.
-    if (showDiscardConfirmation && state.canDiscard) {
-        AlertDialog(
-            onDismissRequest = { showDiscardConfirmation = false },
-            title = { Text(stringResource(R.string.dialog_discard_finished_title)) },
-            text = { Text(stringResource(R.string.dialog_discard_finished_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardConfirmation = false
-                        onAction(TrackingAction.DiscardFinished)
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.dialog_discard_finished_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardConfirmation = false }) {
-                    Text(stringResource(R.string.dialog_discard_finished_dismiss))
-                }
-            }
-        )
-    }
-
-    LaunchedEffect(initialStartPoint) {
-        cameraPositionState.position = CameraPosition.fromLatLngZoom(
-            LatLng(initialStartPoint.latitude, initialStartPoint.longitude),
-            DEFAULT_ZOOM
-        )
-    }
-
-    var googleMapRef by remember { mutableStateOf<GoogleMap?>(null) }
-
-    // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves, so the
-    // update is built only once googleMapRef is set (and again for the latest path when it is).
-    // Not saveable on purpose: after process death the flag must be false again, so the restored
-    // session is fitted. A recreated screen (rotation) fits a path of 2+ points once more.
-    var pathAlreadySeen by remember { mutableStateOf(false) }
-    val displayMetrics = context.resources.displayMetrics
-
-    LaunchedEffect(state.currentPath, googleMapRef) {
-        if (googleMapRef == null) return@LaunchedEffect
-        val path = state.currentPath
-        val plan = cameraPlanFor(path, pathAlreadySeen)
-        if (path.isNotEmpty()) pathAlreadySeen = true
-        when (plan) {
-            CameraPlan.None -> Unit
-            CameraPlan.FollowLastPoint -> path.last().let { coordinates ->
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLng(LatLng(coordinates.latitude, coordinates.longitude))
-                )
-            }
-            // The screen size stands in for the map's, which may not be laid out yet (the size-less
-            // newLatLngBounds overload throws then).
-            CameraPlan.FitPath -> cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngBounds(
-                    LatLngBounds.builder().apply {
-                        path.forEach { include(LatLng(it.latitude, it.longitude)) }
-                    }.build(),
-                    displayMetrics.widthPixels,
-                    displayMetrics.heightPixels,
-                    FIT_PADDING_PX
-                )
-            )
-        }
-    }
-
-    val currentLocation = state.currentPath.lastOrNull()
-
-    // Set from a Finish tap until the snapshot path (or null) is delivered, so a repeated tap doesn't
+    // Set from a tap on Finish or Save until the snapshot path (or null) is delivered, so a repeated tap doesn't
     // write a second file. Leaving the composition cancels the save: its file is deleted, no Finish is sent.
     var isSnapshotPending by remember { mutableStateOf(false) }
     val snapshotScope = rememberCoroutineScope()
+    var googleMapRef by remember { mutableStateOf<GoogleMap?>(null) }
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val systemBars = WindowInsets.systemBars.asPaddingValues()
+    val besideBars = PaddingValues(
+        start = systemBars.calculateStartPadding(direction),
+        end = systemBars.calculateEndPadding(direction)
+    )
+    val topMargin = systemBars.calculateTopPadding() + TrailSpacing.space1
+    // Measured from the screen's edge, but never under a navigation bar that is higher than the margin.
+    val bottomMargin = maxOf(TrailSpacing.space5, systemBars.calculateBottomPadding())
+    var topAreaHeight by remember { mutableIntStateOf(0) }
+    var bottomAreaSize by remember { mutableStateOf(IntSize.Zero) }
+    val coveredInPortrait = PaddingValues(
+        start = besideBars.calculateStartPadding(direction) + TrailSpacing.space3,
+        top = topMargin + with(density) { topAreaHeight.toDp() },
+        end = besideBars.calculateEndPadding(direction) + TrailSpacing.space3,
+        bottom = bottomMargin + with(density) { bottomAreaSize.height.toDp() } + TrailSpacing.space2
+    )
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    HideStatusBarInLandscape()
+    var cutouts by remember { mutableStateOf(emptyList<IntRect>()) }
+    val edges = landscapeEdges(cutouts)
+    var landscapeCover by remember { mutableStateOf(LandscapeCover(0, 0, 0, 0, 0)) }
 
-    Scaffold { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            TrailGoogleMap(
-                cameraPositionState = cameraPositionState,
-                modifier = Modifier.onSizeChanged { mapSize = it }
-            ) {
-                if (state.plannedRoutePoints.isNotEmpty()) {
-                    RoutePolyline(
-                        points = state.plannedRoutePoints,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
+    val camera = rememberTrackingCamera(initialStartPoint)
+    val mapSizeInDp = with(density) { DpSize(mapSize.width.toDp(), mapSize.height.toDp()) }
+    val mapLayout = if (isLandscape) {
+        landscapeCover.toMapLayout(mapSizeInDp, density)
+    } else {
+        TrackingMapLayout(padding = coveredInPortrait, size = mapSizeInDp)
+    }
+    val isSaving = isSnapshotPending || state.isSaveStarted
+    TrackingCameraEffects(
+        camera = camera,
+        isMapReady = googleMapRef != null,
+        request = TrackingCameraRequest(
+            mode = state.mapViewMode,
+            isModeRead = state.knownMapViewMode != null,
+            heading = state.pathHeading.degrees,
+            location = state.currentPath.lastOrNull() ?: initialStartPoint,
+            isRecording = state.trackingState is TrackingState.Tracking,
+            isFollowing = camera.isFollowing,
+            isSaving = isSaving,
+            layout = mapLayout
+        ),
+        path = state.currentPath
+    )
+    val tilt = animateFloatAsState(
+        targetValue = if (camera.isTilted) 1f else 0f,
+        animationSpec = if (camera.isMoveAnimated) tween(TILT_PADDING_MILLIS) else snap(),
+        label = "tracking_map_tilt"
+    )
+    // Read only by the map, and at the tap on Save: the animation of the tilt does not recompose this screen.
+    val mapPadding: () -> PaddingValues = { camera.picturePadding ?: mapLayout.paddingAt(tilt.value, direction) }
 
-                if (state.traveledSegmentToDraw.isNotEmpty()) {
-                    RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
-                }
-
-                // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
-                // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
-                state.recordedLines.forEachIndexed { index, line ->
-                    key(index) {
-                        RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                CurrentLocationMarker(coordinates = currentLocation ?: initialStartPoint)
-
-                // MapEffect is the only maps-compose hook that exposes the raw GoogleMap,
-                // which the Finish button needs for its picture (finishSnapshot).
-                @OptIn(MapsComposeExperimentalApi::class)
-                MapEffect(Unit) { map ->
-                    googleMapRef = map
+    // Finish on the completed card and Save on the stop sheet.
+    val onSave: () -> Unit = {
+        val map = googleMapRef
+        val retainedPath = state.retainedSnapshotPath
+        if (retainedPath != null) {
+            // A failed save kept its file; the retry reuses it.
+            onAction(TrackingAction.Finish(retainedPath))
+        } else if (map == null) {
+            onAction(TrackingAction.Finish(null))
+        } else if (!isSnapshotPending) {
+            isSnapshotPending = true
+            val paddingAtTap = mapPadding()
+            camera.holdForPicture(paddingAtTap)
+            snapshotScope.launch {
+                try {
+                    // The picture has the dot in both views: the second frame comes after the arrow was replaced.
+                    repeat(2) { withFrameNanos { } }
+                    val filePath = map.finishSnapshot(
+                        path = state.currentPath,
+                        box = finishSnapshotBox(mapSize, density),
+                        padding = MapPadding.of(paddingAtTap, density, direction)
+                    )?.let { platformActions.saveSnapshot(it) }
+                    // Before the flag is cleared, so the camera does not go back between the picture and the save.
+                    onAction(TrackingAction.Finish(filePath))
+                } finally {
+                    isSnapshotPending = false
                 }
             }
+        }
+    }
 
-            FilledIconButton(
-                onClick = onBackRequested,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(16.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_navigate_back)
-                )
-            }
+    // The session must not change while its picture is taken; the ViewModel, which refuses the same once it saves,
+    // knows of the save only when the picture is there. Read at the tap: a second tap can come before the buttons
+    // are drawn disabled.
+    val onSessionAnswer: (TrackingAction) -> Unit = { if (!isSnapshotPending) onAction(it) }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                state.currentMetrics?.let { metrics ->
-                    MetricsDisplay(
-                        metrics = metrics,
-                        elapsedMillis = elapsedMillis,
-                        speed = state.shownSpeed,
-                        calories = state.calories
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+    // Saveable, so the question is still there after a rotation, as the sheet under it is.
+    var showDiscardConfirmation by rememberSaveable { mutableStateOf(false) }
+
+    if (state.isStopSheetShown) {
+        StopSheet(
+            state = state,
+            isSaving = isSnapshotPending || state.isSaveStarted,
+            maxWidth = if (isLandscape) landscapeSheetWidth(edges, mapSize, density) else null,
+            onSave = onSave,
+            onDiscard = { showDiscardConfirmation = true },
+            onAction = onSessionAnswer
+        )
+    }
+
+    val hasSessionToDiscard = state.canDiscard || state.isStopSheetShown
+    // A confirmation the session's end closed (a save, a discard elsewhere) is not opened again by the next one.
+    LaunchedEffect(hasSessionToDiscard) {
+        if (!hasSessionToDiscard) showDiscardConfirmation = false
+    }
+
+    // Only while there is a session to discard: a dialog left open over a saved or discarded one does nothing. After
+    // the sheet, so its window is above the sheet's.
+    if (showDiscardConfirmation && hasSessionToDiscard) {
+        DiscardDialog(
+            onConfirm = {
+                showDiscardConfirmation = false
+                onSessionAnswer(TrackingAction.Discard)
+            },
+            onDismiss = { showDiscardConfirmation = false }
+        )
+    }
+
+    // The flag goes with this node, so the screen may turn off again as soon as Tracking is left.
+    Surface(modifier = Modifier.fillMaxSize().keepScreenOn(), color = MaterialTheme.colorScheme.background) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            TrackingMap(
+                state = state,
+                camera = camera,
+                isSaving = isSaving,
+                contentPadding = mapPadding,
+                onSizeChanged = { mapSize = it },
+                onMapReady = {
+                    googleMapRef = it
+                    camera.shownMap.map = it
                 }
+            )
+            SystemGestureStrips(Modifier.fillMaxSize())
 
-                // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
-                // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
-                // its change at a Finish updates the card without animating it again.
+            val topActions = TrackingTopActions(
+                onBack = onBackRequested,
+                onSwitchMapView = { onAction(TrackingAction.SwitchMapView) }.takeIf { !isSaving }
+            )
+            val bottomActions = TrackingBottomActions(
+                onAction = onAction,
+                onStart = platformActions.requestLocationAndStart,
+                onDiscard = { showDiscardConfirmation = true },
+                onFinish = onSave
+            )
+            // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
+            // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
+            // its change at a Finish updates the card without animating it again.
+            val bottomArea: @Composable (Modifier) -> Unit = { modifier ->
                 AnimatedContent(
                     targetState = Triple(state.canSave, state.canDiscard, state.isSaveStarted),
+                    modifier = modifier.fillMaxWidth(),
                     contentKey = { (completed, discardable, _) -> completed to discardable },
                     transitionSpec = {
-                        (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut()
+                        (fadeIn() + slideInVertically { fullHeight -> fullHeight / 2 }) togetherWith fadeOut() using
+                            // The shadows reach outside of the content.
+                            SizeTransform(clip = false)
                     },
+                    contentAlignment = Alignment.BottomCenter,
                     label = "tracking_controls"
                 ) { (completed, discardable, saveStarted) ->
+                    val placed =
+                        if (isLandscape) Modifier.landscapeBottomArea(edges, isFinishCard = completed) else Modifier
+                    // The size of what is shown, at once and not during the animation. What fades out can still change:
+                    // the controls of a session that finished have no button left.
+                    val isLeaving = completed != state.canSave
+                    val measured = placed.onSizeChanged { if (!isLeaving) bottomAreaSize = it }
                     if (completed) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.msg_route_completed),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (discardable) {
-                                        OutlinedButton( // Asks first, the recording is deleted
-                                            onClick = { showDiscardConfirmation = true },
-                                            // Not while a Finish waits for its snapshot or saves the session.
-                                            enabled = !isSnapshotPending && !saveStarted,
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.error
-                                            )
-                                        ) {
-                                            Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(stringResource(R.string.btn_tracking_discard))
-                                        }
-                                    }
-                                    Button(
-                                        onClick = {
-                                            val map = googleMapRef
-                                            val retainedPath = state.retainedSnapshotPath
-                                            if (retainedPath != null) {
-                                                // A failed save kept its file; the retry reuses it.
-                                                onAction(TrackingAction.Finish(retainedPath))
-                                            } else if (map != null) {
-                                                if (!isSnapshotPending) {
-                                                    isSnapshotPending = true
-                                                    snapshotScope.launch {
-                                                        val filePath = try {
-                                                            val box = finishSnapshotBox(mapSize, density)
-                                                            map.finishSnapshot(state.currentPath, box)
-                                                                ?.let { platformActions.saveSnapshot(it) }
-                                                        } finally {
-                                                            isSnapshotPending = false
-                                                        }
-                                                        onAction(TrackingAction.Finish(filePath))
-                                                    }
-                                                }
-                                            } else {
-                                                onAction(TrackingAction.Finish(null))
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.btn_tracking_finish))
-                                    }
-                                }
-                            }
-                        }
+                        FinishCard(
+                            onFinish = bottomActions.onFinish,
+                            onDiscard = bottomActions.onDiscard.takeIf { discardable },
+                            // Not while a Finish waits for its snapshot or saves the session.
+                            isDiscardEnabled = !isSnapshotPending && !saveStarted,
+                            modifier = measured
+                        )
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (state.canStart) {
-                                Button(
-                                    onClick = { platformActions.requestLocationAndStart() }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PlayArrow,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_start))
-                                }
-                            }
-                            if (state.canPause) {
-                                Button(
-                                    onClick = { onAction(TrackingAction.Pause) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.trailColors.warning,
-                                        contentColor = MaterialTheme.trailColors.onWarning
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Pause,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_pause))
-                                }
-                            }
-                            if (state.canResume) {
-                                Button(
-                                    onClick = { onAction(TrackingAction.Resume) }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.PlayArrow,
-                                        contentDescription = null
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_resume))
-                                }
-                            }
-                            if (state.canStop) {
-                                Button( // Stop: asks first, with the same dialog as Back
-                                    onClick = { showExitConfirmation = true },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
-                                    )
-                                ) {
-                                    Icon(imageVector = Icons.Filled.Stop, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.btn_tracking_stop))
-                                }
-                            }
-                        }
+                        SessionControls(
+                            state = state,
+                            actions = bottomActions,
+                            modifier = measured,
+                            isStackNarrow = isLandscape
+                        )
                     }
                 }
             }
 
-            ErrorSnackbarHost(
-                hostState = snackBarHostState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            if (isLandscape) {
+                TrackingLandscapeLayout(
+                    overlays = LandscapeOverlays(
+                        card = {
+                            state.currentMetrics?.let { metrics ->
+                                MetricsDisplay(
+                                    metrics = metrics,
+                                    elapsedMillis = elapsedMillis,
+                                    speed = state.shownSpeed,
+                                    calories = state.shownCalories,
+                                    contentModifier = Modifier.verticalScroll(rememberScrollState())
+                                )
+                            }
+                        },
+                        back = { BackButton(topActions) },
+                        mapView = { MapViewButton(state, topActions) },
+                        chip = { StateChip(state) },
+                        messages = { LandscapeMessages(state.notStartedReason, snackBarHostState) },
+                        recenter = { if (!camera.isFollowing) RecenterButton(onClick = camera::recenter) }
+                    ),
+                    edges = edges,
+                    bottomArea = LandscapeBottomArea(
+                        size = bottomAreaSize,
+                        isFinishCard = state.canSave,
+                        content = { bottomArea(Modifier) }
+                    ),
+                    onCoverChanged = { landscapeCover = it },
+                    modifier = Modifier.fillMaxSize().onCutoutsChanged { cutouts = it }
+                )
+            } else {
+                TrackingTopArea(
+                    state = state,
+                    elapsedMillis = elapsedMillis,
+                    snackBarHostState = snackBarHostState,
+                    actions = topActions,
+                    onHeightChanged = { topAreaHeight = it },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(besideBars)
+                        .padding(top = topMargin)
+                )
+
+                if (!camera.isFollowing) {
+                    // On the line of the Google logo, which is at the left.
+                    RecenterButton(
+                        onClick = camera::recenter,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(besideBars)
+                            .padding(end = TrailSpacing.space3, bottom = coveredInPortrait.calculateBottomPadding())
+                    )
+                }
+
+                bottomArea(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(besideBars)
+                        .padding(horizontal = TrailSpacing.space3)
+                        .padding(bottom = bottomMargin)
+                )
+            }
         }
     }
 }
 
+/** The map and what is drawn on it. [contentPadding] is read here only, as it moves with the camera's tilt. */
 @Composable
-fun MetricsDisplay(
-    metrics: TrackingMetrics,
-    /** Read here only (a deferred read): a tick makes no new screen state, so it does not recompose the screen. */
-    elapsedMillis: () -> Long,
-    /** `domain`'s choice of speed: the last fix's while Tracking, the session's average while Paused and Finished. */
-    speed: ShownSpeed?,
-    calories: Double?,
-    modifier: Modifier = Modifier
+private fun TrackingMap(
+    state: TrackingScreenState,
+    camera: TrackingCamera,
+    isSaving: Boolean,
+    contentPadding: () -> PaddingValues,
+    onSizeChanged: (IntSize) -> Unit,
+    onMapReady: (GoogleMap) -> Unit
 ) {
-    // Remembered here, outside the Card's content where elapsedMillis() is read: the tick each second recomposes
-    // that content and reuses this instance; only a change of the composition's locale builds a new one.
-    val metricTexts = rememberMetricTexts()
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    val padding = contentPadding()
+    TrailGoogleMap(
+        cameraPositionState = camera.positionState,
+        modifier = Modifier.onSizeChanged(onSizeChanged),
+        controls = TrailMapControls(
+            contentPadding = padding,
+            zoomControlsEnabled = false,
+            compassEnabled = false,
+            // Nobody moves the map away under the picture.
+            gesturesEnabled = !isSaving,
+            // While following, a pinch zooms around the location instead of moving it away.
+            panWhileZoomingEnabled = !camera.isFollowing
+        )
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(
-                    label = stringResource(CoreStrings.label_distance),
-                    value = metricTexts.distance(metrics.distanceMeters),
-                    icon = Icons.Filled.Route,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCell(
-                    label = stringResource(CoreStrings.label_time),
-                    value = metricTexts.elapsedTime(elapsedMillis()),
-                    icon = Icons.Filled.Timer,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricCell(
-                    label = stringResource(
-                        when (speed?.kind) {
-                            SpeedKind.Average -> CoreStrings.label_average_speed
-                            SpeedKind.Current, null -> CoreStrings.label_speed
-                        }
-                    ),
-                    value = metricTexts.speed(speed?.metersPerSecond),
-                    icon = Icons.Filled.Speed,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCell(
-                    label = stringResource(CoreStrings.label_calories),
-                    value = metricTexts.calories(calories),
-                    icon = Icons.Filled.LocalFireDepartment,
-                    modifier = Modifier.weight(1f)
-                )
+        // In the map's own composition, so it runs when the map was given this padding.
+        SideEffect { camera.shownMap.padding = padding }
+
+        if (state.plannedRoutePoints.isNotEmpty()) {
+            RoutePolyline(
+                points = state.plannedRoutePoints,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+
+        if (state.traveledSegmentToDraw.isNotEmpty()) {
+            RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
+        }
+
+        // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
+        // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
+        state.recordedLines.forEachIndexed { index, line ->
+            key(index) {
+                RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
             }
         }
+
+        locationToShow(state.currentPath)?.let { location ->
+            ShownLocationMarker(
+                camera = camera,
+                last = ShownLocation(location, state.pathHeading.degrees ?: 0.0),
+                // The picture is flat and the same in both views.
+                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving
+            )
+        }
+
+        // MapEffect is the only maps-compose hook that exposes the raw GoogleMap,
+        // which the Finish button needs for its picture (finishSnapshot).
+        @OptIn(MapsComposeExperimentalApi::class)
+        MapEffect(Unit) { map ->
+            onMapReady(map)
+        }
     }
+}
+
+/** On its own, as the shown location changes in every frame of a move. [last] is shown until there is one. */
+@Composable
+private fun ShownLocationMarker(camera: TrackingCamera, last: ShownLocation, isArrow: Boolean) {
+    val shown = camera.shownLocation ?: last
+    CurrentLocationMarker(coordinates = shown.coordinates, isArrow = isArrow, heading = shown.heading)
+}
+
+/** Hands [camera] each new [request] and each change of the map's camera. */
+@Composable
+private fun TrackingCameraEffects(
+    camera: TrackingCamera,
+    isMapReady: Boolean,
+    request: TrackingCameraRequest,
+    path: List<Coordinates>
+) {
+    val hasPath = path.isNotEmpty()
+    SideEffect { if (!hasPath) camera.onNoPath() }
+
+    // CameraUpdateFactory throws until the Maps SDK is initialized, which a map existing proves, so the camera is moved
+    // only then. The path is a key by its presence alone: the request has its last point.
+    LaunchedEffect(camera, isMapReady, request, hasPath) {
+        if (isMapReady) camera.update(request, path)
+    }
+
+    LaunchedEffect(camera) {
+        val position = camera.positionState
+        snapshotFlow { Triple(position.isMoving, position.cameraMoveStartedReason, position.position) }
+            .collect { camera.onCameraChanged() }
+    }
+
+    LifecycleStartEffect(camera) {
+        camera.endCutOffGesture()
+        onStopOrDispose { camera.endCutOffGesture() }
+    }
+}
+
+@Composable
+private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            HideStatusBarInLandscape()
+            Text(stringResource(R.string.dialog_discard_title))
+        },
+        // On a low screen large text leaves less height than the message needs.
+        text = {
+            Text(stringResource(R.string.dialog_discard_message), Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text(stringResource(R.string.dialog_discard_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_discard_dismiss))
+            }
+        }
+    )
 }
 
 // Detekt counts private @Preview functions as unused; they are only used by the IDE preview.
 @Suppress("UnusedPrivateMember")
 @Preview(showBackground = true)
+@Preview(showBackground = true, device = "spec:width=411dp,height=891dp,orientation=landscape")
 @Composable
 private fun TrackingScreenPreview() {
     val plannedRoute = listOf(
@@ -664,20 +706,17 @@ private fun TrackingScreenPreview() {
     }
 }
 
-private typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
+internal typealias CoreStrings = dev.roozbahani.trailmetrics.core.ui.R.string
 
-private const val DEFAULT_ZOOM = 15f
-
-// Keeps the fitted path off the screen edge; well under half of any phone's width.
-private const val FIT_PADDING_PX = 120
+private const val TILT_PADDING_MILLIS = 300
 
 /**
- * Asks for the notification permission (API 33+) on entry, only when it is not granted at that moment. A refusal is
+ * Asks for the notification permission (API 33+) once [isDue], only when it is not granted at that moment. A refusal is
  * explained by a snackbar whose action opens the app's notification settings: without the permission, the
  * recording's notification and its Stop button are not shown.
  */
 @Composable
-private fun AskForNotificationsOnEntry(snackBarHostState: SnackbarHostState) {
+private fun AskForNotifications(isDue: Boolean, snackBarHostState: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val deniedMessage = stringResource(R.string.msg_notifications_denied)
@@ -705,8 +744,9 @@ private fun AskForNotificationsOnEntry(snackBarHostState: SnackbarHostState) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!isAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    LaunchedEffect(isDue) {
+        if (!isDue || isAsked) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {

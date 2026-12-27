@@ -66,7 +66,7 @@ Owner decision of 2026-12-10, for new comments and, by a second owner decision o
   (shared), #597 (iOS), #598 (tests) and their follow-ups. The counts before the cleanup are in
   `docs/quality/comment-style-survey.md`.
 - Why: a comment that repeats the code goes stale when the code changes and hides the comments that carry a reason.
-  Example: `MainActivity`'s `stopTrackingRequested` (who reads the flag, and why it pops back to Route) and
+  Example: `MainActivity`'s `stopTrackingRequested` (who forwards the request, and what the app then shows) and
   `trackingUiModule`'s `TrackingMetricsUseCase` note (why it is not registered there). Enforced: reviewer only
   (`pr-review`, item 19). Severity: important.
 

@@ -20,14 +20,19 @@ value class TokenColor(val argb: Int) {
         /** `waypoint`, the numbered pins' fill, the same in both themes. */
         val waypoint = TokenColor(Color.parseColor("#c62828"))
 
+        /** `location`, the dot and the arrow of the live location (design/tracking/spec.md). */
+        fun location(dark: Boolean) = TokenColor(Color.parseColor(if (dark) "#5b9cff" else "#1a73e8"))
+
         private const val RGB_MASK = 0xffffff
     }
 }
 
-/** A pin found in a screenshot, in dp: the bounds of its `waypoint` fill. */
+/** A pin, or the location's shape, found in a screenshot, in dp: the bounds of its fill. */
 data class FoundPin(val minX: Int, val maxX: Int, val minY: Int, val maxY: Int, val cells: Int) {
     /** The pin's tip, where the marker's point is: the bottom centre of its fill (the white outline is under it). */
     val tip: PointF get() = PointF((minX + maxX) / 2f, maxY + 1f)
+
+    val middle: PointF get() = PointF((minX + maxX + 1) / 2f, (minY + maxY + 1) / 2f)
 
     override fun toString(): String = "pin x $minX-$maxX y $minY-$maxY ($cells dp²)"
 }
@@ -64,24 +69,11 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         val columns = (width / density).toInt()
         val rows = (min(bottomPx, height) / density).toInt()
         if (columns <= 0 || rows <= 0) return emptyList()
-        val mask = BooleanArray(columns * rows) { cell ->
-            matches(
-                ((cell % columns + HALF) * density).toInt(),
-                ((cell / columns + HALF) * density).toInt(),
-                TokenColor.waypoint,
-                PIN_TOLERANCE
-            )
+        return areas(TokenColor.waypoint, PIN_TOLERANCE, columns, rows).filter { pin ->
+            pin.maxX - pin.minX + 1 in PIN_WIDTH_DP &&
+                pin.maxY - pin.minY + 1 in PIN_HEIGHT_DP &&
+                pin.cells >= PIN_MIN_CELLS
         }
-        val seen = BooleanArray(mask.size)
-        val pins = mutableListOf<FoundPin>()
-        for (start in mask.indices) {
-            if (!mask[start] || seen[start]) continue
-            val pin = connectedArea(start, mask, seen, columns, rows)
-            val pinWidth = pin.maxX - pin.minX + 1
-            val pinHeight = pin.maxY - pin.minY + 1
-            if (pinWidth in PIN_WIDTH_DP && pinHeight in PIN_HEIGHT_DP && pin.cells >= PIN_MIN_CELLS) pins += pin
-        }
-        return pins
     }
 
     /**
@@ -99,6 +91,28 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
             )
         }
         return hits.toDouble() / SAMPLES
+    }
+
+    /** The location's dot or arrow inside its white outline; null when it is not on the screen. */
+    fun locationShape(dark: Boolean): FoundPin? =
+        areas(TokenColor.location(dark), LINE_TOLERANCE, (width / density).toInt(), (height / density).toInt())
+            .maxByOrNull { it.cells }
+            ?.takeIf { it.cells >= LOCATION_MIN_CELLS }
+
+    /** The areas of [color], read on a grid of one dp from the top left corner and joined by their edges. */
+    private fun areas(color: TokenColor, tolerance: Int, columns: Int, rows: Int): List<FoundPin> {
+        val mask = BooleanArray(columns * rows) { cell ->
+            matches(
+                ((cell % columns + HALF) * density).toInt(),
+                ((cell / columns + HALF) * density).toInt(),
+                color,
+                tolerance
+            )
+        }
+        val seen = BooleanArray(mask.size)
+        return mask.indices.mapNotNull { start ->
+            if (mask[start] && !seen[start]) connectedArea(start, mask, seen, columns, rows) else null
+        }
     }
 
     /** The share of the pixels inside [area] that have [color], from 0 to 1. */
@@ -133,6 +147,9 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         const val LINE_TOLERANCE = 28
         const val SHARE_TOLERANCE = 2
         const val PIN_MIN_CELLS = 200
+
+        /** The dot has about 150 inside its outline. */
+        const val LOCATION_MIN_CELLS = 60
         val PIN_WIDTH_DP = 16..44
         val PIN_HEIGHT_DP = 24..52
         const val SAMPLES = 11

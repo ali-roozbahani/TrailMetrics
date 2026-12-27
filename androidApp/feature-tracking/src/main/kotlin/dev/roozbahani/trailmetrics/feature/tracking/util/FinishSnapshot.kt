@@ -1,11 +1,14 @@
 package dev.roozbahani.trailmetrics.feature.tracking.util
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -15,34 +18,74 @@ import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * The picture of a finished activity, with the whole [path] inside [box] around its centre ([finishSnapshotBox]); null
- * when the map gives none. Without a network the map's tiles may never come: after [MAP_DRAW_LIMIT] the picture is
+ * when the map gives none. [padding] is the map's own, which moves what the camera shows off the picture's centre and
+ * is made up for here. Without a network the map's tiles may never come: after [drawLimit] the picture is
  * taken of what the map shows then. The camera stays where the picture was taken. Call it on the main thread.
  */
-internal suspend fun GoogleMap.finishSnapshot(path: List<Coordinates>, box: IntSize): Bitmap? {
+internal suspend fun GoogleMap.finishSnapshot(
+    path: List<Coordinates>,
+    box: IntSize,
+    padding: MapPadding,
+    drawLimit: Duration = MAP_DRAW_LIMIT
+): Bitmap? {
     if (path.isNotEmpty() && box.width > 0 && box.height > 0) {
-        showWholePath(path, box)
-        withTimeoutOrNull(MAP_DRAW_LIMIT) { awaitLoaded() }
+        showWholePath(path, box, padding)
+        withTimeoutOrNull(drawLimit) { awaitLoaded() }
     }
     return suspendCancellableCoroutine { continuation ->
         snapshot { bitmap -> continuation.resume(bitmap) }
     }
 }
 
-private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize) {
+private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize, padding: MapPadding) {
     val bounds = LatLngBounds.builder().apply {
         path.forEach { include(LatLng(it.latitude, it.longitude)) }
     }.build()
-    moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, box.width, box.height, 0))
+    // Flat and north up whatever view was shown: a fit into a turned map would leave out a part of the path.
+    if (cameraPosition.tilt != 0f || cameraPosition.bearing != 0f) {
+        val flat = CameraPosition.builder(cameraPosition).tilt(0f).bearing(0f).build()
+        moveCamera(CameraUpdateFactory.newCameraPosition(flat))
+    }
+    // The SDK takes the map's padding off the size a fit is given.
+    val width = box.width + padding.left + padding.right
+    val height = box.height + padding.top + padding.bottom
+    moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, width, height, 0))
     if (cameraPosition.zoom > MAX_ZOOM) moveCamera(CameraUpdateFactory.zoomTo(MAX_ZOOM))
+    // The path is now at the centre of the part the padding leaves free; the picture shows the whole map.
+    moveCamera(
+        CameraUpdateFactory.scrollBy((padding.left - padding.right) / 2f, (padding.top - padding.bottom) / 2f)
+    )
 }
 
-private suspend fun GoogleMap.awaitLoaded() = suspendCancellableCoroutine { continuation ->
-    setOnMapLoadedCallback { if (continuation.isActive) continuation.resume(Unit) }
-    continuation.invokeOnCancellation { setOnMapLoadedCallback(null) }
+/** The map's padding in pixels. */
+internal data class MapPadding(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    companion object {
+        fun of(padding: PaddingValues, density: Density, direction: LayoutDirection) = with(density) {
+            MapPadding(
+                left = padding.calculateLeftPadding(direction).roundToPx(),
+                top = padding.calculateTopPadding().roundToPx(),
+                right = padding.calculateRightPadding(direction).roundToPx(),
+                bottom = padding.calculateBottomPadding().roundToPx()
+            )
+        }
+    }
+}
+
+private suspend fun GoogleMap.awaitLoaded() {
+    try {
+        suspendCancellableCoroutine { continuation ->
+            setOnMapLoadedCallback { if (continuation.isActive) continuation.resume(Unit) }
+        }
+    } finally {
+        // Not in invokeOnCancellation: that runs on the thread that cancels, which is not the main one after a timeout
+        // on Compose's dispatcher, and the SDK throws there.
+        setOnMapLoadedCallback(null)
+    }
 }
 
 /**

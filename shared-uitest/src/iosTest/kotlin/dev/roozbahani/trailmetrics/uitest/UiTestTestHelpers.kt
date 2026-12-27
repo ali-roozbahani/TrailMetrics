@@ -10,6 +10,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import org.koin.mp.KoinPlatform
+import kotlin.test.assertFailsWith
 
 internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> = when {
     scenario.seedsSnapshot -> listOf(UiTestFixtures.seededActivityWithSnapshot)
@@ -18,6 +19,12 @@ internal fun initialHistory(scenario: UiTestScenario): List<ActivityRecord> = wh
         UiTestFixtures.streakActivities(checkNotNull(scenario.streakLastActiveDaysAgo))
     scenario.seedsHistory -> listOf(UiTestFixtures.seededActivity)
     else -> emptyList()
+}
+
+/** Makes the failing first save of a scenario that has one ([UiTestScenario.firstSaveFails]). */
+internal suspend fun useUpFailingSave(scenario: UiTestScenario, history: ActivityHistoryRepository) {
+    if (!scenario.firstSaveFails) return
+    assertFailsWith<UiTestSaveFailedException>("$scenario: first save") { history.saveActivity(newActivity) }
 }
 
 /** The scenarios whose session store is the in-memory fake (the others' is the production Room store). */

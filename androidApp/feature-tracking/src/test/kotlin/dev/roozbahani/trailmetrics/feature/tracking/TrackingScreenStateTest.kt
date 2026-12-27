@@ -5,9 +5,11 @@ import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.availableControls
+import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /** The derived properties of [TrackingScreenState], for every domain [TrackingState]. */
 class TrackingScreenStateTest {
@@ -103,24 +105,51 @@ class TrackingScreenStateTest {
 
     @Test
     fun `camera does nothing for an empty path`() {
-        assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = false))
-        assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = true))
+        listOf(false, true).forEach { isRecording ->
+            assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = false, isRecording))
+            assertEquals(CameraPlan.None, cameraPlanFor(emptyList(), pathAlreadySeen = true, isRecording))
+        }
     }
 
     @Test
-    fun `camera follows the first point of a live session`() {
-        assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = false))
+    fun `camera follows a live session from its first path on, with one point or more`() {
+        listOf(PATH.take(1), PATH).forEach { path ->
+            val plan = cameraPlanFor(path, pathAlreadySeen = false, isRecording = true)
+            assertEquals(CameraPlan.FollowLastPoint, plan, "for ${path.size} points")
+        }
     }
 
     @Test
-    fun `camera fits a path of two or more points once, when it is the first path seen`() {
-        assertEquals(CameraPlan.FitPath, cameraPlanFor(PATH, pathAlreadySeen = false))
+    fun `camera fits a restored path of two or more points once, when it is the first path seen`() {
+        assertEquals(CameraPlan.FitPath, cameraPlanFor(PATH, pathAlreadySeen = false, isRecording = false))
+        assertEquals(
+            CameraPlan.FollowLastPoint,
+            cameraPlanFor(PATH.take(1), pathAlreadySeen = false, isRecording = false)
+        )
     }
 
     @Test
     fun `camera follows the last point once a path was seen, so a live session is never fitted`() {
-        assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH, pathAlreadySeen = true))
-        assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = true))
+        listOf(false, true).forEach { isRecording ->
+            assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH, pathAlreadySeen = true, isRecording))
+            assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = true, isRecording))
+        }
+    }
+
+    @Test
+    fun `there is no location to show without a session or before the first fix`() {
+        assertNull(locationToShow(emptyList()))
+        // The first point is where the session was started.
+        assertNull(locationToShow(listOf(Coordinates(52.0, 13.0))))
+    }
+
+    @Test
+    fun `the location to show is the last point once there is a fix, also at the start point`() {
+        val start = Coordinates(52.0, 13.0)
+        val next = Coordinates(52.001, 13.0)
+
+        assertEquals(start, locationToShow(listOf(start, start)))
+        assertEquals(next, locationToShow(listOf(start, start, next)))
     }
 
     @Test
@@ -131,8 +160,11 @@ class TrackingScreenStateTest {
     }
 
     @Test
-    fun `canStart is true only when idle`() {
-        assertForEveryState(mapOf(IDLE to true, TRACKING to false, PAUSED to false, FINISHED to false)) { it.canStart }
+    fun `canStart is true only when idle and the recording could not start`() {
+        assertForEveryState(mapOf(IDLE to false, TRACKING to false, PAUSED to false, FINISHED to false)) { it.canStart }
+        assertForEveryState(mapOf(IDLE to true, TRACKING to false, PAUSED to false, FINISHED to false)) {
+            it.copy(notStartedReason = NotStartedReason.PermissionRefused).canStart
+        }
     }
 
     @Test
@@ -162,7 +194,12 @@ class TrackingScreenStateTest {
     fun `the controls are exactly what domain says, for every state and both restoring values`() {
         ALL_STATES.forEach { trackingState ->
             listOf(false, true).forEach { restoring ->
-                val state = TrackingScreenState(trackingState = trackingState, isRestoring = restoring)
+                // Start is offered in the not-started state only, so that one is compared.
+                val state = TrackingScreenState(
+                    trackingState = trackingState,
+                    isRestoring = restoring,
+                    notStartedReason = NotStartedReason.LocationUnavailable
+                )
                 val expected = trackingState.availableControls(isRestoring = restoring)
                 val message = "for $trackingState, restoring $restoring"
                 assertEquals(expected.canStart, state.canStart, message)
@@ -171,6 +208,24 @@ class TrackingScreenStateTest {
                 assertEquals(expected.canStop, state.canStop, message)
                 assertEquals(expected.canSave, state.canSave, message)
             }
+        }
+    }
+
+    @Test
+    fun `the stop sheet is shown for an open Stop request over a paused session only`() {
+        ALL_STATES.forEach { trackingState ->
+            val request = StopRequest(wasRecording = true)
+            val state = TrackingScreenState(trackingState = trackingState, stopRequest = request)
+            assertEquals(trackingState == PAUSED, state.isStopSheetShown, "for $trackingState")
+            assertFalse(state.copy(stopRequest = null).isStopSheetShown, "no request, for $trackingState")
+        }
+    }
+
+    @Test
+    fun `the stop sheet offers Save from 200 m on`() {
+        listOf(199.9 to false, 200.0 to true).forEach { (meters, isOffered) ->
+            val paused = TrackingState.Paused(METRICS.copy(distanceMeters = meters))
+            assertEquals(isOffered, TrackingScreenState(trackingState = paused).canSaveFromStopSheet, "at $meters m")
         }
     }
 

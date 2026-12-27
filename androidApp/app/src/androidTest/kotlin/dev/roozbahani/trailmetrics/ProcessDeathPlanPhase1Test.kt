@@ -3,15 +3,19 @@ package dev.roozbahani.trailmetrics
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
 /**
  * Phase 1 of the Route plan's process-death test (`tm-testing`, "Rules for `androidTest`", host-driven exception):
- * seeds a route plan, taps Start and sees the Tracking screen. It leaves the plan in the Room database on
- * purpose; the host then force-stops the app and runs [ProcessDeathPlanPhase2Test]. Run only by
- * `scripts/android-ui-tests.sh`, in that order. Not provable in one process: the claim is about the next process.
+ * seeds a route plan, taps Start and sees the Tracking screen record, with no second tap. It leaves the plan in the
+ * Room database on purpose, and no session: a stored one would be offered in place of Route in phase 2. The host then
+ * force-stops the app and runs [ProcessDeathPlanPhase2Test]. Run only by `scripts/android-ui-tests.sh`, in that order.
+ * Not provable in one process: the claim is about the next process.
  */
 @HostDrivenPhase
 @RunWith(AndroidJUnit4::class)
@@ -34,14 +38,17 @@ class ProcessDeathPlanPhase1Test {
         assertNotNull(start, "the Route screen does not show the seeded plan (no Start button)")
         start.click()
 
-        // Route's Start has the same label as Tracking's, so the Tracking screen is found by its Back button.
+        // Pause is only on a Tracking screen that records.
         assertNotNull(
-            plan.device.wait(Until.findObject(By.pkg(plan.packageName).desc("Back")), ProcessDeathPlan.WAIT_MS),
-            "the Tracking screen (its Back button) is not shown after Start"
+            plan.device.wait(Until.findObject(By.pkg(plan.packageName).text("Pause")), ProcessDeathPlan.WAIT_MS),
+            "the Tracking screen does not record after Route's Start (no Pause button)"
         )
+        assertIs<TrackingState.Tracking>(plan.manager.currentState.value, "the session after Route's Start")
+
+        runBlocking { plan.manager.discard() }
         assertNotNull(
-            plan.device.findObject(By.pkg(plan.packageName).text("Start")),
-            "the Tracking screen shows no Start button"
+            plan.device.wait(Until.findObject(By.text("Reset")), ProcessDeathPlan.WAIT_MS),
+            "the Tracking screen whose session was discarded did not go back to Route"
         )
     }
 }

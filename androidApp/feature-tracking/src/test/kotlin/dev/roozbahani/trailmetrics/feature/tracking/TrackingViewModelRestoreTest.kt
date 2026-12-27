@@ -1,12 +1,14 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
-import dev.roozbahani.trailmetrics.core.error.RouteUiError
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
@@ -18,6 +20,7 @@ import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import kotlinx.coroutines.CompletableDeferred
@@ -40,7 +43,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** [TrackingViewModel] over a stored session: what it restores, and when Start is allowed. */
+/** [TrackingViewModel] over a stored session: what it restores, and when a screen starts a session by itself. */
 class TrackingViewModelRestoreTest {
 
     private val testScheduler = TestCoroutineScheduler()
@@ -79,7 +82,8 @@ class TrackingViewModelRestoreTest {
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
     private fun TestScope.createViewModel(
         manager: TrackingSessionManager = newSessionManager(),
-        plannedRoutePoints: List<Coordinates> = emptyList()
+        plannedRoutePoints: List<Coordinates> = emptyList(),
+        savedStateHandle: SavedStateHandle = SavedStateHandle()
     ): TrackingViewModel {
         sessionManager = manager
         val viewModel = TrackingViewModel(
@@ -90,7 +94,9 @@ class TrackingViewModelRestoreTest {
             activityType = ActivityType.Cycling,
             plannedRoutePoints = plannedRoutePoints,
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            mapViewModeRepository = FakeMapViewModeRepository(),
+            savedStateHandle = savedStateHandle
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         testScheduler.runCurrent()
@@ -151,8 +157,9 @@ class TrackingViewModelRestoreTest {
     fun `a restored session starts no recording and no service`() = runTest(testScheduler) {
         storeSession(TrackingState.Tracking(METRICS))
 
-        createViewModel()
+        val viewModel = createViewModel()
 
+        assertFalse(viewModel.state.value.isStartDue)
         assertEquals(0, locationRepository.observeLocationUpdatesCalls)
         assertEquals(0, launcher.startCalls)
     }
@@ -181,6 +188,7 @@ class TrackingViewModelRestoreTest {
 
         assertEquals(running, viewModel.state.value.trackingState)
         assertFalse(viewModel.state.value.canStart)
+        assertFalse(viewModel.state.value.isStartDue)
     }
 
     // endregion
@@ -196,6 +204,7 @@ class TrackingViewModelRestoreTest {
 
             assertTrue(viewModel.state.value.isRestoring)
             assertFalse(viewModel.state.value.canStart)
+            assertFalse(viewModel.state.value.isStartDue)
             viewModel.onAction(TrackingAction.Start(START))
             viewModel.onAction(TrackingAction.LocationPermissionGranted(START))
             testScheduler.runCurrent()
@@ -205,14 +214,14 @@ class TrackingViewModelRestoreTest {
             gate.complete(Unit)
             testScheduler.runCurrent()
             assertFalse(viewModel.state.value.isRestoring)
-            assertTrue(viewModel.state.value.canStart)
+            assertTrue(viewModel.state.value.isStartDue)
         }
 
     @Test
-    fun `with nothing stored Start becomes possible and starts a session`() = runTest(testScheduler) {
+    fun `with nothing stored the start is due and starts a session`() = runTest(testScheduler) {
         val viewModel = createViewModel()
 
-        assertTrue(viewModel.state.value.canStart)
+        assertTrue(viewModel.state.value.isStartDue)
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
 
@@ -220,16 +229,13 @@ class TrackingViewModelRestoreTest {
     }
 
     @Test
-    fun `a failing load shows an error and Start becomes possible`() = runTest(testScheduler) {
+    fun `a failing load starts nothing by itself, and shows an error with Start`() = runTest(testScheduler) {
         store.loadFailure = IllegalStateException("unreadable")
-        val manager = newSessionManager()
-        val events = mutableListOf<TrackingEvent>()
-        val viewModel = createViewModel(manager)
-        // The error is sent while the ViewModel is created, so it is buffered until a collector subscribes.
-        events += collectEvents(viewModel)
-        testScheduler.runCurrent()
+        val viewModel = createViewModel()
 
-        assertEquals(listOf<TrackingEvent>(TrackingEvent.ShowError(RouteUiError.General)), events)
+        // The stored session may be there: only the user may start one that replaces it.
+        assertFalse(viewModel.state.value.isStartDue)
+        assertEquals(NotStartedReason.Failed, viewModel.state.value.notStartedReason)
         assertTrue(viewModel.state.value.canStart)
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
@@ -318,27 +324,28 @@ class TrackingViewModelRestoreTest {
     // region the next Tracking screen after a session ended
 
     @Test
-    fun `after Stop discarded the session a new ViewModel over the same manager shows Start`() =
+    fun `after the stop sheet discarded the session a new ViewModel over the same manager starts`() =
         runTest(testScheduler) {
             val manager = newSessionManager()
             val first = createViewModel(manager)
             first.onAction(TrackingAction.Start(START))
             testScheduler.runCurrent()
             first.onAction(TrackingAction.Stop)
+            first.onAction(TrackingAction.Discard)
             testScheduler.runCurrent()
             assertNull(store.stored)
 
             val second = createViewModel(manager)
 
             assertEquals(TrackingState.Idle, second.state.value.trackingState)
-            assertTrue(second.state.value.canStart)
+            assertTrue(second.state.value.isStartDue)
             second.onAction(TrackingAction.Start(START))
             testScheduler.runCurrent()
             assertIs<TrackingState.Tracking>(second.state.value.trackingState)
         }
 
     @Test
-    fun `after the route's end and a saved Finish a new ViewModel over the same manager shows Start`() =
+    fun `after the route's end and a saved Finish a new ViewModel over the same manager starts`() =
         runTest(testScheduler) {
             val manager = newSessionManager()
             val first = createViewModel(manager)
@@ -353,14 +360,14 @@ class TrackingViewModelRestoreTest {
 
             val second = createViewModel(manager)
 
-            assertTrue(second.state.value.canStart)
+            assertTrue(second.state.value.isStartDue)
             second.onAction(TrackingAction.Start(START))
             testScheduler.runCurrent()
             assertIs<TrackingState.Tracking>(second.state.value.trackingState)
         }
 
     @Test
-    fun `Finish with a failing clear still sends Saved and a new ViewModel over the same manager offers Start`() =
+    fun `Finish with a failing clear still sends Saved and a new ViewModel over the same manager starts`() =
         runTest(testScheduler) {
             val manager = newSessionManager()
             val first = createViewModel(manager)
@@ -378,7 +385,7 @@ class TrackingViewModelRestoreTest {
             assertEquals(1, activityHistoryRepository.savedActivities.size)
             val second = createViewModel(manager)
             assertEquals(TrackingState.Idle, second.state.value.trackingState)
-            assertTrue(second.state.value.canStart)
+            assertTrue(second.state.value.isStartDue)
         }
 
     @Test
@@ -395,7 +402,103 @@ class TrackingViewModelRestoreTest {
 
     // endregion
 
+    // region a screen that Android builds again after process death
+
+    /** What a new process gets of [saved]: a copy as it is now. */
+    private fun savedStateOf(saved: SavedStateHandle) =
+        SavedStateHandle(saved.keys().associateWith { key -> saved.get<Any?>(key) })
+
+    @Test
+    fun `a rebuilt screen shows its session Paused and starts nothing`() = runTest(testScheduler) {
+        val saved = SavedStateHandle()
+        createViewModel(savedStateHandle = saved).onAction(TrackingAction.Start(START))
+        testScheduler.runCurrent()
+
+        val rebuilt = createViewModel(savedStateHandle = savedStateOf(saved))
+
+        assertIs<TrackingState.Paused>(rebuilt.state.value.trackingState)
+        assertFalse(rebuilt.state.value.isStartDue)
+        assertFalse(rebuilt.state.value.isSessionGone)
+        assertEquals(1, launcher.startCalls, "the first screen's start only")
+    }
+
+    @Test
+    fun `a rebuilt screen whose session is no longer stored is left and starts nothing`() = runTest(testScheduler) {
+        val saved = SavedStateHandle()
+        createViewModel(savedStateHandle = saved).onAction(TrackingAction.Start(START))
+        testScheduler.runCurrent()
+        val copy = savedStateOf(saved)
+        sessionManager.discard()
+
+        val rebuilt = createViewModel(savedStateHandle = copy)
+
+        assertTrue(rebuilt.state.value.isSessionGone)
+        assertFalse(rebuilt.state.value.isStartDue)
+        assertFalse(rebuilt.state.value.canStart)
+    }
+
+    @Test
+    fun `a rebuilt screen that had not started keeps its reason and Start`() = runTest(testScheduler) {
+        val saved = SavedStateHandle()
+        createViewModel(savedStateHandle = saved).onAction(TrackingAction.LocationRequested)
+        testScheduler.runCurrent()
+
+        val rebuilt = createViewModel(savedStateHandle = savedStateOf(saved))
+
+        assertEquals(NotStartedReason.PermissionRefused, rebuilt.state.value.notStartedReason)
+        assertTrue(rebuilt.state.value.canStart)
+        assertFalse(rebuilt.state.value.isStartDue)
+        assertFalse(rebuilt.state.value.isSessionGone)
+    }
+
+    @Test
+    fun `a screen closed while the stored session was read offers Start when it is rebuilt`() =
+        runTest(testScheduler) {
+            store.loadGate = CompletableDeferred()
+            val saved = SavedStateHandle()
+            createViewModel(savedStateHandle = saved)
+            val copy = savedStateOf(saved)
+            store.loadGate = null
+
+            val rebuilt = createViewModel(savedStateHandle = copy)
+
+            assertFalse(rebuilt.state.value.isStartDue)
+            assertEquals(NotStartedReason.Failed, rebuilt.state.value.notStartedReason)
+            assertTrue(rebuilt.state.value.canStart)
+        }
+
+    // endregion
+
+    // region a session with no fix ends
+
+    @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
+    @Test
+    fun `an empty session that ends leaves nothing stored and never shows Paused or Finished`() =
+        runTest(testScheduler) {
+            val viewModel = createViewModel()
+            val states = mutableListOf<TrackingScreenState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.toList(states) }
+            viewModel.onAction(TrackingAction.Start(START))
+            testScheduler.runCurrent()
+            assertIs<TrackingState.Tracking>(store.stored)
+
+            repeat(UNAVAILABLE_THRESHOLD) {
+                locationRepository.emit(LocationUpdate.Unavailable(RouteError.LocationUnavailable()))
+            }
+            testScheduler.runCurrent()
+
+            assertEquals(NotStartedReason.LocationUnavailable, viewModel.state.value.notStartedReason)
+            assertNull(store.stored)
+            assertTrue(
+                states.none { it.trackingState is TrackingState.Paused || it.trackingState is TrackingState.Finished }
+            )
+        }
+
+    // endregion
+
     private companion object {
+        /** TrackingSessionManager reports a location issue after this many consecutive failures. */
+        const val UNAVAILABLE_THRESHOLD = 3
         const val NOW = 1_000_000L
         const val STORED_STARTED_AT = 777_000L
         val START = Coordinates(latitude = 52.000, longitude = 13.000)

@@ -71,8 +71,23 @@ struct ScreenPixels {
     let scale: CGFloat
     private let bytes: [UInt8]
 
+    init(uprightScreen: XCUIScreen) throws {
+        try self.init(image: Self.uprightImage(of: uprightScreen))
+    }
+
+    /// The whole screen as the user sees it: the screenshot of an app that is in landscape is cut in portrait.
+    static func uprightImage(of screen: XCUIScreen) -> UIImage {
+        let image = screen.screenshot().image
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
+    }
+
     init(screenshot: XCUIScreenshot) throws {
-        let image = screenshot.image
+        try self.init(image: screenshot.image)
+    }
+
+    init(image: UIImage) throws {
         guard let cgImage = image.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else {
             throw ScreenPixelsError.unreadable
         }

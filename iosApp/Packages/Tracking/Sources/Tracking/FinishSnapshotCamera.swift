@@ -7,6 +7,7 @@
 //
 
 import DesignSystem
+import SharedKit
 import UIKit
 
 enum FinishSnapshotCamera {
@@ -25,6 +26,11 @@ enum FinishSnapshotCamera {
     private static let cardFreeHeight: CGFloat = 64
     /// Room for the position dot and the card's round corners.
     private static let pathSideMargins: CGFloat = 48
+
+    /// The picture's camera on a path that fits at `zoom` around `center`: flat and north up, whatever the map shows.
+    static func position(center: Coordinates, zoom: Float) -> TrackingCameraPosition {
+        TrackingCameraPosition(target: center, zoom: min(zoom, maxZoom), bearing: 0, viewingAngle: 0)
+    }
 
     /// The size of the part of the map's picture, around its centre, that the History card neither crops nor covers.
     static func freeBox(mapSize: CGSize) -> CGSize {

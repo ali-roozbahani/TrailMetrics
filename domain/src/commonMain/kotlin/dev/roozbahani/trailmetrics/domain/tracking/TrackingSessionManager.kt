@@ -26,11 +26,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -71,9 +69,9 @@ class TrackingSessionManager(
     /**
      * One event each time the manager ends a session by itself at the end of its planned route, after the
      * state is [TrackingState.Finished], with that state's distance and time. Never raised by [stop],
-     * [discard], [discardLiveOrStored], [clearSession] or [restore]. Delivery: buffered, so an event with no
-     * collector is kept until one collects (nothing is lost in this process), and each event goes to one
-     * collector only, so collect it in one place.
+     * [discard], [clearSession] or [restore]. Delivery: buffered, so an event with no collector is kept until one
+     * collects (nothing is lost in this process), and each event goes to one collector only, so collect it in one
+     * place.
      */
     val sessionsEndedByItself: Flow<SessionEndedByItself> = _sessionsEndedByItself.receiveAsFlow()
 
@@ -94,21 +92,27 @@ class TrackingSessionManager(
     // collector that is still winding down when a new session starts keeps its own session's tracker.
     private var routeCompletion = SessionRouteCompletion(RouteCompletionTracker(emptyList()), hasPlan = false)
 
-    // Serializes the store's writes, and guards [clearedState].
-    private val storeMutex = Mutex()
+    internal val stopRequests = StopRequestHolder(_state)
 
-    // The state that was current when the stored session was cleared: a save of it still pending
-    // in the collector below must not bring the cleared session back.
-    private var clearedState: TrackingState? = null
+    /**
+     * The Stop the user has not answered yet, null while there is none. Opened by [requestStop] and
+     * [requestStopLiveOrStored], over a [TrackingState.Paused] session only. [closeStopRequest] closes it, and so does
+     * everything that answers it or ends the session: [start], [resume], [stop], [discard], [clearSavedSession], and a
+     * [clearSession] that ends the session. Not stored: after process death the session is Paused with no request.
+     */
+    val stopRequest: StateFlow<StopRequest?> = stopRequests.current
 
-    // Set when a session was discarded from memory (a Finished one by clearSession, any by discardLiveOrStored):
-    // this process's restore does not bring it back. A row left behind by a failed clear is for the next
-    // process to restore, not this one, or the saved session would come back as a Finished card.
+    private val sessionSaver =
+        SessionSaver(trackingSessionStore, _state, _sessionDetails, unsavedSessionWarning, logger)
+
+    // Set when a session was discarded from memory (by clearSession, which discard calls, or clearSavedSession): this
+    // process's restore does not bring it back. A row left behind by a failed clear is for the next process to
+    // restore, not this one, or the saved session would come back.
     private val isSessionDiscarded = MutableStateFlow(false)
 
     init {
         // Conflation is fine: the path is cumulative, so the latest state holds everything.
-        scope.launch { _state.collect { persist(it) } }
+        scope.launch { with(sessionSaver) { _state.collect { persist(it) } } }
     }
 
     fun start(startPoint: Coordinates, activityType: ActivityType) {
@@ -118,6 +122,7 @@ class TrackingSessionManager(
     /** As [start], for a session on [plannedRoute]; the plan is in [sessionDetails] and stored with the session. */
     fun start(startPoint: Coordinates, activityType: ActivityType, plannedRoute: List<Coordinates>) {
         consecutiveUnavailableCount = 0
+        stopRequests.close()
         unsavedSessionWarning.startSession()
         _sessionDetails.value = SessionDetails(activityType, clock.nowMillis(), plannedRoute)
         speedCalculator.reset()
@@ -141,7 +146,9 @@ class TrackingSessionManager(
      * and in a live session the launcher is started a second time, which both launchers allow.
      */
     fun resume() {
+        stopRequests.close()
         _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Resume(clock.elapsedRealtimeMillis()))
+        stopRequests.closeUnlessPaused()
         observeLocation()
         trackingServiceLauncher.start()
     }
@@ -152,38 +159,10 @@ class TrackingSessionManager(
         locationObservationJob?.cancel()
         // Before the dispatch: the save of the Finished state that follows must not raise it again.
         unsavedSessionWarning.endSession()
+        stopRequests.close()
         _state.dispatch(updateTrackingStateUseCase, TrackingEvent.Stop(clock.elapsedRealtimeMillis()))
+        stopRequests.closeUnlessPaused()
         trackingServiceLauncher.stop()
-    }
-
-    /**
-     * The Live Activity's Stop: discards the session as the in-app Stop does ([discard]), also in a process the
-     * system has just launched for it, where the session is only in the store ([restore] runs first when the
-     * state is [TrackingState.Idle]). With no session it does nothing. Unlike [discard], the stored session is
-     * cleared first, under the store's lock, and a failing load or clear is thrown with the session left as it
-     * was, in memory and in the store, so the next launch offers it. Only after the clear is the session ended
-     * in memory, straight to [TrackingState.Idle] (never through [TrackingState.Finished], so a screen that shows
-     * the session sees it end, not a Finish card), with no [sessionDetails] and no [routeProgress]. Not cancelled
-     * with the caller, as [discard].
-     */
-    @Throws(Exception::class, CancellationException::class)
-    suspend fun discardLiveOrStored() {
-        if (_state.value is TrackingState.Idle) restore()
-        if (_state.value is TrackingState.Idle) return
-        withContext(NonCancellable) {
-            storeMutex.withLock {
-                trackingSessionStore.clear()
-                locationObservationJob?.cancel()
-                val discarded = _state.getAndUpdate { TrackingState.Idle }
-                // A save of the discarded state still pending in the collector must not bring the session back.
-                clearedState = discarded
-                if (discarded !is TrackingState.Finished) trackingServiceLauncher.stop()
-                unsavedSessionWarning.endSession()
-                isSessionDiscarded.value = true
-                _sessionDetails.value = null
-                _routeProgress.value = null
-            }
-        }
     }
 
     /**
@@ -198,12 +177,11 @@ class TrackingSessionManager(
     suspend fun restore(): TrackingState {
         if (_state.value !is TrackingState.Idle || isSessionDiscarded.value) return _state.value
         // The read and the state change run under one hold of the store's lock, and the check above runs again
-        // inside it: a discard (discardLiveOrStored clears under the same lock) then runs wholly before this
-        // restore, which finds the session discarded, or wholly after it, and ends the restored session. Outside
-        // the lock, a discard that ran between the read and the state change was undone in memory (main's red run
+        // inside it: a discard or a save's clear (clearStoredSession holds the same lock) then never falls between
+        // the read and the state change, where the session it ended would come back in memory (main's red run
         // 46202062189). Nothing in here takes the lock again (it is not reentrant): the state collector saves in
         // its own coroutine, once this hold ends.
-        return storeMutex.withLock {
+        return sessionSaver.storeMutex.withLock {
             if (_state.value !is TrackingState.Idle || isSessionDiscarded.value) return@withLock _state.value
             val stored = trackingSessionStore.load()
             val restored = restoredState(stored?.state)
@@ -237,25 +215,33 @@ class TrackingSessionManager(
      * thrown, and the next process's restore offers the stored row again, which loses nothing; this
      * manager's own [restore] no longer does.
      */
-    suspend fun clearSession() {
-        var clearing: TrackingState = TrackingState.Idle
-        try {
-            storeMutex.withLock {
-                clearing = _state.value
-                clearedState = clearing
+    suspend fun clearSession() = clearStoredSession(endsPaused = false)
+
+    /** [clearSession], or [clearSavedSession] when it [endsPaused]. */
+    internal suspend fun clearStoredSession(endsPaused: Boolean) {
+        // The state changes under the store's lock too: a restore that waits for it finds the session discarded.
+        sessionSaver.storeMutex.withLock {
+            val clearing = _state.value
+            if (endsPaused && clearing is TrackingState.Tracking) return@withLock
+            sessionSaver.clearedState = clearing
+            try {
                 trackingSessionStore.clear()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (expected: Exception) {
+                logger.debug(TAG, "Clearing the stored session failed: ${expected::class.simpleName}")
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (expected: Exception) {
-            logger.debug(TAG, "Clearing the stored session failed: ${expected::class.simpleName}")
-        }
-        // Compare-and-set: a session started while the clear ran is not touched.
-        if (clearing is TrackingState.Finished) {
+            val isEnding = clearing is TrackingState.Finished || (endsPaused && clearing is TrackingState.Paused)
+            // A session that was started or resumed while the clear ran is not touched, nor is its request.
+            if (!isEnding || _state.value != clearing) return@withLock
+            stopRequests.close()
             val details = _sessionDetails.value
             if (_state.compareAndSet(clearing, TrackingState.Idle)) {
+                stopRequests.closeUnlessPaused()
                 isSessionDiscarded.value = true
-                // A Finished session restored in this process was never stopped here, so its warning ends here.
+                if (clearing is TrackingState.Paused) trackingServiceLauncher.stop()
+                // A Paused session, or a Finished one restored in this process, was never stopped here, so its
+                // warning ends here.
                 unsavedSessionWarning.endSession()
                 _sessionDetails.compareAndSet(details, null)
                 // No session, no progress: the next screen must not show this session's traveled segment.
@@ -273,26 +259,6 @@ class TrackingSessionManager(
     suspend fun discard() {
         if (_state.value !is TrackingState.Finished) stop()
         withContext(NonCancellable) { clearSession() }
-    }
-
-    private suspend fun persist(state: TrackingState) {
-        if (state is TrackingState.Idle) return
-        try {
-            storeMutex.withLock {
-                // A state that is no longer current is not written: the collector saves the current one next, and
-                // an older one it held while a discard cleared the store would bring the session back.
-                if (state != clearedState && state == _state.value) {
-                    trackingSessionStore.save(storedSession(state, _sessionDetails.value))
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (expected: Exception) {
-            // Tracking goes on and the next state is saved again; the user is told once per session that the
-            // recording may not be saved ([unsavedSessionWarning]).
-            logger.debug(TAG, "Saving the session failed: ${expected::class.simpleName}")
-            unsavedSessionWarning.onSaveFailed()
-        }
     }
 
     private fun observeLocation() {
@@ -322,10 +288,17 @@ class TrackingSessionManager(
                         val completion = sessionRouteCompletion.tracker.update(update.coordinates, _state.value)
                         if (sessionRouteCompletion.hasPlan) _routeProgress.value = completion.progress
                         if (completion.reachedNow) {
-                            stop()
-                            // stop() has cancelled this coroutine: trySend does not suspend.
-                            val finished = _state.value
-                            if (finished is TrackingState.Finished) {
+                            // Not stop(), which would also end a session that a Stop request paused since the state
+                            // was read above, and leave the request without a session to answer for.
+                            val finished = unsavedSessionWarning.endSessionWith {
+                                _state.finishIfTracking(updateTrackingStateUseCase, clock)
+                            }
+                            if (finished == null) {
+                                sessionRouteCompletion.tracker.onEndNotTaken()
+                            } else {
+                                locationObservationJob?.cancel()
+                                trackingServiceLauncher.stop()
+                                // This coroutine is cancelled now: trySend does not suspend.
                                 _sessionsEndedByItself.trySend(
                                     SessionEndedByItself(
                                         distanceMeters = finished.metrics.distanceMeters,
@@ -362,12 +335,18 @@ private fun MutableStateFlow<TrackingState>.dispatch(useCase: UpdateTrackingStat
     update { useCase(it, newEvent) }
 }
 
-private fun storedSession(state: TrackingState, details: SessionDetails?) = StoredTrackingSession(
-    state,
-    details?.activityType,
-    details?.startedAtEpochMillis,
-    details?.plannedRoute.orEmpty()
-)
+/** Finishes the session in one step if it is Tracking, and returns the state it ended in; null when it is not. */
+private fun MutableStateFlow<TrackingState>.finishIfTracking(
+    useCase: UpdateTrackingStateUseCase,
+    clock: Clock
+): TrackingState.Finished? {
+    val stop = TrackingEvent.Stop(clock.elapsedRealtimeMillis())
+    while (true) {
+        val tracking = value as? TrackingState.Tracking ?: return null
+        val finished = useCase(tracking, stop)
+        if (compareAndSet(tracking, finished)) return finished as? TrackingState.Finished
+    }
+}
 
 /**
  * The state a stored session comes back as: a Tracking or Paused one comes back Paused (a restored session never

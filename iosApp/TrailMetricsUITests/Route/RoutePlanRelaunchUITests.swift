@@ -29,9 +29,7 @@ final class RoutePlanRelaunchUITests: XCTestCase {
         let startTracking = scenarioApp.routeStartButton
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
-        XCTAssertTrue(
-            scenarioApp.trackingStartButton.waitForExistence(timeout: 10), "The Tracking screen was not shown"
-        )
+        XCTAssertTrue(scenarioApp.buttons["Pause"].waitForExistence(timeout: 10), "The Tracking screen does not record")
         scenarioApp.terminate()
 
         // A launch without a scenario argument (the locale only), as the system's relaunch: it reads the Room store

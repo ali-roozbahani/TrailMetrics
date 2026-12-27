@@ -4,18 +4,29 @@
     <string name="btn_tracking_pause">Pause</string>
     <string name="btn_tracking_resume">Resume</string>
     <string name="btn_tracking_stop">Stop</string>
-    <string name="msg_route_completed">Your journey is finished, Congrats!</string>
+    <string name="msg_route_completed">Route completed</string>
     <string name="btn_tracking_finish">Finish</string>
     <string name="btn_tracking_discard">Discard</string>
-    <string name="dialog_discard_finished_title">Discard this recording?</string>
-    <string name="dialog_discard_finished_message">The recording will be deleted and cannot be recovered.</string>
-    <string name="dialog_discard_finished_confirm">Discard</string>
-    <string name="dialog_discard_finished_dismiss">Cancel</string>
-    <string name="dialog_exit_tracking_title">Stop tracking?</string>
-    <string name="dialog_exit_tracking_message">This session will be discarded. Nothing is saved, and this cannot be undone.</string>
-    <string name="dialog_exit_tracking_confirm">Stop</string>
-    <string name="dialog_exit_tracking_dismiss">Cancel</string>
+    <string name="dialog_discard_title">Discard this recording?</string>
+    <string name="dialog_discard_message">The recording will be deleted and cannot be recovered.</string>
+    <string name="dialog_discard_confirm">Discard</string>
+    <string name="dialog_discard_dismiss">Cancel</string>
+    <string name="title_stop_sheet">Stop tracking?</string>
+    <!-- The recorded distance and time, e.g. "3.42 km · 21:08". -->
+    <string name="msg_stop_sheet_summary">%1$s · %2$s</string>
+    <!-- The distance with its unit, e.g. "200 m". -->
+    <string name="msg_stop_sheet_too_short">Record at least %1$s to save.</string>
+    <string name="btn_stop_sheet_save">Save</string>
     <string name="cd_navigate_back">Back</string>
+    <!-- The 2D/3D button names the view it switches to. -->
+    <string name="btn_map_2d">2D</string>
+    <string name="btn_map_3d">3D</string>
+    <string name="cd_switch_to_2d">Switch to 2D</string>
+    <string name="cd_switch_to_3d">Switch to 3D</string>
+    <string name="btn_map_recenter">Re-center</string>
+    <string name="msg_finding_location">Finding your location…</string>
+    <string name="msg_tracking_paused">Paused</string>
+    <string name="msg_location_permission_off">Location permission is off.</string>
     <string name="msg_session_not_saved">Your recording may not be saved. Finish and save it before you close the app.</string>
     <string name="msg_notifications_denied">Notifications are off: while a session records, TrailMetrics cannot show its notification with the Stop button.</string>
     <string name="btn_notification_settings">Settings</string>

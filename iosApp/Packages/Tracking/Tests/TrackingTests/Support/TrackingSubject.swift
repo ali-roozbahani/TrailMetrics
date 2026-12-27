@@ -21,6 +21,8 @@ struct TrackingSubject {
     let clock: FakeClock
     let sessionStore: FakeTrackingSessionStore
     let trackingSessionManager: TrackingSessionManager
+    /// On the manager's source of fixes, as in the app.
+    let getCurrentLocationUseCase: GetCurrentLocationUseCase
     /// The ViewModel's source of `isRestoring`; false unless the subject is made with `isRestoring: true`.
     let savedSessionOffer: SavedSessionOfferModel
     /// The ViewModel's Live Activity: what the controller sends is read here, ActivityKit is not touched.
@@ -35,6 +37,7 @@ struct TrackingSubject {
     ///   - sessionStore: the store behind the TrackingSessionManager.
     ///   - userProfileRepository: replaces the one built from `profile` and `isProfileStorageFailing`.
     ///   - isRestoring: whether the stored session is still being read (the model starts restoring).
+    ///   - opensRestoredSession: whether the screen is opened for an offered session, not with Start.
     ///   - isProfileStorageFailing: whether the user profile repository throws (see FakeUserProfileRepository).
     init(
         scope: SwiftTestScope,
@@ -47,6 +50,7 @@ struct TrackingSubject {
         sessionStore: FakeTrackingSessionStore = FakeTrackingSessionStore(),
         userProfileRepository: FakeUserProfileRepository? = nil,
         isRestoring: Bool = false,
+        opensRestoredSession: Bool = false,
         plannedRoutePoints: [Coordinates] = TrackingFixtures.plannedRoutePoints,
         changingLocationRepository: ChangingLocationRepository? = nil
     ) {
@@ -76,6 +80,8 @@ struct TrackingSubject {
             isRestoring: isRestoring
         )
         let liveActivityClient = FakeLiveActivityClient()
+        let getCurrentLocationUseCase = GetCurrentLocationUseCase(locationRepository: managerLocationRepository)
+        self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.liveActivityClient = liveActivityClient
         self.notificationCenter = notificationCenter
         self.viewModel = TrackingViewModel(
@@ -83,6 +89,7 @@ struct TrackingSubject {
             plannedRoutePoints: plannedRoutePoints,
             startPoint: TrackingFixtures.startPoint,
             storedSessionReadState: savedSessionOffer,
+            opensRestoredSession: opensRestoredSession,
             trackingSessionManager: trackingSessionManager,
             userProfileRepository: userProfileRepository,
             trackingMetricsUseCase: TrackingMetricsUseCase(calorieCalculator: calorieCalculator),
@@ -91,6 +98,7 @@ struct TrackingSubject {
                 calorieCalculator: calorieCalculator,
                 clock: clock
             ),
+            getCurrentLocationUseCase: getCurrentLocationUseCase,
             clock: clock,
             liveActivityClient: liveActivityClient,
             notificationCenter: notificationCenter

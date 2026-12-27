@@ -140,19 +140,6 @@ class TrackingSessionManagerSessionEndedByItselfTest {
     }
 
     @Test
-    fun `discardLiveOrStored emits nothing`() = runTest(testScheduler) {
-        val events = collectEvents()
-        startPlanned()
-        fix(ROUTE[1])
-
-        manager.discardLiveOrStored()
-        testScheduler.runCurrent()
-
-        assertIs<TrackingState.Idle>(manager.currentState.value)
-        assertEquals(emptyList(), events)
-    }
-
-    @Test
     fun `a plan-less session never emits`() = runTest(testScheduler) {
         val events = collectEvents()
         locationRepository.setUpdatesFlow(updates)

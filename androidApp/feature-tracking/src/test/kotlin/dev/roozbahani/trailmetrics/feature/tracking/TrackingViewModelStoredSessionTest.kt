@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
@@ -16,6 +17,7 @@ import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import kotlinx.coroutines.Dispatchers
@@ -35,8 +37,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * When [TrackingViewModel] clears the stored session: after a saved activity and on Stop (the screen
- * leaves right after it), never after a failed save, and not on a stop the route's end causes.
+ * When [TrackingViewModel] clears the stored session: after a saved activity and on Discard, never on
+ * Stop itself or after a failed save, and not on a stop the route's end causes.
  */
 class TrackingViewModelStoredSessionTest {
 
@@ -80,7 +82,9 @@ class TrackingViewModelStoredSessionTest {
             activityType = ActivityType.Cycling,
             plannedRoutePoints = emptyList(),
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            mapViewModeRepository = FakeMapViewModeRepository(),
+            savedStateHandle = SavedStateHandle()
         )
         testScheduler.runCurrent()
         return viewModel
@@ -137,13 +141,18 @@ class TrackingViewModelStoredSessionTest {
     }
 
     @Test
-    fun `Stop discards the session and clears the stored one`() = runTest(testScheduler) {
+    fun `Stop keeps the stored session and Discard in the stop sheet clears it`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
         assertNotNull(store.stored)
 
         viewModel.onAction(TrackingAction.Stop)
+        testScheduler.runCurrent()
+        assertIs<TrackingState.Paused>(store.stored)
+        assertEquals(0, store.clearCallCount)
+
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
 
         assertNull(store.stored)

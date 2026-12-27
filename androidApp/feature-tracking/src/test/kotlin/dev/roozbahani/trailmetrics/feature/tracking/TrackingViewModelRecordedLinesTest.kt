@@ -1,9 +1,11 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
@@ -75,7 +77,9 @@ class TrackingViewModelRecordedLinesTest {
             activityType = ActivityType.Running,
             plannedRoutePoints = emptyList(),
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            mapViewModeRepository = FakeMapViewModeRepository(),
+            savedStateHandle = SavedStateHandle()
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         testScheduler.runCurrent()

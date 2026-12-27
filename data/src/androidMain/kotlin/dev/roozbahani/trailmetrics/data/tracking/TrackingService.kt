@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.roozbahani.trailmetrics.data.R
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
+import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.Job
@@ -127,7 +128,8 @@ class TrackingService : LifecycleService(), KoinComponent {
 
     private fun buildNotification(state: TrackingState): Notification {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-        if (state is TrackingState.Tracking) {
+        // Not while the session waits for its first fix, where the recorded time starts: the chronometer would run on.
+        if (state is TrackingState.Tracking && !state.isWaitingForFirstFix()) {
             // The system chronometer counts from `when`, so the elapsed time advances with no notify(); the elapsed
             // is the one the screens show, so a notification re-posted at each fix does not jump.
             val elapsed = state.displayedElapsedMillis(SystemClock.elapsedRealtime())
@@ -143,13 +145,12 @@ class TrackingService : LifecycleService(), KoinComponent {
             .build()
     }
 
-    // Targets the app's launcher Activity (MainActivity, in the androidApp/app module —
-    // not referenced directly here, since `data` can't depend on `app`) rather than this
-    // Service, so tapping Stop matches the in-app Stop button's result exactly: it stops
-    // the session AND brings Route to the front, whether the app is foregrounded,
-    // backgrounded, or not running at all. MainActivity looks for ACTION_STOP_TRACKING to
-    // drive both the stop call and the navigation. That Activity is exported (it is the launcher), so the
-    // intent carries the secret of StopTrackingAuthorization: without it any app could send the same action.
+    // Targets the app's launcher Activity (MainActivity, in the androidApp/app module, which `data` cannot name), not
+    // this Service: Stop only pauses the session, and the stop sheet of the Tracking screen asks what becomes of it, so
+    // the app has to come to the front, whether it is in the foreground, in the background or not running at all.
+    // This service and its notification stay until the sheet is answered. That Activity is exported (it is the
+    // launcher), so the intent carries the secret of StopTrackingAuthorization: without it any app could send the same
+    // action.
     private fun buildStopPendingIntent(): PendingIntent {
         val stopIntent = launchIntent(this).apply {
             action = ACTION_STOP_TRACKING

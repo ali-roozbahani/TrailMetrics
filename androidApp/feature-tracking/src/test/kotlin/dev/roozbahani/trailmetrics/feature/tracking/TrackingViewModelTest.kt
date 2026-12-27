@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
@@ -20,6 +21,7 @@ import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import kotlinx.coroutines.CompletableDeferred
@@ -98,7 +100,9 @@ class TrackingViewModelTest {
             activityType = activityType,
             plannedRoutePoints = plannedRoutePoints,
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            mapViewModeRepository = FakeMapViewModeRepository(),
+            savedStateHandle = SavedStateHandle()
         )
         if (observeState) observeState(viewModel)
         testScheduler.runCurrent()
@@ -137,6 +141,13 @@ class TrackingViewModelTest {
         testScheduler.runCurrent()
     }
 
+    /** Start with the first fix at [START] at once, so the recorded time runs from Start. */
+    private fun startWithFirstFix(viewModel: TrackingViewModel) {
+        viewModel.onAction(TrackingAction.Start(START))
+        testScheduler.runCurrent()
+        receiveLocation(START, millisAfterStart = 0L)
+    }
+
     private fun receiveUnavailable(reason: RouteError) {
         locationRepository.emit(LocationUpdate.Unavailable(reason))
         testScheduler.runCurrent()
@@ -153,7 +164,7 @@ class TrackingViewModelTest {
     // region state transitions
 
     @Test
-    fun `initial state is Idle with no calories and only start enabled`() = runTest(testScheduler) {
+    fun `a new screen is Idle with no calories and starts by itself, with no Start offered`() = runTest(testScheduler) {
         val viewModel = createViewModel()
 
         val state = viewModel.state.value
@@ -161,7 +172,9 @@ class TrackingViewModelTest {
         assertNull(state.calories)
         assertNull(state.currentMetrics)
         assertEquals(emptyList(), state.currentPath)
-        assertTrue(state.canStart)
+        assertTrue(state.isStartDue)
+        assertFalse(state.canStart)
+        assertNull(state.notStartedReason)
         assertFalse(state.canPause)
         assertFalse(state.canResume)
         assertFalse(state.canStop)
@@ -187,13 +200,12 @@ class TrackingViewModelTest {
     @Test
     fun `location updates while tracking extend the path and the metrics`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
         val metrics = assertNotNull(viewModel.state.value.currentMetrics)
-        assertEquals(listOf(START, NEXT), viewModel.state.value.currentPath)
+        assertEquals(listOf(START, START, NEXT), viewModel.state.value.currentPath)
         assertEquals(60_000L, metrics.elapsedMillis)
         assertTrue(metrics.distanceMeters > 0.0)
     }
@@ -218,34 +230,35 @@ class TrackingViewModelTest {
     }
 
     @Test
-    fun `Stop while tracking discards the session and stops the tracking service`() = runTest(testScheduler) {
+    fun `Stop while tracking pauses the session and opens the stop sheet`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
+        assertFalse(viewModel.state.value.isStopSheetShown)
 
         viewModel.onAction(TrackingAction.Stop)
         testScheduler.runCurrent()
 
         val state = viewModel.state.value
-        assertEquals(TrackingState.Idle, state.trackingState)
-        assertNull(state.currentMetrics)
-        assertTrue(state.canStart)
-        assertFalse(state.canStop)
-        assertEquals(1, trackingServiceLauncher.stopCalls)
+        assertIs<TrackingState.Paused>(state.trackingState)
+        assertTrue(state.isStopSheetShown)
+        assertEquals(0, trackingServiceLauncher.stopCalls, "the session goes on, so its service stays")
     }
 
     @Test
-    fun `Stop while paused discards the session`() = runTest(testScheduler) {
+    fun `Stop while paused opens the stop sheet over the paused session`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
         viewModel.onAction(TrackingAction.Pause)
         testScheduler.runCurrent()
+        assertFalse(viewModel.state.value.isStopSheetShown)
 
         viewModel.onAction(TrackingAction.Stop)
         testScheduler.runCurrent()
 
-        assertEquals(TrackingState.Idle, viewModel.state.value.trackingState)
+        assertIs<TrackingState.Paused>(viewModel.state.value.trackingState)
+        assertTrue(viewModel.state.value.isStopSheetShown)
     }
 
     @Test
@@ -266,8 +279,7 @@ class TrackingViewModelTest {
     @Test
     fun `calories are null without a saved profile`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
@@ -291,8 +303,7 @@ class TrackingViewModelTest {
     fun `calories are computed from the profile weight and the average speed`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
@@ -310,8 +321,7 @@ class TrackingViewModelTest {
     fun `calories are kept while paused and once finished`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         val trackingCalories = assertNotNull(viewModel.state.value.calories)
 
@@ -329,8 +339,7 @@ class TrackingViewModelTest {
     fun `the state shows the domain result for the same state and weight and activity type`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         for (step in listOf({}, { viewModel.onAction(TrackingAction.Pause) }, { sessionManager.stop() })) {
             step()
@@ -347,8 +356,7 @@ class TrackingViewModelTest {
     fun `calories are recomputed whenever the metrics change`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         val firstCalories = assertNotNull(viewModel.state.value.calories)
 
@@ -366,8 +374,7 @@ class TrackingViewModelTest {
         val profileGate = CompletableDeferred<Unit>()
         userProfileRepository.getUserProfileGate = profileGate
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         assertNull(viewModel.state.value.calories)
 
@@ -382,8 +389,7 @@ class TrackingViewModelTest {
     fun `calories use the activity type the screen was opened with`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel(activityType = ActivityType.Running)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         receiveLocation(NEXT, millisAfterStart = 60_000L)
 
@@ -436,8 +442,7 @@ class TrackingViewModelTest {
     fun `finish saves the activity with the start time from Start and signals once`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         clock.nowMillis = ENDED_AT
         sessionManager.stop()
@@ -452,7 +457,7 @@ class TrackingViewModelTest {
         assertEquals(STARTED_AT, record.startedAtEpochMillis)
         assertEquals(ENDED_AT, record.endedAtEpochMillis)
         assertEquals(PLANNED_ROUTE, record.plannedRoutePoints)
-        assertEquals(listOf(START, NEXT), record.actualPath)
+        assertEquals(listOf(START, START, NEXT), record.actualPath)
         assertEquals(finished.metrics.distanceMeters, record.distanceMeters)
         assertEquals(finished.metrics.elapsedMillis, record.durationMillis)
         assertEquals(SNAPSHOT_PATH, record.snapshotFilePath)
@@ -505,8 +510,7 @@ class TrackingViewModelTest {
     fun `finish saves calories computed from the profile weight and the activity type`() = runTest(testScheduler) {
         userProfileRepository.userProfile = PROFILE
         val viewModel = createViewModel(activityType = ActivityType.Walking)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         receiveLocation(NEXT, millisAfterStart = 60_000L)
         sessionManager.stop()
         testScheduler.runCurrent()
@@ -622,8 +626,7 @@ class TrackingViewModelTest {
     fun `missing location permission is mapped to RequestLocationPermission`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.MissingLocationPermission()) }
 
@@ -634,8 +637,7 @@ class TrackingViewModelTest {
     fun `other location errors are mapped to ShowError`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.LocationUnavailable()) }
 
@@ -646,8 +648,7 @@ class TrackingViewModelTest {
     fun `a location error with no specific UI error is shown as a general error`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = collectEvents(viewModel)
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
 
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.DirectionsApiError(IllegalStateException())) }
 
@@ -657,8 +658,7 @@ class TrackingViewModelTest {
     @Test
     fun `location issues raised while nobody collects events are dropped`() = runTest(testScheduler) {
         val viewModel = createViewModel()
-        viewModel.onAction(TrackingAction.Start(START))
-        testScheduler.runCurrent()
+        startWithFirstFix(viewModel)
         repeat(UNAVAILABLE_THRESHOLD) { receiveUnavailable(RouteError.MissingLocationPermission()) }
 
         val events = collectEvents(viewModel)

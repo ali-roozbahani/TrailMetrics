@@ -61,22 +61,78 @@ final class TrackingMapPlanTests: XCTestCase {
 
     // MARK: - Camera
 
+    private func plan(_ path: [Coordinates], seen: Bool = false, isRecording: Bool = true) -> CameraPlan {
+        cameraPlan(for: path, pathAlreadySeen: seen, isRecording: isRecording)
+    }
+
     func test_cameraPlan_withNoPoint_doesNothing() {
-        XCTAssertEqual(cameraPlan(for: [], pathAlreadySeen: false), .none)
-        XCTAssertEqual(cameraPlan(for: [], pathAlreadySeen: true), .none)
+        XCTAssertEqual(plan([]), .none)
+        XCTAssertEqual(plan([], seen: true), .none)
     }
 
     func test_cameraPlan_restoredPathAsTheFirstPath_fitsOnce() {
-        XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: false), .fitPath)
-        XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: true), .followLastPoint)
+        XCTAssertEqual(plan(points, isRecording: false), .fitPath)
+        XCTAssertEqual(plan(points, seen: true, isRecording: false), .followLastPoint)
     }
 
     func test_cameraPlan_liveSessionStartingWithOnePoint_followsTheLastPoint() {
-        XCTAssertEqual(cameraPlan(for: [points[0]], pathAlreadySeen: false), .followLastPoint)
+        XCTAssertEqual(plan([points[0]]), .followLastPoint)
+    }
+
+    /// The first fix can come before the view's first update.
+    func test_cameraPlan_liveSessionFirstSeenWithSeveralPoints_followsTheLastPoint() {
+        XCTAssertEqual(plan(Array(points.prefix(2))), .followLastPoint)
+        XCTAssertEqual(plan(points), .followLastPoint)
     }
 
     func test_cameraPlan_everyLaterChangeOfALiveSession_followsTheLastPoint() {
-        XCTAssertEqual(cameraPlan(for: Array(points.prefix(2)), pathAlreadySeen: true), .followLastPoint)
-        XCTAssertEqual(cameraPlan(for: points, pathAlreadySeen: true), .followLastPoint)
+        XCTAssertEqual(plan(Array(points.prefix(2)), seen: true), .followLastPoint)
+        XCTAssertEqual(plan(points, seen: true), .followLastPoint)
+    }
+
+    // MARK: - The marker
+
+    /// The first point of a path is where the session was started, not a fix (`domain`'s `isWaitingForFirstFix`).
+    func test_theMarker_isAtTheLastFix_andThereIsNoneBeforeTheFirst() {
+        XCTAssertNil(trackingMarkerLocation(on: []))
+        XCTAssertNil(trackingMarkerLocation(on: [points[0]]))
+        XCTAssertEqual(trackingMarkerLocation(on: Array(points.prefix(2))), points[1])
+        XCTAssertEqual(trackingMarkerLocation(on: points), points[2])
+    }
+
+    // MARK: - The free part of the map
+
+    func test_mapPadding_isWhatTheCardAndTheControlsCover_withAGapUnderTheLogo() {
+        let padding = trackingMapPadding(mapEdges: 0...874, topMaxY: 168, controlsMinY: 794)
+
+        XCTAssertEqual(padding, UIEdgeInsets(top: 168, left: 0, bottom: 88, right: 0))
+    }
+
+    func test_mapPadding_isMeasuredFromTheMapsOwnEdges() {
+        let padding = trackingMapPadding(mapEdges: 10...810, topMaxY: 110, controlsMinY: 710)
+
+        XCTAssertEqual(padding, UIEdgeInsets(top: 100, left: 0, bottom: 108, right: 0))
+    }
+
+    func test_mapPadding_whenTheTopReachesTheControls_stillKeepsTheLogoAboveThem() {
+        let padding = trackingMapPadding(mapEdges: 0...667, topMaxY: 420, controlsMinY: 400)
+
+        XCTAssertEqual(padding, UIEdgeInsets(top: 400, left: 0, bottom: 275, right: 0))
+    }
+
+    func test_mapPadding_isZeroUntilTheScreenIsLaidOut() {
+        XCTAssertEqual(trackingMapPadding(mapEdges: 0...0, topMaxY: 0, controlsMinY: 0), .zero)
+        XCTAssertEqual(trackingMapPadding(mapEdges: 0...874, topMaxY: 168, controlsMinY: 0), .zero)
+        XCTAssertEqual(trackingMapPadding(mapEdges: 0...0, topMaxY: 168, controlsMinY: 794), .zero)
+    }
+
+    func test_fitMargin_is64_andLessWhereLittleOfTheMapIsFree() {
+        let phone = CGSize(width: 402, height: 874)
+        let usual = UIEdgeInsets(top: 168, left: 0, bottom: 88, right: 0)
+        let largeText = UIEdgeInsets(top: 474, left: 0, bottom: 300, right: 0)
+
+        XCTAssertEqual(trackingFitMargin(mapSize: phone, padding: usual), 64)
+        XCTAssertEqual(trackingFitMargin(mapSize: phone, padding: largeText), 25)
+        XCTAssertEqual(trackingFitMargin(mapSize: .zero, padding: usual), 0)
     }
 }

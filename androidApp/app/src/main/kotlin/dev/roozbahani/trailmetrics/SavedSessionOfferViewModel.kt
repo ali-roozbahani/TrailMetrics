@@ -6,9 +6,10 @@ import dev.roozbahani.trailmetrics.core.navigation.AppRoute
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.tracking.requestStopLiveOrStored
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,8 +21,11 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "SavedSessionOffer"
 
-/** The session that survived process death as the Tracking route that shows it; null when none or consumed. */
-data class SavedSessionOfferState(val offer: AppRoute.Tracking? = null)
+/**
+ * [offer]: the held session as the Tracking route that shows it; null when none or consumed. [offerNumber] tells two
+ * offers of the same session apart: the second can come before the consumed first one has left the composition.
+ */
+data class SavedSessionOfferState(val offer: AppRoute.Tracking? = null, val offerNumber: Int = 0)
 
 sealed interface SavedSessionOfferAction {
     /** The nav host navigated to the offer or found the back stack already on the Tracking screen. */
@@ -31,22 +35,15 @@ sealed interface SavedSessionOfferAction {
     data object OpenLiveSession : SavedSessionOfferAction
 
     /**
-     * The notification's Stop (MainActivity checked its secret): discard the session. It runs in the application
-     * scope, not in [androidx.lifecycle.viewModelScope]: the Activity, and this ViewModel with it, may be gone
-     * before the stored session is cleared.
+     * The notification's Stop (MainActivity checked its secret): opens the manager's Stop request, which pauses the
+     * session, and offers the session, whose Tracking screen shows the stop sheet. Nothing is discarded.
      */
-    data object DiscardSession : SavedSessionOfferAction
+    data object StopSession : SavedSessionOfferAction
 }
 
 sealed interface SavedSessionOfferEvent {
     /** The stored session could not be read: nothing is offered, and it stays stored for the next start. */
     data object RestoreFailed : SavedSessionOfferEvent
-
-    /**
-     * The notification's Stop could not discard the session: the screen is back on Route, and the session stays stored
-     * and is offered again by the next restore.
-     */
-    data object DiscardFailed : SavedSessionOfferEvent
 }
 
 /**
@@ -55,13 +52,11 @@ sealed interface SavedSessionOfferEvent {
  * recorded path as a navigation target. [SavedSessionOfferAction.OpenLiveSession] offers the current one again.
  * The offer stays in [state] until [SavedSessionOfferAction.OfferConsumed], so a recreated Activity or a
  * recomposition does not lose it and the ViewModel never offers it a second time.
- * [SavedSessionOfferAction.DiscardSession] drops the offer and discards the session in [applicationScope], the
- * process-wide scope.
+ * [SavedSessionOfferAction.StopSession] restores the session itself when this process does not hold it yet.
  */
 class SavedSessionOfferViewModel(
     private val trackingSessionManager: TrackingSessionManager,
-    private val logger: Logger,
-    private val applicationScope: CoroutineScope
+    private val logger: Logger
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SavedSessionOfferState())
@@ -70,60 +65,43 @@ class SavedSessionOfferViewModel(
     private val _events = Channel<SavedSessionOfferEvent>(Channel.BUFFERED)
     val events: Flow<SavedSessionOfferEvent> = _events.receiveAsFlow()
 
-    init {
-        viewModelScope.launch {
-            try {
-                _state.value = SavedSessionOfferState(offerFor(trackingSessionManager.restore()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (expected: Exception) {
-                logger.debug(TAG, "Restoring the stored session failed: ${expected::class.simpleName}")
-                _events.send(SavedSessionOfferEvent.RestoreFailed)
-            }
-        }
-    }
+    private val restoreAtLaunch: Job = offerSessionAfter { restore() }
 
     fun onAction(action: SavedSessionOfferAction) {
         when (action) {
-            SavedSessionOfferAction.OfferConsumed -> _state.update { SavedSessionOfferState() }
-            SavedSessionOfferAction.OpenLiveSession ->
-                _state.value = SavedSessionOfferState(offerFor(trackingSessionManager.currentState.value))
-            SavedSessionOfferAction.DiscardSession -> discardSession()
-        }
-    }
-
-    private fun discardSession() {
-        // The session being discarded is not offered any more: a restore at creation can have offered the live session
-        // just before the Root forwarded the Stop.
-        _state.update { SavedSessionOfferState() }
-        // Locals, so the coroutine that outlives this ViewModel does not hold it.
-        val manager = trackingSessionManager
-        val log = logger
-        val events = _events
-        applicationScope.launch {
-            try {
-                manager.discard()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (expected: Exception) {
-                // The scope has no handler, so an uncaught failure would end the process. The screen is
-                // already on its way back to Route; the stored session is offered again by the next restore, and
-                // the user is told (tm-robustness E4). A buffered channel: trySend never suspends, and with the
-                // ViewModel gone nothing collects it.
-                log.debug(
-                    TAG,
-                    "Discarding the session from the notification Stop failed: ${expected::class.simpleName}"
-                )
-                events.trySend(SavedSessionOfferEvent.DiscardFailed)
+            SavedSessionOfferAction.OfferConsumed -> _state.update { it.copy(offer = null) }
+            SavedSessionOfferAction.OpenLiveSession -> offerHeldSession()
+            SavedSessionOfferAction.StopSession -> {
+                // The Stop reads the store itself: one read, one offer, and one message if it fails.
+                restoreAtLaunch.cancel()
+                offerSessionAfter { requestStopLiveOrStored() }
             }
         }
     }
 
-    private fun offerFor(restored: TrackingState): AppRoute.Tracking? {
-        val metrics = when (restored) {
-            is TrackingState.Paused -> restored.metrics
-            is TrackingState.Finished -> restored.metrics
-            is TrackingState.Tracking -> restored.metrics
+    /** In [viewModelScope]: a Stop or restore cut off with the Activity has lost nothing, the session stays stored. */
+    private fun offerSessionAfter(prepare: suspend TrackingSessionManager.() -> Unit): Job = viewModelScope.launch {
+        try {
+            trackingSessionManager.prepare()
+            offerHeldSession()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (expected: Exception) {
+            logger.debug(TAG, "Restoring the stored session failed: ${expected::class.simpleName}")
+            _events.send(SavedSessionOfferEvent.RestoreFailed)
+        }
+    }
+
+    private fun offerHeldSession() {
+        val offer = offerFor(trackingSessionManager.currentState.value)
+        _state.update { SavedSessionOfferState(offer, it.offerNumber + 1) }
+    }
+
+    private fun offerFor(session: TrackingState): AppRoute.Tracking? {
+        val metrics = when (session) {
+            is TrackingState.Paused -> session.metrics
+            is TrackingState.Finished -> session.metrics
+            is TrackingState.Tracking -> session.metrics
             TrackingState.Idle -> return null
         }
         val startPoint = metrics.path.firstOrNull() ?: return null

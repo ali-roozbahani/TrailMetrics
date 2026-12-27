@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking.di
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
@@ -8,6 +9,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
@@ -21,6 +23,7 @@ import dev.roozbahani.trailmetrics.feature.tracking.TrackingAction
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingViewModel
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import kotlinx.coroutines.Dispatchers
@@ -73,12 +76,15 @@ class TrackingUiModuleTest {
             )
         }
         single<UserProfileRepository> { FakeUserProfileRepository(UserProfile(weightKg = 70.0)) }
+        single<MapViewModeRepository> { FakeMapViewModeRepository() }
         single<ActivityHistoryRepository> { activityHistoryRepository }
         single { CalorieCalculator() }
         single { TrackingMetricsUseCase(get()) }
         single<Clock> { clock }
         single<SnapshotFileDeleter> { FakeSnapshotFileDeleter() }
         single { SaveActivityUseCase(get(), get(), get()) }
+        // koinViewModel() gives the real one from the Activity's saved state.
+        factory { SavedStateHandle() }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement

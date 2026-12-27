@@ -1,9 +1,11 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
@@ -39,9 +41,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [TrackingAction.DiscardFinished]: offered for a finished session only (`domain`'s `canDiscard`), it deletes the
- * session without saving it and the screen leaves for the previous screen ([TrackingEvent.Discarded]), as after Stop
- * (owner decision of 2026-11-28; until then the screen stayed, Idle with Start offered).
+ * [TrackingAction.Discard] of a finished session, which the completed card offers (`domain`'s `canDiscard`): it deletes
+ * the session without saving it and the screen leaves for the previous screen ([TrackingEvent.Discarded]; owner
+ * decision of 2026-11-28, until then the screen stayed, Idle with Start offered). The Discard of a paused session is in
+ * [TrackingViewModelStopSheetTest].
  */
 class TrackingViewModelDiscardFinishedTest {
 
@@ -86,7 +89,9 @@ class TrackingViewModelDiscardFinishedTest {
             activityType = ActivityType.Cycling,
             plannedRoutePoints = emptyList(),
             clock = clock,
-            snapshotFileDeleter = snapshotFileDeleter
+            snapshotFileDeleter = snapshotFileDeleter,
+            mapViewModeRepository = FakeMapViewModeRepository(),
+            savedStateHandle = SavedStateHandle()
         )
         // state is stateIn(WhileSubscribed): keep a subscriber for the whole test.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
@@ -110,7 +115,7 @@ class TrackingViewModelDiscardFinishedTest {
     }
 
     @Test
-    fun `Discard is offered for a finished session only`() = runTest(testScheduler) {
+    fun `the completed card's Discard is offered for a finished session only`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         assertFalse(viewModel.state.value.canDiscard, "idle")
 
@@ -132,13 +137,13 @@ class TrackingViewModelDiscardFinishedTest {
     }
 
     @Test
-    fun `a discarded finished session becomes Idle, its stored copy is cleared and Start is offered`() =
+    fun `a discarded finished session becomes Idle, its stored copy is cleared and no Start is offered`() =
         runTest(testScheduler) {
             val viewModel = createViewModel()
             startAndFinishSession(viewModel)
             assertFalse(viewModel.state.value.canStart)
 
-            viewModel.onAction(TrackingAction.DiscardFinished)
+            viewModel.onAction(TrackingAction.Discard)
             testScheduler.runCurrent()
 
             assertEquals(TrackingState.Idle, viewModel.state.value.trackingState)
@@ -147,7 +152,9 @@ class TrackingViewModelDiscardFinishedTest {
             assertEquals(emptyList(), activityHistoryRepository.savedActivities)
             assertFalse(viewModel.state.value.canDiscard)
             assertFalse(viewModel.state.value.canSave)
-            assertTrue(viewModel.state.value.canStart)
+            assertFalse(viewModel.state.value.canStart)
+            assertFalse(viewModel.state.value.isStartDue)
+            assertFalse(viewModel.state.value.isSessionGone, "Discarded leaves the screen already")
         }
 
     // The screen leaves after a discard, but the shared manager is Idle: the next screen's Start begins a new session.
@@ -155,7 +162,7 @@ class TrackingViewModelDiscardFinishedTest {
     fun `Start after a discard begins a new session`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         startAndFinishSession(viewModel)
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
 
         start(viewModel)
@@ -171,7 +178,7 @@ class TrackingViewModelDiscardFinishedTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
         startAndFinishSession(viewModel)
 
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
 
         assertEquals(listOf<TrackingEvent>(TrackingEvent.Discarded), events)
@@ -179,31 +186,31 @@ class TrackingViewModelDiscardFinishedTest {
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
     @Test
-    fun `a DiscardFinished that does nothing emits no event, so the screen stays`() = runTest(testScheduler) {
+    fun `a Discard that does nothing emits no event, so the screen stays`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         val events = mutableListOf<TrackingEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
         start(viewModel)
 
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
 
         assertEquals(emptyList(), events)
     }
 
     @Test
-    fun `DiscardFinished does nothing while tracking or paused`() = runTest(testScheduler) {
+    fun `Discard does nothing while tracking, or paused without an open stop sheet`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         start(viewModel)
 
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
         assertIs<TrackingState.Tracking>(viewModel.state.value.trackingState)
         assertIs<TrackingState.Tracking>(store.stored)
 
         viewModel.onAction(TrackingAction.Pause)
         testScheduler.runCurrent()
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
         assertIs<TrackingState.Paused>(viewModel.state.value.trackingState)
         assertIs<TrackingState.Paused>(store.stored)
@@ -211,7 +218,7 @@ class TrackingViewModelDiscardFinishedTest {
     }
 
     @Test
-    fun `DiscardFinished does nothing while a Finish is saving the session`() = runTest(testScheduler) {
+    fun `Discard does nothing while a Finish is saving the session`() = runTest(testScheduler) {
         val viewModel = createViewModel()
         startAndFinishSession(viewModel)
         val gate = CompletableDeferred<Unit>()
@@ -219,7 +226,7 @@ class TrackingViewModelDiscardFinishedTest {
         viewModel.onAction(TrackingAction.Finish(snapshotFilePath = null))
         testScheduler.runCurrent()
 
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
         assertIs<TrackingState.Finished>(viewModel.state.value.trackingState)
         assertEquals(0, store.clearCallCount)
@@ -240,7 +247,7 @@ class TrackingViewModelDiscardFinishedTest {
         assertEquals(SNAPSHOT, viewModel.state.value.retainedSnapshotPath)
         assertEquals(emptyList(), snapshotFileDeleter.requestedPaths)
 
-        viewModel.onAction(TrackingAction.DiscardFinished)
+        viewModel.onAction(TrackingAction.Discard)
         testScheduler.runCurrent()
 
         assertEquals(listOf<String?>(SNAPSHOT), snapshotFileDeleter.completedPaths)

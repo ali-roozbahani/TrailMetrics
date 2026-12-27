@@ -63,7 +63,7 @@ class FakeGoogleMap {
     /** The lines added to the map, in order, with the color each has now. */
     val polylines = mutableListOf<FakePolyline>()
 
-    /** The markers added to the map, in order, with the icon and the position each has now, removed ones too. */
+    /** The markers added to the map, in order, with the icon, position and rotation each has now, removed ones too. */
     val markers = mutableListOf<FakeMarker>()
 
     /** The map's `MapColorScheme`; null until something sets it. */
@@ -166,11 +166,13 @@ class FakeGoogleMap {
 
     private fun addMarker(method: Method, options: MarkerOptions): Any {
         val marker = FakeMarker(options.title, options.icon?.let { bitmapOf(it.zza()) }, options.position)
+        marker.rotation = options.rotation
         markers += marker
         val delegate: Any = fakeDelegate(method.returnType) { called, args ->
             when (called.name) {
                 SET_MARKER_ICON -> marker.icon = bitmapOf(args?.firstOrNull())
                 SET_MARKER_POSITION -> marker.position = args?.firstOrNull() as LatLng
+                SET_MARKER_ROTATION -> marker.rotation = args?.firstOrNull() as Float
                 REMOVE_MARKER -> marker.isOnMap = false
             }
             // Marker.equals asks its delegate whether the other marker's is the same one.
@@ -232,6 +234,11 @@ class FakeGoogleMap {
             delegateMethodCalledBy("addMarker") {
                 checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.position =
                     LatLng(1.0, 1.0)
+            }
+        }
+        private val SET_MARKER_ROTATION: String by lazy {
+            delegateMethodCalledBy("addMarker") {
+                checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.rotation = 1f
             }
         }
         private val REMOVE_MARKER: String by lazy {
@@ -309,6 +316,10 @@ class FakeMarker(val title: String?, icon: Bitmap?, position: LatLng?) {
     var icon: Bitmap? = icon
         internal set
     var position: LatLng? = position
+        internal set
+
+    /** Degrees clockwise. */
+    var rotation: Float = 0f
         internal set
 
     /** False once the marker was removed. */

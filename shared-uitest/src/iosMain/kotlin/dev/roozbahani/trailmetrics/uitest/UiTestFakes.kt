@@ -5,15 +5,18 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
+import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
@@ -28,10 +31,12 @@ import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -46,28 +51,45 @@ import platform.Foundation.writeToFile
 /**
  * Reports [UiTestFixtures.start] as the current location. The update stream stays open like a
  * real GPS stream; when [walksRoute], it first emits one update per route point, in order, up to the second-to-last
- * one (the last point has the start's coordinates, which route progress cannot tell from index 0). When
- * [reportsIssueFirst], it first emits [ISSUE_UPDATES] unavailable updates (a location issue), records the issue in
- * [controls], and then emits one fix at the route's second point. When [holdsWalkUntilRelease], the walk waits for
+ * one (the last point has the start's coordinates, which route progress cannot tell from index 0). With an [issue], it
+ * emits [ISSUE_UPDATES] unavailable updates (a location issue) and records the issue in [controls], when and with which
+ * fixes [UiTestLocationIssue] says. When [holdsWalkUntilRelease], the walk waits for
  * [UiTestControls.releaseHeldCalls] first (through the scenario's held call), so a test chooses when the route ends.
- * With [onlyFix], it emits that one fix.
+ * With [onlyFix], it emits that one fix. With [fixesPerCollection], the first collection emits the first list, the next
+ * one the second, and a collection after the last list nothing.
  */
 internal class UiTestLocationRepository(
     private val walksRoute: Boolean,
     private val controls: UiTestControls,
-    private val reportsIssueFirst: Boolean = false,
+    private val issue: UiTestLocationIssue? = null,
     private val holdsWalkUntilRelease: Boolean = false,
-    private val onlyFix: Coordinates? = null
+    private val onlyFix: Coordinates? = null,
+    private val fixesPerCollection: List<List<Coordinates>>? = null
 ) : LocationRepository {
+    private val collections = MutableStateFlow(0)
+
     override suspend fun getCurrentLocation(): Result<Coordinates> = Result.success(UiTestFixtures.start)
 
     override fun observeLocationUpdates(): Flow<LocationUpdate> = flow {
-        if (reportsIssueFirst) {
-            repeat(ISSUE_UPDATES) { emit(LocationUpdate.Unavailable(RouteError.LocationUnavailable())) }
-            controls.markLocationIssueReported()
-            emit(fixAt(UiTestFixtures.route.points[1].coordinates))
+        val collection = collections.getAndUpdate { it + 1 }
+        when (issue) {
+            UiTestLocationIssue.AfterTheFirstFix -> {
+                emit(fixAt(UiTestFixtures.route.points[1].coordinates))
+                emitIssueOnceReleased()
+                emit(fixAt(UiTestFixtures.route.points[2].coordinates))
+            }
+            UiTestLocationIssue.InsteadOfTheFirstFix ->
+                if (collection == 0) {
+                    emitIssueOnceReleased()
+                } else {
+                    emit(fixAt(UiTestFixtures.route.points[1].coordinates))
+                }
+            null -> Unit
         }
         onlyFix?.let { emit(fixAt(it)) }
+        fixesPerCollection?.getOrNull(collection)?.forEach {
+            emit(fixAt(it, UiTestFixtures.PLANNED_SESSION_SPEED_METERS_PER_SECOND))
+        }
         if (walksRoute) {
             if (holdsWalkUntilRelease) controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
             UiTestFixtures.route.points.dropLast(1).forEach { point -> emit(fixAt(point.coordinates)) }
@@ -75,9 +97,18 @@ internal class UiTestLocationRepository(
         awaitCancellation()
     }
 
-    private fun fixAt(coordinates: Coordinates) = LocationUpdate.Success(
+    private suspend fun FlowCollector<LocationUpdate>.emitIssueOnceReleased() {
+        controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
+        repeat(ISSUE_UPDATES) { emit(LocationUpdate.Unavailable(RouteError.LocationUnavailable())) }
+        controls.markLocationIssueReported()
+    }
+
+    private fun fixAt(
+        coordinates: Coordinates,
+        speedMetersPerSecond: Float = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND
+    ) = LocationUpdate.Success(
         coordinates = coordinates,
-        speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
+        speedMetersPerSecond = speedMetersPerSecond,
         accuracyMeters = UiTestFixtures.WALK_ACCURACY_METERS
     )
 
@@ -95,7 +126,7 @@ internal class UiTestTrackingServiceLauncher : TrackingServiceLauncher {
 }
 
 /**
- * Returns [stored] (null for every scenario but the one with a saved session), after the hold of the
+ * Returns [stored] (null for every scenario but the ones with a saved session), after the hold of the
  * scenario that holds the read, and keeps nothing else,
  * so no UI test opens the Room database through the session store. A save throws as [sessionStore] says.
  */
@@ -104,9 +135,15 @@ internal class UiTestTrackingSessionStore(
     private val stored: StoredTrackingSession? = null,
     private val sessionStore: UiTestSessionStore = UiTestSessionStore.Empty
 ) : TrackingSessionStore {
+    private val hasSavedTracking = MutableStateFlow(false)
+
     override suspend fun save(session: StoredTrackingSession) {
+        if (session.state is TrackingState.Tracking) hasSavedTracking.value = true
         val fails = when (sessionStore) {
-            UiTestSessionStore.Empty, UiTestSessionStore.StoresPausedSession -> false
+            UiTestSessionStore.Empty, UiTestSessionStore.StoresPausedSession,
+            UiTestSessionStore.StoresPlannedSession -> false
+            UiTestSessionStore.StoresPausedSessionAndFailsAtStop ->
+                hasSavedTracking.value && session.state is TrackingState.Paused
             UiTestSessionStore.FailsEverySave -> true
             UiTestSessionStore.FailsSavesAfterLocationIssue -> controls.hasReportedLocationIssue
             // A scenario on the production store never builds this fake (UiTestModule's sessionStoreOf).
@@ -164,7 +201,8 @@ internal class UiTestDirectionsRepository(
 /**
  * Keeps the history in a [MutableStateFlow], so [observeActivities] reflects saves and deletes
  * at once. A save assigns the next id from a counter and appends the record; a delete removes
- * the record and counts even if the id is already gone, unless the scenario fails deletes.
+ * the record and counts even if the id is already gone, unless the scenario fails deletes. The first save of a scenario
+ * with [UiTestScenario.firstSaveFails] throws and adds nothing.
  */
 internal class UiTestActivityHistoryRepository(
     private val scenario: UiTestScenario,
@@ -178,6 +216,7 @@ internal class UiTestActivityHistoryRepository(
             else -> emptyList()
         }
     )
+    private val isNextSaveFailing = MutableStateFlow(scenario.firstSaveFails)
     private val lastId = MutableStateFlow(activities.value.maxOfOrNull { it.id } ?: 0L)
 
     init {
@@ -188,6 +227,7 @@ internal class UiTestActivityHistoryRepository(
     @Throws(Exception::class, CancellationException::class)
     override suspend fun saveActivity(activity: ActivityRecord): Long {
         controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
+        if (isNextSaveFailing.getAndUpdate { false }) throw UiTestSaveFailedException()
         val id = lastId.updateAndGet { it + 1 }
         activities.update { it + activity.copy(id = id) }
         controls.countSave()
@@ -237,9 +277,23 @@ internal class UiTestThemeModeRepository(private val unstorableTheme: ThemeMode?
     }
 }
 
+/** Starts at [MapViewMode.TwoD], already read, and keeps a chosen view for this launch only. */
+internal class UiTestMapViewModeRepository : MapViewModeRepository {
+    private val _mapViewMode = MutableStateFlow<MapViewMode?>(MapViewMode.TwoD)
+    override val mapViewMode: StateFlow<MapViewMode?> = _mapViewMode.asStateFlow()
+
+    @Throws(Exception::class, CancellationException::class)
+    override suspend fun setMapViewMode(mode: MapViewMode) {
+        _mapViewMode.value = mode
+    }
+}
+
 /** The failure of storing [UiTestScenario.unstorableTheme]. */
 internal class UiTestThemeWriteFailedException :
     Exception("UI test scenario FailedThemeWrite: the theme was not stored")
+
+/** The failure of the first save of a scenario with [UiTestScenario.firstSaveFails]. */
+internal class UiTestSaveFailedException : Exception("UI test scenario FailedSavesAtStop: the activity was not saved")
 
 /** The failure of every delete in [UiTestScenario.FailedDelete]. */
 internal class UiTestDeleteFailedException : Exception("UI test scenario FailedDelete: delete failed")

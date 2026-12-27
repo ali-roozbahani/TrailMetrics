@@ -6,8 +6,8 @@
 import XCTest
 
 /// The notification a session that ends by itself posts, and its tap. Scenario RouteEndReached: the location fake
-/// walks the planned route to its end once Start is tapped, so the manager ends the session by itself; the app
-/// uses the real notification client for it (every other scenario gets a fake), so the first Start of a fresh
+/// walks the planned route to its end once the Tracking screen has opened, so the manager ends the session by itself;
+/// the app uses the real notification client for it (every other scenario gets a fake), so the first session of a fresh
 /// simulator shows the system's permission alert, which `allowNotificationsIfAsked` answers.
 ///
 /// Background case: the app goes to the background after the Finish card shows; the notification is tapped in the
@@ -77,10 +77,6 @@ final class SessionEndedNotificationUITests: XCTestCase {
         let startTracking = app.routeStartButton
         XCTAssertTrue(startTracking.waitForExistence(timeout: 10), "The route's Start not shown after Generate")
         startTracking.tap()
-
-        let startButton = app.trackingStartButton
-        XCTAssertTrue(startButton.waitForExistence(timeout: 10), "Start button not shown on the Tracking screen")
-        startButton.tap()
 
         Springboard().allowNotificationsIfAsked()
         let releaseButton = app.buttons["uitest.probe.release"]

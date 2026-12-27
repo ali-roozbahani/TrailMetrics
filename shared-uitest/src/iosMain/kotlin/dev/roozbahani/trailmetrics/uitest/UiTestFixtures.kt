@@ -224,4 +224,74 @@ internal object UiTestFixtures {
         activityType = ActivityType.Running,
         startedAtEpochMillis = PAUSED_SESSION_STARTED_AT_EPOCH_MILLIS
     )
+
+    /** The planned route of [plannedSession]: a loop of 2.4 km. */
+    private val plannedSessionRoute = listOf(
+        Coordinates(52.5125, 13.3470),
+        Coordinates(52.5131, 13.3502),
+        Coordinates(52.5136, 13.3535),
+        Coordinates(52.5141, 13.3568),
+        Coordinates(52.5143, 13.3596),
+        Coordinates(52.5129, 13.3608),
+        Coordinates(52.5112, 13.3612),
+        Coordinates(52.5101, 13.3588),
+        Coordinates(52.5097, 13.3560),
+        Coordinates(52.5099, 13.3530),
+        Coordinates(52.5105, 13.3505),
+        Coordinates(52.5113, 13.3486),
+        Coordinates(52.5120, 13.3475),
+        Coordinates(52.5125, 13.3470)
+    )
+
+    /** 1.8 km of [plannedSessionRoute], up to 50 m beside it, so that a map shows both lines. */
+    private val plannedSessionPath = listOf(
+        Coordinates(52.51250, 13.34700),
+        Coordinates(52.51278, 13.34872),
+        Coordinates(52.51299, 13.35063),
+        Coordinates(52.51316, 13.35222),
+        Coordinates(52.51344, 13.35360),
+        Coordinates(52.51379, 13.35513),
+        Coordinates(52.51410, 13.35680),
+        Coordinates(52.51409, 13.35801),
+        Coordinates(52.51402, 13.35899),
+        Coordinates(52.51338, 13.35940),
+        Coordinates(52.51283, 13.36030),
+        Coordinates(52.51205, 13.36087),
+        Coordinates(52.51120, 13.36120),
+        Coordinates(52.51073, 13.35967),
+        Coordinates(52.51033, 13.35828),
+        Coordinates(52.51017, 13.35702),
+        Coordinates(52.50986, 13.35590),
+        Coordinates(52.50984, 13.35450),
+        Coordinates(52.50990, 13.35300),
+        Coordinates(52.50995, 13.35275)
+    )
+
+    /** The Paused run of [UiTestScenario.RestoredPlannedSession]: 1.8 km in 10:53, 9.9 km/h. */
+    val plannedSession = StoredTrackingSession(
+        state = TrackingState.Paused(
+            TrackingMetrics(
+                elapsedMillis = 653_000L,
+                lastUpdateElapsedRealtimeMillis = 653_000L,
+                distanceMeters = 1_796.4,
+                path = plannedSessionPath
+            )
+        ),
+        activityType = ActivityType.Running,
+        startedAtEpochMillis = PAUSED_SESSION_STARTED_AT_EPOCH_MILLIS,
+        plannedRoute = plannedSessionRoute
+    )
+
+    private val plannedSessionAhead = Coordinates(52.51002, 13.35245)
+
+    /**
+     * The fixes of the first and of the second Resume of [plannedSession]: 22 m on, and then the 460 m to 10 m before
+     * the route's end. They come at once, which on top of 10:53 is still a believable average (12.5 km/h).
+     */
+    val plannedSessionFixes = listOf(
+        listOf(plannedSessionPath.last(), plannedSessionAhead),
+        listOf(plannedSessionAhead) + plannedSessionRoute.subList(10, 13) + Coordinates(52.51242, 13.34708)
+    )
+
+    const val PLANNED_SESSION_SPEED_METERS_PER_SECOND = 2.8f
 }

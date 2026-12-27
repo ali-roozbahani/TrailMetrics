@@ -11,6 +11,36 @@
         }
       }
     },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "2D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2D"
+          }
+        }
+      }
+    },
+    "3D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D"
+          }
+        }
+      }
+    },
     "Avg. Speed" : {
       "localizations" : {
         "en" : {
@@ -91,12 +121,32 @@
         }
       }
     },
+    "Finding your location…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding your location…"
+          }
+        }
+      }
+    },
     "Finish" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finish"
+          }
+        }
+      }
+    },
+    "Location permission is off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location permission is off."
           }
         }
       }
@@ -131,6 +181,36 @@
         }
       }
     },
+    "Paused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "Re-center" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Re-center"
+          }
+        }
+      }
+    },
+    "Record at least %@ to save." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record at least %@ to save."
+          }
+        }
+      }
+    },
     "Resume" : {
       "localizations" : {
         "en" : {
@@ -151,12 +231,12 @@
         }
       }
     },
-    "Route completed!" : {
+    "Save" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Route completed!"
+            "value" : "Save"
           }
         }
       }
@@ -191,16 +271,6 @@
         }
       }
     },
-    "Stop & Exit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop & Exit"
-          }
-        }
-      }
-    },
     "Stop tracking?" : {
       "localizations" : {
         "en" : {
@@ -211,22 +281,32 @@
         }
       }
     },
+    "Switch to 2D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to 2D"
+          }
+        }
+      }
+    },
+    "Switch to 3D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to 3D"
+          }
+        }
+      }
+    },
     "The recording will be deleted and cannot be recovered." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The recording will be deleted and cannot be recovered."
-          }
-        }
-      }
-    },
-    "This session will be discarded. Nothing is saved, and this cannot be undone." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This session will be discarded. Nothing is saved, and this cannot be undone."
           }
         }
       }

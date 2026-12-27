@@ -134,6 +134,7 @@ final class TrackingViewModelRouteCompletionTests: TrackingTestCase {
                 calorieCalculator: calorieCalculator,
                 clock: subject.clock
             ),
+            getCurrentLocationUseCase: subject.getCurrentLocationUseCase,
             clock: subject.clock,
             liveActivityClient: subject.liveActivityClient
         )

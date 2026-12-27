@@ -9,7 +9,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   have sent it: a non-exported target, or a secret that only our own `PendingIntent` holds. An action
   string or an extra's name is public, so it proves nothing. A `PendingIntent` is `FLAG_IMMUTABLE` with
   an explicit target. Why: any app can send an intent to an exported component, and the action here
-  can discard the user's recording. Example: `MainActivity.handleStopTrackingIntent` acts on the Stop
+  can pause the user's recording. Example: `MainActivity.handleStopTrackingIntent` acts on the Stop
   action only with the secret of `StopTrackingAuthorization`, which `TrackingService`'s Stop
   `PendingIntent` (explicit, immutable) carries. Enforced: reviewer only. Severity: blocking.
 - **S2** Android: a runtime permission is handled in all three outcomes: granted; the system asks for

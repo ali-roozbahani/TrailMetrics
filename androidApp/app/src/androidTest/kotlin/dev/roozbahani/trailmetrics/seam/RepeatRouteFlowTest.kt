@@ -18,10 +18,14 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import java.util.regex.Pattern
@@ -76,7 +80,14 @@ class RepeatRouteFlowTest {
 
             // The Route screen has no Back button; Tracking has.
             waitFor(By.desc("Back"), "Start near the line did not open the Tracking screen")
+            waitFor(By.text("Pause"), "the Tracking screen does not record")
         }
+    }
+
+    /** Tracking records as soon as it opens: its session and service must not outlive the fakes they run on. */
+    @After
+    fun discardTheSession() {
+        runBlocking { GlobalContext.get().get<TrackingSessionManager>().discard() }
     }
 
     /** A fix sent before the screen listens is lost, so it is sent again until the panel has taken one (bounded). */

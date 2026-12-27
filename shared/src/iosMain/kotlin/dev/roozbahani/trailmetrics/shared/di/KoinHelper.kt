@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.shared.di
 
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
@@ -33,6 +34,7 @@ class KoinHelper : KoinComponent {
     private val snapshotFileDeleterDep: SnapshotFileDeleter by inject()
 
     val themeModeRepository: ThemeModeRepository by inject()
+    val mapViewModeRepository: MapViewModeRepository by inject()
     val observeStreakUseCase: ObserveStreakUseCase by inject()
     val repeatRouteUseCase: RepeatRouteUseCase by inject()
     val repeatRouteRequests: RepeatRouteRequests by inject()

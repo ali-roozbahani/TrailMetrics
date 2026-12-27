@@ -15,11 +15,4 @@ public enum TrackingUiEvent {
 
     /// Saving the in-progress session failed: the recording may not be saved. Once per session.
     case sessionNotSaved
-
-    // Emitted only when the session ends from outside the View itself: the
-    // Live Activity's Stop, which the app target's StopTrackingIntent runs as a
-    // discard (TrackingViewModel.leaveAfterDiscardElsewhere()). The in-app Stop
-    // (TrackingView's exit alert, which its Stop button and Back open) already calls
-    // `dismiss()` directly at its call site and never emits this.
-    case dismissed
 }

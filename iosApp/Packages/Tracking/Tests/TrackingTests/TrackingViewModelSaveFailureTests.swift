@@ -76,7 +76,7 @@ final class TrackingViewModelSaveFailureTests: TrackingTestCase {
             viewModel.currentPath.count == TrackingFixtures.movingPath.count && viewModel.calories != nil
         }
 
-        viewModel.onStopClicked()
+        await finishAsAtTheRouteEnd(subject)
         var onSavedCallCount = 0
         viewModel.onFinishClicked(snapshotFilePath: nil) { onSavedCallCount += 1 }
         await waitUntil { onSavedCallCount == 1 }

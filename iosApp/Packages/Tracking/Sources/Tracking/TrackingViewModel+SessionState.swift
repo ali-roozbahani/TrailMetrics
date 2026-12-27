@@ -12,9 +12,15 @@ extension TrackingViewModel {
         return false
     }
 
+    var isRecording: Bool {
+        if case .tracking = onEnum(of: trackingState) { return true }
+        return false
+    }
+
     public var canResume: Bool { controls.canResume }
 
-    public var canStop: Bool { controls.canStop }
+    /// Not while a start that came to nothing ends its empty session: Back then leaves without the stop sheet.
+    public var canStop: Bool { controls.canStop && startFailure == nil }
 
     public var currentPath: [Coordinates] {
         switch onEnum(of: trackingState) {

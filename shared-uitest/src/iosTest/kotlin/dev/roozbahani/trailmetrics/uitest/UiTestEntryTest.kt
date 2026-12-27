@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.uitest
 
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteDraft
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
@@ -65,6 +66,7 @@ class UiTestEntryTest {
             assertSessionStoreBinding(scenario, koin.get<TrackingSessionStore>())
             assertRouteDraftStoreBinding(scenario, koin.get<RouteDraftStore>())
             assertThemeModeRepositoryBinding(scenario, helper.themeModeRepository)
+            assertIs<UiTestMapViewModeRepository>(helper.mapViewModeRepository, "$scenario: map view")
             stopKoin()
         }
     }
@@ -84,6 +86,20 @@ class UiTestEntryTest {
             ),
             streaks.filterValues { it != null }
         )
+    }
+
+    @Test
+    fun `every launch starts with the 2D map whatever an earlier launch chose`() = runTest {
+        repeat(2) { launch ->
+            doInitKoinIosForUiTest(UiTestScenario.FailedDelete)
+            val repository = KoinHelper().mapViewModeRepository
+            assertEquals(MapViewMode.TwoD, repository.mapViewMode.value, "launch $launch")
+
+            repository.setMapViewMode(MapViewMode.ThreeD)
+
+            assertEquals(MapViewMode.ThreeD, repository.mapViewMode.value, "launch $launch: chosen")
+            stopKoin()
+        }
     }
 
     @OptIn(KoinInternalApi::class)
@@ -135,6 +151,7 @@ class UiTestEntryTest {
             val first = doInitKoinIosForUiTest(scenario)
             first.releaseHeldCalls()
             val firstHistory = KoinHelper().getActivityHistoryRepository()
+            useUpFailingSave(scenario, firstHistory)
             firstHistory.saveActivity(newActivity)
             useUpOfflineDirectionsCall(scenario)
             KoinHelper().generateClosedRouteUseCase().invoke(threeWaypointDraft(), ActivityType.Running)
@@ -244,6 +261,7 @@ class UiTestEntryTest {
         helper.clock()
         helper.routeDraftKeeper()
         helper.themeModeRepository
+        helper.mapViewModeRepository
         helper.observeStreakUseCase
         val koin = KoinPlatform.getKoin()
         koin.get<LocationRepository>()

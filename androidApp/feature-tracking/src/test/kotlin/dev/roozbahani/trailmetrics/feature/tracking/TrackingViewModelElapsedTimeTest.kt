@@ -1,9 +1,11 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
@@ -59,7 +61,7 @@ class TrackingViewModelElapsedTimeTest {
     }
 
     @OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher has no stable replacement
-    private fun TestScope.createStartedViewModel(): TrackingViewModel {
+    private fun TestScope.createWaitingViewModel(): TrackingViewModel {
         createSessionManager()
         val viewModel = newViewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
@@ -68,6 +70,15 @@ class TrackingViewModelElapsedTimeTest {
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
         return viewModel
+    }
+
+    /** Started, with the first fix at once, so the recorded time runs from Start. */
+    private fun TestScope.createStartedViewModel(): TrackingViewModel =
+        createWaitingViewModel().also { receiveFirstFix() }
+
+    private fun receiveFirstFix() {
+        locationRepository.emit(LocationUpdate.Success(START, speedMetersPerSecond = null, accuracyMeters = null))
+        testScheduler.runCurrent()
     }
 
     private fun TestScope.createSessionManager() {
@@ -93,7 +104,9 @@ class TrackingViewModelElapsedTimeTest {
             activityType = ActivityType.Running,
             plannedRoutePoints = emptyList(),
             clock = clock,
-            snapshotFileDeleter = FakeSnapshotFileDeleter()
+            snapshotFileDeleter = FakeSnapshotFileDeleter(),
+            mapViewModeRepository = FakeMapViewModeRepository(),
+            savedStateHandle = SavedStateHandle()
         )
 
     /** The device's monotonic clock and the coroutines' virtual time both move by [millis]. */
@@ -105,6 +118,19 @@ class TrackingViewModelElapsedTimeTest {
     }
 
     private fun TrackingViewModel.shownMillis(): Long = displayedElapsedMillis.value
+
+    @Test
+    fun `the shown time stays 0 until the first fix and counts from there`() = runTest(testScheduler) {
+        val viewModel = createWaitingViewModel()
+
+        passTime(4_000L)
+        assertEquals(0L, viewModel.shownMillis())
+
+        receiveFirstFix()
+        assertEquals(0L, viewModel.shownMillis())
+        passTime(1_000L)
+        assertEquals(1_000L, viewModel.shownMillis())
+    }
 
     @Test
     fun `the shown time advances each second while tracking with no location event`() = runTest(testScheduler) {
@@ -199,6 +225,7 @@ class TrackingViewModelElapsedTimeTest {
         }
         viewModel.onAction(TrackingAction.Start(START))
         testScheduler.runCurrent()
+        receiveFirstFix()
         passTime(3_000L)
         collector.cancel()
         passTime(6_000L) // past WhileSubscribed's 5 s: the ticking stopped

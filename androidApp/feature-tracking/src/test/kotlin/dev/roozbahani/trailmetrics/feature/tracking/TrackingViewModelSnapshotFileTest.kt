@@ -1,5 +1,6 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -19,6 +20,7 @@ import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
+import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingSessionStore
 import kotlinx.coroutines.CompletableDeferred
@@ -98,7 +100,9 @@ class TrackingViewModelSnapshotFileTest {
                     activityType = ActivityType.Cycling,
                     plannedRoutePoints = emptyList(),
                     clock = clock,
-                    snapshotFileDeleter = snapshotFileDeleter
+                    snapshotFileDeleter = snapshotFileDeleter,
+                    mapViewModeRepository = FakeMapViewModeRepository(),
+                    savedStateHandle = SavedStateHandle()
                 )
             }
         })[TrackingViewModel::class]

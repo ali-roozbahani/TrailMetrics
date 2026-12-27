@@ -34,14 +34,37 @@ public struct MetricsFormat: Sendable {
     /// Metric: whole metres below 1 km, truncated ("999 m"), then kilometres with two decimals ("1.00 km").
     /// Imperial: miles with two decimals at every length ("0.05 mi"). A value that is not finite shows as zero.
     public func distance(meters: Double) -> String {
-        let shown = Measurement(value: meters.isFinite ? meters : 0, unit: UnitLength.meters)
+        distance(meters: meters) { value, _ in value }
+    }
+
+    /// `distance(meters:)` for a minimum the user has to reach: never less than `meters`, so that a distance that reads
+    /// the same has reached it. A value that is exact at the shown decimals stays as it is.
+    public func distanceRoundedUp(meters: Double) -> String {
+        distance(meters: meters, adjusted: Self.roundedUp)
+    }
+
+    /// `adjusted` gets the value in the shown unit and the number of decimals shown.
+    private func distance(meters: Double, adjusted: (Double, Int) -> Double) -> String {
+        let length = Measurement(value: meters.isFinite ? meters : 0, unit: UnitLength.meters)
         if usesMiles {
-            return text(shown.converted(to: .miles), fractionLength: 2)
+            let miles = adjusted(length.converted(to: .miles).value, 2)
+            return text(Measurement(value: miles, unit: UnitLength.miles), fractionLength: 2)
         }
-        if shown.value < Self.metresPerKilometre {
-            return text(shown, fractionLength: 0, rounding: .towardZero)
+        let metres = adjusted(length.value, 0)
+        if metres < Self.metresPerKilometre {
+            return text(Measurement(value: metres, unit: UnitLength.meters), fractionLength: 0, rounding: .towardZero)
         }
-        return text(shown.converted(to: .kilometers), fractionLength: 2)
+        let kilometres = adjusted(length.converted(to: .kilometers).value, 2)
+        return text(Measurement(value: kilometres, unit: UnitLength.kilometers), fractionLength: 2)
+    }
+
+    /// Not the format style's own `.up`: a unit conversion can leave 7.000000000000001 for 7, which `.up` makes 8.
+    private static func roundedUp(_ value: Double, fractionLength: Int) -> Double {
+        let scale = pow(10, Double(fractionLength))
+        let scaled = value * scale
+        let nearest = scaled.rounded()
+        let isExact = abs(scaled - nearest) < conversionRest
+        return (isExact ? nearest : scaled.rounded(.up)) / scale
     }
 
     /// One decimal, km/h or mph; an unknown or non-finite speed shows the placeholder of the locale's unit.
@@ -84,6 +107,7 @@ public struct MetricsFormat: Sendable {
     }
 
     private static let metresPerKilometre: Double = 1_000
+    private static let conversionRest: Double = 1e-6
     private static let kilometresPerHourInOneMetrePerSecond: Double = 3.6
     private static let secondsPerHour: Int64 = 3_600
 

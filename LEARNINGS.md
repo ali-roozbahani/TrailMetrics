@@ -661,9 +661,12 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    state emission (several per second) got the app SIGKILLed mid-session —
    confirmed from the console: 16 rapid "Updating content for activity" lines
    immediately followed by "Debug session ended with code 9: killed". Fix:
-   throttle intermediate updates to once per second *inside the controller*
-   (callers keep calling on every emission, unaware of the limit), while the
-   first update of a session and `end()` are deliberately never throttled.
+   limit intermediate updates *inside the controller* (callers keep calling on
+   every emission, unaware of the limit), while the first update of a session,
+   Pause, Resume and `end()` are deliberately never held. The limit was once per
+   second; since 2026-12-27 it is once per 5 seconds, and the newest state that
+   came too soon is sent when they are over (why 5: "A Live Activity button's tap
+   lost during an update of the Activity").
    See `TrackingLiveActivityController.swift`
    (`iosApp/Packages/Tracking/Sources/Tracking/`).
 
@@ -677,18 +680,20 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    copy in the app's process: the running one, or one it launches for the
    intent. `iosApp/TrailMetrics/StopTrackingIntent.swift` calls the Tracking
    package's `stopFromLiveActivity`, which calls
-   `TrackingSessionManager.discardLiveOrStored()` (restoring the stored session
-   first when the process was just launched; Stop discards, as the in-app Stop
-   does) and ends the Live Activities; after a failed discard it keeps them only
-   while this process still records the session. Because the intent now runs in the app's
+   `requestStopLiveOrStored()` (restoring the stored session first when the
+   process was just launched). Stop pauses the session and opens the app with
+   the stop sheet: the intent's `supportedModes` is `.foreground(.immediate)`,
+   so the system brings the app to the front, or launches it, and performs the
+   intent there. The session stays stored and the Live Activity stays; of the
+   sheet's choices, Save and Discard end them and Resume does not. Because the intent runs in the app's
    own process, a shown tracking screen is not told by its own button: it
-   leaves when its session goes from Tracking or Paused straight to Idle
-   (`TrackingViewModel.leaveAfterDiscardElsewhere`). The intent can also
-   run during the launch's restore and offer, in any order (a real device,
-   2026-11-28: an Idle Tracking screen was left after a Stop): an offer is
-   neither published nor taken while the manager holds no session, and a
-   screen opened for an offer leaves when the first state it sees is Idle
-   (`opensRestoredSession`). After the
+   follows the manager's `stopRequest`, and with no Tracking screen open the
+   app opens one (`SavedSessionOfferModel.observeStopRequests()`). The intent
+   can also run during the launch's restore and offer, in any order (a real
+   device, 2026-11-28, when Stop still discarded: an Idle Tracking screen was
+   left after a Stop): both publish the one `offer`, only one of them opens a
+   screen, and an offer is neither published nor taken while the manager holds
+   no session. After the
    owner's device check of 2026-11-29 the Darwin notification and its observer
    are removed; the widget's copy stays, with an empty `perform()`, only so
    its `Button(intent:)` compiles.
@@ -1180,6 +1185,16 @@ nothing new to show. Since #479 (a 60 s heartbeat, and no update whose shown con
 which has no location fixes, sends one update at the Resume and none after it within the test, and none of the 78 full
 iOS UI runs since has failed. For a UI test that taps a Live Activity's button: keep the app from updating the
 Activity in the moments around the tap; a wait after the tap does not help, because the lost tap never runs anything.
+
+Measured on 2026-12-27 (iOS 26.5 simulator, a temporary UI test that taps Stop in the Notification Center while the
+session records): of 224 taps 7 were lost, all 25 to 107 ms after a redraw of the Activity. Of the 15 taps up to 115 ms
+after a redraw 7 were lost, of the 209 others none. The touch reaches the system (`presence: touching`), the renderer
+logs no `Handle action`, and the app is never called, so no code of the app can catch it. By rate: 3 of 28 lost at 4
+updates per second, 2 of 56 at 1 per second, 0 of 28 with no added update, and 2 of 112 with the 5 s limit
+(`TrackingLiveActivityController`) and tap moments spread evenly over the 5 s. The losses are too few to compare the
+rates with each other. Not tested on a device, where the system draws Live Activities too, so expect it there. A trap
+of such a test: Pause and Resume update at once and start the 5 s again, so taps at a fixed time after Resume all
+come at the same distance from a redraw; a first run lost 0 of 95 that way and showed nothing.
 
 ## An unanswered location alert outlives its app and the reset (2026-12-08)
 

@@ -100,7 +100,7 @@ final class SessionEndedNotifierTests: TrackingTestCase {
 
         viewModel.onStopClicked()
 
-        await waitUntil { rig.subject.trackingSessionManager.currentState.value is TrackingStateFinished }
+        XCTAssertTrue(rig.subject.trackingSessionManager.currentState.value is TrackingStatePaused)
         await Task.yield()
         XCTAssertTrue(rig.center.posted.isEmpty)
         XCTAssertTrue(rig.backgroundTasks.begun.isEmpty)

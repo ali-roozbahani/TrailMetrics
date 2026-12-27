@@ -14,7 +14,7 @@
 - **Roadmap step:** P5
 - **Design ids:** tracking
 - **Board records:** tracking-redesign
-- **Status:** planned
+- **Status:** done
 
 ## Why an epic
 
@@ -49,6 +49,12 @@ The owner's decisions of 2026-12-24 and 2026-12-25 are in the spec, "Owner decis
   subtask made stale (a locator, an assertion, a class name). The hand-back lists each one. (As D13 of route-redesign.)
 - **D13** Screenshots of every state are taken by S3 with classes run on demand, committed on the integration branch, embedded in the epic PR by
   commit SHA and removed in the next commit, so `main` gets none.
+
+- **D14** No location dot (or arrow) on the map before the first fix, nor when recording could not start (owner, 2026-12-26, after the look at the
+  iOS pictures). Android in A4, iOS in I6.
+- **D15** From the same look: the iOS error message keeps its OK and has no timer, the label is "Avg. Speed", and 2D/3D on a map moved by hand
+  does not start the following again; both platforms where it applies. The Android pictures go to the same review branch when the screens are built, and
+  the run does not stop for them. A3's two skill files were added to its paths on the same day.
 
 ## Questions for the owner
 
@@ -224,6 +230,8 @@ The plan is written with the recommended answers. Merging it accepts them; anoth
     - data/src/androidMain/**
     - data/src/androidHostTest/**
     - CI_FLAKES.md
+    - .claude/skills/tm-android/kotlin-conventions.md
+    - .claude/skills/tm-robustness/lifecycle-and-permissions.md
   removes:
     - name: "saved_session_discard_failed"
     - name: "KEY_DISCARD_SESSION_REQUESTED"
@@ -289,6 +297,7 @@ The plan is written with the recommended answers. Merging it accepts them; anoth
   acceptance:
     - Card, round buttons, chips, controls, messages, margins and the finish card as the spec's Layout and States say; text "Route completed".
     - The location dot is `location` with a white outline; the start pin on Route stays green.
+    - No location dot while the session waits for its first fix, nor in `tracking.not-started` (D14).
     - The Google logo is never covered; the map has no zoom buttons and no compass (D9).
     - The screen stays on only while the Tracking screen is shown.
     - At the largest text size the card has two rows of two, buttons stack and the sheets scroll.
@@ -401,6 +410,7 @@ The plan is written with the recommended answers. Merging it accepts them; anoth
   ui_risk: it changes which directions the whole app allows
   acceptance:
     - The same statements as A6 on iOS, with nothing under the Dynamic Island on either side.
+    - No location dot or arrow while the session waits for its first fix, nor in `tracking.not-started` (D14).
     - Route, History, Detail and the app's start stay portrait on an iPhone held sideways.
   tier2: package tests for the rule of allowed directions; UI tests that turn the simulator on Tracking, leave it in landscape, and turn it on Route and History.
 
