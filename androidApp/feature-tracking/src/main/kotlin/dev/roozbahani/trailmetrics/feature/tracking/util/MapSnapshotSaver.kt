@@ -21,12 +21,14 @@ internal suspend fun saveSnapshotToFile(
     bitmap: Bitmap,
     ioDispatcher: CoroutineDispatcher
 ): String? {
-    val file = File(context.filesDir, "activity_${System.currentTimeMillis()}.png")
+    val fileName = "activity_${System.currentTimeMillis()}.png"
+    // Built on the I/O dispatcher only: filesDir reads the disk.
+    fun file() = File(context.filesDir, fileName)
     return try {
-        withContext(ioDispatcher) { writeSnapshot(file, bitmap) }
+        withContext(ioDispatcher) { writeSnapshot(file(), bitmap) }
     } catch (ex: CancellationException) {
-        val deleted = withContext(NonCancellable + ioDispatcher) { !file.exists() || file.delete() }
-        if (!deleted) Log.e("MapSnapshotSaver", "Failed to delete the snapshot of a cancelled save: ${file.name}")
+        val deleted = withContext(NonCancellable + ioDispatcher) { file().let { !it.exists() || it.delete() } }
+        if (!deleted) Log.e("MapSnapshotSaver", "Failed to delete the snapshot of a cancelled save: $fileName")
         throw ex
     }
 }
