@@ -374,7 +374,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 34 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 31 (the current name of the first two jobs' merged job)
+- Count: 35 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 32 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -522,6 +522,11 @@ run, and the jobs it hit are counted below.
     it waited 05:02:56Z to 05:17:56Z. Tooling passed; Android was not due (an iOS-only diff). The next push run of `main`,
     52230510617 (merge of #748, 2de33cec, which contains ec92d3a9), was `success full`, so the agent acknowledged the run itself
     (`scripts/main-ci-status.sh --ack 52228492625`).
+  - 2026-12-28, run 52258901420 (push to `main`, merge of #752, 91b37e41), the same job and the same lines (0 steps), re-run: no;
+    it waited 08:42:00Z to 08:57:01Z. Tooling passed; Android was not due (an iOS-only diff). The full UI run of `main` on 91b37e41
+    itself (`scripts/main-ui-run.sh --run`: Android and the iOS Release smoke test pass; the iOS UI suite had passed in the gate of
+    01787959 on the same files and was not run again) was green, so the agent acknowledged the run itself
+    (`scripts/main-ci-status.sh --ack 52258901420`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
