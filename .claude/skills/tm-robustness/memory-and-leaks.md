@@ -10,7 +10,7 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
   away). Why: a registration holds its owner alive and keeps firing into a dead screen. Example:
   `TrackingViewModel.deinit` cancels its tasks,
   `AndroidLocationRepositoryImpl.observeLocationUpdates` (`awaitClose { removeLocationUpdates }`),
-  `TrackingLiveActivityController` (observer added in `init`, removed in `deinit`). Enforced:
+  `IosLocationRepositoryImpl.observeLocationUpdates` (`awaitClose { updateHub.removeCollector(collector) }`). Enforced:
   reviewer only on Android (no lint check for listener registration); SwiftLint
   `notification_center_detachment` and `discarded_notification_center_observer` (both on).
   Severity: blocking.
