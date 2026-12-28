@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
@@ -40,6 +42,7 @@ import com.google.android.gms.maps.model.LatLng
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
+import dev.roozbahani.trailmetrics.core.ui.R as CoreUiR
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
@@ -53,11 +56,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -497,11 +502,27 @@ class TrackingScreenLandscapeTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = LOW_WINDOW)
+    fun `at the largest text size all of the way to the location settings can be read`() {
+        // A dialog's window has the system's text size, not the composition's.
+        RuntimeEnvironment.setFontScale(2f)
+        composeRule.activityRule.scenario.recreate()
+        composeRule.setContent { TrailMetricsTheme { LocationRefusedForGoodDialog({}, {}) } }
+        composeRule.waitForIdle()
+
+        val text = composeRule.activity.getString(CoreUiR.string.permission_location_denied_text)
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().didOverflowHeight, "the text is cut and does not scroll")
+    }
+
     // endregion
 
     internal companion object {
         const val PHONE = "en-rIE-w891dp-h411dp-land"
         const val LOW_PHONE = "en-rIE-w640dp-h360dp-land"
+        private const val LOW_WINDOW = "en-rIE-w640dp-h240dp-land"
 
         private const val LEFT = 0
         private const val TOP = 1

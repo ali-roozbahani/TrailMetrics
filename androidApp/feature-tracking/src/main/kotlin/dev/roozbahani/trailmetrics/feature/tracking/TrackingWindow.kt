@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -35,4 +36,14 @@ internal fun HideStatusBarInLandscape() {
             if (isLandscape && dialogWindow == null) controller.show(WindowInsetsCompat.Type.statusBars())
         }
     }
+}
+
+/**
+ * In landscape a dialog of Tracking is as wide as Material allows (560 dp) instead of the system's 320 dp: a phone is low
+ * then, and large text needs the width to be seen without scrolling.
+ */
+@Composable
+internal fun trackingDialogProperties(): DialogProperties {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    return DialogProperties(usePlatformDefaultWidth = !isLandscape)
 }
