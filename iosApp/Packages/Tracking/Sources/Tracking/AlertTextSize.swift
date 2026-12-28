@@ -8,8 +8,8 @@
 import SwiftUI
 import UIKit
 
-/// The text size to set for an alert, or nil to leave the user's `chosen` one: in landscape no more than the smallest of
-/// the accessibility sizes, at which the discard question and both of its answers fit without scrolling.
+/// The text size to set for an alert, or nil to leave the user's `chosen` one: in landscape no more than the smallest
+/// accessibility size, at which the discard question and both of its answers fit without scrolling.
 func alertTextSize(isAlertShown: Bool, isLandscape: Bool, chosen: UIContentSizeCategory) -> UIContentSizeCategory? {
     let largest = UIContentSizeCategory.accessibilityMedium
     return isAlertShown && isLandscape && chosen > largest ? largest : nil
