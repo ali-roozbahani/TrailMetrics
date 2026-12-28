@@ -42,6 +42,7 @@ import java.lang.reflect.Proxy
  * location dot ([myLocationEnabled]). [tap] taps a marker as a user does.
  * [createdWithCamera] is what the map shows before a screen can move it; [cameraFits], [cameraPositions] and
  * [cameraPointZooms] are the camera updates a screen built while this map was [current].
+ * [views] has the life of each `MapView` that was made while this map was [current].
  * An icon has pixels only in a test class with `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
  */
 class FakeGoogleMap {
@@ -98,6 +99,9 @@ class FakeGoogleMap {
     /** Whether the SDK's dot at the current location is shown; null until something sets it. */
     var myLocationEnabled: Boolean? = null
         private set
+
+    /** The `MapView`s a screen made, in order. */
+    val views = mutableListOf<MapViewLife>()
 
     private val uiSettings: IUiSettingsDelegate = fakeDelegate(IUiSettingsDelegate::class.java) { method, args ->
         if (method.name == "setZoomControlsEnabled") zoomControlsEnabled = args?.firstOrNull() as Boolean
@@ -328,6 +332,18 @@ class FakeMarker(val title: String?, icon: Bitmap?, position: LatLng?) {
     internal var delegate: Any? = null
 }
 
+/** What a `MapView` was told of its lifecycle. The SDK forbids any use of it after [isDestroyed]. */
+class MapViewLife {
+    var isStarted: Boolean = false
+        internal set
+    var isDestroyed: Boolean = false
+        internal set
+
+    /** More than one is a mistake of the caller. */
+    var creations: Int = 0
+        internal set
+}
+
 /**
  * Stands in for [MapView] under Robolectric: no Google Play services lifecycle, and [getMapAsync]
  * answers at once with [FakeGoogleMap.current]'s map. Enabled per test class with
@@ -338,11 +354,13 @@ class ShadowMapView : ShadowViewGroup() { // A shadow extends the shadow of its 
 
     @RealObject
     private val realMapView: MapView? = null
+    private val life = MapViewLife()
 
     @Implementation
     @Suppress("FunctionName", "TestFunctionName") // Robolectric's name for a constructor.
     fun __constructor__(context: Context, options: GoogleMapOptions?) {
         FakeGoogleMap.current?.createdWithCamera = options?.camera
+        FakeGoogleMap.current?.views?.add(life)
         Shadow.invokeConstructor(
             MapView::class.java,
             realMapView,
@@ -359,10 +377,14 @@ class ShadowMapView : ShadowViewGroup() { // A shadow extends the shadow of its 
     // Robolectric matches a shadow method to the real MapView.onCreate(Bundle), so the parameter stays
     // although the shadow ignores it.
     @Implementation
-    fun onCreate(@Suppress("UNUSED_PARAMETER") savedInstanceState: Bundle?) = Unit
+    fun onCreate(@Suppress("UNUSED_PARAMETER") savedInstanceState: Bundle?) {
+        life.creations++
+    }
 
     @Implementation
-    fun onStart() = Unit
+    fun onStart() {
+        life.isStarted = true
+    }
 
     @Implementation
     fun onResume() = Unit
@@ -371,10 +393,14 @@ class ShadowMapView : ShadowViewGroup() { // A shadow extends the shadow of its 
     fun onPause() = Unit
 
     @Implementation
-    fun onStop() = Unit
+    fun onStop() {
+        life.isStarted = false
+    }
 
     @Implementation
-    fun onDestroy() = Unit
+    fun onDestroy() {
+        life.isDestroyed = true
+    }
 
     @Implementation
     fun onLowMemory() = Unit

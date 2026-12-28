@@ -80,6 +80,11 @@ public class TrackingViewModel: ObservableObject {
     // Kotlin's `trackingScope` runs on `Dispatchers.Default`, so `for await` can resume off the main actor
     // despite @MainActor. The tasks are stored so `deinit` cancels them together.
     private var observationTasks: [Task<Void, Never>] = []
+    private var stateObservation: Task<Void, Never>?
+    private var stopRequestObservation: Task<Void, Never>?
+    /// What the two observations were sent last (`syncWithManager`).
+    private var observedState: TrackingState?
+    private var observedStopRequest: StopRequest?
 
     private var liveActivityController: TrackingLiveActivityController?
     /// Set when the Live Activity of the session was ended (by Save, by Discard or by the observed Finished state),
@@ -212,32 +217,48 @@ public class TrackingViewModel: ObservableObject {
     }
 
     private func observeTrackingState() {
-        observationTasks.append(Task { [weak self] in
+        stateObservation?.cancel()
+        stateObservation = Task { [weak self] in
             guard let flow = self?.trackingSessionManager.currentState else { return }
-            for await _ in flow {
+            for await state in flow {
                 guard let self else { return }
-                await MainActor.run { self.syncWithManager() }
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.observedState = state
+                    self.syncWithManager()
+                }
             }
-        })
+        }
     }
 
     private func observeStopRequest() {
-        observationTasks.append(Task { [weak self] in
+        stopRequestObservation?.cancel()
+        stopRequestObservation = Task { [weak self] in
             guard let flow = self?.trackingSessionManager.stopRequest else { return }
-            for await _ in flow {
+            for await request in flow {
                 guard let self else { return }
-                await MainActor.run { self.syncWithManager() }
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.observedStopRequest = request
+                    self.syncWithManager()
+                }
             }
-        })
+        }
     }
 
     /// Takes over the manager's state and stop request as they are now, both in one turn, so the stop sheet is never
     /// drawn over a state that is not its Paused one. The observations call it instead of using the value they were
     /// sent: an intent (`onStopClicked`) reads ahead of them, and an older value must not come after that.
+    ///
+    /// A `StateFlow` sends nothing when it is back at the value it sent last, so a value read ahead of its observation
+    /// could stay here for good. A new observation starts with the value of that moment, whatever it is.
     func syncWithManager() {
-        adopt(trackingSessionManager.currentState.value)
+        let state = trackingSessionManager.currentState.value
         let request = trackingSessionManager.stopRequest.value
+        adopt(state)
         if request != stopRequest { stopRequest = request }
+        if !(state as AnyObject).isEqual(observedState) { observeTrackingState() }
+        if request != observedStopRequest { observeStopRequest() }
     }
 
     private func adopt(_ state: TrackingState) {
@@ -287,6 +308,8 @@ public class TrackingViewModel: ObservableObject {
 
     deinit {
         observationTasks.forEach { $0.cancel() }
+        stateObservation?.cancel()
+        stopRequestObservation?.cancel()
         refusedPermissionWatch?.cancel()
         // The screen is gone, so no retry comes. File access: off the main actor.
         if let pictureForRetry {

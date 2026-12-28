@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -34,6 +35,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.roozbahani.trailmetrics.core.map.LocalMapKeeper
+import dev.roozbahani.trailmetrics.core.map.rememberMapKeeper
 import dev.roozbahani.trailmetrics.core.navigation.AppRoute
 import dev.roozbahani.trailmetrics.data.tracking.StopTrackingAuthorization
 import dev.roozbahani.trailmetrics.data.tracking.TrackingService
@@ -43,6 +46,7 @@ import dev.roozbahani.trailmetrics.feature.history.HistoryRoot
 import dev.roozbahani.trailmetrics.feature.route.RouteRoot
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingRoot
 import dev.roozbahani.trailmetrics.navigation.CoordinatesNavType
+import dev.roozbahani.trailmetrics.navigation.OneMapAtATimeEffect
 import dev.roozbahani.trailmetrics.navigation.PlannedRoutePointsNavType
 import dev.roozbahani.trailmetrics.navigation.ScreenOrientationEffect
 import dev.roozbahani.trailmetrics.navigation.TrailMetricsBottomBar
@@ -189,6 +193,7 @@ fun TrailMetricsNavHost(
     onSavedSessionOfferConsumed: () -> Unit = {}
 ) {
     val navController: NavHostController = rememberNavController()
+    val routeMapKeeper = rememberMapKeeper()
 
     NavHost(
         navController = navController,
@@ -196,18 +201,20 @@ fun TrailMetricsNavHost(
         modifier = modifier
     ) {
         composable<AppRoute.RoutePlanning> {
-            RouteRoot(
-                onStartTrackingClicked = { startPoint, plannedRoutePoints, selectedActivityType ->
-                    navController.navigate(
-                        AppRoute.Tracking(
-                            startPoint,
-                            plannedRoutePoints,
-                            selectedActivityType
+            CompositionLocalProvider(LocalMapKeeper provides routeMapKeeper) {
+                RouteRoot(
+                    onStartTrackingClicked = { startPoint, plannedRoutePoints, selectedActivityType ->
+                        navController.navigate(
+                            AppRoute.Tracking(
+                                startPoint,
+                                plannedRoutePoints,
+                                selectedActivityType
+                            )
                         )
-                    )
-                },
-                bottomBar = { TrailMetricsBottomBar(navController) }
-            )
+                    },
+                    bottomBar = { TrailMetricsBottomBar(navController) }
+                )
+            }
         }
 
         composable<AppRoute.Tracking>(
@@ -257,6 +264,7 @@ fun TrailMetricsNavHost(
         }
     }
     ScreenOrientationEffect(navController)
+    OneMapAtATimeEffect(navController, routeMapKeeper)
     // After the NavHost call, so a back stack that Android restored is already in place.
     SavedSessionOfferEffect(
         navController = navController,

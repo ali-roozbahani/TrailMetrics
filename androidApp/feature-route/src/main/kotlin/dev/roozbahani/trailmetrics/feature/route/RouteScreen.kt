@@ -69,6 +69,8 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
+import dev.roozbahani.trailmetrics.core.map.LocalMapKeeper
+import dev.roozbahani.trailmetrics.core.map.MapCameraHistory
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
@@ -161,14 +163,19 @@ fun RouteScreen(
     bottomBar: @Composable () -> Unit = {}
 ) {
     val cameraPositionState = rememberCameraPositionState()
+    val mapKeeper = LocalMapKeeper.current
+    val cameraHistory = remember(mapKeeper) { mapKeeper?.cameraHistory() ?: MapCameraHistory() }
 
     // A repeated route has a camera of its own (FitRepeatedRoute). Without its start point in the key, a Reset moves
     // the camera to the current location also when that is the point the line started at.
     val startPointToShow = state.startPoint.takeUnless { state.isRepeatedRoute }
     LaunchedEffect(startPointToShow) {
-        startPointToShow?.let { coordinates ->
+        val target = startPointToShow?.let { LatLng(it.latitude, it.longitude) }
+        val isShown = target == cameraHistory.startPoint
+        cameraHistory.startPoint = target
+        if (target != null && !isShown) {
             cameraPositionState.position = CameraPosition.fromLatLngZoom(
-                LatLng(coordinates.latitude, coordinates.longitude),
+                target,
                 DEFAULT_ZOOM
             )
         }
@@ -177,15 +184,13 @@ fun RouteScreen(
     var googleMapRef by remember { mutableStateOf<GoogleMap?>(null) }
 
     // As on the tracking screen: CameraUpdateFactory throws until the Maps SDK is initialized, which a map
-    // existing proves. Not saveable on purpose: after process death the flag must be false again, so the
-    // restored plan is fitted.
-    var planAlreadySeen by remember { mutableStateOf(false) }
+    // existing proves.
     val displayMetrics = LocalContext.current.resources.displayMetrics
 
     LaunchedEffect(state.waypoints, googleMapRef) {
         if (googleMapRef == null) return@LaunchedEffect
-        val isFitNeeded = isPlanFitNeeded(state.waypoints, planAlreadySeen)
-        if (state.waypoints.isNotEmpty()) planAlreadySeen = true
+        val isFitNeeded = isPlanFitNeeded(state.waypoints, cameraHistory.isPlanSeen)
+        if (state.waypoints.isNotEmpty()) cameraHistory.isPlanSeen = true
         if (isFitNeeded) {
             // The screen size stands in for the map's, which may not be laid out yet (the size-less
             // newLatLngBounds overload throws then).

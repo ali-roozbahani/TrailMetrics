@@ -36,6 +36,7 @@ import org.koin.dsl.module
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.fail
 
 /**
@@ -65,11 +66,63 @@ class TrackingRotationTest {
         } finally {
             device.setOrientationNatural()
             device.unfreezeRotation()
+            device.executeShellCommand("wm size reset")
+            setFontScale(1f)
         }
     }
 
     @Test
-    fun onlyTrackingTurnsAndItsLandscapeHasNoStatusBar() {
+    fun onlyTrackingTurnsAndItsLandscapeHasNoStatusBar() = launched { app ->
+        device.setOrientationLandscape()
+        assertStaysPortrait(app)
+
+        // The phone is not turned again: Tracking follows how it is held.
+        waitFor(By.text("Start").enabled(true), "Route offers no Start after the turn").click()
+        app.waitForWindow("Tracking", LANDSCAPE)
+
+        waitFor(By.text("Stop"), "no Stop").click()
+        waitFor(By.text("Stop tracking?"), "no stop sheet")
+        app.waitForWindow("the stop sheet", LANDSCAPE)
+
+        waitFor(By.text("Discard"), "no Discard in the sheet").click()
+        waitFor(By.text("Discard this recording?"), "no discard question")
+        app.waitForWindow("the discard question", LANDSCAPE)
+
+        // The question's own button is the last of the two, above the sheet's.
+        confirmDiscard()
+        waitFor(By.text("Running"), "Route is not shown after the discard")
+        app.waitForWindow("Route after Tracking", PORTRAIT)
+    }
+
+    /** Not provable on the JVM: the width that the system gives a dialog of its own accord. */
+    @Test
+    fun atTheLargestTextSizeTheDiscardQuestionShowsAllOfItsTextInLandscape() {
+        device.executeShellCommand("wm size $LOW_PHONE")
+        setFontScale(LARGEST_FONT_SCALE)
+        launched {
+            waitFor(By.text("Start").enabled(true), "Route offers no Start").click()
+            waitFor(By.text("Stop"), "no Stop")
+            device.setOrientationLandscape()
+            waitFor(By.text("Stop"), "no Stop after the turn").click()
+            waitFor(By.text("Stop tracking?"), "no stop sheet")
+            // The sheet scrolls when it is higher than the screen.
+            if (!device.hasObject(By.text("Discard"))) {
+                val x = device.displayWidth / 2
+                device.swipe(x, device.displayHeight * 4 / 5, x, device.displayHeight / 4, SWIPE_STEPS)
+            }
+            waitFor(By.text("Discard"), "no Discard in the sheet").click()
+
+            val message = waitFor(By.textStartsWith("The recording will be deleted"), "no discard question")
+
+            // Compose calls a scroller scrollable only while something of it is out of sight.
+            val scroller = generateSequence(message) { it.parent }.firstOrNull { it.isScrollable }
+            assertNull(scroller, "the question is cut: it scrolls, and shows its text at ${message.visibleBounds}")
+            confirmDiscard()
+            waitFor(By.text("Running"), "Route is not shown after the discard")
+        }
+    }
+
+    private fun launched(steps: (ActivityScenario<MainActivity>) -> Unit) {
         listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -78,26 +131,16 @@ class TrackingRotationTest {
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             waitFor(By.text("Running"), "no activity type Running").click()
             waitFor(By.text("Start").enabled(true), "Route offers no Start")
+            steps(app)
+        }
+    }
 
-            device.setOrientationLandscape()
-            assertStaysPortrait(app)
-
-            // The phone is not turned again: Tracking follows how it is held.
-            waitFor(By.text("Start").enabled(true), "Route offers no Start after the turn").click()
-            app.waitForWindow("Tracking", LANDSCAPE)
-
-            waitFor(By.text("Stop"), "no Stop").click()
-            waitFor(By.text("Stop tracking?"), "no stop sheet")
-            app.waitForWindow("the stop sheet", LANDSCAPE)
-
-            waitFor(By.text("Discard"), "no Discard in the sheet").click()
-            waitFor(By.text("Discard this recording?"), "no discard question")
-            app.waitForWindow("the discard question", LANDSCAPE)
-
-            // The question's own button is the last of the two, above the sheet's.
-            confirmDiscard()
-            waitFor(By.text("Running"), "Route is not shown after the discard")
-            app.waitForWindow("Route after Tracking", PORTRAIT)
+    private fun setFontScale(scale: Float) {
+        device.executeShellCommand("settings put system font_scale $scale")
+        val deadline = System.currentTimeMillis() + LiveSessionRule.WAIT_MS
+        while (instrumentation.targetContext.resources.configuration.fontScale != scale) {
+            if (System.currentTimeMillis() > deadline) fail("the font scale $scale did not reach the app")
+            device.waitForIdle()
         }
     }
 
@@ -171,6 +214,11 @@ class TrackingRotationTest {
     private companion object {
         const val METRICS_CARD_TAG = "tracking_metrics_card"
         const val TURN_MS = 3_000L
+        const val LARGEST_FONT_SCALE = 2f
+        const val SWIPE_STEPS = 20
+
+        /** 360 by 800 dp at the emulator's 420 dpi, as many phones have. */
+        const val LOW_PHONE = "945x2100"
         val PORTRAIT = Shown(isLandscape = false, isStatusBarShown = true, cardTopDp = null)
         val LANDSCAPE = Shown(isLandscape = true, isStatusBarShown = false, cardTopDp = 12)
     }
