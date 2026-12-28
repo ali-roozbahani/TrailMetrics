@@ -49,9 +49,8 @@ final class TrackingViewModelAutomaticStartTests: TrackingTestCase {
 
         XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStatePaused)
         try await subject.trackingSessionManager.discard()
-        // Read, not waited for: a Paused session that is gone before the observation saw it is no new value to it.
-        subject.viewModel.syncWithManager()
-        XCTAssertTrue(subject.viewModel.canStart, "Only the used-up start keeps the screen from recording")
+        // Only the used-up start keeps the screen from recording now.
+        await waitUntil { subject.viewModel.canStart }
         subject.viewModel.onScreenShown()
         XCTAssertTrue(subject.trackingSessionManager.currentState.value is TrackingStateIdle)
         XCTAssertEqual(subject.serviceLauncher.startCount, 0)
