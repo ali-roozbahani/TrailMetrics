@@ -374,7 +374,7 @@ run, and the jobs it hit are counted below.
   step ran (the job has no steps), first error line "The job was not acquired by Runner of type hosted even after multiple attempts"
   (check-run annotation; with "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."). `iOS — all stages` then failed, and a job that needs the lost one was skipped or abandoned
-- Count: 33 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 30 (the current name of the first two jobs' merged job)
+- Count: 34 (runs). By job: `iOS 2a` 2, `iOS 2b` 1, `iOS 3` 1, `iOS build — lint, app build, package tests` 31 (the current name of the first two jobs' merged job)
 - Status: open
 - Occurrences:
   - 2026-11-12, run 43287492527 (push to `main`, merge of #270), job `iOS 2a`, re-run: no (a run on `main` is
@@ -518,6 +518,10 @@ run, and the jobs it hit are counted below.
     (`scripts/main-ui-run.sh --run`: iOS pass with the Release smoke test; the UI suites of both platforms had passed in the
     gate of ad5fa40b on the same files and were not run again) was green, so the agent acknowledged the run itself
     (`scripts/main-ci-status.sh --ack 52169122761`).
+  - 2026-12-28, run 52228492625 (push to `main`, merge of #747, ec92d3a9), the same job and the same lines (0 steps), re-run: no;
+    it waited 05:02:56Z to 05:17:56Z. Tooling passed; Android was not due (an iOS-only diff). The next push run of `main`,
+    52230510617 (merge of #748, 2de33cec, which contains ec92d3a9), was `success full`, so the agent acknowledged the run itself
+    (`scripts/main-ci-status.sh --ack 52228492625`).
 - Notes: class infra (macOS runner capacity), not the diff: in each run the other jobs passed (Android and tooling, and in the first
   run `iOS 2b`, which builds the app on the same runner label), and the changes were a UI test (#270, which that run never built or
   ran), scripts and lists (#281) and Markdown (#282). All three are pushes to `main`, which are never re-run. The owner decides on
@@ -1038,7 +1042,8 @@ run, and the jobs it hit are counted below.
   `NotificationStopOpensStopSheetTest.fromHistoryTheStopOpensTheSheetAndDiscardGoesBackToHistory`, first error line
   "IllegalStateException: The ComposeView was measured to have a width or height of zero"
 - Count: 1
-- Status: open
+- Status: fixed (unverified)
+- Fix: #739 (the markers are drawn without a view of their own)
 - Occurrences:
   - 2026-12-26, local gate on commit e4f160e1 (epic tracking-redesign, A4, which does not touch the marker; failed 14:42:17Z, the
     next gate run on the same commit passed the Android UI tests at 14:47:00Z), re-run: no (`scripts/ui-flake.sh` id
@@ -1054,11 +1059,14 @@ run, and the jobs it hit are counted below.
   `TrackingViewModelAutomaticStartTests.test_overASessionThatIsHeld_nothingStarts_alsoNotLater`, first error line "failed -
   Condition not met within 10.0 seconds"
 - Count: 1
-- Status: open
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `ios-sync-with-manager-skipped-value` (a new observation after a value read ahead of it)
+- Learned: a `StateFlow` sends nothing when it is back at the value its collector got last, so a value read beside the collector can
+  stay for good. The test was right: the app had the defect.
 - Occurrences:
   - 2026-12-26, local gate on commit 0ead72f5 (epic tracking-redesign, I6, which does not touch the test; failed 15:55 local time,
     load average 77), re-run: no. The test had passed in the 5 earlier gates that ran it.
-- Notes: the cause is read from the code, not reproduced: `syncWithManager()` can take Paused from the manager while the observer of
-  `currentState` still holds Idle, and a change back to Idle before the observer resumes is then never sent, so the view model stays
-  on Paused. Queue entry `ios-sync-with-manager-skipped-value`. The epic's subtask S2 changed the test afterwards. The kept logs are
+- Notes: `syncWithManager()` could take Paused from the manager while the observer of `currentState` still held Idle, and a change
+  back to Idle before the observer resumed was then never sent, so the view model stayed on Paused (21 of 400 rounds of a probe,
+  0 of 400 with the fix). The epic's subtask S2 changed the test afterwards. The kept logs are
   `epics/tracking-redesign/keep-failed-I6-gate1/` in the workspace of the gate machine.
