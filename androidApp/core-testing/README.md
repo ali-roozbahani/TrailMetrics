@@ -16,6 +16,8 @@ production APK graph. `:androidApp:app` consumes it the same way, through `testI
 - `FakeThemeModeRepository`: used by `feature-route` and `app`.
 - `FakeClock`, `FakeLogger`, `FakeTrackingServiceLauncher`, `FakeTrackingSessionStore`: used by
   `feature-tracking` and `app`.
+- `FakeMapViewModeRepository`, `FakeRouteDraftStore`, `FakeSnapshotFileDeleter`: used by `app` and, in this order, by
+  `feature-tracking`, by `feature-route`, and by `feature-history` and `feature-tracking`.
 - `noStreak()` (the real `ObserveStreakUseCase` over an empty history) and `FakeLocalTimeZone`: used by `feature-route`
   and `app`.
 - `repeatPositionFrom()` and `repeatRouteInto()` (the real use cases of Repeat route on fakes): used by `feature-route`,
