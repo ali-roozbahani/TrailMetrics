@@ -4,7 +4,7 @@ design_id: tracking
 roadmap_step: P5
 board_records: tracking-redesign
 
-Source of the visuals: `design/tracking/index.html` (all states, Android and iOS, portrait and landscape, light and dark). Colors, type, spacing, radii and shadows: `design/tokens.json`, plus one new token `location` (light `#1a73e8`, dark `#5b9cff`). Where `index.html` and this spec differ, this spec wins. State ids are stable: plans and reviews refer to `design/tracking/spec.md#<state-id>`.
+Source of the visuals: `design/tracking/index.html` (all states, Android and iOS, portrait and landscape, light and dark). Colors, type, spacing, radii and shadows: `design/tokens.json`, plus one new token `location` (light `#1a73e8`, dark `#4f93fa`). Where `index.html` and this spec differ, this spec wins. State ids are stable: plans and reviews refer to `design/tracking/spec.md#<state-id>`.
 
 ## Goal
 
