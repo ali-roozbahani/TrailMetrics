@@ -100,6 +100,15 @@ what happens to it (kept, changed in a named way, deleted with the reason). A re
 name the test will have, or the plan marks it `(provisional)`; a test name that a platform compiles natively may not hold every
 character (this project's case: `project-profile`, `modules-and-epics.md`).
 
+## Skill lines the epic makes outdated (required; "none found" says how it was searched)
+
+For each subtask, the lines of the skills (`.claude/skills/`) and of every `CLAUDE.md` that its change makes wrong, found by what
+they say, not only by a name the subtask removes ("Removed names"): search them for the behavior, the screen, the class and the
+flow that the subtask changes. Each entry: the file and the start of the line, the subtask, and what the line will say. The file is
+in that subtask's `allowed_paths` (a protected one that only a wide `dir/**` entry reaches also in its `protected_edits`: "Protected
+edits"), and the worker changes the line with the code; its task file lists it (`subtask-prompt.md`). Why: in the epic
+tracking-redesign the review of a subtask found two such lines outside its paths, which cost a stop and an owner decision.
+
 ## Subtasks with an interim state
 
 A subtask whose result only works together with another's (one half of a contract that is wrong until the other half lands) is listed in the other's `gate_with` and the other in its own: the plan gates them together
