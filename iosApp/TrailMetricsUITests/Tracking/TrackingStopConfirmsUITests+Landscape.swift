@@ -48,7 +48,7 @@ extension TrackingStopConfirmsUITests {
 
     @MainActor
     func test_landscape_atTheLargestTextSize_nothingCoversAnything() {
-        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
         app.panTrackingMap()
         turn(app, to: .landscapeRight)
 
@@ -81,6 +81,36 @@ extension TrackingStopConfirmsUITests {
         XCTAssertTrue(discard.isHittable, "Discard cannot be reached")
         XCTAssertGreaterThan(app.staticTexts["Stop tracking?"].frame.minY, 0, "The sheet leaves the screen")
         XCTAssertLessThanOrEqual(discard.frame.maxY, app.frame.maxY, "Discard leaves the screen")
+    }
+
+    @MainActor
+    func test_landscape_atTheLargestTextSize_theDiscardQuestionShowsAllOfItsText() {
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
+        app.buttons["Stop"].tap()
+        expectStopSheet(in: app)
+        turn(app, to: .landscapeRight)
+        let discard = app.buttons["Discard"]
+        if !discard.isHittable { app.buttons["Save"].swipeUp() }
+        let largestHeight = discard.frame.height
+        discard.tap()
+
+        let question = expectDiscardQuestion(in: app)
+        let (text, answers) = (question.scrollViews.element(boundBy: 0), question.scrollViews.element(boundBy: 1))
+        for part in question.staticTexts.allElementsBoundByIndex {
+            XCTAssertTrue(text.frame.contains(part.frame), "\(part.label) at \(part.frame) is cut at \(text.frame)")
+        }
+        for answer in ["Cancel", "Discard"] {
+            let button = question.buttons[answer].frame
+            XCTAssertTrue(answers.frame.contains(button), "\(answer) at \(button) is cut at \(answers.frame)")
+        }
+
+        question.buttons["Cancel"].tap()
+        expectStopSheet(in: app)
+        let isLargeAgain = NSPredicate { _, _ in abs(discard.frame.height - largestHeight) < 1 }
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isLargeAgain, object: nil)], timeout: 10),
+            .completed, "The sheet did not get the user's text size back"
+        )
     }
 
     @MainActor

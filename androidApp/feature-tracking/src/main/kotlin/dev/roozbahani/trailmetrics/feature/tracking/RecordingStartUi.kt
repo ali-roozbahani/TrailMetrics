@@ -4,7 +4,9 @@ import android.app.Activity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,7 +64,13 @@ internal fun LocationRefusedForGoodDialog(onOpenSettings: () -> Unit, onDismiss:
             HideStatusBarInLandscape()
             Text(stringResource(CoreStrings.permission_location_denied_title))
         },
-        text = { Text(stringResource(CoreStrings.permission_location_denied_text)) },
+        // On a low screen large text leaves less height than the message needs.
+        text = {
+            Text(
+                stringResource(CoreStrings.permission_location_denied_text),
+                Modifier.verticalScroll(rememberScrollState())
+            )
+        },
         confirmButton = {
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(CoreStrings.permission_location_open_settings))
@@ -70,7 +78,8 @@ internal fun LocationRefusedForGoodDialog(onOpenSettings: () -> Unit, onDismiss:
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(CoreStrings.permission_location_not_now)) }
-        }
+        },
+        properties = trackingDialogProperties()
     )
 }
 

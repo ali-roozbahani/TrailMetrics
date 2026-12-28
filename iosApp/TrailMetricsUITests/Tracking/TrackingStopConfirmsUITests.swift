@@ -12,10 +12,6 @@ import XCTest
 // with a failed session save at the Stop and a failed first save of the activity.
 final class TrackingStopConfirmsUITests: XCTestCase {
 
-    static let largestTextArguments = [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-    ]
-
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -61,7 +57,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
         app.buttons["tracking.stopSheetResumeButton"].tap()
 
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "Resume in the sheet did not record")
-        expectStopSheetToGo(in: app)
+        expectToGo(app.staticTexts["Stop tracking?"], "The stop sheet is still shown")
         expectTimeToMove(in: app)
     }
 
@@ -150,7 +146,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
 
     @MainActor
     func test_atTheLargestTextSize_everyAnswerOfTheSheetCanBeReached() {
-        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
         app.buttons["Stop"].tap()
         expectStopSheet(in: app)
 
@@ -185,21 +181,6 @@ final class TrackingStopConfirmsUITests: XCTestCase {
     @MainActor
     func expectStopSheet(in app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["Stop tracking?"].waitForExistence(timeout: 10), "The stop sheet is not shown")
-    }
-
-    @MainActor
-    private func expectStopSheetToGo(in app: XCUIApplication) {
-        let gone = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: app.staticTexts["Stop tracking?"]
-        )
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "The stop sheet is still shown")
-    }
-
-    @MainActor
-    private func swipeStopSheetDown(in app: XCUIApplication) {
-        app.staticTexts["Stop tracking?"].swipeDown(velocity: .fast)
-        expectStopSheetToGo(in: app)
     }
 
     @MainActor
@@ -244,7 +225,7 @@ final class TrackingStopConfirmsUITests: XCTestCase {
             app.staticTexts["Activity type"].waitForExistence(timeout: 10),
             "The Route screen was not shown after \(step)"
         )
-        expectStopSheetToGo(in: app)
+        expectToGo(app.staticTexts["Stop tracking?"], "The stop sheet is still shown")
         XCTAssertFalse(app.buttons["Resume"].exists, "A session was offered after \(step)")
         XCTAssertFalse(app.buttons["Pause"].exists, "A session is recording after \(step)")
         XCTAssertFalse(app.buttons["Finish"].exists, "A finish card was offered after \(step)")

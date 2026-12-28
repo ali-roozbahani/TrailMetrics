@@ -91,6 +91,7 @@ public struct TrackingView: View {
         // Without it the swipe from the left edge would leave a session that records.
         .navigationBarBackButtonHidden(true)
         .keepsScreenOn()
+        .fitsAlertTextInLandscape(isAlertShown: alerts.current != nil)
         .trackingAlert(alerts.alertOnScreen(isSheetRequested: viewModel.isStopSheetOpen), onAnswer: handleAnswer)
         .sheet(
             isPresented: Binding(
