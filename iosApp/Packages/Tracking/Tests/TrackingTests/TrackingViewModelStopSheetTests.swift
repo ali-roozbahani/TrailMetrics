@@ -16,6 +16,26 @@ import XCTest
 @MainActor
 final class TrackingViewModelStopSheetTests: TrackingTestCase {
 
+    // MARK: - A value the observation does not see
+
+    /// The request was opened and withdrawn before the observation had a turn: to it nothing has changed.
+    func test_aRequestThatIsWithdrawnAtOnce_closesTheSheet() async throws {
+        let subject = await makeRecordingSubject()
+        let viewModel = subject.viewModel
+        viewModel.onPauseClicked()
+        await waitUntil { viewModel.trackingState is TrackingStatePaused }
+
+        // The observation mostly has its turn between the two calls, and misses the request in a few of the rounds.
+        for _ in 0..<150 {
+            viewModel.onStopClicked()
+            subject.trackingSessionManager.closeStopRequest()
+            try await Task.sleep(for: .milliseconds(10))
+            await waitUntil { !viewModel.isStopSheetOpen }
+            guard !viewModel.isStopSheetOpen else { return }
+        }
+        XCTAssertTrue(viewModel.trackingState is TrackingStatePaused)
+    }
+
     // MARK: - Closing the sheet and Resume
 
     func test_closingTheSheet_openedFromRecording_recordsOn() async {
