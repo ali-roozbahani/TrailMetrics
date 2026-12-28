@@ -1,21 +1,22 @@
 package dev.roozbahani.trailmetrics.core.map
 
 import android.content.Context
+import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import com.google.android.gms.maps.GoogleMapOptions
 import com.google.android.gms.maps.MapView
-import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
-import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewGroup
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
@@ -25,22 +26,14 @@ import kotlin.test.assertTrue
 
 /** The keeper alone, called as `GoogleMap` calls it; with the Route screen on it: `KeptRouteMapTest`. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], shadows = [ShadowMapView::class])
+@Config(sdk = [35], shadows = [ShadowMapViewLife::class])
 class MapKeeperTest {
 
-    private val fakeMap = FakeGoogleMap()
     private val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
     private val keeper = MapKeeper()
 
-    @Before
-    fun setUp() {
-        FakeGoogleMap.current = fakeMap
-    }
-
-    @After
-    fun tearDown() {
-        FakeGoogleMap.current = null
-    }
+    private val MapView.life: ShadowMapViewLife
+        get() = Shadow.extract(this)
 
     /** A visit begins: `GoogleMap` asks for a view and creates it. */
     private fun enter(context: Context = activity): MapView =
@@ -56,8 +49,8 @@ class MapKeeperTest {
 
         assertSame(first, second)
         assertNull(second.parent)
-        assertEquals(1, fakeMap.views.single().creations)
-        assertFalse(fakeMap.views.single().isDestroyed)
+        assertEquals(1, second.life.creations)
+        assertFalse(second.life.isDestroyed)
     }
 
     @Test
@@ -86,29 +79,31 @@ class MapKeeperTest {
 
         assertNotSame(leaving, entering)
         entering.onDestroy()
-        assertEquals(listOf(false, true), fakeMap.views.map { it.isDestroyed })
+        assertTrue(entering.life.isDestroyed)
+        assertFalse(leaving.life.isDestroyed)
     }
 
     @Test
     fun `a visit in another context gets a new map, and the old one is destroyed`() {
-        enter().onDestroy()
+        val old = enter().apply { onDestroy() }
 
-        enter(ContextThemeWrapper(activity, 0))
+        val new = enter(ContextThemeWrapper(activity, 0))
 
-        assertEquals(listOf(true, false), fakeMap.views.map { it.isDestroyed })
+        assertTrue(old.life.isDestroyed)
+        assertFalse(new.life.isDestroyed)
     }
 
     @Test
     fun `a released map is destroyed at once when it is away, and at the end of its visit when it is not`() {
-        enter().onDestroy()
+        val away = enter().apply { onDestroy() }
         keeper.release()
-        assertTrue(fakeMap.views.single().isDestroyed, "away")
+        assertTrue(away.life.isDestroyed, "away")
 
         val shown = enter()
         keeper.release()
-        assertFalse(fakeMap.views.last().isDestroyed, "shown")
+        assertFalse(shown.life.isDestroyed, "shown")
         shown.onDestroy()
-        assertTrue(fakeMap.views.last().isDestroyed, "at the end of its visit")
+        assertTrue(shown.life.isDestroyed, "at the end of its visit")
     }
 
     @Test
@@ -125,5 +120,24 @@ class MapKeeperTest {
     private fun attachListener(onAttached: () -> Unit) = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(view: View) = onAttached()
         override fun onViewDetachedFromWindow(view: View) = Unit
+    }
+}
+
+/** What the keeper lets through to the SDK's `MapView`, which cannot run on the JVM. */
+@Implements(MapView::class)
+class ShadowMapViewLife : ShadowViewGroup() {
+    var creations = 0
+        private set
+    var isDestroyed = false
+        private set
+
+    @Implementation
+    fun onCreate(@Suppress("UNUSED_PARAMETER") savedInstanceState: Bundle?) {
+        creations++
+    }
+
+    @Implementation
+    fun onDestroy() {
+        isDestroyed = true
     }
 }
