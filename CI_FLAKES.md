@@ -1038,7 +1038,8 @@ run, and the jobs it hit are counted below.
   `NotificationStopOpensStopSheetTest.fromHistoryTheStopOpensTheSheetAndDiscardGoesBackToHistory`, first error line
   "IllegalStateException: The ComposeView was measured to have a width or height of zero"
 - Count: 1
-- Status: open
+- Status: fixed (unverified)
+- Fix: #739 (the markers are drawn without a view of their own)
 - Occurrences:
   - 2026-12-26, local gate on commit e4f160e1 (epic tracking-redesign, A4, which does not touch the marker; failed 14:42:17Z, the
     next gate run on the same commit passed the Android UI tests at 14:47:00Z), re-run: no (`scripts/ui-flake.sh` id
@@ -1054,11 +1055,14 @@ run, and the jobs it hit are counted below.
   `TrackingViewModelAutomaticStartTests.test_overASessionThatIsHeld_nothingStarts_alsoNotLater`, first error line "failed -
   Condition not met within 10.0 seconds"
 - Count: 1
-- Status: open
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `ios-sync-with-manager-skipped-value` (a new observation after a value read ahead of it)
+- Learned: a `StateFlow` sends nothing when it is back at the value its collector got last, so a value read beside the collector can
+  stay for good. The test was right: the app had the defect.
 - Occurrences:
   - 2026-12-26, local gate on commit 0ead72f5 (epic tracking-redesign, I6, which does not touch the test; failed 15:55 local time,
     load average 77), re-run: no. The test had passed in the 5 earlier gates that ran it.
-- Notes: the cause is read from the code, not reproduced: `syncWithManager()` can take Paused from the manager while the observer of
-  `currentState` still holds Idle, and a change back to Idle before the observer resumes is then never sent, so the view model stays
-  on Paused. Queue entry `ios-sync-with-manager-skipped-value`. The epic's subtask S2 changed the test afterwards. The kept logs are
+- Notes: `syncWithManager()` could take Paused from the manager while the observer of `currentState` still held Idle, and a change
+  back to Idle before the observer resumed was then never sent, so the view model stayed on Paused (21 of 400 rounds of a probe,
+  0 of 400 with the fix). The epic's subtask S2 changed the test afterwards. The kept logs are
   `epics/tracking-redesign/keep-failed-I6-gate1/` in the workspace of the gate machine.
