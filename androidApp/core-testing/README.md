@@ -24,7 +24,7 @@ production APK graph. `:androidApp:app` consumes it the same way, through `testI
   `feature-history` and `app`.
 - `FakeGoogleMap` and `ShadowMapView`: a rendered `GoogleMap` over fake delegates (it records lines, markers, their
   colors, the map style, the camera a map is created with, the camera moves and the bounds a camera is fitted to, and holds `snapshot` callbacks), for a test class with `@Config(shadows = [ShadowMapView::class])`; used by
-  `feature-tracking`, `feature-history`, `feature-route` and `app`.
+  `feature-tracking`, `feature-history`, `feature-route`, `app` and `core-ui`.
 
 A fake or fixture used by a single feature stays in that feature's
 `src/test/.../fakes/` until a second feature needs it.
