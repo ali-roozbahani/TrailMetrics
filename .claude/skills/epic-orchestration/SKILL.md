@@ -215,11 +215,12 @@ reading it never counts as the owner naming the step. An epic with no step is no
 The plan file's format is in `plan-format.md`; a worked example of this project (personal records on History) is in
 `project-profile`, `modules-and-epics.md`, "A worked example of a plan".
 
-A plan answers, before it is approved, three things beyond the subtasks (all in `plan-format.md`): for every responsibility a subtask
+A plan answers, before it is approved, four things beyond the subtasks (all in `plan-format.md`): for every responsibility a subtask
 moves from one component or layer to another (state, a decision, a side effect, a timer, an outside resource), who now does each duty
 the old owner did without anyone naming it (lifetime, ordering and timing, outside resources, threads and contexts, exit paths: one
 line each, with its proof or an open risk); which existing tests pin behavior the epic removes, found by what they assert and
-through the shared helpers that reach it; and which subtasks have an interim state that only works together and are therefore gated
+through the shared helpers that reach it; which skill lines each subtask makes outdated, so that their files are inside its
+`allowed_paths`; and which subtasks have an interim state that only works together and are therefore gated
 together from the start. A subtask's brief carries the duties of the old owner it must cover, and the local review asks whether the diff covers them (`pr-review`, item 16).
 
 ## Integration branch
