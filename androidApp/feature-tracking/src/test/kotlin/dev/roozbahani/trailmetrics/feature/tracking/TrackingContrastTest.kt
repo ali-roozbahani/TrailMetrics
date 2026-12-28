@@ -24,9 +24,6 @@ import kotlin.test.assertEquals
  * Every text and icon color of the Tracking screen on its ground, in both themes: 4.5 for text (none of it is large in
  * the sense of WCAG: at least 24 sp, or 18.66 sp in bold), 3 for an icon and the location's shape. The disabled Pause
  * and the disabled round button have no minimum and are not here.
- *
- * Under its minimum and so not asserted, only reported (epic tracking-redesign, S3): the location dot and arrow against
- * their white outline in the dark theme, 2.75 of 3.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -54,12 +51,12 @@ class TrackingContrastTest {
         var pairs = emptyList<Pair>()
         composeRule.setContent {
             TrailMetricsTheme(darkTheme = isDark) {
-                pairs = overTheMap() + inSheetAndDialog() + listOfNotNull(locationShape().takeIf { !isDark })
+                pairs = overTheMap() + inSheetAndDialog() + locationShape()
             }
         }
         composeRule.waitForIdle()
 
-        assertEquals(PAIRS_IN_BOTH_THEMES, pairs.count { it.name != LOCATION })
+        assertEquals(PAIRS, pairs.size)
         val tooLow = pairs.filter { it.contrast < it.minimum }.map { "${it.name}: ${it.contrast} of ${it.minimum}" }
         assertEquals(emptyList(), tooLow)
     }
@@ -107,12 +104,11 @@ class TrackingContrastTest {
     }
 
     @Composable
-    private fun locationShape() = Pair(LOCATION, MaterialTheme.trailColors.location, MapOutlineWhite, ICON)
+    private fun locationShape() = Pair("location dot and arrow on their outline", MaterialTheme.trailColors.location, MapOutlineWhite, ICON)
 
     private companion object {
         const val TEXT = 4.5f
         const val ICON = 3f
-        const val LOCATION = "location dot and arrow on their outline"
-        const val PAIRS_IN_BOTH_THEMES = 27
+        const val PAIRS = 28
     }
 }
