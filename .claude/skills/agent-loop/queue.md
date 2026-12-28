@@ -42,10 +42,12 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   the end of the queue, with the question and one recommended option in the report; the rest of the queue goes on,
   and the entry is built after the owner answers. `kind owner` and the report carry it.
 - **Waiting for the owner** (owner decision of 2026-12-19): an owner entry that the owner holds, or that waits for an
-  answer of the owner, before it is built, has the status `waiting`. It is set only on the owner's explicit word,
+  answer of the owner, before its PR is opened, has the status `waiting`. It is set only on the owner's explicit word,
   recorded in the entry's log: `queue.sh set <slug> status=waiting owner_word='<the owner's sentence, or its date and
   source>'` (the log is a section `## Queue log` at the end of the entry's task text). `queue.sh` refuses it for an agent
-  entry and for an entry that has a branch (locally or on `origin`), a PR or a status other than `planned`. A waiting
+  entry and for an entry that has a PR or a status other than `planned`, `building` or `ready`. An entry that already has
+  a branch can wait (owner decision of 2026-12-28); why: on that day the open question of one built entry held up two ready
+  entries behind it for a night. Its branch stays, and `BUILD` goes on from it. A waiting
   entry, and an entry that comes after one, is never named by `next` for BUILD, PUSH or HOLD; when nothing else is open,
   `next` prints `WAIT <slug> #- owner`. When the owner answers or says go, the entry goes back with `queue.sh set <slug>
   status=planned owner_word='<the answer or go>'` and is started at once, one entry at a time, never in a batch:
@@ -92,7 +94,7 @@ Every `add` and `set` ends with `next: <line>`, the answer `next` would give aft
 Act on it: the scripts decide the order, not the plan you made earlier.
 
 - `BUILD <slug>`: read its task with `queue.sh task <slug>`, then `set <slug> status=building`. Create its branch from the local `main`, or,
-  for an entry with a parent, from the parent's local branch. Do the work as sections 2 and 3 say
+  for an entry with a parent, from the parent's local branch; an entry that already has a branch (it was `waiting`) goes on from that branch. Do the work as sections 2 and 3 say
   (code skills, sweep, board, protected paths), commit, draft its PR description with a line
   `Follow-up of #<parent PR>` under "What changed", then
   run `scripts/pre-push-check.sh --static` on the committed branch and fix what it finds, each fix a new commit and a new run.

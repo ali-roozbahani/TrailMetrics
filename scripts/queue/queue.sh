@@ -38,11 +38,11 @@
 # is what the task template (`task-template.md`) asks for: what to do, its scope, when it is done.
 #
 # Waiting for the owner (owner decision of 2026-12-19): `waiting` is the status of an owner entry that the owner holds, or
-# that waits for an answer of the owner, before it is built. It is set only on the owner's explicit word:
+# that waits for an answer of the owner, before its PR is opened. It is set only on the owner's explicit word:
 #   set <slug> status=waiting owner_word=<the owner's sentence, or its date and source>
-# and refused for an agent entry, for an entry that is not `planned`, and for an entry that has a branch: its branch exists
-# in the clone of the current directory (refs/heads/<branch> or refs/remotes/origin/<branch>, so as of its last fetch), or
-# the clone cannot be read.
+# and refused for an agent entry, for an entry that is not `planned`, `building` or `ready`, and for an entry that has a PR.
+# An entry that already has a branch can wait (owner decision of 2026-12-28), so that its question does not hold up the
+# entries behind it; the branch stays as it is, and the work goes on from it after the owner's answer.
 # When the owner answers or says go, it goes back with `set <slug> status=planned owner_word=<...>`, one entry at a time, and
 # is started at once: the way back is refused unless `next` would then print `BUILD <slug>` (so a second entry cannot go
 # back while the first is not built yet, and an entry behind other open work waits as it is). The owner's words are appended to the entry's log: a section `## Queue log` at the end of its task
@@ -322,15 +322,6 @@ function blocked(i,   d, j) {
     return 0
 }'
 
-# branch_exists <branch>: 0 when the branch is in the clone of the current directory, locally or on origin; 1 when it is not;
-# 2 when the clone cannot be read (then `waiting` is refused: fail closed).
-branch_exists() {
-    git rev-parse --is-inside-work-tree > /dev/null 2>&1 || return 2
-    git show-ref --verify --quiet "refs/heads/$1" && return 0
-    git show-ref --verify --quiet "refs/remotes/origin/$1" && return 0
-    return 1
-}
-
 # log_owner_word <slug> <change> <text>: appends one dated line to the entry's log, the `## Queue log` section at the end of
 # its task text.
 log_owner_word() {
@@ -368,7 +359,7 @@ main_red_report() {
 print_next() { echo "next: $(cmd_next)"; }
 
 cmd_set() {
-    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0 word="" wordset=0 rc
+    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0 word="" wordset=0
     [ -n "$slug" ] && [ "$#" -ge 2 ] || usage
     shift
     entries > /dev/null
@@ -411,11 +402,8 @@ cmd_set() {
     if [ "$status" = waiting ] && [ "$old" != waiting ]; then
         [ "$wordset" = 1 ] || refuse "status waiting is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>"
         [ "$kind" = owner ] || refuse "'$slug' is an agent entry; only an owner entry waits for the owner"
-        [ "$old" = planned ] || refuse "'$slug' is $old; only a planned entry, not built yet, becomes waiting"
-        [ "$pr" = - ] || refuse "'$slug' has PR #$pr; only an entry that is not built becomes waiting"
-        branch_exists "$branch" && rc=0 || rc=$?
-        [ "$rc" != 0 ] || refuse "'$slug' has a branch ($branch exists); only an entry that is not built becomes waiting"
-        [ "$rc" != 2 ] || refuse "the clone of the current directory cannot be read, so it is not known whether $branch exists; run it in the clone"
+        case "$old" in planned | building | ready) ;; *) refuse "'$slug' is $old; only a planned, building or ready entry becomes waiting" ;; esac
+        [ "$pr" = - ] || refuse "'$slug' has PR #$pr; only an entry without a PR becomes waiting"
     fi
     if [ "$old" = waiting ] && [ "$status" != waiting ]; then
         case "$status" in planned | dropped) ;;
@@ -645,56 +633,57 @@ two_projects_cases() {
 }
 
 # The cases of the status `waiting` (see the header, "Waiting for the owner"). They use self_test's `tmp`, `check`, `q`,
-# `fresh` and `line`, and run in a clone of their own, which has the branch chore/built locally and chore/remote on origin.
+# `fresh` and `line`.
 waiting_cases() {
-    local r="$tmp/wclone"
-    git init -q -b main "$tmp/wseed" && git -C "$tmp/wseed" config user.email t@example.com && git -C "$tmp/wseed" config user.name t
-    git -C "$tmp/wseed" commit -q --allow-empty -m one && git -C "$tmp/wseed" branch chore/remote
-    git clone -q "$tmp/wseed" "$r" 2>/dev/null && git -C "$r" branch chore/built
-    w() { (cd "$r" && q "$@"); }
     wtask() { mkdir -p "$(dirname "$QF")/tasks"; echo "Task of $1." > "$(dirname "$QF")/tasks/$1.md"; }
 
     fresh wt1; line 1 o1 - owner planned -; line 2 o2 - owner planned -; line 3 c - owner planned -; wtask o1; wtask o2
     sed -i.bak 's/^3\tc\tchore\/c\t-/3\tc\tchore\/c\to1/' "$QF" && rm -f "$QF.bak"
-    check "waiting: only on the owner's word" "queue: refused: status waiting is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>" 1 w set o1 status=waiting
-    check "waiting: an empty owner_word is refused" "queue: refused: owner_word is empty: give the owner's sentence, or its date and source" 1 w set o1 status=waiting "owner_word= "
-    check "waiting: owner_word with another change is refused" "queue: refused: owner_word goes with status=waiting, or with status=planned for a waiting entry" 1 w set o1 status=building owner_word=x
-    check "waiting: set on the owner's word" "set o1: status waiting, pr -, branch chore/o1" 0 w set o1 status=waiting "owner_word=owner, 2026-12-19 chat: hold it"
+    check "waiting: only on the owner's word" "queue: refused: status waiting is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>" 1 q set o1 status=waiting
+    check "waiting: an empty owner_word is refused" "queue: refused: owner_word is empty: give the owner's sentence, or its date and source" 1 q set o1 status=waiting "owner_word= "
+    check "waiting: owner_word with another change is refused" "queue: refused: owner_word goes with status=waiting, or with status=planned for a waiting entry" 1 q set o1 status=building owner_word=x
+    check "waiting: set on the owner's word" "set o1: status waiting, pr -, branch chore/o1" 0 q set o1 status=waiting "owner_word=owner, 2026-12-19 chat: hold it"
     check "waiting: the owner's word is in the entry's log, dated" "1" 0 sh -c "grep -cx -- '- [0-9]*-[0-9]*-[0-9]*T[0-9:]*Z planned -> waiting, the owner.s word: owner, 2026-12-19 chat: hold it' '$(dirname "$QF")/tasks/o1.md'"
     check "waiting: the log has its heading" "## Queue log" 0 cat "$(dirname "$QF")/tasks/o1.md"
     check "waiting: the task text is kept above the log" "Task of o1." 0 sh -c "head -1 '$(dirname "$QF")/tasks/o1.md'"
-    check "waiting: the next owner entry is built, the child of the waiting one is not" "BUILD o2" 0 w next
-    check "waiting: a second entry on the owner's word" "next: WAIT o1 #- owner" 0 w set o2 status=waiting owner_word=hold
-    check "next: only waiting owner entries (and a child of one) print WAIT for the first" "WAIT o1 #- owner" 0 w next
-    check "waiting: lists the waiting entries in queue order" "o1 o2" 0 sh -c "cd '$r' && echo \$(QUEUE_FILE='$QF' bash '$SELF' waiting)"
-    check "may-push: a waiting entry is refused" "REFUSE o1 is waiting and the queue says 'WAIT o1 #- owner', not 'PUSH o1'" 1 w may-push chore/o1
-    check "waiting: a waiting entry is not built" "queue: refused: 'o1' is waiting; it goes back to planned (owner_word=<the owner's answer or go>) or is dropped" 1 w set o1 status=building
-    check "waiting: kind=agent is refused while it waits" "queue: refused: 'o1' is waiting; an agent entry never waits (set it planned first)" 1 w set o1 kind=agent
-    check "waiting: back to planned only on the owner's word" "queue: refused: 'o1' goes back to planned only on the owner's word: add owner_word=<the owner's answer or go>" 1 w set o1 status=planned
-    check "waiting: back to planned on the owner's go, and started at once" "next: BUILD o1" 0 w set o1 status=planned "owner_word=go, 2026-12-20"
+    check "waiting: the next owner entry is built, the child of the waiting one is not" "BUILD o2" 0 q next
+    check "waiting: a second entry on the owner's word" "next: WAIT o1 #- owner" 0 q set o2 status=waiting owner_word=hold
+    check "next: only waiting owner entries (and a child of one) print WAIT for the first" "WAIT o1 #- owner" 0 q next
+    check "waiting: lists the waiting entries in queue order" "o1 o2" 0 sh -c "echo \$(QUEUE_FILE='$QF' bash '$SELF' waiting)"
+    check "may-push: a waiting entry is refused" "REFUSE o1 is waiting and the queue says 'WAIT o1 #- owner', not 'PUSH o1'" 1 q may-push chore/o1
+    check "waiting: a waiting entry is not built" "queue: refused: 'o1' is waiting; it goes back to planned (owner_word=<the owner's answer or go>) or is dropped" 1 q set o1 status=building
+    check "waiting: kind=agent is refused while it waits" "queue: refused: 'o1' is waiting; an agent entry never waits (set it planned first)" 1 q set o1 kind=agent
+    check "waiting: back to planned only on the owner's word" "queue: refused: 'o1' goes back to planned only on the owner's word: add owner_word=<the owner's answer or go>" 1 q set o1 status=planned
+    check "waiting: back to planned on the owner's go, and started at once" "next: BUILD o1" 0 q set o1 status=planned "owner_word=go, 2026-12-20"
     check "waiting: the go is in the log" "1" 0 sh -c "grep -c 'waiting -> planned, the owner.s word: go, 2026-12-20' '$(dirname "$QF")/tasks/o1.md'"
-    check "waiting: one entry at a time, never a batch" "queue: refused: 'o2' would not be started at once: after it, the queue would say 'BUILD o1'; finish that first, then set it back to planned" 1 w set o2 status=planned owner_word=go
+    check "waiting: one entry at a time, never a batch" "queue: refused: 'o2' would not be started at once: after it, the queue would say 'BUILD o1'; finish that first, then set it back to planned" 1 q set o2 status=planned owner_word=go
     check "waiting: the refused go leaves no log line" "0" 0 sh -c "grep -c 'waiting -> planned' '$(dirname "$QF")/tasks/o2.md' || true"
 
     fresh wt2; line 1 a - agent planned -; line 2 o - owner planned -; wtask o
-    check "waiting: an agent entry never waits" "queue: refused: 'a' is an agent entry; only an owner entry waits for the owner" 1 w set a status=waiting owner_word=x
-    check "next: a waiting owner entry and a planned agent entry build the agent entry" "next: BUILD a" 0 w set o status=waiting owner_word=x
-    check "waiting: the go is refused while other work comes first" "queue: refused: 'o' would not be started at once: after it, the queue would say 'BUILD a'; finish that first, then set it back to planned" 1 w set o status=planned owner_word=go
+    check "waiting: an agent entry never waits" "queue: refused: 'a' is an agent entry; only an owner entry waits for the owner" 1 q set a status=waiting owner_word=x
+    check "next: a waiting owner entry and a planned agent entry build the agent entry" "next: BUILD a" 0 q set o status=waiting owner_word=x
+    check "waiting: the go is refused while other work comes first" "queue: refused: 'o' would not be started at once: after it, the queue would say 'BUILD a'; finish that first, then set it back to planned" 1 q set o status=planned owner_word=go
 
-    fresh wt3; line 1 built - owner planned -; line 2 remote - owner planned -; line 3 rd - owner ready -; line 4 pr - owner planned 7
-    check "waiting: an entry whose branch exists is refused" "queue: refused: 'built' has a branch (chore/built exists); only an entry that is not built becomes waiting" 1 w set built status=waiting owner_word=x
-    check "waiting: an entry whose branch is on origin is refused" "queue: refused: 'remote' has a branch (chore/remote exists); only an entry that is not built becomes waiting" 1 w set remote status=waiting owner_word=x
-    check "waiting: a ready entry is refused" "queue: refused: 'rd' is ready; only a planned entry, not built yet, becomes waiting" 1 w set rd status=waiting owner_word=x
-    check "waiting: an entry with a PR is refused" "queue: refused: 'pr' has PR #7; only an entry that is not built becomes waiting" 1 w set pr status=waiting owner_word=x
-    check "waiting: outside a clone it is refused" "queue: refused: the clone of the current directory cannot be read, so it is not known whether chore/pr2 exists; run it in the clone" 1 sh -c "cd '$tmp' && printf '5\tpr2\tchore/pr2\t-\towner\tplanned\t-\n' >> '$QF' && QUEUE_FILE='$QF' bash '$SELF' set pr2 status=waiting owner_word=x"
+    fresh wt3; line 1 held - owner planned -; line 2 rd - owner ready -; line 3 bd - owner building -; line 4 pr - owner planned 7; line 5 pu - owner pushed 8
+    wtask held; wtask rd; wtask bd
+    check "waiting: a pushed entry is refused" "queue: refused: 'pu' is pushed; only a planned, building or ready entry becomes waiting" 1 q set pu status=waiting owner_word=x
+    check "waiting: an entry with a PR is refused" "queue: refused: 'pr' has PR #7; only an entry without a PR becomes waiting" 1 q set pr status=waiting owner_word=x
+    check "waiting: a building entry can wait" "set bd: status waiting, pr -, branch chore/bd" 0 q set bd status=waiting owner_word=x
+    # The case of 2026-12-28: a planned entry with a branch, whose question held up the ready entry behind it.
+    fresh wt6; line 1 held - owner planned -; line 2 rd - owner ready -; wtask held; wtask rd
+    check "next: a planned entry holds up the ready one behind it until it waits" "BUILD held" 0 q next
+    check "waiting: then the ready entry behind it is pushed" "next: PUSH rd" 0 q set held status=waiting owner_word=x
+    check "waiting: a ready entry can wait" "set rd: status waiting, pr -, branch chore/rd" 0 q set rd status=waiting owner_word=x
+    check "waiting: a built entry goes back to planned, not to ready" "queue: refused: 'rd' is waiting; it goes back to planned (owner_word=<the owner's answer or go>) or is dropped" 1 q set rd status=ready
+    check "waiting: and is started at once on the owner's go" "next: BUILD rd" 0 q set rd status=planned owner_word=go
 
     fresh wt4; line 1 p - agent pushed 12; line 2 o - owner waiting -
-    check "next: a pushed entry and a waiting one wait for the pushed PR" "WAIT p #12 agent" 0 w next
+    check "next: a pushed entry and a waiting one wait for the pushed PR" "WAIT p #12 agent" 0 q next
     fresh wt5; line 1 o - owner waiting -; line 2 r - owner ready -
-    check "next: a ready entry behind a waiting one is pushed" "PUSH r" 0 w next
-    check "may-push: so its push is allowed" "ALLOW r PUSH" 0 w may-push chore/r
-    check "set: and it can be recorded as pushed" "set r: status pushed, pr 20, branch chore/r" 0 w set r status=pushed pr=20
-    check "waiting: a waiting entry can be dropped" "set o: status dropped, pr -, branch chore/o" 0 w set o status=dropped
+    check "next: a ready entry behind a waiting one is pushed" "PUSH r" 0 q next
+    check "may-push: so its push is allowed" "ALLOW r PUSH" 0 q may-push chore/r
+    check "set: and it can be recorded as pushed" "set r: status pushed, pr 20, branch chore/r" 0 q set r status=pushed pr=20
+    check "waiting: a waiting entry can be dropped" "set o: status dropped, pr -, branch chore/o" 0 q set o status=dropped
 }
 
 # The cases of the report of main's red runs (entry 425). They use self_test's `tmp`, `fails`, `q`, `fresh` and `line`.
