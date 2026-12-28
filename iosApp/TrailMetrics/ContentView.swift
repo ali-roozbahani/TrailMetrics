@@ -159,7 +159,7 @@ private struct TrackingDestination: Hashable {
     let id = UUID()
     let route: AppRouteTracking
     /// Opened for the held session the app offered (restored, or stopped from the Live Activity), not with Start: its
-    /// screen leaves when that session is gone by its first look (`TrackingViewModel.opensRestoredSession`).
+    /// screen starts no recording by itself (`TrackingViewModel.opensRestoredSession`).
     var opensRestoredSession = false
 
     static func == (lhs: TrackingDestination, rhs: TrackingDestination) -> Bool {
