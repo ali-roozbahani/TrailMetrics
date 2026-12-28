@@ -27,8 +27,9 @@ Moved from `SKILL.md`, word for word except the references that now name this sk
 - **R1** Android: UI state that must survive is in `SavedStateHandle` or `rememberSaveable`, data
   that must survive is persisted, and a ViewModel is never the only holder of something the user
   would lose. Why: the system kills a backgrounded process at any time. Example: `RouteViewModel`
-  persists the plan through `RouteDraftKeeper` (Room) and restores it at creation (no `SavedStateHandle`
-  or `rememberSaveable` in the code). Enforced: reviewer only. Severity:
+  persists the plan through `RouteDraftKeeper` (Room) and restores it at creation;
+  `RecordingStart` keeps its marks in `SavedStateHandle`, and `TrackingScreen` its open dialogs in
+  `rememberSaveable`. Enforced: reviewer only. Severity:
   blocking when the reviewer verifies in the files the loss of data the user recorded or entered
   (the session, the route draft, a saved activity), important for a likely gap the files cannot
   prove.
