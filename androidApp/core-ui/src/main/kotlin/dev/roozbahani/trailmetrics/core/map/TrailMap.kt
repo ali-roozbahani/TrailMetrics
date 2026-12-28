@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.google.android.gms.maps.GoogleMapOptions
+import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraPositionState
@@ -31,6 +32,8 @@ import com.google.maps.android.compose.MapUiSettings
  *
  * [onMapClick] gets the point of a tap on the map (not on a marker), and [controls] says where the map's own controls
  * go and which of them it shows ([TrailMapControls]).
+ *
+ * With a [LocalMapKeeper] the map outlives this composition and is shown again by the next one.
  *
  * In a debug build it also ends the reports of slow work on the main thread ([endMainThreadReports]).
  */
@@ -50,6 +53,7 @@ fun TrailGoogleMap(
     val positionWithoutPadding = {
         cameraPositionState.position.withoutPadding(controls.contentPadding, density, direction)
     }
+    val keeper = LocalMapKeeper.current
     val applicationInfo = LocalContext.current.applicationInfo
     GoogleMap(
         modifier = modifier.fillMaxSize(),
@@ -63,7 +67,8 @@ fun TrailGoogleMap(
         onMapClick = onMapClick,
         uiSettings = uiSettings,
         contentPadding = controls.contentPadding,
-        mapColorScheme = if (isDarkTheme) ComposeMapColorScheme.DARK else ComposeMapColorScheme.LIGHT
+        mapColorScheme = if (isDarkTheme) ComposeMapColorScheme.DARK else ComposeMapColorScheme.LIGHT,
+        mapViewFactory = keeper?.let { it::viewFor } ?: ::MapView
     ) {
         content()
     }
