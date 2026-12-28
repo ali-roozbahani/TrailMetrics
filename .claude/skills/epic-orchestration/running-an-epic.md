@@ -68,7 +68,10 @@ say what each check means; the script is how they are run, and none of them is c
      row with a subtask, or `not on this platform: <reason>`, for every platform. A missing row, an empty cell or an unknown id is
      a plan defect: stop;
    - a path in backticks in a subtask's `acceptance` that its `allowed_paths` do not hold is not a stop: the start report names it
-     (`ACCEPTANCE_PATH_OUTSIDE`), so the plan can be checked for a file the subtask needs.
+     (`ACCEPTANCE_PATH_OUTSIDE`), so the plan can be checked for a file the subtask needs;
+   - an epic whose diff will probably be too large for one review is not a stop either: the report names it (`LARGE_DIFF`, from the
+     number of subtasks and of files named), so that the plan's author decides before the approval to split the epic or to plan its
+     final review as a split review (`pr-review`, "A split review").
 5. **No ruleset blocks the epic PR's fixes** (`epic-branch-protection.md`, "Pre-flight check"). An active ruleset that applies to `feature/epic/<slug>` and requires a pull request or status checks is a stop: the owner deletes it. The orchestrator never changes a ruleset.
 6. **The epic does not already run.** `git branch --list 'feature/epic/<slug>'` and `git ls-remote --heads origin 'feature/epic/<slug>'`: a local branch means this run is a resume (skip step 2, read the state in step 3.1); a branch on `origin` and none locally is a stop (someone pushed it; the orchestrator does not guess).
 

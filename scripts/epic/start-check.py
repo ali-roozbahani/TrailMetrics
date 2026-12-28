@@ -496,6 +496,7 @@ def check_plan(text, slug, tree, rep, rules, mode):
     check_removes(byid, tree, rep, plan_paths(slug, mode))
     check_edge_cases(text, byid, tree, rep)
     check_acceptance_paths(byid, rep)
+    check_size(byid, rep)
     return byid
 
 
@@ -791,6 +792,23 @@ def check_edge_cases(text, byid, tree, rep):
         for r in data:
             if id(r) not in used:
                 rep.defect(f"Edge cases ({did}): the row \"{r[0] if r else ''}\" is no edge case of the spec")
+
+
+# One reviewer reads up to this many changed files (MAX_FILES of scripts/local-review-gate.sh, which splits a larger review;
+# the self-test compares the two).
+ONE_REVIEW_FILES = 40
+# Changed files per subtask of the epics up to 2026-12-27: 5 and 7 (route-redesign, route-completion-to-domain), 9 to 63 in the
+# other six. The paths a plan names do not tell the size: tracking-redesign named 19 files and changed 268.
+FILES_PER_SUBTASK = 7
+
+
+def check_size(byid, rep):
+    """A report line, not a defect: a plan can only be estimated, and the split review reads a large diff too."""
+    named = {e for s in byid.values() for e in s.get("allowed_paths", []) if isinstance(e, str) and not entry_dir(e)}
+    files = max(len(named), FILES_PER_SUBTASK * len(byid))
+    if files > ONE_REVIEW_FILES:
+        rep.note(f"LARGE_DIFF about {files} changed files or more ({len(byid)} subtasks, {len(named)} files named); one "
+                 f"reviewer reads {ONE_REVIEW_FILES}: split the epic, or plan its final review as a split review")
 
 
 def check_acceptance_paths(byid, rep):
@@ -1210,7 +1228,8 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         Path(go).write_text(one)
 
     def case(name, plan_change, want_exit, want, mode="plan", queue="WAIT x #- owner\n", rulesets="[]", one="{}",
-             files=None, extra_args=(), drop_checks=False, bad_checks=None, config=None, owner_names=None):
+             files=None, extra_args=(), drop_checks=False, bad_checks=None, config=None, owner_names=None,
+             unwanted=()):
         setup(queue, rulesets, one)
         text = BASE_PLAN.replace("{EDGE}", edge_table(pids, good_edges))
         text = plan_change(text) if plan_change else text
@@ -1244,9 +1263,9 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         env = dict(env_base, START_CHECK_CONFIG=config) if config else env_base
         p = subprocess.run(cmd, capture_output=True, text=True, cwd=repo, env=env)
         out = p.stdout + p.stderr
-        ok = p.returncode == want_exit and all(x in out for x in want)
+        ok = p.returncode == want_exit and all(x in out for x in want) and not any(x in out for x in unwanted)
         if not ok:
-            failures.append(f"FAIL {name}: exit {p.returncode} (want {want_exit}), want {want}\n{out}")
+            failures.append(f"FAIL {name}: exit {p.returncode} (want {want_exit}), want {want}, not {unwanted}\n{out}")
         if mode == "plan":
             Path(planfile).unlink()
         for rel in changed:
@@ -1366,6 +1385,29 @@ def _self_test(tmp, pids, p1, p2, good_edges):
         ["names S9"])
     case("an acceptance path outside is a report line", sub("    - The same.", "    - Like `app-one/View.txt`."), 0,
          ["REPORT ACCEPTANCE_PATH_OUTSIDE S3 app-one/View.txt"])
+
+    def named_files(count):  # S1 names one more
+        paths = "".join(f"    - app-two/New{n}.txt\n" for n in range(count - 1))
+        return sub("    - app-two/**\n", "    - app-two/**\n" + paths)
+
+    def three_more(text):
+        s3 = text[text.index("- id: S3"):text.index("```\n\n## Waves")]
+        more = "".join("\n" + s3.replace("S3", f"S{n}").replace("demo-two", f"demo-part-{n}").replace("app-two/", f"part-{n}/")
+                       for n in (4, 5, 6))
+        return text.replace(s3, s3 + more).replace("S2 ∥ S3 ", "S2 ∥ S3 ∥ S4 ∥ S5 ∥ S6 ")
+
+    case("as many named files as one reviewer reads get no warning", named_files(ONE_REVIEW_FILES), 0, ["START_CHECK ok"],
+         unwanted=["LARGE_DIFF"])
+    case("more named files are a report line", named_files(ONE_REVIEW_FILES + 1), 0,
+         ["REPORT LARGE_DIFF about 41 changed files or more (3 subtasks, 41 files named)"])
+    case("six subtasks are a report line", three_more, 0,
+         ["REPORT LARGE_DIFF about 42 changed files or more (6 subtasks, 1 files named)"])
+    limit = re.search(r"^MAX_FILES, MAX_LINES = (\d+), \d+$",
+                      (Path(real_root) / "scripts/local-review-gate.sh").read_text(encoding="utf-8"), re.M)
+    same = limit is not None and int(limit[1]) == ONE_REVIEW_FILES
+    print(("ok   " if same else "FAIL ") + "the limit of one review is the split review's")
+    if not same:
+        failures.append("FAIL ONE_REVIEW_FILES is not MAX_FILES of scripts/local-review-gate.sh")
     # the read-only mode --acceptance (scripts/local-review-gate.sh reads it)
     def acc(name, plan_change, args, want_exit, want, exact=None):
         text = BASE_PLAN.replace("{EDGE}", edge_table(pids, good_edges))
