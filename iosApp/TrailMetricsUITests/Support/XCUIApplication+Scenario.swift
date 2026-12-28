@@ -69,6 +69,11 @@ extension XCUIApplication {
     /// alone. Only `RouteSpecScreenshotUITests` passes it (epic route-redesign D20).
     static let probeHiddenArguments = ["-uiTestProbeHidden", "YES"]
 
+    /// The largest accessibility text size.
+    static let largestTextArguments = [
+        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+    ]
+
     /// The launch arguments of `launchedWithoutScenario()`, for a test that launches the app itself.
     static let noScenarioArguments = ["-uiTestNoScenario", "YES"]
 

@@ -63,7 +63,7 @@ extension TrackingStopConfirmsUITests {
 
     @MainActor
     func test_layout_atTheLargestTextSize_hasTwoRowsOfTwoAndStackedButtons() {
-        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
         let screen = app.frame
 
         let cells = metricCells(in: app)

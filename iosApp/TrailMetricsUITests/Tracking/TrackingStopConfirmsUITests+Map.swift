@@ -106,7 +106,7 @@ extension TrackingStopConfirmsUITests {
 
     @MainActor
     func test_recenter_atTheLargestTextSize_isClearOfTheLogoAndTheControls() {
-        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
 
         app.panTrackingMap()
 
