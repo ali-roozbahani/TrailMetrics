@@ -3,7 +3,7 @@
 //  Route
 //
 //  What the route map's camera does with a restored plan. The same rule as Android's `isPlanFitNeeded`
-//  and `RouteState.planPoints` (feature-route), and as the tracking map's `cameraPlan(for:pathAlreadySeen:)`.
+//  and `RouteState.planPoints` (feature-route), and as the tracking map's `cameraPlan(for:pathAlreadySeen:isRecording:)`.
 //
 
 import DesignSystem
