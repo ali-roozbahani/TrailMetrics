@@ -21,7 +21,7 @@ value class TokenColor(val argb: Int) {
         val waypoint = TokenColor(Color.parseColor("#c62828"))
 
         /** `location`, the dot and the arrow of the live location (design/tracking/spec.md). */
-        fun location(dark: Boolean) = TokenColor(Color.parseColor(if (dark) "#5b9cff" else "#1a73e8"))
+        fun location(dark: Boolean) = TokenColor(Color.parseColor(if (dark) "#4f93fa" else "#1a73e8"))
 
         private const val RGB_MASK = 0xffffff
     }
