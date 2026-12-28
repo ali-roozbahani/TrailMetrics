@@ -4,6 +4,7 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.graphics.PointF
 import android.graphics.Rect
+import android.os.Build
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -157,14 +158,20 @@ class RestoredTrackingMap(private val fakeEdges: FakeEdgesRule) {
     fun recenter() = waitFor(By.text("Re-center"), "no Re-center").click()
 
     /** Whether the map offers Re-center. */
-    fun isMovedByHand(): Boolean = device.hasObject(By.text("Re-center"))
+    fun isMovedByHand(): Boolean = isShown(By.text("Re-center"))
+
+    /**
+     * Read from the screen itself: Compose tells UiAutomator of no changed text or label (only a real accessibility
+     * service), so without the clearing an old one can stay in UiAutomator's cache for the whole wait.
+     */
+    private fun isShown(selector: BySelector): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) instrumentation.uiAutomation.clearCache()
+        return device.hasObject(selector.pkg(packageName))
+    }
 
     fun switchTo(view: String) {
         waitFor(By.desc("Switch to $view"), "no $view button").click()
-        assertTrue(
-            device.wait(Until.gone(By.pkg(packageName).desc("Switch to $view")), LiveSessionRule.WAIT_MS),
-            "the view did not switch to $view"
-        )
+        waitUntil("the view did not switch to $view") { !isShown(By.desc("Switch to $view")) }
     }
 
     /** Up and to the left, where nothing covers the map and the location stays in view. */

@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
@@ -30,6 +31,8 @@ import com.google.maps.android.compose.MapUiSettings
  *
  * [onMapClick] gets the point of a tap on the map (not on a marker), and [controls] says where the map's own controls
  * go and which of them it shows ([TrailMapControls]).
+ *
+ * In a debug build it also ends the reports of slow work on the main thread ([endMainThreadReports]).
  */
 @Composable
 fun TrailGoogleMap(
@@ -47,10 +50,15 @@ fun TrailGoogleMap(
     val positionWithoutPadding = {
         cameraPositionState.position.withoutPadding(controls.contentPadding, density, direction)
     }
+    val applicationInfo = LocalContext.current.applicationInfo
     GoogleMap(
         modifier = modifier.fillMaxSize(),
         cameraPositionState = cameraPositionState,
-        googleMapOptionsFactory = { GoogleMapOptions().camera(positionWithoutPadding()) },
+        googleMapOptionsFactory = {
+            // Here, because it runs once per map, right before the map's view is made.
+            endMainThreadReports(applicationInfo)
+            GoogleMapOptions().camera(positionWithoutPadding())
+        },
         onMapLoaded = onMapLoaded,
         onMapClick = onMapClick,
         uiSettings = uiSettings,
