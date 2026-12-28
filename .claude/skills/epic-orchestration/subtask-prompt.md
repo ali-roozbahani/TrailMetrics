@@ -31,6 +31,10 @@ STATUS: NEEDS_CONTRACT_CHANGE with the file and why. The plan changes only with 
 change it in your commits, so that no file inside your paths keeps the old name. A file marked `kept` keeps the name for the reason the
 plan gives: leave it.>
 
+**Skill lines this subtask makes outdated**
+<this subtask's entries of the plan's section "Skill lines the epic makes outdated", one per line: the file, the start of the line and what
+it will say; or "none". Change each line in the commit that changes the code it describes.>
+
 ## Contract
 <the interfaces and signatures the plan fixes (the epic's design section), which the worker implements against and does not change>
 Duties of the old owner, for a subtask that moves a responsibility (the plan's `duties` for this subtask, with each one's proof line):
