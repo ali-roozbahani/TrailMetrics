@@ -104,11 +104,12 @@ class TrackingContrastTest {
     }
 
     @Composable
-    private fun locationShape() = Pair("location dot and arrow on their outline", MaterialTheme.trailColors.location, MapOutlineWhite, ICON)
+    private fun locationShape() = Pair(LOCATION, MaterialTheme.trailColors.location, MapOutlineWhite, ICON)
 
     private companion object {
         const val TEXT = 4.5f
         const val ICON = 3f
+        const val LOCATION = "location dot and arrow on their outline"
         const val PAIRS = 28
     }
 }
