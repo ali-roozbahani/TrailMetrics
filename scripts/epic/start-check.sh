@@ -33,10 +33,11 @@
 # report line); the path rules of config/workflow/plan-checks.json (a missing file: `path rules: not configured`, and no
 # rule; an unreadable or invalid one: a stop), each waiver a report line; the names of `removes:` that a file outside the
 # subtask's allowed_paths and its `kept:` still holds; the edge cases of each linked design's spec.md, per platform; and a
-# path in backticks in an acceptance line outside the subtask's allowed_paths (a report line, not a stop).
+# path in backticks in an acceptance line outside the subtask's allowed_paths (a report line, not a stop); and an epic whose
+# diff will probably be too large for one review (a report line, not a stop).
 #
 # Output: `CHECK <item> ok: <line>` per item passed, `REPORT <line>` for the start report (waiting queue entries, NO_UI_RISK,
-# WIDE_NO_PROTECTED_EDITS, WAIVED, ACCEPTANCE_PATH_OUTSIDE, BRANCH_EXISTS, the path rules), `DEFECT <what>` for each plan
+# WIDE_NO_PROTECTED_EDITS, WAIVED, ACCEPTANCE_PATH_OUTSIDE, LARGE_DIFF, BRANCH_EXISTS, the path rules), `DEFECT <what>` for each plan
 # defect, and last `START_CHECK ok`, `START_CHECK STOP <what>` or `START_CHECK UNKNOWN <what>`.
 # Exit: 0 ok, 1 stop (the first failed item; every defect of item 4 is listed), 2 usage, 4 a fact that could not be read
 # (git, gh, the queue, the settings): never a pass.
