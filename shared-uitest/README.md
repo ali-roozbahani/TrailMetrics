@@ -25,9 +25,13 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   as well, under a fixed wall clock in UTC),
   `RepeatRouteNear` and `RepeatRouteTooFar` (the same history with one location fix, on the planned route's first point or
   far from every route; `HistoryOverTwoMonths` itself has none, so a repeated route stays at "Finding your location…"),
-  `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RestoredPausedSession`, `HeldSessionRead`,
+  `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RouteEndReached` (the walk reaches the route's end once the held call is
+  released, so the session ends by itself), `RestoredPausedSession`, `FailedSavesAtStop` (the same session, whose saves fail
+  at the stop sheet and whose first `saveActivity` throws), `RestoredPlannedSession` (a paused run along a planned route, for
+  the Tracking screenshots), `HeldSessionRead`,
   `NoConnectionThenRoute`, `RouteThroughPins` (each directions request answered with a route through its own points,
-  for the Route spec's screenshot classes), `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, and on the production (Room)
+  for the Route spec's screenshot classes), `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, `NoLocationAtFirst` (no fix, then a
+  location issue, so recording cannot start until Start tries again), and on the production (Room)
   session store `PausedSessionInRoomStore`, `RoomStoredSession`, `ClearedRoomSessionStore` (which clears the
   route-draft table too), and on the production (Room) route-draft store `PlannedRouteInRoomStore` and
   `RoomStoredRoutePlan`, on the production theme repository (user defaults) `ThemeInUserDefaults` and `StoredTheme`,
