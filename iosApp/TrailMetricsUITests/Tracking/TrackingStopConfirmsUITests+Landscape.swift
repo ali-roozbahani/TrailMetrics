@@ -48,7 +48,7 @@ extension TrackingStopConfirmsUITests {
 
     @MainActor
     func test_landscape_atTheLargestTextSize_nothingCoversAnything() {
-        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
         app.panTrackingMap()
         turn(app, to: .landscapeRight)
 
@@ -85,7 +85,7 @@ extension TrackingStopConfirmsUITests {
 
     @MainActor
     func test_landscape_atTheLargestTextSize_theDiscardQuestionShowsAllOfItsText() {
-        let app = launchedWithRestoredSession(additionalArguments: Self.largestTextArguments)
+        let app = launchedWithRestoredSession(additionalArguments: XCUIApplication.largestTextArguments)
         app.buttons["Stop"].tap()
         expectStopSheet(in: app)
         turn(app, to: .landscapeRight)

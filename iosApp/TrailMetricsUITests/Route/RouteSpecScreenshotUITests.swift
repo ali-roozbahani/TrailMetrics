@@ -30,10 +30,6 @@ final class RouteSpecScreenshotUITests: XCTestCase {
 
     /// The runner's environment variable that names the output folder and turns the class on.
     private static let outputVariable = "ROUTE_SPEC_SCREENSHOTS_DIR"
-    /// The largest accessibility text size; of the screen only the streak pill has a `dynamicTypeSize` limit.
-    static let largeTextArguments = [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-    ]
 
     private(set) var outputDirectory = URL(fileURLWithPath: "/")
 
@@ -264,7 +260,7 @@ final class RouteSpecScreenshotUITests: XCTestCase {
 
     @MainActor
     func launchedRoute(_ scenario: String, dark: Bool, large: Bool = false) -> XCUIApplication {
-        let arguments = XCUIApplication.probeHiddenArguments + (large ? Self.largeTextArguments : [])
+        let arguments = XCUIApplication.probeHiddenArguments + (large ? XCUIApplication.largestTextArguments : [])
         let app = launchedRouteScenario(scenario, additionalArguments: arguments)
         XCTAssertTrue(
             app.descendants(matching: .any)["route.map.loaded"].waitForExistence(timeout: 20),
