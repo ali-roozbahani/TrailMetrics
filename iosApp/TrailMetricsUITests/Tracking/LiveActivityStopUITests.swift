@@ -142,18 +142,6 @@ final class LiveActivityStopUITests: XCTestCase {
     }
 
     @MainActor
-    private func swipeStopSheetDown(in app: XCUIApplication) {
-        app.staticTexts["Stop tracking?"].swipeDown(velocity: .fast)
-        expectToGo(app.staticTexts["Stop tracking?"], "The stop sheet is still shown")
-    }
-
-    @MainActor
-    private func expectToGo(_ element: XCUIElement, _ message: String) {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, message)
-    }
-
-    @MainActor
     private func resumeRestoredSession(in app: XCUIApplication) {
         let resumeButton = app.buttons["Resume"]
         XCTAssertTrue(resumeButton.waitForExistence(timeout: 10), "The restored session was not offered: no Resume")
