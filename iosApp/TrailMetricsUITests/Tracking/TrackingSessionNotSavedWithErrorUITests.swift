@@ -54,10 +54,4 @@ final class TrackingSessionNotSavedWithErrorUITests: XCTestCase {
         let counters = try UITestProbe(app: app).refreshedCounters()
         XCTAssertEqual(counters.warning, 0, "The warning is still raised after its OK")
     }
-
-    @MainActor
-    private func expectToGo(_ element: XCUIElement, _ message: String) {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, message)
-    }
 }

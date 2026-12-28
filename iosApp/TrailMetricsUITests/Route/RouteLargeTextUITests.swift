@@ -16,10 +16,6 @@ import XCTest
 // NoConnectionThenRoute fails the first call.
 final class RouteLargeTextUITests: XCTestCase {
 
-    private static let largeTextArguments = [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-    ]
-
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -133,7 +129,7 @@ final class RouteLargeTextUITests: XCTestCase {
 
     @MainActor
     private func launchedLargeText(_ scenario: String) -> XCUIApplication {
-        let app = launchedRouteScenario(scenario, additionalArguments: Self.largeTextArguments)
+        let app = launchedRouteScenario(scenario, additionalArguments: XCUIApplication.largestTextArguments)
         XCTAssertTrue(
             app.descendants(matching: .any)["route.map.loaded"].waitForExistence(timeout: 20),
             "The Route map did not render its tiles"

@@ -20,9 +20,6 @@ import XCTest
 final class HistorySpecScreenshotUITests: XCTestCase {
 
     private static let outputVariable = "HISTORY_SPEC_SCREENSHOTS_DIR"
-    private static let largeTextArguments = [
-        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-    ]
 
     private var outputDirectory = URL(fileURLWithPath: "/")
 
@@ -130,7 +127,7 @@ final class HistorySpecScreenshotUITests: XCTestCase {
 
     @MainActor
     private func launchedHistory(_ scenario: String, dark: Bool, large: Bool = false) -> XCUIApplication {
-        let arguments = XCUIApplication.probeHiddenArguments + (large ? Self.largeTextArguments : [])
+        let arguments = XCUIApplication.probeHiddenArguments + (large ? XCUIApplication.largestTextArguments : [])
         let app = XCUIApplication.launched(scenario: scenario, additionalArguments: arguments)
         if dark { chooseDarkTheme(in: app) }
         app.openHistoryTab()

@@ -1244,3 +1244,17 @@ Idle again, and nothing is removed. The state can also be left while the system 
 first and the notification stays. So the notifier starts a new watch after each post, which counts as "was Finished" and gets the
 current state first. A collector that must see a change starts from what it already knows, not from what it hopes to observe.
 Android's notifier had the same gap; there each post starts its own wait for the session to leave Finished.
+
+## Android's Maps SDK aims a camera move with the view and the padding from before the move (2026-12-26)
+
+After a tap on "3D" the user's location rested beside its place on Tracking, until the next fix came. The SDK's own camera looks at
+the middle of the whole map, not at the target. It gets from the asked target to that middle by the way between the two as it is when
+the move is asked for: in the old view, with the old padding. So a move that also turns or tilts the map, or that comes with another
+padding, ends beside its target. A padding set later moves nothing on the screen, but the map then reports another target, and
+Compose's `CameraPositionState` does not hear of it: read `GoogleMap.cameraPosition`.
+
+`positionToAskFor` (`TrackingMapLayout.kt`) asks for another target, so that the move ends in the right place. It makes up for the
+tilt but not for the perspective: some dp in a frame of a quick turn, and the location rests at about 71 % of the height in 3D instead
+of the 68 % the layout aims at. Measured on the emulator (API 37) with Google Play services' Maps, not documented by Google:
+`TrackingMapViewSwitchTest` turns red if it changes. The JVM tests had missed the defect because the fake map knew no padding; the
+fake (`MovingCamera`) follows the measured rule now. The iOS SDK was not measured for this.

@@ -656,7 +656,8 @@ private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.dialog_discard_dismiss))
             }
-        }
+        },
+        properties = trackingDialogProperties()
     )
 }
 
