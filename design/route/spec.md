@@ -33,7 +33,7 @@ Route is the main screen. The user picks an activity type, optionally plans a lo
 - Panel: `surface-container`, `radius-xl`, 16 padding, `elevation-2`. Inside, top to bottom: "Activity type" label, the type selector, the state content.
 - Type selector: a track in `surface-variant` with three segments, icon above label, the selected one filled `primary`. Same on both platforms.
 - Buttons: `radius-full`, 48 dp tall on Android and 50 pt on iOS. Primary buttons (`primary`) carry the main action. Reset is tonal (`secondary-container`). Start shows a play icon (also in the routed state, where it reads "Start"); Generate route and Try again have no icon. Labels: "Reset", "Generate route", "Try again", "Start".
-- Map overlays: start pin in `primary`, numbered waypoint pins in `waypoint` with a white outline and the number in 14 sp / pt, route line `primary` 6 solid, preview line `on-surface-variant` 3 dashed 7 on 7 off. The pin hit area is at least 44 dp / pt.
+- Map overlays: start pin in `primary`, numbered waypoint pins in `waypoint` with a white outline and the number in 14 sp / pt, route line `primary` 8 solid, preview line `on-surface-variant` 3 dashed 7 on 7 off. The pin hit area is at least 44 dp / pt.
 - Map style follows the theme: Google's default light style, and a dark style in dark theme.
 
 ## States
