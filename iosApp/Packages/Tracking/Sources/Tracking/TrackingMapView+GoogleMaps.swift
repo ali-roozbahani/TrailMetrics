@@ -41,10 +41,6 @@ extension Coordinates {
 }
 
 extension GMSMapView {
-    func show(_ camera: GMSCameraPosition, animated: Bool) {
-        if animated { animate(to: camera) } else { self.camera = camera }
-    }
-
     /// For a camera and a padding the map already has: the SDK does nothing for equal values, also when the location
     /// is not where they put it.
     func showAgain(_ camera: GMSCameraPosition) {
@@ -58,38 +54,15 @@ extension GMSMapView {
         padding = .zero
         padding = current
     }
+
+    /// All of `bounds` in the part that the padding and the lowest `coveredBottom` points leave free.
+    func fit(_ bounds: GMSCoordinateBounds, coveredBottom: CGFloat) {
+        let insets = trackingFitInsets(mapSize: self.bounds.size, padding: padding, coveredBottom: coveredBottom)
+        moveCamera(GMSCameraUpdate.fit(bounds, with: insets))
+    }
 }
 
 extension TrackingMapView {
-    /// Draws `points` with `line`: updated in place, new when there is none, removed when there are no points.
-    func update(
-        _ line: inout GMSPolyline?,
-        to points: [Coordinates],
-        color: UIColor,
-        layer: Int32,
-        on mapView: GMSMapView
-    ) {
-        guard !points.isEmpty else {
-            line?.map = nil
-            line = nil
-            return
-        }
-        let path = GMSMutablePath()
-        for point in points {
-            path.add(point.locationCoordinate)
-        }
-        if let line {
-            line.path = path
-        } else {
-            let polyline = GMSPolyline(path: path)
-            polyline.strokeWidth = 4
-            polyline.strokeColor = color
-            polyline.zIndex = layer
-            polyline.map = mapView
-            line = polyline
-        }
-    }
-
     /// Moves the camera so that all of `path` is in the free box. False when it did not move: there is no path or no
     /// size, or a Finish before this one moved it already.
     static func showWholePath(_ path: [Coordinates], on mapView: GMSMapView) -> Bool {

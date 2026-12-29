@@ -67,7 +67,7 @@ internal class UiTestLocationRepository(
     private val issue: UiTestLocationIssue? = null,
     private val holdsWalkUntilRelease: Boolean = false,
     private val onlyFix: Coordinates? = null,
-    private val fixesPerCollection: List<List<Coordinates>>? = null
+    private val fixesPerCollection: List<List<LocationUpdate.Success>>? = null
 ) : LocationRepository {
     private val collections = MutableStateFlow(0)
 
@@ -90,9 +90,7 @@ internal class UiTestLocationRepository(
             null -> Unit
         }
         onlyFix?.let { emit(fixAt(it)) }
-        fixesPerCollection?.getOrNull(collection)?.forEach {
-            emit(fixAt(it, UiTestFixtures.PLANNED_SESSION_SPEED_METERS_PER_SECOND))
-        }
+        fixesPerCollection?.getOrNull(collection)?.forEach { emit(it) }
         if (walksRoute) {
             if (holdsWalkUntilRelease) controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
             UiTestFixtures.route.points.dropLast(1).forEach { point ->
@@ -110,11 +108,10 @@ internal class UiTestLocationRepository(
 
     private fun fixAt(
         coordinates: Coordinates,
-        speedMetersPerSecond: Float = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
         accuracyMeters: Float? = UiTestFixtures.WALK_ACCURACY_METERS
     ) = LocationUpdate.Success(
         coordinates = coordinates,
-        speedMetersPerSecond = speedMetersPerSecond,
+        speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
         accuracyMeters = accuracyMeters
     )
 

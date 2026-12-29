@@ -150,16 +150,16 @@ extension TrackingStopConfirmsUITests {
 
         app.buttons["Switch to 3D"].tap()
         let lowerThird = CGPoint(x: app.frame.midX, y: app.frame.height * 0.68)
-        try expectLocation(at: lowerThird, in: app, "in 3D in landscape")
+        try expectLocation(at: lowerThird, is3D: true, in: app, "in 3D in landscape")
         app.buttons["Pause"].tap()
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "The session did not pause")
-        try expectLocation(at: lowerThird, in: app, "paused in landscape")
+        try expectLocation(at: lowerThird, is3D: true, in: app, "paused in landscape")
 
         turn(app, to: .portrait)
         XCTAssertTrue(app.buttons["Switch to 2D"].exists, "The turn changed the view")
         XCTAssertTrue(app.buttons["Resume"].exists, "The turn resumed the session")
         try expectLocation(
-            at: CGPoint(x: app.frame.midX, y: app.frame.height * 0.68), in: app, "in 3D back in portrait"
+            at: CGPoint(x: app.frame.midX, y: app.frame.height * 0.68), is3D: true, in: app, "in 3D back in portrait"
         )
     }
 

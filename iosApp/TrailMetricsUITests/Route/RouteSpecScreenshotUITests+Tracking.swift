@@ -5,8 +5,8 @@
 
 import XCTest
 
-// The screenshots of the ten states of design/tracking/spec.md on iOS, light and dark, portrait and landscape, and six
-// of them at the largest accessibility text size (epic tracking-redesign S3, D13), written as
+// The screenshots of the eleven states of design/tracking/spec.md on iOS, light and dark, portrait and landscape, and
+// six of them at the largest accessibility text size (epic tracking-redesign S3, D13), written as
 // `ios-<theme>[-large][-landscape]-<state>.png` (the state as the spec's id, `tracking.paused`). They are in this class
 // because it is the on-demand one; its header explains the variable and the hidden probe. To run only these tests, from
 // the repository root, with one `--tests` for each test of this file:
@@ -16,11 +16,12 @@ import XCTest
 //     --tests TrailMetricsUITests/RouteSpecScreenshotUITests/test_tracking_light_start \
 //     --tests TrailMetricsUITests/RouteSpecScreenshotUITests/test_tracking_light_session ...
 //
-// Two flows. Scenario NoLocationAtFirst waits for its first fix, cannot start, and after another Start is stopped under
-// 200 m. RestoredPlannedSession has a stored run of 1.8 km along a planned route, which records on after Resume and
-// completes its route after the second one; its read is held, so the dark theme is chosen on Route before. The phone
-// is turned once the Tracking screen is open, and back in the tear-down (`turn(_:to:)`); the text size is an argument
-// of the launch, so nothing of it stays.
+// Three flows. Scenario NoLocationAtFirst waits for its first fix, cannot start, and after another Start is stopped
+// under 200 m. RestoredPlannedSession has a stored run of 1.8 km along a planned route, which records on after Resume
+// and completes its route after the second one; its read is held, so the dark theme is chosen on Route before.
+// PlannedSessionOffRoute is the same run, which leaves its route after Resume. The phone is turned once the Tracking
+// screen is open, and back in the tear-down (`turn(_:to:)`); the text size is an argument of the launch, so nothing of
+// it stays.
 extension RouteSpecScreenshotUITests {
 
     private struct Look {
@@ -73,6 +74,18 @@ extension RouteSpecScreenshotUITests {
         try sessionStates(Look(isDark: true, isLandscape: true, isLarge: true))
     }
 
+    @MainActor
+    func test_tracking_light_offRoute() throws { try offRoute(Look(isDark: false)) }
+
+    @MainActor
+    func test_tracking_dark_offRoute() throws { try offRoute(Look(isDark: true)) }
+
+    @MainActor
+    func test_tracking_light_landscape_offRoute() throws { try offRoute(Look(isDark: false, isLandscape: true)) }
+
+    @MainActor
+    func test_tracking_dark_landscape_offRoute() throws { try offRoute(Look(isDark: true, isLandscape: true)) }
+
     // MARK: - Flows
 
     /// tracking.waiting, tracking.not-started and tracking.stop-sheet-short.
@@ -108,12 +121,7 @@ extension RouteSpecScreenshotUITests {
     /// The other seven states; at large text without tracking.recording-3d.
     @MainActor
     private func sessionStates(_ look: Look) throws {
-        let app = launchedRoute("RestoredPlannedSession", dark: look.isDark, large: look.isLarge)
-        app.buttons["uitest.probe.release"].tap()
-        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "The stored session is not offered")
-        turnIfNeeded(app, look)
-        app.buttons["Resume"].tap()
-        expectSpeed("10.1 km/h", in: app)
+        let app = resumedPlannedSession("RestoredPlannedSession", look)
         try trackingShot(look, "tracking.recording-2d")
 
         if !look.isLarge {
@@ -152,7 +160,24 @@ extension RouteSpecScreenshotUITests {
         try trackingShot(look, "tracking.completed")
     }
 
+    @MainActor
+    private func offRoute(_ look: Look) throws {
+        _ = resumedPlannedSession("PlannedSessionOffRoute", look)
+        try trackingShot(look, "tracking.off-route")
+    }
+
     // MARK: - Steps
+
+    @MainActor
+    private func resumedPlannedSession(_ scenario: String, _ look: Look) -> XCUIApplication {
+        let app = launchedRoute(scenario, dark: look.isDark, large: look.isLarge)
+        app.buttons["uitest.probe.release"].tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "The stored session is not offered")
+        turnIfNeeded(app, look)
+        app.buttons["Resume"].tap()
+        expectSpeed("10.1 km/h", in: app)
+        return app
+    }
 
     @MainActor
     private func turnIfNeeded(_ app: XCUIApplication, _ look: Look) {

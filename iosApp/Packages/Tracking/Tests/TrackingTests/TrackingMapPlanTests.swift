@@ -13,34 +13,6 @@ final class TrackingMapPlanTests: XCTestCase {
 
     private let points = TrackingFixtures.movingPath
 
-    // MARK: - Recorded lines
-
-    func test_recordedLines_withNoPoint_drawNothing() {
-        XCTAssertEqual(TrackingFixtures.metrics(path: []).pathSegmentsToDraw, [])
-    }
-
-    func test_recordedLines_withOnePoint_drawNothing() {
-        XCTAssertEqual(TrackingFixtures.metrics(path: [points[0]]).pathSegmentsToDraw, [])
-    }
-
-    func test_recordedLines_withOneSegment_areOneLineOfAllItsPoints() {
-        XCTAssertEqual(TrackingFixtures.metrics(path: points).pathSegmentsToDraw, [points])
-    }
-
-    func test_recordedLines_withTwoSegments_areTwoLinesAndNothingBetweenThem() {
-        let afterResume = [Coordinates(latitude: 52.38, longitude: 4.9), Coordinates(latitude: 52.381, longitude: 4.9)]
-        let metrics = TrackingFixtures.metrics(path: points + afterResume, segmentStarts: [Int32(points.count)])
-
-        XCTAssertEqual(metrics.pathSegmentsToDraw, [points, afterResume])
-    }
-
-    func test_recordedLines_withAOnePointSegment_drawOnlyTheOthers() {
-        let afterResume = Coordinates(latitude: 52.38, longitude: 4.9)
-        let metrics = TrackingFixtures.metrics(path: points + [afterResume], segmentStarts: [Int32(points.count)])
-
-        XCTAssertEqual(metrics.pathSegmentsToDraw, [points])
-    }
-
     // MARK: - Traveled segment
 
     func test_traveledSegmentToDraw_withNoRecordedLine_drawsTheSegment() {
@@ -48,14 +20,14 @@ final class TrackingMapPlanTests: XCTestCase {
     }
 
     func test_traveledSegmentToDraw_withARecordedLine_drawsNothing() {
-        let lines = TrackingFixtures.metrics(path: Array(points.prefix(2))).pathLines(previous: [])
+        let lines = TrackingFixtures.drawnLines(Array(points.prefix(2)))
 
         XCTAssertEqual(traveledSegmentToDraw(points, recordedLines: lines), [])
     }
 
     func test_traveledSegmentToDraw_withoutASegment_drawsNothing() {
         XCTAssertEqual(traveledSegmentToDraw([], recordedLines: []), [])
-        let lines = TrackingFixtures.metrics(path: points).pathLines(previous: [])
+        let lines = TrackingFixtures.drawnLines(points)
         XCTAssertEqual(traveledSegmentToDraw([], recordedLines: lines), [])
     }
 
@@ -90,14 +62,39 @@ final class TrackingMapPlanTests: XCTestCase {
         XCTAssertEqual(plan(points, seen: true), .followLastPoint)
     }
 
-    // MARK: - The marker
+    // MARK: - The location
+
+    private func location(of path: [Coordinates]) -> DrawnLocation {
+        let drawn = DrawnPath.companion.of(plannedRoute: []).after(metrics: TrackingFixtures.metrics(path: path))
+        return DrawnLocation(drawn, startPoint: TrackingFixtures.startPoint)
+    }
 
     /// The first point of a path is where the session was started, not a fix (`domain`'s `isWaitingForFirstFix`).
-    func test_theMarker_isAtTheLastFix_andThereIsNoneBeforeTheFirst() {
-        XCTAssertNil(trackingMarkerLocation(on: []))
-        XCTAssertNil(trackingMarkerLocation(on: [points[0]]))
-        XCTAssertEqual(trackingMarkerLocation(on: Array(points.prefix(2))), points[1])
-        XCTAssertEqual(trackingMarkerLocation(on: points), points[2])
+    func test_theLocation_isAtTheLastFix_andThereIsNoneBeforeTheFirst() {
+        for path in [[], [points[0]]] {
+            let waiting = location(of: path)
+            XCTAssertFalse(waiting.isKnown)
+            XCTAssertEqual(waiting.coordinates, TrackingFixtures.startPoint, "The map shows where it starts")
+        }
+        XCTAssertTrue(location(of: points).isKnown)
+        XCTAssertEqual(location(of: Array(points.prefix(2))).coordinates, points[1])
+        XCTAssertEqual(location(of: points).coordinates, points[2])
+    }
+
+    func test_theArrowIn2D_pointsAlongThePath_andTheCompassDoesNotTurnIt() {
+        let drawn = DrawnLocation(coordinates: points[1], isKnown: true, pathDirection: 40, travelDirection: 50)
+
+        XCTAssertEqual(drawn.direction(in: .twoD, compass: nil), 40)
+        XCTAssertEqual(drawn.direction(in: .twoD, compass: 200), 40)
+        XCTAssertEqual(location(of: [points[0]]).direction(in: .twoD, compass: 200), 0, "North before one is known")
+    }
+
+    func test_theArrowIn3D_pointsWhereThePhoneDoes_elseTheWayOfTravel_elseNorth() {
+        let drawn = DrawnLocation(coordinates: points[1], isKnown: true, pathDirection: 40, travelDirection: 50)
+
+        XCTAssertEqual(drawn.direction(in: .threeD, compass: 200), 200)
+        XCTAssertEqual(drawn.direction(in: .threeD, compass: nil), 50)
+        XCTAssertEqual(location(of: [points[0]]).direction(in: .threeD, compass: nil), 0)
     }
 
     // MARK: - The free part of the map

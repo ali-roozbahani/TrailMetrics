@@ -5,6 +5,7 @@
 
 import DesignSystem
 import GoogleMaps
+import SharedKit
 import SwiftUI
 @testable import Tracking
 import XCTest
@@ -22,85 +23,45 @@ final class TrackingMapColorsTests: XCTestCase {
 
             XCTAssertEqual(colors.plannedLine, resolved(.outline, style))
             XCTAssertEqual(colors.travelLine, resolved(.primary, style))
-            XCTAssertEqual(colors.locationDot, resolved(.location, style))
+            XCTAssertEqual(colors.location, resolved(.location, style))
         }
     }
 
-    func test_locationDot_isDrawnInTheThemesColorWithAWhiteOutline() {
-        for scheme in [ColorScheme.light, .dark] {
-            let colors = TrackingMapColors(colorScheme: scheme)
-
-            let dot = locationDotImage(colors: colors)
-
-            XCTAssertEqual(dot.size, CGSize(width: 20, height: 20))
-            XCTAssertEqual(pixel(of: dot, left: 10), pixel(of: resolved(.location, scheme == .dark ? .dark : .light)))
-            XCTAssertEqual(pixel(of: dot, left: 1), pixel(of: UIColor(TrailColor.mapOutlineWhite)))
+    func test_recolor_changesTheLinesTheMapAlreadyShows() {
+        let lines = TrackingMapLines()
+        let route = TrackingFixtures.plannedRoutePoints
+        func content(_ scheme: ColorScheme, recorded: [PathLine]) -> TrackingMapContent {
+            TrackingMapContent(
+                plannedRoutePoints: route, traveledSegment: route, recordedLines: recorded, colorScheme: scheme
+            )
         }
-    }
-
-    func test_locationArrow_isDrawnInTheThemesColorWithAWhiteOutline_aroundItsAnchor() {
-        for scheme in [ColorScheme.light, .dark] {
-            let colors = TrackingMapColors(colorScheme: scheme)
-
-            let arrow = locationArrowImage(colors: colors)
-
-            XCTAssertEqual(arrow.size, CGSize(width: 36, height: 44))
-            // The middle row is 3 pt above the anchor, where the arrow is about 15 pt wide.
-            XCTAssertEqual(pixel(of: arrow, left: 18), pixel(of: resolved(.location, scheme == .dark ? .dark : .light)))
-            XCTAssertEqual(pixel(of: arrow, left: 10), pixel(of: UIColor(TrailColor.mapOutlineWhite)))
+        func show(_ new: TrackingMapContent, after old: TrackingMapContent?) {
+            lines.apply(
+                trackingMapChanges(from: old, to: new), of: new,
+                colors: TrackingMapColors(colorScheme: new.colorScheme), on: nil
+            )
         }
-        XCTAssertEqual(locationArrowAnchor.x, 0.5)
-        XCTAssertEqual(locationArrowAnchor.y * 44, 25, accuracy: 0.001)
-    }
+        let light = content(.light, recorded: [])
+        show(light, after: nil)
+        XCTAssertEqual(lines.planned?.strokeColor, resolved(.outline, .light))
 
-    func test_recolor_keepsTheArrowOfThe3DView() throws {
-        let coordinator = TrackingMapView.Coordinator()
-        coordinator.marker = GMSMarker()
-        coordinator.markerMode = .threeD
+        let dark = content(.dark, recorded: [])
+        show(dark, after: light)
+        XCTAssertEqual(lines.planned?.strokeColor, resolved(.outline, .dark))
+        XCTAssertEqual(lines.traveled?.strokeColor, resolved(.primary, .dark))
 
-        coordinator.recolor(with: TrackingMapColors(colorScheme: .dark))
+        let recording = content(.dark, recorded: TrackingFixtures.drawnLines(TrackingFixtures.movingPath))
+        show(recording, after: dark)
+        XCTAssertNil(lines.traveled, "The recorded line replaces the traveled segment")
+        XCTAssertEqual(lines.recorded.map(\.strokeColor), [resolved(.primary, .dark)])
+        XCTAssertEqual(lines.recorded.map(\.zIndex), [TrackingMapLayer.recordedLine])
+        XCTAssertEqual(lines.recorded.first?.path?.count(), 3)
 
-        XCTAssertEqual(try XCTUnwrap(coordinator.marker?.icon).size, CGSize(width: 36, height: 44))
-        XCTAssertEqual(coordinator.marker?.groundAnchor, locationArrowAnchor)
-    }
+        show(content(.light, recorded: recording.recordedLines), after: recording)
+        XCTAssertEqual(lines.recorded.map(\.strokeColor), [resolved(.primary, .light)])
 
-    func test_recolor_changesTheObjectsTheMapAlreadyShows() throws {
-        let coordinator = TrackingMapView.Coordinator()
-        let planned = GMSPolyline()
-        let traveled = GMSPolyline()
-        let recorded = [GMSPolyline(), GMSPolyline()]
-        let marker = GMSMarker()
-        coordinator.plannedLine = planned
-        coordinator.traveledLine = traveled
-        coordinator.recordedLines = recorded
-        coordinator.marker = marker
-        coordinator.recolor(with: TrackingMapColors(colorScheme: .light))
-        let lightDot = try XCTUnwrap(marker.icon?.pngData())
-
-        coordinator.recolor(with: TrackingMapColors(colorScheme: .dark))
-
-        XCTAssertEqual(planned.strokeColor, resolved(.outline, .dark))
-        XCTAssertEqual(traveled.strokeColor, resolved(.primary, .dark))
-        XCTAssertEqual(recorded.map(\.strokeColor), Array(repeating: resolved(.primary, .dark), count: 2))
-        XCTAssertNotEqual(marker.icon?.pngData(), lightDot, "The location dot is drawn again")
-    }
-
-    /// The pixel of `image` in its middle row, `left` points from its left edge, as PNG data.
-    private func pixel(of image: UIImage, left: CGFloat) -> Data {
-        onePixel { _ in image.draw(at: CGPoint(x: -left, y: -image.size.height / 2)) }
-    }
-
-    private func pixel(of color: UIColor) -> Data {
-        onePixel { context in
-            color.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-        }
-    }
-
-    private func onePixel(_ draw: (UIGraphicsImageRendererContext) -> Void) -> Data {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).pngData(actions: draw)
+        show(light, after: recording)
+        XCTAssertEqual(lines.recorded, [])
     }
 }
 
@@ -123,16 +84,5 @@ final class TrackingMapCoordinatesTests: XCTestCase {
             XCTAssertTrue(bounds.contains(point.locationCoordinate))
         }
         XCTAssertFalse(bounds.contains(CLLocationCoordinate2D(latitude: 52.38, longitude: 4.89)))
-    }
-
-    func test_aMarkerWithoutALocation_isTakenOffTheMap() {
-        let coordinator = TrackingMapView.Coordinator()
-        let marker = GMSMarker()
-        coordinator.marker = marker
-
-        coordinator.removeMarker()
-
-        XCTAssertNil(coordinator.marker)
-        XCTAssertNil(marker.map)
     }
 }

@@ -69,12 +69,12 @@ extension TrackingStopConfirmsUITests {
         XCTAssertEqual(backTo2D.frame.maxX, app.frame.maxX - 12, accuracy: 1, "The button's margin")
         XCTAssertEqual(backTo2D.frame.midY, app.buttons["Back"].frame.midY, accuracy: 1, "Not level with Back")
         let lowerThird = CGPoint(x: app.frame.midX, y: app.frame.height * 0.68)
-        try expectLocation(at: lowerThird, in: app, "in 3D")
+        try expectLocation(at: lowerThird, is3D: true, in: app, "in 3D")
         app.assertTrackingLogoIsAbove(app.buttons["Resume"].frame, state: "3D")
 
         app.panTrackingMap()
         app.buttons["Re-center"].tap()
-        try expectLocation(at: lowerThird, in: app, "after Re-center in 3D")
+        try expectLocation(at: lowerThird, is3D: true, in: app, "after Re-center in 3D")
 
         backTo2D.tap()
         try expectLocation(at: middleOfFreeMap(in: app), in: app, "back in 2D")
@@ -138,9 +138,16 @@ extension TrackingStopConfirmsUITests {
     }
 
     @MainActor
-    func expectLocation(at point: CGPoint, in app: XCUIApplication, _ step: String) throws {
+    private func isTiltedLocation(at point: CGPoint) throws -> Bool {
+        try ScreenPixels(uprightScreen: .main).isTiltedLocation(at: point)
+    }
+
+    @MainActor
+    func expectLocation(
+        at point: CGPoint, is3D: Bool = false, in app: XCUIApplication, _ step: String
+    ) throws {
         let deadline = Date().addingTimeInterval(10)
-        while try !isLocation(at: point, in: app) {
+        while try !(is3D ? isTiltedLocation(at: point) : isLocation(at: point, in: app)) {
             guard Date() < deadline else {
                 let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 picture.lifetime = .keepAlways
@@ -180,5 +187,13 @@ extension ScreenPixels {
         matches(
             column: Int(point.x * scale), row: Int(point.y * scale), color: TokenColor(hex: "#1a73e8"), tolerance: 24
         )
+    }
+
+    /// Whether the 3D arrow points up at `point`: its light face (`location` with white at .28) is on the left of the
+    /// point and its dark one (black at .16) on the right.
+    func isTiltedLocation(at point: CGPoint) -> Bool {
+        let row = Int(point.y * scale)
+        return matches(column: Int((point.x - 6) * scale), row: row, color: TokenColor(hex: "#5a9aee"), tolerance: 24)
+            && matches(column: Int((point.x + 6) * scale), row: row, color: TokenColor(hex: "#1661c3"), tolerance: 24)
     }
 }

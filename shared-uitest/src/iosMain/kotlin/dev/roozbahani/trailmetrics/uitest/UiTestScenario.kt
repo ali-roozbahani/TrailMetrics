@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.uitest
 
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.ThemeMode
 
@@ -122,6 +123,18 @@ enum class UiTestScenario(
      * (`RouteSpecScreenshotUITests+Tracking`) use it.
      */
     RestoredPlannedSession(
+        seedsHistory = false,
+        heldCall = UiTestHeldCall.Load,
+        failsDelete = false,
+        walksRoute = false,
+        sessionStore = UiTestSessionStore.StoresPlannedSession
+    ),
+
+    /**
+     * As [RestoredPlannedSession], but the location updates of the first Resume leave the planned route
+     * ([UiTestFixtures.plannedSessionFixesOffRoute]), and there are none after it.
+     */
+    PlannedSessionOffRoute(
         seedsHistory = false,
         heldCall = UiTestHeldCall.Load,
         failsDelete = false,
@@ -326,7 +339,7 @@ enum class UiTestScenario(
             StoredTheme -> UiTestProductionThemeMode.AsStored
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession,
+            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession, PlannedSessionOffRoute,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
@@ -350,7 +363,7 @@ enum class UiTestScenario(
             ThemeInUserDefaults -> StoredTheme
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession,
+            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession, PlannedSessionOffRoute,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             NoLocationAtFirst,
             RoomStoredSession, ClearedRoomSessionStore, RoomStoredRoutePlan, NoProfile, StoredTheme,
@@ -385,16 +398,20 @@ enum class UiTestScenario(
             RepeatRouteTooFar -> UiTestFixtures.farFromEveryRoute
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, FinishTwice, RouteEndReached, RestoredPausedSession, FailedSavesAtStop,
-            RestoredPlannedSession, HeldSessionRead, NoConnectionThenRoute, FailedSessionSave,
+            RestoredPlannedSession, PlannedSessionOffRoute, HeldSessionRead, NoConnectionThenRoute, FailedSessionSave,
             LocationIssueThenFailedSessionSave, NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,
             RoomStoredRoutePlan, NoProfile, FailedThemeWrite, ThemeInUserDefaults, StoredTheme, StreakNotNear,
             StreakEndsTomorrow, StreakEndsToday -> null
         }
 
-    /** The fixes of each location collection, in order; null in every scenario but [RestoredPlannedSession]. */
-    internal val fixesPerCollection: List<List<Coordinates>>?
-        get() = UiTestFixtures.plannedSessionFixes.takeIf { this == RestoredPlannedSession }
+    /** The fixes of each location collection, in order; null in the scenarios without a planned session. */
+    internal val fixesPerCollection: List<List<LocationUpdate.Success>>?
+        get() = when (this) {
+            RestoredPlannedSession -> UiTestFixtures.plannedSessionFixes
+            PlannedSessionOffRoute -> UiTestFixtures.plannedSessionFixesOffRoute
+            else -> null
+        }
 
     /**
      * The wall clock of a scenario whose streak would otherwise depend on the day the test runs, in UTC; null in the
@@ -420,7 +437,7 @@ enum class UiTestScenario(
             StreakEndsToday -> 6
             FailedDelete, DeleteTwice, HistoryWithSnapshot, GenerateTwice, RouteThroughPins, GenerateThenReset,
             HistoryOverTwoMonths, RepeatRouteNear, RepeatRouteTooFar, FinishTwice, RouteEndReached,
-            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession,
+            RestoredPausedSession, FailedSavesAtStop, RestoredPlannedSession, PlannedSessionOffRoute,
             HeldSessionRead, NoConnectionThenRoute, FailedSessionSave, LocationIssueThenFailedSessionSave,
             NoLocationAtFirst,
             PausedSessionInRoomStore, RoomStoredSession, ClearedRoomSessionStore, PlannedRouteInRoomStore,

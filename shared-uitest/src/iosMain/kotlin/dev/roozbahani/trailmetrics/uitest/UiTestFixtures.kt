@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.uitest
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
@@ -288,10 +289,38 @@ internal object UiTestFixtures {
      * The fixes of the first and of the second Resume of [plannedSession]: 22 m on, and then the 460 m to 10 m before
      * the route's end. They come at once, which on top of 10:53 is still a believable average (12.5 km/h).
      */
-    val plannedSessionFixes = listOf(
-        listOf(plannedSessionPath.last(), plannedSessionAhead),
-        listOf(plannedSessionAhead) + plannedSessionRoute.subList(10, 13) + Coordinates(52.51242, 13.34708)
+    val plannedSessionFixes: List<List<LocationUpdate.Success>> = listOf(
+        listOf(plannedSessionPath.last(), Coordinates(52.50998, 13.35260), plannedSessionAhead).map(::stepAtOnce),
+        (listOf(plannedSessionAhead) + plannedSessionRoute.subList(10, 13) + Coordinates(52.51242, 13.34708)).map {
+            // Further apart than any accuracy explains: with one, they would be impossible jumps.
+            stepAtOnce(it).copy(accuracyMeters = null)
+        }
     )
 
-    const val PLANNED_SESSION_SPEED_METERS_PER_SECOND = 2.8f
+    /** The fixes of the first Resume of [plannedSession] when it leaves its route to the north, up to 80 m from it. */
+    val plannedSessionFixesOffRoute: List<List<LocationUpdate.Success>> = listOf(
+        listOf(
+            plannedSessionPath.last(),
+            Coordinates(52.50999, 13.35260),
+            Coordinates(52.51013, 13.35255),
+            Coordinates(52.51028, 13.35248),
+            Coordinates(52.51043, 13.35241),
+            Coordinates(52.51058, 13.35234),
+            Coordinates(52.51066, 13.35212),
+            Coordinates(52.51074, 13.35190)
+        ).map(::stepAtOnce)
+    )
+
+    /**
+     * A fix whose speed the card shows, and which is recorded without time since the one before when it is 10 to 20 m
+     * from it: the session takes what is further than the accuracy for a jump and what is nearer than half of it for
+     * noise.
+     */
+    private fun stepAtOnce(coordinates: Coordinates) = LocationUpdate.Success(
+        coordinates = coordinates,
+        speedMetersPerSecond = PLANNED_SESSION_SPEED_METERS_PER_SECOND,
+        accuracyMeters = 20f
+    )
+
+    private const val PLANNED_SESSION_SPEED_METERS_PER_SECOND = 2.8f
 }

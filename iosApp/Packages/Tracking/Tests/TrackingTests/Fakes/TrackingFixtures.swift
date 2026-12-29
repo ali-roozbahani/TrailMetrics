@@ -48,6 +48,11 @@ extension TrackingFixtures {
         )
     }
 
+    /// The lines a map draws of a session on `path` without a plan.
+    static func drawnLines(_ path: [Coordinates]) -> [PathLine] {
+        DrawnPath.companion.of(plannedRoute: []).after(metrics: metrics(path: path)).lines
+    }
+
     /// A stored session as the store returns it after the app was terminated.
     static func storedSession(
         _ state: TrackingState,

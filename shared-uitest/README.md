@@ -28,7 +28,8 @@ Package `dev.roozbahani.trailmetrics.uitest`, in `src/iosMain`:
   `GenerateTwice`, `GenerateThenReset`, `FinishTwice`, `RouteEndReached` (the walk reaches the route's end once the held call is
   released, so the session ends by itself), `RestoredPausedSession`, `FailedSavesAtStop` (the same session, whose saves fail
   at the stop sheet and whose first `saveActivity` throws), `RestoredPlannedSession` (a paused run along a planned route, for
-  the Tracking screenshots), `HeldSessionRead`,
+  the Tracking screenshots), `PlannedSessionOffRoute` (the same run, which leaves the route when it goes on),
+  `HeldSessionRead`,
   `NoConnectionThenRoute`, `RouteThroughPins` (each directions request answered with a route through its own points,
   for the Route spec's screenshot classes), `FailedSessionSave`, `LocationIssueThenFailedSessionSave`, `NoLocationAtFirst` (no fix, then a
   location issue, so recording cannot start until Start tries again), and on the production (Room)
