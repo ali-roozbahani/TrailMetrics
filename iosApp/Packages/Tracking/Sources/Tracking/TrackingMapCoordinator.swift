@@ -26,7 +26,7 @@ extension TrackingMapView {
         private var hasBeenAtRest = false
         private var cameraBeforePicture: GMSCameraPosition?
         private var gesture = TrackingGestureWatch()
-        private let touch = MapTouchWatch()
+        let touch = MapTouchWatch()
         var onMovedByHand: () -> Void = {}
         /// The lines the map shows now, so an update touches only what changed.
         var shown: TrackingMapContent?
@@ -34,7 +34,7 @@ extension TrackingMapView {
         let arrow = LocationMarker()
         private let compass: CompassHeading
         /// Weak: the representable's hosting is the map's only owner.
-        private weak var mapView: GMSMapView?
+        weak var mapView: (any TrackingMap)?
         private lazy var following = TrackingFollowing(from: startPoint) { [weak self] glide, movesCamera in
             self?.show(glide, movesCamera: movesCamera)
         }
@@ -68,6 +68,12 @@ extension TrackingMapView {
             drawnWait.mapWasDrawn()
         }
 
+        func mapView(_ mapView: GMSMapView, willMove gesture: Bool) { willMove(mapView, byHand: gesture) }
+
+        func mapView(_ mapView: GMSMapView, didChange position: GMSCameraPosition) { didChange(mapView, to: position) }
+
+        func mapView(_ mapView: GMSMapView, idleAt position: GMSCameraPosition) { cameToRest(mapView, at: position) }
+
         /// One step of the arrow and, with it, of the camera.
         private func show(_ glide: TrackingGlide, movesCamera: Bool) {
             guard let mapView else { return }
@@ -82,14 +88,14 @@ extension TrackingMapView {
             showArrow(on: mapView)
         }
 
-        func showArrow(on mapView: GMSMapView) {
+        func showArrow(on mapView: any TrackingMap) {
             guard let request, request.location.isKnown else { return arrow.hide() }
             let glide = following.glide
             // On its way the camera is where the glide has it; the map can be a step behind.
             let steered = following.isCameraDue ? glide.camera?.position.bearing : nil
             arrow.show(
                 at: glide.location.coordinates, direction: glide.direction.value, mode: request.arrowMode,
-                bearing: steered ?? mapView.camera.bearing, on: mapView
+                bearing: steered ?? mapView.camera.bearing, on: mapView.markerMap
             )
         }
 
@@ -106,7 +112,7 @@ extension TrackingMapView {
 
         /// False when the way to the location is longer than the map shows: the arrow is there at once.
         @discardableResult
-        private func moveArrow(on mapView: GMSMapView) -> Bool {
+        private func moveArrow(on mapView: any TrackingMap) -> Bool {
             guard let request else { return false }
             let end = request.location.coordinates
             let way = mapPoints(from: following.glide.location.coordinates, to: end, zoom: mapView.camera.zoom)
@@ -120,7 +126,7 @@ extension TrackingMapView {
 
         // MARK: - Camera
 
-        func updateCamera(of mapView: GMSMapView, to new: TrackingCameraRequest, path: [Coordinates]) {
+        func updateCamera(of mapView: any TrackingMap, to new: TrackingCameraRequest, path: [Coordinates]) {
             let old = request
             let move = trackingCameraMove(
                 from: old, to: new,
@@ -134,7 +140,7 @@ extension TrackingMapView {
             // Nobody moves the map away under the picture.
             mapView.isUserInteractionEnabled = !new.isSaving
             // While following, a pinch zooms around the location instead of moving it away.
-            mapView.settings.allowScrollGesturesDuringRotateOrZoom = !new.isFollowing
+            mapView.allowsScrollWhileZooming = !new.isFollowing
             if new.isSaving {
                 gesture.end()
                 if old?.isSaving != true { cameraBeforePicture = mapView.camera }
@@ -151,12 +157,12 @@ extension TrackingMapView {
             perform(move, on: mapView)
         }
 
-        func mapWasResized(_ mapView: GMSMapView) {
+        func mapWasResized(_ mapView: any TrackingMap) {
             if isShowingWholePath, request?.isSaving == false { fit(path, on: mapView) }
             watchCentre(of: mapView)
         }
 
-        private func perform(_ move: TrackingCameraMove, on mapView: GMSMapView) {
+        private func perform(_ move: TrackingCameraMove, on mapView: any TrackingMap) {
             guard let request else { return }
             if move != .none { gesture.end() }
             switch move {
@@ -189,7 +195,7 @@ extension TrackingMapView {
         }
 
         private func steer(
-            _ mapView: GMSMapView, to camera: TrackingCameraPosition, padding: UIEdgeInsets,
+            _ mapView: any TrackingMap, to camera: TrackingCameraPosition, padding: UIEdgeInsets,
             isAnimated: Bool, isWithLocation: Bool
         ) {
             if isAnimated {
@@ -202,13 +208,13 @@ extension TrackingMapView {
                 following.update(movesCamera: true) {
                     $0.setCamera(to: camera, padding: padding, isWithLocation: isWithLocation, turns: turns)
                 }
-                // `idleAt` checks the centre after an animated move.
+                // `cameToRest` checks the centre after an animated move.
                 if changesPadding { watchCentre(of: mapView) }
             }
         }
 
         /// Ends the app's own move of the camera: the map stays where it is, under `padding`.
-        private func setPadding(_ padding: UIEdgeInsets, on mapView: GMSMapView) {
+        private func setPadding(_ padding: UIEdgeInsets, on mapView: any TrackingMap) {
             following.update { $0.releaseCamera() }
             guard mapView.padding != padding else { return }
             mapView.padding = padding
@@ -218,7 +224,7 @@ extension TrackingMapView {
         /// When the padding and the map's size change close together, the SDK now and then keeps the old padding's
         /// centre, also for a padding that is set at the new size, and only another padding frees it. No callback
         /// tells, so the map is asked in the first second after each change where its centre is.
-        private func watchCentre(of mapView: GMSMapView) {
+        private func watchCentre(of mapView: any TrackingMap) {
             centreWatch?.cancel()
             centreWatch = Task { [weak self, weak mapView] in
                 for _ in 0..<20 {
@@ -229,15 +235,15 @@ extension TrackingMapView {
             }
         }
 
-        private func correctCentre(of mapView: GMSMapView) {
+        private func correctCentre(of mapView: any TrackingMap) {
             guard hasBeenAtRest, request?.isSaving == false, !isHeldByHand,
                   following.glide.camera?.isPaddingAtRest != false else { return }
-            let centre = mapView.projection.point(for: mapView.camera.target)
+            let centre = mapView.shownCentre
             if !isCentre(centre, ofMap: mapView.bounds.size, padding: mapView.padding) { mapView.applyPaddingAgain() }
         }
 
         /// A whole path is not shown again here: `fit` does it.
-        private func showAgain(_ mapView: GMSMapView) {
+        private func showAgain(_ mapView: any TrackingMap) {
             guard let request, !request.isSaving, !isShowingWholePath, !isHeldByHand, !following.isCameraDue else {
                 return
             }
@@ -246,7 +252,7 @@ extension TrackingMapView {
         }
 
         /// The map has no size before its first layout, so the fit runs on the next main-actor turn.
-        private func fit(_ path: [Coordinates], on mapView: GMSMapView) {
+        private func fit(_ path: [Coordinates], on mapView: any TrackingMap) {
             let bounds = GMSCoordinateBounds(path)
             let coveredBottom = request?.coveredBottom ?? 0
             Task { @MainActor [weak mapView] in
@@ -263,21 +269,21 @@ extension TrackingMapView {
             following.update { $0.hold() }
         }
 
-        /// A touch that moved nothing: the map follows on. After a gesture `idleAt` sees to it.
+        /// A touch that moved nothing: the map follows on. After a gesture `cameToRest` sees to it.
         private func touchSettled() {
             guard let mapView, let request, request.isFollowing, !request.isSaving,
                   !isHeldByHand, !isShowingWholePath else { return }
             perform(.follow(animated: isAnimated), on: mapView)
         }
 
-        func mapView(_ mapView: GMSMapView, willMove byHand: Bool) {
+        func willMove(_ mapView: any TrackingMap, byHand: Bool) {
             guard byHand, !gesture.isActive else { return }
             gesture.cameraWillMove(byHand: true, from: TrackingCameraPosition(mapView.camera))
             let isFollowing = request?.isFollowing == true
             following.update { isFollowing ? $0.hold() : $0.releaseCamera() }
         }
 
-        func mapView(_ mapView: GMSMapView, didChange position: GMSCameraPosition) {
+        func didChange(_ mapView: any TrackingMap, to position: GMSCameraPosition) {
             // The arrow keeps its direction on a map that turns under it.
             if !following.isCameraDue { showArrow(on: mapView) }
             guard gesture.isActive, let mode = request?.mode else { return }
@@ -289,7 +295,7 @@ extension TrackingMapView {
         }
 
         private func stopFollowingIfMovedByHand(
-            _ mapView: GMSMapView, to now: TrackingCameraPosition, isAtRest: Bool
+            _ mapView: any TrackingMap, to now: TrackingCameraPosition, isAtRest: Bool
         ) {
             guard request?.isFollowing == true,
                   gesture.stopsFollowing(at: now, mapSize: mapView.bounds.size, isAtRest: isAtRest) else { return }
@@ -298,7 +304,7 @@ extension TrackingMapView {
             onMovedByHand()
         }
 
-        func mapView(_ mapView: GMSMapView, idleAt position: GMSCameraPosition) {
+        func cameToRest(_ mapView: any TrackingMap, at position: GMSCameraPosition) {
             defer { if !following.isCameraDue { correctCentre(of: mapView) } }
             if !hasBeenAtRest {
                 hasBeenAtRest = true

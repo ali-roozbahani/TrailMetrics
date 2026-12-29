@@ -40,7 +40,35 @@ extension Coordinates {
     }
 }
 
-extension GMSMapView {
+/// What the coordinator needs of the map. The SDK makes a map only in an app, as it finds its resources nowhere else,
+/// so the package tests have one of their own.
+@MainActor
+protocol TrackingMap: AnyObject {
+    var camera: GMSCameraPosition { get set }
+    var padding: UIEdgeInsets { get set }
+    var bounds: CGRect { get }
+    var isUserInteractionEnabled: Bool { get set }
+    var allowsScrollWhileZooming: Bool { get set }
+    /// Where the map shows the camera's target.
+    var shownCentre: CGPoint { get }
+    /// The map that a marker is put on.
+    var markerMap: GMSMapView? { get }
+
+    func showAgain(_ camera: GMSCameraPosition)
+    func applyPaddingAgain()
+    func fit(_ bounds: GMSCoordinateBounds, coveredBottom: CGFloat)
+}
+
+extension GMSMapView: TrackingMap {
+    var allowsScrollWhileZooming: Bool {
+        get { settings.allowScrollGesturesDuringRotateOrZoom }
+        set { settings.allowScrollGesturesDuringRotateOrZoom = newValue }
+    }
+
+    var shownCentre: CGPoint { projection.point(for: camera.target) }
+
+    var markerMap: GMSMapView? { self }
+
     /// For a camera and a padding the map already has: the SDK does nothing for equal values, also when the location
     /// is not where they put it.
     func showAgain(_ camera: GMSCameraPosition) {
