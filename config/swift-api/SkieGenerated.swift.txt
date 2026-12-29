@@ -987,6 +987,7 @@ extension TrailMetricsShared.Skie.Domain.TrackingEvent {
     @frozen
     public enum __Sealed : Swift.Hashable {
 
+        case locationNotRecorded(TrailMetricsShared.TrackingEventLocationNotRecorded)
         case locationReceived(TrailMetricsShared.TrackingEventLocationReceived)
         case pause(TrailMetricsShared.TrackingEventPause)
         case resume(TrailMetricsShared.TrackingEventResume)
@@ -998,7 +999,9 @@ extension TrailMetricsShared.Skie.Domain.TrackingEvent {
 }
 
 public func onEnum<__Sealed : TrailMetricsShared.TrackingEvent>(of sealed: __Sealed) -> TrailMetricsShared.Skie.Domain.TrackingEvent.__Sealed {
-    if let sealed = sealed as? TrailMetricsShared.TrackingEventLocationReceived {
+    if let sealed = sealed as? TrailMetricsShared.TrackingEventLocationNotRecorded {
+        return TrailMetricsShared.Skie.Domain.TrackingEvent.__Sealed.locationNotRecorded(sealed)
+    } else if let sealed = sealed as? TrailMetricsShared.TrackingEventLocationReceived {
         return TrailMetricsShared.Skie.Domain.TrackingEvent.__Sealed.locationReceived(sealed)
     } else if let sealed = sealed as? TrailMetricsShared.TrackingEventPause {
         return TrailMetricsShared.Skie.Domain.TrackingEvent.__Sealed.pause(sealed)
