@@ -79,14 +79,14 @@ function mapSvg(W,H,st){
  // world drawn around the origin = current location
  const roads=`<g stroke="var(--map-road)" fill="none" stroke-width="14"><path d="M-1300 0H1300M-1300 -230H1300M-1300 190H1300M-1300 -520H1300M-1300 -820H1300M-1300 -1150H1300M-1300 -1500H1300M-1300 -1850H1300"/><path d="M0 -1900V600M-170 -1900V600M180 -1900V600M-420 -1900V600M430 -1900V600M-700 -1900V600M720 -1900V600M-1000 -1900V600M1000 -1900V600"/></g>`;
  const parks=`<path d="M20 -215H165V-20H20Z" fill="var(--map-park)"/><path d="M-400 -500H-190V-250H-400Z" fill="var(--map-park)"/><path d="M195 20H415V175H195Z" fill="var(--map-water)"/>`;
- const planned=st.plan?`<path d="M0 0V-230H180V-520H430" stroke="var(--outline)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:'';
- const doneRoute=st.completed?`<path d="M-170 190H0V0V-230" stroke="var(--primary)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:`<path d="M-170 190H0V0" stroke="var(--primary)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
- const walked=st.off?`<path d="M-170 190H0V90L-62 52V0" stroke="var(--primary)" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:'';
+ const planned=st.plan?`<path d="M0 0V-230H180V-520H430" stroke="var(--outline)" stroke-width="8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:'';
+ const doneRoute=st.completed?`<path d="M-170 190H0V0V-230" stroke="var(--primary)" stroke-width="8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:`<path d="M-170 190H0V0" stroke="var(--primary)" stroke-width="8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+ const walked=st.off?`<path d="M-170 190H0V90L-62 52V0" stroke="var(--primary)" stroke-width="8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`:'';
  const lx=st.off?-62:0,ly=st.completed?-230:0,turn=st.turn||0;
  const A='M0 -22L16 17 0 9 -16 17Z';
  // 3D: the same arrow with a shadow, side walls and two shaded faces
  const B='M0 -24L17 17 0 9 -17 17Z';
- const marker=st.nofix||d3?'':`<path transform="translate(${lx} ${ly}) rotate(${turn})" d="${A}" fill="var(--location)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`;
+ const marker=st.nofix||d3?'':`<path transform="translate(${lx} ${ly}) rotate(${turn}) scale(.68)" d="${A}" fill="var(--location)" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>`;
  const house=([x,y,w,h])=>`<path d="M${x} ${y+h}v-22h${w}v22Z" fill="var(--wall)"/><rect x="${x}" y="${y-22}" width="${w}" height="${h}" fill="var(--roof)"/>`;
  const houses=d3?[[-150,-200,100,70],[-150,-100,100,60],[30,-320,110,60],[-150,-330,100,70],[-150,40,90,70],[50,40,100,90],[200,-200,90,120],[-60,-480,45,100],[200,-480,130,60]].map(house).join(''):'';
  const world=roads+parks+houses+planned+(st.nofix?'':st.off?walked:doneRoute)+marker;
@@ -96,11 +96,11 @@ function mapSvg(W,H,st){
   const px=2600,py=2400,ox=1300,oy=1900, sx=W/2, sy=H*(land?.66:.68);
   // 3D: the arrow is projected here and drawn flat on top, so it stays sharp (CSS tilt and scale would blur it)
   const r=turn*Math.PI/180;
-  const pt=([x,y])=>{const X=(lx+x*Math.cos(r)-y*Math.sin(r))*1.9,Y=(ly+x*Math.sin(r)+y*Math.cos(r))*1.9,f=700/(700-Y*.866);return [sx+X*f,sy-H*.45+(H*.45+Y*.5)*f]};
+  const pt=([x,y])=>{const X=(lx+x*Math.cos(r)-y*Math.sin(r))*1.2,Y=(ly+x*Math.sin(r)+y*Math.cos(r))*1.2,f=700/(700-Y*.866);return [sx+X*f,sy-H*.45+(H*.45+Y*.5)*f]};
   const [tip,right,notch,left]=[[0,-24],[17,17],[0,9],[-17,17]].map(pt);
   const path=(q,dy=0)=>'M'+q.map(([x,y])=>x.toFixed(2)+' '+(y+dy).toFixed(2)).join('L')+'Z';
   const top=path([tip,right,notch,left]);
-  const solid=st.nofix?'':`<svg class="abs" style="left:0;top:0;z-index:1" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" shape-rendering="geometricPrecision" aria-hidden="true"><path d="${top}" transform="translate(0 10)" fill="#000" opacity=".22"/><g style="filter:brightness(.6)">${[6,5,4,3,2,1].map(d=>`<path d="${top}" transform="translate(0 ${d})" fill="var(--location)" stroke="var(--location)" stroke-width="2" stroke-linejoin="round"/>`).join('')}</g><path d="${top}" fill="var(--location)"/><path d="${path([tip,notch,left])}" fill="#fff" opacity=".28"/><path d="${path([tip,notch,right])}" fill="#000" opacity=".16"/><path d="${top}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  const solid=st.nofix?'':`<svg class="abs" style="left:0;top:0;z-index:1" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" shape-rendering="geometricPrecision" aria-hidden="true"><path d="${top}" transform="translate(0 6)" fill="#000" opacity=".22"/><g style="filter:brightness(.6)">${[4,3,2,1].map(d=>`<path d="${top}" transform="translate(0 ${d})" fill="var(--location)" stroke="var(--location)" stroke-width="2" stroke-linejoin="round"/>`).join('')}</g><path d="${top}" fill="var(--location)"/><path d="${path([tip,notch,left])}" fill="#fff" opacity=".28"/><path d="${path([tip,notch,right])}" fill="#000" opacity=".16"/><path d="${top}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
   return `<div class="abs" style="left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;background:var(--map-bg)"><div class="abs" style="inset:0;z-index:0;overflow:hidden;perspective:700px;perspective-origin:${sx}px ${sy-H*.45}px"><svg class="abs" style="left:${sx-ox}px;top:${sy-oy}px;transform-origin:${ox}px ${oy}px;transform:rotateX(60deg) scale(1.9)" width="${px}" height="${py}" viewBox="${-ox} ${-oy} ${px} ${py}" aria-hidden="true">${world}</svg></div>${solid}</div>`;
  }
  const sx=W/2+(st.moved?110:0), sy=H*.55+(st.moved?120:0)+(st.completed?120:0);
@@ -118,6 +118,7 @@ function frame(st,P,O){
  const under=top+cardH+10;
  const back=`<button class="round" aria-label="Back" style="left:${cx}px;top:${st.notStarted||land?top:under}px;width:${rs}px;height:${rs}px">${ic(BACK)}</button>`;
  const view=st.notStarted?'':`<button class="round" aria-label="${st.view==='3d'?'Switch to 2D':'Switch to 3D'}" style="right:${land?side:12}px;top:${land?top:under}px;width:${rs}px;height:${rs}px">${st.view==='3d'?'2D':'3D'}</button>`;
+ const zoom=st.notStarted?'':`<div style="flex:none;width:${rs}px;display:flex;flex-direction:column;background:var(--surface);border-radius:${rs/2}px;box-shadow:0 2px 6px rgba(0,0,0,.3);overflow:hidden">${[['Zoom in','<path d="M12 5v14M5 12h14"/>'],['Zoom out','<path d="M5 12h14"/>']].map(([l,d],i)=>`<button aria-label="${l}" style="height:${rs}px;border:0;${i?'border-top:1px solid var(--outline);':''}background:transparent;color:var(--on-surface);display:flex;align-items:center;justify-content:center;cursor:pointer">${ic(d)}</button>`).join('')}</div>`;
  const chipTxt=st.nofix?'Finding your location…':st.paused&&!st.completed?'Paused':'';
  const chip=chipTxt?`<div class="chip" style="left:${W/2}px;top:${under+8}px">${chipTxt}</div>`:'';
  const b=(c,l,i='')=>`<button class="btn ${c}">${i?ic(i):''}${l}</button>`;
@@ -126,8 +127,8 @@ function frame(st,P,O){
  else if(st.notStarted)ctr=b('pri','Start',PLAY);
  else ctr=`<div class="row">${st.paused?b('pri','Resume',PLAY):b(st.nofix?'dis':'wrn','Pause',PAUSE)}${b('err','Stop',STOP)}</div>`;
  const bw=land?(st.completed?360:320):W-24;
- const re=st.moved?`<button class="recenter">${ic(AIM,20)}Re-center</button>`:'<span></span>';
- const bottom=`<div class="bottom" style="right:${land?side:12}px;bottom:${bb}px;width:${bw}px"><div class="lr">${land?'<span></span>':'<span class="logo">Google</span>'}${re}</div>${ctr}</div>${land?`<span class="logo abs" style="left:${side}px;bottom:${bb}px">Google</span>`:''}`;
+ const re=st.moved?`<button class="recenter">${ic(AIM,20)}Re-center</button>`:'';
+ const bottom=`<div class="bottom" style="right:${land?side:12}px;bottom:${bb}px;width:${bw}px"><div class="lr">${land?'<span></span>':'<span class="logo">Google</span>'}<div style="display:flex;align-items:flex-end;gap:8px">${re}${zoom}</div></div>${ctr}</div>${land?`<span class="logo abs" style="left:${side}px;bottom:${bb}px">Google</span>`:''}`;
  const snack=st.notStarted?`<div class="snack" style="left:${cx}px;top:${top+rs+10}px;width:${land?420:W-24}px">Location permission is off.</div>`:'';
  let over='';
  if(st.sheet){const w=land?420:W;
@@ -138,7 +139,7 @@ function frame(st,P,O){
 }
 const S=[
 ['recording-2d','1 · Recording, 2D',{view:'2d',plan:true},'Default view. North up, the camera follows the blue arrow. The arrow points along the current path, not where the phone points. On the planned route the arrow and the green line sit on the route.'],
-['recording-3d','2 · Recording, 3D',{view:'3d',plan:true},'Closer and tilted; the map turns with the phone. Solid arrow, sharp at any screen density, buildings, and the route ahead.'],
+['recording-3d','2 · Recording, 3D',{view:'3d',plan:true},'Closer and tilted; the map turns with the phone. Zoom buttons at the bottom end. Solid arrow, sharp at any screen density, buildings, and the route ahead.'],
 ['off-route','2b · Away from the planned route',{view:'2d',plan:true,off:true},'More than about 20 m away: the arrow and the green line show the real position, and the arrow points the way you are walking.'],
 ['map-moved','3 · Map moved by hand',{view:'2d',plan:true,moved:true},'Following stops until Re-center.'],
 ['paused','4 · Paused',{view:'2d',plan:true,paused:true},'Average speed; Resume instead of Pause.'],
