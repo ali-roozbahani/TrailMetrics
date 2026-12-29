@@ -132,7 +132,7 @@ Design: `design/tracking/` (delivered). Board: `tracking-redesign` (an epic); `a
 - [ ] Tracking screen matches the design on both platforms, in portrait and landscape (the iOS portrait lock is lifted for it).
 - [ ] The user can finish and save a session, with or without a route, once it has at least 200 m of recorded distance; a completed planned route can be saved at any distance (owner decision of 2026-12-25, which replaces "save any session" of 2026-12-23; today only a completed route can be saved, and Stop discards the session).
 - [ ] Stop in the notification (Android) and in the Live Activity (iOS) pauses, opens the app and offers Save, Resume and Discard; it no longer discards (owner decision of 2026-12-25, which replaces the one of 2026-11-28).
-- [ ] 2D/3D switch works on both platforms, 2D is the default, heading is computed from consecutive points.
+- [ ] 2D/3D switch works on both platforms, 2D is the default. In 3D the arrow and the map follow the compass, or the direction of travel when the compass is missing or unreliable; in 2D the arrow points along the current path and the phone's orientation has no effect (owner decisions of 2026-12-29, `design/tracking/spec.md`, "Behaviour").
 - [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here. 3D stays optional unless the owner decides otherwise.
 - [ ] Both UI suites green.
 - Note (owner, 2026-12-24): an open repeated line that is started midway may never count as completed, because route progress only looks 10 points ahead.

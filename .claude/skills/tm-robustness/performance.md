@@ -25,9 +25,10 @@ framework's two slices, and the decision against a simulator-only one); the plan
 - **P4** A per-location-update or per-tick path allocates little and is conflated or sampled before
   it reaches the UI (map polylines especially). Why: it runs for as long as the session. Example:
   `UpdateTrackingStateUseCase` adds a fix to a `RecordedPath` (a persistent list: no copy of the earlier points), the
-  screens get the state through a `StateFlow` (conflated), and both maps draw `domain`'s `pathLines` (lines of at most
-  256 points, an unchanged line kept as the same instance), so a fix redraws one line. The points are not sampled:
-  every fix is recorded (owner decision of 2026-12-07, P6). Enforced: reviewer only. Severity: important.
+  screens get the state through a `StateFlow` (conflated), and both maps draw the lines of `domain`'s `DrawnPath` (lines
+  of at most 256 points, an unchanged line kept as the same instance), so a fix redraws one line. The points are not
+  sampled: every fix is recorded (owner decision of 2026-12-07, P6) that is not position noise (owner decision of
+  2026-12-29, `PositionFilter`). Enforced: reviewer only. Severity: important.
 - **P5** Room: queries run off the main thread, a filtered or sorted column has an index, no query
   per item (N+1), no loading a whole table for one row. Why: query cost grows with the table.
   Example: `ActivityDao.getById` (primary key); `ActivityDao.observeSummaries`, the History list, sorts by the
