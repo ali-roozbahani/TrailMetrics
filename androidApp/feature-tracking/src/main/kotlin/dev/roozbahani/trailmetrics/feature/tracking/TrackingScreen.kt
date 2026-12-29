@@ -46,7 +46,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +84,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
+import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
@@ -94,7 +94,7 @@ import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
-import dev.roozbahani.trailmetrics.domain.model.pathLines
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
 import dev.roozbahani.trailmetrics.feature.tracking.util.MapPadding
 import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshot
@@ -315,8 +315,9 @@ fun TrackingScreen(
         request = TrackingCameraRequest(
             mode = state.mapViewMode,
             isModeRead = state.knownMapViewMode != null,
-            heading = state.pathHeading.degrees,
-            location = state.currentPath.lastOrNull() ?: initialStartPoint,
+            pathDirection = state.drawnPath.pathDirection,
+            travelDirection = state.drawnPath.travelDirection,
+            location = state.drawnPath.location ?: state.currentPath.lastOrNull() ?: initialStartPoint,
             isRecording = state.trackingState is TrackingState.Tracking,
             isFollowing = camera.isFollowing,
             isSaving = isSaving,
@@ -570,18 +571,13 @@ private fun TrackingMap(
             RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
         }
 
-        // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
-        // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
-        state.recordedLines.forEachIndexed { index, line ->
-            key(index) {
-                RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
-            }
-        }
+        // Last, so the recorded lines are on top of the planned route.
+        RoutePolylines(lines = state.drawnPath.lines)
 
-        locationToShow(state.currentPath)?.let { location ->
+        state.drawnPath.location?.let { location ->
             ShownLocationMarker(
                 camera = camera,
-                last = ShownLocation(location, state.pathHeading.degrees ?: 0.0),
+                last = ShownLocation(location, state.drawnPath.pathDirection ?: 0.0),
                 // The picture is flat and the same in both views.
                 isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving
             )
@@ -685,7 +681,7 @@ private fun TrackingScreenPreview() {
         TrackingScreen(
             state = TrackingScreenState(
                 trackingState = TrackingState.Tracking(metrics),
-                recordedLines = metrics.pathLines(previous = emptyList()),
+                drawnPath = DrawnPath.of(plannedRoute).after(metrics),
                 calories = 148.0,
                 plannedRoutePoints = plannedRoute,
                 routeProgress = RouteProgress(

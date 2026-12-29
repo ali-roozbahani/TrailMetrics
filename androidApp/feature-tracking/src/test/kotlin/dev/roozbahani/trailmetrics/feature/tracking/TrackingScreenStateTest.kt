@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.availableControls
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
 import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -29,50 +30,12 @@ class TrackingScreenStateTest {
     }
 
     @Test
-    fun `recordedSegmentsToDraw is empty for an empty path and for a one-point path`() {
-        assertEquals(emptyList(), TrackingScreenState().recordedSegmentsToDraw)
-        val onePoint = TrackingScreenState(trackingState = TrackingState.Tracking(metricsOf(PATH.take(1))))
-        assertEquals(emptyList(), onePoint.recordedSegmentsToDraw)
-    }
-
-    @Test
-    fun `recordedSegmentsToDraw is the path as one line from two points on also when restored or finished`() {
-        val twoPoints = TrackingState.Tracking(metricsOf(PATH))
-        assertEquals(listOf(PATH), TrackingScreenState(trackingState = twoPoints).recordedSegmentsToDraw)
-        assertForEveryState(
-            mapOf(IDLE to emptyList(), TRACKING to listOf(PATH), PAUSED to listOf(PATH), FINISHED to listOf(PATH))
-        ) { it.recordedSegmentsToDraw }
-    }
-
-    @Test
-    fun `recordedSegmentsToDraw draws one line per segment and nothing between them`() {
-        val resumed = METRICS.copy(path = PATH + AFTER_RESUME, pathSegmentStarts = listOf(PATH.size))
-        listOf(TrackingState.Tracking(resumed), TrackingState.Paused(resumed), TrackingState.Finished(resumed))
-            .forEach { trackingState ->
-                val state = TrackingScreenState(trackingState = trackingState)
-                assertEquals(listOf(PATH, AFTER_RESUME), state.recordedSegmentsToDraw, "for $trackingState")
-            }
-    }
-
-    @Test
-    fun `recordedSegmentsToDraw leaves out a one-point segment after a resume`() {
-        val resumed = METRICS.copy(path = PATH + AFTER_RESUME.take(1), pathSegmentStarts = listOf(PATH.size))
-        val state = TrackingScreenState(trackingState = TrackingState.Tracking(resumed))
-        assertEquals(listOf(PATH), state.recordedSegmentsToDraw)
-    }
-
-    @Test
-    fun `recordedSegmentsToDraw does not depend on a planned route`() {
-        val state = TrackingScreenState(trackingState = PAUSED, plannedRoutePoints = emptyList(), routeProgress = null)
-        assertEquals(listOf(PATH), state.recordedSegmentsToDraw)
-    }
-
-    @Test
     fun `traveledSegmentToDraw is the segment while the recorded path is not drawn`() {
         val segment = RouteProgress(traveledSegment = PATH, remainingSegment = emptyList(), lastIndex = 1)
         assertEquals(PATH, TrackingScreenState(routeProgress = segment).traveledSegmentToDraw)
         val onePoint = TrackingScreenState(
             trackingState = TrackingState.Tracking(metricsOf(PATH.take(1))),
+            drawnPath = drawingOf(metricsOf(PATH.take(1))),
             routeProgress = segment
         )
         assertEquals(PATH, onePoint.traveledSegmentToDraw)
@@ -83,6 +46,7 @@ class TrackingScreenStateTest {
         val segment = RouteProgress(traveledSegment = PATH, remainingSegment = emptyList(), lastIndex = 1)
         val twoPoints = TrackingScreenState(
             trackingState = TrackingState.Tracking(metricsOf(PATH)),
+            drawnPath = drawingOf(metricsOf(PATH)),
             routeProgress = segment
         )
         assertEquals(emptyList(), twoPoints.traveledSegmentToDraw)
@@ -93,7 +57,11 @@ class TrackingScreenStateTest {
         val segment = RouteProgress(traveledSegment = PATH, remainingSegment = emptyList(), lastIndex = 1)
         // The first segment has one point and is not drawn, the second has two and is.
         val resumed = METRICS.copy(path = PATH.take(1) + AFTER_RESUME, pathSegmentStarts = listOf(1))
-        val state = TrackingScreenState(trackingState = TrackingState.Tracking(resumed), routeProgress = segment)
+        val state = TrackingScreenState(
+            trackingState = TrackingState.Tracking(resumed),
+            drawnPath = drawingOf(resumed),
+            routeProgress = segment
+        )
         assertEquals(emptyList(), state.traveledSegmentToDraw)
     }
 
@@ -134,22 +102,6 @@ class TrackingScreenStateTest {
             assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH, pathAlreadySeen = true, isRecording))
             assertEquals(CameraPlan.FollowLastPoint, cameraPlanFor(PATH.take(1), pathAlreadySeen = true, isRecording))
         }
-    }
-
-    @Test
-    fun `there is no location to show without a session or before the first fix`() {
-        assertNull(locationToShow(emptyList()))
-        // The first point is where the session was started.
-        assertNull(locationToShow(listOf(Coordinates(52.0, 13.0))))
-    }
-
-    @Test
-    fun `the location to show is the last point once there is a fix, also at the start point`() {
-        val start = Coordinates(52.0, 13.0)
-        val next = Coordinates(52.001, 13.0)
-
-        assertEquals(start, locationToShow(listOf(start, start)))
-        assertEquals(next, locationToShow(listOf(start, start, next)))
     }
 
     @Test
@@ -230,6 +182,8 @@ class TrackingScreenStateTest {
     }
 
     private fun metricsOf(path: List<Coordinates>) = METRICS.copy(path = path)
+
+    private fun drawingOf(metrics: TrackingMetrics) = DrawnPath.of(emptyList()).after(metrics)
 
     private companion object {
         val AFTER_RESUME = listOf(

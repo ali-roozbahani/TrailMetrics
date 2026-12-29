@@ -35,8 +35,9 @@ data class TrackingCameraRequest(
     val mode: MapViewMode,
     /** False while [mode] only stands in for the stored choice. */
     val isModeRead: Boolean,
-    /** Degrees clockwise from north, null before one is known. */
-    val heading: Double?,
+    /** `DrawnPath`'s directions, in degrees clockwise from north; null before they are known. */
+    val pathDirection: Double?,
+    val travelDirection: Double?,
     val location: Coordinates,
     val isRecording: Boolean,
     /** False from a move by hand until Re-center. */
@@ -45,12 +46,19 @@ data class TrackingCameraRequest(
     val isSaving: Boolean,
     val layout: TrackingMapLayout
 ) {
-    /** The camera of the chosen view on [target]: 2D is north up, 3D is tilted and turned by the heading. */
+    /** Where the arrow points, and in 3D the map with it. */
+    val direction: Double
+        get() = when (mode) {
+            MapViewMode.TwoD -> pathDirection
+            MapViewMode.ThreeD -> travelDirection
+        } ?: 0.0
+
+    /** The camera of the chosen view on [target]: 2D is north up, 3D is tilted and turned to [direction]. */
     fun positionAt(target: LatLng, zoom: Float): CameraPosition {
         val position = CameraPosition.builder().target(target).zoom(zoom)
         return when (mode) {
             MapViewMode.TwoD -> position.build()
-            MapViewMode.ThreeD -> position.tilt(TILT_3D).bearing((heading ?: 0.0).toFloat()).build()
+            MapViewMode.ThreeD -> position.tilt(TILT_3D).bearing(direction.toFloat()).build()
         }
     }
 }

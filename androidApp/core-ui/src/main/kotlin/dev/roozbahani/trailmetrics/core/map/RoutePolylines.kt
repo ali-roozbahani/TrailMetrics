@@ -4,19 +4,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Color
-import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.PathLine
 
 /**
- * One [RoutePolyline] per segment of a recorded path, and nothing between two segments, so a Pause leaves a gap
- * (owner decision of 2026-12-01). Pass `domain`'s segments to draw (`pathSegmentsToDraw`, `actualPathSegmentsToDraw`),
- * which leave out a segment of fewer than two points. Each line is keyed by its index, so a new point rebuilds only the
- * last segment's line and a new segment adds one.
+ * The lines of a recorded path as `domain`'s `DrawnPath` gives them, and nothing between two segments, so a Pause leaves
+ * a gap (owner decision of 2026-12-01). Each line is keyed by its index, and one that is the same instance as before is
+ * skipped, so a new point redraws only the last line and a new segment adds one.
  */
 @Composable
-fun RoutePolylines(segments: List<List<Coordinates>>, color: Color = MaterialTheme.colorScheme.primary) {
-    segments.forEachIndexed { index, segment ->
+fun RoutePolylines(lines: List<PathLine>, color: Color = MaterialTheme.colorScheme.primary) {
+    lines.forEachIndexed { index, line ->
         key(index) {
-            RoutePolyline(points = segment, color = color)
+            RoutePolyline(points = line.points, color = color)
         }
     }
 }

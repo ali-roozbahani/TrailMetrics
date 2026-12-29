@@ -38,7 +38,7 @@ import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
-import dev.roozbahani.trailmetrics.domain.model.pathLines
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.After
@@ -363,22 +363,22 @@ class TrackingScreenLayoutTest {
     @Test
     fun `a tick of the time reads nothing of the map and of the screen's state again`() {
         val path = CountedList(PATH)
-        val lines = CountedList(METRICS.pathLines(previous = emptyList()))
+        val plannedRoute = CountedList(PATH)
         show(
             TrackingScreenState(
                 trackingState = TrackingState.Tracking(METRICS.copy(path = path)),
-                recordedLines = lines
+                plannedRoutePoints = plannedRoute
             )
         )
         composeRule.onNodeWithText("00:00").assertExists()
-        assertTrue(path.reads > 0 && lines.reads > 0, "composing the screen and the map's content reads the lists")
-        val before = path.reads to lines.reads
+        assertTrue(path.reads > 0 && plannedRoute.reads > 0, "the screen and the map's content read the lists")
+        val before = path.reads to plannedRoute.reads
 
         elapsed = 1_000L
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("00:01").assertExists()
-        assertEquals(before, path.reads to lines.reads)
+        assertEquals(before, path.reads to plannedRoute.reads)
     }
 
     @Test
@@ -443,7 +443,12 @@ class TrackingScreenLayoutTest {
             path = PATH,
             currentSpeedMetersPerSecond = 2.9f
         )
-        val RECORDING = TrackingScreenState(trackingState = TrackingState.Tracking(METRICS), calories = 1_231.0)
+        val DRAWN_PATH = DrawnPath.of(emptyList()).after(METRICS)
+        val RECORDING = TrackingScreenState(
+            trackingState = TrackingState.Tracking(METRICS),
+            drawnPath = DRAWN_PATH,
+            calories = 1_231.0
+        )
         val WAITING =
             TrackingScreenState(trackingState = TrackingState.Tracking(METRICS.copy(path = listOf(START))))
         val PAUSED = TrackingScreenState(trackingState = TrackingState.Paused(METRICS), calories = 1_231.0)

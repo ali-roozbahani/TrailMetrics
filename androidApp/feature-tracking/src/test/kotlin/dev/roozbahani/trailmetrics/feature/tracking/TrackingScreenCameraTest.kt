@@ -20,6 +20,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.END
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.NEXT
 import dev.roozbahani.trailmetrics.feature.tracking.TrackingScreenFixture.Companion.START
@@ -410,7 +411,8 @@ class TrackingScreenCameraTest {
         )
         var compositions = 0
         var rebuilt by mutableStateOf(TrackingScreenState(isRestoring = true))
-        val live = TrackingScreenState(trackingState = TrackingState.Tracking(metrics))
+        val drawnPath = DrawnPath.of(emptyList()).after(metrics)
+        val live = TrackingScreenState(trackingState = TrackingState.Tracking(metrics), drawnPath = drawnPath)
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
             val composition = remember { ++compositions }
@@ -427,7 +429,7 @@ class TrackingScreenCameraTest {
         assertCameraAt(END)
 
         restoration.emulateSavedInstanceStateRestore()
-        rebuilt = TrackingScreenState(trackingState = TrackingState.Paused(metrics))
+        rebuilt = TrackingScreenState(trackingState = TrackingState.Paused(metrics), drawnPath = drawnPath)
         composeRule.waitForIdle()
 
         assertEquals(2, compositions)

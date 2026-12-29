@@ -28,7 +28,8 @@ class TrackingCameraPlanTest {
     private val following = TrackingCameraRequest(
         mode = MapViewMode.TwoD,
         isModeRead = true,
-        heading = null,
+        pathDirection = null,
+        travelDirection = null,
         location = HERE,
         isRecording = true,
         isFollowing = true,
@@ -52,15 +53,17 @@ class TrackingCameraPlanTest {
     // region the two views
 
     @Test
-    fun `2D is flat and north up whatever the heading`() {
-        val position = following.copy(heading = 90.0).positionAt(TARGET, zoom = 16f)
+    fun `2D is flat and north up whatever the direction, and its arrow points along the path`() {
+        val east = following.copy(pathDirection = 90.0, travelDirection = 80.0)
 
-        assertEquals(CameraPosition(TARGET, 16f, 0f, 0f), position)
+        assertEquals(CameraPosition(TARGET, 16f, 0f, 0f), east.positionAt(TARGET, zoom = 16f))
+        assertEquals(90.0, east.direction)
+        assertEquals(0.0, following.direction, "north before the direction is known")
     }
 
     @Test
     fun `3D is tilted by 55 degrees and turned by the heading, and north up before one is known`() {
-        assertEquals(CameraPosition(TARGET, 16f, 55f, 90f), in3D.copy(heading = 90.0).positionAt(TARGET, zoom = 16f))
+        assertEquals(CameraPosition(TARGET, 16f, 55f, 90f), in3D.copy(travelDirection = 90.0).positionAt(TARGET, zoom = 16f))
         assertEquals(CameraPosition(TARGET, 16f, 55f, 0f), in3D.positionAt(TARGET, zoom = 16f))
     }
 
@@ -231,7 +234,7 @@ class TrackingCameraPlanTest {
     @Test
     fun `a new location is followed, without animation when the system's are off`() {
         listOf(following, in3D).forEach { old ->
-            val new = old.copy(location = NEXT, heading = 90.0)
+            val new = old.copy(location = NEXT, pathDirection = 90.0, travelDirection = 90.0)
             assertEquals(FOLLOW, move(old, new))
             assertEquals(FOLLOW_AT_ONCE, move(old, new, areAnimationsOn = false))
         }
@@ -302,7 +305,7 @@ class TrackingCameraPlanTest {
     @Test
     fun `after a move by hand the camera stays`() {
         assertEquals(TrackingCameraMove.None, move(following, moved))
-        assertEquals(TrackingCameraMove.None, move(moved, moved.copy(location = NEXT, heading = 90.0)))
+        assertEquals(TrackingCameraMove.None, move(moved, moved.copy(location = NEXT, pathDirection = 90.0)))
         assertEquals(TrackingCameraMove.None, move(moved, moved.copy(layout = layout(bottom = 200))))
         assertEquals(TrackingCameraMove.None, move(moved, moved, plan = CameraPlan.FitPath))
     }

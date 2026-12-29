@@ -98,7 +98,15 @@ internal class TrackingCamera(
         val old = request
         // A session that ended has no location: the map stays at its last one while the screen is left.
         val hasEnded = path.isEmpty() && old != null
-        val new = if (hasEnded) asked.copy(location = old.location, heading = old.heading) else asked
+        val new = if (hasEnded) {
+            asked.copy(
+                location = old.location,
+                pathDirection = old.pathDirection,
+                travelDirection = old.travelDirection
+            )
+        } else {
+            asked
+        }
         val plan = cameraPlanFor(path, isPathSeen, new.isRecording)
         val move = trackingCameraMove(old, new, plan, isWholePathShown, ValueAnimator.areAnimatorsEnabled())
         if (path.isNotEmpty()) isPathSeen = true

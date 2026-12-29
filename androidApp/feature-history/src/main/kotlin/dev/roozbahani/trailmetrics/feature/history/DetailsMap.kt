@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.history
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -19,12 +20,13 @@ import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
+import dev.roozbahani.trailmetrics.domain.route.drawnLines
 
 /**
- * The map of `design/history/spec.md#history.detail`, over the whole screen: the recorded path in `primary`, the
- * planned route in a quiet line under it, the start marker. [size] is the map's own size in pixels, and
- * [coveredByScreen] the part at its edges that the screen's buttons and panel cover: the Google logo stays out of it,
- * and the camera fits both routes into the rest.
+ * The map of `design/history/spec.md#history.detail`, over the whole screen: the recorded path in `primary`, drawn on
+ * the planned route where it was near it, the planned route in a quiet line under it, the start marker. [size] is the
+ * map's own size in pixels, and [coveredByScreen] the part at its edges that the screen's buttons and panel cover: the
+ * Google logo stays out of it, and the camera fits both routes into the rest.
  */
 @Composable
 internal fun DetailsMap(
@@ -47,6 +49,8 @@ internal fun DetailsMap(
         space.fittingCameraPosition(activity, fitPadding, density)?.let { position = it }
     }
 
+    val recordedLines = remember(activity) { activity.drawnLines() }
+
     TrailGoogleMap(
         cameraPositionState = cameraPositionState,
         modifier = modifier,
@@ -55,8 +59,7 @@ internal fun DetailsMap(
         if (activity.plannedRoutePoints.isNotEmpty()) {
             RoutePolyline(points = activity.plannedRoutePoints, color = plannedRouteColor())
         }
-        // One line per segment of the recorded path: nothing is drawn across a Pause.
-        RoutePolylines(segments = activity.actualPathSegmentsToDraw, color = MaterialTheme.colorScheme.primary)
+        RoutePolylines(lines = recordedLines)
 
         val startPoint = activity.plannedRoutePoints.firstOrNull() ?: activity.actualPath.firstOrNull()
         startPoint?.let {

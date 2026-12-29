@@ -60,7 +60,7 @@ internal class TrackingFollowing(
     /** False when the way to [request]'s location is longer than the map shows: the location is there at once. */
     fun moveLocationTo(request: TrackingCameraRequest, areAnimationsOn: Boolean): Boolean {
         val target = request.location.toLatLng()
-        val heading = request.heading ?: 0.0
+        val heading = request.direction
         val location = location ?: GlidingPlace(target, heading).also { location = it }
         val reach = request.layout.size.run { maxOf(width, height) }
         val isNear = dpBetween(location.latLng, target, zoom()) <= reach.value
