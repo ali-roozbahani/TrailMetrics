@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.domain.route
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.MAX_POINTS_PER_LINE
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
 import kotlin.math.PI
 import kotlin.math.cos
@@ -135,6 +136,18 @@ class DrawnPathTest {
         val drawn = DrawnPath.of(emptyList()).after(path, segmentStarts = listOf(2, 3))
 
         assertEquals(listOf(path.take(2), path.drop(3)), drawn.points())
+    }
+
+    @Test
+    fun `a segment longer than one line is cut into lines that share their end points`() {
+        val path = List(MAX_POINTS_PER_LINE * 2) { at(0, it * 10) }
+
+        val lines = DrawnPath.of(emptyList()).after(path, emptyList()).points()
+
+        // 0..255, 255..510, 510..511.
+        assertEquals(listOf(MAX_POINTS_PER_LINE, MAX_POINTS_PER_LINE, 2), lines.map { it.size })
+        lines.zipWithNext { line, next -> assertEquals(line.last(), next.first()) }
+        assertEquals(path, lines.first() + lines.drop(1).flatMap { it.drop(1) })
     }
 
     @Test
