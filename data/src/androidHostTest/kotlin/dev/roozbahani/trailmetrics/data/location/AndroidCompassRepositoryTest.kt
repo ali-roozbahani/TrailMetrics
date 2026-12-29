@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.data.location
 
 import android.content.Context
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
@@ -18,12 +19,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowSensor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,6 +63,27 @@ class AndroidCompassRepositoryTest {
         job.cancel()
         testScheduler.runCurrent()
         assertFalse(shadowOf(sensorManager).listeners.isNotEmpty())
+    }
+
+    @Test
+    fun `the heading follows the sensor relative to true north and is null while it is unreliable`() = runTest {
+        shadowOf(sensorManager).addSensor(ShadowSensor.newInstance(Sensor.TYPE_ROTATION_VECTOR))
+        val headings = mutableListOf<Double?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.observeHeading(BERLIN).toList(headings)
+        }
+
+        turnFlatPhoneTo(90.0)
+        turnFlatPhoneTo(90.4)
+        turnFlatPhoneTo(180.0)
+        turnFlatPhoneTo(180.0, accuracy = SensorManager.SENSOR_STATUS_UNRELIABLE)
+
+        val declination = GeomagneticField(BERLIN.latitude.toFloat(), BERLIN.longitude.toFloat(), 0f, 0L).declination
+        assertNotEquals(0f, declination)
+        assertEquals(3, headings.size, "$headings")
+        assertHeading(90.0 + declination, headings[0])
+        assertHeading(180.0 + declination, headings[1])
+        assertNull(headings[2])
     }
 
     @Test
@@ -109,19 +133,30 @@ class AndroidCompassRepositoryTest {
         assertNull(magneticHeading(matrix, Surface.ROTATION_0))
     }
 
-    /** The matrix of a phone whose top points to [heading], raised by [pitch] degrees; its columns are its axes. */
-    private fun phone(heading: Double, pitch: Double): FloatArray {
-        val (h, p) = heading * PI / 180 to pitch * PI / 180
-        val right = listOf(cos(h), -sin(h), 0.0)
-        val top = listOf(sin(h) * cos(p), cos(h) * cos(p), sin(p))
-        val screen = listOf(-sin(h) * sin(p), -cos(h) * sin(p), cos(p))
-        return FloatArray(9) { listOf(right, top, screen)[it % 3][it / 3].toFloat() }
+    /** The rotation vector of a turn to the right around the axis that points up. */
+    private fun turnFlatPhoneTo(degrees: Double, accuracy: Int = SensorManager.SENSOR_STATUS_ACCURACY_HIGH) {
+        val half = -degrees * PI / 360
+        val event = SensorEventBuilder.newBuilder()
+            .setSensor(assertNotNull(sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)))
+            .setValues(floatArrayOf(0f, 0f, sin(half).toFloat(), cos(half).toFloat()))
+            .setAccuracy(accuracy)
+            .build()
+        shadowOf(sensorManager).sendSensorEventToListeners(event)
     }
-
-    private fun assertHeading(expected: Double, actual: Double?) =
-        assertEquals(expected, assertNotNull(actual), absoluteTolerance = 0.01)
 
     private companion object {
         val BERLIN = Coordinates(52.52, 13.405)
     }
 }
+
+/** The matrix of a phone whose top points to [heading], raised by [pitch] degrees; its columns are its axes. */
+private fun phone(heading: Double, pitch: Double): FloatArray {
+    val (h, p) = heading * PI / 180 to pitch * PI / 180
+    val right = listOf(cos(h), -sin(h), 0.0)
+    val top = listOf(sin(h) * cos(p), cos(h) * cos(p), sin(p))
+    val screen = listOf(-sin(h) * sin(p), -cos(h) * sin(p), cos(p))
+    return FloatArray(9) { listOf(right, top, screen)[it % 3][it / 3].toFloat() }
+}
+
+private fun assertHeading(expected: Double, actual: Double?) =
+    assertEquals(expected, assertNotNull(actual), absoluteTolerance = 0.01)
