@@ -442,6 +442,20 @@ class UpdateTrackingStateUseCaseTest {
     }
 
     @Test
+    fun `a fix that is not recorded changes the time and the speed only`() {
+        val metrics = sampleMetrics(elapsedMillis = 10_000, lastUpdateElapsedRealtimeMillis = 50_000)
+
+        val next = useCase(TrackingState.Tracking(metrics), TrackingEvent.LocationNotRecorded(54_000, 0f))
+
+        val expected = metrics.copy(
+            elapsedMillis = 14_000, lastUpdateElapsedRealtimeMillis = 54_000, currentSpeedMetersPerSecond = 0f
+        )
+        assertEquals(TrackingState.Tracking(expected), next)
+        val waiting = TrackingState.Tracking(sampleMetrics(path = listOf(startPoint)))
+        assertEquals(waiting, useCase(waiting, TrackingEvent.LocationNotRecorded(54_000, 1f)))
+    }
+
+    @Test
     fun `every state has an explicit decision for every event`() {
         // `stateName` and `eventName` are `when` expressions with no `else`: a new TrackingState or
         // TrackingEvent does not compile here until it is added, and then the table below must decide it.
@@ -456,14 +470,16 @@ class UpdateTrackingStateUseCaseTest {
             TrackingEvent.Pause(20),
             TrackingEvent.Resume(20),
             TrackingEvent.Stop(20),
-            TrackingEvent.LocationReceived(point2, 20, 1f)
+            TrackingEvent.LocationReceived(point2, 20, 1f),
+            TrackingEvent.LocationNotRecorded(20, 1f)
         )
-        // Outcome per state, in the order of `events`: Start, Pause, Resume, Stop, LocationReceived.
+        // Outcome per state, in the order of `events`: Start, Pause, Resume, Stop, LocationReceived,
+        // LocationNotRecorded.
         val expected = mapOf(
-            "Idle" to listOf("Tracking", "Idle", "Idle", "Idle", "Idle"),
-            "Tracking" to listOf("Tracking", "Paused", "Tracking", "Finished", "Tracking"),
-            "Paused" to listOf("Paused", "Paused", "Tracking", "Finished", "Paused"),
-            "Finished" to listOf("Tracking", "Finished", "Finished", "Finished", "Finished")
+            "Idle" to listOf("Tracking", "Idle", "Idle", "Idle", "Idle", "Idle"),
+            "Tracking" to listOf("Tracking", "Paused", "Tracking", "Finished", "Tracking", "Tracking"),
+            "Paused" to listOf("Paused", "Paused", "Tracking", "Finished", "Paused", "Paused"),
+            "Finished" to listOf("Tracking", "Finished", "Finished", "Finished", "Finished", "Finished")
         )
 
         assertEquals(states.map(::stateName).toSet(), expected.keys, "every state has a row")
@@ -493,6 +509,7 @@ class UpdateTrackingStateUseCaseTest {
         is TrackingEvent.Resume -> "Resume"
         is TrackingEvent.Stop -> "Stop"
         is TrackingEvent.LocationReceived -> "LocationReceived"
+        is TrackingEvent.LocationNotRecorded -> "LocationNotRecorded"
     }
 
     private fun sampleMetrics(

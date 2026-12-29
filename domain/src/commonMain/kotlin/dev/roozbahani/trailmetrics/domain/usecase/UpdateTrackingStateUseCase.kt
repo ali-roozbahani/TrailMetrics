@@ -5,6 +5,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingEvent
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.finishedState
+import dev.roozbahani.trailmetrics.domain.model.hasFix
 import dev.roozbahani.trailmetrics.domain.model.millisSinceLastUpdate
 import dev.roozbahani.trailmetrics.domain.model.pausedState
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
@@ -21,6 +22,7 @@ class UpdateTrackingStateUseCase {
             is TrackingEvent.Resume -> handleResume(currentState, newEvent)
             is TrackingEvent.Stop -> handleStop(currentState, newEvent)
             is TrackingEvent.LocationReceived -> handleLocationReceived(currentState, newEvent)
+            is TrackingEvent.LocationNotRecorded -> handleLocationNotRecorded(currentState, newEvent)
         }
     }
 
@@ -87,10 +89,10 @@ class UpdateTrackingStateUseCase {
                 // The first fix after a Resume does not count the jump made while paused, and it begins a new
                 // segment, so nothing is drawn across the pause. A path with no point yet gets no start: its
                 // first point begins the first segment.
-                val isResumeFix = metrics.awaitingFirstFixAfterResume
+                val beginsSegment = metrics.awaitingFirstFixAfterResume || newEvent.beginsSegment
                 val deltaDistance =
-                    if (isResumeFix || lastPoint == null) 0.0 else lastPoint.distanceTo(newEvent.coordinates)
-                val segmentStarts = if (isResumeFix && lastPoint != null) {
+                    if (beginsSegment || lastPoint == null) 0.0 else lastPoint.distanceTo(newEvent.coordinates)
+                val segmentStarts = if (beginsSegment && lastPoint != null) {
                     metrics.pathSegmentStarts + metrics.path.size
                 } else {
                     metrics.pathSegmentStarts
@@ -115,9 +117,26 @@ class UpdateTrackingStateUseCase {
         }
     }
 
+    private fun handleLocationNotRecorded(
+        currentState: TrackingState,
+        newEvent: TrackingEvent.LocationNotRecorded
+    ): TrackingState = when (currentState) {
+        is TrackingState.Tracking ->
+            // The recorded time starts at the first recorded fix.
+            if (currentState.metrics.hasFix()) {
+                TrackingState.Tracking(
+                    currentState.metrics.accountedUntil(newEvent.elapsedRealtimeMillis)
+                        .copy(currentSpeedMetersPerSecond = newEvent.speedMetersPerSecond)
+                )
+            } else {
+                currentState
+            }
+        is TrackingState.Idle, is TrackingState.Paused, is TrackingState.Finished -> currentState
+    }
+
     /**
-     * The time from the last accounted update (a fix, a Start or a Resume) to [elapsedRealtimeMillis] of a Pause or
-     * Stop counts as recorded time: the user was recording until then.
+     * The time from the last accounted update (a fix, a Start or a Resume) to [elapsedRealtimeMillis] of a Pause, a
+     * Stop or a fix that is not recorded counts as recorded time: the user was recording until then.
      */
     private fun TrackingMetrics.accountedUntil(elapsedRealtimeMillis: Long): TrackingMetrics = copy(
         elapsedMillis = elapsedMillis + millisSinceLastUpdate(elapsedRealtimeMillis),
