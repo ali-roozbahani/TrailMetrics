@@ -14,13 +14,16 @@ private const val MIN_POINTS_FOR_LINE = 2
  */
 internal fun pathSegmentsOf(points: List<Coordinates>, starts: List<Int>): List<List<Coordinates>> {
     if (points.isEmpty()) return emptyList()
-    val cuts = mutableListOf(0)
-    starts.forEach { start ->
-        if (start > cuts.last() && start <= points.lastIndex) cuts += start
-    }
+    val cuts = listOf(0) + usableStarts(points.size, starts)
     return cuts.mapIndexed { index, from ->
         points.subList(from, cuts.getOrElse(index + 1) { points.size })
     }
+}
+
+/** The values of [starts] at which a path of [size] points is cut, as [pathSegmentsOf] says. */
+internal fun usableStarts(size: Int, starts: List<Int>): List<Int> {
+    var last = 0
+    return starts.filter { start -> (start > last && start < size).also { isUsed -> if (isUsed) last = start } }
 }
 
 /** The segments a map draws: those of two or more points. */
