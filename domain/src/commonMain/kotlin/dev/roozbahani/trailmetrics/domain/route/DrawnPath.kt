@@ -25,11 +25,13 @@ class DrawnPath private constructor(
     /** The points of the line that still grows; one point is not a line yet. */
     private val growing: List<Coordinates>
 ) {
+    private val growingLine: PathLine? = if (growing.size > 1) PathLine(growing) else null
+
     /**
      * The lines to draw, in order: each has two points at least, and nothing is drawn between two segments, so a Pause
      * leaves a gap.
      */
-    val lines: List<PathLine> = if (growing.size > 1) full + PathLine(growing) else full
+    val lines: List<PathLine> = if (growingLine != null) full + growingLine else full
 
     /**
      * Where the session is drawn: nowhere before its first fix, as the first point of a path is where the session was
@@ -59,7 +61,7 @@ class DrawnPath private constructor(
         if (path.size == known) return this
 
         val starts = usableStarts(path.size, segmentStarts).toSet()
-        val drawing = Drawing(end, full, growing)
+        val drawing = Drawing(end, full, growing, growingLine)
         for (index in known until path.size) drawing.add(path[index], isNewSegment = index in starts, route)
         return DrawnPath(route, drawing.end, drawing.full, drawing.growing)
     }
@@ -74,7 +76,13 @@ class DrawnPath private constructor(
     )
 
     /** Adds points to copies, so that the [DrawnPath] it began with stays as it is. */
-    private class Drawing(var end: End, full: List<PathLine>, growing: List<Coordinates>) {
+    private class Drawing(
+        var end: End,
+        full: List<PathLine>,
+        growing: List<Coordinates>,
+        /** The line of [growing] that the map already has; null once a point was added to it. */
+        private var growingLine: PathLine?
+    ) {
         val full = full.toMutableList()
         var growing = growing.toMutableList()
             private set
@@ -102,16 +110,18 @@ class DrawnPath private constructor(
 
         private fun draw(point: Coordinates) {
             if (growing.size == MAX_POINTS_PER_LINE) {
-                full += PathLine(growing)
+                full += growingLine ?: PathLine(growing)
                 // The next line begins at this one's last point.
                 growing = mutableListOf(growing.last())
             }
             growing += point
+            growingLine = null
         }
 
         private fun closeLine() {
-            if (growing.size > 1) full += PathLine(growing)
+            if (growing.size > 1) full += growingLine ?: PathLine(growing)
             growing = mutableListOf()
+            growingLine = null
         }
     }
 

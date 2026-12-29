@@ -147,6 +147,16 @@ class DrawnPathTest {
     }
 
     @Test
+    fun `a line that a Pause ends stays the same instance`() {
+        val path = listOf(at(2, 0), at(2, 20), at(3, 60), at(3, 80))
+        val before = DrawnPath.of(corner).after(path.take(2), emptyList())
+
+        val after = before.after(path, segmentStarts = listOf(2))
+
+        assertSame(before.lines.single(), after.lines.first())
+    }
+
+    @Test
     fun `another session's path is drawn from its beginning`() {
         val drawn = DrawnPath.of(emptyList()).after(listOf(at(0, 0), at(0, 10)), emptyList())
         val other = listOf(at(50, 0), at(60, 0), at(70, 0))
