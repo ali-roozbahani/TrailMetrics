@@ -23,8 +23,8 @@ import kotlinx.coroutines.CoroutineScope
  * The camera of the tracking map: carries out what `TrackingCameraPlan.kt` decides and listens for moves by hand. A
  * recreated screen (a turn of the phone) gets it back as it was, a stopped following included.
  *
- * [zooms] are the zooms to follow at: only a zoom by hand changes one, the one of the view it happens in; no camera of
- * a whole path or of a picture does.
+ * [zooms] are the zooms to follow at: only the user's zoom, by hand or with [zoomBy], changes one, the one of the view
+ * it happens in; no camera of a whole path or of a picture does.
  * [isWholePathShown] and [isPathSeen] belong to the session on the screen ([onNoPath]).
  */
 internal class TrackingCamera(
@@ -77,6 +77,10 @@ internal class TrackingCamera(
     val mapBearing: Double
         get() = following.cameraBearing ?: positionState.position.bearing.toDouble()
 
+    /** As [mapBearing]. */
+    val zoom: Float
+        get() = following.cameraZoom ?: positionState.position.zoom
+
     /**
      * Null while there is none. A new one turns the arrow, and the map with it while that follows, at once and without
      * a new location; the way both are on goes on.
@@ -99,6 +103,25 @@ internal class TrackingCamera(
 
     fun recenter() {
         isFollowing = true
+    }
+
+    /**
+     * Zooms by [levels] from the zoom the map has, or is on its way to. As after a pinch, a followed location is
+     * followed on, also from a whole path, and a map moved by hand stays where it is.
+     */
+    fun zoomBy(levels: Float) {
+        val request = request ?: return
+        if (request.isSaving) return
+        val from = shown ?: shownMap.cameraUnder(request.layout.paddingAtEnd(isTilted))
+        val zoom = shownMap.possibleZoom(from.zoom + levels)
+        zooms = zooms.with(request.mode, zoom)
+        val isAnimated = ValueAnimator.areAnimatorsEnabled()
+        if (isFollowing) {
+            perform(TrackingCameraMove.Follow(isAnimated))
+        } else {
+            val position = CameraPosition.builder(from).zoom(zoom).build()
+            glide(position, request, isAnimated, isWithLocation = false)
+        }
     }
 
     /**
@@ -164,8 +187,15 @@ internal class TrackingCamera(
         isMoveAnimated = false
         when (move) {
             TrackingCameraMove.None -> Unit
-            TrackingCameraMove.ShowWholePath -> wholePathPosition(path, request.layout)?.let { show(it, request) }
-            TrackingCameraMove.Restore -> beforePicture?.let { show(it, request) }
+            TrackingCameraMove.ShowWholePath, TrackingCameraMove.Restore -> {
+                val position = if (isWholePath) wholePathPosition(path, request.layout) else beforePicture
+                position?.let {
+                    gesture.end()
+                    following.releaseCamera()
+                    shown = it
+                    shownMap.moveTo(it, request.layout.paddingAtEnd(isTilted))
+                }
+            }
             is TrackingCameraMove.Follow -> {
                 val position = request.positionAt(request.location.toLatLng(), zooms[request.mode], direction)
                 glide(position, request, isAnimated = move.isAnimated && isNear, isWithLocation = true)
@@ -176,13 +206,6 @@ internal class TrackingCamera(
                 glide(position, request, move.isAnimated, isWithLocation = false)
             }
         }
-    }
-
-    private fun show(position: CameraPosition, request: TrackingCameraRequest) {
-        gesture.end()
-        following.releaseCamera()
-        shown = position
-        shownMap.moveTo(position, request.layout.paddingAtEnd(isTilted))
     }
 
     private fun glide(
@@ -204,7 +227,7 @@ internal class TrackingCamera(
 
     /**
      * Called on every change of [positionState]. The SDK says why the camera moves; a move for any reason but the app's
-     * own is the user's, as the map has no buttons and its marker takes no tap.
+     * own is the user's, as the SDK's own buttons are off and its marker takes no tap.
      */
     fun onCameraChanged() {
         val request = request ?: return

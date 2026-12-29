@@ -116,7 +116,7 @@ class RouteMapPreviewTest {
     }
 
     @Test
-    fun `the route replaces the dashed line with a solid primary line 6 wide`() {
+    fun `the route replaces the dashed line with a solid primary line 8 wide`() {
         show(RouteState(startPoint = START, waypoints = WAYPOINTS, generatedRoute = ROUTE))
 
         val line = recorder.polylineOptions.single()
@@ -161,7 +161,7 @@ class RouteMapPreviewTest {
     private companion object {
         const val PREVIEW_WIDTH_DP = 3f
         const val DASH_DP = 7f
-        const val ROUTE_WIDTH_DP = 6f
+        const val ROUTE_WIDTH_DP = 8f
         const val MIN_HIT_DP = 44f
         val START = Coordinates(latitude = 52.52, longitude = 13.405)
         val TAPPED = Coordinates(latitude = 52.53, longitude = 13.41)

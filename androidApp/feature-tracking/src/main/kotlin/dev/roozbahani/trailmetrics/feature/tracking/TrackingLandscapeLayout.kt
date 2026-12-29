@@ -32,8 +32,11 @@ internal class LandscapeOverlays(
     val mapView: @Composable () -> Unit,
     val chip: @Composable () -> Unit,
     val messages: @Composable () -> Unit,
-    val recenter: @Composable () -> Unit
+    val camera: LandscapeCameraButtons
 )
+
+/** The buttons that move the map. */
+internal class LandscapeCameraButtons(val zoom: @Composable () -> Unit, val recenter: @Composable () -> Unit)
 
 /** The finish card or the controls, of [size] without the empty space beside it. */
 internal class LandscapeBottomArea(
@@ -51,7 +54,8 @@ internal data class LandscapeCover(val left: Int, val top: Int, val right: Int, 
  * card and the chip; without a card (`#tracking.not-started`) it is under Back.
  *
  * Large text on a low screen leaves too little height for that. Then the card scrolls above the controls, Re-center
- * goes beside them, the chip moves out of their way, and a message covers the card rather than the logo or a button.
+ * and the zoom buttons go beside them, the chip moves out of their way, and a message covers the card rather than the
+ * logo or a button.
  */
 @Composable
 internal fun TrackingLandscapeLayout(
@@ -69,7 +73,8 @@ internal fun TrackingLandscapeLayout(
                 LandscapeSlot.MapView -> overlays.mapView
                 LandscapeSlot.Chip -> overlays.chip
                 LandscapeSlot.Messages -> overlays.messages
-                LandscapeSlot.Recenter -> overlays.recenter
+                LandscapeSlot.Zoom -> overlays.camera.zoom
+                LandscapeSlot.Recenter -> overlays.camera.recenter
                 LandscapeSlot.BottomArea -> bottomArea.content
             }
         },
@@ -78,7 +83,7 @@ internal fun TrackingLandscapeLayout(
     )
 }
 
-private enum class LandscapeSlot { Card, Back, MapView, Chip, Messages, Recenter, BottomArea }
+private enum class LandscapeSlot { Card, Back, MapView, Chip, Messages, Zoom, Recenter, BottomArea }
 
 private operator fun List<List<Measurable>>.get(slot: LandscapeSlot): Measurable? = this[slot.ordinal].firstOrNull()
 
@@ -122,34 +127,38 @@ private class LandscapeMeasurePolicy(
         )
     }
 
-    /** Re-center first, as the card ends above it, and then from the card down. */
+    /** The buttons over the map first, as the card ends above them, and then from the card down. */
     private fun placeAroundCard(
         measurables: List<List<Measurable>>,
         spots: LandscapeSpots
     ): List<Pair<Placeable, IntOffset>> {
         val card = measurables[LandscapeSlot.Card]
-        val recenter = measurables[LandscapeSlot.Recenter]?.measure(Constraints(maxWidth = spots.window.width))
-        val recenterSpot = recenter?.let {
-            spots.recenter(IntSize(it.width, it.height), card?.minIntrinsicHeight(spots.cardWidth) ?: 0)
-        }
+        val cardHeight = card?.minIntrinsicHeight(spots.cardWidth) ?: 0
+        val anySize = Constraints(maxWidth = spots.window.width)
+        val zoom = measurables[LandscapeSlot.Zoom]?.measure(anySize)
+        val recenter = measurables[LandscapeSlot.Recenter]?.measure(anySize)
+        val zoomSpot = zoom?.let { spots.zoom(IntSize(it.width, it.height), cardHeight) }
+        val recenterSpot = recenter?.let { spots.recenter(IntSize(it.width, it.height), cardHeight, zoomSpot) }
+        val buttonSpots = listOfNotNull(zoomSpot, recenterSpot)
         val cardContent = card?.measure(
             Constraints(
                 minWidth = spots.cardWidth,
                 maxWidth = spots.cardWidth,
-                maxHeight = spots.maxCardHeight(recenterSpot)
+                maxHeight = spots.maxCardHeight(buttonSpots)
             )
         )
         val topRowBottom = edges.top + maxOf(cardContent?.height ?: 0, spots.button)
         onCoverChanged(spots.cover(topRowBottom))
 
-        val chip = measurables[LandscapeSlot.Chip]?.let { placeChip(it, spots, topRowBottom, recenterSpot) }
+        val chip = measurables[LandscapeSlot.Chip]?.let { placeChip(it, spots, topRowBottom, buttonSpots) }
         val messagesTop = (chip?.let { (content, at) -> at.y + content.height } ?: topRowBottom) + spots.gap
         return listOfNotNull(
+            zoom?.let { content -> zoomSpot?.let { content to it.topLeft } },
             recenter?.let { content -> recenterSpot?.let { content to it.topLeft } },
             cardContent?.let { it to IntOffset(spots.cardLeft, edges.top) },
             chip,
             measurables[LandscapeSlot.Messages]
-                ?.let { placeMessages(it, spots, messagesTop, recenterSpot, isUnderCard = card != null) }
+                ?.let { placeMessages(it, spots, messagesTop, buttonSpots, isUnderCard = card != null) }
         )
     }
 
@@ -157,12 +166,12 @@ private class LandscapeMeasurePolicy(
         chip: Measurable,
         spots: LandscapeSpots,
         topRowBottom: Int,
-        recenter: IntRect?
+        buttons: List<IntRect>
     ): Pair<Placeable, IntOffset> {
         val top = topRowBottom + spots.gap
         val height = chip.minIntrinsicHeight(spots.cardWidth)
         val left = edges.leftAt(spots.window.width, top, top + height)
-        val right = listOfNotNull(spots.bottom, recenter)
+        val right = (buttons + spots.bottom)
             .filter { !it.isEmpty && it.top < top + height + spots.gap && it.bottom > top }
             .minOfOrNull { it.left - spots.gap }
             ?: (spots.window.width - edges.rightAt(spots.window.width, top, top + height))
@@ -175,13 +184,13 @@ private class LandscapeMeasurePolicy(
         messages: Measurable,
         spots: LandscapeSpots,
         wantedTop: Int,
-        recenter: IntRect?,
+        buttons: List<IntRect>,
         isUnderCard: Boolean
     ): Pair<Placeable, IntOffset> {
         val width = if (isUnderCard) spots.cardWidth else edges.centredWidth(spots.window.width)
         val left = if (isUnderCard) spots.cardLeft else edges.left
         val highest = if (isUnderCard) edges.top else wantedTop
-        val lowest = listOfNotNull(spots.bottom, recenter, spots.logo)
+        val lowest = (buttons + spots.bottom + spots.logo)
             .filter { !it.isEmpty && it.left < left + width && it.right > left }
             .minOfOrNull { it.top - spots.gap }
             ?: (spots.window.height - edges.bottom)
@@ -224,24 +233,53 @@ private class LandscapeSpots(
 
     private fun isUnderCard(spot: IntRect) = spot.left < cardLeft + cardWidth && spot.right > cardLeft
 
-    /** Above the finish card or the controls; beside them where the card is too tall and the logo stays free. */
-    fun recenter(size: IntSize, cardHeight: Int): IntRect {
-        val lowest = if (bottom.isEmpty) window.height - edges.bottom else bottom.top - gap
-        val top = lowest - size.height
-        val right = window.width - edges.rightAt(window.width, top, lowest)
-        val above = IntRect(IntOffset(right - size.width, top), size)
-        val isClear = top >= edges.top + button + gap &&
-            (!isUnderCard(above) || top >= edges.top + cardHeight + gap)
-        val besideLeft = bottom.left - gap - size.width
-        return if (isClear || bottom.isEmpty || besideLeft < logo.right + gap) {
-            above
-        } else {
-            IntRect(IntOffset(besideLeft, bottom.bottom - size.height), size)
-        }
+    /** Above the finish card or the controls, level with their right edge; beside them as [beside] says. */
+    fun zoom(size: IntSize, cardHeight: Int): IntRect {
+        val above = aboveBottomArea(size, right = bottomRight)
+        return if (isClear(above, cardHeight)) above else beside(size, neighbour = bottom) ?: above
     }
 
-    fun maxCardHeight(recenter: IntRect?): Int {
-        val lowest = listOfNotNull(bottom, recenter)
+    /** Left of the zoom buttons, whose spot is [zoom]. */
+    fun recenter(size: IntSize, cardHeight: Int, zoom: IntRect?): IntRect {
+        val isZoomBeside = zoom != null && !bottom.isEmpty && zoom.bottom > bottom.top
+        val right = if (zoom == null || isZoomBeside) bottomRight else zoom.left - gap
+        val above = aboveBottomArea(size, right)
+        val neighbour = zoom?.takeIf { isZoomBeside && it.right <= bottom.left } ?: bottom
+        return if (isClear(above, cardHeight)) above else beside(size, neighbour) ?: above
+    }
+
+    private val bottomRight = if (bottom.isEmpty) window.width else bottom.right
+
+    private fun aboveBottomArea(size: IntSize, right: Int): IntRect {
+        val lowest = if (bottom.isEmpty) window.height - edges.bottom else bottom.top - gap
+        val top = lowest - size.height
+        val farthest = window.width - edges.rightAt(window.width, top, lowest)
+        return IntRect(IntOffset(minOf(right, farthest) - size.width, top), size)
+    }
+
+    /** Whether the 2D/3D button and a card of [cardHeight] end above [spot]. */
+    private fun isClear(spot: IntRect, cardHeight: Int) = spot.top >= edges.top + button + gap &&
+        (!isUnderCard(spot) || spot.top >= edges.top + cardHeight + gap)
+
+    /**
+     * On the bottom margin, left of [neighbour] where the logo stays free, or else right of the finish card or the
+     * controls; null where neither has the room.
+     */
+    private fun beside(size: IntSize, neighbour: IntRect): IntRect? {
+        if (bottom.isEmpty) return null
+        val top = bottom.bottom - size.height
+        val left = neighbour.left - gap - size.width
+        val right = bottom.right + gap
+        val farthest = window.width - edges.rightAt(window.width, top, bottom.bottom)
+        return when {
+            left >= logo.right + gap -> left
+            right + size.width <= farthest -> right
+            else -> null
+        }?.let { IntRect(IntOffset(it, top), size) }
+    }
+
+    fun maxCardHeight(buttons: List<IntRect>): Int {
+        val lowest = (buttons + bottom)
             .filter { !it.isEmpty && isUnderCard(it) }
             .minOfOrNull { it.top - gap }
             ?: (window.height - edges.bottom)

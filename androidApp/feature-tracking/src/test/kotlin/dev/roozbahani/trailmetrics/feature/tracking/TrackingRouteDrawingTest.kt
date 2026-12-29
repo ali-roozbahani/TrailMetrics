@@ -21,6 +21,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Where the map draws a session on a planned route (`design/tracking/spec.md`, "Drawing on the route" and
@@ -90,6 +91,16 @@ class TrackingRouteDrawingTest {
         assertEquals(AWAY_FROM_ROUTE.longitude, shownLocation().longitude, TOLERANCE)
         assertEquals(AWAY_FROM_ROUTE.longitude, camera.position.target.longitude, TOLERANCE)
         assertEquals(AWAY_FROM_ROUTE.longitude, fakeMap.polylinePoints.last().last().longitude, TOLERANCE)
+    }
+
+    @Test
+    @Config(qualifiers = "xhdpi")
+    fun `the planned route, its traveled part and the recorded line are 8 dp wide`() {
+        walkTo(BESIDE_ROUTE)
+
+        val lines = fakeMap.polylines
+        assertTrue(lines.size >= 2, "the planned route and the recorded line are drawn")
+        assertEquals(setOf(16f), lines.map { it.width }.toSet(), "in pixels, 2 for a dp")
     }
 
     private companion object {

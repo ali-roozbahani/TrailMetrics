@@ -127,6 +127,8 @@ class FakeGoogleMap {
                     cameraMoves++
                 "snapshot" -> keepSnapshotRequest(method, args?.firstOrNull())
                 "getCameraPosition" -> CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), cameraZoom)
+                "getMinZoomLevel" -> MIN_ZOOM
+                "getMaxZoomLevel" -> MAX_ZOOM
                 "setOnMapLoadedCallback" -> setLoadedCallback(method, args?.firstOrNull())
                 else -> null
             }
@@ -165,7 +167,7 @@ class FakeGoogleMap {
 
     private fun addPolyline(method: Method, options: PolylineOptions): Any {
         polylinePoints += options.points
-        val polyline = FakePolyline(options.color, options.zIndex)
+        val polyline = FakePolyline(options.color, options.zIndex, options.width)
         polylines += polyline
         return fakeDelegate(method.returnType) { setter, args ->
             if (setter.name == SET_POLYLINE_COLOR) polyline.color = args?.firstOrNull() as Int
@@ -224,6 +226,10 @@ class FakeGoogleMap {
     }
 
     companion object {
+        /** The range of zooms the map says it has. */
+        const val MIN_ZOOM = 2f
+        const val MAX_ZOOM = 21f
+
         /** The map the next [ShadowMapView.getMapAsync] hands out; set by a test before it composes the screen. */
         var current: FakeGoogleMap? = null
 
@@ -322,8 +328,8 @@ class FakeGoogleMap {
 /** A camera update that fits [bounds] into [width] by [height] pixels, [padding] pixels from each edge. */
 data class CameraFit(val bounds: LatLngBounds, val width: Int, val height: Int, val padding: Int)
 
-/** A line on a [FakeGoogleMap]; [color] is an ARGB value, [zIndex] the one it was added with. */
-class FakePolyline(color: Int, val zIndex: Float) {
+/** A line on a [FakeGoogleMap]; [color] is an ARGB value, [zIndex] and [width] (in pixels) those it was added with. */
+class FakePolyline(color: Int, val zIndex: Float, val width: Float) {
     var color: Int = color
         internal set
 }

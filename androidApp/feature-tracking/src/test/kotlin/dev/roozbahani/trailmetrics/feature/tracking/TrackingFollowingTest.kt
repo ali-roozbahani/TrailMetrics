@@ -324,15 +324,16 @@ class TrackingFollowingTest {
             return touches
         }
         val (width, height) = window.width to window.height
-        // At the sides over the free part, at the top and the bottom beside the card and the controls.
+        // At the sides over the free part, above the zoom buttons; at the top and the bottom beside the card and the
+        // controls.
         val inside = listOf(
-            LEFT - 1 to height * 6 / 10,
-            width - RIGHT to height * 6 / 10,
+            LEFT - 1 to height * 4 / 10,
+            width - RIGHT to height * 4 / 10,
             width / 2 to 0,
             width / 2 to height - 1
         )
         inside.forEach { (x, y) -> assertEquals(0, touchesAfter(x, y), "a touch at $x, $y of $width x $height") }
-        val beside = listOf(LEFT to height * 6 / 10, width - RIGHT - 1 to height * 6 / 10)
+        val beside = listOf(LEFT, width - RIGHT - 1).map { it to height * 4 / 10 }
         beside.forEach { (x, y) -> assertTrue(touchesAfter(x, y) > 0, "a touch at $x, $y of $width x $height") }
     }
 
