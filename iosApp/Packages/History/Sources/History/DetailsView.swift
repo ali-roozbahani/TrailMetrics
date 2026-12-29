@@ -48,9 +48,10 @@ public struct DetailsView: View {
             if viewModel.isLoading {
                 ProgressView()
                     .tint(TrailColor.onSurfaceVariant)
-            } else if let activity = viewModel.activity {
+            } else if let activity = viewModel.activity, let plan = viewModel.mapPlan {
                 DetailsContent(
                     activity: activity,
+                    plan: plan,
                     onBackClicked: { dismiss() },
                     onDeleteClicked: { showDeleteConfirmation = true },
                     onRepeatRouteClicked: { viewModel.onRepeatRouteClicked(onReady: onRepeatRoute) }
@@ -81,6 +82,7 @@ public struct DetailsView: View {
 /// The activity on a full-screen map with the panel over it (design/history/spec.md, "Detail panel").
 private struct DetailsContent: View {
     let activity: ActivityRecord
+    let plan: DetailsMapPlan
     let onBackClicked: () -> Void
     let onDeleteClicked: () -> Void
     let onRepeatRouteClicked: () -> Void
@@ -93,7 +95,6 @@ private struct DetailsContent: View {
     @State private var isMapLoaded = false
 
     var body: some View {
-        let plan = DetailsMapPlan(activity: activity)
         ZStack {
             DetailsMapView(
                 plan: plan,

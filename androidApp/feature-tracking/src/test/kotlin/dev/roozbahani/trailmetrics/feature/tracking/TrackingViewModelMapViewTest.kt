@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
@@ -39,7 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** The view of the map, 2D or 3D, and the heading that turns it. */
+/** The view of the map, 2D or 3D, and the direction of the path. */
 class TrackingViewModelMapViewTest {
 
     private val testScheduler = TestCoroutineScheduler()
@@ -79,9 +80,11 @@ class TrackingViewModelMapViewTest {
             saveActivityUseCase = SaveActivityUseCase(FakeActivityHistoryRepository(), CalorieCalculator(), clock),
             activityType = ActivityType.Running,
             plannedRoutePoints = emptyList(),
+            startPoint = START,
             clock = clock,
             snapshotFileDeleter = FakeSnapshotFileDeleter(),
             mapViewModeRepository = mapViewModeRepository,
+            compassRepository = FakeCompassRepository(),
             savedStateHandle = SavedStateHandle()
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
@@ -142,17 +145,17 @@ class TrackingViewModelMapViewTest {
     }
 
     @Test
-    fun `the heading follows the recorded path and stays while standing`() = runTest(testScheduler) {
+    fun `the direction follows the recorded path and stays while standing`() = runTest(testScheduler) {
         val viewModel = createStartedViewModel()
         receiveLocation(START, millisAfterStart = 0L)
-        assertNull(viewModel.state.value.pathHeading.degrees)
+        assertNull(viewModel.state.value.drawnPath.pathDirection)
 
         receiveLocation(Coordinates(START.latitude, START.longitude + 0.001), millisAfterStart = 3_000L)
-        val east = assertNotNull(viewModel.state.value.pathHeading.degrees)
+        val east = assertNotNull(viewModel.state.value.drawnPath.pathDirection)
         assertEquals(90.0, east, 0.1)
         receiveLocation(Coordinates(START.latitude + 1e-5, START.longitude + 0.001), millisAfterStart = 6_000L)
 
-        assertEquals(east, viewModel.state.value.pathHeading.degrees)
+        assertEquals(east, viewModel.state.value.drawnPath.pathDirection)
     }
 
     private companion object {

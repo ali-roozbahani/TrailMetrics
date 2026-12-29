@@ -8,7 +8,6 @@ import dev.roozbahani.trailmetrics.core.error.toUiError
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
-import dev.roozbahani.trailmetrics.domain.model.PathLine
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingControls
@@ -19,9 +18,10 @@ import dev.roozbahani.trailmetrics.domain.model.availableControls
 import dev.roozbahani.trailmetrics.domain.model.canBeSaved
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
-import dev.roozbahani.trailmetrics.domain.model.pathLines
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
 import dev.roozbahani.trailmetrics.domain.tracking.StopRequest
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.clearSavedSession
@@ -63,9 +63,11 @@ class TrackingViewModel(
     private val saveActivityUseCase: SaveActivityUseCase,
     private val activityType: ActivityType,
     private val plannedRoutePoints: List<Coordinates>,
+    private val startPoint: Coordinates,
     private val clock: Clock,
     private val snapshotFileDeleter: SnapshotFileDeleter,
     mapViewModeRepository: MapViewModeRepository,
+    compassRepository: CompassRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -112,6 +114,16 @@ class TrackingViewModel(
     private val mapViewChoice = MapViewChoice(mapViewModeRepository, viewModelScope) {
         _events.send(TrackingEvent.ShowError(RouteUiError.General))
     }
+
+    /**
+     * Where the phone points while the map is in 3D; null in 2D and while the compass gives none. Collected by the Root
+     * only while the screen is visible, which is what runs the sensor. Apart from [state], as
+     * [displayedElapsedMillis] is: it changes many times a second.
+     */
+    val compassHeading: Flow<Double?> = compassRepository.headingWhile(
+        isNeeded = mapViewChoice.mode.map { it == MapViewMode.ThreeD },
+        near = { trackingSessionManager.currentState.value.sessionMetrics()?.path?.lastOrNull() ?: startPoint }
+    )
 
     /** As the manager's `locationIssues`: an issue that nothing collects is dropped. */
     private val locationIssueEvents = MutableSharedFlow<TrackingEvent>(extraBufferCapacity = 1)
@@ -198,6 +210,7 @@ class TrackingViewModel(
 
     private val initialState = TrackingScreenState(
         plannedRoutePoints = plannedRoutePoints,
+        drawnPath = DrawnPath.of(plannedRoutePoints),
         isRestoring = true,
         // Read here too, so the first frame is not in the other view.
         knownMapViewMode = mapViewModeRepository.mapViewMode.value
@@ -211,9 +224,8 @@ class TrackingViewModel(
 
     /**
      * Conflated, as a `StateFlow` is: a screen that is slower than the updates gets the latest state, never a queue of
-     * them (`tm-robustness` P4). Each state's [TrackingScreenState.recordedLines] reuse the lines of the state before,
-     * so a new point gives the map one new line to draw, not the whole path (`domain`'s `pathLines`), and the heading
-     * goes on from the one before ([PathHeading]).
+     * them (`tm-robustness` P4). Each state's [TrackingScreenState.drawnPath] goes on from the one of the state before,
+     * so a new point costs one step and gives the map one new line to draw, not the whole path.
      */
     val state: StateFlow<TrackingScreenState> = combine(
         trackingSessionManager.currentState,
@@ -254,8 +266,7 @@ class TrackingViewModel(
         )
     }.map { next ->
         next.copy(
-            recordedLines = next.currentMetrics?.pathLines(lastState.recordedLines).orEmpty(),
-            pathHeading = lastState.pathHeading.after(next.currentPath)
+            drawnPath = next.currentMetrics?.let(lastState.drawnPath::after) ?: initialState.drawnPath
         ).also { lastState = it }
     }.stateIn(
         scope = viewModelScope,
@@ -463,10 +474,10 @@ data class TrackingScreenState(
     /** True until the stored session has been loaded; nothing starts meanwhile. */
     val isRestoring: Boolean = false,
     /**
-     * The lines the map draws of the recorded path ([recordedSegmentsToDraw] cut into `domain`'s [PathLine]s); the
-     * ViewModel sets them, reusing the lines of its previous state, so an unchanged line is the same instance.
+     * How the map shows the recorded path: its lines, the location and its direction, on the planned route while the
+     * session is near it. For the drawing only; every number comes from [currentMetrics].
      */
-    val recordedLines: List<PathLine> = emptyList(),
+    val drawnPath: DrawnPath = DrawnPath.of(emptyList()),
     /** `domain`'s open Stop request, the only source of the stop sheet's visibility ([isStopSheetShown]). */
     val stopRequest: StopRequest? = null,
     /** Why the last save from the stop sheet failed; null once another starts or the sheet is answered. */
@@ -478,9 +489,7 @@ data class TrackingScreenState(
     /** The session this screen showed was ended by something else: the screen is left. */
     val isSessionGone: Boolean = false,
     /** The chosen view of the map; null until the stored choice is read. */
-    val knownMapViewMode: MapViewMode? = null,
-    /** The heading at the end of [currentPath]; the ViewModel sets it from the one of its previous state. */
-    val pathHeading: PathHeading = PathHeading()
+    val knownMapViewMode: MapViewMode? = null
 ) {
     val mapViewMode: MapViewMode
         get() = knownMapViewMode ?: MapViewMode.TwoD
@@ -490,6 +499,10 @@ data class TrackingScreenState(
 
     val currentMetrics: TrackingMetrics?
         get() = trackingState.sessionMetrics()
+
+    /** The place the map follows: before the first fix it is where the session was started; null without a session. */
+    val followedPlace: Coordinates?
+        get() = drawnPath.location ?: currentPath.lastOrNull()
 
     /**
      * The speed the metrics panel shows: `domain`'s rule (current while Tracking, the average once it stops), and 0
@@ -506,19 +519,12 @@ data class TrackingScreenState(
         get() = trackingState.isWaitingForFirstFix()
 
     /**
-     * The lines of the recorded path the map draws, one per segment: nothing between two segments, so a Pause leaves
-     * a gap; a segment of fewer than two points draws nothing (`domain`'s `pathSegmentsToDraw`).
-     */
-    val recordedSegmentsToDraw: List<List<Coordinates>>
-        get() = trackingState.sessionMetrics()?.pathSegmentsToDraw.orEmpty()
-
-    /**
      * The traveled segment of the planned route the map draws: only while no recorded line is drawn. Once one is,
      * the recorded lines alone show the way travelled, and the planned route stays gray under them; drawing both gave
      * a doubled ring, as the two lines differ a little.
      */
     val traveledSegmentToDraw: List<Coordinates>
-        get() = if (recordedSegmentsToDraw.isNotEmpty()) emptyList() else routeProgress?.traveledSegment.orEmpty()
+        get() = if (drawnPath.lines.isNotEmpty()) emptyList() else routeProgress?.traveledSegment.orEmpty()
 
     /** The controls the user may use now: the rules are `domain`'s, this only asks (`availableControls`). */
     private val controls: TrackingControls
@@ -570,14 +576,6 @@ data class TrackingScreenState(
             trackingState.sessionMetrics()?.elapsedMillis ?: 0L
     }
 }
-
-/**
- * Where the map shows the location: nowhere until the session has its first fix, and nowhere without a session. The
- * first point of [path] is where the session was started, not a fix of it (`domain`'s `isWaitingForFirstFix`, which
- * holds while Tracking only: a session paused before its first fix has no location either).
- */
-fun locationToShow(path: List<Coordinates>): Coordinates? =
-    path.lastOrNull().takeIf { path.size > 1 }
 
 sealed interface TrackingAction {
     data class Start(val startCoordinates: Coordinates) : TrackingAction

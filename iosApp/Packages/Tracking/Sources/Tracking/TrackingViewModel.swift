@@ -10,15 +10,13 @@ import SharedKit
 public class TrackingViewModel: ObservableObject {
     @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared {
         didSet {
-            recordedLines = trackingState.sessionMetrics()?.pathLines(previous: recordedLines) ?? []
-            pathHeading.follow(recordedPath)
+            drawnPath = trackingState.sessionMetrics().map { drawnPath.after(metrics: $0) }
+                ?? DrawnPath.companion.of(plannedRoute: plannedRoutePoints)
         }
     }
-    /// The direction of travel along `recordedPath`, for the 3D view.
-    private(set) var pathHeading = PathHeading()
-    /// The lines the map draws (`domain`'s `pathLines`): each state reuses the lines of the one before, so an unchanged
-    /// line is the same instance and a fix gives the map one line to redraw (`tm-robustness` P4).
-    @Published public private(set) var recordedLines: [PathLine] = []
+    /// How the map shows `recordedPath`: on the planned route where it is near it. Each state goes on from the one
+    /// before, so a fix gives the map one line to redraw (`tm-robustness` P4). `trackingState` publishes for it.
+    private(set) var drawnPath: DrawnPath
     /// The time the metrics panel shows, computed when read (`domain`'s `displayedElapsedMillis` at the monotonic
     /// clock's now): while Tracking it moves between location events. Not published: `MetricsDisplay` reads it
     /// once a second while it is on screen (a `TimelineView`), so nothing ticks for a hidden screen or in the
@@ -171,6 +169,7 @@ public class TrackingViewModel: ObservableObject {
     ) {
         self.activityType = activityType
         self.plannedRoutePoints = plannedRoutePoints
+        drawnPath = DrawnPath.companion.of(plannedRoute: plannedRoutePoints)
         self.startPoint = startPoint
         self.storedSessionReadState = storedSessionReadState
         self.opensRestoredSession = opensRestoredSession

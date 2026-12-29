@@ -10,6 +10,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.SemanticsActions
@@ -45,11 +46,10 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 /**
  * The colors of a live session in both themes: the map's style, the planned and the traveled line, the
- * location dot, the card, Back, the chip, the controls and the finish card.
+ * location's arrow, the card, Back, the chip, the controls and the finish card.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // The marker bitmaps and the drawn button have pixels only with it.
@@ -122,10 +122,14 @@ class TrackingScreenThemeTest {
         assertEquals(mapColorScheme, fakeMap.mapColorScheme)
         assertEquals(colors.scheme.outline.toArgb(), fakeMap.polylines.first().color, "the planned route")
         assertEquals(colors.scheme.primary.toArgb(), fakeMap.polylines.last().color, "the recorded path")
-        val dot = assertNotNull(fakeMap.markers.single().icon, "the location dot is a bitmap")
-        assertEquals(colors.trail.location.toArgb(), dot.getPixel(dot.width / 2, dot.height / 2))
-        assertEquals(MapOutlineWhite.toArgb(), dot.getPixel(dot.width / 2, 1))
+        val arrow = assertNotNull(fakeMap.markers.single().icon, "the arrow is a bitmap")
+        assertEquals(colors.trail.location.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height / 2))
+        assertEquals(MapOutlineWhite.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height * 3 / 44), "the tip")
     }
+
+    private fun assertCloseTo(expected: Color, actual: Color) = listOf(
+        expected.red - actual.red, expected.green - actual.green, expected.blue - actual.blue
+    ).forEach { assertEquals(0f, it, 0.01f, "expected $expected, actual $actual") }
 
     private fun assertButtonColors(@StringRes label: Int, container: Color, content: Color) {
         val text = composeRule.activity.getString(label)
@@ -205,10 +209,12 @@ class TrackingScreenThemeTest {
 
         assertInBothThemes { colors ->
             val arrow = assertNotNull(fakeMap.markers.last { it.isOnMap }.icon, "the arrow is a bitmap")
-            assertTrue(arrow.height > arrow.width, "an arrow, not the dot")
-            assertEquals(colors.trail.location.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height / 2))
-            // The tip is the outline's.
-            assertEquals(MapOutlineWhite.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height * 3 / 44))
+            // Its two faces, 6 dp beside the location, and the outline at its tip, 41 dp above it.
+            val unit = arrow.width / 96f
+            fun pixel(x: Int, y: Int) = Color(arrow.getPixel((x * unit).roundToInt(), (y * unit).roundToInt()))
+            assertCloseTo(Color.White.copy(alpha = 0.28f).compositeOver(colors.trail.location), pixel(x = 42, y = 44))
+            assertCloseTo(Color.Black.copy(alpha = 0.16f).compositeOver(colors.trail.location), pixel(x = 54, y = 44))
+            assertCloseTo(MapOutlineWhite, pixel(x = 48, y = 3))
         }
     }
 

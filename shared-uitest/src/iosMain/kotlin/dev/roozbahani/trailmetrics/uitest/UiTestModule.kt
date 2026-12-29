@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.uitest
 
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
@@ -16,9 +17,9 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The bindings that replace the production ones in UI-test mode. With these nine overridden (a scenario
+ * The bindings that replace the production ones in UI-test mode. With these ten overridden (a scenario
  * with a [UiTestScenario.fixedNowEpochMillis] also fixes the wall clock and the time zone),
- * nothing resolves the Room database, the iOS location repository, the HTTP client or the
+ * nothing resolves the Room database, the iOS location and compass repositories, the HTTP client or the
  * user-defaults storage, so Koin (whose singles are lazy) never creates them.
  *
  * The exception is a scenario on the production session store ([UiTestScenario.productionSessionStore]): its
@@ -46,6 +47,7 @@ internal fun uiTestOverrideModule(
             fixesPerCollection = scenario.fixesPerCollection
         )
     }
+    single<CompassRepository> { UiTestCompassRepository() }
     single<TrackingServiceLauncher> { UiTestTrackingServiceLauncher() }
     single<TrackingSessionStore> {
         sessionStoreOf(scenario, controls, productionSessionStore)

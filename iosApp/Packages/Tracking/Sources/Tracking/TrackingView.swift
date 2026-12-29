@@ -13,6 +13,7 @@ public struct TrackingView: View {
     /// starts when the read ends (`viewModel.onScreenShown()`); the view model reads it too.
     @ObservedObject private var savedSessionOffer: SavedSessionOfferModel
     @StateObject private var mapViewMode: MapViewModeModel
+    @State private var compass: CompassHeading
     @Environment(\.dismiss) private var dismiss
     /// The finish card's sizes, from design/tracking/index.html.
     private static let finishButtonHeight: CGFloat = 50
@@ -49,8 +50,10 @@ public struct TrackingView: View {
         savedSessionOffer: SavedSessionOfferModel,
         opensRestoredSession: Bool = false,
         notificationCenter: any NotificationCenterClient = UserNotificationCenterClient(),
-        mapViewModeRepository: MapViewModeRepository = KoinHelper().mapViewModeRepository
+        mapViewModeRepository: MapViewModeRepository = KoinHelper().mapViewModeRepository,
+        compassRepository: CompassRepository = KoinHelper().compassRepository
     ) {
+        _compass = State(wrappedValue: CompassHeading(repository: compassRepository))
         _mapViewMode = StateObject(wrappedValue: MapViewModeModel(repository: mapViewModeRepository))
         self.savedSessionOffer = savedSessionOffer
         _viewModel = StateObject(wrappedValue: TrackingViewModel(
@@ -70,9 +73,9 @@ public struct TrackingView: View {
                 plannedRoutePoints: viewModel.plannedRoutePoints,
                 traveledSegment: viewModel.routeProgress?.traveledSegment ?? [],
                 recordedPath: viewModel.recordedPath,
-                recordedLines: viewModel.recordedLines,
-                marker: trackingMarkerLocation(on: viewModel.recordedPath),
+                recordedLines: viewModel.drawnPath.lines,
                 camera: cameraRequest,
+                compass: compass,
                 onMovedByHand: { isMapFollowing = false },
                 snapshotRequestID: $snapshotRequestID,
                 onSnapshotReady: handleSnapshotReady
@@ -91,6 +94,7 @@ public struct TrackingView: View {
         // Without it the swipe from the left edge would leave a session that records.
         .navigationBarBackButtonHidden(true)
         .keepsScreenOn()
+        .observesCompass(compass, in: mapViewMode.mode, near: cameraRequest.location.coordinates)
         .fitsAlertTextInLandscape(isAlertShown: alerts.current != nil)
         .trackingAlert(alerts.alertOnScreen(isSheetRequested: viewModel.isStopSheetOpen), onAnswer: handleAnswer)
         .sheet(
@@ -116,8 +120,7 @@ public struct TrackingView: View {
         TrackingCameraRequest(
             mode: mapViewMode.mode,
             isModeRead: mapViewMode.isRead,
-            heading: viewModel.pathHeading.degrees,
-            location: viewModel.recordedPath.last ?? viewModel.startPoint,
+            location: DrawnLocation(viewModel.drawnPath, startPoint: viewModel.startPoint),
             isFollowing: isMapFollowing,
             isSaving: viewModel.isSaveRunning,
             isRecording: viewModel.isRecording,

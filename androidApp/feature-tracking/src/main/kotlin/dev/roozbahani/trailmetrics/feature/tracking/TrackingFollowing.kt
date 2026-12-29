@@ -25,8 +25,8 @@ import kotlin.math.pow
 /** Where the map shows the location now, which can be on its way to the last fix. */
 internal data class ShownLocation(
     val coordinates: Coordinates,
-    /** Degrees clockwise from north. */
-    val heading: Double
+    /** Degrees clockwise from north; more than a whole turn when it went round. */
+    val direction: Double
 )
 
 /**
@@ -47,10 +47,17 @@ internal class TrackingFollowing(
     var shownLocation by mutableStateOf<ShownLocation?>(null)
         private set
 
+    /**
+     * The bearing of the camera's last step, null while the camera is not moved from here. The map tells its own only
+     * after it took the step, too late for the arrow of the same frame.
+     */
+    var cameraBearing by mutableStateOf<Double?>(null)
+        private set
+
     private var location: GlidingPlace? = null
 
     /** What [location] was sent to last; null once it was held on its way. */
-    private var sentTo: Pair<LatLng, Double>? = null
+    private var sentTo: LatLng? = null
     private var camera: GlidingCamera? = null
 
     /** Whether the map does not show [camera]'s last step yet. */
@@ -58,19 +65,26 @@ internal class TrackingFollowing(
     private var frames: Job? = null
 
     /** False when the way to [request]'s location is longer than the map shows: the location is there at once. */
-    fun moveLocationTo(request: TrackingCameraRequest, areAnimationsOn: Boolean): Boolean {
+    fun moveLocationTo(request: TrackingCameraRequest, direction: Double, areAnimationsOn: Boolean): Boolean {
         val target = request.location.toLatLng()
-        val heading = request.heading ?: 0.0
-        val location = location ?: GlidingPlace(target, heading).also { location = it }
+        val location = location ?: GlidingPlace(target, direction).also { location = it }
         val reach = request.layout.size.run { maxOf(width, height) }
         val isNear = dpBetween(location.latLng, target, zoom()) <= reach.value
-        if (sentTo != target to heading) {
-            sentTo = target to heading
-            location.goTo(target, heading)
-            if (!isNear || !areAnimationsOn) location.finish()
-            runFrames()
+        if (sentTo != target) {
+            sentTo = target
+            location.goTo(target)
+            if (!isNear || !areAnimationsOn) location.finishWay()
         }
+        turnLocationTo(direction, areAnimationsOn)
         return isNear
+    }
+
+    /** The location goes on its way as before. */
+    fun turnLocationTo(direction: Double, isAnimated: Boolean) {
+        val location = location ?: return
+        location.turnTo(direction)
+        if (!isAnimated) location.finishTurn()
+        runFrames()
     }
 
     /** [now] is what the map shows, as a target in its place under [padding]. */
@@ -101,6 +115,7 @@ internal class TrackingFollowing(
     /** Leaves the map where it is, and the marker on its way. */
     fun releaseCamera() {
         camera = null
+        cameraBearing = null
         isCameraDue = false
     }
 
@@ -109,7 +124,8 @@ internal class TrackingFollowing(
         releaseCamera()
         frames?.cancel()
         location?.let {
-            it.finish()
+            it.finishWay()
+            it.finishTurn()
             shownLocation = it.toShownLocation()
         }
     }
@@ -137,6 +153,7 @@ internal class TrackingFollowing(
         camera?.takeIf { isCameraDue }?.let {
             it.advance(seconds, tolerance)
             moveMap(it.toPosition(), it.padding)
+            cameraBearing = it.bearing
             isCameraDue = !it.isAtRest
         }
     }
@@ -175,7 +192,7 @@ internal class ShownMap(private val state: CameraPositionState) {
 private class GlidingPlace(at: LatLng, degrees: Double) {
     private val x = GlidingValue(at.toMapWorldPoint().x)
     private val y = GlidingValue(at.toMapWorldPoint().y)
-    private val turn = GlidingValue(degrees)
+    private val turn = GlidingValue(degrees, TURN_STIFFNESS)
 
     /** Null once it was stopped on the way. */
     private var target: LatLng? = at
@@ -188,11 +205,14 @@ private class GlidingPlace(at: LatLng, degrees: Double) {
     val isAtRest: Boolean
         get() = x.isAtRest && y.isAtRest && turn.isAtRest
 
-    fun goTo(target: LatLng, degrees: Double) {
+    fun goTo(target: LatLng) {
         this.target = target
         val point = target.toMapWorldPoint()
         x.end = x.value + (point.x - x.value).IEEErem(1.0)
         y.end = point.y
+    }
+
+    fun turnTo(degrees: Double) {
         turn.end = turn.value + (degrees - turn.value).IEEErem(360.0)
     }
 
@@ -210,7 +230,9 @@ private class GlidingPlace(at: LatLng, degrees: Double) {
         if (isTurned) turn.join(other.turn)
     }
 
-    fun finish() = listOf(x, y, turn).forEach(GlidingValue::finish)
+    fun finishWay() = listOf(x, y).forEach(GlidingValue::finish)
+
+    fun finishTurn() = turn.finish()
 
     fun stop() {
         if (!isAtRest) target = null
@@ -226,11 +248,14 @@ private class GlidingCamera(from: CameraPosition, val padding: PaddingValues) {
     private val zoom = GlidingValue(from.zoom.toDouble())
     private val tilt = GlidingValue(from.tilt.toDouble())
 
+    val bearing: Double
+        get() = place.degrees
     val isAtRest: Boolean
         get() = place.isAtRest && zoom.isAtRest && tilt.isAtRest
 
     fun goTo(end: CameraPosition) {
-        place.goTo(end.target, end.bearing.toDouble())
+        place.goTo(end.target)
+        place.turnTo(end.bearing.toDouble())
         zoom.end = end.zoom.toDouble()
         tilt.end = end.tilt.toDouble()
     }
@@ -244,7 +269,8 @@ private class GlidingCamera(from: CameraPosition, val padding: PaddingValues) {
     }
 
     fun finish() {
-        place.finish()
+        place.finishWay()
+        place.finishTurn()
         zoom.finish()
         tilt.finish()
     }
@@ -262,7 +288,7 @@ private class GlidingCamera(from: CameraPosition, val padding: PaddingValues) {
  * A value on its way to [end] as a critically damped spring: it slows down towards the end without passing it, and
  * keeps its speed when the end changes.
  */
-internal class GlidingValue(value: Double) {
+internal class GlidingValue(value: Double, private val stiffness: Double = STIFFNESS) {
     var value = value
         private set
     var end = value
@@ -274,11 +300,11 @@ internal class GlidingValue(value: Double) {
     /** Within [tolerance] of the end, and as slow, it is there. */
     fun advance(seconds: Double, tolerance: Double) {
         val distance = value - end
-        val change = speed + STIFFNESS * distance
-        val left = exp(-STIFFNESS * seconds)
+        val change = speed + stiffness * distance
+        val left = exp(-stiffness * seconds)
         value = end + (distance + change * seconds) * left
-        speed = (speed - STIFFNESS * change * seconds) * left
-        if (abs(value - end) < tolerance && abs(speed) < tolerance * STIFFNESS) finish()
+        speed = (speed - stiffness * change * seconds) * left
+        if (abs(value - end) < tolerance && abs(speed) < tolerance * stiffness) finish()
     }
 
     fun join(other: GlidingValue) {
@@ -302,6 +328,9 @@ private const val NANOS_PER_SECOND = 1e9
 
 /** Per second. 9 tenths of the way take a second, so a fix a second later finds the map still moving. */
 private const val STIFFNESS = 4.0
+
+/** Per second. Half of a turn takes 0.14 s and 9 tenths 0.32 s: the map turns with the phone. */
+private const val TURN_STIFFNESS = 12.0
 
 /** Less than anyone sees. */
 private const val REST_DP = 0.1

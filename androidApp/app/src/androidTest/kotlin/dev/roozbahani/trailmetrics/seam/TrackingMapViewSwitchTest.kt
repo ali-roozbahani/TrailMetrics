@@ -186,7 +186,7 @@ class RestoredTrackingMap(private val fakeEdges: FakeEdgesRule) {
         "$move: the location is at $actual dp, not at $expected, on ${widthDp()} x ${heightDp()}"
     )
 
-    /** The middle of the location's shape in dp, once no pixel under the ticking time cell changed for [SETTLED_MS]. */
+    /** The center of the location's arrow in dp, once no pixel under the ticking time cell changed for [SETTLED_MS]. */
     fun settledLocation(step: String): PointF {
         val area = Rect(0, device.displayHeight * 2 / 5, device.displayWidth, device.displayHeight)
         val deadline = System.currentTimeMillis() + LiveSessionRule.WAIT_MS
@@ -198,7 +198,7 @@ class RestoredTrackingMap(private val fakeEdges: FakeEdgesRule) {
             if (!next.isSame(last, area)) sameSince = System.currentTimeMillis()
             last = next
         }
-        return assertNotNull(last.locationShape(dark = false), "no location on the screen $step").middle
+        return assertNotNull(last.locationShape(dark = false), "no location on the screen $step").center
     }
 
     fun capture() =

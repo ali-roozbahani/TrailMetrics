@@ -48,6 +48,28 @@ final class DetailsMapPlanTests: XCTestCase {
         XCTAssertEqual(DetailsMapPlan(activity: activity).recordedLines, [beforePause])
     }
 
+    /// design/tracking/spec.md, "Drawing on the route"; what the camera fits stays the recorded path.
+    func test_detailsMapLines_besideThePlannedRoute_areDrawnOnIt() {
+        // About 8 m east of the route.
+        let beside = [52.001, 52.002, 52.003].map { Coordinates(latitude: $0, longitude: 13.00012) }
+        let plan = DetailsMapPlan(
+            activity: ActivityRecord.fixture(id: 1, plannedRoutePoints: planned, actualPath: beside)
+        )
+
+        let longitudes = plan.recordedLines.joined().map(\.longitude)
+        XCTAssertEqual(longitudes.max() ?? 0, 13, accuracy: 0.000_001)
+        XCTAssertEqual(plan.boundsPoints, beside + planned)
+        XCTAssertEqual(plan.startPoint, beside[0])
+    }
+
+    func test_detailsMapLines_awayFromThePlannedRoute_areTheRecordedOnes() {
+        // About 80 m east of the route.
+        let away = [52.001, 52.002, 52.003].map { Coordinates(latitude: $0, longitude: 13.0012) }
+        let activity = ActivityRecord.fixture(id: 1, plannedRoutePoints: planned, actualPath: away)
+
+        XCTAssertEqual(DetailsMapPlan(activity: activity).recordedLines, [away])
+    }
+
     func test_detailsMapLines_noRecordedPoint_drawsOnlyThePlanAndFitsIt() {
         let plan = DetailsMapPlan(activity: ActivityRecord.fixture(id: 1, plannedRoutePoints: planned))
 

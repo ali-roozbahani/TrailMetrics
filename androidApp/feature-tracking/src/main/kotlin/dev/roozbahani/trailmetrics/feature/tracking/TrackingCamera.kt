@@ -23,14 +23,15 @@ import kotlinx.coroutines.CoroutineScope
  * The camera of the tracking map: carries out what `TrackingCameraPlan.kt` decides and listens for moves by hand. A
  * recreated screen (a turn of the phone) gets it back as it was, a stopped following included.
  *
- * [zoom] is the zoom to follow at: only the user changes it, no camera of a whole path or of a picture does.
+ * [zooms] are the zooms to follow at: only a zoom by hand changes one, the one of the view it happens in; no camera of
+ * a whole path or of a picture does.
  * [isWholePathShown] and [isPathSeen] belong to the session on the screen ([onNoPath]).
  */
 internal class TrackingCamera(
     scope: CoroutineScope,
     position: CameraPosition,
     isFollowing: Boolean = true,
-    private var zoom: Float = position.zoom,
+    private var zooms: TrackingZooms = TrackingZooms(),
     private var isWholePathShown: Boolean = false,
     private var isPathSeen: Boolean = false
 ) {
@@ -72,6 +73,30 @@ internal class TrackingCamera(
     val shownLocation: ShownLocation?
         get() = following.shownLocation
 
+    /** The way up the screen, in degrees clockwise from north; as [shownLocation], and of the same frame. */
+    val mapBearing: Double
+        get() = following.cameraBearing ?: positionState.position.bearing.toDouble()
+
+    /**
+     * Null while there is none. A new one turns the arrow, and the map with it while that follows, at once and without
+     * a new location; the way both are on goes on.
+     */
+    var compassHeading: Double? = null
+        set(heading) {
+            if (heading == field) return
+            field = heading
+            val request = request
+            if (request == null || request.isSaving) return
+            val areAnimationsOn = ValueAnimator.areAnimatorsEnabled()
+            val isMapTurned =
+                request.mode == MapViewMode.ThreeD && isFollowing && !isWholePathShown && !gesture.isActive
+            if (isMapTurned) {
+                perform(TrackingCameraMove.Follow(isAnimated = areAnimationsOn))
+            } else {
+                following.turnLocationTo(request.directionFor(heading), areAnimationsOn)
+            }
+        }
+
     fun recenter() {
         isFollowing = true
     }
@@ -98,7 +123,15 @@ internal class TrackingCamera(
         val old = request
         // A session that ended has no location: the map stays at its last one while the screen is left.
         val hasEnded = path.isEmpty() && old != null
-        val new = if (hasEnded) asked.copy(location = old.location, heading = old.heading) else asked
+        val new = if (hasEnded) {
+            asked.copy(
+                location = old.location,
+                pathDirection = old.pathDirection,
+                travelDirection = old.travelDirection
+            )
+        } else {
+            asked
+        }
         val plan = cameraPlanFor(path, isPathSeen, new.isRecording)
         val move = trackingCameraMove(old, new, plan, isWholePathShown, ValueAnimator.areAnimatorsEnabled())
         if (path.isNotEmpty()) isPathSeen = true
@@ -113,7 +146,7 @@ internal class TrackingCamera(
         if (!gesture.isActive || isButton || move == TrackingCameraMove.ShowWholePath) {
             perform(move, path)
         } else if (!isFollowing) {
-            following.moveLocationTo(new, ValueAnimator.areAnimatorsEnabled())
+            following.moveLocationTo(new, new.directionFor(compassHeading), ValueAnimator.areAnimatorsEnabled())
         }
         if (old?.isSaving == true) {
             beforePicture = null
@@ -123,7 +156,8 @@ internal class TrackingCamera(
 
     private fun perform(move: TrackingCameraMove, path: List<Coordinates> = emptyList()) {
         val request = request ?: return
-        val isNear = following.moveLocationTo(request, ValueAnimator.areAnimatorsEnabled())
+        val direction = request.directionFor(compassHeading)
+        val isNear = following.moveLocationTo(request, direction, ValueAnimator.areAnimatorsEnabled())
         val isWholePath = move == TrackingCameraMove.ShowWholePath
         if (isWholePath || move is TrackingCameraMove.Follow) isWholePathShown = isWholePath
         isTilted = request.mode == MapViewMode.ThreeD && !isWholePathShown
@@ -133,12 +167,12 @@ internal class TrackingCamera(
             TrackingCameraMove.ShowWholePath -> wholePathPosition(path, request.layout)?.let { show(it, request) }
             TrackingCameraMove.Restore -> beforePicture?.let { show(it, request) }
             is TrackingCameraMove.Follow -> {
-                val position = request.positionAt(request.location.toLatLng(), zoom)
+                val position = request.positionAt(request.location.toLatLng(), zooms[request.mode], direction)
                 glide(position, request, isAnimated = move.isAnimated && isNear, isWithLocation = true)
             }
             is TrackingCameraMove.Turn -> {
                 val place = shown ?: shownMap.camera
-                val position = request.positionAt(place.target, place.zoom)
+                val position = request.positionAt(place.target, zooms[request.mode], direction)
                 glide(position, request, move.isAnimated, isWithLocation = false)
             }
         }
@@ -191,9 +225,9 @@ internal class TrackingCamera(
             isFollowing = false
             val moved = request.copy(isFollowing = false)
             this.request = moved
-            following.moveLocationTo(moved, ValueAnimator.areAnimatorsEnabled())
+            following.moveLocationTo(moved, moved.directionFor(compassHeading), ValueAnimator.areAnimatorsEnabled())
         }
-        if (!isFollowing || isZoomed) zoom = now.zoom
+        if (isZoomed) zooms = zooms.with(request.mode, now.zoom)
         if (isAtRest) onGestureEnded(isZoomed)
     }
 
@@ -231,7 +265,8 @@ internal class TrackingCamera(
     companion object {
         private const val POSITION = "position"
         private const val IS_FOLLOWING = "isFollowing"
-        private const val ZOOM = "zoom"
+        private const val ZOOM_2D = "zoom2D"
+        private const val ZOOM_3D = "zoom3D"
         private const val IS_WHOLE_PATH_SHOWN = "isWholePathShown"
         private const val IS_PATH_SEEN = "isPathSeen"
 
@@ -242,7 +277,8 @@ internal class TrackingCamera(
                 mapOf(
                     POSITION to position,
                     IS_FOLLOWING to it.isFollowing,
-                    ZOOM to it.zoom,
+                    ZOOM_2D to it.zooms.flat,
+                    ZOOM_3D to it.zooms.tilted,
                     IS_WHOLE_PATH_SHOWN to it.isWholePathShown,
                     IS_PATH_SEEN to it.isPathSeen
                 )
@@ -252,7 +288,7 @@ internal class TrackingCamera(
                     scope = scope,
                     position = saved[POSITION] as CameraPosition,
                     isFollowing = saved[IS_FOLLOWING] as Boolean,
-                    zoom = saved[ZOOM] as Float,
+                    zooms = TrackingZooms(flat = saved[ZOOM_2D] as Float, tilted = saved[ZOOM_3D] as Float),
                     isWholePathShown = saved[IS_WHOLE_PATH_SHOWN] as Boolean,
                     isPathSeen = saved[IS_PATH_SEEN] as Boolean
                 )

@@ -34,7 +34,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
-import kotlin.math.IEEErem
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -94,22 +93,25 @@ class TrackingFollowingTest {
         composeRule.mainClock.autoAdvance = false
     }
 
-    private data class Frame(val marker: LatLng, val rotation: Float, val camera: CameraPosition, val icon: Bitmap?)
+    /** [icon] is the image of the solid arrow for its turn on the map: the same one while the map turns with it. */
+    private data class Frame(val marker: LatLng, val camera: CameraPosition, val icon: Bitmap?)
 
     private fun nextFrames(count: Int): List<Frame> = List(count) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.runOnIdle {
             val marker = fakeMap.markers.last { it.isOnMap }
-            Frame(assertNotNull(marker.position), marker.rotation, camera.position, marker.icon)
+            Frame(assertNotNull(marker.position), camera.position, marker.icon)
         }
     }
 
-    private fun assertAgree(frames: List<Frame>, isTurned: Boolean) = frames.forEachIndexed { index, frame ->
-        val target = frame.camera.target
-        assertEquals(frame.marker.latitude, target.latitude, TOLERANCE, "frame $index: $frame")
-        assertEquals(frame.marker.longitude, target.longitude, TOLERANCE, "frame $index: $frame")
-        val bearing = if (isTurned) frame.rotation else 0f
-        assertEquals(0f, (frame.camera.bearing - bearing).IEEErem(360f), 0.1f, "frame $index: $frame")
+    /** The arrow is in its place in every frame, and keeps pointing the way it did at the first one of [frames]. */
+    private fun assertAgree(frames: List<Frame>) {
+        frames.forEachIndexed { index, frame ->
+            val target = frame.camera.target
+            assertEquals(frame.marker.latitude, target.latitude, TOLERANCE, "frame $index: $frame")
+            assertEquals(frame.marker.longitude, target.longitude, TOLERANCE, "frame $index: $frame")
+        }
+        assertEquals(1, frames.map { it.icon }.distinct().size, "one image: the arrow does not turn on the map")
     }
 
     private fun assertAt(expected: Coordinates, actual: LatLng) {
@@ -131,21 +133,20 @@ class TrackingFollowingTest {
         fixture.receiveLocation(EAST_OF_NEXT, millisAfterStart = 90_000L)
         val frames = nextFrames(SETTLED_FRAMES)
 
-        assertAgree(frames, isTurned = true)
-        assertTrue(frames.count { it.rotation in 5f..85f } > 10, "the turn takes several frames")
+        assertAgree(frames)
+        assertTrue(frames.count { it.camera.bearing in 5f..85f } > 10, "the turn takes several frames")
         assertAt(EAST_OF_NEXT, frames.last().marker)
-        assertEquals(90f, frames.last().rotation, 0.1f)
-        assertEquals(1, frames.map { it.icon }.distinct().size, "the arrow is drawn once, not in every frame")
+        assertEquals(90f, frames.last().camera.bearing, 0.1f)
     }
 
     @Test
-    fun `the dot and the camera agree in every frame of a move in 2D`() {
+    fun `the arrow and the camera agree in every frame of a move in 2D`() {
         showFollowedSession(MapViewMode.TwoD)
 
         fixture.receiveLocation(EAST_OF_NEXT, millisAfterStart = 90_000L)
         val frames = nextFrames(SETTLED_FRAMES)
 
-        assertAgree(frames, isTurned = false)
+        assertAgree(frames)
         assertTrue(frames.map { it.marker.longitude }.distinct().size > 10, "the way takes several frames")
         assertAt(EAST_OF_NEXT, frames.last().marker)
     }
@@ -159,7 +160,7 @@ class TrackingFollowingTest {
         fixture.receiveLocation(FURTHER_EAST, millisAfterStart = 91_000L)
         val after = nextFrames(SETTLED_FRAMES)
 
-        assertAgree(before + after, isTurned = true)
+        assertAgree(before + after)
         val longitudes = (before.takeLast(5) + after.take(30)).map { it.marker.longitude }
         val steps = longitudes.zipWithNext { a, b -> b - a }
         assertTrue(steps.all { it > 0 }, "the way goes on in every frame: $steps")
@@ -187,7 +188,7 @@ class TrackingFollowingTest {
         fixture.receiveLocation(FAR_AWAY, millisAfterStart = 600_000L)
         val frames = nextFrames(5)
 
-        assertAgree(frames, isTurned = true)
+        assertAgree(frames)
         assertAt(FAR_AWAY, frames.last().marker)
         assertTrue(frames.map { it.marker }.distinct().size <= 2, "one jump: $frames")
     }
@@ -200,8 +201,9 @@ class TrackingFollowingTest {
         fixture.receiveLocation(EAST_OF_NEXT, millisAfterStart = 90_000L)
         val frames = nextFrames(5)
 
-        assertAgree(frames, isTurned = true)
-        assertTrue(frames.all { it.rotation == 0f || abs(it.rotation - 90f) < 0.1f }, "no frame between: $frames")
+        assertAgree(frames)
+        val bearings = frames.map { it.camera.bearing }
+        assertTrue(bearings.all { it == 0f || abs(it - 90f) < 0.1f }, "no frame between: $bearings")
         assertAt(EAST_OF_NEXT, frames.last().marker)
     }
 
@@ -212,7 +214,7 @@ class TrackingFollowingTest {
     @Test
     fun `on a map moved by hand the arrow still glides and the camera stays`() {
         showFollowedSession(MapViewMode.ThreeD)
-        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 55f, 0f)
+        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 60f, 0f)
         onMap { camera.startByHand() }
         onMap { camera.moveByHandTo(panned) }
         onMap { camera.comeToRest() }
@@ -231,7 +233,7 @@ class TrackingFollowingTest {
         showFollowedSession(MapViewMode.ThreeD)
         fixture.receiveLocation(EAST_OF_NEXT, millisAfterStart = 90_000L)
         nextFrames(20)
-        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 55f, 0f)
+        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 60f, 0f)
         onMap { camera.startByHand() }
         onMap { camera.moveByHandTo(panned) }
         onMap { camera.comeToRest() }
@@ -253,7 +255,7 @@ class TrackingFollowingTest {
 
         composeRule.runOnUiThread { camera.comeToRest() }
         val frames = nextFrames(SETTLED_FRAMES)
-        assertAgree(frames, isTurned = false)
+        assertAgree(frames)
         assertAt(EAST_OF_NEXT, frames.last().marker)
         assertEquals(16f, frames.last().camera.zoom)
     }
@@ -277,7 +279,7 @@ class TrackingFollowingTest {
     fun `a touch that the background cut off does not hold back the fixes after the return`() {
         showFollowedSession(MapViewMode.ThreeD)
         // Less than a pan, and the map of a stopped screen never says that it came to rest.
-        val touched = CameraPosition(LatLng(NEXT.latitude + 0.0002, NEXT.longitude), camera.position.zoom, 55f, 0f)
+        val touched = CameraPosition(LatLng(NEXT.latitude + 0.00003, NEXT.longitude), camera.position.zoom, 60f, 0f)
         onMap { camera.startByHand() }
         onMap { camera.moveByHandTo(touched) }
 

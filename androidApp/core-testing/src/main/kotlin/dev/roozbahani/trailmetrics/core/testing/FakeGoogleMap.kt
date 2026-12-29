@@ -38,8 +38,8 @@ import java.lang.reflect.Proxy
  * with [deliverSnapshot]. That is the asynchronous part of `GoogleMap.snapshot { }` on a device.
  *
  * It also keeps what a theme changes on a shown map: [mapColorScheme], the colors of [polylines] and the icons of
- * [markers]; and what a screen lays out on it: its [padding], whether it shows the SDK's [zoomControlsEnabled], and its
- * location dot ([myLocationEnabled]). [tap] taps a marker as a user does.
+ * [markers]; and what a screen lays out on it: its [padding], whether it shows the SDK's [zoomControlsEnabled], its
+ * location dot ([myLocationEnabled]) and its buildings ([buildingsEnabled]). [tap] taps a marker as a user does.
  * [createdWithCamera] is what the map shows before a screen can move it; [cameraFits], [cameraPositions] and
  * [cameraPointZooms] are the camera updates a screen built while this map was [current].
  * [views] has the life of each `MapView` that was made while this map was [current].
@@ -74,6 +74,10 @@ class FakeGoogleMap {
     /** The camera in the options the `MapView` was created with; null when they name none (the SDK shows the world). */
     var createdWithCamera: CameraPosition? = null
         internal set
+
+    /** Whether the map shows its buildings; null until something sets it. */
+    var buildingsEnabled: Boolean? = null
+        private set
 
     /** How often the camera was moved or animated. */
     var cameraMoves: Int = 0
@@ -114,6 +118,7 @@ class FakeGoogleMap {
                 "addPolyline" -> addPolyline(method, args?.firstOrNull() as PolylineOptions)
                 "addMarker" -> addMarker(method, args?.firstOrNull() as MarkerOptions)
                 "setMapColorScheme" -> mapColorScheme = args?.firstOrNull() as Int
+                "setBuildingsEnabled" -> buildingsEnabled = args?.firstOrNull() as Boolean
                 "setPadding" -> padding = args?.map { it as Int }
                 "setOnMarkerClickListener" -> onMarkerTap = markerTap(method, args?.firstOrNull())
                 "setMyLocationEnabled" -> myLocationEnabled = args?.firstOrNull() as Boolean
@@ -160,7 +165,7 @@ class FakeGoogleMap {
 
     private fun addPolyline(method: Method, options: PolylineOptions): Any {
         polylinePoints += options.points
-        val polyline = FakePolyline(options.color)
+        val polyline = FakePolyline(options.color, options.zIndex)
         polylines += polyline
         return fakeDelegate(method.returnType) { setter, args ->
             if (setter.name == SET_POLYLINE_COLOR) polyline.color = args?.firstOrNull() as Int
@@ -171,12 +176,15 @@ class FakeGoogleMap {
     private fun addMarker(method: Method, options: MarkerOptions): Any {
         val marker = FakeMarker(options.title, options.icon?.let { bitmapOf(it.zza()) }, options.position)
         marker.rotation = options.rotation
+        marker.isFlat = options.isFlat
+        marker.zIndex = options.zIndex
         markers += marker
         val delegate: Any = fakeDelegate(method.returnType) { called, args ->
             when (called.name) {
                 SET_MARKER_ICON -> marker.icon = bitmapOf(args?.firstOrNull())
                 SET_MARKER_POSITION -> marker.position = args?.firstOrNull() as LatLng
                 SET_MARKER_ROTATION -> marker.rotation = args?.firstOrNull() as Float
+                SET_MARKER_FLAT -> marker.isFlat = args?.firstOrNull() as Boolean
                 REMOVE_MARKER -> marker.isOnMap = false
             }
             // Marker.equals asks its delegate whether the other marker's is the same one.
@@ -245,6 +253,11 @@ class FakeGoogleMap {
                 checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.rotation = 1f
             }
         }
+        private val SET_MARKER_FLAT: String by lazy {
+            delegateMethodCalledBy("addMarker") {
+                checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.isFlat = true
+            }
+        }
         private val REMOVE_MARKER: String by lazy {
             delegateMethodCalledBy("addMarker") {
                 checkNotNull(it.addMarker(MarkerOptions().position(LatLng(0.0, 0.0)))) { "no marker" }.remove()
@@ -309,8 +322,8 @@ class FakeGoogleMap {
 /** A camera update that fits [bounds] into [width] by [height] pixels, [padding] pixels from each edge. */
 data class CameraFit(val bounds: LatLngBounds, val width: Int, val height: Int, val padding: Int)
 
-/** A line on a [FakeGoogleMap]; [color] is an ARGB value. */
-class FakePolyline(color: Int) {
+/** A line on a [FakeGoogleMap]; [color] is an ARGB value, [zIndex] the one it was added with. */
+class FakePolyline(color: Int, val zIndex: Float) {
     var color: Int = color
         internal set
 }
@@ -324,6 +337,14 @@ class FakeMarker(val title: String?, icon: Bitmap?, position: LatLng?) {
 
     /** Degrees clockwise. */
     var rotation: Float = 0f
+        internal set
+
+    /** Whether it lies on the map, and turns and tilts with it. */
+    var isFlat: Boolean = false
+        internal set
+
+    /** The one it was added with. */
+    var zIndex: Float = 0f
         internal set
 
     /** False once the marker was removed. */

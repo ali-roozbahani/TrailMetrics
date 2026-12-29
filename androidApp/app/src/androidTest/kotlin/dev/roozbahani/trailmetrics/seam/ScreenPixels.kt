@@ -7,6 +7,7 @@ import android.graphics.Rect
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** A color of design/tokens.json. */
 @JvmInline
@@ -20,19 +21,30 @@ value class TokenColor(val argb: Int) {
         /** `waypoint`, the numbered pins' fill, the same in both themes. */
         val waypoint = TokenColor(Color.parseColor("#c62828"))
 
-        /** `location`, the dot and the arrow of the live location (design/tracking/spec.md). */
+        /** `location`, the arrow of the live location (design/tracking/spec.md). */
         fun location(dark: Boolean) = TokenColor(Color.parseColor(if (dark) "#4f93fa" else "#1a73e8"))
 
         private const val RGB_MASK = 0xffffff
     }
+
+    /** The color under [share] of [other], as the 3D arrow's faces are shaded. */
+    fun under(other: Int, share: Float): TokenColor {
+        fun mix(channel: (Int) -> Int) = (channel(argb) * (1 - share) + channel(other) * share).roundToInt()
+        return TokenColor(Color.rgb(mix(Color::red), mix(Color::green), mix(Color::blue)))
+    }
 }
 
-/** A pin, or the location's shape, found in a screenshot, in dp: the bounds of its fill. */
-data class FoundPin(val minX: Int, val maxX: Int, val minY: Int, val maxY: Int, val cells: Int) {
+/** A pin, or the location's arrow, found in a screenshot, in dp: the bounds of its fill, and its center of mass. */
+data class FoundPin(
+    val minX: Int,
+    val maxX: Int,
+    val minY: Int,
+    val maxY: Int,
+    val cells: Int,
+    val center: PointF
+) {
     /** The pin's tip, where the marker's point is: the bottom centre of its fill (the white outline is under it). */
     val tip: PointF get() = PointF((minX + maxX) / 2f, maxY + 1f)
-
-    val middle: PointF get() = PointF((minX + maxX + 1) / 2f, (minY + maxY + 1) / 2f)
 
     override fun toString(): String = "pin x $minX-$maxX y $minY-$maxY ($cells dp²)"
 }
@@ -69,7 +81,7 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         val columns = (width / density).toInt()
         val rows = (min(bottomPx, height) / density).toInt()
         if (columns <= 0 || rows <= 0) return emptyList()
-        return areas(TokenColor.waypoint, PIN_TOLERANCE, columns, rows).filter { pin ->
+        return areas(listOf(TokenColor.waypoint), PIN_TOLERANCE, columns, rows).filter { pin ->
             pin.maxX - pin.minX + 1 in PIN_WIDTH_DP &&
                 pin.maxY - pin.minY + 1 in PIN_HEIGHT_DP &&
                 pin.cells >= PIN_MIN_CELLS
@@ -93,21 +105,24 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         return hits.toDouble() / SAMPLES
     }
 
-    /** The location's dot or arrow inside its white outline; null when it is not on the screen. */
-    fun locationShape(dark: Boolean): FoundPin? =
-        areas(TokenColor.location(dark), LINE_TOLERANCE, (width / density).toInt(), (height / density).toInt())
+    /**
+     * The location's arrow inside its white outline, the flat one of 2D or the shaded faces of the 3D one; null when it
+     * is not on the screen. Its center is within 3 dp of the location.
+     */
+    fun locationShape(dark: Boolean): FoundPin? {
+        val flat = TokenColor.location(dark)
+        val faces = listOf(flat.under(Color.WHITE, LEFT_FACE_SHARE), flat.under(Color.BLACK, RIGHT_FACE_SHARE))
+        return areas(faces + flat, LINE_TOLERANCE, (width / density).toInt(), (height / density).toInt())
             .maxByOrNull { it.cells }
             ?.takeIf { it.cells >= LOCATION_MIN_CELLS }
+    }
 
-    /** The areas of [color], read on a grid of one dp from the top left corner and joined by their edges. */
-    private fun areas(color: TokenColor, tolerance: Int, columns: Int, rows: Int): List<FoundPin> {
+    /** The areas of any of [colors], read on a grid of one dp from the top left corner and joined by their edges. */
+    private fun areas(colors: List<TokenColor>, tolerance: Int, columns: Int, rows: Int): List<FoundPin> {
         val mask = BooleanArray(columns * rows) { cell ->
-            matches(
-                ((cell % columns + HALF) * density).toInt(),
-                ((cell / columns + HALF) * density).toInt(),
-                color,
-                tolerance
-            )
+            val column = ((cell % columns + HALF) * density).toInt()
+            val row = ((cell / columns + HALF) * density).toInt()
+            colors.any { matches(column, row, it, tolerance) }
         }
         val seen = BooleanArray(mask.size)
         return mask.indices.mapNotNull { start ->
@@ -148,7 +163,11 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         const val SHARE_TOLERANCE = 2
         const val PIN_MIN_CELLS = 200
 
-        /** The dot has about 150 inside its outline. */
+        /** `core-ui`'s `LocationArrow.kt`: how much white and black lies on the 3D arrow's faces. */
+        const val LEFT_FACE_SHARE = 0.28f
+        const val RIGHT_FACE_SHARE = 0.16f
+
+        /** The smaller arrow, the flat one, has some 300 inside its outline. */
         const val LOCATION_MIN_CELLS = 60
         val PIN_WIDTH_DP = 16..44
         val PIN_HEIGHT_DP = 24..52
@@ -166,6 +185,7 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
             var minY = start / columns
             var maxY = minY
             var cells = 0
+            var (sumX, sumY) = 0L to 0L
             val stack = ArrayDeque<Int>().apply { addLast(start) }
             seen[start] = true
             while (stack.isNotEmpty()) {
@@ -173,6 +193,8 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
                 val column = cell % columns
                 val row = cell / columns
                 cells++
+                sumX += column
+                sumY += row
                 minX = min(minX, column)
                 maxX = max(maxX, column)
                 minY = min(minY, row)
@@ -187,7 +209,8 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
                     stack.addLast(it)
                 }
             }
-            return FoundPin(minX, maxX, minY, maxY, cells)
+            val center = PointF(sumX.toFloat() / cells + HALF, sumY.toFloat() / cells + HALF)
+            return FoundPin(minX, maxX, minY, maxY, cells, center)
         }
     }
 }

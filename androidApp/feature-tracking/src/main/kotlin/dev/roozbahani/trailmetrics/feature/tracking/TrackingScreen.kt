@@ -46,7 +46,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +84,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.CurrentLocationMarker
 import dev.roozbahani.trailmetrics.core.map.RoutePolyline
+import dev.roozbahani.trailmetrics.core.map.RoutePolylines
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
 import dev.roozbahani.trailmetrics.core.ui.permission.rememberLocationPermissionRequest
@@ -94,7 +94,7 @@ import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
-import dev.roozbahani.trailmetrics.domain.model.pathLines
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
 import dev.roozbahani.trailmetrics.feature.tracking.di.snapshotDispatcherQualifier
 import dev.roozbahani.trailmetrics.feature.tracking.util.MapPadding
 import dev.roozbahani.trailmetrics.feature.tracking.util.finishSnapshot
@@ -117,13 +117,16 @@ fun TrackingRoot(
     val viewModel: TrackingViewModel = koinViewModel(parameters = {
         parametersOf(
             activityType,
-            plannedRoutePoints
+            plannedRoutePoints,
+            initialStartPoint
         )
     })
     val state: TrackingScreenState by viewModel.state.collectAsStateWithLifecycle()
     // Kept as a State and read only in MetricsDisplay (through the lambda below): a tick makes no new screen state,
     // and nothing above MetricsDisplay reads it.
     val displayedElapsedMillis: State<Long> = viewModel.displayedElapsedMillis.collectAsStateWithLifecycle()
+    // Kept as a State too, and read only by the map's camera.
+    val compassHeading: State<Double?> = viewModel.compassHeading.collectAsStateWithLifecycle(initialValue = null)
     val snackBarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
@@ -225,13 +228,26 @@ fun TrackingRoot(
 
     TrackingScreen(
         state = state,
-        elapsedMillis = { state.shownElapsedMillis(displayedElapsedMillis.value) },
+        liveValues = TrackingLiveValues(
+            elapsedMillis = { state.shownElapsedMillis(displayedElapsedMillis.value) },
+            compassHeading = { compassHeading.value }
+        ),
         onAction = viewModel::onAction,
         initialStartPoint = initialStartPoint,
         snackBarHostState = snackBarHostState,
         platformActions = platformActions
     )
 }
+
+/**
+ * What changes between two states of the screen, every second or many times in one. Read each value only where it is
+ * shown: whatever reads it is composed again at each change.
+ */
+class TrackingLiveValues(
+    val elapsedMillis: () -> Long,
+    /** Degrees clockwise from true north of the way the phone points, null while it is unknown or not needed. */
+    val compassHeading: () -> Double?
+)
 
 /**
  * What the stateless screen asks the platform for (a permission, a snapshot file, the way back); [TrackingRoot]
@@ -257,7 +273,7 @@ internal class TrackingBottomActions(
 @Composable
 fun TrackingScreen(
     state: TrackingScreenState,
-    elapsedMillis: () -> Long,
+    liveValues: TrackingLiveValues,
     onAction: (TrackingAction) -> Unit,
     initialStartPoint: Coordinates,
     snackBarHostState: SnackbarHostState,
@@ -315,14 +331,16 @@ fun TrackingScreen(
         request = TrackingCameraRequest(
             mode = state.mapViewMode,
             isModeRead = state.knownMapViewMode != null,
-            heading = state.pathHeading.degrees,
-            location = state.currentPath.lastOrNull() ?: initialStartPoint,
+            pathDirection = state.drawnPath.pathDirection,
+            travelDirection = state.drawnPath.travelDirection,
+            location = state.followedPlace ?: initialStartPoint,
             isRecording = state.trackingState is TrackingState.Tracking,
             isFollowing = camera.isFollowing,
             isSaving = isSaving,
             layout = mapLayout
         ),
-        path = state.currentPath
+        path = state.currentPath,
+        compassHeading = liveValues.compassHeading
     )
     val tilt = animateFloatAsState(
         targetValue = if (camera.isTilted) 1f else 0f,
@@ -347,7 +365,7 @@ fun TrackingScreen(
             camera.holdForPicture(paddingAtTap)
             snapshotScope.launch {
                 try {
-                    // The picture has the dot in both views: the second frame comes after the arrow was replaced.
+                    // The picture has the flat arrow in both views: the second frame comes after it was put there.
                     repeat(2) { withFrameNanos { } }
                     val filePath = map.finishSnapshot(
                         path = state.currentPath,
@@ -474,7 +492,7 @@ fun TrackingScreen(
                             state.currentMetrics?.let { metrics ->
                                 MetricsDisplay(
                                     metrics = metrics,
-                                    elapsedMillis = elapsedMillis,
+                                    elapsedMillis = liveValues.elapsedMillis,
                                     speed = state.shownSpeed,
                                     calories = state.shownCalories,
                                     contentModifier = Modifier.verticalScroll(rememberScrollState())
@@ -499,7 +517,7 @@ fun TrackingScreen(
             } else {
                 TrackingTopArea(
                     state = state,
-                    elapsedMillis = elapsedMillis,
+                    elapsedMillis = liveValues.elapsedMillis,
                     snackBarHostState = snackBarHostState,
                     actions = topActions,
                     onHeightChanged = { topAreaHeight = it },
@@ -543,6 +561,8 @@ private fun TrackingMap(
     onMapReady: (GoogleMap) -> Unit
 ) {
     val padding = contentPadding()
+    // The picture is flat and the same in both views.
+    val isSolid = state.mapViewMode == MapViewMode.ThreeD && !isSaving
     TrailGoogleMap(
         cameraPositionState = camera.positionState,
         modifier = Modifier.onSizeChanged(onSizeChanged),
@@ -553,7 +573,8 @@ private fun TrackingMap(
             // Nobody moves the map away under the picture.
             gesturesEnabled = !isSaving,
             // While following, a pinch zooms around the location instead of moving it away.
-            panWhileZoomingEnabled = !camera.isFollowing
+            panWhileZoomingEnabled = !camera.isFollowing,
+            buildingsEnabled = isSolid
         )
     ) {
         // In the map's own composition, so it runs when the map was given this padding.
@@ -570,20 +591,15 @@ private fun TrackingMap(
             RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
         }
 
-        // Last, so the recorded lines are on top of the planned route. One polyline per line, keyed by its
-        // index: a line that is the same instance as before is skipped, so a fix redraws only the last line.
-        state.recordedLines.forEachIndexed { index, line ->
-            key(index) {
-                RoutePolyline(points = line.points, color = MaterialTheme.colorScheme.primary)
-            }
-        }
+        // Last, so the recorded lines are on top of the planned route.
+        RoutePolylines(lines = state.drawnPath.lines)
 
-        locationToShow(state.currentPath)?.let { location ->
+        state.drawnPath.location?.let { location ->
             ShownLocationMarker(
                 camera = camera,
-                last = ShownLocation(location, state.pathHeading.degrees ?: 0.0),
-                // The picture is flat and the same in both views.
-                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving
+                last = ShownLocation(location, state.drawnPath.pathDirection ?: 0.0),
+                isSolid = isSolid,
+                isInPicture = isSaving
             )
         }
 
@@ -596,21 +612,35 @@ private fun TrackingMap(
     }
 }
 
-/** On its own, as the shown location changes in every frame of a move. [last] is shown until there is one. */
+/**
+ * On its own, as the shown location changes in every frame of a move. [last], which points along the path, is shown
+ * until there is one, and its direction is the picture's in both views.
+ */
 @Composable
-private fun ShownLocationMarker(camera: TrackingCamera, last: ShownLocation, isArrow: Boolean) {
+private fun ShownLocationMarker(
+    camera: TrackingCamera,
+    last: ShownLocation,
+    isSolid: Boolean,
+    isInPicture: Boolean
+) {
     val shown = camera.shownLocation ?: last
-    CurrentLocationMarker(coordinates = shown.coordinates, isArrow = isArrow, heading = shown.heading)
+    CurrentLocationMarker(
+        coordinates = shown.coordinates,
+        direction = if (isInPicture) last.direction else shown.direction,
+        mapBearing = if (isSolid) camera.mapBearing else null
+    )
 }
 
-/** Hands [camera] each new [request] and each change of the map's camera. */
+/** Hands [camera] each new [request], each turn of the phone and each change of the map's camera. */
 @Composable
 private fun TrackingCameraEffects(
     camera: TrackingCamera,
     isMapReady: Boolean,
     request: TrackingCameraRequest,
-    path: List<Coordinates>
+    path: List<Coordinates>,
+    compassHeading: () -> Double?
 ) {
+    val currentCompassHeading by rememberUpdatedState(compassHeading)
     val hasPath = path.isNotEmpty()
     SideEffect { if (!hasPath) camera.onNoPath() }
 
@@ -618,6 +648,11 @@ private fun TrackingCameraEffects(
     // only then. The path is a key by its presence alone: the request has its last point.
     LaunchedEffect(camera, isMapReady, request, hasPath) {
         if (isMapReady) camera.update(request, path)
+    }
+
+    // Not part of the request: a turn of the phone composes nothing but the marker again.
+    LaunchedEffect(camera) {
+        snapshotFlow { currentCompassHeading() }.collect { camera.compassHeading = it }
     }
 
     LaunchedEffect(camera) {
@@ -685,7 +720,7 @@ private fun TrackingScreenPreview() {
         TrackingScreen(
             state = TrackingScreenState(
                 trackingState = TrackingState.Tracking(metrics),
-                recordedLines = metrics.pathLines(previous = emptyList()),
+                drawnPath = DrawnPath.of(plannedRoute).after(metrics),
                 calories = 148.0,
                 plannedRoutePoints = plannedRoute,
                 routeProgress = RouteProgress(
@@ -694,7 +729,7 @@ private fun TrackingScreenPreview() {
                     lastIndex = 1
                 )
             ),
-            elapsedMillis = { 754_000L },
+            liveValues = TrackingLiveValues(elapsedMillis = { 754_000L }, compassHeading = { null }),
             onAction = {},
             initialStartPoint = plannedRoute.first(),
             snackBarHostState = remember { SnackbarHostState() },

@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTravelHeadingKt, TMSTravelHeading, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStreakKt, TMSStreakDeadline, TMSStreak, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSStopRequest, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveableSessionKt, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSRepeatedRouteKt, TMSRepeatedRoute, TMSRepeatRouteUseCase, TMSRepeatRouteRequests, TMSRepeatPositionTooFar, TMSRepeatPositionPermissionOff, TMSRepeatPositionNear, TMSRepeatPositionLocating, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveStreakUseCase, TMSObserveRepeatPositionUseCase, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSMapViewMode, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinx_coroutines_coreCoroutineDispatcherKey, TMSKotlinx_coroutines_coreCoroutineDispatcher, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKotlinAbstractCoroutineContextKey<B, E>, TMSKotlinAbstractCoroutineContextElement, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFirstFixKt, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class TMS__SkieTypeExportsKt, TMS__SkieSuspendWrappersKt, TMSUserProfileCompanion, TMSUserProfile, TMSUpdateTrackingStateUseCase, TMSUnsavedSessionWarning, TMSUShort, TMSULong, TMSUInt, TMSUByte, TMSTravelMode, TMSTravelHeadingKt, TMSTravelHeading, TMSTrackingStateTracking, TMSTrackingStatePaused, TMSTrackingStateIdle, TMSTrackingStateFinished, TMSTrackingSessionManager, TMSTrackingMetricsUseCaseKt, TMSTrackingMetricsUseCase, TMSTrackingMetricsSummary, TMSTrackingMetrics, TMSTrackingEventStop, TMSTrackingEventStart, TMSTrackingEventResume, TMSTrackingEventPause, TMSTrackingEventLocationReceived, TMSTrackingEventLocationNotRecorded, TMSTrackingControlsKt, TMSTrackingControls, TMSThemeMode, TMSStreakKt, TMSStreakDeadline, TMSStreak, TMSStoredUserProfileUnreadableException, TMSStoredTrackingSession, TMSStoredRouteDraft, TMSStopRequest, TMSSpeedKind, TMSSpeedCalculator, TMSSkie_SuspendResultSuccess, TMSSkie_SuspendResultError, TMSSkie_SuspendResultCanceled, TMSSkie_SuspendResult, TMSSkie_SuspendHandler, TMSSkie_CancellationHandler, TMSSkieKotlinStateFlow<T>, TMSSkieKotlinSharedFlow<T>, TMSSkieKotlinOptionalStateFlow<T>, TMSSkieKotlinOptionalSharedFlow<T>, TMSSkieKotlinOptionalMutableStateFlow<T>, TMSSkieKotlinOptionalMutableSharedFlow<T>, TMSSkieKotlinOptionalFlow<T>, TMSSkieKotlinMutableStateFlow<T>, TMSSkieKotlinMutableSharedFlow<T>, TMSSkieKotlinFlow<T>, TMSSkieColdFlowIterator<E>, TMSShownSpeedKt, TMSShownSpeed, TMSShort, TMSSessionEndedByItself, TMSSessionDetails, TMSSaveableSessionKt, TMSSaveActivityUseCase, TMSRouteUiErrorNoConnection, TMSRouteUiErrorMissingLocationPermission, TMSRouteUiErrorLocationUnavailable, TMSRouteUiErrorGeneral, TMSRouteProgressKt, TMSRouteProgress, TMSRoutePoint, TMSRouteErrorNoRouteFound, TMSRouteErrorNoConnection, TMSRouteErrorMissingLocationPermission, TMSRouteErrorLocationUnavailable, TMSRouteErrorInsufficientWaypoints, TMSRouteErrorDirectionsApiError, TMSRouteError, TMSRouteDraftSaver, TMSRouteDraftKeeper, TMSRouteDraft, TMSRouteCompletionUpdate, TMSRouteCompletionTracker, TMSRoute, TMSReportedKotlinException, TMSRepeatedRouteKt, TMSRepeatedRoute, TMSRepeatRouteUseCase, TMSRepeatRouteRequests, TMSRepeatPositionTooFar, TMSRepeatPositionPermissionOff, TMSRepeatPositionNear, TMSRepeatPositionLocating, TMSPlatformModules_iosKt, TMSPathLine, TMSObserveStreakUseCase, TMSObserveRepeatPositionUseCase, TMSObserveActivitiesUseCase, TMSNumber, TMSMutableSet<ObjectType>, TMSMutableDictionary<KeyType, ObjectType>, TMSMapViewMode, TMSLong, TMSLocationUpdateUnavailable, TMSLocationUpdateSuccess, TMSLocationSample, TMSKotlinx_serialization_coreStructureKindOBJECT, TMSKotlinx_serialization_coreStructureKindMAP, TMSKotlinx_serialization_coreStructureKindLIST, TMSKotlinx_serialization_coreStructureKindCLASS, TMSKotlinx_serialization_coreStructureKind, TMSKotlinx_serialization_coreSerializersModule, TMSKotlinx_serialization_coreSerialKindENUM, TMSKotlinx_serialization_coreSerialKindCONTEXTUAL, TMSKotlinx_serialization_coreSerialKind, TMSKotlinx_serialization_corePrimitiveKindSTRING, TMSKotlinx_serialization_corePrimitiveKindSHORT, TMSKotlinx_serialization_corePrimitiveKindLONG, TMSKotlinx_serialization_corePrimitiveKindINT, TMSKotlinx_serialization_corePrimitiveKindFLOAT, TMSKotlinx_serialization_corePrimitiveKindDOUBLE, TMSKotlinx_serialization_corePrimitiveKindCHAR, TMSKotlinx_serialization_corePrimitiveKindBYTE, TMSKotlinx_serialization_corePrimitiveKindBOOLEAN, TMSKotlinx_serialization_corePrimitiveKind, TMSKotlinx_serialization_corePolymorphicKindSEALED, TMSKotlinx_serialization_corePolymorphicKindOPEN, TMSKotlinx_serialization_corePolymorphicKind, TMSKotlinx_coroutines_coreCoroutineDispatcherKey, TMSKotlinx_coroutines_coreCoroutineDispatcher, TMSKotlinThrowable, TMSKotlinRuntimeException, TMSKotlinPair<A, B>, TMSKotlinNothing, TMSKotlinLazyThreadSafetyMode, TMSKotlinIllegalStateException, TMSKotlinException, TMSKotlinEnumCompanion, TMSKotlinEnum<E>, TMSKotlinCancellationException, TMSKotlinArray<T>, TMSKotlinAbstractCoroutineContextKey<B, E>, TMSKotlinAbstractCoroutineContextElement, TMSKoin_coreTypeQualifier, TMSKoin_coreSingleInstanceFactory<T>, TMSKoin_coreScopeRegistryCompanion, TMSKoin_coreScopeRegistry, TMSKoin_coreScopeDSL, TMSKoin_coreScope, TMSKoin_coreResolutionContext, TMSKoin_corePropertyRegistry, TMSKoin_coreParametersHolder, TMSKoin_coreOptionRegistry, TMSKoin_coreModule, TMSKoin_coreLogger, TMSKoin_coreLockable, TMSKoin_coreLevel, TMSKoin_coreKoinOption, TMSKoin_coreKoinDefinition<R>, TMSKoin_coreKoinApplicationCompanion, TMSKoin_coreKoinApplication, TMSKoin_coreKoin, TMSKoin_coreKind, TMSKoin_coreInstanceRegistry, TMSKoin_coreInstanceFactoryCompanion, TMSKoin_coreInstanceFactory<T>, TMSKoin_coreExtensionManager, TMSKoin_coreCallbacks<T>, TMSKoin_coreBeanDefinition<T>, TMSKoinInitKt, TMSKoinInitIosKt, TMSKoinHelper, TMSInt, TMSHaversineKt, TMSGetCurrentLocationUseCase, TMSGenerateClosedRouteUseCase, TMSFloat, TMSFirstFixKt, TMSFatalKotlinExceptionReportingKt, TMSEstimatedTimeKt, TMSDrawnPathCompanion, TMSDrawnPath, TMSDouble, TMSDisplayedElapsedTimeKt, TMSCoordinatesCompanion, TMSCoordinates, TMSCalorieCalculator, TMSByte, TMSBoolean, TMSBase, TMSAppRouteTrackingCompanion, TMSAppRouteTracking, TMSAppRouteRoutePlanning, TMSAppRouteHistory, TMSAppRouteActivityDetailsCompanion, TMSAppRouteActivityDetails, TMSActivityTypeCompanion, TMSActivityType, TMSActivitySummary, TMSActivityRecord, TMSActivitiesUpdateLoaded, TMSActivitiesUpdateFailed, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSRepeatPosition, TMSMapViewModeRepository, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSLocalTimeZone, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinContinuationInterceptor, TMSKotlinContinuation, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
+@protocol TMSUserProfileRepository, TMSTrackingState, TMSTrackingSessionStore, TMSTrackingServiceLauncher, TMSTrackingEvent, TMSThemeModeRepository, TMSSnapshotFileDeleter, TMSSkie_DispatcherDelegate, TMSRouteUiError, TMSRouteDraftStore, TMSRepeatPosition, TMSMapViewModeRepository, TMSLogger, TMSLocationUpdate, TMSLocationRepository, TMSLocalTimeZone, TMSKotlinx_serialization_coreSerializersModuleCollector, TMSKotlinx_serialization_coreSerializationStrategy, TMSKotlinx_serialization_coreSerialDescriptor, TMSKotlinx_serialization_coreKSerializer, TMSKotlinx_serialization_coreEncoder, TMSKotlinx_serialization_coreDeserializationStrategy, TMSKotlinx_serialization_coreDecoder, TMSKotlinx_serialization_coreCompositeEncoder, TMSKotlinx_serialization_coreCompositeDecoder, TMSKotlinx_coroutines_coreStateFlow, TMSKotlinx_coroutines_coreSharedFlow, TMSKotlinx_coroutines_coreRunnable, TMSKotlinx_coroutines_coreMutableStateFlow, TMSKotlinx_coroutines_coreMutableSharedFlow, TMSKotlinx_coroutines_coreFlowCollector, TMSKotlinx_coroutines_coreFlow, TMSKotlinx_coroutines_coreCoroutineScope, TMSKotlinLazy, TMSKotlinKDeclarationContainer, TMSKotlinKClassifier, TMSKotlinKClass, TMSKotlinKAnnotatedElement, TMSKotlinIterator, TMSKotlinCoroutineContextKey, TMSKotlinCoroutineContextElement, TMSKotlinCoroutineContext, TMSKotlinContinuationInterceptor, TMSKotlinContinuation, TMSKotlinComparable, TMSKotlinAnnotation, TMSKoin_coreScopeCallback, TMSKoin_coreResolutionExtension, TMSKoin_coreQualifier, TMSKoin_coreKoinScopeComponent, TMSKoin_coreKoinExtension, TMSKoin_coreKoinComponent, TMSFatalKotlinExceptionReporter, TMSDirectionsRepository, TMSCompassRepository, TMSClock, TMSBackgroundLocationUpdates, TMSAppRoute, TMSActivityHistoryRepository, TMSActivitiesUpdate, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -1269,7 +1269,6 @@ __attribute__((swift_name("ActivityRecord")))
 @property (readonly) NSArray<TMSCoordinates *> *actualPath __attribute__((swift_name("actualPath")));
 @property (readonly) NSArray<TMSInt *> *actualPathSegmentStarts __attribute__((swift_name("actualPathSegmentStarts")));
 @property (readonly) NSArray<NSArray<TMSCoordinates *> *> *actualPathSegments __attribute__((swift_name("actualPathSegments")));
-@property (readonly) NSArray<NSArray<TMSCoordinates *> *> *actualPathSegmentsToDraw __attribute__((swift_name("actualPathSegmentsToDraw")));
 @property (readonly) TMSFloat * _Nullable averageSpeedMetersPerSecond __attribute__((swift_name("averageSpeedMetersPerSecond")));
 @property (readonly) TMSDouble * _Nullable calories __attribute__((swift_name("calories")));
 @property (readonly) BOOL canBeRepeated __attribute__((swift_name("canBeRepeated")));
@@ -1292,8 +1291,6 @@ __attribute__((swift_name("ActivityRecord")))
  */
 
 /** [actualPath] cut at [actualPathSegmentStarts]; never an empty segment. */
-
-/** The segments a map draws: those of two or more points. */
 
 /** False when the line has fewer than two different points: there is nothing to follow. */
 @end
@@ -1462,9 +1459,9 @@ __attribute__((swift_name("MapViewMode")))
 
 
 /**
- * One line a map draws of a recorded path: two to [MAX_POINTS_PER_LINE] points of one segment to draw
- * ([TrackingMetrics.pathSegmentsToDraw]). [pathLines] hands back the same instance as long as its points stay the same,
- * so a map compares two lines by identity (`===`) and redraws only a line that is new.
+ * One line a map draws of a recorded path: two to [MAX_POINTS_PER_LINE] points of one segment. `DrawnPath`
+ * makes them and hands back the same instance as long as its points stay the same, so a map compares two lines by
+ * identity (`===`) and redraws only a line that is new.
  */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("PathLine")))
@@ -1792,17 +1789,40 @@ __attribute__((swift_name("TrackingEvent")))
 @required
 @end
 
+
+/** A fix that adds no point: the session goes on, only its time and its speed change. */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("TrackingEventLocationNotRecorded")))
+@interface TMSTrackingEventLocationNotRecorded : TMSBase <TMSTrackingEvent>
+@property (readonly) int64_t elapsedRealtimeMillis __attribute__((swift_name("elapsedRealtimeMillis")));
+@property (readonly) TMSFloat * _Nullable speedMetersPerSecond __attribute__((swift_name("speedMetersPerSecond")));
+- (instancetype)initWithElapsedRealtimeMillis:(int64_t)elapsedRealtimeMillis speedMetersPerSecond:(TMSFloat * _Nullable)speedMetersPerSecond __attribute__((swift_name("init(elapsedRealtimeMillis:speedMetersPerSecond:)"))) __attribute__((objc_designated_initializer));
+- (TMSTrackingEventLocationNotRecorded *)doCopyElapsedRealtimeMillis:(int64_t)elapsedRealtimeMillis speedMetersPerSecond:(TMSFloat * _Nullable)speedMetersPerSecond __attribute__((swift_name("doCopy(elapsedRealtimeMillis:speedMetersPerSecond:)")));
+
+/** A fix that adds no point: the session goes on, only its time and its speed change. */
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+
+/** A fix that adds no point: the session goes on, only its time and its speed change. */
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+
+/** A fix that adds no point: the session goes on, only its time and its speed change. */
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("TrackingEventLocationReceived")))
 @interface TMSTrackingEventLocationReceived : TMSBase <TMSTrackingEvent>
+@property (readonly) BOOL beginsSegment __attribute__((swift_name("beginsSegment")));
 @property (readonly) TMSCoordinates *coordinates __attribute__((swift_name("coordinates")));
 @property (readonly) int64_t elapsedRealtimeMillis __attribute__((swift_name("elapsedRealtimeMillis")));
 @property (readonly) TMSFloat * _Nullable speedMetersPerSecond __attribute__((swift_name("speedMetersPerSecond")));
-- (instancetype)initWithCoordinates:(TMSCoordinates *)coordinates elapsedRealtimeMillis:(int64_t)elapsedRealtimeMillis speedMetersPerSecond:(TMSFloat * _Nullable)speedMetersPerSecond __attribute__((swift_name("init(coordinates:elapsedRealtimeMillis:speedMetersPerSecond:)"))) __attribute__((objc_designated_initializer));
-- (TMSTrackingEventLocationReceived *)doCopyCoordinates:(TMSCoordinates *)coordinates elapsedRealtimeMillis:(int64_t)elapsedRealtimeMillis speedMetersPerSecond:(TMSFloat * _Nullable)speedMetersPerSecond __attribute__((swift_name("doCopy(coordinates:elapsedRealtimeMillis:speedMetersPerSecond:)")));
+- (instancetype)initWithCoordinates:(TMSCoordinates *)coordinates elapsedRealtimeMillis:(int64_t)elapsedRealtimeMillis speedMetersPerSecond:(TMSFloat * _Nullable)speedMetersPerSecond beginsSegment:(BOOL)beginsSegment __attribute__((swift_name("init(coordinates:elapsedRealtimeMillis:speedMetersPerSecond:beginsSegment:)"))) __attribute__((objc_designated_initializer));
+- (TMSTrackingEventLocationReceived *)doCopyCoordinates:(TMSCoordinates *)coordinates elapsedRealtimeMillis:(int64_t)elapsedRealtimeMillis speedMetersPerSecond:(TMSFloat * _Nullable)speedMetersPerSecond beginsSegment:(BOOL)beginsSegment __attribute__((swift_name("doCopy(coordinates:elapsedRealtimeMillis:speedMetersPerSecond:beginsSegment:)")));
 - (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
 - (NSUInteger)hash __attribute__((swift_name("hash()")));
 - (NSString *)description __attribute__((swift_name("description()")));
+
+/** The way from the last point was not travelled while recording: it is neither counted nor drawn. */
 @end
 
 __attribute__((objc_subclassing_restricted))
@@ -1862,7 +1882,6 @@ __attribute__((swift_name("TrackingMetrics")))
 @property (readonly) NSArray<TMSCoordinates *> *path __attribute__((swift_name("path")));
 @property (readonly) NSArray<TMSInt *> *pathSegmentStarts __attribute__((swift_name("pathSegmentStarts")));
 @property (readonly) NSArray<NSArray<TMSCoordinates *> *> *pathSegments __attribute__((swift_name("pathSegments")));
-@property (readonly) NSArray<NSArray<TMSCoordinates *> *> *pathSegmentsToDraw __attribute__((swift_name("pathSegmentsToDraw")));
 - (instancetype)initWithElapsedMillis:(int64_t)elapsedMillis lastUpdateElapsedRealtimeMillis:(int64_t)lastUpdateElapsedRealtimeMillis distanceMeters:(double)distanceMeters path:(NSArray<TMSCoordinates *> *)path currentSpeedMetersPerSecond:(TMSFloat * _Nullable)currentSpeedMetersPerSecond awaitingFirstFixAfterResume:(BOOL)awaitingFirstFixAfterResume pathSegmentStarts:(NSArray<TMSInt *> *)pathSegmentStarts __attribute__((swift_name("init(elapsedMillis:lastUpdateElapsedRealtimeMillis:distanceMeters:path:currentSpeedMetersPerSecond:awaitingFirstFixAfterResume:pathSegmentStarts:)"))) __attribute__((objc_designated_initializer));
 - (TMSTrackingMetrics *)doCopyElapsedMillis:(int64_t)elapsedMillis lastUpdateElapsedRealtimeMillis:(int64_t)lastUpdateElapsedRealtimeMillis distanceMeters:(double)distanceMeters path:(NSArray<TMSCoordinates *> *)path currentSpeedMetersPerSecond:(TMSFloat * _Nullable)currentSpeedMetersPerSecond awaitingFirstFixAfterResume:(BOOL)awaitingFirstFixAfterResume pathSegmentStarts:(NSArray<TMSInt *> *)pathSegmentStarts __attribute__((swift_name("doCopy(elapsedMillis:lastUpdateElapsedRealtimeMillis:distanceMeters:path:currentSpeedMetersPerSecond:awaitingFirstFixAfterResume:pathSegmentStarts:)")));
 - (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
@@ -1888,8 +1907,6 @@ __attribute__((swift_name("TrackingMetrics")))
  */
 
 /** [path] cut at [pathSegmentStarts]; never an empty segment. */
-
-/** The segments a map draws: those of two or more points. */
 @end
 
 __attribute__((swift_name("TrackingState")))
@@ -2011,6 +2028,19 @@ __attribute__((swift_name("ActivityHistoryRepository")))
 - (void)saveActivityActivity:(TMSActivityRecord *)activity completionHandler:(void (^)(TMSLong * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("saveActivity(activity:completionHandler:)")));
 @end
 
+__attribute__((swift_name("CompassRepository")))
+@protocol TMSCompassRepository
+@required
+
+/**
+ * The direction the top of the screen points to, in degrees clockwise from true north in [0, 360), however the
+ * screen is turned; null while the compass is missing or unreliable, which is also the first value then. Never
+ * fails. The sensor runs only while this is collected. [near] is where the phone is, to some kilometers: magnetic
+ * north differs from true north by place, and a platform whose compass knows its own location does not need it.
+ */
+- (id<TMSKotlinx_coroutines_coreFlow>)observeHeadingNear:(TMSCoordinates *)near __attribute__((swift_name("observeHeading(near:)")));
+@end
+
 __attribute__((swift_name("DirectionsRepository")))
 @protocol TMSDirectionsRepository
 @required
@@ -2115,6 +2145,57 @@ __attribute__((swift_name("UserProfileRepository")))
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)saveUserProfileUserProfile:(TMSUserProfile *)userProfile completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("saveUserProfile(userProfile:completionHandler:)")));
+@end
+
+
+/**
+ * How a map shows a recorded path: near the planned route it is drawn on the route, elsewhere where it was recorded
+ * (design/tracking/spec.md, "Drawing on the route"). For the drawing only: every number comes from the recorded path.
+ *
+ * Immutable, and kept from one state of a session to the next: [after] costs one step for each new point, and an
+ * unchanged line stays the same instance, so a map redraws only the lines that are new (`tm-robustness` P4). Begin with
+ * [of].
+ */
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("DrawnPath")))
+@interface TMSDrawnPath : TMSBase
+@property (class, readonly, getter=companion) TMSDrawnPathCompanion *companion __attribute__((swift_name("companion")));
+@property (readonly) BOOL isOnRoute __attribute__((swift_name("isOnRoute")));
+@property (readonly) NSArray<TMSPathLine *> *lines __attribute__((swift_name("lines")));
+@property (readonly) TMSCoordinates * _Nullable location __attribute__((swift_name("location")));
+@property (readonly) TMSDouble * _Nullable pathDirection __attribute__((swift_name("pathDirection")));
+@property (readonly) TMSDouble * _Nullable travelDirection __attribute__((swift_name("travelDirection")));
+
+/** The drawing of [metrics]: of the same session with its new points, or of another one. */
+- (TMSDrawnPath *)afterMetrics:(TMSTrackingMetrics *)metrics __attribute__((swift_name("after(metrics:)")));
+
+/** Whether [location] is drawn on the planned route. */
+
+/**
+ * The lines to draw, in order: each has two points at least, and nothing is drawn between two segments, so a Pause
+ * leaves a gap.
+ */
+
+/**
+ * Where the session is drawn: nowhere before its first fix, as the first point of a path is where the session was
+ * started.
+ */
+
+/** The direction of the current path: the route's own while [isOnRoute], else [travelDirection]. */
+
+/** The direction of travel, in degrees clockwise from north; null before it is known. */
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("DrawnPath.Companion")))
+@interface TMSDrawnPathCompanion : TMSBase
+@property (class, readonly, getter=shared) TMSDrawnPathCompanion *shared __attribute__((swift_name("shared")));
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)companion __attribute__((swift_name("init()")));
+
+/** The empty drawing of a session on [plannedRoute], which is empty for a session without a plan. */
+- (TMSDrawnPath *)ofPlannedRoute:(NSArray<TMSCoordinates *> *)plannedRoute __attribute__((swift_name("of(plannedRoute:)")));
 @end
 
 
@@ -3120,6 +3201,7 @@ __attribute__((swift_name("Koin_coreKoinComponent")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KoinHelper")))
 @interface TMSKoinHelper : TMSBase <TMSKoin_coreKoinComponent>
+@property (readonly) id<TMSCompassRepository> compassRepository __attribute__((swift_name("compassRepository")));
 @property (readonly) id<TMSMapViewModeRepository> mapViewModeRepository __attribute__((swift_name("mapViewModeRepository")));
 @property (readonly) TMSObserveRepeatPositionUseCase *observeRepeatPositionUseCase __attribute__((swift_name("observeRepeatPositionUseCase")));
 @property (readonly) TMSObserveStreakUseCase *observeStreakUseCase __attribute__((swift_name("observeStreakUseCase")));
@@ -3144,6 +3226,12 @@ __attribute__((swift_name("KoinHelper")))
 @end
 
 @interface TMSActivityRecord (Extensions)
+
+/**
+ * The lines a map draws of this activity's recorded path, on its planned route where the path was near it, as the live
+ * map drew them. Computed at each call, once through the whole path: keep the result.
+ */
+- (NSArray<TMSPathLine *> *)drawnLines __attribute__((swift_name("drawnLines()")));
 - (TMSActivitySummary *)toSummary __attribute__((swift_name("toSummary()")));
 @end
 
@@ -3159,18 +3247,6 @@ __attribute__((swift_name("KoinHelper")))
 
 @interface TMSRouteError (Extensions)
 - (id<TMSRouteUiError>)toUiError __attribute__((swift_name("toUiError()")));
-@end
-
-@interface TMSTrackingMetrics (Extensions)
-
-/**
- * The lines a map draws of this path: each segment to draw cut into [PathLine]s, in order. Each line of [previous] (the
- * lines this map got last time) at the same position is reused when it has the same number of points and the same first
- * and last point, which within one session means the same points, as a path only grows at its end; so a new point gives
- * a new last line only, and a new segment adds lines. Per call this checks each line once and builds only the lines
- * that changed; no point is copied.
- */
-- (NSArray<TMSPathLine *> *)pathLinesPrevious:(NSArray<TMSPathLine *> *)previous __attribute__((swift_name("pathLines(previous:)")));
 @end
 
 @interface TMSTrackingSessionManager (Extensions)

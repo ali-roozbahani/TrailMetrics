@@ -15,12 +15,14 @@ import dev.roozbahani.trailmetrics.data.local.entity.TrackingSessionPointEntity
 import dev.roozbahani.trailmetrics.data.settings.MapViewModeRepositoryImpl
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingServiceLauncher
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.context.stopKoin
 import org.koin.core.module.Module
@@ -99,12 +101,16 @@ internal class FakeLocationRepository : LocationRepository {
     override fun observeLocationUpdates(): Flow<LocationUpdate> = emptyFlow()
 }
 
+internal class FakeCompassRepository : CompassRepository {
+    override fun observeHeading(near: Coordinates): Flow<Double?> = flowOf(null)
+}
+
 internal class FakeTrackingServiceLauncher : TrackingServiceLauncher {
     override fun start() = Unit
     override fun stop() = Unit
 }
 
-/** The fakes of the pieces both platforms replace: the DAOs, the location source and the tracking service. */
+/** The fakes of what both platforms replace: the DAOs, the location source, the compass and the tracking service. */
 internal val commonFakesModule = module {
     single<ActivityDao> { FakeActivityDao() }
     single<TrackingSessionDao> { FakeTrackingSessionDao() }
@@ -112,5 +118,6 @@ internal val commonFakesModule = module {
     single<WriteTransaction> { FakeWriteTransaction() }
     single<RouteDraftDao> { FakeRouteDraftDao() }
     single<LocationRepository> { FakeLocationRepository() }
+    single<CompassRepository> { FakeCompassRepository() }
     single<TrackingServiceLauncher> { FakeTrackingServiceLauncher() }
 }

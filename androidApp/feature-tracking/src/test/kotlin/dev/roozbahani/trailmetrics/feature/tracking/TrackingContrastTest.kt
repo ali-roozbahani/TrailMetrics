@@ -109,7 +109,7 @@ class TrackingContrastTest {
     private companion object {
         const val TEXT = 4.5f
         const val ICON = 3f
-        const val LOCATION = "location dot and arrow on their outline"
+        const val LOCATION = "location arrow on its outline"
         const val PAIRS = 28
     }
 }

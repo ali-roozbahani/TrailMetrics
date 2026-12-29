@@ -8,7 +8,7 @@
 
 import SharedKit
 import TestSupport
-import Tracking
+@testable import Tracking
 import XCTest
 
 @MainActor
@@ -132,7 +132,7 @@ final class TrackingViewModelClearSessionTests: TrackingTestCase {
         XCTAssertEqual(viewModel.recordedPath, TrackingFixtures.movingPath)
     }
 
-    func test_recordedLines_ofARestoredSessionWithTwoSegments_areTwoLines() async {
+    func test_drawnLines_ofARestoredSessionWithTwoSegments_areTwoLines() async {
         let afterResume = [Coordinates(latitude: 52.38, longitude: 4.9), Coordinates(latitude: 52.381, longitude: 4.9)]
         let path = TrackingFixtures.movingPath + afterResume
         let starts = [Int32(TrackingFixtures.movingPath.count)]
@@ -148,6 +148,6 @@ final class TrackingViewModelClearSessionTests: TrackingTestCase {
         }
         await waitUntil { viewModel.canResume }
 
-        XCTAssertEqual(viewModel.recordedLines.map(\.points), [TrackingFixtures.movingPath, afterResume])
+        XCTAssertEqual(viewModel.drawnPath.lines.map(\.points), [TrackingFixtures.movingPath, afterResume])
     }
 }

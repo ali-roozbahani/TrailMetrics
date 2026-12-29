@@ -4,21 +4,30 @@ import dev.roozbahani.trailmetrics.domain.model.ActivitySummary
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.RouteError
+import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.calculateRouteProgress
 import dev.roozbahani.trailmetrics.domain.model.toSummary
+import dev.roozbahani.trailmetrics.domain.route.DrawnPath
+import dev.roozbahani.trailmetrics.domain.route.drawnLines
 import dev.roozbahani.trailmetrics.domain.tracking.RouteCompletionTracker
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import dev.roozbahani.trailmetrics.domain.usecase.sessionMetrics
 import dev.roozbahani.trailmetrics.domain.util.SnapshotFileDeleter
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform
 import platform.Foundation.NSData
@@ -33,6 +42,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class UiTestFakesTest {
 
@@ -205,7 +215,7 @@ class UiTestFakesTest {
                 deleter.resolve(record.snapshotFilePath)?.let { NSData.dataWithContentsOfFile(it) } != null
             }
             assertEquals(listOf(true, true, true, false), hasImage)
-            records.forEach { assertEquals(2, it.actualPathSegmentsToDraw.size, "lines of ${it.id}") }
+            records.forEach { assertEquals(2, it.drawnLines().size, "lines of ${it.id}") }
         }
 
     @Test
@@ -260,7 +270,7 @@ class UiTestFakesTest {
     }
 
     @Test
-    fun `of the in-memory stores only three store a session and it restores as Paused`() = runTest {
+    fun `of the in-memory stores only four store a session and it restores as Paused`() = runTest {
         val storing = inMemorySessionStoreScenarios().filter { scenario ->
             launchUiTest(scenario).controls.releaseHeldCalls()
             val stored = KoinPlatform.getKoin().get<TrackingSessionStore>().load()
@@ -271,7 +281,8 @@ class UiTestFakesTest {
             listOf(
                 UiTestScenario.RestoredPausedSession,
                 UiTestScenario.FailedSavesAtStop,
-                UiTestScenario.RestoredPlannedSession
+                UiTestScenario.RestoredPlannedSession,
+                UiTestScenario.PlannedSessionOffRoute
             ),
             storing
         )
@@ -438,9 +449,49 @@ class UiTestFakesTest {
                     tracker.update(fix, TrackingState.Tracking(metrics)).reachedNow
                 }
             }
-            assertEquals(listOf(false, false), completions.first())
+            assertEquals(listOf(false, false, false), completions.first())
             assertEquals(listOf(4), completions.last().indices.filter { completions.last()[it] })
         }
+
+    @Test
+    fun `the planned session records every fix of the first Resume and then shows their speed`() = runTest {
+        listOf(UiTestScenario.RestoredPlannedSession, UiTestScenario.PlannedSessionOffRoute).forEach { scenario ->
+            val path = resumedPlannedSession(scenario).path
+
+            val fixes = checkNotNull(scenario.fixesPerCollection).first().map { it.coordinates }
+            assertEquals(fixes, path.takeLast(fixes.size), "$scenario")
+        }
+    }
+
+    @Test
+    fun `only PlannedSessionOffRoute leaves the planned route`() = runTest {
+        listOf(UiTestScenario.RestoredPlannedSession, UiTestScenario.PlannedSessionOffRoute).forEach { scenario ->
+            val metrics = resumedPlannedSession(scenario)
+
+            val drawn = DrawnPath.of(UiTestFixtures.plannedSession.plannedRoute).after(metrics)
+            assertEquals(scenario == UiTestScenario.RestoredPlannedSession, drawn.isOnRoute, "$scenario")
+        }
+    }
+
+    /** What is recorded once the real session manager has taken every fix of the first Resume at its speed. */
+    private suspend fun resumedPlannedSession(scenario: UiTestScenario): TrackingMetrics {
+        launchUiTest(scenario).controls.releaseHeldCalls()
+        val manager = KoinPlatform.getKoin().get<TrackingSessionManager>()
+        manager.restore()
+        manager.resume()
+        val last = checkNotNull(scenario.fixesPerCollection).first().last()
+        // The manager's own scope is not the test's, so the wait is in real time.
+        val metrics = withContext(Dispatchers.Default) {
+            withTimeout(10.seconds) {
+                manager.currentState.map { it.sessionMetrics() }.first {
+                    it?.path?.last() == last.coordinates &&
+                        it.currentSpeedMetersPerSecond == last.speedMetersPerSecond
+                }
+            }
+        }
+        stopKoin()
+        return checkNotNull(metrics)
+    }
 
     @Test
     fun `the end of the walk completes the route when route progress jumps there at once`() {

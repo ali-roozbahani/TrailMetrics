@@ -24,9 +24,11 @@ val trackingUiModule = module {
             saveActivityUseCase = get(),
             activityType = params.get(),
             plannedRoutePoints = params.get(),
+            startPoint = params.get(),
             clock = get(),
             snapshotFileDeleter = get(),
             mapViewModeRepository = get(),
+            compassRepository = get(),
             savedStateHandle = get()
         )
     }

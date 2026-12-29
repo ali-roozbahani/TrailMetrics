@@ -81,6 +81,20 @@ class DetailsScreenMapTest {
         assertEquals(listOf(PLANNED.asLatLngs(), BEFORE_PAUSE.asLatLngs()), fakeMap.polylinePoints)
     }
 
+    @Test
+    fun `the recorded line is on the planned route where it was near it, and the camera fits the recorded path`() {
+        val besideRoute = listOf(Coordinates(52.0, 13.0), Coordinates(52.001, 13.00015), Coordinates(52.002, 13.01))
+        show(activity(path = besideRoute, starts = emptyList(), planned = PLANNED))
+
+        val line = fakeMap.polylinePoints.last()
+        // 10 m beside the route, and then far away from it.
+        assertEquals(LatLng(52.001, 13.0).latitude, line[1].latitude, 1e-5)
+        assertEquals(LatLng(52.001, 13.0).longitude, line[1].longitude, 1e-5)
+        assertEquals(LatLng(52.002, 13.01), line.last())
+        val bounds = fakeMap.cameraFits.last().bounds
+        assertEquals(LatLng(52.0, 13.0) to LatLng(52.02, 13.01), bounds.southwest to bounds.northeast)
+    }
+
     private fun show(activity: ActivityRecord) {
         composeRule.setContent {
             TrailMetricsTheme {

@@ -3,7 +3,7 @@ package dev.roozbahani.trailmetrics.domain.route
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.util.EARTH_RADIUS_METERS
 import dev.roozbahani.trailmetrics.domain.util.distanceTo
-import kotlin.math.PI
+import dev.roozbahani.trailmetrics.domain.util.toRadians
 import kotlin.math.cos
 
 private const val DEGREES_PER_HALF_TURN = 180.0
@@ -72,21 +72,22 @@ private fun simplifyOnce(line: List<Coordinates>, toleranceMeters: Double): List
 
 /** On a plane around [location], which is exact enough near it, where the 200 m rule and the simplification look. */
 private fun nearestPointOnSegment(from: Coordinates, to: Coordinates, location: Coordinates): Coordinates {
-    val fromX = location.metersEastTo(from)
+    val eastScale = cos(location.latitude.toRadians())
+    val fromX = location.metersEastTo(from, eastScale)
     val fromY = location.metersNorthTo(from)
-    val deltaX = location.metersEastTo(to) - fromX
+    val deltaX = location.metersEastTo(to, eastScale) - fromX
     val deltaY = location.metersNorthTo(to) - fromY
     val lengthSquared = deltaX * deltaX + deltaY * deltaY
     if (lengthSquared == 0.0) return from
     return from.towards(to, (-(fromX * deltaX + fromY * deltaY) / lengthSquared).coerceIn(0.0, 1.0))
 }
 
-private fun Coordinates.metersNorthTo(other: Coordinates): Double =
-    (other.latitude - latitude) * PI / DEGREES_PER_HALF_TURN * EARTH_RADIUS_METERS
+internal fun Coordinates.metersNorthTo(other: Coordinates): Double =
+    (other.latitude - latitude).toRadians() * EARTH_RADIUS_METERS
 
-private fun Coordinates.metersEastTo(other: Coordinates): Double =
-    shortestLongitudeDelta(longitude, other.longitude) * PI / DEGREES_PER_HALF_TURN * EARTH_RADIUS_METERS *
-        cos(latitude * PI / DEGREES_PER_HALF_TURN)
+/** [scale] is the cosine of the latitude the plane is laid at. */
+internal fun Coordinates.metersEastTo(other: Coordinates, scale: Double): Double =
+    shortestLongitudeDelta(longitude, other.longitude).toRadians() * EARTH_RADIUS_METERS * scale
 
 /** The point at [fraction] (0 to 1) of the straight piece from here to [to]; the ends are returned unchanged. */
 internal fun Coordinates.towards(to: Coordinates, fraction: Double): Coordinates = when (fraction) {

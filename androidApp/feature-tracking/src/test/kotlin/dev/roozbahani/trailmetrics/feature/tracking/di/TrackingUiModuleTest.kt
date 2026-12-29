@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.tracking.di
 
 import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeUserProfileRepository
@@ -9,6 +10,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -77,6 +79,7 @@ class TrackingUiModuleTest {
         }
         single<UserProfileRepository> { FakeUserProfileRepository(UserProfile(weightKg = 70.0)) }
         single<MapViewModeRepository> { FakeMapViewModeRepository() }
+        single<CompassRepository> { FakeCompassRepository() }
         single<ActivityHistoryRepository> { activityHistoryRepository }
         single { CalorieCalculator() }
         single { TrackingMetricsUseCase(get()) }
@@ -93,7 +96,9 @@ class TrackingUiModuleTest {
         runTest(testScheduler) {
             val koin = koinApplication { modules(trackingUiModule, collaboratorsModule()) }.koin
 
-            val viewModel = koin.get<TrackingViewModel> { parametersOf(ActivityType.Running, PLANNED_ROUTE) }
+            val viewModel = koin.get<TrackingViewModel> {
+                parametersOf(ActivityType.Running, PLANNED_ROUTE, PLANNED_ROUTE.first())
+            }
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
             viewModel.onAction(TrackingAction.Start(PLANNED_ROUTE.first()))
             testScheduler.runCurrent()

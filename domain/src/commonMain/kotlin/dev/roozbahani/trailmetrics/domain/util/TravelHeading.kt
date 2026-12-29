@@ -26,7 +26,8 @@ fun nextHeading(previous: TravelHeading?, location: Coordinates): TravelHeading 
     else -> TravelHeading(anchor = location, degrees = previous.anchor.initialBearingTo(location))
 }
 
-private fun Coordinates.initialBearingTo(to: Coordinates): Double {
+/** Degrees clockwise from north, in [0, 360). */
+internal fun Coordinates.initialBearingTo(to: Coordinates): Double {
     val fromLatitude = latitude.toRadians()
     val toLatitude = to.latitude.toRadians()
     val deltaLongitude = (to.longitude - longitude).toRadians()

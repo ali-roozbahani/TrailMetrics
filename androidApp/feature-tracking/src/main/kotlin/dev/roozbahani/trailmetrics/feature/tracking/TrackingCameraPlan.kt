@@ -35,8 +35,9 @@ data class TrackingCameraRequest(
     val mode: MapViewMode,
     /** False while [mode] only stands in for the stored choice. */
     val isModeRead: Boolean,
-    /** Degrees clockwise from north, null before one is known. */
-    val heading: Double?,
+    /** `DrawnPath`'s directions, in degrees clockwise from north; null before they are known. */
+    val pathDirection: Double?,
+    val travelDirection: Double?,
     val location: Coordinates,
     val isRecording: Boolean,
     /** False from a move by hand until Re-center. */
@@ -45,13 +46,35 @@ data class TrackingCameraRequest(
     val isSaving: Boolean,
     val layout: TrackingMapLayout
 ) {
-    /** The camera of the chosen view on [target]: 2D is north up, 3D is tilted and turned by the heading. */
-    fun positionAt(target: LatLng, zoom: Float): CameraPosition {
+    /**
+     * Where the arrow points, and in 3D the map with it. Not a part of the request, as [compassHeading] changes many
+     * times a second; 2D has no use for it.
+     */
+    fun directionFor(compassHeading: Double?): Double = when (mode) {
+        MapViewMode.TwoD -> pathDirection
+        MapViewMode.ThreeD -> compassHeading ?: travelDirection
+    } ?: 0.0
+
+    /** The camera of the chosen view on [target]: 2D is north up, 3D is tilted and turned to [direction]. */
+    fun positionAt(target: LatLng, zoom: Float, direction: Double): CameraPosition {
         val position = CameraPosition.builder().target(target).zoom(zoom)
         return when (mode) {
             MapViewMode.TwoD -> position.build()
-            MapViewMode.ThreeD -> position.tilt(TILT_3D).bearing((heading ?: 0.0).toFloat()).build()
+            MapViewMode.ThreeD -> position.tilt(TILT_3D).bearing(direction.toFloat()).build()
         }
+    }
+}
+
+/** The zoom to follow at, of each view on its own. */
+data class TrackingZooms(val flat: Float = DEFAULT_ZOOM, val tilted: Float = DEFAULT_ZOOM_3D) {
+    operator fun get(mode: MapViewMode): Float = when (mode) {
+        MapViewMode.TwoD -> flat
+        MapViewMode.ThreeD -> tilted
+    }
+
+    fun with(mode: MapViewMode, zoom: Float): TrackingZooms = when (mode) {
+        MapViewMode.TwoD -> copy(flat = zoom)
+        MapViewMode.ThreeD -> copy(tilted = zoom)
     }
 }
 
@@ -60,7 +83,7 @@ sealed interface TrackingCameraMove {
     data object ShowWholePath : TrackingCameraMove
     data class Follow(val isAnimated: Boolean) : TrackingCameraMove
 
-    /** The other view of the place the user moved the map to. */
+    /** The other view, at its own zoom, of the place the user moved the map to. */
     data class Turn(val isAnimated: Boolean) : TrackingCameraMove
 
     /** Back to where the user had left the map before the picture was taken. */
@@ -190,9 +213,12 @@ fun cameraMoveAfterGesture(
 
 internal const val DEFAULT_ZOOM = 15f
 
+/** Close enough to see the streets and buildings around the location. */
+internal const val DEFAULT_ZOOM_3D = 17.5f
+
 private const val MIN_POINTS_FOR_LINE = 2
 
-private const val TILT_3D = 55f
+private const val TILT_3D = 60f
 
 private const val ALLOWED_DEGREES = 5f
 

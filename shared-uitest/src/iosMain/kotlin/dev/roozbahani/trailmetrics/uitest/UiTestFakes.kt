@@ -14,6 +14,7 @@ import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -56,7 +58,8 @@ import platform.Foundation.writeToFile
  * fixes [UiTestLocationIssue] says. When [holdsWalkUntilRelease], the walk waits for
  * [UiTestControls.releaseHeldCalls] first (through the scenario's held call), so a test chooses when the route ends.
  * With [onlyFix], it emits that one fix. With [fixesPerCollection], the first collection emits the first list, the next
- * one the second, and a collection after the last list nothing.
+ * one the second, and a collection after the last list nothing. Fixes far apart that come at once say nothing of their
+ * accuracy: with one, the session takes the second for an impossible jump and does not record it.
  */
 internal class UiTestLocationRepository(
     private val walksRoute: Boolean,
@@ -64,7 +67,7 @@ internal class UiTestLocationRepository(
     private val issue: UiTestLocationIssue? = null,
     private val holdsWalkUntilRelease: Boolean = false,
     private val onlyFix: Coordinates? = null,
-    private val fixesPerCollection: List<List<Coordinates>>? = null
+    private val fixesPerCollection: List<List<LocationUpdate.Success>>? = null
 ) : LocationRepository {
     private val collections = MutableStateFlow(0)
 
@@ -76,7 +79,7 @@ internal class UiTestLocationRepository(
             UiTestLocationIssue.AfterTheFirstFix -> {
                 emit(fixAt(UiTestFixtures.route.points[1].coordinates))
                 emitIssueOnceReleased()
-                emit(fixAt(UiTestFixtures.route.points[2].coordinates))
+                emit(fixAt(UiTestFixtures.route.points[2].coordinates, accuracyMeters = null))
             }
             UiTestLocationIssue.InsteadOfTheFirstFix ->
                 if (collection == 0) {
@@ -87,12 +90,12 @@ internal class UiTestLocationRepository(
             null -> Unit
         }
         onlyFix?.let { emit(fixAt(it)) }
-        fixesPerCollection?.getOrNull(collection)?.forEach {
-            emit(fixAt(it, UiTestFixtures.PLANNED_SESSION_SPEED_METERS_PER_SECOND))
-        }
+        fixesPerCollection?.getOrNull(collection)?.forEach { emit(it) }
         if (walksRoute) {
             if (holdsWalkUntilRelease) controls.awaitReleaseIfHeld(UiTestHeldCall.Save)
-            UiTestFixtures.route.points.dropLast(1).forEach { point -> emit(fixAt(point.coordinates)) }
+            UiTestFixtures.route.points.dropLast(1).forEach { point ->
+                emit(fixAt(point.coordinates, accuracyMeters = null))
+            }
         }
         awaitCancellation()
     }
@@ -105,11 +108,11 @@ internal class UiTestLocationRepository(
 
     private fun fixAt(
         coordinates: Coordinates,
-        speedMetersPerSecond: Float = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND
+        accuracyMeters: Float? = UiTestFixtures.WALK_ACCURACY_METERS
     ) = LocationUpdate.Success(
         coordinates = coordinates,
-        speedMetersPerSecond = speedMetersPerSecond,
-        accuracyMeters = UiTestFixtures.WALK_ACCURACY_METERS
+        speedMetersPerSecond = UiTestFixtures.WALK_SPEED_METERS_PER_SECOND,
+        accuracyMeters = accuracyMeters
     )
 
     private companion object {
@@ -342,4 +345,9 @@ internal class UiTestFixedClock(private val nowEpochMillis: Long) : Clock by Sys
 
 internal object UiTestUtcTimeZone : LocalTimeZone {
     override fun utcOffsetMillisAt(epochMillis: Long): Long = 0L
+}
+
+/** A phone without a compass, as the simulator is: 3D turns with the direction of travel. */
+internal class UiTestCompassRepository : CompassRepository {
+    override fun observeHeading(near: Coordinates): Flow<Double?> = flowOf(null)
 }

@@ -7,10 +7,12 @@ import dev.roozbahani.trailmetrics.data.local.database.TrailMetricsDatabase
 import dev.roozbahani.trailmetrics.data.local.repository.ActivityHistoryRepositoryImpl
 import dev.roozbahani.trailmetrics.data.local.repository.RouteDraftStoreImpl
 import dev.roozbahani.trailmetrics.data.local.repository.TrackingSessionStoreImpl
+import dev.roozbahani.trailmetrics.data.location.AndroidCompassRepositoryImpl
 import dev.roozbahani.trailmetrics.data.location.AndroidLocationRepositoryImpl
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
@@ -28,8 +30,8 @@ import kotlin.reflect.KClass
 
 /**
  * The Android UI-test launch seam: for one test, the app's real Koin graph with fakes only at its edges
- * ([FakeEdges]: location, directions, storage). Opt-in per test; its one production part is the module list it shares
- * with the application, `trailMetricsAppModules`.
+ * ([FakeEdges]: location, compass, directions, storage). Opt-in per test; its one production part is the module list
+ * it shares with the application, `trailMetricsAppModules`.
  *
  * `TrailMetricsApplication.onCreate` has already started the real graph and warmed it up when a test runs, so a
  * singleton built there would keep a real edge: overriding after the start is not safe. [before] therefore ends any
@@ -99,6 +101,7 @@ class FakeEdgesRule(seededActivities: List<ActivityRecord> = emptyList()) : Exte
     private fun assertRealEdges() {
         val koin = GlobalContext.get()
         assertResolvesTo<LocationRepository>(koin.get(), AndroidLocationRepositoryImpl::class)
+        assertResolvesTo<CompassRepository>(koin.get(), AndroidCompassRepositoryImpl::class)
         assertResolvesTo<DirectionsRepository>(koin.get(), DirectionsRepositoryImpl::class)
         assertResolvesTo<ActivityHistoryRepository>(koin.get(), ActivityHistoryRepositoryImpl::class)
         assertResolvesTo<TrackingSessionStore>(koin.get(), TrackingSessionStoreImpl::class)

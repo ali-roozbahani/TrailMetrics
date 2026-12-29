@@ -233,23 +233,24 @@ class TrackingScreenSnapshotTest {
     }
 
     @Test
-    fun `the picture of a session shown in 3D is flat and north up, with the dot`() {
+    fun `the picture of a session shown in 3D is flat and north up, with the flat arrow`() {
         val camera = MovingCamera(fakeMap)
         fixture.mapViewModeRepository.finishFirstRead(MapViewMode.ThreeD)
         showReachedDestination()
-        assertEquals(55f, camera.position.tilt)
-        val shapes = mutableListOf<Pair<Int, Int>>()
-        fun keepShape() = assertNotNull(fakeMap.markers.last().icon).let { shapes += it.width to it.height }
-        keepShape()
-        camera.onSnapshot = ::keepShape
+        assertEquals(60f, camera.position.tilt)
+        assertFalse(fakeMap.markers.last { it.isOnMap }.isFlat, "3D shows the solid arrow")
+        assertEquals(true, fakeMap.buildingsEnabled)
+        var pictured: Triple<Boolean, Float, Boolean?>? = null
+        camera.onSnapshot = {
+            pictured = fakeMap.markers.last { it.isOnMap }.run { Triple(isFlat, rotation, fakeMap.buildingsEnabled) }
+        }
 
         robot.clickFinish().waitForIdle()
 
         assertEquals(1, fakeMap.snapshotRequests)
         assertEquals(0f to 0f, camera.position.tilt to camera.position.bearing)
-        val (arrow, dot) = shapes
-        assertTrue(arrow.first < arrow.second, "the arrow is $arrow")
-        assertEquals(dot.first, dot.second, "the dot is round")
+        // Along the path, which leads north.
+        assertEquals(Triple(true, 0f, false), pictured, "flat, its rotation, the buildings")
     }
 
     @Test

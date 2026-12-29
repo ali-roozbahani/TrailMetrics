@@ -11,7 +11,6 @@ import com.google.android.gms.maps.internal.IUiSettingsDelegate
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
-import com.google.android.gms.maps.model.MarkerOptions
 import dev.roozbahani.trailmetrics.core.map.MAP_WORLD_SIZE_DP
 import dev.roozbahani.trailmetrics.core.map.MapWorldPoint
 import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
@@ -37,7 +36,7 @@ data class CameraMove(val position: CameraPosition, val isAnimated: Boolean)
  *
  * As the SDK does (measured on the emulator, `TrackingMapViewSwitchTest`), it takes the way from an asked target to the
  * middle of the map from the view and the padding before the move, and a new padding gives the map another target.
- * It does not lower the tilt at a low zoom, as the SDK does below 14.7 for the app's 55 degrees.
+ * It does not lower the tilt at a low zoom, as the SDK does below 15 for the app's 60 degrees.
  */
 class MovingCamera(private val fakeMap: FakeGoogleMap) {
 
@@ -59,9 +58,6 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
 
     /** The app's moves, in order. */
     val moves = mutableListOf<CameraMove>()
-
-    /** The options of each marker added to the map, in order. */
-    val markers = mutableListOf<MarkerOptions>()
 
     /** Runs when the map is asked for its picture, before it takes it. */
     var onSnapshot: () -> Unit = {}
@@ -92,10 +88,6 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
                     "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                         moveByApp(args, isAnimated = true)
                     in LISTENERS -> listen(method, args?.firstOrNull())
-                    "addMarker" -> {
-                        markers += args?.first() as MarkerOptions
-                        method.invoke(original, *args)
-                    }
                     "snapshot" -> {
                         onSnapshot()
                         method.invoke(original, *args.orEmpty())

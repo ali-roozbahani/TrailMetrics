@@ -19,7 +19,7 @@ final class TrackingMapCameraTests: XCTestCase {
     private func request(
         mode: MapViewMode = .twoD,
         isModeRead: Bool = true,
-        heading: Double? = nil,
+        travelDirection: Double? = nil,
         location: Coordinates? = nil,
         isFollowing: Bool = true,
         isSaving: Bool = false,
@@ -27,7 +27,10 @@ final class TrackingMapCameraTests: XCTestCase {
         controlsHeight: CGFloat = 88
     ) -> TrackingCameraRequest {
         TrackingCameraRequest(
-            mode: mode, isModeRead: isModeRead, heading: heading, location: location ?? here,
+            mode: mode, isModeRead: isModeRead,
+            location: DrawnLocation(
+                coordinates: location ?? here, isKnown: true, pathDirection: 30, travelDirection: travelDirection
+            ),
             isFollowing: isFollowing, isSaving: isSaving, isRecording: isRecording,
             padding: UIEdgeInsets(top: 168, left: 0, bottom: controlsHeight, right: 0), mapHeight: 874,
             coveredBottom: controlsHeight
@@ -48,19 +51,46 @@ final class TrackingMapCameraTests: XCTestCase {
 
     // MARK: - The two views
 
-    func test_2D_isFlatAndNorthUp_whateverTheHeading() {
+    private func position(of request: TrackingCameraRequest, compass: Double? = nil) -> TrackingCameraPosition {
+        request.position(target: here, zoom: TrackingZoom(), compass: compass)
+    }
+
+    func test_2D_isFlatAndNorthUp_whateverTheDirections() {
         XCTAssertEqual(
-            request(heading: 90).position(target: here, zoom: 16),
-            TrackingCameraPosition(target: here, zoom: 16, bearing: 0, viewingAngle: 0)
+            position(of: request(travelDirection: 90), compass: 120),
+            TrackingCameraPosition(target: here, zoom: 15, bearing: 0, viewingAngle: 0)
         )
     }
 
-    func test_3D_isTiltedAndTurnedByTheHeading_andNorthUpBeforeOneIsKnown() {
+    func test_3D_isCloserAndTilted_andTurnedWithTheCompass_elseTheTravel_elseNorthUp() {
+        let tilted = request(mode: .threeD, travelDirection: 90)
+
         XCTAssertEqual(
-            request(mode: .threeD, heading: 90).position(target: here, zoom: 16),
-            TrackingCameraPosition(target: here, zoom: 16, bearing: 90, viewingAngle: 55)
+            position(of: tilted, compass: 120),
+            TrackingCameraPosition(target: here, zoom: 17.5, bearing: 120, viewingAngle: 60)
         )
-        XCTAssertEqual(request(mode: .threeD).position(target: here, zoom: 16).bearing, 0)
+        XCTAssertEqual(position(of: tilted).bearing, 90)
+        XCTAssertEqual(position(of: request(mode: .threeD)).bearing, 0)
+    }
+
+    func test_eachView_keepsItsOwnZoom() {
+        var zoom = TrackingZoom()
+        zoom[.twoD] = 12
+        XCTAssertEqual(zoom[.threeD], 17.5)
+
+        zoom[.threeD] = 19
+        XCTAssertEqual(zoom[.twoD], 12)
+        XCTAssertEqual(request().position(target: here, zoom: zoom, compass: nil).zoom, 12)
+        XCTAssertEqual(request(mode: .threeD).position(target: here, zoom: zoom, compass: nil).zoom, 19)
+    }
+
+    func test_theArrowOfThePicture_isThe2DOne_inBothViews() {
+        let saving = request(mode: .threeD, travelDirection: 90, isSaving: true)
+
+        XCTAssertEqual(saving.arrowMode, .twoD)
+        XCTAssertEqual(saving.arrowDirection(compass: 120), 30, "Along the path")
+        XCTAssertEqual(request(mode: .threeD).arrowMode, .threeD)
+        XCTAssertEqual(request(mode: .threeD).arrowDirection(compass: 120), 120)
     }
 
     func test_3D_putsTheLocationIntoTheLowerThird_and2DInTheMiddleOfTheFreePart() {
@@ -101,7 +131,7 @@ final class TrackingMapCameraTests: XCTestCase {
 
     func test_aNewLocation_isFollowed_andWithReduceMotionWithoutAnimation() {
         for mode in [MapViewMode.twoD, .threeD] {
-            let (old, new) = (request(mode: mode), request(mode: mode, heading: 90, location: next))
+            let (old, new) = (request(mode: mode), request(mode: mode, travelDirection: 90, location: next))
             XCTAssertEqual(move(from: old, to: new), .follow(animated: true))
             XCTAssertEqual(move(from: old, to: new, reduceMotion: true), .follow(animated: false))
         }
@@ -188,7 +218,7 @@ final class TrackingMapCameraTests: XCTestCase {
         let moved = request(isFollowing: false)
 
         XCTAssertEqual(move(from: request(), to: moved), .none)
-        XCTAssertEqual(move(from: moved, to: request(heading: 90, location: next, isFollowing: false)), .none)
+        XCTAssertEqual(move(from: moved, to: request(travelDirection: 90, location: next, isFollowing: false)), .none)
         XCTAssertEqual(move(from: moved, to: request(isFollowing: false, controlsHeight: 200)), .none)
     }
 
@@ -243,7 +273,7 @@ final class TrackingMapCameraTests: XCTestCase {
         XCTAssertTrue(isMoreThanZoom(camera(), camera(eastPoints: -60)))
         XCTAssertTrue(isMoreThanZoom(camera(), camera(bearing: 350)))
         XCTAssertTrue(isMoreThanZoom(camera(), camera(viewingAngle: 20)))
-        XCTAssertTrue(isMoreThanZoom(camera(viewingAngle: 55), camera(viewingAngle: 30)))
+        XCTAssertTrue(isMoreThanZoom(camera(viewingAngle: 60), camera(viewingAngle: 30)))
     }
 
     func test_aPinchThatMovesTheTargetALittle_isAZoomAlone() {
@@ -276,7 +306,7 @@ final class TrackingMapCameraTests: XCTestCase {
     }
 
     func test_aTiltLoweredByZoomingOut_isAZoomAlone() {
-        XCTAssertFalse(isMoreThanZoom(camera(viewingAngle: 55), camera(zoom: 12, viewingAngle: 37)))
+        XCTAssertFalse(isMoreThanZoom(camera(viewingAngle: 60), camera(zoom: 12, viewingAngle: 37)))
     }
 
     func test_aMoveOfTheAppItself_isNeverTakenForOneByHand() {
@@ -317,47 +347,5 @@ final class TrackingMapCameraTests: XCTestCase {
         )
         XCTAssertEqual(moveAfter(following: true, zoomed: false, whole: true), .none)
         XCTAssertEqual(moveAfter(following: false, zoomed: true, whole: false), .none)
-    }
-
-    // MARK: - The heading along the path
-
-    func test_heading_isUnknownBeforeTheFirstMovement_thenFollowsThePath_andStaysWhileStanding() throws {
-        let east = Coordinates(latitude: 52.372, longitude: 4.90)
-        let standing = Coordinates(latitude: 52.372, longitude: 4.90001)
-        var heading = PathHeading()
-        heading.follow([])
-        XCTAssertNil(heading.degrees)
-        heading.follow([here])
-        XCTAssertNil(heading.degrees)
-
-        heading.follow(TrackingFixtures.movingPath)
-        XCTAssertEqual(try XCTUnwrap(heading.degrees), 0, accuracy: 0.1)
-        heading.follow(TrackingFixtures.movingPath + [east])
-        XCTAssertEqual(try XCTUnwrap(heading.degrees), 90, accuracy: 0.1)
-        let kept = heading.degrees
-        heading.follow(TrackingFixtures.movingPath + [east, standing])
-        XCTAssertEqual(heading.degrees, kept)
-    }
-
-    func test_heading_ofAnotherSession_startsAgain() {
-        var heading = PathHeading()
-        heading.follow(TrackingFixtures.movingPath)
-        heading.follow([next])
-        XCTAssertNil(heading.degrees)
-
-        heading.follow(TrackingFixtures.movingPath)
-        let far = Coordinates(latitude: 53, longitude: 5)
-        heading.follow([far, far, far, far])
-        XCTAssertNil(heading.degrees)
-    }
-}
-
-@MainActor
-final class TrackingViewModelHeadingTests: TrackingTestCase {
-
-    func test_theHeading_followsTheRecordedPath() async throws {
-        let viewModel = await makeRecordingSubject().viewModel
-
-        XCTAssertEqual(try XCTUnwrap(viewModel.pathHeading.degrees), 0, accuracy: 0.1, "The fixes go north")
     }
 }

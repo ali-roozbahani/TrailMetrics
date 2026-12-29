@@ -12,18 +12,18 @@ import SwiftUI
 struct DetailsMapPlan: Equatable {
     /// The route the activity was started on, drawn quietly under the recorded lines; empty without a plan.
     let plannedLine: [Coordinates]
-    /// One line per segment of the recorded path (`domain`'s `actualPathSegmentsToDraw`): nothing between two
-    /// segments, so a Pause leaves a gap, and a segment of fewer than two points draws nothing. An activity saved
-    /// before segments were kept is one segment.
+    /// The recorded path as the live map drew it (`domain`'s `drawnLines`): on the planned route where it was near it,
+    /// and nothing between two segments, so a Pause leaves a gap.
     let recordedLines: [[Coordinates]]
     /// The points the camera fits: the whole recorded path, then the whole plan.
     let boundsPoints: [Coordinates]
     /// The start/finish marker: the first recorded point, or the plan's when nothing was recorded.
     let startPoint: Coordinates?
 
+    /// Goes through the whole path: make it once for an activity, not in a `body`.
     init(activity: ActivityRecord) {
         plannedLine = activity.plannedRoutePoints
-        recordedLines = activity.actualPathSegmentsToDraw
+        recordedLines = activity.drawnLines().map(\.points)
         boundsPoints = activity.actualPath + activity.plannedRoutePoints
         startPoint = boundsPoints.first
     }

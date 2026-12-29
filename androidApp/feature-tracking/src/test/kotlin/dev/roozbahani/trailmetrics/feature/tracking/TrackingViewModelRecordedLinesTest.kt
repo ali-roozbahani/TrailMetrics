@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
@@ -37,7 +38,7 @@ import kotlin.test.assertSame
 
 /**
  * The lines the map draws of the recorded path: each state keeps the lines of the state before that did not change, so
- * a new location redraws one line, not the whole path (`domain`'s `pathLines`, `tm-robustness` P4).
+ * a new location redraws one line, not the whole path (`domain`'s `DrawnPath`, `tm-robustness` P4).
  */
 class TrackingViewModelRecordedLinesTest {
 
@@ -76,9 +77,11 @@ class TrackingViewModelRecordedLinesTest {
             saveActivityUseCase = SaveActivityUseCase(FakeActivityHistoryRepository(), CalorieCalculator(), clock),
             activityType = ActivityType.Running,
             plannedRoutePoints = emptyList(),
+            startPoint = START,
             clock = clock,
             snapshotFileDeleter = FakeSnapshotFileDeleter(),
             mapViewModeRepository = FakeMapViewModeRepository(),
+            compassRepository = FakeCompassRepository(),
             savedStateHandle = SavedStateHandle()
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
@@ -99,12 +102,12 @@ class TrackingViewModelRecordedLinesTest {
         val viewModel = createStartedViewModel()
         // More points than one line holds (256), so the path is drawn as two lines.
         repeat(300) { receiveLocation(Coordinates(START.latitude + it * 1e-5, START.longitude), (it + 1) * 1_000L) }
-        val before = viewModel.state.value.recordedLines
+        val before = viewModel.state.value.drawnPath.lines
         assertEquals(2, before.size)
 
         receiveLocation(Coordinates(START.latitude + 1.0, START.longitude), millisAfterStart = 400_000L)
 
-        val after = viewModel.state.value.recordedLines
+        val after = viewModel.state.value.drawnPath.lines
         assertEquals(2, after.size)
         assertSame(before[0], after[0])
         assertNotSame(before[1], after[1])
@@ -116,7 +119,7 @@ class TrackingViewModelRecordedLinesTest {
         val viewModel = createStartedViewModel()
         repeat(300) { receiveLocation(Coordinates(START.latitude + it * 1e-5, START.longitude), (it + 1) * 1_000L) }
 
-        val lines = viewModel.state.value.recordedLines
+        val lines = viewModel.state.value.drawnPath.lines
         // Each line after the first begins at the last point of the one before.
         val joined = lines.first().points + lines.drop(1).flatMap { it.points.drop(1) }
         assertEquals(viewModel.state.value.currentPath, joined)

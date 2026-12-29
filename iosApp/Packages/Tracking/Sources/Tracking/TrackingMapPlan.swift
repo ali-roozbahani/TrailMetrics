@@ -3,8 +3,8 @@
 //  Tracking
 //
 //  The map decisions that need no map: which lines are drawn, what changes between two updates and what the camera
-//  does. The recorded lines are `domain`'s `pathLines`, as Android's `recordedLines`; the camera
-//  follows the same rule as Android's `cameraPlanFor` (TrackingCameraPlan.kt).
+//  does. The recorded lines and the location are `domain`'s `DrawnPath`; the camera follows the same rule as
+//  Android's `cameraPlanFor` (TrackingCameraPlan.kt).
 //
 
 import DesignSystem
@@ -38,30 +38,53 @@ func cameraPlan(for path: [Coordinates], pathAlreadySeen: Bool, isRecording: Boo
     return .followLastPoint
 }
 
-/// Where the map shows the location: at the last fix, and nowhere before the first. The first point of a path is where
-/// the session was started, not a fix (`domain`'s `isWaitingForFirstFix`, which says nothing about a paused session).
-func trackingMarkerLocation(on path: [Coordinates]) -> Coordinates? {
-    path.count > 1 ? path.last : nil
+/// Where the session is drawn, and what is known of its direction (`domain`'s `DrawnPath`).
+struct DrawnLocation: Equatable {
+    /// Where the session was started, until its first fix.
+    var coordinates: Coordinates
+    /// False before the first fix: there is no arrow then.
+    var isKnown: Bool
+    /// Degrees clockwise from north; nil before one is known.
+    var pathDirection: Double?
+    var travelDirection: Double?
+
+    /// 2D points along the path, whatever the phone does; 3D where the phone points, as far as `compass` knows it.
+    func direction(in mode: MapViewMode, compass: Double?) -> Double {
+        switch mode {
+        case .twoD: return pathDirection ?? 0
+        case .threeD: return compass ?? travelDirection ?? 0
+        }
+    }
 }
 
-/// The heading along a recorded path (`domain`'s `nextHeading`), kept from one state to the next so that a fix costs
-/// one step and not the whole path again.
-struct PathHeading {
-    private var heading: TravelHeading?
-    private var lastPoint: Coordinates?
-    private var pointCount = 0
+extension DrawnLocation {
+    init(_ path: DrawnPath, startPoint: Coordinates) {
+        self.init(
+            coordinates: path.location ?? startPoint, isKnown: path.location != nil,
+            pathDirection: path.pathDirection?.doubleValue, travelDirection: path.travelDirection?.doubleValue
+        )
+    }
+}
 
-    /// Degrees clockwise from north; nil before the first 5 m of movement.
-    var degrees: Double? { heading?.degrees?.doubleValue }
+/// The zoom each view is followed at. Only a zoom by hand changes it, and only that of the view it is made in.
+struct TrackingZoom: Equatable {
+    private var twoD: Float = 15
+    /// Closer, so that the tilt and the buildings show.
+    private var threeD: Float = 17.5
 
-    mutating func follow(_ path: [Coordinates]) {
-        // Another session's path: from its beginning.
-        if path.count < pointCount || (pointCount > 0 && path[pointCount - 1] != lastPoint) { self = PathHeading() }
-        for point in path[pointCount...] {
-            heading = nextHeading(previous: heading, location: point)
+    subscript(mode: MapViewMode) -> Float {
+        get {
+            switch mode {
+            case .twoD: return twoD
+            case .threeD: return threeD
+            }
         }
-        pointCount = path.count
-        lastPoint = path.last
+        set {
+            switch mode {
+            case .twoD: twoD = newValue
+            case .threeD: threeD = newValue
+            }
+        }
     }
 }
 
@@ -76,14 +99,12 @@ struct TrackingCameraPosition: Equatable {
 
 /// What the camera depends on, compared from one update of the map to the next.
 struct TrackingCameraRequest: Equatable {
-    static let defaultZoom: Float = 15
-    private static let tiltedViewingAngle = 55.0
+    private static let tiltedViewingAngle = 60.0
 
     var mode: MapViewMode
     /// False while `mode` only stands in for the stored choice.
     var isModeRead: Bool
-    var heading: Double?
-    var location: Coordinates
+    var location: DrawnLocation
     /// False from a move by hand until Re-center.
     var isFollowing: Bool
     var isSaving: Bool
@@ -94,12 +115,18 @@ struct TrackingCameraRequest: Equatable {
     /// The part at the map's bottom that a whole path keeps clear of (`trackingFitInsets`).
     var coveredBottom: CGFloat
 
-    /// The camera of the chosen view on `target`: 2D is north up, 3D is tilted and turned by the heading.
-    func position(target: Coordinates, zoom: Float) -> TrackingCameraPosition {
+    /// The view the arrow is drawn for. The picture is flat and the same in both views.
+    var arrowMode: MapViewMode { isSaving ? .twoD : mode }
+
+    func arrowDirection(compass: Double?) -> Double { location.direction(in: arrowMode, compass: compass) }
+
+    /// The camera of the chosen view on `target`: 2D is north up, 3D is tilted and turned with the arrow.
+    func position(target: Coordinates, zoom: TrackingZoom, compass: Double?) -> TrackingCameraPosition {
         switch mode {
-        case .twoD: return TrackingCameraPosition(target: target, zoom: zoom, bearing: 0, viewingAngle: 0)
+        case .twoD: return TrackingCameraPosition(target: target, zoom: zoom[mode], bearing: 0, viewingAngle: 0)
         case .threeD: return TrackingCameraPosition(
-            target: target, zoom: zoom, bearing: heading ?? 0, viewingAngle: Self.tiltedViewingAngle
+            target: target, zoom: zoom[mode], bearing: location.direction(in: mode, compass: compass),
+            viewingAngle: Self.tiltedViewingAngle
         )
         }
     }
@@ -201,14 +228,6 @@ func isMoreThanZoom(from start: TrackingCameraPosition, to now: TrackingCameraPo
     return moved > reach * abs(1 - 1 / factor) + allowedPoints
 }
 
-/// The distance on the map in points: the world is a Web Mercator square of 256 points at zoom 0.
-private func mapPoints(from start: Coordinates, to end: Coordinates, zoom: Float) -> Double {
-    func northing(_ latitude: Double) -> Double { asinh(tan(latitude * .pi / 180)) / (2 * .pi) }
-    let east = (end.longitude - start.longitude).remainder(dividingBy: 360) / 360
-    let north = northing(end.latitude) - northing(start.latitude)
-    return hypot(east, north) * 256 * pow(2, Double(zoom))
-}
-
 /// The move once a gesture came to rest. After a zoom alone the location goes back to its place, at the new zoom; a
 /// touch that changed nothing leaves a whole path in view.
 func cameraMoveAfterGesture(
@@ -219,37 +238,23 @@ func cameraMoveAfterGesture(
 }
 
 /// What the tracking map shows: the planned route, its traveled segment, the recorded lines of the path (one or more
-/// per segment; nothing is drawn between two segments, so a Pause leaves a gap) and the current location marker, in the
-/// colors of `colorScheme`.
+/// per segment; nothing is drawn between two segments, so a Pause leaves a gap), in the colors of `colorScheme`.
 struct TrackingMapContent: Equatable {
     var plannedRoute: [Coordinates]
     var traveledSegment: [Coordinates]
     var recordedLines: [PathLine]
-    /// Nil while there is no location to show (`trackingMarkerLocation`).
-    var marker: Coordinates?
-    /// A dot in 2D, an arrow along `heading` in 3D.
-    var markerMode: MapViewMode
-    /// Degrees clockwise from north; nil before one is known.
-    var heading: Double?
     var colorScheme: ColorScheme
 
-    /// `recordedLines` are `domain`'s `pathLines`: a segment of fewer than two points is already left out, and two
-    /// lines are equal only when they are the same instance (a `PathLine` compares by identity).
+    /// `recordedLines` are those of `domain`'s `DrawnPath`: a segment of fewer than two points is already left out.
     init(
         plannedRoutePoints: [Coordinates],
         traveledSegment: [Coordinates],
         recordedLines: [PathLine],
-        marker: Coordinates?,
-        markerMode: MapViewMode,
-        heading: Double?,
         colorScheme: ColorScheme
     ) {
         self.plannedRoute = plannedRoutePoints
         self.traveledSegment = traveledSegmentToDraw(traveledSegment, recordedLines: recordedLines)
         self.recordedLines = recordedLines
-        self.marker = marker
-        self.markerMode = markerMode
-        self.heading = heading
         self.colorScheme = colorScheme
     }
 }
@@ -259,60 +264,34 @@ struct TrackingMapContent: Equatable {
 struct TrackingMapColors: Equatable {
     let plannedLine: UIColor
     let travelLine: UIColor
-    let locationDot: UIColor
-    let locationDotOutline = UIColor(TrailColor.mapOutlineWhite)
+    let location: UIColor
+    /// The sides of the 3D arrow, in its shade.
+    let locationWall: UIColor
+    let locationOutline = UIColor(TrailColor.mapOutlineWhite)
 
     init(colorScheme: ColorScheme) {
         let traits = UITraitCollection(userInterfaceStyle: UIUserInterfaceStyle(colorScheme))
         plannedLine = TrailColorRole.outline.uiColor.resolvedColor(with: traits)
         travelLine = TrailColorRole.primary.uiColor.resolvedColor(with: traits)
-        locationDot = TrailColorRole.location.uiColor.resolvedColor(with: traits)
+        location = TrailColorRole.location.uiColor.resolvedColor(with: traits)
+        locationWall = location.darkened(to: 0.6)
     }
 }
 
-/// A plain circular dot, as Android's `CurrentLocationMarker` (20 wide with a border of 3), rather than the SDK's pin,
-/// which reads as a place and not as a live position.
-func locationDotImage(colors: TrackingMapColors) -> UIImage {
-    let size = CGSize(width: 20, height: 20)
-    let borderWidth: CGFloat = 3
-    return UIGraphicsImageRenderer(size: size).image { context in
-        let outerRect = CGRect(origin: .zero, size: size)
-        colors.locationDotOutline.setFill()
-        context.cgContext.fillEllipse(in: outerRect)
-        colors.locationDot.setFill()
-        context.cgContext.fillEllipse(in: outerRect.insetBy(dx: borderWidth, dy: borderWidth))
+private extension UIColor {
+    func darkened(to brightness: CGFloat) -> UIColor {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return UIColor(red: red * brightness, green: green * brightness, blue: blue * brightness, alpha: alpha)
     }
 }
-
-/// The arrow of the 3D view, pointing up (north, until the marker is turned): the path of design/tracking/index.html.
-/// The location is at `locationArrowAnchor` of it.
-func locationArrowImage(colors: TrackingMapColors) -> UIImage {
-    UIGraphicsImageRenderer(size: locationArrowSize).image { context in
-        context.cgContext.translateBy(x: locationArrowOrigin.x, y: locationArrowOrigin.y)
-        let arrow = UIBezierPath()
-        arrow.move(to: CGPoint(x: 0, y: -22))
-        arrow.addLine(to: CGPoint(x: 15, y: 16))
-        arrow.addLine(to: CGPoint(x: 0, y: 8))
-        arrow.addLine(to: CGPoint(x: -15, y: 16))
-        arrow.close()
-        arrow.lineWidth = 3
-        arrow.lineJoinStyle = .round
-        colors.locationDot.setFill()
-        arrow.fill()
-        colors.locationDotOutline.setStroke()
-        arrow.stroke()
-    }
-}
-
-private let locationArrowSize = CGSize(width: 36, height: 44)
-private let locationArrowOrigin = CGPoint(x: 18, y: 25)
-let locationArrowAnchor = CGPoint(
-    x: locationArrowOrigin.x / locationArrowSize.width, y: locationArrowOrigin.y / locationArrowSize.height
-)
 
 /// What the map has to change to go from the content it shows to the new one: a line whose points differ is
-/// redrawn (or removed when it is empty now), a recorded line is redrawn only when it is not the same `PathLine` as
-/// before (a check per line that reads no point), and the marker moves, comes or goes when the location differs.
+/// redrawn (or removed when it is empty now), a recorded line is redrawn only when it is not the same as before
+/// (`isSameLine`).
 struct TrackingMapChanges: Equatable {
     var redrawsPlannedRoute: Bool
     var redrawsTraveledSegment: Bool
@@ -321,17 +300,14 @@ struct TrackingMapChanges: Equatable {
     var redrawsRecordedLines: [Int]
     /// The recorded lines from this index on are removed (a new session with fewer segments); nil removes none.
     var removesRecordedLinesFrom: Int?
-    var movesMarker: Bool
-    /// The marker becomes a dot or an arrow, or the arrow points another way.
-    var turnsMarker = false
-    /// The theme changed: every line and the marker that stay get their new color.
+    /// The theme changed: every line that stays gets its new color.
     var recolors = false
 
     // Read only by TrackingMapChangesTests (SwiftLint's analyzer saw no production reader on 2026-11-19); kept as the
     // test's one question "is anything redrawn".
     var isEmpty: Bool {
         !redrawsPlannedRoute && !redrawsTraveledSegment && redrawsRecordedLines.isEmpty
-            && removesRecordedLinesFrom == nil && !movesMarker && !turnsMarker && !recolors
+            && removesRecordedLinesFrom == nil && !recolors
     }
 }
 
@@ -342,17 +318,23 @@ func trackingMapChanges(from old: TrackingMapContent?, to new: TrackingMapConten
     return TrackingMapChanges(
         redrawsPlannedRoute: (old?.plannedRoute ?? []) != new.plannedRoute,
         redrawsTraveledSegment: (old?.traveledSegment ?? []) != new.traveledSegment,
-        redrawsRecordedLines: newLines.indices.filter { $0 >= oldLines.count || oldLines[$0] !== newLines[$0] },
+        redrawsRecordedLines: newLines.indices.filter {
+            $0 >= oldLines.count || !isSameLine(oldLines[$0], newLines[$0])
+        },
         removesRecordedLinesFrom: oldLines.count > newLines.count ? newLines.count : nil,
-        movesMarker: old?.marker != new.marker,
-        turnsMarker: old.map { $0.markerMode != new.markerMode || $0.heading != new.heading } ?? false,
         recolors: old.map { $0.colorScheme != new.colorScheme } ?? false
     )
 }
 
+/// A line that ends with its segment is another instance with the same points. The points are read only of a line that
+/// is another instance, so of one or two for a fix.
+private func isSameLine(_ old: PathLine, _ new: PathLine) -> Bool {
+    old === new || old.points == new.points
+}
+
 /// The drawing order of the map's overlays, lowest first (`zIndex`). The lines are no longer all created in
 /// one fixed order on every update, so the order is stated: a planned route that arrives after the recorded
-/// line (a restored session) must not be drawn over it, and the position dot stays on top of every line.
+/// line (a restored session) must not be drawn over it, and the arrow stays on top of every line.
 enum TrackingMapLayer {
     static let plannedRoute: Int32 = 0
     static let traveledSegment: Int32 = 1

@@ -47,8 +47,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.fail
 
 /**
- * The screenshots of the ten states of design/tracking/spec.md on Android, light and dark, portrait and landscape, and
- * six of them at font scale 2: screenshot-only, run on demand, as [RouteSpecScreenshotTest] (epic tracking-redesign
+ * The screenshots of the eleven states of design/tracking/spec.md on Android, light and dark, portrait and landscape,
+ * and six of them at font scale 2: screenshot-only, run on demand, as [RouteSpecScreenshotTest] (epic tracking-redesign
  * S3, D13). Without the instrumentation argument `trackingSpecScreenshots=true` every test skips itself. On demand,
  * from the repository root:
  *
@@ -61,9 +61,9 @@ import kotlin.test.fail
  *
  * Two flows on [FakeEdgesRule]'s graph. A session from Route's Start waits for its first fix, cannot start, and after
  * another Start is stopped under 200 m. A stored run of 1.8 km along a planned route is offered at the launch, records
- * on after Resume and completes its route after the second one ([ScriptedLocation]). The phone is turned once the
- * Tracking screen is open. The theme is the system's night mode, the large text the system's font scale; they and the
- * turn are undone after each test.
+ * on after Resume, leaves its route after the second one and completes it after the last ([ScriptedLocation]). The
+ * phone is turned once the Tracking screen is open. The theme is the system's night mode, the large text the system's
+ * font scale; they and the turn are undone after each test.
  */
 @RunWith(AndroidJUnit4::class)
 class TrackingSpecScreenshotTest {
@@ -172,13 +172,11 @@ class TrackingSpecScreenshotTest {
         }
     }
 
-    /** The other seven states; at large text without tracking.recording-3d. */
+    /** The other eight states; at large text without tracking.recording-3d and tracking.off-route. */
     private fun sessionStates(look: Look) {
         runBlocking { fakeEdges.edges.trackingSessionStore.save(STORED_SESSION) }
-        val location = ScriptedLocation(
-            { FIXES_AHEAD.forEach { emit(fix(it)) } },
-            { FIXES_TO_THE_END.forEach { emit(fix(it)) } }
-        )
+        val offRoute = FIXES_OFF_ROUTE.takeUnless { look.large }
+        val location = ScriptedLocation(*listOfNotNull(FIXES_AHEAD, offRoute, FIXES_TO_THE_END).toScripts())
         launchApp(look, location) {
             waitFor(By.text("Resume"), "the stored session is not offered")
             turn()
@@ -200,8 +198,19 @@ class TrackingSpecScreenshotTest {
             waitFor(By.text("Paused"), "no tracking.paused chip")
             shot("tracking.paused")
             if (look.large && look.landscape) mapMovedOverStackedControls()
+            if (!look.large) offRoute()
             stopSheetAndCompleted()
         }
+    }
+
+    /** From tracking.paused and back to it. */
+    private fun offRoute() {
+        waitFor(By.text("Resume"), "no Resume").click()
+        waitUntil("the session did not leave the route") { trackingMetrics()?.path?.last() == FIXES_OFF_ROUTE.last() }
+        waitFor(By.text("Pause"), "no Pause")
+        shot("tracking.off-route")
+        waitFor(By.text("Pause"), "no Pause").click()
+        waitFor(By.text("Paused"), "the session is not paused off the route")
     }
 
     /** Resume and Stop are stacked at this size, which leaves Re-center the least room of all looks. */
@@ -373,6 +382,11 @@ class TrackingSpecScreenshotTest {
         }
     }
 
+    private fun List<List<Coordinates>>.toScripts() =
+        map<_, suspend FlowCollector<LocationUpdate>.(suspend () -> Unit) -> Unit> { fixes ->
+            { fixes.forEach { emit(fix(it)) } }
+        }.toTypedArray()
+
     private class SavedProfile : UserProfileRepository {
         override suspend fun getUserProfile(): UserProfile = UserProfile(weightKg = 70.0)
 
@@ -406,8 +420,9 @@ class TrackingSpecScreenshotTest {
         val PORTRAIT_PAN = (0.3f to 0.5f) to (0.6f to 0.6f)
         val LANDSCAPE_PAN = (0.2f to 0.72f) to (0.38f to 0.66f)
 
+        /** Without an accuracy: the fixes of a script come at once, and with one they would be jumps, not steps. */
         fun fix(at: Coordinates) =
-            LocationUpdate.Success(at, speedMetersPerSecond = 2.8f, accuracyMeters = 5f)
+            LocationUpdate.Success(at, speedMetersPerSecond = 2.8f, accuracyMeters = null)
 
         // The same run as shared-uitest's `UiTestFixtures.plannedSession`, so both apps' pictures show the same.
         val PLANNED_ROUTE = listOf(
@@ -427,7 +442,7 @@ class TrackingSpecScreenshotTest {
             Coordinates(52.5125, 13.3470)
         )
 
-        /** Up to 50 m beside [PLANNED_ROUTE], so that the map shows both lines. */
+        /** Up to 59 m beside [PLANNED_ROUTE]: the map shows it on the route where it is near, else beside it. */
         val RECORDED_PATH = listOf(
             Coordinates(52.51250, 13.34700),
             Coordinates(52.51278, 13.34872),
@@ -467,7 +482,11 @@ class TrackingSpecScreenshotTest {
         /** After the first Resume: 22 m on. */
         val FIXES_AHEAD = listOf(RECORDED_PATH.last(), Coordinates(52.51002, 13.35245))
 
-        /** After the second: to 10 m before the route's end. */
+        /** After the second: 45 m beside the route. */
+        val FIXES_OFF_ROUTE =
+            listOf(FIXES_AHEAD.last(), Coordinates(52.51025, 13.35225), Coordinates(52.51055, 13.35210))
+
+        /** After the last: to 10 m before the route's end. */
         val FIXES_TO_THE_END =
             listOf(FIXES_AHEAD.last()) + PLANNED_ROUTE.subList(10, 13) + Coordinates(52.51242, 13.34708)
     }

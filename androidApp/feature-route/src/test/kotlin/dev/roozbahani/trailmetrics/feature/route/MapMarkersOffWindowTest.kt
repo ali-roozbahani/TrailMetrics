@@ -59,8 +59,8 @@ class MapMarkersOffWindowTest {
                     CompositionLocalProvider(LocalView provides viewOffWindow) {
                         StartFinishMarker(coordinates = POINT, title = "Start")
                         WaypointMarker(point = RoutePoint(POINT, 0), number = 1, description = "Waypoint", onClick = {})
-                        CurrentLocationMarker(coordinates = POINT)
-                        CurrentLocationMarker(coordinates = POINT, isArrow = true)
+                        CurrentLocationMarker(coordinates = POINT, direction = 0.0)
+                        CurrentLocationMarker(coordinates = POINT, direction = 0.0, mapBearing = 0.0)
                     }
                 }
             }

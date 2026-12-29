@@ -7,6 +7,7 @@ import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.RouteProgress
 import dev.roozbahani.trailmetrics.domain.model.SessionEndedByItself
 import dev.roozbahani.trailmetrics.domain.model.TrackingEvent
+import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.finishedState
 import dev.roozbahani.trailmetrics.domain.model.pausedState
@@ -264,50 +265,16 @@ class TrackingSessionManager(
     private fun observeLocation() {
         locationObservationJob?.cancel()
         val sessionRouteCompletion = routeCompletion
+        val positionFilter = _state.value.trackedMetrics()?.let { metrics ->
+            PositionFilter(_sessionDetails.value?.activityType, metrics.lastUpdateElapsedRealtimeMillis)
+        }
+        val fixEvents = FixEvents(positionFilter, speedCalculator)
         locationObservationJob = scope.launch {
             locationRepository.observeLocationUpdates().collect { update ->
                 when (update) {
                     is LocationUpdate.Success -> {
                         consecutiveUnavailableCount = 0
-                        // One read per fix: the speed and the accounting see the same moment.
-                        val fixElapsedRealtimeMillis = clock.elapsedRealtimeMillis()
-                        val speed = speedCalculator.calculate(
-                            coordinates = update.coordinates,
-                            elapsedRealtimeMillis = fixElapsedRealtimeMillis,
-                            reportedSpeedMetersPerSecond = update.speedMetersPerSecond,
-                            accuracyMeters = update.accuracyMeters
-                        )
-                        _state.dispatch(
-                            updateTrackingStateUseCase,
-                            TrackingEvent.LocationReceived(
-                                coordinates = update.coordinates,
-                                elapsedRealtimeMillis = fixElapsedRealtimeMillis,
-                                speedMetersPerSecond = speed
-                            )
-                        )
-                        val completion = sessionRouteCompletion.tracker.update(update.coordinates, _state.value)
-                        if (sessionRouteCompletion.hasPlan) _routeProgress.value = completion.progress
-                        if (completion.reachedNow) {
-                            // Not stop(), which would also end a session that a Stop request paused since the state
-                            // was read above, and leave the request without a session to answer for.
-                            val finished = unsavedSessionWarning.endSessionWith {
-                                _state.finishIfTracking(updateTrackingStateUseCase, clock)
-                            }
-                            if (finished == null) {
-                                sessionRouteCompletion.tracker.onEndNotTaken()
-                            } else {
-                                locationObservationJob?.cancel()
-                                trackingServiceLauncher.stop()
-                                // This coroutine is cancelled now: trySend does not suspend.
-                                _sessionsEndedByItself.trySend(
-                                    SessionEndedByItself(
-                                        distanceMeters = finished.metrics.distanceMeters,
-                                        elapsedMillis = finished.metrics.elapsedMillis,
-                                        finishedState = finished
-                                    )
-                                )
-                            }
-                        }
+                        onFix(update, fixEvents, sessionRouteCompletion)
                     }
 
                     is LocationUpdate.Unavailable -> {
@@ -322,6 +289,41 @@ class TrackingSessionManager(
         }
     }
 
+    private fun onFix(
+        fix: LocationUpdate.Success,
+        fixEvents: FixEvents,
+        sessionRouteCompletion: SessionRouteCompletion
+    ) {
+        // One read per fix: the speed and the accounting see the same moment.
+        val fixEvent = fixEvents.eventFor(fix, clock.elapsedRealtimeMillis(), _state.value.trackedMetrics())
+        _state.dispatch(updateTrackingStateUseCase, fixEvent.event)
+        if (!fixEvent.isUsable) return
+
+        // Also for a fix that is not recorded because the user stands: the route can end where he stands.
+        val completion = sessionRouteCompletion.tracker.update(fix.coordinates, _state.value)
+        if (sessionRouteCompletion.hasPlan) _routeProgress.value = completion.progress
+        if (!completion.reachedNow) return
+        // Not stop(), which would also end a session that a Stop request paused since the state was read above, and
+        // leave the request without a session to answer for.
+        val finished = unsavedSessionWarning.endSessionWith {
+            _state.finishIfTracking(updateTrackingStateUseCase, clock)
+        }
+        if (finished == null) {
+            sessionRouteCompletion.tracker.onEndNotTaken()
+        } else {
+            locationObservationJob?.cancel()
+            trackingServiceLauncher.stop()
+            // The collector's coroutine is cancelled now: trySend does not suspend.
+            _sessionsEndedByItself.trySend(
+                SessionEndedByItself(
+                    distanceMeters = finished.metrics.distanceMeters,
+                    elapsedMillis = finished.metrics.elapsedMillis,
+                    finishedState = finished
+                )
+            )
+        }
+    }
+
     /** One session's [tracker] and whether it has a plan; immutable, so a collector can hold it safely. */
     private class SessionRouteCompletion(val tracker: RouteCompletionTracker, val hasPlan: Boolean)
 
@@ -329,6 +331,11 @@ class TrackingSessionManager(
         const val TAG = "TrackingSessionManager"
         const val UNAVAILABLE_THRESHOLD = 3
     }
+}
+
+private fun TrackingState.trackedMetrics(): TrackingMetrics? = when (this) {
+    is TrackingState.Tracking -> metrics
+    is TrackingState.Idle, is TrackingState.Paused, is TrackingState.Finished -> null
 }
 
 private fun MutableStateFlow<TrackingState>.dispatch(useCase: UpdateTrackingStateUseCase, newEvent: TrackingEvent) {

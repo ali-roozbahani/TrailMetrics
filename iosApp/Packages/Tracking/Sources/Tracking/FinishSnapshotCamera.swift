@@ -24,7 +24,7 @@ enum FinishSnapshotCamera {
     /// Around the image's centre, 76 pt under the card's top: the chips end at about 40 pt, the values begin at about
     /// 122.
     private static let cardFreeHeight: CGFloat = 64
-    /// Room for the position dot and the card's round corners.
+    /// Room for the arrow and the card's round corners.
     private static let pathSideMargins: CGFloat = 48
 
     /// The picture's camera on a path that fits at `zoom` around `center`: flat and north up, whatever the map shows.
