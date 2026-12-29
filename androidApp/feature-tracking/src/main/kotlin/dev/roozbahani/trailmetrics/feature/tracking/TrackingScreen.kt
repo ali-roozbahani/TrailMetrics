@@ -348,7 +348,7 @@ fun TrackingScreen(
             camera.holdForPicture(paddingAtTap)
             snapshotScope.launch {
                 try {
-                    // The picture has the dot in both views: the second frame comes after the arrow was replaced.
+                    // The picture has the flat arrow in both views: the second frame comes after it was put there.
                     repeat(2) { withFrameNanos { } }
                     val filePath = map.finishSnapshot(
                         path = state.currentPath,
@@ -544,6 +544,8 @@ private fun TrackingMap(
     onMapReady: (GoogleMap) -> Unit
 ) {
     val padding = contentPadding()
+    // The picture is flat and the same in both views.
+    val isSolid = state.mapViewMode == MapViewMode.ThreeD && !isSaving
     TrailGoogleMap(
         cameraPositionState = camera.positionState,
         modifier = Modifier.onSizeChanged(onSizeChanged),
@@ -554,7 +556,8 @@ private fun TrackingMap(
             // Nobody moves the map away under the picture.
             gesturesEnabled = !isSaving,
             // While following, a pinch zooms around the location instead of moving it away.
-            panWhileZoomingEnabled = !camera.isFollowing
+            panWhileZoomingEnabled = !camera.isFollowing,
+            buildingsEnabled = isSolid
         )
     ) {
         // In the map's own composition, so it runs when the map was given this padding.
@@ -578,8 +581,7 @@ private fun TrackingMap(
             ShownLocationMarker(
                 camera = camera,
                 last = ShownLocation(location, state.drawnPath.pathDirection ?: 0.0),
-                // The picture is flat and the same in both views.
-                isArrow = state.mapViewMode == MapViewMode.ThreeD && !isSaving
+                isSolid = isSolid
             )
         }
 
@@ -594,9 +596,13 @@ private fun TrackingMap(
 
 /** On its own, as the shown location changes in every frame of a move. [last] is shown until there is one. */
 @Composable
-private fun ShownLocationMarker(camera: TrackingCamera, last: ShownLocation, isArrow: Boolean) {
+private fun ShownLocationMarker(camera: TrackingCamera, last: ShownLocation, isSolid: Boolean) {
     val shown = camera.shownLocation ?: last
-    CurrentLocationMarker(coordinates = shown.coordinates, isArrow = isArrow, heading = shown.heading)
+    CurrentLocationMarker(
+        coordinates = shown.coordinates,
+        direction = shown.heading,
+        mapBearing = if (isSolid) camera.positionState.position.bearing.toDouble() else null
+    )
 }
 
 /** Hands [camera] each new [request] and each change of the map's camera. */

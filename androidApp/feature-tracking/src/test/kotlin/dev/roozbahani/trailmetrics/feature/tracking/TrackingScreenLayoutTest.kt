@@ -382,7 +382,7 @@ class TrackingScreenLayoutTest {
     }
 
     @Test
-    fun `there is no location dot before the first fix and none when recording could not start`() {
+    fun `there is no location before the first fix and none when recording could not start`() {
         show(WAITING)
         assertEquals(emptyList(), fakeMap.markers)
         assertTrue(fakeMap.cameraMoves > 0, "the camera shows the start point")
@@ -393,9 +393,10 @@ class TrackingScreenLayoutTest {
 
         shown = RECORDING
         composeRule.waitForIdle()
-        val dot = fakeMap.markers.single()
-        assertTrue(dot.isOnMap)
-        assertEquals(PATH.last().latitude, assertNotNull(dot.position).latitude)
+        val arrow = fakeMap.markers.single()
+        assertTrue(arrow.isOnMap)
+        assertEquals(PATH.last().latitude, assertNotNull(arrow.position).latitude)
+        assertTrue(fakeMap.polylines.all { it.zIndex < arrow.zIndex }, "the arrow is above every line")
     }
 
     private fun findView(isWanted: (View) -> Boolean): View? {

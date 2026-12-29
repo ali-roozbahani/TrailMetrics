@@ -156,7 +156,7 @@ class TrackingScreenCameraTest {
     }
 
     @Test
-    fun `3D is tilted and turned by the heading, with an arrow along it`() {
+    fun `3D is tilted, turned along the path and has buildings, and 2D has a flat arrow along the path`() {
         fixture.mapViewModeRepository.finishFirstRead(MapViewMode.ThreeD)
         fixture.sessionManager.start(START, ActivityType.Running, emptyList())
         fixture.receiveFirstFixAtStart()
@@ -165,13 +165,18 @@ class TrackingScreenCameraTest {
 
         assertCameraAt(FAR_EAST)
         assertView(tilt = 55f, bearing = 90f)
-        val arrow = camera.markers.last()
-        assertEquals(90f, arrow.rotation, 0.1f)
-        assertTrue(arrow.isFlat)
+        // Upright on the screen: the map turns, and the image has the arrow's turn on it.
+        val solid = fakeMap.markers.last { it.isOnMap }
+        assertEquals(false to 0f, solid.isFlat to solid.rotation)
+        assertEquals(true, fakeMap.buildingsEnabled)
 
         robot.clickMapView(R.string.cd_switch_to_2d).waitForIdle()
         assertCameraAt(FAR_EAST)
         assertView(tilt = 0f, bearing = 0f)
+        val flat = fakeMap.markers.last { it.isOnMap }
+        assertTrue(flat.isFlat)
+        assertEquals(90f, flat.rotation, 0.1f)
+        assertEquals(false, fakeMap.buildingsEnabled)
     }
 
     @Test

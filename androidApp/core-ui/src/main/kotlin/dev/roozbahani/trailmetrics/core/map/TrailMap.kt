@@ -21,6 +21,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.ComposeMapColorScheme
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 
 /**
@@ -47,6 +48,7 @@ fun TrailGoogleMap(
     content: @Composable () -> Unit
 ) {
     val uiSettings = remember(controls) { controls.toUiSettings() }
+    val properties = remember(controls.buildingsEnabled) { controls.toProperties() }
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -65,6 +67,7 @@ fun TrailGoogleMap(
         },
         onMapLoaded = onMapLoaded,
         onMapClick = onMapClick,
+        properties = properties,
         uiSettings = uiSettings,
         contentPadding = controls.contentPadding,
         mapColorScheme = if (isDarkTheme) ComposeMapColorScheme.DARK else ComposeMapColorScheme.LIGHT,
@@ -99,7 +102,7 @@ internal fun CameraPosition.withoutPadding(
  * the screen covers with its own content; [zoomControlsEnabled] false hides the SDK's zoom controls for a screen that
  * draws its own or has no place for them, and [compassEnabled] false the compass of a turned map. [gesturesEnabled]
  * false keeps the user from moving the map, and [panWhileZoomingEnabled] false keeps the middle of the map in its place
- * while he zooms or turns it.
+ * while he zooms or turns it. [buildingsEnabled] shows the buildings as solids, which a tilted map needs to look like one.
  */
 @Immutable
 data class TrailMapControls(
@@ -107,8 +110,11 @@ data class TrailMapControls(
     val zoomControlsEnabled: Boolean = true,
     val compassEnabled: Boolean = true,
     val gesturesEnabled: Boolean = true,
-    val panWhileZoomingEnabled: Boolean = true
+    val panWhileZoomingEnabled: Boolean = true,
+    val buildingsEnabled: Boolean = false
 )
+
+internal fun TrailMapControls.toProperties() = MapProperties(isBuildingEnabled = buildingsEnabled)
 
 internal fun TrailMapControls.toUiSettings() = MapUiSettings(
     compassEnabled = compassEnabled,

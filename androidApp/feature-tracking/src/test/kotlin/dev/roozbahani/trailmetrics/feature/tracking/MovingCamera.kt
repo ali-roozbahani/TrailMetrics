@@ -11,7 +11,6 @@ import com.google.android.gms.maps.internal.IUiSettingsDelegate
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
-import com.google.android.gms.maps.model.MarkerOptions
 import dev.roozbahani.trailmetrics.core.map.MAP_WORLD_SIZE_DP
 import dev.roozbahani.trailmetrics.core.map.MapWorldPoint
 import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
@@ -60,9 +59,6 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     /** The app's moves, in order. */
     val moves = mutableListOf<CameraMove>()
 
-    /** The options of each marker added to the map, in order. */
-    val markers = mutableListOf<MarkerOptions>()
-
     /** Runs when the map is asked for its picture, before it takes it. */
     var onSnapshot: () -> Unit = {}
 
@@ -92,10 +88,6 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
                     "animateCamera", "animateCameraWithCallback", "animateCameraWithDurationAndCallback" ->
                         moveByApp(args, isAnimated = true)
                     in LISTENERS -> listen(method, args?.firstOrNull())
-                    "addMarker" -> {
-                        markers += args?.first() as MarkerOptions
-                        method.invoke(original, *args)
-                    }
                     "snapshot" -> {
                         onSnapshot()
                         method.invoke(original, *args.orEmpty())

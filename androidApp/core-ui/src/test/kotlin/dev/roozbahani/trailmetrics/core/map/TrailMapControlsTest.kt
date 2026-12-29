@@ -25,6 +25,12 @@ class TrailMapControlsTest {
     }
 
     @Test
+    fun `the buildings are shown only for a screen that asks for them`() {
+        assertFalse(TrailMapControls().toProperties().isBuildingEnabled)
+        assertTrue(TrailMapControls(buildingsEnabled = true).toProperties().isBuildingEnabled)
+    }
+
+    @Test
     fun `a screen without a place for them hides the SDK's zoom controls and its compass`() {
         val settings = TrailMapControls(zoomControlsEnabled = false, compassEnabled = false).toUiSettings()
 

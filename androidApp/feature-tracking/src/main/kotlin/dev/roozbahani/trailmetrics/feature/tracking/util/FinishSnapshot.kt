@@ -116,7 +116,7 @@ private val CARD_IMAGE_HEIGHT = 248.dp
 /** Around the image's centre, 76 dp under the card's top: the chips end at about 40 dp, the values begin at 122. */
 private val CARD_FREE_HEIGHT = 64.dp
 
-/** Room for the position dot and the card's round corners. */
+/** Room for the location's arrow and the card's round corners. */
 private val PATH_SIDE_MARGINS = 48.dp
 
 /** A short path is not shown closer than the live map shows it. */

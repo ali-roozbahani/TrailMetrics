@@ -30,7 +30,9 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
 - **`map/`**: Google Maps Compose components — `TrailGoogleMap`,
   `MapKeeper` (keeps a screen's map while the screen is away; Route's over a visit to History),
   `MapWorldPoint` (where a point is on the map's Mercator world, to place a camera before a map exists),
-  `RoutePolyline`, `RoutePolylines` (one line per segment of a recorded path), `CurrentLocationMarker`, `StartFinishMarker`. These wrap
+  `RoutePolyline`, `RoutePolylines` (the lines of a recorded path as `domain`'s `DrawnPath` gives them),
+  `CurrentLocationMarker` (the live location as an arrow: flat in 2D, solid in 3D; `LocationArrow.kt` draws both),
+  `StartFinishMarker`. These wrap
   `com.google.maps.android.compose`, which has no iOS equivalent (iOS map
   UI is implemented natively in Swift, in the relevant `iosApp/Packages/*`
   package).
