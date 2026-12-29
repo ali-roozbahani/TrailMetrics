@@ -9,6 +9,8 @@ import SharedKit
 @MainActor
 public class DetailsViewModel: ObservableObject {
     @Published public private(set) var activity: ActivityRecord?
+    /// What the map draws of `activity`; set before it.
+    private(set) var mapPlan: DetailsMapPlan?
     @Published public private(set) var isLoading = true
     @Published public private(set) var errorMessage: String?
 
@@ -36,7 +38,10 @@ public class DetailsViewModel: ObservableObject {
 
         Task {
             do {
-                activity = try await activityHistoryRepository.getActivity(id: activityId)
+                let loaded = try await activityHistoryRepository.getActivity(id: activityId)
+                // Off the main actor: it goes through a path of many thousand points.
+                mapPlan = await Task.detached { loaded.map { DetailsMapPlan(activity: $0) } }.value
+                activity = loaded
             } catch {
                 errorMessage = HistoryErrorMessage.general
             }

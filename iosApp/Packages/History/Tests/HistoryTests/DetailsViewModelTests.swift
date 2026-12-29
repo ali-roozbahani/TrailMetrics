@@ -3,7 +3,7 @@
 //  HistoryTests
 //
 
-import History
+@testable import History
 import SharedKit
 import TestSupport
 import XCTest
@@ -35,6 +35,7 @@ final class DetailsViewModelTests: XCTestCase {
         await waitUntil { !viewModel.isLoading }
 
         XCTAssertEqual(viewModel.activity?.id, 42)
+        XCTAssertEqual(viewModel.mapPlan, DetailsMapPlan(activity: .fixture(id: 42)))
         XCTAssertEqual(repository.requestedIds, [42])
     }
 
