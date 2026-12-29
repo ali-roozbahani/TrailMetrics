@@ -96,7 +96,7 @@ class TrackingScreenLayoutTest {
                     if (isShown) {
                         TrackingScreen(
                             state = shown,
-                            elapsedMillis = { elapsed },
+                            liveValues = TrackingLiveValues(elapsedMillis = { elapsed }, compassHeading = { null }),
                             onAction = {},
                             initialStartPoint = START,
                             snackBarHostState = snackBarHostState,

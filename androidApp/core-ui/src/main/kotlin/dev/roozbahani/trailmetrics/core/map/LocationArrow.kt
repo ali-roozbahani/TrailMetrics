@@ -46,8 +46,10 @@ internal fun DrawScope.drawFlatArrow(color: Color) {
  */
 internal fun DrawScope.drawSolidArrow(color: Color, turn: Double) {
     val unit = size.width / SolidArrowSize.width.value
-    val (tip, right, notch, left) = SOLID_ARROW.map { it.onTiltedGround(turn) * unit + at(SolidArrowAnchor) }
-    val top = polygon(listOf(tip, right, notch, left))
+    val corners = SOLID_ARROW.map { it.onTiltedGround(turn) * unit + at(SolidArrowAnchor) }
+    val (tip, right, notch) = corners
+    val left = corners.last()
+    val top = polygon(corners)
     val wall = Color(color.red * WALL_BRIGHTNESS, color.green * WALL_BRIGHTNESS, color.blue * WALL_BRIGHTNESS)
 
     translate(top = SHADOW_DEPTH * unit) { drawPath(top, Color.Black, alpha = 0.22f) }

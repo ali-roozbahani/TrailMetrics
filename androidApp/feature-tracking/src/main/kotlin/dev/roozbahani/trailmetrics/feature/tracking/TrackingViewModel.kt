@@ -18,6 +18,7 @@ import dev.roozbahani.trailmetrics.domain.model.availableControls
 import dev.roozbahani.trailmetrics.domain.model.canBeSaved
 import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
 import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.route.DrawnPath
@@ -62,9 +63,11 @@ class TrackingViewModel(
     private val saveActivityUseCase: SaveActivityUseCase,
     private val activityType: ActivityType,
     private val plannedRoutePoints: List<Coordinates>,
+    private val startPoint: Coordinates,
     private val clock: Clock,
     private val snapshotFileDeleter: SnapshotFileDeleter,
     mapViewModeRepository: MapViewModeRepository,
+    compassRepository: CompassRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -111,6 +114,16 @@ class TrackingViewModel(
     private val mapViewChoice = MapViewChoice(mapViewModeRepository, viewModelScope) {
         _events.send(TrackingEvent.ShowError(RouteUiError.General))
     }
+
+    /**
+     * Where the phone points while the map is in 3D; null in 2D and while the compass gives none. Collected by the Root
+     * only while the screen is visible, which is what runs the sensor. Apart from [state], as
+     * [displayedElapsedMillis] is: it changes many times a second.
+     */
+    val compassHeading: Flow<Double?> = compassRepository.headingWhile(
+        isNeeded = mapViewChoice.mode.map { it == MapViewMode.ThreeD },
+        near = { trackingSessionManager.currentState.value.sessionMetrics()?.path?.lastOrNull() ?: startPoint }
+    )
 
     /** As the manager's `locationIssues`: an issue that nothing collects is dropped. */
     private val locationIssueEvents = MutableSharedFlow<TrackingEvent>(extraBufferCapacity = 1)
@@ -486,6 +499,10 @@ data class TrackingScreenState(
 
     val currentMetrics: TrackingMetrics?
         get() = trackingState.sessionMetrics()
+
+    /** The place the map follows: before the first fix it is where the session was started; null without a session. */
+    val followedPlace: Coordinates?
+        get() = drawnPath.location ?: currentPath.lastOrNull()
 
     /**
      * The speed the metrics panel shows: `domain`'s rule (current while Tracking, the average once it stops), and 0

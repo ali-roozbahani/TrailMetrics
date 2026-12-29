@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import androidx.lifecycle.SavedStateHandle
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
@@ -87,9 +88,11 @@ class TrackingViewModelPlannedRouteTest {
         saveActivityUseCase = SaveActivityUseCase(FakeActivityHistoryRepository(), CalorieCalculator(), clock),
         activityType = ActivityType.Cycling,
         plannedRoutePoints = plannedRoutePoints,
+        startPoint = START,
         clock = clock,
         snapshotFileDeleter = FakeSnapshotFileDeleter(),
         mapViewModeRepository = FakeMapViewModeRepository(),
+        compassRepository = FakeCompassRepository(),
         savedStateHandle = SavedStateHandle()
     ).also { testScheduler.runCurrent() }
 

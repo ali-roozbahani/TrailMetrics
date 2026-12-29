@@ -10,6 +10,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.LocationRepository
 import dev.roozbahani.trailmetrics.domain.route.RouteDraftStore
@@ -25,9 +26,9 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The edges of the app's graph that a UI-test flow replaces: the device's location, the directions service and the
- * storage. Everything else of the graph (use cases, `TrackingSessionManager`, ViewModels, navigation) stays real.
- * Each fake is hand-written (`tm-testing`), keeps its state in memory, uses no clock and no delay, and touches
+ * The edges of the app's graph that a UI-test flow replaces: the device's location and compass, the directions service
+ * and the storage. Everything else of the graph (use cases, `TrackingSessionManager`, ViewModels, navigation) stays
+ * real. Each fake is hand-written (`tm-testing`), keeps its state in memory, uses no clock and no delay, and touches
  * neither the network nor the device's Room database.
  */
 class FakeEdges(seededActivities: List<ActivityRecord>) {
@@ -40,6 +41,7 @@ class FakeEdges(seededActivities: List<ActivityRecord>) {
     /** Overrides the same types that `data`'s modules bind (`initKoin`); loaded after them, so these win. */
     val module: Module = module {
         single<LocationRepository> { location }
+        single<CompassRepository> { NoCompassRepository() }
         single<DirectionsRepository> { directions }
         single<ActivityHistoryRepository> { activityHistory }
         single<TrackingSessionStore> { trackingSessionStore }
@@ -63,6 +65,11 @@ class FakeLocationRepository(
         val DEFAULT_LOCATION = Coordinates(47.0, 8.0)
         private const val UPDATE_BUFFER = 16
     }
+}
+
+/** A device without a compass, so that the emulator's sensors do not turn the map of a test. */
+class NoCompassRepository : CompassRepository {
+    override fun observeHeading(near: Coordinates): Flow<Double?> = MutableStateFlow(null)
 }
 
 /** A closed route for any request: the start, the waypoints in order and the start again. */

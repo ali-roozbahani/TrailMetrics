@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeSnapshotFileDeleter
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
@@ -10,6 +11,7 @@ import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.RouteError
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -63,6 +65,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
     val activityHistoryRepository = FakeActivityHistoryRepository()
     val store = FakeTrackingSessionStore()
     val mapViewModeRepository = FakeMapViewModeRepository(MapViewMode.TwoD)
+    val compass = FakeCompassRepository()
 
     /** When set, clearing the stored session suspends until it is completed. */
     var storeClearGate: CompletableDeferred<Unit>? = null
@@ -95,6 +98,7 @@ class TrackingScreenFixture(private val snapshotDispatcher: CoroutineDispatcher 
                     single { sessionManager }
                     single<UserProfileRepository> { userProfileRepository }
                     single<MapViewModeRepository> { mapViewModeRepository }
+                    single<CompassRepository> { compass }
                     single { CalorieCalculator() }
                     single { TrackingMetricsUseCase(get()) }
                     single<Clock> { clock }

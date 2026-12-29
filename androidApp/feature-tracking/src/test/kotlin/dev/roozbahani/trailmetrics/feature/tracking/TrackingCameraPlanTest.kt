@@ -56,15 +56,23 @@ class TrackingCameraPlanTest {
     fun `2D is flat and north up whatever the direction, and its arrow points along the path`() {
         val east = following.copy(pathDirection = 90.0, travelDirection = 80.0)
 
-        assertEquals(CameraPosition(TARGET, 16f, 0f, 0f), east.positionAt(TARGET, zoom = 16f))
-        assertEquals(90.0, east.direction)
-        assertEquals(0.0, following.direction, "north before the direction is known")
+        assertEquals(CameraPosition(TARGET, 16f, 0f, 0f), east.positionAt(TARGET, zoom = 16f, direction = 90.0))
+        assertEquals(90.0, east.directionFor(compassHeading = 200.0), "2D has no use for the compass")
+        assertEquals(0.0, following.directionFor(compassHeading = 200.0), "north before the direction is known")
     }
 
     @Test
-    fun `3D is tilted by 55 degrees and turned by the heading, and north up before one is known`() {
-        assertEquals(CameraPosition(TARGET, 16f, 55f, 90f), in3D.copy(travelDirection = 90.0).positionAt(TARGET, zoom = 16f))
-        assertEquals(CameraPosition(TARGET, 16f, 55f, 0f), in3D.positionAt(TARGET, zoom = 16f))
+    fun `3D is tilted by 60 degrees and turned to the direction`() {
+        assertEquals(CameraPosition(TARGET, 16f, 60f, 90f), in3D.positionAt(TARGET, zoom = 16f, direction = 90.0))
+    }
+
+    @Test
+    fun `3D points along the compass, without it along the way traveled, and north before that is known`() {
+        val east = in3D.copy(pathDirection = 80.0, travelDirection = 90.0)
+
+        assertEquals(200.0, east.directionFor(compassHeading = 200.0))
+        assertEquals(90.0, east.directionFor(compassHeading = null))
+        assertEquals(0.0, in3D.directionFor(compassHeading = null))
     }
 
     @Test
@@ -174,8 +182,8 @@ class TrackingCameraPlanTest {
     @Test
     fun `a move that keeps the view and the padding is asked for as it is`() {
         val padding = PaddingValues(top = 420.dp, bottom = 88.dp)
-        val now = CameraPosition(LatLng(HERE.latitude, FAR_EAST.longitude), 15f, 55f, 90f)
-        val position = CameraPosition(TARGET, 15f, 55f, 90f)
+        val now = CameraPosition(LatLng(HERE.latitude, FAR_EAST.longitude), 15f, 60f, 90f)
+        val position = CameraPosition(TARGET, 15f, 60f, 90f)
 
         assertEquals(position, positionToAskFor(position, padding, now, padding))
     }
@@ -185,11 +193,11 @@ class TrackingCameraPlanTest {
         val flat = PaddingValues(top = 168.dp, bottom = 88.dp)
         val tilted = PaddingValues(top = 420.dp, bottom = 88.dp)
         val flatView = CameraPosition(TARGET, 15f, 0f, 0f)
-        val tiltedView = CameraPosition(TARGET, 15f, 55f, 90f)
+        val tiltedView = CameraPosition(TARGET, 15f, 60f, 90f)
 
-        // 40 dp under the middle in 2D. In 3D, which looks east, 166 dp under it: 289.4 on the tilted ground.
-        assertAsked(east = 289.4, south = 40.0, positionToAskFor(tiltedView, tilted, flatView, flat))
-        assertAsked(east = -289.4, south = -40.0, positionToAskFor(flatView, flat, tiltedView, tilted))
+        // 40 dp under the middle in 2D. In 3D, which looks east, 166 dp under it: 332.0 on the tilted ground.
+        assertAsked(east = 332.0, south = 40.0, positionToAskFor(tiltedView, tilted, flatView, flat))
+        assertAsked(east = -332.0, south = -40.0, positionToAskFor(flatView, flat, tiltedView, tilted))
     }
 
     @Test
@@ -206,11 +214,11 @@ class TrackingCameraPlanTest {
         val padding = PaddingValues(top = 200.dp)
         val asked = { zoom: Float ->
             val view = CameraPosition(TARGET, zoom, 0f, 0f)
-            val tilted = CameraPosition(TARGET, zoom, 55f, 0f)
+            val tilted = CameraPosition(TARGET, zoom, 60f, 0f)
             askedBeside(positionToAskFor(tilted, padding, view, padding)).second * 2.0.pow(zoom - 15.0)
         }
 
-        listOf(10f to 30.0, 13f to 41.25, 14f to 45.0, 15f to 55.0, 16f to 55.0).forEach { (zoom, tilt) ->
+        listOf(10f to 30.0, 13f to 41.25, 14f to 45.0, 15f to 60.0, 16f to 60.0).forEach { (zoom, tilt) ->
             assertEquals(100 - 100 / cos(Math.toRadians(tilt)), asked(zoom), 0.1, "at zoom $zoom")
         }
     }
@@ -368,7 +376,7 @@ class TrackingCameraPlanTest {
         assertMoreThanZoom(camera(), camera(eastDp = -60.0))
         assertMoreThanZoom(camera(), camera(bearing = 350f))
         assertMoreThanZoom(camera(), camera(tilt = 20f))
-        assertMoreThanZoom(camera(tilt = 55f), camera(tilt = 30f))
+        assertMoreThanZoom(camera(tilt = 60f), camera(tilt = 30f))
     }
 
     @Test
@@ -394,7 +402,7 @@ class TrackingCameraPlanTest {
     @Test
     fun `a touch that hardly moves the map and a tilt lowered by zooming out are no move`() {
         assertZoomAlone(camera(bearing = 359f), camera(bearing = 1f, eastDp = 5.0))
-        assertZoomAlone(camera(tilt = 55f), camera(zoom = 12f, tilt = 37f))
+        assertZoomAlone(camera(tilt = 60f), camera(zoom = 12f, tilt = 37f))
     }
 
     @Test

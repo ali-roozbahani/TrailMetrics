@@ -17,6 +17,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.navigation.AppRoute
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
@@ -30,6 +31,7 @@ import dev.roozbahani.trailmetrics.domain.model.LocationUpdate
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.UserProfileRepository
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
@@ -141,6 +143,7 @@ class RecreatedTrackingScreenTest {
                     single { manager }
                     single<UserProfileRepository> { FakeUserProfileRepository(UserProfile(weightKg = 70.0)) }
                     single<MapViewModeRepository> { FakeMapViewModeRepository() }
+                    single<CompassRepository> { FakeCompassRepository() }
                     single { CalorieCalculator() }
                     single { TrackingMetricsUseCase(get()) }
                     single<Clock> { clock }

@@ -16,6 +16,7 @@ import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.CalorieCalculator
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeTrackingServiceLauncher
@@ -81,9 +82,11 @@ class TrackingViewModelStoredSessionTest {
             saveActivityUseCase = SaveActivityUseCase(activityHistoryRepository, CalorieCalculator(), clock),
             activityType = ActivityType.Cycling,
             plannedRoutePoints = emptyList(),
+            startPoint = START,
             clock = clock,
             snapshotFileDeleter = FakeSnapshotFileDeleter(),
             mapViewModeRepository = FakeMapViewModeRepository(),
+            compassRepository = FakeCompassRepository(),
             savedStateHandle = SavedStateHandle()
         )
         testScheduler.runCurrent()

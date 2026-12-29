@@ -36,7 +36,7 @@ data class CameraMove(val position: CameraPosition, val isAnimated: Boolean)
  *
  * As the SDK does (measured on the emulator, `TrackingMapViewSwitchTest`), it takes the way from an asked target to the
  * middle of the map from the view and the padding before the move, and a new padding gives the map another target.
- * It does not lower the tilt at a low zoom, as the SDK does below 14.7 for the app's 55 degrees.
+ * It does not lower the tilt at a low zoom, as the SDK does below 15 for the app's 60 degrees.
  */
 class MovingCamera(private val fakeMap: FakeGoogleMap) {
 

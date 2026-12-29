@@ -52,7 +52,7 @@ class TrackingWindowTest {
                     if (isShown) {
                         TrackingScreen(
                             state = state,
-                            elapsedMillis = { 0L },
+                            liveValues = TrackingLiveValues(elapsedMillis = { 0L }, compassHeading = { null }),
                             onAction = {},
                             initialStartPoint = START,
                             snackBarHostState = remember { SnackbarHostState() },

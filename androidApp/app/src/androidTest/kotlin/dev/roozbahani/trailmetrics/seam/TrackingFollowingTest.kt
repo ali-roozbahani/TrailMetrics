@@ -47,7 +47,7 @@ class TrackingFollowingTest {
             sendFixTowards(heading)
             val nextFixAt = System.currentTimeMillis() + FIX_INTERVAL_MS
             while (System.currentTimeMillis() < nextFixAt) {
-                val shown = assertNotNull(map.capture().locationShape(dark = false), "no arrow in a move").middle
+                val shown = assertNotNull(map.capture().locationShape(dark = false), "no arrow in a move").center
                 if (shown.distanceTo(place) > farthest.distanceTo(place)) farthest = shown
                 pictures++
             }

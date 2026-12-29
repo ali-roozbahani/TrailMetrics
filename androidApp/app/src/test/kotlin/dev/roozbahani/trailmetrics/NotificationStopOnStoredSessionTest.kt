@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
 import dev.roozbahani.trailmetrics.core.testing.FakeMapViewModeRepository
@@ -44,6 +45,7 @@ import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.repository.ActivityHistoryRepository
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
@@ -154,6 +156,7 @@ class NotificationStopOnStoredSessionTest {
                     single<SnapshotFileDeleter> { FakeSnapshotFileDeleter(deleteFromDisk = false) }
                     single<UserProfileRepository> { FakeUserProfileRepository(UserProfile(weightKg = 70.0)) }
                     single<MapViewModeRepository> { FakeMapViewModeRepository() }
+                    single<CompassRepository> { FakeCompassRepository() }
                     single<ThemeModeRepository> { FakeThemeModeRepository() }
                     factory { GetCurrentLocationUseCase(locationRepository) }
                     factory { GenerateClosedRouteUseCase(NoDirections) }

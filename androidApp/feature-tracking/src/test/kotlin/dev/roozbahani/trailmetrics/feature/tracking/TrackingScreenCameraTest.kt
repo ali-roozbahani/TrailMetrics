@@ -164,7 +164,7 @@ class TrackingScreenCameraTest {
         showScreen()
 
         assertCameraAt(FAR_EAST)
-        assertView(tilt = 55f, bearing = 90f)
+        assertView(tilt = 60f, bearing = 90f)
         // Upright on the screen: the map turns, and the image has the arrow's turn on it.
         val solid = fakeMap.markers.last { it.isOnMap }
         assertEquals(false to 0f, solid.isFlat to solid.rotation)
@@ -214,7 +214,7 @@ class TrackingScreenCameraTest {
         robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
 
         assertCameraAt(NEXT)
-        assertEquals(setOf(0f, 55f), camera.moves.map { it.position.tilt }.toSet())
+        assertEquals(setOf(0f, 60f), camera.moves.map { it.position.tilt }.toSet())
         assertTrue(camera.moves.none { it.isAnimated }, "the moves: ${camera.moves}")
     }
 
@@ -288,6 +288,51 @@ class TrackingScreenCameraTest {
     }
 
     @Test
+    fun `each view keeps its own zoom, and a pinch changes only the one it happens in`() {
+        showWalkedSession()
+        moveByHand(CameraPosition(camera.position.target, 14f, 0f, 0f))
+        assertEquals(14f, camera.position.zoom)
+
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+        assertEquals(17.5f, camera.position.zoom)
+        moveByHand(CameraPosition(camera.position.target, 18f, 60f, 0f))
+        robot.assertRecenterShown(false).recreateActivity()
+        assertEquals(18f, camera.position.zoom)
+
+        robot.clickMapView(R.string.cd_switch_to_2d).waitForIdle()
+        assertEquals(14f, camera.position.zoom)
+        robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
+        assertEquals(18f, camera.position.zoom)
+        assertCameraAt(NEXT)
+    }
+
+    @Test
+    fun `a pan on the way to 3D changes neither zoom`() {
+        showWalkedSession()
+        composeRule.mainClock.autoAdvance = false
+        robot.clickMapView(R.string.cd_switch_to_3d)
+        repeat(20) { composeRule.mainClock.advanceTimeByFrame() }
+        val onTheWay = composeRule.runOnIdle { camera.position }
+        assertTrue(onTheWay.zoom > 15.1f && onTheWay.zoom < 17.4f, "on the way: $onTheWay")
+        composeRule.runOnUiThread {
+            camera.startByHand()
+            camera.moveByHandTo(onTheWay)
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        val panned = LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude)
+        composeRule.runOnUiThread {
+            camera.moveByHandTo(CameraPosition(panned, onTheWay.zoom, onTheWay.tilt, onTheWay.bearing))
+            camera.comeToRest()
+        }
+        composeRule.mainClock.autoAdvance = true
+        robot.waitForIdle().assertRecenterShown(true).clickRecenter().waitForIdle()
+
+        assertEquals(17.5f, camera.position.zoom)
+        robot.clickMapView(R.string.cd_switch_to_2d).waitForIdle()
+        assertEquals(15f, camera.position.zoom)
+    }
+
+    @Test
     fun `a location that comes during a pinch waits for its end`() {
         showWalkedSession()
         onMap { camera.startByHand() }
@@ -310,8 +355,8 @@ class TrackingScreenCameraTest {
         robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle().assertRecenterShown(true)
 
         assertCameraAt(ELSEWHERE)
-        assertView(tilt = 55f, bearing = 0f)
-        assertEquals(16f, camera.position.zoom)
+        assertView(tilt = 60f, bearing = 0f)
+        assertEquals(17.5f, camera.position.zoom, "3D has a zoom of its own")
         fixture.receiveLocation(END, millisAfterStart = 90_000L)
         robot.waitForIdle()
         assertCameraAt(ELSEWHERE)
@@ -347,7 +392,7 @@ class TrackingScreenCameraTest {
     fun `a turn of the phone keeps the chosen view and the stopped following`() {
         showWalkedSession()
         robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
-        val panned = CameraPosition(LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude), camera.position.zoom, 55f, 0f)
+        val panned = CameraPosition(LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude), camera.position.zoom, 60f, 0f)
         moveByHand(panned)
         robot.assertRecenterShown(true)
         val moves = camera.moves.size
@@ -365,7 +410,7 @@ class TrackingScreenCameraTest {
         camera.ignoresPadding = true
         showWalkedSession()
         robot.clickMapView(R.string.cd_switch_to_3d).waitForIdle()
-        val panned = CameraPosition(LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude), camera.position.zoom, 55f, 0f)
+        val panned = CameraPosition(LatLng(ELSEWHERE.latitude, ELSEWHERE.longitude), camera.position.zoom, 60f, 0f)
         moveByHand(panned)
         robot.assertRecenterShown(true)
         robot.clickStop().waitForIdle().assertStopSheetShown()
@@ -423,7 +468,7 @@ class TrackingScreenCameraTest {
             val composition = remember { ++compositions }
             TrackingScreen(
                 state = if (composition == 1) live else rebuilt,
-                elapsedMillis = { 0L },
+                liveValues = TrackingLiveValues(elapsedMillis = { 0L }, compassHeading = { null }),
                 onAction = {},
                 initialStartPoint = START,
                 snackBarHostState = remember { SnackbarHostState() },
@@ -460,7 +505,7 @@ class TrackingScreenCameraTest {
         showWalkedSession()
         fixture.receiveLocation(END, millisAfterStart = 90_000L)
         robot.waitForIdle().clickMapView(R.string.cd_switch_to_3d).waitForIdle()
-        moveByHand(CameraPosition(camera.position.target, 17f, 55f, 0f))
+        moveByHand(CameraPosition(camera.position.target, 17f, 60f, 0f))
         val before = camera.position to fakeMap.padding
 
         failToSave()

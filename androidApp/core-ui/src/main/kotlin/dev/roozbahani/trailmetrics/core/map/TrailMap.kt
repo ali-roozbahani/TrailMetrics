@@ -102,7 +102,7 @@ internal fun CameraPosition.withoutPadding(
  * the screen covers with its own content; [zoomControlsEnabled] false hides the SDK's zoom controls for a screen that
  * draws its own or has no place for them, and [compassEnabled] false the compass of a turned map. [gesturesEnabled]
  * false keeps the user from moving the map, and [panWhileZoomingEnabled] false keeps the middle of the map in its place
- * while he zooms or turns it. [buildingsEnabled] shows the buildings as solids, which a tilted map needs to look like one.
+ * while he zooms or turns it. [buildingsEnabled] shows the buildings as solids, for a tilted map.
  */
 @Immutable
 data class TrailMapControls(

@@ -122,7 +122,7 @@ internal val ScrimLight = Color(0xFF000000)
 internal val ScrimDark = Color(0xFF000000)
 
 /**
- * The white outline of the map pins and of the location's arrow, the same in both themes. It has no token, and `onPrimary`
- * cannot stand in for it: that role is dark green in the dark theme.
+ * The white outline of the map pins and of the location's arrow, the same in both themes. It has no token, and
+ * `onPrimary` cannot stand in for it: that role is dark green in the dark theme.
  */
 val MapOutlineWhite = Color(0xFFFFFFFF)

@@ -12,8 +12,8 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
  * The live location: an arrow along [direction], in degrees clockwise from north, above every line of the map. A tap on
  * it does nothing.
  *
- * Without [mapBearing] it is the flat arrow of the 2D view, which lies on the map. With it, it is the solid arrow of the
- * 3D view, drawn as it looks on a map that is tilted and turned to [mapBearing].
+ * Without [mapBearing] it is the flat arrow of the 2D view, which lies on the map. With it, it is the solid arrow of
+ * the 3D view, drawn as it looks on a map that is tilted and turned to [mapBearing].
  */
 @Composable
 fun CurrentLocationMarker(coordinates: Coordinates, direction: Double, mapBearing: Double? = null) {

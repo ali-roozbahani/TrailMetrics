@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics
 
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
+import dev.roozbahani.trailmetrics.core.testing.FakeCompassRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.FakeLocationRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeLogger
@@ -18,6 +19,7 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.Route
 import dev.roozbahani.trailmetrics.domain.model.TravelMode
+import dev.roozbahani.trailmetrics.domain.repository.CompassRepository
 import dev.roozbahani.trailmetrics.domain.repository.DirectionsRepository
 import dev.roozbahani.trailmetrics.domain.repository.MapViewModeRepository
 import dev.roozbahani.trailmetrics.domain.repository.ThemeModeRepository
@@ -83,6 +85,7 @@ internal class FakeGraphRule : ExternalResource() {
         single { RepeatRouteRequests() }
         factory { repeatPositionFrom(locationRepository) }
         single<MapViewModeRepository> { FakeMapViewModeRepository(MapViewMode.TwoD) }
+        single<CompassRepository> { FakeCompassRepository() }
         single<Clock> { FakeClock() }
         single { CalorieCalculator() }
         single { TrackingMetricsUseCase(get()) }

@@ -237,7 +237,7 @@ class TrackingScreenSnapshotTest {
         val camera = MovingCamera(fakeMap)
         fixture.mapViewModeRepository.finishFirstRead(MapViewMode.ThreeD)
         showReachedDestination()
-        assertEquals(55f, camera.position.tilt)
+        assertEquals(60f, camera.position.tilt)
         assertFalse(fakeMap.markers.last { it.isOnMap }.isFlat, "3D shows the solid arrow")
         assertEquals(true, fakeMap.buildingsEnabled)
         var pictured: Triple<Boolean, Float, Boolean?>? = null

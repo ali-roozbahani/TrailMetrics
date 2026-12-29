@@ -202,7 +202,8 @@ class TrackingFollowingTest {
         val frames = nextFrames(5)
 
         assertAgree(frames)
-        assertTrue(frames.all { it.camera.bearing == 0f || abs(it.camera.bearing - 90f) < 0.1f }, "no frame between: $frames")
+        val bearings = frames.map { it.camera.bearing }
+        assertTrue(bearings.all { it == 0f || abs(it - 90f) < 0.1f }, "no frame between: $bearings")
         assertAt(EAST_OF_NEXT, frames.last().marker)
     }
 
@@ -213,7 +214,7 @@ class TrackingFollowingTest {
     @Test
     fun `on a map moved by hand the arrow still glides and the camera stays`() {
         showFollowedSession(MapViewMode.ThreeD)
-        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 55f, 0f)
+        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 60f, 0f)
         onMap { camera.startByHand() }
         onMap { camera.moveByHandTo(panned) }
         onMap { camera.comeToRest() }
@@ -232,7 +233,7 @@ class TrackingFollowingTest {
         showFollowedSession(MapViewMode.ThreeD)
         fixture.receiveLocation(EAST_OF_NEXT, millisAfterStart = 90_000L)
         nextFrames(20)
-        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 55f, 0f)
+        val panned = CameraPosition(LatLng(NEXT.latitude + 0.002, NEXT.longitude), camera.position.zoom, 60f, 0f)
         onMap { camera.startByHand() }
         onMap { camera.moveByHandTo(panned) }
         onMap { camera.comeToRest() }
@@ -278,7 +279,7 @@ class TrackingFollowingTest {
     fun `a touch that the background cut off does not hold back the fixes after the return`() {
         showFollowedSession(MapViewMode.ThreeD)
         // Less than a pan, and the map of a stopped screen never says that it came to rest.
-        val touched = CameraPosition(LatLng(NEXT.latitude + 0.0002, NEXT.longitude), camera.position.zoom, 55f, 0f)
+        val touched = CameraPosition(LatLng(NEXT.latitude + 0.00003, NEXT.longitude), camera.position.zoom, 60f, 0f)
         onMap { camera.startByHand() }
         onMap { camera.moveByHandTo(touched) }
 
