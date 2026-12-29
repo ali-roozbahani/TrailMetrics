@@ -28,10 +28,6 @@ data class TrackingMetrics(
     val pathSegments: List<List<Coordinates>>
         get() = pathSegmentsOf(path, pathSegmentStarts)
 
-    /** The segments a map draws: those of two or more points. */
-    val pathSegmentsToDraw: List<List<Coordinates>>
-        get() = pathSegments.drawable()
-
     val averageSpeedMetersPerSecond: Float?
         get() = if (elapsedMillis > 0) {
             (distanceMeters / (elapsedMillis / 1000.0)).toFloat()

@@ -130,6 +130,14 @@ class DrawnPathTest {
     }
 
     @Test
+    fun `a segment of one point draws no line`() {
+        val path = listOf(at(0, 0), at(0, 10), at(0, 40), at(0, 80), at(0, 90))
+        val drawn = DrawnPath.of(emptyList()).after(path, segmentStarts = listOf(2, 3))
+
+        assertEquals(listOf(path.take(2), path.drop(3)), drawn.points())
+    }
+
+    @Test
     fun `point by point gives the same lines as at once and keeps the unchanged ones`() {
         val route = (0..90).map { onCircle(it * 4.0) }
         val path = (0..900).map { onCircle(it * 0.4, radius = 400.0 + (it % 9)) }

@@ -10,6 +10,7 @@ import dev.roozbahani.trailmetrics.domain.model.TravelMode
 import dev.roozbahani.trailmetrics.domain.model.calculateRouteProgress
 import dev.roozbahani.trailmetrics.domain.model.toSummary
 import dev.roozbahani.trailmetrics.domain.route.DrawnPath
+import dev.roozbahani.trailmetrics.domain.route.drawnLines
 import dev.roozbahani.trailmetrics.domain.tracking.RouteCompletionTracker
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
@@ -214,7 +215,7 @@ class UiTestFakesTest {
                 deleter.resolve(record.snapshotFilePath)?.let { NSData.dataWithContentsOfFile(it) } != null
             }
             assertEquals(listOf(true, true, true, false), hasImage)
-            records.forEach { assertEquals(2, it.actualPathSegmentsToDraw.size, "lines of ${it.id}") }
+            records.forEach { assertEquals(2, it.drawnLines().size, "lines of ${it.id}") }
         }
 
     @Test

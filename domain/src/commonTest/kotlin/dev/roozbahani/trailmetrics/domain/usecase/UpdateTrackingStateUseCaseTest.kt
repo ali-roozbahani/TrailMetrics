@@ -258,7 +258,6 @@ class UpdateTrackingStateUseCaseTest {
 
         val metrics = assertIs<TrackingState.Tracking>(state).metrics
         assertEquals(listOf(listOf(point1, point2), listOf(point3, point4)), metrics.pathSegments)
-        assertEquals(listOf(listOf(point1, point2), listOf(point3, point4)), metrics.pathSegmentsToDraw)
     }
 
     @Test
@@ -271,7 +270,6 @@ class UpdateTrackingStateUseCaseTest {
 
         val metrics = assertIs<TrackingState.Tracking>(state).metrics
         assertEquals(listOf(listOf(point1), listOf(point2, point3)), metrics.pathSegments)
-        assertEquals(listOf(listOf(point2, point3)), metrics.pathSegmentsToDraw)
     }
 
     @Test

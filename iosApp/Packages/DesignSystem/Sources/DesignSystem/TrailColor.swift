@@ -107,7 +107,7 @@ public enum TrailColor {
     public static let location = TrailColorRole.location.color
     public static let scrim = TrailColorRole.scrim.color
 
-    /// White in both themes, for the outline of the map pins and of the location dot. No token has this value in both
-    /// themes (`on-primary` is dark green in the dark one), so it is not a `TrailColorRole`.
+    /// White in both themes, for the outline of the map pins and of the location's arrow. No token has this value in
+    /// both themes (`on-primary` is dark green in the dark one), so it is not a `TrailColorRole`.
     public static let mapOutlineWhite = Color.white
 }

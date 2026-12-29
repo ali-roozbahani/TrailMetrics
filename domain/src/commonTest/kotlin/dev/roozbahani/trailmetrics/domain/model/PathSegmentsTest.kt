@@ -39,7 +39,7 @@ class PathSegmentsTest {
     }
 
     @Test
-    fun `a one-point segment is kept but not drawn`() {
+    fun `a one-point segment is kept`() {
         val metrics = TrackingMetrics(
             elapsedMillis = 0,
             lastUpdateElapsedRealtimeMillis = 0,
@@ -49,11 +49,10 @@ class PathSegmentsTest {
         )
 
         assertEquals(listOf(listOf(a), listOf(b, c)), metrics.pathSegments)
-        assertEquals(listOf(listOf(b, c)), metrics.pathSegmentsToDraw)
     }
 
     @Test
-    fun `a path of one point is one segment and draws nothing`() {
+    fun `a path of one point is one segment`() {
         val metrics = TrackingMetrics(
             elapsedMillis = 0,
             lastUpdateElapsedRealtimeMillis = 0,
@@ -62,7 +61,6 @@ class PathSegmentsTest {
         )
 
         assertEquals(listOf(listOf(a)), metrics.pathSegments)
-        assertEquals(emptyList(), metrics.pathSegmentsToDraw)
     }
 
     @Test
@@ -71,13 +69,7 @@ class PathSegmentsTest {
         val withoutStarts = activity(listOf(a, b, c, d), emptyList())
 
         assertEquals(listOf(listOf(a, b), listOf(c, d)), withStarts.actualPathSegments)
-        assertEquals(listOf(listOf(a, b), listOf(c, d)), withStarts.actualPathSegmentsToDraw)
         assertEquals(listOf(listOf(a, b, c, d)), withoutStarts.actualPathSegments)
-    }
-
-    @Test
-    fun `an activity with an empty path has no segment to draw`() {
-        assertEquals(emptyList(), activity(emptyList(), emptyList()).actualPathSegmentsToDraw)
     }
 
     private fun activity(path: List<Coordinates>, starts: List<Int>) = ActivityRecord(
