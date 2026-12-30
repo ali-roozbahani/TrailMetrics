@@ -4,6 +4,7 @@ import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.route.RepeatRouteRequests
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -38,6 +39,26 @@ class RepeatRouteUseCaseTest {
 
         assertFalse(requests.take(older))
         assertEquals(ActivityType.Walking, requests.pending.value?.activityType)
+    }
+
+    @Test
+    fun `an equal route requested right after the first was taken is handed over too`() = runTest {
+        var takenCount = 0
+        backgroundScope.launch {
+            requests.pending.collect { pending ->
+                if (pending != null && requests.take(pending)) {
+                    takenCount += 1
+                    // Before the collector reads the state again, so it never sees that nothing was pending in between.
+                    if (takenCount == 1) repeatRoute()(activity(ActivityType.Cycling))
+                }
+            }
+        }
+
+        repeatRoute()(activity(ActivityType.Cycling))
+        testScheduler.runCurrent()
+
+        assertEquals(2, takenCount)
+        assertNull(requests.pending.value)
     }
 
     @Test
