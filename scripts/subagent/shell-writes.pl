@@ -4,6 +4,8 @@
 #   w<TAB><file>   the target of an output redirect, a file of `tee` or `sed -i`, or the target of `cp` or `mv`
 #   d<TAB><file>   the same for a target that can only be a directory (`cp -t <dir>`)
 #   c<TAB><dir>    a `cd`, so that the caller can tell where a relative path behind it leads
+#   u<TAB><text>   one of these whose name is spelled so that it is not read: `$'...'`, a `~` that is not the home directory, or a tab or a
+#                  line break in the name; the caller refuses it
 # A word with a variable, a substitution, a glob or a brace list is no readable name and is left out, and so is what a script, `xargs` or
 # another program writes: `dd`, `install`, `ln`, `touch`, `truncate`, a `w` inside a sed script, a command behind `timeout` or behind an
 # option of `env`, and text piped into a shell. Not a shell: quotes, escapes, comments, `[[ ]]`, `(( ))`, `${ }`, `$( )`, backticks, `<( )`,
@@ -15,7 +17,18 @@ use warnings;
 my $HOME = $ENV{HOME} // '';
 my $shell_started = 0; # a command read since it was last reset is a shell, which may read its input as a script
 
-sub out { my ($kind, $word) = @_; print "$kind\t$word\n" unless $word =~ /[\t\n]/; }
+sub out {
+    my ($kind, $word) = @_;
+    $kind = 'u' if $word =~ s/[\t\n]/ /g;
+    print "$kind\t$word\n";
+}
+
+# Prints a finding for a word: under $kind when it is readable, as `u` when it is spelled oddly, else (a variable, a glob) nothing.
+sub report {
+    my ($kind, $word) = @_;
+    return unless $word;
+    if ($word->[2]) { out('u', $word->[0]) } elsif ($word->[1] && $word->[0] ne '') { out($kind, $word->[0]) }
+}
 
 # The text from $$pos to the bracket that closes $open (`(` or `{`), which was read before it; $$pos ends behind that bracket.
 sub nested {
@@ -77,10 +90,10 @@ sub substitutions {
     }
 }
 
-# One word at $$pos: [value, readable].
+# One word at $$pos: [value, readable, oddly spelled].
 sub word {
     my ($s, $pos) = @_;
-    my ($w, $ok, $n) = ('', 1, length $$s);
+    my ($w, $ok, $n, $odd) = ('', 1, length $$s, 0);
     my $start = $$pos;
     my $subst = sub { $ok = 0; substitution($s, $pos, shift) }; # in or outside double quotes
     while ($$pos < $n) {
@@ -90,6 +103,13 @@ sub word {
         if ($c eq '\\') {
             my $next = substr($$s, $$pos++, 1);
             $w .= $next unless $next eq "\n";
+        } elsif ($c eq '$' && substr($$s, $$pos, 1) eq "'") { # $'...' has escapes of its own
+            my $start = ++$$pos;
+            while ($$pos < $n && substr($$s, $$pos, 1) ne "'") { $$pos += substr($$s, $$pos, 1) eq '\\' ? 2 : 1 }
+            $w .= substr($$s, $start, $$pos - $start);
+            $$pos++;
+            $odd = 1;
+        } elsif ($c eq '$' && substr($$s, $$pos, 1) eq '"') { # $"..." is read as "..."
         } elsif ($c eq "'") {
             my $e = index($$s, "'", $$pos);
             $e = $n if $e < 0;
@@ -107,10 +127,10 @@ sub word {
             $w .= $c;
         }
     }
-    if ($ok && substr($$s, $start, 1) eq '~') {
-        if ($HOME ne '' && $w =~ m{^~(/|$)}) { $w =~ s/^~/$HOME/ } else { $ok = 0 }
+    if (substr($$s, $start, 1) eq '~') {
+        if ($HOME ne '' && $w =~ m{^~(/|$)}) { $w =~ s/^~/$HOME/ } else { $odd = 1 }
     }
-    return [$w, $ok];
+    return [$w, $ok && !$odd, $odd];
 }
 
 # The files of `tee`, `sed -i`, `cp` and `mv`, a `cd`, and the text of a shell's -c.
@@ -124,14 +144,18 @@ sub command {
     return unless @w;
     my $name = (shift @w)->[0];
     $name =~ s{.*/}{};
-    my $file = sub { my ($kind, $word) = @_; out($kind, $word->[0]) if $word && $word->[1] && $word->[0] ne '' };
+    my $file = \&report;
     if ($name eq 'cd' || $name eq 'pushd') { shift @w while @w && $w[0][0] =~ /^-./; $file->('c', $w[0]); return }
-    if ($name eq 'eval') { scan(join ' ', map { $_->[0] } @w) unless grep { !$_->[1] } @w; return }
+    if ($name eq 'eval') {
+        my ($odd) = grep { $_->[2] } @w;
+        if ($odd) { report('w', $odd) } elsif (!grep { !$_->[1] } @w) { scan(join ' ', map { $_->[0] } @w) }
+        return;
+    }
     if ($name =~ /^(?:ba|z|da)?sh$/) {
         $shell_started = 1;
         for (my $i = 0; $i < $#w; $i++) {
             my $text = $w[$i][0];
-            if ($text =~ /^-[A-Za-z]*c[A-Za-z]*$/) { scan($w[$i + 1][0]) if $w[$i + 1][1]; last }
+            if ($text =~ /^-[A-Za-z]*c[A-Za-z]*$/) { if ($w[$i + 1][1]) { scan($w[$i + 1][0]) } else { report('w', $w[$i + 1]) if $w[$i + 1][2] } last }
             if ($text =~ /^[-+][A-Za-z]*[oO]$/) { $i++ } elsif ($text !~ /^[-+]/) { last }
         }
         return;
@@ -151,7 +175,7 @@ sub command {
             } elsif ($text =~ /^-[nErsuzal]*[ef]$/ || $text =~ /^--(?:expression|file)$/) { $script = 1; $i++ }
             elsif ($text =~ /^-[nErsuzal]*[ef]./ || $text =~ /^--(?:expression|file)=/) { $script = 1 }
         } elsif ($name ne 'tee') {
-            if ($text =~ /^--target-directory=(.+)/) { $target = [$1, $word->[1]] }
+            if ($text =~ /^--target-directory=(.+)/) { $target = [$1, $word->[1], $word->[2]] }
             elsif ($text =~ /^-[A-Za-z]*t$/ || $text eq '--target-directory') { $target = $w[++$i] }
         }
     }
@@ -230,7 +254,7 @@ sub scan {
             $pos++ while substr($s, $pos, 1) =~ /^[ \t]$/;
             my $word = word(\$s, \$pos);
             next if $operator =~ />&$/ && $word->[0] =~ /^(?:\d+-?|-)$/; # a file descriptor
-            out('w', $word->[0]) if $word->[1] && $word->[0] ne '';
+            report('w', $word);
         }
         elsif ($c =~ /[;&|()]/) { $end->(); $pos++ }
         elsif ($c eq '<') { $pos++; next if substr($s, $pos, 1) eq '&'; $pos++ while substr($s, $pos, 1) =~ /^[ \t]$/; word(\$s, \$pos) }

@@ -8,7 +8,7 @@ the task branch, runs the local review and the gate, pushes, opens the PR, watch
 the queue (sections 3 to 9). A subagent does none of these: `explorer` has only `Read`, `Grep` and
 `Glob`; `implementer` has no tool to start a subagent and a guard hook
 (`scripts/subagent/guard.sh`) that refuses a push, `gh`, the queue, the gate and every other script of
-the orchestrator and any write outside its allowed paths; `pr-reviewer` is section 4. Whatever a
+the orchestrator and any write outside its allowed paths and its git-ignored log and scratch folders in `build/`; `pr-reviewer` is section 4. Whatever a
 subagent reports is a claim: the orchestrator reads the diff and the gate decides.
 
 **`explorer`: an open-ended search, or output that would be large** (where is X handled, which files

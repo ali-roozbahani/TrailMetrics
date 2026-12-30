@@ -109,7 +109,7 @@
 # its text names and that is neither an allowed path nor in the worker's scratch folder `build/worker-scratch` or its log folder
 # `build/worker-logs`: the target of an output redirect, a file of `tee` or `sed -i`, the target of `cp` or `mv`
 # (scripts/subagent/shell-writes.pl reads them). `/dev/null` and the standard streams are free. A folder on the way or a target that is a
-# symbolic link is judged by where it leads, a relative one behind a second `cd` from every directory the command may be in. Write and Edit may write the scratch folder too, and the message file of a commit,
+# symbolic link is judged by where it leads, a name it cannot read for its spelling (`$'...'`, `~-`) is refused, a relative one behind a second `cd` from every directory the command may be in. Write and Edit may write the scratch folder too, and the message file of a commit,
 # `build/worker-logs/commit-msg.txt`, this one also in the after-block mode, where `git commit -F` with exactly that file
 # is a listed form: a message of several lines needs no line break in a command. The commit itself is checked as before:
 # `worktree.sh take` refuses one outside the allowed paths.
@@ -427,6 +427,7 @@ write_target() {
         case "$rest" in /*) abs="$rest" ;; *) abs="$(dirname "$abs")/$rest" ;; esac
         n=$((n + 1))
     done
+    [ ! -L "$abs" ] || return 1
     if [ -d "$abs" ]; then real="$(cd "$abs" 2>/dev/null && pwd -P)" || return 1; kind=d; else
         rest="$(basename "$abs")"; abs="$(dirname "$abs")"
         while [ ! -d "$abs" ] && [ "$abs" != / ]; do rest="$(basename "$abs")/$rest"; abs="$(dirname "$abs")"; done
@@ -860,6 +861,8 @@ guard() { # guard [--session-hook]
             lead="${cmd#"${cmd%%[![:space:]]*}"}"
             [[ "$lead" =~ ^cd[[:space:]]+[^[:space:]\;\&\|]+[[:space:]]*(\&\&|\;|$'\n') ]] || lead=""
             while IFS=$'\t' read -r seg p; do
+                [ "$seg" != u ] || deny_form "the command writes to a file, or moves to a folder, whose name the guard cannot read: '$p'" \
+                    "the same command with the plain path from the worktree's root: no \$'...', no ~, no tab or line break in the name"
                 [ -n "$p" ] || continue
                 if [ "$seg" = c ]; then
                     if [ -n "$lead" ]; then # the leading one, not in a pipe or the background: what follows runs in the worktree
@@ -1207,7 +1210,29 @@ EOF
     expect "Write: the commit message file" 0 "$repo" Write "$(file_in "$wt/build/worker-logs/commit-msg.txt")"
     expect "Write: another file of the log folder" 2 "$repo" Write "$(file_in "$wt/build/worker-logs/other.txt")" "not one of the allowed paths"
     expect "a commit from the message file" 0 "$repo" Bash "$(bash_in "$w git add src/a.txt && git commit -F build/worker-logs/commit-msg.txt")"
+    while IFS= read -r cmd; do
+        expect "shell write refused, a name not read: $cmd" 2 "$repo" Bash "$(bash_in "$w $cmd")" "cannot read"
+    done <<'EOF'
+echo x > $'docs/b.txt'
+echo x > $'\x64ocs/b.txt'
+echo x > ~-/docs/b.txt
+echo x > ~+/docs/b.txt
+echo x > ~nobody/b.txt
+echo x | tee $'docs/b.txt'
+cp src/a.txt ~-/docs/b.txt
+eval $'echo x > docs/b.txt'
+bash -c $'echo x > docs/b.txt'
+echo x > "docs/b	c.txt"
+EOF
+    expect "shell write refused, a name not read: a line break" 2 "$repo" Bash "$(bash_in "$w echo x > 'docs/b"$'\n'"c.txt'")" "cannot read"
+    expect "shell write refused: a translated string" 2 "$repo" Bash "$(bash_in "$w echo x > \$\"docs/b.txt\"")" "'docs/b.txt'"
+    expect "shell write allowed: an odd word that is no target" 0 "$repo" Bash "$(bash_in "$w printf %s \$'a\\tb' ~- > src/a.txt")"
     mkdir -p "$wt/build" "$tmp/away"
+    mkdir "$wt/build/worker-scratch"
+    for ((n = 0; n < 25; n++)); do ln -s "l$((n + 1))" "$wt/build/worker-scratch/l$n"; done
+    ln -s "$repo/docs/b.txt" "$wt/build/worker-scratch/l25"
+    expect "shell write refused: a chain of links too long to follow" 2 "$repo" Bash "$(bash_in "$w echo x > build/worker-scratch/l0")" "not one of the allowed paths"
+    rm "$wt/build/worker-scratch/l"*; rmdir "$wt/build/worker-scratch"
     ln -s "$tmp/away" "$wt/build/worker-scratch"
     expect "shell write refused: a scratch folder that is a link" 2 "$repo" Bash "$(bash_in "$w echo x > build/worker-scratch/helper.sh")" "not one of the allowed paths"
     expect "Write: a scratch folder that is a link" 2 "$repo" Write "$(file_in "$wt/build/worker-scratch/helper.sh")"
