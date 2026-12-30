@@ -109,7 +109,7 @@
 # its text names and that is neither an allowed path nor in the worker's scratch folder `build/worker-scratch` or its log folder
 # `build/worker-logs`: the target of an output redirect, a file of `tee` or `sed -i`, the target of `cp` or `mv`
 # (scripts/subagent/shell-writes.pl reads them). `/dev/null` and the standard streams are free. A folder on the way or a target that is a
-# symbolic link is judged by where it leads. Write and Edit may write the scratch folder too, and the message file of a commit,
+# symbolic link is judged by where it leads, a relative one behind a second `cd` from every directory the command may be in. Write and Edit may write the scratch folder too, and the message file of a commit,
 # `build/worker-logs/commit-msg.txt`, this one also in the after-block mode, where `git commit -F` with exactly that file
 # is a listed form: a message of several lines needs no line break in a command. The commit itself is checked as before:
 # `worktree.sh take` refuses one outside the allowed paths.
@@ -670,7 +670,8 @@ after_block() {
 guard() { # guard [--session-hook]
     local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
-    local wts mainmsg first target check_record writes at
+    local wts mainmsg first target check_record writes at lead i n shell_cwd
+    local -a dirs
     input="$(cat)"
     if [ "${1:-}" = --session-hook ]; then judged_in_session "$input" || exit 0; fi
     trap 'log_call $? "$DENY_REASON"' EXIT
@@ -690,6 +691,7 @@ guard() { # guard [--session-hook]
     cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)" || deny "unreadable hook input"
     [ -n "$cwd" ] && [ -d "$cwd" ] || deny "the hook input has no readable working directory"
     cwd="$mcwd"
+    shell_cwd="$mcwd"
     root="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || deny "$cwd is not inside a git work tree"
     [ -z "$SETTINGS_PROBLEM" ] || deny "$SETTINGS_PROBLEM"
     root="$(cd "$root" && pwd -P)"
@@ -852,17 +854,32 @@ guard() { # guard [--session-hook]
             done <<< "$(printf '%s' "$cmd" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
             # The files its text names as written (header, "Shell writes").
             writes="$(printf '%s' "$cmd" | perl "$WRITES")" || deny "$WRITES could not read the command, so its writes are not known"
-            at="$cwd"
+            # A `cd` behind the leading one may stand in a subshell, a pipe or a branch not taken, and a `popd` undoes one: a relative
+            # target is judged from every directory the command may be in by then, and needs a yes from each.
+            dirs=("$shell_cwd")
+            lead="${cmd#"${cmd%%[![:space:]]*}"}"
+            [[ "$lead" =~ ^cd[[:space:]]+[^[:space:]\;\&\|]+[[:space:]]*(\&\&|\;|$'\n') ]] || lead=""
             while IFS=$'\t' read -r seg p; do
                 [ -n "$p" ] || continue
                 if [ "$seg" = c ]; then
-                    case "$p" in /*) at="$p" ;; *) at="$at/$p" ;; esac
+                    if [ -n "$lead" ]; then # the leading one, not in a pipe or the background: what follows runs in the worktree
+                        lead=""
+                        [ "$(cd "$p" 2>/dev/null && pwd -P)" != "$root" ] || { dirs=("$root"); continue; }
+                    fi
+                    n="${#dirs[@]}"
+                    [ "$n" -le 64 ] || deny "the command changes the directory too often to follow its writes"
+                    case "$p" in
+                        /*) dirs+=("$p") ;;
+                        *) for ((i = 0; i < n; i++)); do dirs+=("${dirs[$i]}/$p"); done ;;
+                    esac
                     continue
                 fi
-                write_target "$seg" "$p" "$at" "$root" \
-                    || deny_form "the command writes to '$WRITE_REL', which is not one of the allowed paths: $(tr '\n' ' ' < "$rec/allowed")" \
-                        "cd <your worktree> && mkdir -p $SCRATCH_DIR && <the same command, writing into $SCRATCH_DIR/>, for a file that is not part of the work" \
-                        "the same command writing to one of the allowed paths"
+                for at in "${dirs[@]}"; do
+                    write_target "$seg" "$p" "$at" "$root" \
+                        || deny_form "the command writes to '$WRITE_REL', which is not one of the allowed paths: $(tr '\n' ' ' < "$rec/allowed")(a file is named by its path from the worktree's root, with no cd into a folder)" \
+                            "cd <your worktree> && mkdir -p $SCRATCH_DIR && <the same command, writing into $SCRATCH_DIR/>, for a file that is not part of the work" \
+                            "the same command writing to one of the allowed paths"
+                done
             done <<< "$writes"
             ;;
     esac
@@ -1099,8 +1116,6 @@ self_test() {
     expect "the queue's subagent folder is not named in a command" 2 "$repo" Bash "$(bash_in "cd $wt && echo x > ~/state/queue/subagent/blocked/w1.assignment")" "guard's records"
     expect "a session transcript is not named in a command" 2 "$repo" Bash "$(bash_in "cd $wt && cat /h/.claude/projects/p/s/subagents/agent-w1.jsonl")" "transcript"
 
-    # After a first block (guard-after-block-mode-allowlist). The agent's calls come from the main clone with its agent_id
-    # and the session's transcript path; its own transcript holds the orchestrator's prompt.
     # Shell writes (header): a target the text names, outside the allowed paths, is refused; the forms named are allowed.
     local w="cd $wt &&" cmd n
     n=0
@@ -1120,7 +1135,24 @@ echo x > $tmp/elsewhere.txt
 echo x > ../impl.task.md
 echo x > ~/helper.sh
 echo x > src/link.txt
-cd src && echo x > a.txt && echo x > ../docs/b.txt
+cd src && echo x > a.txt
+(cd src && true); echo x > docs/b.txt
+(cd src); echo x > new.txt
+cd src | true; echo x > new.txt
+false && cd src; echo x > new.txt
+pushd src && popd && echo x > new.txt
+eval 'echo x > docs/b.txt'
+eval echo x '>' docs/b.txt
+bash -o pipefail -c 'echo x > docs/b.txt'
+bash <<< 'echo x > docs/b.txt'
+if [[ \$(echo x > docs/b.txt) ]]; then echo y; fi
+(( \$(echo x > docs/b.txt) + 1 ))
+((echo x > docs/b.txt); true)
+echo "\$((1 + \$(echo x > docs/b.txt)))"
+echo "\${NONE:-\$(echo x > docs/b.txt)}"
+echo "\$(echo ")" > docs/b.txt)"
+cp <(echo x) docs/b.txt
+cat <(echo x > docs/b.txt)
 echo x > $repo/src/a.txt
 { echo x; } 2>&1 > docs/b.txt
 if [[ a < b ]]; then echo x > docs/b.txt; fi
@@ -1141,13 +1173,16 @@ echo x > build/other.txt
 echo x > build/worker-scratch/../other.txt
 EOF
     expect "shell write refused: behind a here-document" 2 "$repo" Bash "$(bash_in "$w cat > src/a.txt <<'END'"$'\n'"echo > docs/b.txt"$'\n'"END"$'\n'"echo x > docs/c.txt")" "'docs/c.txt'"
-    [ "$n" -ge 30 ] || { echo "FAIL shell writes: only $n refused cases ran" >&2; fails=$((fails + 1)); }
+    expect "shell write refused: a substitution in a here-document" 2 "$repo" Bash "$(bash_in "$w cat <<END"$'\n''$(echo x > docs/b.txt)'$'\n'"END")" "'docs/b.txt'"
+    expect "shell write refused: a here-document a shell runs" 2 "$repo" Bash "$(bash_in "$w bash <<'END'"$'\n'"echo x > docs/b.txt"$'\n'"END")" "'docs/b.txt'"
+    [ "$n" -ge 47 ] || { echo "FAIL shell writes: only $n refused cases ran" >&2; fails=$((fails + 1)); }
     while IFS= read -r cmd; do
         expect "shell write allowed: $cmd" 0 "$repo" Bash "$(bash_in "$w $cmd")"
     done <<EOF
 echo x > src/new.txt
 echo x > docs/new.txt
-cd src && echo x > a.txt
+(cd src && true); echo x > src/a.txt
+if [[ "a" =~ ^(a|b)\$ && 2 > 1 ]]; then echo x > src/a.txt; fi
 echo x > $wt/src/a.txt 2>&1
 echo x > /dev/null 2>&1; echo y >&2
 mkdir -p build/worker-scratch && echo x > build/worker-scratch/helper.sh
@@ -1164,6 +1199,10 @@ diff <(sort src/a.txt) <(sort docs/b.txt)
 echo x > "\$OUT/file"
 EOF
     expect "shell write allowed: the text of a here-document" 0 "$repo" Bash "$(bash_in "$w cat > src/a.txt <<'END'"$'\n'"echo > docs/b.txt"$'\n'"END")"
+    ln -s "$wt" "$tmp/wt-link"
+    expect "shell write allowed: the worktree named through a link" 0 "$repo" Bash "$(bash_in "cd $tmp/wt-link && echo x > src/a.txt")"
+    expect "shell write refused: a leading cd in the background" 2 "$repo" Bash "$(bash_in "cd $wt & echo x > src/a.txt")"
+    rm "$tmp/wt-link"
     expect "Write: the scratch folder" 0 "$repo" Write "$(file_in "$wt/build/worker-scratch/helper.py")"
     expect "Write: the commit message file" 0 "$repo" Write "$(file_in "$wt/build/worker-logs/commit-msg.txt")"
     expect "Write: another file of the log folder" 2 "$repo" Write "$(file_in "$wt/build/worker-logs/other.txt")" "not one of the allowed paths"
@@ -1174,6 +1213,8 @@ EOF
     expect "Write: a scratch folder that is a link" 2 "$repo" Write "$(file_in "$wt/build/worker-scratch/helper.sh")"
     rm "$wt/build/worker-scratch"
 
+    # After a first block (guard-after-block-mode-allowlist). The agent's calls come from the main clone with its agent_id
+    # and the session's transcript path; its own transcript holds the orchestrator's prompt.
     local wt2="$tmp/wts/impl2" blob
     (cd "$repo" && bash "$WORKTREE" create impl2 --from main --allow src) >/dev/null
     task_text() { # task_text <extra test line>: a task file with two tests (and a backticked line outside the section)

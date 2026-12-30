@@ -5,27 +5,76 @@
 #   d<TAB><file>   the same for a target that can only be a directory (`cp -t <dir>`)
 #   c<TAB><dir>    a `cd`, so that the caller can tell where a relative path behind it leads
 # A word with a variable, a substitution, a glob or a brace list is no readable name and is left out, and so is what a script, `xargs` or
-# another program writes. Not a shell: quotes, escapes, comments, here-documents, `[[ ]]`, `(( ))`, `$( )`, backticks and
-# `bash -c '<text>'` are followed; text that is no complete command gives what was read up to there. Its cases are in guard.sh --self-test.
+# another program writes: `dd`, `install`, `ln`, `touch`, `truncate`, a `w` inside a sed script, a command behind `timeout` or behind an
+# option of `env`, and text piped into a shell. Not a shell: quotes, escapes, comments, `[[ ]]`, `(( ))`, `${ }`, `$( )`, backticks, `<( )`,
+# here-documents (their substitutions, and the whole text when the line starts a shell), `eval '<text>'` and `bash -c '<text>'` are followed;
+# text that is no complete command gives what was read up to there. Its cases are in guard.sh --self-test.
 use strict;
 use warnings;
 
 my $HOME = $ENV{HOME} // '';
+my $shell_started = 0; # a command read since it was last reset is a shell, which may read its input as a script
 
 sub out { my ($kind, $word) = @_; print "$kind\t$word\n" unless $word =~ /[\t\n]/; }
 
-# The text between the opening bracket before $$pos and its closing one; $$pos ends behind that one.
+# The text from $$pos to the bracket that closes $open (`(` or `{`), which was read before it; $$pos ends behind that bracket.
 sub nested {
-    my ($s, $pos) = @_;
+    my ($s, $pos, $open) = @_;
+    my $close = $open eq '(' ? ')' : '}';
     my ($depth, $start, $n) = (1, $$pos, length $$s);
     while ($$pos < $n) {
         my $c = substr($$s, $$pos++, 1);
         if ($c eq '\\') { $$pos++ }
         elsif ($c eq "'") { my $e = index($$s, "'", $$pos); $$pos = $e < 0 ? $n : $e + 1 }
-        elsif ($c eq '(') { $depth++ }
-        elsif ($c eq ')') { return substr($$s, $start, $$pos - 1 - $start) if --$depth == 0 }
+        elsif ($c eq '"') { quoted($s, $pos) }
+        elsif ($c eq '$' && substr($$s, $$pos, 1) =~ /^([({])$/) { my $inner = $1; $$pos++; nested($s, $pos, $inner) }
+        elsif ($c eq $open) { $depth++ }
+        elsif ($c eq $close) { return substr($$s, $start, $$pos - 1 - $start) if --$depth == 0 }
     }
     return substr($$s, $start);
+}
+
+# Moves $$pos behind the double quote that closes the one before it.
+sub quoted {
+    my ($s, $pos) = @_;
+    while ($$pos < length $$s) {
+        my $c = substr($$s, $$pos++, 1);
+        if ($c eq '"') { return }
+        elsif ($c eq '\\') { $$pos++ }
+        elsif ($c eq '$' && substr($$s, $$pos, 1) =~ /^([({])$/) { my $inner = $1; $$pos++; nested($s, $pos, $inner) }
+    }
+}
+
+# Reads what stands behind a `$` or a backtick ($c) at $$pos, and the commands in it.
+sub substitution {
+    my ($s, $pos, $c) = @_;
+    if ($c eq '`') {
+        my $start = $$pos;
+        while ($$pos < length $$s && substr($$s, $$pos, 1) ne '`') { $$pos += substr($$s, $$pos, 1) eq '\\' ? 2 : 1 }
+        (my $text = substr($$s, $start, $$pos - $start)) =~ s/\\([`\\\$])/$1/g;
+        $$pos++;
+        scan($text);
+    } elsif (substr($$s, $$pos, 1) eq '(') {
+        $$pos++;
+        my $text = nested($s, $pos, '(');
+        my $behind = 1;
+        my $inner = $text =~ /^\(/ ? nested(\$text, \$behind, '(') : '';
+        if ($inner ne '' && $behind == length $text) { substitutions($inner) } else { scan($text) } # $(( )) or $( )
+    } elsif (substr($$s, $$pos, 1) eq '{') {
+        $$pos++;
+        substitutions(nested($s, $pos, '{'));
+    }
+}
+
+# The commands in the substitutions of a text that is no command itself (arithmetic, a here-document).
+sub substitutions {
+    my ($text) = @_;
+    my $pos = 0;
+    while ($pos < length $text) {
+        my $c = substr($text, $pos++, 1);
+        if ($c eq '\\') { $pos++ }
+        elsif ($c eq '$' || $c eq '`') { substitution(\$text, \$pos, $c) }
+    }
 }
 
 # One word at $$pos: [value, readable].
@@ -33,24 +82,7 @@ sub word {
     my ($s, $pos) = @_;
     my ($w, $ok, $n) = ('', 1, length $$s);
     my $start = $$pos;
-    my $subst = sub { # behind a `$` or a backtick, in or outside double quotes
-        my $c = shift;
-        $ok = 0;
-        if ($c eq '`') {
-            my $e = index($$s, '`', $$pos);
-            $e = $n if $e < 0;
-            scan(substr($$s, $$pos, $e - $$pos));
-            $$pos = $e + 1;
-        } elsif (substr($$s, $$pos, 1) eq '(') {
-            $$pos++;
-            my $arithmetic = substr($$s, $$pos, 1) eq '(';
-            my $text = nested($s, $pos);
-            scan($text) unless $arithmetic;
-        } elsif (substr($$s, $$pos, 1) eq '{') {
-            my $e = index($$s, '}', $$pos);
-            $$pos = $e < 0 ? $n : $e + 1;
-        }
-    };
+    my $subst = sub { $ok = 0; substitution($s, $pos, shift) }; # in or outside double quotes
     while ($$pos < $n) {
         my $c = substr($$s, $$pos, 1);
         last if $c =~ /[\s;&|<>()]/;
@@ -93,9 +125,15 @@ sub command {
     my $name = (shift @w)->[0];
     $name =~ s{.*/}{};
     my $file = sub { my ($kind, $word) = @_; out($kind, $word->[0]) if $word && $word->[1] && $word->[0] ne '' };
-    if ($name eq 'cd' || $name eq 'pushd') { $file->('c', $w[0]); return }
+    if ($name eq 'cd' || $name eq 'pushd') { shift @w while @w && $w[0][0] =~ /^-./; $file->('c', $w[0]); return }
+    if ($name eq 'eval') { scan(join ' ', map { $_->[0] } @w) unless grep { !$_->[1] } @w; return }
     if ($name =~ /^(?:ba|z|da)?sh$/) {
-        for my $i (0 .. $#w - 1) { if ($w[$i][0] =~ /^-[a-z]*c$/) { scan($w[$i + 1][0]) if $w[$i + 1][1]; last } last if $w[$i][0] !~ /^-/ }
+        $shell_started = 1;
+        for (my $i = 0; $i < $#w; $i++) {
+            my $text = $w[$i][0];
+            if ($text =~ /^-[A-Za-z]*c[A-Za-z]*$/) { scan($w[$i + 1][0]) if $w[$i + 1][1]; last }
+            if ($text =~ /^[-+][A-Za-z]*[oO]$/) { $i++ } elsif ($text !~ /^[-+]/) { last }
+        }
         return;
     }
     return unless $name =~ /^(?:tee|sed|gsed|cp|mv)$/;
@@ -130,7 +168,7 @@ sub command {
 sub scan {
     my ($s) = @_;
     my ($pos, $n) = (0, length $s);
-    my (@words, @here);
+    my (@words, @here, @strings);
     my $end = sub { command(@words); @words = () };
     my $begins = sub { !@words || $words[-1][0] =~ /^(?:if|then|elif|else|while|until|do|!|\{)$/ };
     while ($pos < $n) {
@@ -138,8 +176,10 @@ sub scan {
         if ($c eq "\n") {
             $end->();
             $pos++;
+            my $script = $shell_started;
             for my $doc (splice @here) { # the text of the here-documents that this line opened
-                my ($delimiter, $tabs) = @$doc;
+                my ($delimiter, $tabs, $literal) = @$doc;
+                my $text = '';
                 while ($pos < $n) {
                     my $e = index($s, "\n", $pos);
                     $e = $n if $e < 0;
@@ -147,35 +187,57 @@ sub scan {
                     $pos = $e + 1;
                     $line =~ s/^\t+// if $tabs;
                     last if $line eq $delimiter;
+                    $text .= "$line\n";
                 }
+                if ($script) { scan($text) } elsif (!$literal) { substitutions($text) }
             }
+            if ($script) { scan($_) for splice @strings }
+            @strings = ();
+            $shell_started = 0;
         } elsif ($c =~ /\s/) { $pos++ }
         elsif ($c eq '\\' && substr($s, $pos + 1, 1) eq "\n") { $pos += 2 }
         elsif ($c eq '#') { my $e = index($s, "\n", $pos); $pos = $e < 0 ? $n : $e }
-        elsif ($begins->() && substr($s, $pos, 2) eq '((') { $pos += 2; nested(\$s, \$pos); $pos++ }
-        elsif ($begins->() && substr($s, $pos) =~ /^\[\[\s/) { my $e = index($s, ']]', $pos); $pos = $e < 0 ? $n : $e + 2 }
+        elsif ($begins->() && substr($s, $pos, 2) eq '((') {
+            my $behind = $pos + 2;
+            my $text = nested(\$s, \$behind, '(');
+            if (substr($s, $behind, 1) eq ')') { substitutions($text); $pos = $behind + 1 } else { $pos++ } # else two subshells
+        }
+        elsif ($begins->() && substr($s, $pos) =~ /^\[\[\s/) {
+            $pos += 2;
+            while ($pos < $n) {
+                if (substr($s, $pos) =~ /^\]\](?![^\s;&|)])/) { $pos += 2; last }
+                if (substr($s, $pos, 1) =~ /[\s;&|<>()]/) { $pos++ } else { word(\$s, \$pos) }
+            }
+        }
         elsif (substr($s, $pos) =~ /^(\d*)<<<|^(\d*)<<(-?)/) {
             my $string = defined $1;
             my $tabs = $3;
             $pos += length $&;
             $pos++ while substr($s, $pos, 1) =~ /^[ \t]$/;
+            my $start = $pos;
             my $word = word(\$s, \$pos);
-            push @here, [$word->[0], $tabs] unless $string;
+            if ($string) { push @strings, $word->[0] if $word->[1] }
+            else { push @here, [$word->[0], $tabs, substr($s, $start, $pos - $start) =~ /['"\\]/] }
+        }
+        elsif (substr($s, $pos, 2) =~ /^[<>]\($/) { # <( ) and >( )
+            $pos += 2;
+            scan(nested(\$s, \$pos, '('));
+            push @words, ['', 0];
         }
         elsif (substr($s, $pos) =~ /^(?:\d*|&)>(?:>|\||&)?|^\d*<>/) {
             my $operator = $&;
             $pos += length $operator;
-            next if substr($s, $pos, 1) eq '('; # >(...)
             $pos++ while substr($s, $pos, 1) =~ /^[ \t]$/;
             my $word = word(\$s, \$pos);
             next if $operator =~ />&$/ && $word->[0] =~ /^(?:\d+-?|-)$/; # a file descriptor
             out('w', $word->[0]) if $word->[1] && $word->[0] ne '';
         }
         elsif ($c =~ /[;&|()]/) { $end->(); $pos++ }
-        elsif ($c eq '<') { $pos++; next if substr($s, $pos, 1) =~ /[(&]/; $pos++ while substr($s, $pos, 1) =~ /^[ \t]$/; word(\$s, \$pos) }
+        elsif ($c eq '<') { $pos++; next if substr($s, $pos, 1) eq '&'; $pos++ while substr($s, $pos, 1) =~ /^[ \t]$/; word(\$s, \$pos) }
         else { push @words, word(\$s, \$pos) }
     }
     $end->();
+    if ($shell_started) { scan($_) for splice @strings }
 }
 
 local $/;
