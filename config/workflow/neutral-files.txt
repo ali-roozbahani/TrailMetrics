@@ -125,6 +125,7 @@ project scripts/check-swiftlint-disable-reason.sh
 project scripts/check-ui-emulator-free.sh
 project scripts/check-variant-api.sh
 project scripts/filter-xcode-log.sh
+project scripts/ios-package-tests.sh
 project scripts/simulate-route.sh
 project scripts/swiftlint-pin.sh
 

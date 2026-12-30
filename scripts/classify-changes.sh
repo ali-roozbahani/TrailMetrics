@@ -1219,6 +1219,40 @@ run_fixture() {
     return 0
 }
 
+# run_fixtures <entry> <fixture>...: every fixture, FIXTURE_JOBS at once: a case mostly waits for the processes it starts, and
+# each has a repository of its own. The split is fixed (worker w runs positions w, w+jobs, ...). Prints the output of
+# each case in the order of the list and returns the number of failed cases; a case that left no result is a failed one.
+FIXTURE_JOBS=6
+run_fixtures() {
+    local entry="$1" state i w failed=0
+    local -a dirs=() pids=()
+    shift
+    dirs=("$@")
+    state="$(mktemp -d)" || { echo "    SELF-TEST FAIL: no temp directory for the fixtures"; return 1; }
+    for ((w = 0; w < FIXTURE_JOBS; w++)); do
+        (
+            for ((i = w; i < ${#dirs[@]}; i += FIXTURE_JOBS)); do
+                run_fixture "${dirs[$i]}" "$entry" >"$state/$i.out" 2>&1
+                echo $? >"$state/$i.status"
+            done
+        ) &
+        pids+=("$!")
+    done
+    wait "${pids[@]}"
+    for ((i = 0; i < ${#dirs[@]}; i++)); do
+        cat "$state/$i.out" 2>/dev/null
+        case "$(cat "$state/$i.status" 2>/dev/null)" in
+            0) ;;
+            '') echo "    SELF-TEST FAIL: ${dirs[$i]##*/} left no result"; failed=$((failed + 1)) ;;
+            *) failed=$((failed + 1)) ;;
+        esac
+    done
+    remove_scratch "$state" || failed=$((failed + 1))
+    # A function returns at most 255.
+    [ "$failed" -le 255 ] || failed=255
+    return "$failed"
+}
+
 # The output check of the fixtures (fixture_output_has) on a stdout whose first line holds the text and that goes on far
 # past a pipe's buffer (about 1.5 MB): the old `cat stdout stderr | grep -Fq` was false here every time, because grep
 # exits at line 1 and cat then dies of SIGPIPE. Also a text in the second file only, and an absent text.
@@ -1586,6 +1620,7 @@ rule_cases() {
 self_test() {
     local fixtures="$SCRIPT_DIR/classify-changes-fixtures" entry="$SCRIPT_DIR/classify-changes.sh"
     local dir total=0 failed=0
+    local -a dirs=()
     # The cases build their own repositories; nothing from the caller's git setup applies.
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
@@ -1599,9 +1634,11 @@ self_test() {
     total=$((total + RULES_TOTAL))
     for dir in "$fixtures"/*/; do
         [ -f "$dir/expect" ] || continue
-        total=$((total + 1))
-        run_fixture "${dir%/}" "$entry" || failed=$((failed + 1))
+        dirs+=("${dir%/}")
     done
+    total=$((total + ${#dirs[@]}))
+    run_fixtures "$entry" ${dirs[@]+"${dirs[@]}"}
+    failed=$((failed + $?))
     echo "classify-changes self-test: $((total - failed))/$total fixtures passed"
     [ "$total" -gt 0 ] && [ "$failed" -eq 0 ]
 }
