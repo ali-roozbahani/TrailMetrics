@@ -5,9 +5,10 @@
 #   d<TAB><file>   the same for a target that can only be a directory (`cp -t <dir>`)
 #   c<TAB><dir>    a `cd`, so that the caller can tell where a relative path behind it leads
 #   u<TAB><text>   one of these whose name is spelled so that it is not read: `$'...'`, a `~` that is not the home directory, or a tab or a
-#                  line break in the name; the caller refuses it
+#                  line break in the name, or a `cd` whose folder is not read (a variable, a glob, `-`); the caller refuses it
+#   l<TAB><text>   a command that makes a link (`ln`, `link`, `cp -l`, `cp -s`): a later write through it cannot be judged
 # A word with a variable, a substitution, a glob or a brace list is no readable name and is left out, and so is what a script, `xargs` or
-# another program writes: `dd`, `install`, `ln`, `touch`, `truncate`, a `w` inside a sed script, a command behind `timeout` or behind an
+# another program writes: `dd`, `install`, `touch`, `truncate`, a `w` inside a sed script, a command behind `timeout` or behind an
 # option of `env`, and text piped into a shell. Not a shell: quotes, escapes, comments, `[[ ]]`, `(( ))`, `${ }`, `$( )`, backticks, `<( )`,
 # here-documents (their substitutions, and the whole text when the line starts a shell), `eval '<text>'` and `bash -c '<text>'` are followed;
 # text that is no complete command gives what was read up to there. Its cases are in guard.sh --self-test.
@@ -145,7 +146,14 @@ sub command {
     my $name = (shift @w)->[0];
     $name =~ s{.*/}{};
     my $file = \&report;
-    if ($name eq 'cd' || $name eq 'pushd') { shift @w while @w && $w[0][0] =~ /^-./; $file->('c', $w[0]); return }
+    if ($name eq 'cd' || $name eq 'pushd') { 
+        shift @w while @w && $w[0][0] =~ /^-./;
+        if (!@w) { out('c', $HOME) if $name eq 'cd' }
+        elsif ($w[0][1] && $w[0][0] ne '-') { $file->('c', $w[0]) }
+        else { out('u', "$name $w[0][0]") }
+        return;
+    }
+    if ($name eq 'ln' || $name eq 'link') { out('l', join ' ', $name, map { $_->[0] } @w); return }
     if ($name eq 'eval') {
         my ($odd) = grep { $_->[2] } @w;
         if ($odd) { report('w', $odd) } elsif (!grep { !$_->[1] } @w) { scan(join ' ', map { $_->[0] } @w) }
@@ -169,13 +177,15 @@ sub command {
         if (!$options || $text !~ /^-./) { push @files, $word; next }
         if ($text eq '--') { $options = 0; next }
         if ($name =~ /sed$/) {
-            if ($text =~ /^-[nErsuzal]*i/ || $text =~ /^--in-place/) {
+            if ($text =~ /^-[bnErsuzal]*i/ || $text =~ /^--in-place/) {
                 $inplace = 1;
-                $i++ if $text =~ /^-[nErsuzal]*i$/ && $i < $#w && $w[$i + 1][0] eq '' && $w[$i + 1][1]; # BSD: -i ''
-            } elsif ($text =~ /^-[nErsuzal]*[ef]$/ || $text =~ /^--(?:expression|file)$/) { $script = 1; $i++ }
-            elsif ($text =~ /^-[nErsuzal]*[ef]./ || $text =~ /^--(?:expression|file)=/) { $script = 1 }
+                $i++ if $text =~ /^-[bnErsuzal]*i$/ && $i < $#w && $w[$i + 1][0] eq '' && $w[$i + 1][1]; # BSD: -i ''
+            } elsif ($text =~ /^-[bnErsuzal]*[ef]$/ || $text =~ /^--(?:expression|file)$/) { $script = 1; $i++ }
+            elsif ($text =~ /^-[bnErsuzal]*[ef]./ || $text =~ /^--(?:expression|file)=/) { $script = 1 }
         } elsif ($name ne 'tee') {
             if ($text =~ /^--target-directory=(.+)/) { $target = [$1, $word->[1], $word->[2]] }
+            elsif ($text =~ /^--(?:link|symbolic-link)$/ || $text =~ /^-[A-Za-su-z]*[ls]/) { out('l', "$name $text") if $name eq 'cp' }
+            elsif ($text =~ /^-[A-Za-su-z]*t(.+)$/) { $target = [$1, $word->[1], $word->[2]] }
             elsif ($text =~ /^-[A-Za-z]*t$/ || $text eq '--target-directory') { $target = $w[++$i] }
         }
     }

@@ -109,13 +109,14 @@
 # its text names and that is neither an allowed path nor in the worker's scratch folder `build/worker-scratch` or its log folder
 # `build/worker-logs`: the target of an output redirect, a file of `tee` or `sed -i`, the target of `cp` or `mv`
 # (scripts/subagent/shell-writes.pl reads them). `/dev/null` and the standard streams are free. A folder on the way or a target that is a
-# symbolic link is judged by where it leads, a name it cannot read for its spelling (`$'...'`, `~-`) is refused, a relative one behind a second `cd` from every directory the command may be in. Write and Edit may write the scratch folder too, and the message file of a commit,
+# symbolic link is judged by where it leads, a name it cannot read for its spelling (`$'...'`, `~-`) is refused, and so are a command that makes a link and a `cd` to a folder it cannot read, a relative one behind a second `cd` from every directory the command may be in. Write and Edit may write the scratch folder too, and the message file of a commit,
 # `build/worker-logs/commit-msg.txt`, this one also in the after-block mode, where `git commit -F` with exactly that file
 # is a listed form: a message of several lines needs no line break in a command. The commit itself is checked as before:
 # `worktree.sh take` refuses one outside the allowed paths.
 #
 # What it does not do: it reads command text. A write by a
-# script the implementer wrote and runs, or to a path built from a variable is not seen, and a Bash call
+# script the implementer wrote and runs, or to a path built from a variable is not seen, the source of a `mv` is not judged (it takes
+# a file away), and a Bash call
 # that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the words
 # above. `worktree.sh take` refuses afterwards any commit outside the allowed paths, and the
 # orchestrator reviews the diff, which is the check that does not depend on this hook. Three real
@@ -861,6 +862,8 @@ guard() { # guard [--session-hook]
             lead="${cmd#"${cmd%%[![:space:]]*}"}"
             [[ "$lead" =~ ^cd[[:space:]]+[^[:space:]\;\&\|]+[[:space:]]*(\&\&|\;|$'\n') ]] || lead=""
             while IFS=$'\t' read -r seg p; do
+                [ "$seg" != l ] || deny_form "the command makes a link ('$p'): a write through it could leave the allowed paths" \
+                    "a copy instead of the link, into one of the allowed paths or $SCRATCH_DIR/"
                 [ "$seg" != u ] || deny_form "the command writes to a file, or moves to a folder, whose name the guard cannot read: '$p'" \
                     "the same command with the plain path from the worktree's root: no \$'...', no ~, no tab or line break in the name"
                 [ -n "$p" ] || continue
@@ -1223,7 +1226,27 @@ cp src/a.txt ~-/docs/b.txt
 eval $'echo x > docs/b.txt'
 bash -c $'echo x > docs/b.txt'
 echo x > "docs/b	c.txt"
+X=docs; if true; then cd $X; echo x > src/a.txt; fi
+for d in docs; do cd "$d"; done
+{ cd do*; echo x > src/a.txt; }
+true && command cd - && echo x > src/a.txt
 EOF
+    while IFS= read -r cmd; do
+        expect "a link refused: $cmd" 2 "$repo" Bash "$(bash_in "$w $cmd")" "makes a link"
+    done <<EOF
+ln -s $repo/docs/b.txt build/worker-scratch/l && echo x > build/worker-scratch/l
+ln docs/b.txt build/worker-scratch/h
+ln -f docs/b.txt build/worker-logs/commit-msg.txt
+link docs/b.txt src/h
+if true; then /bin/ln -s ../docs src/d; fi
+cp -l docs/b.txt src/h
+cp -Rs docs src/d
+cp --link docs/b.txt src/h
+EOF
+    expect "shell write refused: a folder behind -t" 2 "$repo" Bash "$(bash_in "$w cp -tdocs src/a.txt")" "not one of the allowed paths"
+    expect "shell write refused: sed -bi" 2 "$repo" Bash "$(bash_in "$w sed -bi s/a/b/ docs/b.txt")" "not one of the allowed paths"
+    expect "shell write refused: a cd home in a branch" 2 "$repo" Bash "$(bash_in "$w if true; then cd; echo x > src/a.txt; fi")" "not one of the allowed paths"
+    expect "shell write allowed: a cp with options" 0 "$repo" Bash "$(bash_in "$w cp -Rp docs/b.txt src/ && ls -ls src")"
     expect "shell write refused, a name not read: a line break" 2 "$repo" Bash "$(bash_in "$w echo x > 'docs/b"$'\n'"c.txt'")" "cannot read"
     expect "shell write refused: a translated string" 2 "$repo" Bash "$(bash_in "$w echo x > \$\"docs/b.txt\"")" "'docs/b.txt'"
     expect "shell write allowed: an odd word that is no target" 0 "$repo" Bash "$(bash_in "$w printf %s \$'a\\tb' ~- > src/a.txt")"

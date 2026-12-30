@@ -57,7 +57,7 @@ missing heading, is `STATUS: BLOCKED`, with nothing written.
    build configuration unless the allowed paths name it.
    This holds for the shell too: the guard refuses a command whose redirect, `tee`, `sed -i`, `cp` or `mv` writes to a file
    outside `Allowed paths`. A helper script or a note goes into your scratch folder, `build/worker-scratch/`
-   (`mkdir -p` it first; git-ignored, never committed), a log into `build/worker-logs/`. Do not write elsewhere through a script or a
+   (`mkdir -p` it first; git-ignored, never committed), a log into `build/worker-logs/`. Make no links (`ln`, `cp -l`): the guard refuses them. Do not write elsewhere through a script or a
    variable, which the guard does not see: the orchestrator checks your commits and your worktree.
 3. Read the skills `Read first` names (`.claude/skills/<name>/SKILL.md`) before the first edit, and follow
    them and `CLAUDE.md`'s hard rules: no deprecated API, no new dependency, no module-boundary crossing,
