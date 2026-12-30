@@ -1465,7 +1465,11 @@ rules_tool_cases() {
     local repo="$1" tool name alone="$RULES_TMP/alone/scripts"
     for name in no-python bad-engine; do
         mkdir -p "$RULES_TMP/$name"
-        for tool in git mktemp dirname rm head cat; do ln -s "$(command -v "$tool")" "$RULES_TMP/$name/$tool"; done
+        # The system's own tools: one on the caller's PATH can be a wrapper that looks for the real tool further on PATH
+        # (a Claude Code session puts one of rm first), and this folder is the whole PATH of the case.
+        for tool in git mktemp dirname rm head cat; do
+            ln -s "$(PATH="/usr/bin:/bin" command -v "$tool")" "$RULES_TMP/$name/$tool"
+        done
     done
     printf '#!%s\ncase "$*" in *scope.json*) exit 72 ;; esac\nexec %s "$@"\n' "$BASH" "$(command -v python3)" \
         >"$RULES_TMP/bad-engine/python3"
