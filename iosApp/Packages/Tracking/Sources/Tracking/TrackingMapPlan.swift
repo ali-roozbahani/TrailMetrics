@@ -66,7 +66,8 @@ extension DrawnLocation {
     }
 }
 
-/// The zoom each view is followed at. Only a zoom by hand changes it, and only that of the view it is made in.
+/// The zoom each view is followed at. Only the user's zoom, by hand or with the buttons,
+/// changes it, and only that of the view it is made in.
 struct TrackingZoom: Equatable {
     private var twoD: Float = 15
     /// Closer, so that the tilt and the buildings show.

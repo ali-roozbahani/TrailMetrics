@@ -89,6 +89,9 @@ struct GlidingPlace: Equatable {
         return MapWorldPoint(east: east.value, south: south.value).coordinates
     }
 
+    /// Where it is going, or is once it is at rest.
+    var end: Coordinates { target ?? coordinates }
+
     /// The shorter way round the world.
     mutating func move(to coordinates: Coordinates) {
         let point = MapWorldPoint(coordinates)
@@ -144,6 +147,12 @@ struct GlidingCamera: Equatable {
         TrackingCameraPosition(
             target: place.coordinates, zoom: Float(zoom.value),
             bearing: normalizedDegrees(bearing.value), viewingAngle: max(0, tilt.value)
+        )
+    }
+
+    var end: TrackingCameraPosition {
+        TrackingCameraPosition(
+            target: place.end, zoom: Float(zoom.end), bearing: normalizedDegrees(bearing.end), viewingAngle: tilt.end
         )
     }
 

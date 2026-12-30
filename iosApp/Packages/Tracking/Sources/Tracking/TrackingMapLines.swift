@@ -3,6 +3,7 @@
 //  Tracking
 //
 
+import DesignSystem
 import GoogleMaps
 import SharedKit
 
@@ -61,7 +62,7 @@ final class TrackingMapLines {
             return line
         }
         let new = GMSPolyline(path: path)
-        new.strokeWidth = 4
+        new.strokeWidth = TrailMapLine.width
         new.strokeColor = color
         new.zIndex = layer
         new.map = mapView

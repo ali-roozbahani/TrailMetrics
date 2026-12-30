@@ -14,6 +14,7 @@ enum TrackingLayout {
     static let spacing = TrailSpacing.space2
     private static let columnsAtLargeText = 2
     static let recenterHeight: CGFloat = 48
+    static let zoomButtonsHeight = 2 * TrailSpacing.touchIOS
 
     /// The icon grows with the text, but the pill keeps its height: it stays clear of the pill's edges.
     static func recenterIconSize(scaled: CGFloat) -> CGFloat {
@@ -113,18 +114,24 @@ enum TrackingLandscape {
         return isBesideCutout ? max(edgeMargin, safeArea) : edgeMargin
     }
 
-    /// How much further than 16 from the right edge the controls are, which are at the bottom, and Re-center above
-    /// them, counted from the controls' own end.
+    /// How much further than 16 from the right edge the controls are, which are at the bottom, and the zoom buttons
+    /// above them (Re-center is left of those), counted from the controls' own end.
     static func controlsInsets(
         controlsHeight: CGFloat, screenHeight: CGFloat, safeArea: CGFloat
-    ) -> (controls: CGFloat, recenter: CGFloat) {
+    ) -> (controls: CGFloat, buttons: CGFloat) {
         let controlsMinY = screenHeight - edgeMargin - controlsHeight
-        let recenterMaxY = controlsMinY - TrackingLayout.spacing
+        let buttonsMaxY = controlsMinY - TrackingLayout.spacing
         let controls = sideMargin(from: controlsMinY, to: controlsMinY + controlsHeight, screenHeight: screenHeight,
                                   safeArea: safeArea)
-        let recenter = sideMargin(from: recenterMaxY - TrackingLayout.recenterHeight, to: recenterMaxY,
-                                  screenHeight: screenHeight, safeArea: safeArea)
-        return (controls - edgeMargin, max(0, recenter - controls))
+        let buttons = sideMargin(from: buttonsMaxY - TrackingLayout.zoomButtonsHeight, to: buttonsMaxY,
+                                 screenHeight: screenHeight, safeArea: safeArea)
+        return (controls - edgeMargin, max(0, buttons - controls))
+    }
+
+    /// Whether the zoom buttons fit between the metrics card, which ends at `topMaxY`, and the finish card, whose top
+    /// is `cardMinY`. In large text they do not, and stand beside the finish card.
+    static func hasRoomForZoom(above cardMinY: CGFloat, topMaxY: CGFloat) -> Bool {
+        cardMinY - topMaxY >= TrackingLayout.zoomButtonsHeight + 2 * TrackingLayout.spacing
     }
 }
 

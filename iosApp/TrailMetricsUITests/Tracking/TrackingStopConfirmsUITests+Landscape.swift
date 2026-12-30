@@ -41,8 +41,12 @@ extension TrackingStopConfirmsUITests {
             XCTAssertEqual(stop.maxY, screen.maxY - Self.margin, accuracy: 1, "The controls' bottom margin")
             XCTAssertEqual(stop.maxX - resume.minX, 320, accuracy: 1, "The controls' width")
             XCTAssertEqual(resume.minY, stop.minY, accuracy: 1, "The controls are not side by side")
+            let zoom = [app.trackingZoomInButton.frame, app.trackingZoomOutButton.frame]
+            XCTAssertEqual(zoom[1].maxY, stop.minY - 8, accuracy: 1, "The zoom buttons are not above the controls")
+            XCTAssertGreaterThan(zoom[0].minY, mapView.maxY, "The zoom buttons reach the 2D/3D button")
             assertLogoIsInTheBottomLeftCorner(in: app)
-            assertNothingIsUnderTheDynamicIsland([card, back, mapView, chip, resume, stop, logo(in: app)], in: app)
+            let parts = [card, back, mapView, chip, resume, stop, logo(in: app)] + zoom
+            assertNothingIsUnderTheDynamicIsland(parts, in: app)
         }
     }
 
@@ -54,7 +58,8 @@ extension TrackingStopConfirmsUITests {
 
         let parts = [
             app.trackingMetricsCard, app.buttons["Back"], app.buttons["Switch to 3D"], app.staticTexts["Paused"],
-            app.buttons["Re-center"], app.buttons["Resume"], app.buttons["Stop"], app.buttons["Google Maps"].firstMatch
+            app.buttons["Re-center"], app.buttons["Resume"], app.buttons["Stop"], app.buttons["Google Maps"].firstMatch,
+            app.trackingZoomInButton, app.trackingZoomOutButton
         ]
         for (index, part) in parts.enumerated() {
             XCTAssertTrue(app.frame.contains(part.frame), "\(part) leaves the screen: \(part.frame)")
@@ -131,6 +136,10 @@ extension TrackingStopConfirmsUITests {
         let title = app.staticTexts["Route completed"].frame
         XCTAssertGreaterThan(title.minY, app.trackingMetricsCard.frame.maxY, "The two cards meet")
         XCTAssertLessThan(logo(in: app).maxX, discard.minX, "The card covers the logo")
+        let (zoomIn, zoomOut) = (app.trackingZoomInButton.frame, app.trackingZoomOutButton.frame)
+        XCTAssertEqual(zoomOut.maxX, finish.maxX + Self.margin, accuracy: 1, "Not level with the card's end")
+        XCTAssertLessThan(zoomOut.maxY, title.minY, "The zoom buttons cover the card")
+        XCTAssertGreaterThan(zoomIn.minY, app.trackingMetricsCard.frame.maxY, "They cover the metrics card")
         assertNothingIsUnderTheDynamicIsland([logo(in: app)], in: app)
         app.buttons["Back"].tap()
         expect(app, inLandscape: false, "after Back from a completed route")

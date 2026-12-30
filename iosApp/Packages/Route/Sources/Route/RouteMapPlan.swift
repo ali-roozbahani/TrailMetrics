@@ -174,7 +174,7 @@ func routeMapBottomPadding(mapMaxY: CGFloat, panelMinY: CGFloat) -> CGFloat {
 
 /// The widths of the route map's lines in points (`design/route/spec.md`, "Layout (both platforms)", map overlays).
 enum RouteMapLineWidth {
-    static let route: CGFloat = 6
+    static let route = TrailMapLine.width
     static let preview: CGFloat = 3
 }
 

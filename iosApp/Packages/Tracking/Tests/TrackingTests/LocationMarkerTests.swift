@@ -17,13 +17,15 @@ final class LocationMarkerTests: XCTestCase {
 
     private let here = TrackingFixtures.startPoint
     private let light = TrackingMapColors(colorScheme: .light)
+    private let full = ArrowScale(zoom: 17)
 
     private func show(
         _ arrow: LocationMarker, direction: Double, mode: MapViewMode, bearing: Double = 0,
-        colors: TrackingMapColors? = nil
+        zoom: Float = 17, colors: TrackingMapColors? = nil
     ) {
         arrow.colors = colors ?? light
-        arrow.show(at: here, direction: direction, mode: mode, bearing: bearing, on: nil)
+        let camera = TrackingCameraPosition(target: here, zoom: zoom, bearing: bearing, viewingAngle: 0)
+        arrow.show(at: here, direction: direction, mode: mode, camera: camera, on: nil)
     }
 
     // MARK: - The marker
@@ -39,7 +41,7 @@ final class LocationMarkerTests: XCTestCase {
         XCTAssertEqual(marker.position.latitude, here.latitude)
         XCTAssertEqual(marker.zIndex, TrackingMapLayer.positionMarker)
         XCTAssertFalse(marker.isTappable)
-        XCTAssertEqual(marker.icon?.pngData(), flatArrowImage(colors: light).pngData())
+        XCTAssertEqual(marker.icon?.pngData(), flatArrowImage(scale: full, colors: light).pngData())
     }
 
     func test_in3D_theArrowFacesTheScreen_andItsImageIsTurned() throws {
@@ -50,7 +52,7 @@ final class LocationMarkerTests: XCTestCase {
         XCTAssertFalse(marker.isFlat)
         XCTAssertEqual(marker.rotation, 0)
         XCTAssertEqual(marker.groundAnchor, tiltedArrowAnchor)
-        XCTAssertEqual(marker.icon?.pngData(), tiltedArrowImage(turn: 90, colors: light).pngData())
+        XCTAssertEqual(marker.icon?.pngData(), tiltedArrowImage(turn: 90, scale: full, colors: light).pngData())
     }
 
     func test_aMapThatTurnsWithTheArrow_usesTheSameImage() throws {
@@ -77,6 +79,22 @@ final class LocationMarkerTests: XCTestCase {
         XCTAssertIdentical(arrow.marker?.icon, image)
     }
 
+    func test_theSize_followsTheZoom_inBothViews_andAHardlyOtherZoomNeedsNoNewImage() throws {
+        for mode in [MapViewMode.twoD, .threeD] {
+            let arrow = LocationMarker()
+            func image(at zoom: Float) throws -> UIImage {
+                show(arrow, direction: 0, mode: mode, zoom: zoom)
+                return try XCTUnwrap(arrow.marker?.icon)
+            }
+            let atFullSize = try image(at: 17)
+            let atZoom15 = try image(at: 15)
+
+            XCTAssertEqual(atZoom15.size.width, atFullSize.size.width * 0.75, accuracy: 0.5)
+            XCTAssertIdentical(try image(at: 15.05), atZoom15)
+            XCTAssertIdentical(try image(at: 17), atFullSize, "Kept")
+        }
+    }
+
     func test_theOtherTheme_drawsTheArrowAgain_inBothViews() throws {
         for mode in [MapViewMode.twoD, .threeD] {
             let arrow = LocationMarker()
@@ -101,39 +119,54 @@ final class LocationMarkerTests: XCTestCase {
 
     // MARK: - The images
 
+    func test_theScale_growsWithTheZoom_between6And10Tenths() {
+        let scales = [2, 13.8, 15, 16, 17, 21].map { ArrowScale(zoom: $0).value }
+        for (scale, expected) in zip(scales, [0.6, 0.6, 0.75, 0.875, 1, 1]) {
+            XCTAssertEqual(scale, expected, accuracy: 0.001)
+        }
+    }
+
+    /// The arrow is 29 x 35 at full size and 22 x 26 at zoom 15, 32 x 39 of the 38 x 46 units of the image.
+    func test_the2DArrow_hasTheDesignsSize() {
+        for (zoom, size) in [(Float(17), CGSize(width: 35, height: 42)), (15, CGSize(width: 26, height: 32))] {
+            let image = flatArrowImage(scale: ArrowScale(zoom: zoom), colors: light)
+            XCTAssertEqual(image.size, size)
+        }
+    }
+
     func test_the2DArrow_isInTheThemesColorWithAWhiteOutline_aroundItsAnchor() {
         for scheme in [ColorScheme.light, .dark] {
             let colors = TrackingMapColors(colorScheme: scheme)
-            let image = flatArrowImage(colors: colors)
+            let image = flatArrowImage(scale: full, colors: colors)
             let origin = CGPoint(x: flatArrowAnchor.x * image.size.width, y: flatArrowAnchor.y * image.size.height)
 
             XCTAssertEqual(image.scale, UITraitCollection.current.displayScale, "Sharp on this screen")
             XCTAssertEqual(pixel(of: image, at: origin), pixel(of: colors.location))
-            // The outline runs through the notch, 9 below the location, and nothing is under it.
+            // The outline runs through the notch, 8 below the location, and nothing is under it.
             XCTAssertEqual(
-                pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 9)), pixel(of: colors.locationOutline)
+                pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 8)), pixel(of: colors.locationOutline)
             )
-            XCTAssertEqual(pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 16)), pixel(of: .clear))
+            XCTAssertEqual(pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 14)), pixel(of: .clear))
         }
     }
 
     func test_the3DArrow_isProjectedAsTheDesignDrawsIt() {
         let ahead = TiltedArrow(turn: 0)
-        // 24 * 1.9 = 45.6 ahead: 700 / (700 + 45.6 * sin 60) = 0.9466, and (380 - 22.8) * 0.9466 - 380 = -41.9.
+        // 24 * 1.2 = 28.8 ahead: 700 / (700 + 28.8 * sin 60) = 0.9656, and (380 - 14.4) * 0.9656 - 380 = -27.0.
         XCTAssertEqual(ahead.tip.x, 0, accuracy: 0.01)
-        XCTAssertEqual(ahead.tip.y, -41.87, accuracy: 0.05)
+        XCTAssertEqual(ahead.tip.y, -26.97, accuracy: 0.05)
         XCTAssertEqual(ahead.right.x, -ahead.left.x, accuracy: 0.000_1)
         XCTAssertEqual(ahead.right.y, ahead.left.y, accuracy: 0.000_1)
 
         let east = TiltedArrow(turn: 90)
-        XCTAssertEqual(east.tip.x, 45.6, accuracy: 0.01)
+        XCTAssertEqual(east.tip.x, 28.8, accuracy: 0.01)
         XCTAssertEqual(east.tip.y, 0, accuracy: 0.01)
     }
 
     func test_the3DArrow_withItsWallsAndShadow_fitsItsImageAtEveryTurn() {
-        // Half of the outline, and the shadow 10 lower.
+        // Half of the outline, and the shadow 6 lower.
         let canvas = CGRect(origin: .zero, size: tiltedArrowSize).inset(
-            by: UIEdgeInsets(top: 1, left: 1, bottom: 10, right: 1)
+            by: UIEdgeInsets(top: 1, left: 1, bottom: 6, right: 1)
         )
         for turn in stride(from: 0.0, to: 360, by: 2) {
             for corner in TiltedArrow(turn: turn).outline {
@@ -144,18 +177,21 @@ final class LocationMarkerTests: XCTestCase {
     }
 
     func test_the3DArrow_hasALightAndADarkFace_andDarkerWalls() {
-        let image = tiltedArrowImage(turn: 0, colors: light)
+        let image = tiltedArrowImage(turn: 0, scale: full, colors: light)
         let (left, right) = (
-            brightness(of: image, at: CGPoint(x: tiltedArrowOrigin.x - 6, y: tiltedArrowOrigin.y)),
-            brightness(of: image, at: CGPoint(x: tiltedArrowOrigin.x + 6, y: tiltedArrowOrigin.y))
+            brightness(of: image, at: CGPoint(x: tiltedArrowOrigin.x - 4, y: tiltedArrowOrigin.y)),
+            brightness(of: image, at: CGPoint(x: tiltedArrowOrigin.x + 4, y: tiltedArrowOrigin.y))
         )
         let notch = TiltedArrow(turn: 0).notch
         let wall = pixel(
-            of: image, at: CGPoint(x: tiltedArrowOrigin.x, y: tiltedArrowOrigin.y + notch.y + 4)
+            of: image, at: CGPoint(x: tiltedArrowOrigin.x, y: tiltedArrowOrigin.y + notch.y + 2)
         )
 
         XCTAssertGreaterThan(left, right)
-        XCTAssertEqual(wall, pixel(of: light.locationWall))
+        // The point also has a little of the smoothed outline above it.
+        for (shown, expected) in zip(wall, pixel(of: light.locationWall)) {
+            XCTAssertEqual(Int(shown), Int(expected), accuracy: 4)
+        }
     }
 
     // MARK: - Pixels

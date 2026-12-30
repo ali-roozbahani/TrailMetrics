@@ -151,77 +151,36 @@ struct TrackingMessage: View {
     }
 }
 
-/// A round button over the map: Back, and the 2D/3D button.
-struct RoundMapButton: View {
-    enum Face {
-        case symbol(String)
-        case text(Text)
-    }
+/// design/tracking/spec.md, tracking.completed; without `onDiscard` it has Finish only.
+struct FinishCard: View {
+    // design/tracking/index.html.
+    private static let buttonHeight: CGFloat = 50
+    @ScaledMetric(relativeTo: .title3) private var titleSize: CGFloat = 18
 
-    let face: Face
-    let label: Text
-    let action: () -> Void
+    let onDiscard: (() -> Void)?
+    let isDiscardEnabled: Bool
+    let onFinish: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            faceView
-                // The button keeps its 44 pt; a long press shows it large instead.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        VStack(spacing: TrailSpacing.space3) {
+            Text("Route completed", bundle: .module)
+                .font(.system(size: titleSize, weight: .medium))
                 .foregroundStyle(TrailColor.onSurface)
-                .frame(width: TrailSpacing.touchIOS, height: TrailSpacing.touchIOS)
-                .background { Circle().fill(TrailColor.surface).buttonElevation() }
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityShowsLargeContentViewer {
-            switch face {
-            case .symbol(let name): Label { label } icon: { Image(systemName: name) }
-            case .text: label
-            }
-        }
-    }
-
-    @ViewBuilder private var faceView: some View {
-        switch face {
-        case .symbol(let name): Image(systemName: name).font(TrailFont.titleMedium)
-        case .text(let text): text.font(TrailFont.labelLarge.weight(.bold))
-        }
-    }
-}
-
-/// "Re-center" (tracking.map-moved), at the right end of the space above the controls.
-struct RecenterButton: View {
-    /// The map's Google logo is at the left end of the same line; large text gets smaller instead of covering it.
-    private static let logoWidth: CGFloat = 108
-    private static let smallestScale = 0.5
-
-    let action: () -> Void
-    @ScaledMetric(relativeTo: .subheadline) private var scaledIconSize: CGFloat = 20
-
-    var body: some View {
-        let iconSize = TrackingLayout.recenterIconSize(scaled: scaledIconSize)
-        HStack(spacing: 0) {
-            Spacer(minLength: Self.logoWidth)
-            Button(action: action) {
-                HStack(spacing: TrailSpacing.space2) {
-                    Image(systemName: "scope")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: iconSize, height: iconSize)
-                        .accessibilityHidden(true)
-                    Text("Re-center", bundle: .module)
-                        .font(TrailFont.labelLarge)
-                        .lineLimit(1)
-                        .minimumScaleFactor(Self.smallestScale)
+                .multilineTextAlignment(.center)
+            TrackingRow(kind: .buttons) {
+                if let onDiscard {
+                    Button(role: .destructive, action: onDiscard) { Text("Discard", bundle: .module) }
+                        .buttonStyle(TrackingButtonStyle(kind: .text, minHeight: Self.buttonHeight))
+                        .disabled(!isDiscardEnabled)
                 }
-                .foregroundStyle(TrailColor.primary)
-                .padding(.horizontal, TrailSpacing.space4)
-                .frame(minHeight: TrackingLayout.recenterHeight)
-                .background { Capsule().fill(TrailColor.surface).cardElevation() }
-                .contentShape(Capsule())
+                Button(action: onFinish) { Text("Finish", bundle: .module) }
+                    .buttonStyle(TrackingButtonStyle(kind: .primary, minHeight: Self.buttonHeight, isRaised: true))
             }
-            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(TrailSpacing.space4)
+        .background {
+            RoundedRectangle(cornerRadius: TrailRadius.radiusXl).fill(TrailColor.surfaceContainer).cardElevation()
         }
     }
 }
