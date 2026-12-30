@@ -25,7 +25,7 @@ final class TrackingLandscapeTests: XCTestCase {
     func test_whatIsInACorner_is16FromTheEdge() {
         XCTAssertEqual(margin(12, 56), 16, "Back and 2D/3D")
         XCTAssertEqual(margin(330, 386), 16, "The controls")
-        XCTAssertEqual(margin(274, 322), 16, "Re-center")
+        XCTAssertEqual(margin(274, 322), 16, "Between the island and the controls")
     }
 
     func test_whatReachesTheMiddleOfTheSide_isClearOfTheDynamicIsland() {
@@ -35,7 +35,7 @@ final class TrackingLandscapeTests: XCTestCase {
     }
 
     func test_aNotch_isLongerThanTheDynamicIsland() {
-        XCTAssertEqual(margin(262, 310, height: 390, safeArea: 47), 47, "Re-center")
+        XCTAssertEqual(margin(262, 310, height: 390, safeArea: 47), 47, "Above the controls")
         XCTAssertEqual(margin(318, 374, height: 390, safeArea: 47), 16, "The controls")
     }
 
@@ -43,18 +43,24 @@ final class TrackingLandscapeTests: XCTestCase {
         XCTAssertEqual(margin(100, 300, height: 375, safeArea: 0), 16)
     }
 
-    func test_theControlsAndRecenter_moveInwardsOnlyWhereTheyReachTheCutout() {
+    func test_theControlsAndTheZoomButtons_moveInwardsOnlyWhereTheyReachTheCutout() {
         func insets(_ controlsHeight: CGFloat, height: CGFloat = 402, safeArea: CGFloat = 62) -> [CGFloat] {
             let insets = TrackingLandscape.controlsInsets(
                 controlsHeight: controlsHeight, screenHeight: height, safeArea: safeArea
             )
-            return [insets.controls, insets.recenter]
+            return [insets.controls, insets.buttons]
         }
 
-        XCTAssertEqual(insets(56), [0, 0])
-        XCTAssertEqual(insets(70), [0, 46], "Re-center alone")
-        XCTAssertEqual(insets(168), [46, 0], "Re-center goes with the stacked controls")
+        XCTAssertEqual(insets(56), [0, 46], "The zoom buttons alone")
+        XCTAssertEqual(insets(168), [46, 0], "They go with the stacked controls")
         XCTAssertEqual(insets(56, height: 390, safeArea: 47), [0, 31], "A notch")
+        XCTAssertEqual(insets(56, height: 375, safeArea: 0), [0, 0], "No cutout")
+    }
+
+    func test_theZoomButtons_areAboveTheFinishCard_whereTheMetricsCardLeavesThemTheRoom() {
+        XCTAssertTrue(TrackingLandscape.hasRoomForZoom(above: finishCard.minY, topMaxY: 66))
+        XCTAssertTrue(TrackingLandscape.hasRoomForZoom(above: 170, topMaxY: 66))
+        XCTAssertFalse(TrackingLandscape.hasRoomForZoom(above: 169, topMaxY: 66))
     }
 
     // MARK: - The map

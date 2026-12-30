@@ -17,9 +17,6 @@ struct DetailsMapView: UIViewRepresentable {
     private static let defaultZoom: Float = 15
     /// Around the fitted points, inside the insets: the start pin, about 40 pt tall, stays clear of the buttons.
     private static let boundsPadding = TrailSpacing.space7
-    // design/history/index.html.
-    private static let recordedLineWidth: CGFloat = 6
-    private static let plannedLineWidth: CGFloat = 5
 
     let plan: DetailsMapPlan
     /// What covers the map's edges; nil until it is measured, and then the camera is not fitted yet.
@@ -44,24 +41,14 @@ struct DetailsMapView: UIViewRepresentable {
         mapView.paddingAdjustmentBehavior = .never
 
         if !plan.plannedLine.isEmpty {
-            let path = GMSMutablePath()
-            for point in plan.plannedLine {
-                path.add(point.locationCoordinate)
-            }
-            let polyline = GMSPolyline(path: path)
-            polyline.strokeWidth = Self.plannedLineWidth
+            let polyline = Self.polyline(along: plan.plannedLine)
             polyline.map = mapView
             context.coordinator.plannedLine = polyline
         }
 
         // One line per segment: nothing is drawn across a Pause.
         for line in plan.recordedLines {
-            let path = GMSMutablePath()
-            for point in line {
-                path.add(point.locationCoordinate)
-            }
-            let polyline = GMSPolyline(path: path)
-            polyline.strokeWidth = Self.recordedLineWidth
+            let polyline = Self.polyline(along: line)
             polyline.zIndex = 1
             polyline.map = mapView
             context.coordinator.recordedLines.append(polyline)
@@ -75,6 +62,16 @@ struct DetailsMapView: UIViewRepresentable {
         }
 
         return mapView
+    }
+
+    static func polyline(along points: [Coordinates]) -> GMSPolyline {
+        let path = GMSMutablePath()
+        for point in points {
+            path.add(point.locationCoordinate)
+        }
+        let polyline = GMSPolyline(path: path)
+        polyline.strokeWidth = TrailMapLine.width
+        return polyline
     }
 
     /// Runs right after `makeUIView` too, which leaves the colors and the camera to it.

@@ -171,6 +171,15 @@ class TrackingScreenLandscapeTest {
 
     private fun mapView(): DpRect = composeRule.onNodeWithContentDescription("Switch to 3D").getBoundsInRoot()
 
+    /** Both zoom buttons. */
+    private fun zoom(): DpRect {
+        val (zoomIn, zoomOut) = listOf("Zoom in", "Zoom out")
+            .map { composeRule.onNodeWithContentDescription(it).getBoundsInRoot() }
+        listOf(zoomIn, zoomOut).forEach { assertEquals(48.dp to 48.dp, it.width to it.height) }
+        assertEquals(zoomIn.left to zoomIn.bottom, zoomOut.left to zoomOut.top)
+        return DpRect(zoomIn.left, zoomIn.top, zoomOut.right, zoomOut.bottom)
+    }
+
     private fun chip(): DpRect = composeRule.onNodeWithTag(TRACKING_CHIP_TAG).getBoundsInRoot()
 
     private fun finishCard(): DpRect = composeRule.onNodeWithTag(FINISH_CARD_TAG).getBoundsInRoot()
@@ -211,8 +220,9 @@ class TrackingScreenLandscapeTest {
         }
     }
 
-    private fun assertMapControls(parts: Map<String, DpRect>) =
-        assertNothingCovered(mapOf("the card" to card(), "Back" to back(), "2D/3D" to mapView()) + parts)
+    private fun assertMapControls(parts: Map<String, DpRect>) = assertNothingCovered(
+        mapOf("the card" to card(), "Back" to back(), "2D/3D" to mapView(), "the zoom buttons" to zoom()) + parts
+    )
 
     @Test
     fun `the card is one row, centred at the top and 420 wide, with Back and 2D and 3D level at its sides`() {
@@ -302,7 +312,7 @@ class TrackingScreenLandscapeTest {
 
         dispatchInsets(cutout = Rect(831, 0, 891, 411))
         assertEquals(16.dp to 16.dp, back().left to mapPadding(LEFT))
-        listOf(mapView(), button(R.string.btn_tracking_stop), button(R.string.btn_map_recenter)).forEach {
+        listOf(mapView(), button(R.string.btn_tracking_stop), zoom()).forEach {
             assertNear(831.dp, it.right, "the right")
         }
 
@@ -373,15 +383,35 @@ class TrackingScreenLandscapeTest {
     }
 
     @Test
-    fun `Re-center is above the controls at the right and does not move the map`() {
+    fun `the zoom buttons are above the controls, or above the finish card at its right edge`() {
+        show(RECORDING)
+
+        val stop = button(R.string.btn_tracking_stop)
+        assertNear(stop.right, zoom().right, "the right")
+        assertNear(stop.top - 8.dp, zoom().bottom, "the bottom")
+        assertMapControls(mapOf("Stop" to stop))
+
+        change(COMPLETED)
+        assertNear(finishCard().right, zoom().right, "the right, over the finish card")
+        assertNear(finishCard().top - 8.dp, zoom().bottom, "the bottom, over the finish card")
+        assertMapControls(mapOf("the finish card" to finishCard()))
+
+        change(NOT_STARTED)
+        composeRule.onNodeWithContentDescription("Zoom in").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Re-center is left of the zoom buttons and does not move the map or them`() {
         show(PAUSED)
         val padding = fakeMap.padding
+        val zoom = zoom()
 
         moveMap()
 
         val recenter = button(R.string.btn_map_recenter)
         val stop = button(R.string.btn_tracking_stop)
-        assertNear(window.right - 16.dp, recenter.right, "the right")
+        assertEquals(zoom, zoom())
+        assertNear(zoom.left - 8.dp, recenter.right, "the right")
         assertNear(stop.top - 8.dp, recenter.bottom, "the bottom")
         assertEquals(padding, fakeMap.padding)
         assertMapControls(mapOf("Re-center" to recenter, "Stop" to stop, "the chip" to chip()))

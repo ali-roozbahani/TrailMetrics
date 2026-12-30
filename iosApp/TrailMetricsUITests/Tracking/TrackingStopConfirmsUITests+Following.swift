@@ -84,6 +84,7 @@ extension TrackingStopConfirmsUITests {
         let app = launchedRecordingWithoutARoute(scenario: "NoLocationAtFirst")
         app.buttons["uitest.probe.release"].tap()
         XCTAssertTrue(app.trackingStartButton.waitForExistence(timeout: 10), "Start is not offered")
+        XCTAssertFalse(app.trackingZoomInButton.exists, "The zoom buttons are there without a session")
 
         try expectNoLocation(around: middleOfFreeMap(in: app, above: "Start"), in: app, "in tracking.not-started")
 

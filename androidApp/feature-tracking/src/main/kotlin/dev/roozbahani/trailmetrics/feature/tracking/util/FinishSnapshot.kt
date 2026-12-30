@@ -24,17 +24,20 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The picture of a finished activity, with the whole [path] inside [box] around its centre ([finishSnapshotBox]); null
  * when the map gives none. [padding] is the map's own, which moves what the camera shows off the picture's centre and
- * is made up for here. Without a network the map's tiles may never come: after [drawLimit] the picture is
- * taken of what the map shows then. The camera stays where the picture was taken. Call it on the main thread.
+ * is made up for here. [onCameraMoved] runs once the map has the picture's camera, for markers that follow the zoom.
+ * Without a network the map's tiles may never come: after [drawLimit] the picture is taken of what the map shows then.
+ * The camera stays where the picture was taken. Call it on the main thread.
  */
 internal suspend fun GoogleMap.finishSnapshot(
     path: List<Coordinates>,
     box: IntSize,
     padding: MapPadding,
-    drawLimit: Duration = MAP_DRAW_LIMIT
+    drawLimit: Duration = MAP_DRAW_LIMIT,
+    onCameraMoved: suspend () -> Unit = {}
 ): Bitmap? {
     if (path.isNotEmpty() && box.width > 0 && box.height > 0) {
         showWholePath(path, box, padding)
+        onCameraMoved()
         withTimeoutOrNull(drawLimit) { awaitLoaded() }
     }
     return suspendCancellableCoroutine { continuation ->

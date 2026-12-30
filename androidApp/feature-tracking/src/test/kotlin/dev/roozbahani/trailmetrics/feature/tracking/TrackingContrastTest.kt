@@ -70,6 +70,7 @@ class TrackingContrastTest {
             Pair("card: label", scheme.onSurfaceVariant, scheme.surfaceContainer),
             Pair("card: icon", scheme.onSurfaceVariant, scheme.surfaceContainer, ICON),
             Pair("Back: icon", scheme.onSurface, scheme.surface, ICON),
+            Pair("zoom buttons: icon", scheme.onSurface, scheme.surface, ICON),
             Pair("2D/3D: text", scheme.onSurface, scheme.surface),
             Pair("Re-center: text", scheme.primary, scheme.surface),
             Pair("Re-center: icon", scheme.primary, scheme.surface, ICON),
@@ -110,6 +111,6 @@ class TrackingContrastTest {
         const val TEXT = 4.5f
         const val ICON = 3f
         const val LOCATION = "location arrow on its outline"
-        const val PAIRS = 28
+        const val PAIRS = 29
     }
 }

@@ -82,6 +82,14 @@ class DetailsScreenMapTest {
     }
 
     @Test
+    @Config(qualifiers = "xhdpi")
+    fun `the planned route and the recorded lines are 8 dp wide`() {
+        show(activity(path = BEFORE_PAUSE + AFTER_PAUSE, starts = listOf(BEFORE_PAUSE.size), planned = PLANNED))
+
+        assertEquals(List(size = 3) { 16f }, fakeMap.polylines.map { it.width }, "in pixels, 2 for a dp")
+    }
+
+    @Test
     fun `the recorded line is on the planned route where it was near it, and the camera fits the recorded path`() {
         val besideRoute = listOf(Coordinates(52.0, 13.0), Coordinates(52.001, 13.00015), Coordinates(52.002, 13.01))
         show(activity(path = besideRoute, starts = emptyList(), planned = PLANNED))

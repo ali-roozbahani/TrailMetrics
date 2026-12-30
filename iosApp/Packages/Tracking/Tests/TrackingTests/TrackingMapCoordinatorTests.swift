@@ -27,6 +27,8 @@ final class TrackingMapCoordinatorTests: XCTestCase {
         }
     }
 
+    private let zoomControl = MapZoomControl()
+
     // MARK: - Following
 
     func test_theFirstLocation_isInTheMiddleAtOnce_withTheArrowOnIt() throws {
@@ -157,6 +159,100 @@ final class TrackingMapCoordinatorTests: XCTestCase {
         XCTAssertEqual(movesByHand, 0)
     }
 
+    // MARK: - The zoom buttons
+
+    func test_aZoomButton_zoomsByALevel_smoothly_andTheLocationStaysInTheMiddle() async {
+        let (coordinator, mapView) = makeMap()
+        update(coordinator, mapView, request(at: next))
+
+        zoomControl.zoom(by: 1)
+        XCTAssertLessThan(mapView.camera.zoom, 16, "It glides there")
+        await waitUntil { mapView.camera.zoom == 16 }
+        assertCamera(mapView, isAt: next, zoom: 16, bearing: 0, tilt: 0)
+
+        zoomControl.zoom(by: -1)
+        zoomControl.zoom(by: -1)
+        await waitUntil { mapView.camera.zoom == 14 }
+        XCTAssertEqual(movesByHand, 0)
+        update(coordinator, mapView, request(at: here))
+        await waitUntil { abs(mapView.camera.target.latitude - self.here.latitude) < 1e-6 }
+        XCTAssertEqual(mapView.camera.zoom, 14, "Followed on at the new zoom")
+    }
+
+    func test_theZoomOfAButton_isKeptForItsView() async {
+        let (coordinator, mapView) = makeMap()
+        update(coordinator, mapView, request(at: here))
+        zoomControl.zoom(by: -1)
+
+        update(coordinator, mapView, request(at: here, mode: .threeD))
+        await waitUntil { mapView.camera.zoom == 17.5 }
+        update(coordinator, mapView, request(at: here))
+        await waitUntil { mapView.camera.zoom == 14 }
+    }
+
+    func test_onAMapMovedByHand_aZoomButtonZoomsAboutTheMiddle_andFollowsNothing() async {
+        let (coordinator, mapView) = makeMap()
+        update(coordinator, mapView, request(at: here))
+        let away = Coordinates(latitude: 52.40, longitude: 4.95)
+        moveByHand(coordinator, mapView, to: camera(at: away, zoom: 15))
+        update(coordinator, mapView, request(at: here, isFollowing: false))
+
+        zoomControl.zoom(by: 1)
+
+        await waitUntil { mapView.camera.zoom == 16 }
+        assertCamera(mapView, isAt: away, zoom: 16, bearing: 0, tilt: 0)
+        XCTAssertEqual(mapView.padding, padding)
+        // Re-center has the new zoom.
+        update(coordinator, mapView, request(at: here))
+        await waitUntil { abs(mapView.camera.target.latitude - self.here.latitude) < 1e-6 }
+        XCTAssertEqual(mapView.camera.zoom, 16, accuracy: 0.001)
+    }
+
+    func test_aZoomButton_onAWholePath_followsTheLocationFromTheZoomShown() async {
+        let (coordinator, mapView) = makeMap()
+        let path = [here, Coordinates(latitude: 52.40, longitude: 4.95)]
+        update(coordinator, mapView, request(at: path[1], isRecording: false), path: path)
+        mapView.camera = camera(at: here, zoom: 12)
+
+        zoomControl.zoom(by: 1)
+
+        await waitUntil { mapView.camera.zoom == 13 && abs(mapView.camera.target.longitude - 4.95) < 1e-7 }
+        assertCamera(mapView, isAt: path[1], zoom: 13, bearing: 0, tilt: 0)
+    }
+
+    func test_theZoomButtons_endWhereTheMapDoes_andWaitForAPicture() async {
+        let (coordinator, mapView) = makeMap()
+        update(coordinator, mapView, request(at: here))
+        for _ in 0..<9 { zoomControl.zoom(by: 1) }
+        await waitUntil { mapView.camera.zoom == mapView.maxZoom }
+        zoomControl.zoom(by: -1)
+        await waitUntil { mapView.camera.zoom == mapView.maxZoom - 1 }
+
+        update(coordinator, mapView, request(at: here, isSaving: true))
+        zoomControl.zoom(by: -1)
+        do { try await Task.sleep(for: .milliseconds(200)) } catch { XCTFail("Cancelled") }
+        XCTAssertEqual(mapView.camera.zoom, mapView.maxZoom - 1)
+    }
+
+    func test_theArrow_hasTheSizeOfTheZoomOnTheMap_alsoInThePicture() async throws {
+        let (coordinator, mapView) = makeMap()
+        func arrowWidth() throws -> CGFloat { try XCTUnwrap(coordinator.arrow.marker?.icon).size.width }
+        func width(at zoom: Float) -> CGFloat {
+            flatArrowImage(scale: ArrowScale(zoom: zoom), colors: coordinator.arrow.colors).size.width
+        }
+        update(coordinator, mapView, request(at: here))
+        XCTAssertEqual(try arrowWidth(), width(at: 15))
+        zoomControl.zoom(by: 1)
+        await waitUntil { mapView.camera.zoom == 16 }
+        XCTAssertEqual(try arrowWidth(), width(at: 16))
+
+        // What `showWholePath` does for the picture.
+        update(coordinator, mapView, request(at: here, mode: .threeD, isSaving: true))
+        mapView.camera = camera(at: here, zoom: 14)
+        coordinator.showArrow(on: mapView)
+        XCTAssertEqual(try arrowWidth(), width(at: 14))
+    }
+
     // MARK: - A whole path and the picture
 
     func test_aRestoredPath_isShownWhole_andResumeFollowsTheLocation() async {
@@ -224,7 +320,7 @@ final class TrackingMapCoordinatorTests: XCTestCase {
 
     private func makeMap() -> (TrackingMapView.Coordinator, FakeTrackingMap) {
         let mapView = FakeTrackingMap(camera: camera(at: here, zoom: 15))
-        let coordinator = TrackingMapView.Coordinator(startPoint: here, compass: compass)
+        let coordinator = TrackingMapView.Coordinator(startPoint: here, compass: compass, zoomControl: zoomControl)
         coordinator.mapView = mapView
         coordinator.onMovedByHand = { [weak self] in self?.movesByHand += 1 }
         addTeardownBlock { @MainActor in

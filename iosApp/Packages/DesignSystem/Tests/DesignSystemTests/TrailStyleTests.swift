@@ -32,6 +32,10 @@ final class TrailStyleTests: XCTestCase {
         XCTAssertNotEqual(Font.subheadline, Font.subheadline.weight(.medium))
     }
 
+    func test_theLinesOfTheMaps_are8Wide() {
+        XCTAssertEqual(TrailMapLine.width, 8)
+    }
+
     func test_spacing_hasTheTokensValues() {
         XCTAssertEqual(
             [

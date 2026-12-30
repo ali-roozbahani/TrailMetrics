@@ -245,15 +245,63 @@ class TrackingScreenLayoutTest {
     }
 
     @Test
-    fun `Re-center is above the controls at the right, on the line of the logo`() {
+    fun `Re-center is left of the zoom buttons, on the line of the logo`() {
         val recenter = recenterAfterMove()
 
         val pause = button(R.string.btn_tracking_pause)
         assertNear(48.dp, recenter.height, "the height")
-        assertNear(screen().right - 12.dp, recenter.right, "the right margin")
+        assertNear(zoomIn().left - 8.dp, recenter.right, "the gap to the zoom buttons")
+        assertNear(zoomOut().bottom, recenter.bottom, "the bottom edge of the zoom buttons")
         assertNear(pause.top - 8.dp, recenter.bottom, "the gap to the controls")
         assertTrue(recenter.left > mapPadding(LEFT) + LOGO_WIDTH, "the logo is free: Re-center is at $recenter")
         assertLogoAbove(pause)
+    }
+
+    private fun zoomIn(): DpRect = composeRule.onNodeWithContentDescription("Zoom in").getBoundsInRoot()
+
+    private fun zoomOut(): DpRect = composeRule.onNodeWithContentDescription("Zoom out").getBoundsInRoot()
+
+    @Test
+    fun `Zoom in and Zoom out are one group of two buttons of 48, above the controls at the right`() {
+        show(RECORDING)
+        assertZoomAbove(button(R.string.btn_tracking_stop))
+
+        shown = WAITING
+        composeRule.waitForIdle()
+        assertZoomAbove(button(R.string.btn_tracking_stop))
+
+        shown = PAUSED
+        composeRule.waitForIdle()
+        assertZoomAbove(button(R.string.btn_tracking_stop))
+
+        shown = COMPLETED
+        composeRule.waitForIdle()
+        assertZoomAbove(composeRule.onNodeWithTag(FINISH_CARD_TAG).getBoundsInRoot())
+    }
+
+    private fun assertZoomAbove(bottomArea: DpRect) {
+        listOf(zoomIn(), zoomOut()).forEach { assertEquals(48.dp to 48.dp, it.width to it.height) }
+        assertEquals(zoomIn().bottom, zoomOut().top)
+        assertNear(bottomArea.right, zoomOut().right, "the right edge")
+        assertNear(bottomArea.top - 8.dp, zoomOut().bottom, "the gap under the buttons")
+    }
+
+    @Test
+    fun `without a recording there are no zoom buttons`() {
+        show(TrackingScreenState(notStartedReason = NotStartedReason.PermissionRefused))
+
+        composeRule.onNodeWithContentDescription("Zoom in").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Zoom out").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rIE-w360dp-h640dp")
+    fun `at the largest text size the zoom buttons are clear of the 2D and 3D button and of the controls`() {
+        show(PAUSED, fontScale = 2f)
+
+        val mapView = composeRule.onNodeWithContentDescription("Switch to 3D").getBoundsInRoot()
+        assertTrue(zoomIn().top >= mapView.bottom, "Zoom in at ${zoomIn()} is under the 2D and 3D button, $mapView")
+        assertTrue(zoomOut().bottom <= button(R.string.btn_tracking_resume).top)
     }
 
     @Test

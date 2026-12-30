@@ -28,6 +28,7 @@ struct TrackingMapView: UIViewRepresentable {
     let camera: TrackingCameraRequest
     /// Turns the 3D view between two updates of this one.
     let compass: CompassHeading
+    let zoomControl: MapZoomControl
     let onMovedByHand: () -> Void
 
     // Inversion of control for the Finish-snapshot flow: TrackingView never holds a
@@ -57,7 +58,8 @@ struct TrackingMapView: UIViewRepresentable {
         let mapView = GMSMapView(options: options)
         // `padding` is measured from the map's own edges, so it holds the safe areas.
         mapView.paddingAdjustmentBehavior = .never
-        // The layout has no place for it (design/tracking/spec.md, "Layout"); the SDK has no zoom buttons on iOS.
+        // The layout has no place for it (design/tracking/spec.md, "Layout"). The zoom buttons are the screen's: the
+        // SDK has none on iOS.
         mapView.settings.compassButton = false
         // The SDK's default, which 3D depends on. Not switched with the view: a change loads all tiles again.
         mapView.isBuildingsEnabled = true
@@ -98,8 +100,10 @@ struct TrackingMapView: UIViewRepresentable {
         coordinator.snapshotRequests.handle(
             requestID: snapshotRequestID,
             // Neither closure keeps the map alive: the screen can close during the wait.
-            prepare: { [weak mapView] in
-                guard mapView.map({ Self.showWholePath(path, on: $0) }) == true else { return }
+            prepare: { [weak mapView, weak coordinator] in
+                guard let map = mapView, Self.showWholePath(path, on: map) else { return }
+                // At the size of the picture's zoom, before the map is drawn for it.
+                coordinator?.showArrow(on: map)
                 await drawnWait.wait(atMost: FinishSnapshotCamera.drawLimit)
             },
             render: { [weak mapView] in mapView.map { renderMapSnapshot($0) } },
@@ -113,6 +117,6 @@ struct TrackingMapView: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(startPoint: startPoint, compass: compass)
+        Coordinator(startPoint: startPoint, compass: compass, zoomControl: zoomControl)
     }
 }
