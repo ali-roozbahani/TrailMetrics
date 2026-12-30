@@ -83,3 +83,4 @@ tooling	neutral check self-test	scripts/check-neutral.sh
 tooling	second project self-test	scripts/checks/second-project.sh
 tooling	roadmap links self-test	scripts/check-roadmap-links.sh
 tooling	UI selection misses self-test	scripts/ui-selection-misses.sh
+tooling	ios package tests self-test	scripts/ios-package-tests.sh
