@@ -134,9 +134,9 @@ function frame(st,plat){
  const pts=(ph==='empty'||rep)?0:ph==='placing'?2:3;
  let line='';
  if(pts>0){const L=pts===2?[S,p1,p2]:[S,p1,p2,p3,S];
-  if(ph==='routed')line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
+  if(ph==='routed')line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
   else line=`<path d="M${L.map(q=>q.join(' ')).join(' L')}" stroke="var(--on-surface-variant)" stroke-width="3" stroke-dasharray="7 7" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`}
- if(rep)line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
+ if(rep)line=`<path d="${smooth([S,p1,p2,p3])}" stroke="var(--primary)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>`;
   const top=ios?62:52,bh=ios?44:48;
  const streak=st.streak?`<div class="streak" style="left:${12+bh+8}px;top:${top}px;height:${bh}px"><span aria-hidden="true" style="font-size:22px;line-height:22px">🔥</span><div><span class="n">5 active days</span>${st.streak==='risk'?'<small>Ends tomorrow</small>':st.streak==='last'?'<small>Ends today</small>':''}</div></div>`:'';
  let body='';
