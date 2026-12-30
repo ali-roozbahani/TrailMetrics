@@ -21,8 +21,11 @@ private const val MIN_PIECES = 40
 private const val ROUNDING = 1e-6
 private const val LOOP_CLOSED_WITHIN_METERS = 50.0
 
-/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
-data class RepeatedRoute(val route: Route, val activityType: ActivityType)
+/**
+ * A finished activity's line and type, as the Route screen shows them for "Repeat route". Equal only to itself:
+ * [RepeatRouteRequests] holds it in a `StateFlow`, which does not deliver a value equal to the last one it delivered.
+ */
+class RepeatedRoute(val route: Route, val activityType: ActivityType)
 
 /** Null when [ActivityRecord.canBeRepeated] is false. The distance is the line's length, gaps of pauses included. */
 internal fun ActivityRecord.toRepeatedRoute(): RepeatedRoute? {

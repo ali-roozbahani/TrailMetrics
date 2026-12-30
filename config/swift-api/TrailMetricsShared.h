@@ -2308,23 +2308,16 @@ __attribute__((swift_name("RepeatRouteRequests")))
 @end
 
 
-/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
+/**
+ * A finished activity's line and type, as the Route screen shows them for "Repeat route". Equal only to itself:
+ * [RepeatRouteRequests] holds it in a `StateFlow`, which does not deliver a value equal to the last one it delivered.
+ */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("RepeatedRoute")))
 @interface TMSRepeatedRoute : TMSBase
 @property (readonly) TMSActivityType *activityType __attribute__((swift_name("activityType")));
 @property (readonly) TMSRoute *route __attribute__((swift_name("route")));
 - (instancetype)initWithRoute:(TMSRoute *)route activityType:(TMSActivityType *)activityType __attribute__((swift_name("init(route:activityType:)"))) __attribute__((objc_designated_initializer));
-- (TMSRepeatedRoute *)doCopyRoute:(TMSRoute *)route activityType:(TMSActivityType *)activityType __attribute__((swift_name("doCopy(route:activityType:)")));
-
-/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
-- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
-
-/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
-- (NSUInteger)hash __attribute__((swift_name("hash()")));
-
-/** A finished activity's line and type, as the Route screen shows them for "Repeat route". */
-- (NSString *)description __attribute__((swift_name("description()")));
 @end
 
 
