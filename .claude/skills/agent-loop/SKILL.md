@@ -173,7 +173,7 @@ section 8's reason rule; in an epic subtask's review also `fixed in a later subt
 
 **The order is `scripts/pre-push-check.sh --static`, then the local review (section 4), then the full gate**
 (owner decision of 2026-12-09). `--static` is the cheap check (the repo checks, the self-tests and the lint-type
-steps, about a minute at most: `project-profile`, `gate.md`); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
+steps; how long it takes: `project-profile`, `gate.md`, "The gate's cost, as measured here"); it is not a gate pass, but the full gate of the same commit and scope does not repeat it (`pr-workflow`, `gate-steps.md`). Why the review comes before the full gate: a
 review finding costs a fix commit, and a fix commit makes every earlier full-gate run void, because a pass counts for
 its one commit only; a full gate run before the review is then paid twice. The expensive part is the UI suites: in the
 gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
