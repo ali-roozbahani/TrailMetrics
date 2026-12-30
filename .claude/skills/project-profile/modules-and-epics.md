@@ -101,6 +101,7 @@ From `epic-orchestration`, `subtask-prompt.md`, "Tests to run", word for word:
 <every command in backticks, exactly as the worker runs it after `cd <Worktree> && `: after a first block the guard allows only these as tests (`implementer.md`, "After a first block").>
 <then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
 <and what the gate runs that a module's tests do not: for a Koin definition, `:shared:allTests` (the graph check, `KoinGraphAndroidTest`); for code in a module with a Kover floor, `:<module>:koverVerify`. In the session-ended epic, S3's list had neither (nor detekt) and its first full gate found all three.>
+<for Swift code of an iOS package with `Tests/`: `scripts/heavy-run.sh scripts/ios-package-tests.sh <Package>` (the package's tests and its coverage floor, owner decision of 2026-12-30). A new view file goes on its package's `exclude.` line, so name `config/ios-package-coverage-floors.properties` in the allowed paths when the piece adds one.>
 <for a subtask that adds or changes a UI test: that class alone, e.g. `scripts/heavy-run.sh scripts/ios-ui-tests.sh --tests TrailMetricsUITests/<Class>`. Its gate may run no UI suite, so this is its only run before the epic's final gate. Say in the hand-back which class ran and its result.>
 
 **A task file that names `detekt` names `detektTyped` next to it** (owner decision of 2026-12-22), for a single task's worker and an

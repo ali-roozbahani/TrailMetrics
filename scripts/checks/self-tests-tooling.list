@@ -83,3 +83,4 @@ tooling	PR description helper self-test	scripts/set-pr-body.sh
 tooling	scrub-env self-test	scripts/scrub-env.sh
 tooling	no println check self-test	scripts/check-no-println.sh
 tooling	gate result self-test	scripts/gate-result.sh
+tooling	ios package tests self-test	scripts/ios-package-tests.sh
