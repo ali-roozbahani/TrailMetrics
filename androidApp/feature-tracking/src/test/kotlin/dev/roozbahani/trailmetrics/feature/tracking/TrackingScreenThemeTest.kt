@@ -124,7 +124,7 @@ class TrackingScreenThemeTest {
         assertEquals(colors.scheme.primary.toArgb(), fakeMap.polylines.last().color, "the recorded path")
         val arrow = assertNotNull(fakeMap.markers.single().icon, "the arrow is a bitmap")
         assertEquals(colors.trail.location.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height / 2))
-        assertEquals(MapOutlineWhite.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height * 3 / 44), "the tip")
+        assertEquals(MapOutlineWhite.toArgb(), arrow.getPixel(arrow.width / 2, arrow.height * 4 / 46), "the tip")
     }
 
     private fun assertCloseTo(expected: Color, actual: Color) = listOf(
@@ -209,17 +209,17 @@ class TrackingScreenThemeTest {
 
         assertInBothThemes { colors ->
             val arrow = assertNotNull(fakeMap.markers.last { it.isOnMap }.icon, "the arrow is a bitmap")
-            // Its two faces, 6 dp beside the location, and the outline at its tip, 41 dp above it.
-            val unit = arrow.width / 96f
+            // Its two faces, 4 dp beside the location, and the outline at its tip, 27 dp above it.
+            val unit = arrow.width / 64f
             fun pixel(x: Int, y: Int) = Color(arrow.getPixel((x * unit).roundToInt(), (y * unit).roundToInt()))
-            assertCloseTo(Color.White.copy(alpha = 0.28f).compositeOver(colors.trail.location), pixel(x = 42, y = 44))
-            assertCloseTo(Color.Black.copy(alpha = 0.16f).compositeOver(colors.trail.location), pixel(x = 54, y = 44))
-            assertCloseTo(MapOutlineWhite, pixel(x = 48, y = 3))
+            assertCloseTo(Color.White.copy(alpha = 0.28f).compositeOver(colors.trail.location), pixel(x = 28, y = 29))
+            assertCloseTo(Color.Black.copy(alpha = 0.16f).compositeOver(colors.trail.location), pixel(x = 36, y = 29))
+            assertCloseTo(MapOutlineWhite, pixel(x = 32, y = 2))
         }
     }
 
     @Test
-    fun `the 2D and 3D button and Re-center have their roles in both themes`() {
+    fun `the 2D and 3D button, the zoom buttons and Re-center have their roles in both themes`() {
         val camera = MovingCamera(fakeMap)
         showLiveSession()
         listOf(
@@ -234,6 +234,12 @@ class TrackingScreenThemeTest {
         assertInBothThemes { colors ->
             val mapView = composeRule.onNodeWithContentDescription("Switch to 3D")
             assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(mapView), "the 2D and 3D button")
+            val (zoomIn, zoomOut) = listOf("Zoom in", "Zoom out").map(composeRule::onNodeWithContentDescription)
+            assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(zoomIn), "Zoom in")
+            assertEquals(colors.scheme.surface.toArgb(), pixelAtLeftOf(zoomOut), "Zoom out")
+            val line = zoomOut.fetchSemanticsNode().boundsInWindow.topCenter
+            val lineColor = drawnWindow().getPixel(line.x.roundToInt(), line.y.roundToInt())
+            assertEquals(colors.scheme.outline.toArgb(), lineColor, "the line between the zoom buttons")
             assertButtonColors(R.string.btn_map_recenter, colors.scheme.surface, colors.scheme.primary)
         }
     }

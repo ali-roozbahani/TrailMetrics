@@ -20,8 +20,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -365,12 +367,14 @@ fun TrackingScreen(
             camera.holdForPicture(paddingAtTap)
             snapshotScope.launch {
                 try {
-                    // The picture has the flat arrow in both views: the second frame comes after it was put there.
-                    repeat(2) { withFrameNanos { } }
+                    // The picture has the flat arrow in both views: it is put there first.
+                    awaitMarkers()
                     val filePath = map.finishSnapshot(
                         path = state.currentPath,
                         box = finishSnapshotBox(mapSize, density),
-                        padding = MapPadding.of(paddingAtTap, density, direction)
+                        padding = MapPadding.of(paddingAtTap, density, direction),
+                        // The arrow has the size of the picture's zoom.
+                        onCameraMoved = ::awaitMarkers
                     )?.let { platformActions.saveSnapshot(it) }
                     // Before the flag is cleared, so the camera does not go back between the picture and the save.
                     onAction(TrackingAction.Finish(filePath))
@@ -444,6 +448,11 @@ fun TrackingScreen(
                 onDiscard = { showDiscardConfirmation = true },
                 onFinish = onSave
             )
+            val zoomButtons: @Composable () -> Unit = {
+                if (state.notStartedReason == null) {
+                    ZoomButtons(isEnabled = !isSaving, onZoomBy = camera::zoomBy)
+                }
+            }
             // Discard and its save flag are in the target, so the card that fades out keeps its own buttons
             // (canSave and canDiscard change together: both are Finished only). The key leaves out the save flag:
             // its change at a Finish updates the card without animating it again.
@@ -503,7 +512,10 @@ fun TrackingScreen(
                         mapView = { MapViewButton(state, topActions) },
                         chip = { StateChip(state) },
                         messages = { LandscapeMessages(state.notStartedReason, snackBarHostState) },
-                        recenter = { if (!camera.isFollowing) RecenterButton(onClick = camera::recenter) }
+                        camera = LandscapeCameraButtons(
+                            zoom = zoomButtons,
+                            recenter = { if (!camera.isFollowing) RecenterButton(onClick = camera::recenter) }
+                        )
                     ),
                     edges = edges,
                     bottomArea = LandscapeBottomArea(
@@ -527,15 +539,17 @@ fun TrackingScreen(
                         .padding(top = topMargin)
                 )
 
-                if (!camera.isFollowing) {
-                    // On the line of the Google logo, which is at the left.
-                    RecenterButton(
-                        onClick = camera::recenter,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(besideBars)
-                            .padding(end = TrailSpacing.space3, bottom = coveredInPortrait.calculateBottomPadding())
-                    )
+                // On the line of the Google logo, which is at the left.
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(besideBars)
+                        .padding(end = TrailSpacing.space3, bottom = coveredInPortrait.calculateBottomPadding()),
+                    horizontalArrangement = Arrangement.spacedBy(TrailSpacing.space2),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    if (!camera.isFollowing) RecenterButton(onClick = camera::recenter)
+                    zoomButtons()
                 }
 
                 bottomArea(
@@ -549,6 +563,9 @@ fun TrackingScreen(
         }
     }
 }
+
+/** Two frames: in the first the markers are composed again, and in the second they are on the map. */
+private suspend fun awaitMarkers() = repeat(2) { withFrameNanos { } }
 
 /** The map and what is drawn on it. [contentPadding] is read here only, as it moves with the camera's tilt. */
 @Composable
@@ -627,6 +644,7 @@ private fun ShownLocationMarker(
     CurrentLocationMarker(
         coordinates = shown.coordinates,
         direction = if (isInPicture) last.direction else shown.direction,
+        zoom = camera.zoom,
         mapBearing = if (isSolid) camera.mapBearing else null
     )
 }

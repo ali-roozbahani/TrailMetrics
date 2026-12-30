@@ -37,8 +37,8 @@ import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import dev.roozbahani.trailmetrics.domain.model.RoutePoint
 import kotlin.math.roundToInt
 
-// The Route map's own overlays (design/route/spec.md, "Layout (both platforms)", map overlays). They are not core-ui's
-// line, which Tracking and Details draw in their own width (D3 of docs/epics/route-redesign.md).
+// The Route map's own overlays (design/route/spec.md, "Layout (both platforms)", map overlays). The generated route is
+// core-ui's `RoutePolyline`, as on every other map.
 
 /** The dashed straight line of a plan with no route: `on-surface-variant`, 3 dp wide, 7 dp on and 7 dp off. */
 @Composable
@@ -50,16 +50,6 @@ internal fun RoutePreviewLine(points: List<Coordinates>) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         width = with(density) { PREVIEW_WIDTH.toPx() },
         pattern = remember(dashPx) { listOf(Dash(dashPx), Gap(dashPx)) }
-    )
-}
-
-/** The generated route: a solid line in `primary`, 6 dp wide. */
-@Composable
-internal fun RouteLine(points: List<Coordinates>) {
-    Polyline(
-        points = remember(points) { points.map { LatLng(it.latitude, it.longitude) } },
-        color = MaterialTheme.colorScheme.primary,
-        width = with(LocalDensity.current) { ROUTE_WIDTH.toPx() }
     )
 }
 
@@ -141,7 +131,6 @@ private fun DrawScope.drawInPinHead(textMeasurer: TextMeasurer, text: String, st
 
 private val PREVIEW_WIDTH = 3.dp
 private val PREVIEW_DASH = 7.dp
-private val ROUTE_WIDTH = 6.dp
 private val PIN_HIT_AREA = 44.dp
 private val PinSize = DpSize(PIN_HIT_AREA, PIN_HIT_AREA)
 

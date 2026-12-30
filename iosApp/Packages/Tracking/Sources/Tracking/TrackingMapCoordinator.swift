@@ -42,10 +42,11 @@ extension TrackingMapView {
         let snapshotRequests = MapSnapshotRequestHandler()
         let drawnWait = MapDrawnWait()
 
-        init(startPoint: Coordinates, compass: CompassHeading) {
+        init(startPoint: Coordinates, compass: CompassHeading, zoomControl: MapZoomControl) {
             self.startPoint = startPoint
             self.compass = compass
             super.init()
+            zoomControl.onZoom = { [weak self] in self?.zoom(by: $0) }
             compass.onChange = { [weak self] in self?.compassTurned() }
             touch.onTouch = { [weak self] in self?.mapWasTouched() }
             touch.onSettled = { [weak self] in self?.touchSettled() }
@@ -92,10 +93,10 @@ extension TrackingMapView {
             guard let request, request.location.isKnown else { return arrow.hide() }
             let glide = following.glide
             // On its way the camera is where the glide has it; the map can be a step behind.
-            let steered = following.isCameraDue ? glide.camera?.position.bearing : nil
+            let steered = following.isCameraDue ? glide.camera?.position : nil
             arrow.show(
                 at: glide.location.coordinates, direction: glide.direction.value, mode: request.arrowMode,
-                bearing: steered ?? mapView.camera.bearing, on: mapView.markerMap
+                camera: steered ?? TrackingCameraPosition(mapView.camera), on: mapView.markerMap
             )
         }
 
@@ -192,6 +193,18 @@ extension TrackingMapView {
                 setPadding(padding, on: mapView)
                 if let cameraBeforePicture { mapView.camera = cameraBeforePicture }
             }
+        }
+
+        /// From the zoom the map has, or is on its way to. As after a pinch, a followed location is followed on, also
+        /// from a whole path, and a map moved by hand stays where it is.
+        private func zoom(by levels: Float) {
+            guard let mapView, let request, !request.isSaving else { return }
+            var camera = following.glide.camera?.end ?? TrackingCameraPosition(mapView.camera)
+            camera.zoom = min(max(camera.zoom + levels, mapView.minZoom), mapView.maxZoom)
+            zoom[request.mode] = camera.zoom
+            guard !request.isFollowing else { return perform(.follow(animated: isAnimated), on: mapView) }
+            gesture.end()
+            steer(mapView, to: camera, padding: askedPadding, isAnimated: isAnimated, isWithLocation: false)
         }
 
         private func steer(

@@ -27,6 +27,9 @@ Record an activity while the map stays as large as possible, follow a route in 2
 - The screen stays on while the Tracking screen is open.
 - Recording starts when the screen opens; there is no second Start.
 - Metrics are compact and at the top, centered, in portrait and landscape; every label has a small icon.
+- The arrow is small and grows or shrinks a little with the map's zoom (2026-12-30).
+- The planned route and the recorded path are thick lines (2026-12-30).
+- Zoom in and Zoom out buttons at the bottom end of the map (2026-12-30).
 - iOS uses the same margins as Android; buttons do not sit farther from the edges on iOS.
 
 ## Layout
@@ -35,6 +38,7 @@ The map fills the screen. No navigation bar.
 
 - Metrics card: `surface-container`, `radius-lg`, `elevation-2`, centered horizontally at the top, one row of four cells (Distance, Time, Speed or Avg. speed, Calories): value 18 medium, under it a 12 icon and the label at 11. Icons: route (Distance), clock (Time), gauge (Speed), flame (Calories); Material Symbols on Android, SF Symbols on iOS. In portrait it is 12 from the sides and below the status bar.
 - Back button (48 dp / 44 pt, round, `surface`) under the card on the left; the 2D/3D button, same size, on the right. The 2D/3D button names the view it switches to.
+- Zoom in and Zoom out, one vertical group of two buttons (48 dp / 44 pt each, `surface`, divided by an `outline` line) at the bottom end, directly above the bottom controls or card, its end edge level with theirs; "Re-center", when shown, is to its left, bottom edges level. Hidden only in tracking.not-started.
 - Paused chip (`warning-container`) centered under the card.
 - Controls at the bottom: two equal buttons, 56 high. Pause (`warning`) and Stop (`error`); when paused, Resume (`primary`) and Stop.
 - The Google logo sits above the controls on the left and is never covered.
@@ -87,6 +91,9 @@ The planned route is completed: recording has stopped. Card "Route completed" wi
 - Direction, 2D: the direction of travel; when the arrow is drawn on the planned route, the direction of the route there, in the direction of progress. The phone's orientation has no effect. Before a direction is known the arrow points north.
 - Direction, 3D: the direction the top of the screen points to (compass, relative to true north), in portrait and landscape. When the compass is missing or unreliable it is the direction of travel; before either is known, north.
 - Turns of the arrow and the map are smooth, without jitter.
+- Arrow size, both views: the size follows the zoom in a small range. Scale = 0.75 + 0.125 × (zoom − 15), kept between 0.6 and 1.0, so full size from zoom 17. Full size of the 2D arrow is 29 × 35 (about 22 × 26 at zoom 15). The 3D arrow is about 42 wide at full size.
+- Lines: the planned route, the recorded path and the traveled part are 8 wide (dp / pt) on every map that draws them (Route, Tracking, History detail, the saved map image). The width does not change with the zoom.
+- Zoom buttons: one press changes the zoom by one level, smoothly. It behaves as a pinch: following goes on, and the zoom is kept for the view it was changed in. On a map moved by hand it zooms about the middle and does not start following.
 - The arrow is made from vector shapes or rendered at the screen's density, sharp on every device.
 - Recorded positions: a position with poor accuracy, an impossible jump and the jitter of a standing user are not recorded and add no distance.
 - Drawing on the route: within about 20 m of the planned route, the arrow, the camera and the recorded line are drawn on the route, following the direction of progress (a loop or a crossing does not make it jump ahead or back), without flicking between the two near the limit. This changes the drawing only, the same on the live map, in the details map and in the saved map image; stored positions and every number stay the real ones.

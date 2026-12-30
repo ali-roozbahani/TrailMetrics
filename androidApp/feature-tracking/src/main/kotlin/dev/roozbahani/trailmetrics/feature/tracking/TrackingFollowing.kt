@@ -54,6 +54,10 @@ internal class TrackingFollowing(
     var cameraBearing by mutableStateOf<Double?>(null)
         private set
 
+    /** The zoom of the same step. */
+    var cameraZoom by mutableStateOf<Float?>(null)
+        private set
+
     private var location: GlidingPlace? = null
 
     /** What [location] was sent to last; null once it was held on its way. */
@@ -116,6 +120,7 @@ internal class TrackingFollowing(
     fun releaseCamera() {
         camera = null
         cameraBearing = null
+        cameraZoom = null
         isCameraDue = false
     }
 
@@ -152,8 +157,10 @@ internal class TrackingFollowing(
         }
         camera?.takeIf { isCameraDue }?.let {
             it.advance(seconds, tolerance)
-            moveMap(it.toPosition(), it.padding)
+            val position = it.toPosition()
+            moveMap(position, it.padding)
             cameraBearing = it.bearing
+            cameraZoom = position.zoom
             isCameraDue = !it.isAtRest
         }
     }
@@ -169,6 +176,9 @@ internal class ShownMap(private val state: CameraPositionState) {
     /** Not [state]'s: that does not hear of a new padding, which gives the map another target. */
     val camera: CameraPosition
         get() = map?.cameraPosition ?: state.position
+
+    /** [zoom], or the nearest one that the map can show. */
+    fun possibleZoom(zoom: Float): Float = map?.let { zoom.coerceIn(it.minZoomLevel, it.maxZoomLevel) } ?: zoom
 
     /** What the map shows now, as a camera whose target has its place under [other]. */
     fun cameraUnder(other: PaddingValues): CameraPosition = camera.let { positionToAskFor(it, padding, it, other) }

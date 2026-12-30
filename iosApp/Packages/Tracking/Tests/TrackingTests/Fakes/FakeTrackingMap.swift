@@ -16,6 +16,8 @@ final class FakeTrackingMap: TrackingMap {
     var bounds = CGRect(x: 0, y: 0, width: 402, height: 874)
     var isUserInteractionEnabled = true
     var allowsScrollWhileZooming = true
+    let minZoom: Float = 2
+    let maxZoom: Float = 21
     /// The SDK's defect that `watchCentre` is for: the target is not in the middle of what the padding leaves free.
     var hangsCentre = false
     let markerMap: GMSMapView? = nil

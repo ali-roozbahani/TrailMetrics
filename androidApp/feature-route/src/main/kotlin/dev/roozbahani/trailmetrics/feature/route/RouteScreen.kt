@@ -71,6 +71,7 @@ import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.error.stringRes
 import dev.roozbahani.trailmetrics.core.map.LocalMapKeeper
 import dev.roozbahani.trailmetrics.core.map.MapCameraHistory
+import dev.roozbahani.trailmetrics.core.map.RoutePolyline
 import dev.roozbahani.trailmetrics.core.map.StartFinishMarker
 import dev.roozbahani.trailmetrics.core.map.TrailGoogleMap
 import dev.roozbahani.trailmetrics.core.map.TrailMapControls
@@ -266,7 +267,7 @@ fun RouteScreen(
                 // The dashed preview while no route exists, then the route in its place
                 // (design/route/spec.md#route.placing, #route.routed).
                 if (state.generatedRoute != null) {
-                    RouteLine(points = state.generatedRoutePath)
+                    RoutePolyline(points = state.generatedRoutePath)
                 } else if (state.previewPath.isNotEmpty()) {
                     RoutePreviewLine(points = state.previewPath)
                 }

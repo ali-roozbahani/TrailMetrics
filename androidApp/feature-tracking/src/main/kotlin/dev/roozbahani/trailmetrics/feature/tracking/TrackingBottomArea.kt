@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +13,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -145,6 +150,37 @@ internal fun RecenterButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
         )
         Spacer(Modifier.width(TrailSpacing.space2))
         Text(text = stringResource(R.string.btn_map_recenter), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Zoom in over zoom out, as one group (`design/tracking/spec.md`, "Layout"). */
+@Composable
+internal fun ZoomButtons(isEnabled: Boolean, onZoomBy: (Float) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = TrackingButtonShape,
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = TrailElevation.elevation1
+    ) {
+        Column {
+            ZoomButton(R.string.cd_zoom_in, Icons.Rounded.Add, isEnabled, onClick = { onZoomBy(1f) })
+            // The line is on the second button, so each has its whole height.
+            Box {
+                ZoomButton(R.string.cd_zoom_out, Icons.Rounded.Remove, isEnabled, onClick = { onZoomBy(-1f) })
+                HorizontalDivider(
+                    modifier = Modifier.width(TrailSpacing.touchAndroid),
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoomButton(@StringRes label: Int, icon: ImageVector, isEnabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = isEnabled, modifier = Modifier.size(TrailSpacing.touchAndroid)) {
+        Icon(imageVector = icon, contentDescription = stringResource(label))
     }
 }
 

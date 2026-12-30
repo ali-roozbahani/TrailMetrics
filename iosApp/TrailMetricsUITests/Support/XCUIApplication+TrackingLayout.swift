@@ -10,6 +10,10 @@ extension XCUIApplication {
         descendants(matching: .any).matching(identifier: "tracking.metricsCard").firstMatch
     }
 
+    /// By their identifiers: the Route screen below the pushed Tracking screen has a Zoom in and a Zoom out too.
+    var trackingZoomInButton: XCUIElement { buttons["tracking.zoomInButton"] }
+    var trackingZoomOutButton: XCUIElement { buttons["tracking.zoomOutButton"] }
+
     /// Drags the Tracking map down and to the right, clear of the card and the controls, and waits for Re-center.
     @MainActor
     func panTrackingMap() {

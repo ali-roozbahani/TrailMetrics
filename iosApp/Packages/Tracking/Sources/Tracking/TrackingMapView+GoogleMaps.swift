@@ -49,6 +49,9 @@ protocol TrackingMap: AnyObject {
     var bounds: CGRect { get }
     var isUserInteractionEnabled: Bool { get set }
     var allowsScrollWhileZooming: Bool { get set }
+    /// The zooms the map can show.
+    var minZoom: Float { get }
+    var maxZoom: Float { get }
     /// Where the map shows the camera's target.
     var shownCentre: CGPoint { get }
     /// The map that a marker is put on.

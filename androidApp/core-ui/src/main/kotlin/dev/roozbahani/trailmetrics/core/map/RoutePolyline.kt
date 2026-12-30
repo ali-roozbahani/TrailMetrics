@@ -4,15 +4,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.Polyline
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 
+/** The planned route, its traveled part or a recorded line: 8 dp wide on every map (`design/tracking/spec.md`). */
 @Composable
 fun RoutePolyline(points: List<Coordinates>, color: Color = MaterialTheme.colorScheme.primary) {
     Polyline(
         points = remember(points) { points.map { LatLng(it.latitude, it.longitude) } },
         color = color,
-        width = 12f
+        width = with(LocalDensity.current) { LINE_WIDTH.toPx() }
     )
 }
+
+private val LINE_WIDTH = 8.dp

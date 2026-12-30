@@ -30,6 +30,41 @@ extension TrackingStopConfirmsUITests {
         XCTAssertFalse(try isLocation(at: middleOfFreeMap(in: app), in: app), "The camera did not stay")
     }
 
+    @MainActor
+    func test_theZoomButtons_areAboveTheControls_andKeepFollowingAtTheNewZoom() throws {
+        let app = launchedWithRestoredSession()
+        app.panTrackingMap()
+        let (zoomIn, zoomOut) = (app.trackingZoomInButton, app.trackingZoomOutButton)
+        let (first, second, stop) = (zoomIn.frame, zoomOut.frame, app.buttons["Stop"].frame)
+        for button in [first, second] {
+            XCTAssertEqual(button.width, 44, accuracy: 1)
+            XCTAssertEqual(button.height, 44, accuracy: 1)
+            XCTAssertEqual(button.maxX, stop.maxX, accuracy: 1, "Not level with the controls' end")
+        }
+        XCTAssertEqual(first.maxY, second.minY, accuracy: 1, "The two are not one group")
+        XCTAssertEqual(second.maxY, stop.minY - 8, accuracy: 1, "Not directly above the controls")
+        let recenter = app.buttons["Re-center"]
+        XCTAssertEqual(recenter.frame.maxX, first.minX - 8, accuracy: 1, "Re-center is not left of them")
+        XCTAssertEqual(recenter.frame.maxY, second.maxY, accuracy: 1, "Re-center's bottom edge")
+
+        zoomOut.tap()
+        XCTAssertTrue(recenter.exists, "Zoom out started the following")
+        recenter.tap()
+        let middle = middleOfFreeMap(in: app)
+        try expectLocation(at: middle, in: app, "after Re-center")
+        var taps = 0
+        while try isLineLong(under: middle, in: app), taps < 5 {
+            zoomOut.tap()
+            taps += 1
+            try expectLocation(at: middle, in: app, "after Zoom out")
+        }
+        try expectLine(long: false, under: middle, in: app, "Zoom out did not zoom out")
+        for _ in 0..<3 { zoomIn.tap() }
+        try expectLine(long: true, under: middle, in: app, "Zoom in did not zoom in")
+        try expectLocation(at: middle, in: app, "after Zoom in")
+        XCTAssertFalse(recenter.exists, "A zoom button stopped the following")
+    }
+
     /// Out with two-finger taps and in with a pinch, whose fingers so begin on the map and not on the card or a button.
     @MainActor
     func test_aZoomAlone_keepsFollowingAtTheNewZoom() throws {
@@ -114,6 +149,9 @@ extension TrackingStopConfirmsUITests {
         XCTAssertTrue(app.frame.contains(recenter), "Re-center leaves the screen: \(recenter)")
         XCTAssertLessThanOrEqual(recenter.maxY, app.buttons["Resume"].frame.minY, "Re-center covers the controls")
         assertLogoIsClearOfRecenter(in: app)
+        let (zoomIn, zoomOut) = (app.trackingZoomInButton.frame, app.trackingZoomOutButton.frame)
+        XCTAssertLessThanOrEqual(recenter.maxX, zoomOut.minX, "Re-center covers the zoom buttons")
+        XCTAssertGreaterThan(zoomIn.minY, app.buttons["Switch to 3D"].frame.maxY, "They reach the 2D/3D button")
     }
 
     // MARK: - Helpers
@@ -193,7 +231,7 @@ extension ScreenPixels {
     /// point and its dark one (black at .16) on the right.
     func isTiltedLocation(at point: CGPoint) -> Bool {
         let row = Int(point.y * scale)
-        return matches(column: Int((point.x - 6) * scale), row: row, color: TokenColor(hex: "#5a9aee"), tolerance: 24)
-            && matches(column: Int((point.x + 6) * scale), row: row, color: TokenColor(hex: "#1661c3"), tolerance: 24)
+        return matches(column: Int((point.x - 4) * scale), row: row, color: TokenColor(hex: "#5a9aee"), tolerance: 24)
+            && matches(column: Int((point.x + 4) * scale), row: row, color: TokenColor(hex: "#1661c3"), tolerance: 24)
     }
 }

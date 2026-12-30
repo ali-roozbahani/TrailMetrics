@@ -167,7 +167,7 @@ class ScreenPixels(bitmap: Bitmap, private val density: Float) {
         const val LEFT_FACE_SHARE = 0.28f
         const val RIGHT_FACE_SHARE = 0.16f
 
-        /** The smaller arrow, the flat one, has some 300 inside its outline. */
+        /** The smaller arrow, the flat one, has some 130 inside its outline at zoom 15. */
         const val LOCATION_MIN_CELLS = 60
         val PIN_WIDTH_DP = 16..44
         val PIN_HEIGHT_DP = 24..52

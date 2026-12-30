@@ -14,10 +14,8 @@ public struct TrackingView: View {
     @ObservedObject private var savedSessionOffer: SavedSessionOfferModel
     @StateObject private var mapViewMode: MapViewModeModel
     @State private var compass: CompassHeading
+    @State private var zoomControl = MapZoomControl()
     @Environment(\.dismiss) private var dismiss
-    /// The finish card's sizes, from design/tracking/index.html.
-    private static let finishButtonHeight: CGFloat = 50
-    @ScaledMetric(relativeTo: .title3) private var finishTitleSize: CGFloat = 18
 
     // This view never holds a raw GMSMapView — TrackingMapView is the sole owner
     // (SwiftUI's own UIViewRepresentable-hosting lifetime, plus the `mapView`
@@ -76,6 +74,7 @@ public struct TrackingView: View {
                 recordedLines: viewModel.drawnPath.lines,
                 camera: cameraRequest,
                 compass: compass,
+                zoomControl: zoomControl,
                 onMovedByHand: { isMapFollowing = false },
                 snapshotRequestID: $snapshotRequestID,
                 onSnapshotReady: handleSnapshotReady
@@ -233,25 +232,32 @@ public struct TrackingView: View {
         }
     }
 
-    /// The controls or the finish card, with Re-center above it, `recenterInset` from its right end.
-    private func bottomArea(recenterInset: CGFloat) -> some View {
+    /// The controls or the finish card, with the map's buttons above it, `buttonsInset` from its right end.
+    private func bottomArea(buttonsInset: CGFloat, isZoomBesideCard: Bool = false) -> some View {
         VStack(spacing: 0) {
             if viewModel.canFinish {
-                finishCard
+                // Discard asks first: the recording is deleted. Not while a Finish waits for its picture.
+                FinishCard(
+                    onDiscard: viewModel.canDiscardFinished ? { alerts.enqueue(.discardQuestion) } : nil,
+                    isDiscardEnabled: !viewModel.isSaveRunning,
+                    onFinish: save
+                )
             } else {
                 controlsRow
             }
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { bottomFrame = $0 }
-        // An overlay: the controls' edge, and so the map's padding, stays as it is when it appears.
-        .overlay(alignment: .top) {
-            if !isMapFollowing {
-                RecenterButton { isMapFollowing = true }
-                    .padding(.trailing, recenterInset)
-                    .padding(.bottom, TrailSpacing.space2)
-                    .frame(height: 0, alignment: .bottom)
-            }
-        }
+        .mapButtons(mapButtons, inset: buttonsInset, isZoomBeside: isZoomBesideCard)
+    }
+
+    private var mapButtons: MapButtons {
+        let recenter = { isMapFollowing = true }
+        return MapButtons(
+            onRecenter: isMapFollowing ? nil : recenter,
+            onZoom: viewModel.startFailure == nil ? { zoomControl.zoom(by: $0) } : nil,
+            // The map keeps the picture's view meanwhile.
+            isZoomEnabled: !viewModel.isSaveRunning
+        )
     }
 
     private var controlsRow: some View {
@@ -290,37 +296,6 @@ public struct TrackingView: View {
         .buttonStyle(TrackingButtonStyle(kind: kind, isRaised: true))
     }
 
-    /// design/tracking/spec.md, tracking.completed.
-    private var finishCard: some View {
-        VStack(spacing: TrailSpacing.space3) {
-            Text("Route completed", bundle: .module)
-                .font(.system(size: finishTitleSize, weight: .medium))
-                .foregroundStyle(TrailColor.onSurface)
-                .multilineTextAlignment(.center)
-            TrackingRow(kind: .buttons) {
-                if viewModel.canDiscardFinished {
-                    // Asks first: the recording is deleted. Not while a Finish waits for its picture.
-                    Button(role: .destructive) {
-                        alerts.enqueue(.discardQuestion)
-                    } label: {
-                        Text("Discard", bundle: .module)
-                    }
-                    .buttonStyle(TrackingButtonStyle(kind: .text, minHeight: Self.finishButtonHeight))
-                    .disabled(viewModel.isSaveRunning)
-                }
-                Button(action: save) { Text("Finish", bundle: .module) }
-                    .buttonStyle(
-                        TrackingButtonStyle(kind: .primary, minHeight: Self.finishButtonHeight, isRaised: true)
-                    )
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(TrailSpacing.space4)
-        .background {
-            RoundedRectangle(cornerRadius: TrailRadius.radiusXl).fill(TrailColor.surfaceContainer).cardElevation()
-        }
-    }
-
     /// Save of the stop sheet and Finish of the finish card.
     private func save() {
         errorMessage = nil
@@ -349,7 +324,7 @@ private extension TrackingView {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { topMaxY = $0 }
             messages
             Spacer(minLength: 0)
-            bottomArea(recenterInset: 0)
+            bottomArea(buttonsInset: 0)
         }
         .padding(.horizontal, TrailSpacing.space3)
         .padding(.bottom, TrailSpacing.space5)
@@ -360,7 +335,9 @@ private extension TrackingView {
     /// The margins are measured from the screen's edges; what reaches the Dynamic Island's place keeps clear of it.
     var landscapeArea: some View {
         let isFinished = viewModel.canFinish
-        let insets = isFinished ? (controls: 0, recenter: 0) : TrackingLandscape.controlsInsets(
+        let isZoomBesideCard = isFinished
+            && !TrackingLandscape.hasRoomForZoom(above: bottomFrame.minY, topMaxY: topMaxY)
+        let insets = isFinished ? (controls: 0, buttons: 0) : TrackingLandscape.controlsInsets(
             controlsHeight: bottomFrame.height, screenHeight: mapFrame.height, safeArea: sideSafeArea
         )
         return ZStack(alignment: .top) {
@@ -384,7 +361,7 @@ private extension TrackingView {
             // An error covers the controls rather than being covered, when large text leaves no room for both.
             .zIndex(1)
             roundButtons
-            bottomArea(recenterInset: insets.recenter)
+            bottomArea(buttonsInset: insets.buttons, isZoomBesideCard: isZoomBesideCard)
                 .frame(maxWidth: isFinished ? TrackingLandscape.maxCardWidth : TrackingLandscape.maxControlsWidth)
                 .padding(.trailing, insets.controls)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isFinished ? .bottom : .bottomTrailing)
