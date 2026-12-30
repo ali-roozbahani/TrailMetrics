@@ -94,7 +94,10 @@ dump that the gate step "swift api dump" (`scripts/check-swift-api.sh`) compares
 
 From `epic-orchestration`, `subtask-prompt.md`, "Tests to run", word for word:
 
-<for a subtask that changes Kotlin or Swift, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests, detekt, Android lint, SwiftLint and the coverage floors of the changed modules; not a gate pass), its summary written to `build/worker-logs/static.log` (`implementer.md`, "Tests"). Fix what it finds before you hand back.>
+<for a subtask that changes code, first: the checks of its own files only (owner decision of 2026-12-30). Fix what they find before you hand back. Not `scripts/pre-push-check.sh --static`: the orchestrator runs that once, after `take`.
+- Kotlin: `scripts/heavy-run.sh ./gradlew :<module>:detekt :<module>:detektTyped`, for an Android module with `:<module>:lint` in the same command.
+- Swift: `swiftlint lint --strict --config iosApp/.swiftlint.yml iosApp/Packages/<Package>` (or the changed folder of `iosApp/`), from the worktree's root.
+- A script: `scripts/<name>.sh --self-test` of each script it changes.>
 <every command in backticks, exactly as the worker runs it after `cd <Worktree> && `: after a first block the guard allows only these as tests (`implementer.md`, "After a first block").>
 <then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh ./gradlew :domain:allTests`>
 <and what the gate runs that a module's tests do not: for a Koin definition, `:shared:allTests` (the graph check, `KoinGraphAndroidTest`); for code in a module with a Kover floor, `:<module>:koverVerify`. In the session-ended epic, S3's list had neither (nor detekt) and its first full gate found all three.>
@@ -103,7 +106,7 @@ From `epic-orchestration`, `subtask-prompt.md`, "Tests to run", word for word:
 **A task file that names `detekt` names `detektTyped` next to it** (owner decision of 2026-12-22), for a single task's worker and an
 epic's alike, in one command: `scripts/heavy-run.sh ./gradlew :<module>:detekt :<module>:detektTyped`. Why: the plain task has no type
 resolution, so it passes code that the gate's typed run fails (`tm-robustness`, "Mechanical rules"); in the streak task (#696) that
-finding in `Streak.kt` came late and left a worker `BLOCKED`. The `--static` run above holds both.
+finding in `Streak.kt` came late and left a worker `BLOCKED`. The orchestrator's `--static` run holds both for every module.
 
 ## The epic run on this machine
 

@@ -67,9 +67,10 @@ Run the tests `Tests to run` names, in the worktree, and only those. Every run o
 goes through the machine-wide lock: `scripts/heavy-run.sh <command>` (one heavy run at
 a time on this Mac; you may wait). Use the test task the task file says: a similar one can run no tests. The
 project's build tools, commands and test tasks are in `.claude/skills/project-review/SKILL.md`, "For workers";
-read it before the first build or test run. When `Tests to run` names the static checks, run
-them first, and fix what they find before you hand back: they are the gate's repo checks, self-tests and linters,
-and they record no pass. Run them in two commands: `cd <Worktree> && mkdir -p build/worker-logs`, then exactly
+read it before the first build or test run. When `Tests to run` names checks of your own files (a linter
+on your module or package, the self-test of a script you changed), run them first, and fix what they find before you hand
+back. The whole static checks (the gate's repo checks, self-tests and linters, which record no pass) are the orchestrator's
+run after `take`. Only when `Tests to run` names them, run them in two commands: `cd <Worktree> && mkdir -p build/worker-logs`, then exactly
 `cd <Worktree> && scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1`,
 and read `<Worktree>/build/worker-logs/static.log` with the Read tool: its last lines name a failing step and its
 failure block, so you never run the checks a second time to find it. That command (or the same without the
