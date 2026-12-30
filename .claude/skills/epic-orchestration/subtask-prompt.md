@@ -47,7 +47,7 @@ covered; a duty you cannot cover inside the allowed paths is `NEEDS_CONTRACT_CHA
 - <anything else>
 
 ## Tests to run
-<for a subtask that changes code, first: `scripts/heavy-run.sh scripts/pre-push-check.sh --static` (the gate's repo checks, self-tests and static checks; not a gate pass), its summary written to `build/worker-logs/static.log` (`implementer.md`, "Tests"). Fix what it finds before you hand back.>
+<for a subtask that changes code, first: the checks of its own files only, the linters on the modules or packages it changes and the self-test of each script it changes (this project's commands: `project-profile`, `modules-and-epics.md`, "A worker's tests"). Fix what they find before you hand back. Not `scripts/pre-push-check.sh --static`: the orchestrator runs that once, after `take`.>
 <every command in backticks, exactly as the worker runs it after `cd <Worktree> && `: after a first block the guard allows only these as tests (`implementer.md`, "After a first block").>
 <then the module's tests the subtask's tier2 names, through scripts/heavy-run.sh, e.g. `scripts/heavy-run.sh <the build tool's test task of the module>`>
 <and what the gate runs that a module's tests do not: the check of the dependency-injection graph for a new definition, the coverage verification for code in a module with a floor (this project's tasks, and the epic whose first full gate found all three: `project-profile`, `modules-and-epics.md`, "A worker's tests").>

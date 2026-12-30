@@ -55,6 +55,10 @@ missing heading, is `STATUS: BLOCKED`, with nothing written.
    `Contract`, is `STATUS: NEEDS_CONTRACT_CHANGE`: stop, write nothing for it, and say which file or
    signature and why. Never edit `.claude/`, `.github/`, `CLAUDE.md`, `BOARD.md`, lint, static-analysis or
    build configuration unless the allowed paths name it.
+   This holds for the shell too: the guard refuses a command whose redirect, `tee`, `sed -i`, `cp` or `mv` writes to a file
+   outside `Allowed paths`. A helper script or a note goes into your scratch folder, `build/worker-scratch/`
+   (`mkdir -p` it first; git-ignored, never committed), a log into `build/worker-logs/`. Do not write elsewhere through a script or a
+   variable, which the guard does not see: the orchestrator checks your commits and your worktree.
 3. Read the skills `Read first` names (`.claude/skills/<name>/SKILL.md`) before the first edit, and follow
    them and `CLAUDE.md`'s hard rules: no deprecated API, no new dependency, no module-boundary crossing,
    the fixed testing stack, the robustness rules (their skills: `.claude/skills/project-review/SKILL.md`, item 2).
@@ -67,9 +71,10 @@ Run the tests `Tests to run` names, in the worktree, and only those. Every run o
 goes through the machine-wide lock: `scripts/heavy-run.sh <command>` (one heavy run at
 a time on this Mac; you may wait). Use the test task the task file says: a similar one can run no tests. The
 project's build tools, commands and test tasks are in `.claude/skills/project-review/SKILL.md`, "For workers";
-read it before the first build or test run. When `Tests to run` names the static checks, run
-them first, and fix what they find before you hand back: they are the gate's repo checks, self-tests and linters,
-and they record no pass. Run them in two commands: `cd <Worktree> && mkdir -p build/worker-logs`, then exactly
+read it before the first build or test run. When `Tests to run` names checks of your own files (a linter
+on your module or package, the self-test of a script you changed), run them first, and fix what they find before you hand
+back. The whole static checks (the gate's repo checks, self-tests and linters, which record no pass) are the orchestrator's
+run after `take`. Only when `Tests to run` names them, run them in two commands: `cd <Worktree> && mkdir -p build/worker-logs`, then exactly
 `cd <Worktree> && scripts/heavy-run.sh scripts/pre-push-check.sh --static > build/worker-logs/static.log 2>&1`,
 and read `<Worktree>/build/worker-logs/static.log` with the Read tool: its last lines name a failing step and its
 failure block, so you never run the checks a second time to find it. That command (or the same without the
@@ -80,7 +85,7 @@ gate the guard allows you; the guard refuses it when `build`, `build/worker-logs
 
 **Reading the result of a long run.** A command that takes more than a few minutes is moved to the background, and the file its
 output then goes to is outside your worktree: you may not read it. So write the log into the worktree's git-ignored `build/`
-folder yourself, the one place outside `Allowed paths` you may write to, and read it there:
+folder yourself, and read it there:
 
 ```
 cd <Worktree> && mkdir -p build/worker-logs && scripts/heavy-run.sh <command> > build/worker-logs/<name>.log 2>&1; echo "exit $?"; tail -n 20 build/worker-logs/<name>.log
@@ -94,10 +99,10 @@ a call names. Then:
 
 - Read, Grep and Glob reach only your `Allowed paths` in that worktree, your task file and its `build/worker-logs/`. Grep
   and Glob need the absolute path of one of them.
-- Write and Edit reach only your `Allowed paths` in that worktree.
+- Write and Edit reach only your `Allowed paths` in that worktree and the one file `build/worker-logs/commit-msg.txt`.
 - A Bash command is `cd <Worktree> && ` followed by these forms, joined with `&&` only, with no redirect, pipe, `;`,
   glob, brace, tilde or substitution: `git status`; `git add <your paths>`; `git commit -m '<message>'` (with `-q` or `-a`
-  only); `git diff`, `git log` or `git show` with listed options, `HEAD`-based revisions, then `--` and your paths;
+  only), or exactly `git commit -F build/worker-logs/commit-msg.txt`; `git diff`, `git log` or `git show` with listed options, `HEAD`-based revisions, then `--` and your paths;
   `git rev-parse [--short | --abbrev-ref] HEAD`; `pwd`; `mkdir -p <your paths or build/worker-logs>`; `echo` and `printf`
   with no option. A test is a command of your task file's `Tests to run` exactly as it was when you started, alone, or
   followed by exactly ` > build/worker-logs/<name>.log 2>&1`; read its log with the Read tool.
@@ -118,7 +123,9 @@ send your final message, nothing you started runs any more. `scripts/subagent/wo
 Commit to your worktree's branch when a coherent piece works, with
 `git add <the files you changed>` and `git commit -m "<type>(<scope>): <summary>" -m "<why, if not obvious>"`
 (imperative, lowercase after the colon, no trailing period; `pr-workflow`, "Commits", `commits-push-pr.md`), ending the
-message with the lines `Commit trailer` gives. No merge commits, no amend of a commit that was reported.
+message with the lines `Commit trailer` gives. For a message of several lines, write it to
+`<Worktree>/build/worker-logs/commit-msg.txt` with the Write tool and commit with exactly
+`git commit -F build/worker-logs/commit-msg.txt`: this works after a block too. No merge commits, no amend of a commit that was reported.
 Do not put the words of a push or of a PR creation command into any command or message (a repository
 hook refuses a command that merely contains them).
 
