@@ -29,6 +29,38 @@ runner" (infra: no test or code involved) is counted and never escalated to a bo
 > The failure was real and was never explained: the UI-test run hit its time limit after all 23 tests had passed (#672 read
 > its log), and why it did not end in time is not known. It has no entry and adds to no count.
 
+## ios-repeat-route-equal-request-lost
+
+- Signature: job `local gate: iOS package tests`, step `iOS package tests`, test
+  `RouteViewModelRepeatTests.test_sameRouteRequestedAgain_isShownAsANewOne`, first error line "failed - Condition not met within
+  10.0 seconds" (`RouteViewModelRepeatTests.swift:106`)
+- Count: 1
+- Status: fixed (unverified)
+- Fix: the PR of the queue entry `repeat-route-same-request-lost` (`RepeatedRoute` is equal only to itself)
+- Learned: a `StateFlow` does not deliver a value equal to the last one it delivered, also when another value was there in between;
+  `LEARNINGS.md`, "A StateFlow drops a request that equals the last one".
+- Occurrences:
+  - 2026-12-30, local gate on commit ebf0b798 (#759, which changes only the line width in that package; the gate runs before and
+    after it on the same commit passed the test), re-run: no (a new gate run)
+- Notes: a defect of the app and not of the test. Before the fix 1 of 300 runs of the test alone failed; after it 1500 of 1500 passed,
+  and `RepeatRouteUseCaseTest` shows the lost request on the old code every time.
+
+## android-ui-step-frozen-after-the-tests
+
+- Signature: job `local gate: Android UI tests`, step `Run Android UI tests`, before any test, first error line
+  "Configuration cache entry reused." (the script's pick, not an error: the step was killed at its limit of 720 s after
+  `BUILD SUCCESSFUL` of the 64 tests, before the host-driven phases)
+- Count: 1
+- Status: open
+- Occurrences:
+  - 2026-12-30, local gate on commit ebf0b798 (#759; failed 01:07:45Z), re-run: no (a later gate run on the same commit passed the
+    Android UI tests at 02:27:48Z; `scripts/ui-flake.sh` id `20261230-022748-android`).
+- Notes: likely the terminal, not proven: the gate was started in a terminal, `scripts/run-limited.sh` runs a step in a background
+  process group with the terminal as its input, and macOS stops such a group when it reads or configures the terminal (reproduced
+  with `head -c1` and `stty echo`; which program did it in the gate is not known). The run that passed was started with
+  `</dev/null`. The queue entry `run-limited-stops-in-terminal` is the fix. The script's id `20261210-111736-android` has the same
+  line but another cause: it is logged under `android-ui-process-death-phase2-crashed`.
+
 ## ios-session-ended-notifier-removal-missed
 
 - Signature: job `local gate: iOS package tests`, step `iOS package tests`, test

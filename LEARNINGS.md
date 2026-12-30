@@ -1245,6 +1245,13 @@ first and the notification stays. So the notifier starts a new watch after each 
 current state first. A collector that must see a change starts from what it already knows, not from what it hopes to observe.
 Android's notifier had the same gap; there each post starts its own wait for the session to leave Finished.
 
+## A StateFlow drops a request that equals the last one (2026-12-30)
+
+`RepeatRouteRequests` hands a route from Detail to the Route screen in a `StateFlow`, and the screen takes it by setting the state back
+to null. When the same route was requested again before the collector read that null, the new value equalled the last one it had got, so
+the `StateFlow` delivered nothing and the request stayed pending. A test failed for it once in 300 runs. A state that carries requests
+needs values that differ for every request: `RepeatedRoute` is therefore a class and not a data class, so it equals only itself.
+
 ## Android's Maps SDK aims a camera move with the view and the padding from before the move (2026-12-26)
 
 After a tap on "3D" the user's location rested beside its place on Tracking, until the next fix came. The SDK's own camera looks at
