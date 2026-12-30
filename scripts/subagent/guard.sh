@@ -93,7 +93,7 @@
 # agent may have changed. In the mode the assignment counts only while it is not newer than the transcript's first tool
 # result and its worktree is still the prompt's; otherwise every call is refused. A real run (the probe of 2026-12-20)
 # gave the session's transcript as `.transcript_path` and an assignment with the worktree and the task file's test.
-# What stays: a write the guard cannot see (a path split by a variable or quotes, a redirect), which could also forge a
+# What stays: a write the guard cannot see (a path split by a variable, a script), which could also forge a
 # file's time, is the known limit of this guard (guard-sees-names-split-by-variables); `worktree.sh take` and the review
 # remain the check. A call without an `agent_id` writes no record (the hook input of this repository's runs carries it).
 #
@@ -105,8 +105,17 @@
 # (guard-git-rule-option-allowlist), and names split by a variable, a glob or a substitution
 # (guard-sees-names-split-by-variables).
 #
-# What it does not do: it reads command text. A write through a shell redirection, `sed -i`, `tee`, a
-# script the implementer wrote and runs, or a path built from a variable is not seen, and a Bash call
+# Shell writes (owner decision of 2026-12-30). Before a first block too, a Bash command is refused when it writes to a file that
+# its text names and that is neither an allowed path nor in the worker's scratch folder `build/worker-scratch` or its log folder
+# `build/worker-logs`: the target of an output redirect, a file of `tee` or `sed -i`, the target of `cp` or `mv`
+# (scripts/subagent/shell-writes.pl reads them). `/dev/null` and the standard streams are free. A folder on the way or a target that is a
+# symbolic link is judged by where it leads. Write and Edit may write the scratch folder too, and the message file of a commit,
+# `build/worker-logs/commit-msg.txt`, this one also in the after-block mode, where `git commit -F` with exactly that file
+# is a listed form: a message of several lines needs no line break in a command. The commit itself is checked as before:
+# `worktree.sh take` refuses one outside the allowed paths.
+#
+# What it does not do: it reads command text. A write by a
+# script the implementer wrote and runs, or to a path built from a variable is not seen, and a Bash call
 # that leaves the worktree without `cd` text (`git -C /elsewhere`) is not caught except for the words
 # above. `worktree.sh take` refuses afterwards any commit outside the allowed paths, and the
 # orchestrator reviews the diff, which is the check that does not depend on this hook. Three real
@@ -140,6 +149,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKTREE="$SCRIPT_DIR/worktree.sh"
 READER="$SCRIPT_DIR/../lib/project-config.sh"
 IS_AGENT="$SCRIPT_DIR/../claude-hooks/is-agent.jq"
+WRITES="$SCRIPT_DIR/shell-writes.pl"
 # The dotenv family, as a path and as a word anywhere in a command line.
 DOTENV_PATH_RE='(^|/)\.env([^/]*)?$'
 DOTENV_WORD_RE='(^|[^[:alnum:]_])\.env([^[:alnum:]]|$)'
@@ -193,6 +203,9 @@ log_call() { # log_call <exit status of the guard> [<reason>]
 # prints its reason and then STOP_SENTENCE, with no `Allowed form:` line.
 STOP_SENTENCE="Do not run it again in other words, in pieces, or with another command or tool: stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
 ALLOWED_SENTENCE="Use only the form named above; any other form of this command (other words, pieces, another command or tool) is not allowed, and if that form does not fit, stop this step and report the block to the orchestrator (STATUS: BLOCKED or NOTES)."
+SCRATCH_DIR=build/worker-scratch
+LOG_DIR=build/worker-logs
+COMMIT_MSG="$LOG_DIR/commit-msg.txt"
 DENY_REASON=""
 deny() { DENY_REASON="$* $STOP_SENTENCE"; printf '%s\n%s\n' "$WORKER guard: $*" "$STOP_SENTENCE" >&2; mark_block; exit 2; }
 # deny_form <reason> <form>...: a block with one or more allowed forms.
@@ -389,6 +402,44 @@ own_allowed() {
     if [ "${3:-}" = dir ]; then bash "$WORKTREE" check-path "$1" "${2%/}/" 2>/dev/null; else bash "$WORKTREE" check-path "$1" "$2" 2>/dev/null; fi
 }
 
+# plain_path <worktree> <relative path>: no component of the path is a symbolic link.
+plain_path() {
+    local at="$1" rest="$2/"
+    while [ -n "$rest" ]; do
+        at="$at/${rest%%/*}"; rest="${rest#*/}"
+        [ ! -L "$at" ] || return 1
+    done
+}
+
+# write_target <kind w|d> <target> <directory it is relative to> <worktree>: WRITE_REL is the target relative to the worktree
+# (the path itself when it is outside), and 0 when the worker may write there (header, "Shell writes").
+WRITE_REL=""
+write_target() {
+    local kind="$1" p="$2" at="$3" root="$4" abs real rest n=0
+    WRITE_REL="$p"
+    case "$p" in /dev/null | /dev/stdout | /dev/stderr | /dev/tty | /dev/fd/*) return 0 ;; esac
+    case "$p" in */) kind=d ;; esac
+    case "$p" in /*) abs="$p" ;; *) abs="$at/$p" ;; esac
+    # Where it leads: the target's own links, then its deepest existing directory with cd -P. A `..` behind a missing directory
+    # cannot be resolved and is refused.
+    while [ -L "$abs" ] && [ "$n" -lt 20 ]; do
+        rest="$(readlink "$abs")"
+        case "$rest" in /*) abs="$rest" ;; *) abs="$(dirname "$abs")/$rest" ;; esac
+        n=$((n + 1))
+    done
+    if [ -d "$abs" ]; then real="$(cd "$abs" 2>/dev/null && pwd -P)" || return 1; kind=d; else
+        rest="$(basename "$abs")"; abs="$(dirname "$abs")"
+        while [ ! -d "$abs" ] && [ "$abs" != / ]; do rest="$(basename "$abs")/$rest"; abs="$(dirname "$abs")"; done
+        case "/$rest/" in */../*) return 1 ;; esac
+        real="$(cd "$abs" 2>/dev/null && pwd -P)" || return 1
+        real="${real%/}/$rest"
+    fi
+    case "$real/" in "$root"/?*) ;; *) return 1 ;; esac
+    WRITE_REL="${real#"$root"/}"
+    case "$WRITE_REL/" in "$SCRATCH_DIR"/* | "$LOG_DIR"/*) return 0 ;; esac
+    if [ "$kind" = d ]; then own_allowed "$root" "$WRITE_REL" dir; else own_allowed "$root" "$WRITE_REL"; fi
+}
+
 # own_path_ok <own worktree> <absolute path> read|write|grep: the after-block rule for a path a tool names.
 own_path_ok() {
     local own="$1" p="$2" how="$3" rel
@@ -397,6 +448,7 @@ own_path_ok() {
         [ "$p" = "$own.task.md" ] && [ ! -L "$own.task.md" ] && return 0
     fi
     rel="$(own_rel "$p" "$own")" || return 1
+    if [ "$how" = write ] && [ "$rel" = "$COMMIT_MSG" ]; then plain_path "$own" "$COMMIT_MSG"; return; fi
     if [ "$how" != write ]; then
         case "$rel" in build/worker-logs/?*) [ ! -L "$own/build" ] && [ ! -L "$own/build/worker-logs" ] && return 0 ;; esac
     fi
@@ -475,6 +527,9 @@ own_piece() {
             while [ "$i" -lt "$n" ]; do own_word_path "$own" "${TOKS[$i]}" "${TOKQ[$i]}" file || return 1; i=$((i + 1)); done
             return 0 ;;
         commit)
+            if [ "${TOKS[*]:2}" = "-F $COMMIT_MSG" ] && [ "$n" = 4 ] && [ "${TOKQ[2]}${TOKQ[3]}" = 00 ]; then
+                plain_path "$own" "$COMMIT_MSG"; return
+            fi
             i=2
             while [ "$i" -lt "$n" ]; do
                 [ "${TOKQ[$i]}" = 0 ] || return 1
@@ -601,7 +656,7 @@ after_block() {
                 piece="${rest%% && *}"
                 tokenize "$piece" && own_piece "$own" \
                     || deny_form "$mode; '$piece' is not one of the listed forms" \
-                        "cd $own && one or more of: git status, git add / git diff / git log / git show with -- and own paths, git commit with -m/-q/-a, git rev-parse HEAD, pwd, mkdir of own paths, echo, printf, joined with && only" \
+                        "cd $own && one or more of: git status, git add / git diff / git log / git show with -- and own paths, git commit with -m/-q/-a or exactly git commit -F $COMMIT_MSG (that file is written with the Write tool), git rev-parse HEAD, pwd, mkdir of own paths, echo, printf, joined with && only" \
                         "cd $own && a test of its task file, alone, optionally followed by exactly > build/worker-logs/<name>.log 2>&1"
                 [ "$piece" = "$rest" ] && break
                 rest="${rest#* && }"
@@ -615,7 +670,7 @@ after_block() {
 guard() { # guard [--session-hook]
     local input tool cwd root gitdir common rec p abs real dir rest base rel cmd seg word static_gate
     local -a words
-    local wts mainmsg first target check_record
+    local wts mainmsg first target check_record writes at
     input="$(cat)"
     if [ "${1:-}" = --session-hook ]; then judged_in_session "$input" || exit 0; fi
     trap 'log_call $? "$DENY_REASON"' EXIT
@@ -723,6 +778,7 @@ guard() { # guard [--session-hook]
             [ ! -L "$abs" ] || deny "'$p' is a symbolic link; the $WORKER does not write through links"
             case "$real" in "$root"/*) ;; *) deny "'$p' is outside the worktree $root" ;; esac
             rel="${real#"$root"/}"
+            case "$rel" in "$SCRATCH_DIR"/?* | "$COMMIT_MSG") plain_path "$root" "$rel" && exit 0 ;; esac
             bash "$WORKTREE" check-path "$root" "$rel" || deny "'$rel' is not one of the allowed paths: $(tr '\n' ' ' < "$rec/allowed")"
             ;;
         Read | Grep | Glob)
@@ -794,6 +850,20 @@ guard() { # guard [--session-hook]
                         case "$real/" in "$root"/*) ;; *) deny "cd '$p' leaves the worktree $root" ;; esac ;;
                 esac
             done <<< "$(printf '%s' "$cmd" | sed -E 's/(&&|\|\||;|\||&|\(|\)|`)/\n/g')"
+            # The files its text names as written (header, "Shell writes").
+            writes="$(printf '%s' "$cmd" | perl "$WRITES")" || deny "$WRITES could not read the command, so its writes are not known"
+            at="$cwd"
+            while IFS=$'\t' read -r seg p; do
+                [ -n "$p" ] || continue
+                if [ "$seg" = c ]; then
+                    case "$p" in /*) at="$p" ;; *) at="$at/$p" ;; esac
+                    continue
+                fi
+                write_target "$seg" "$p" "$at" "$root" \
+                    || deny_form "the command writes to '$WRITE_REL', which is not one of the allowed paths: $(tr '\n' ' ' < "$rec/allowed")" \
+                        "cd <your worktree> && mkdir -p $SCRATCH_DIR && <the same command, writing into $SCRATCH_DIR/>, for a file that is not part of the work" \
+                        "the same command writing to one of the allowed paths"
+            done <<< "$writes"
             ;;
     esac
     exit 0
@@ -1031,6 +1101,79 @@ self_test() {
 
     # After a first block (guard-after-block-mode-allowlist). The agent's calls come from the main clone with its agent_id
     # and the session's transcript path; its own transcript holds the orchestrator's prompt.
+    # Shell writes (header): a target the text names, outside the allowed paths, is refused; the forms named are allowed.
+    local w="cd $wt &&" cmd n
+    n=0
+    while IFS= read -r cmd; do
+        n=$((n + 1))
+        expect "shell write refused: $cmd" 2 "$repo" Bash "$(bash_in "$w $cmd")" "not one of the allowed paths"
+        form_is "shell write refused: it names the scratch folder" allowed "build/worker-scratch"
+    done <<EOF
+echo x > docs/b.txt
+echo x >> docs/b.txt
+echo x >| docs/b.txt
+echo x &> docs/b.txt
+echo x >& docs/b.txt
+echo x > "docs/b.txt"
+echo x > src/../docs/b.txt
+echo x > $tmp/elsewhere.txt
+echo x > ../impl.task.md
+echo x > ~/helper.sh
+echo x > src/link.txt
+cd src && echo x > a.txt && echo x > ../docs/b.txt
+echo x > $repo/src/a.txt
+{ echo x; } 2>&1 > docs/b.txt
+if [[ a < b ]]; then echo x > docs/b.txt; fi
+echo "\$(echo x > docs/b.txt)"
+bash -c 'echo x > docs/b.txt'
+echo x | tee docs/b.txt
+echo x | tee -a src/a.txt docs/b.txt
+sed -i '' 's/a/b/' docs/b.txt
+sed -i.bak -e 's/a/b/' src/a.txt docs/b.txt
+sed -i 's/a/b/' docs/b.txt
+cp src/a.txt docs/b.txt
+cp src/a.txt docs
+cp -R src/a.txt docs/
+cp -t docs src/a.txt
+mv src/a.txt $tmp/elsewhere.txt
+mv src/a.txt .
+echo x > build/other.txt
+echo x > build/worker-scratch/../other.txt
+EOF
+    expect "shell write refused: behind a here-document" 2 "$repo" Bash "$(bash_in "$w cat > src/a.txt <<'END'"$'\n'"echo > docs/b.txt"$'\n'"END"$'\n'"echo x > docs/c.txt")" "'docs/c.txt'"
+    [ "$n" -ge 30 ] || { echo "FAIL shell writes: only $n refused cases ran" >&2; fails=$((fails + 1)); }
+    while IFS= read -r cmd; do
+        expect "shell write allowed: $cmd" 0 "$repo" Bash "$(bash_in "$w $cmd")"
+    done <<EOF
+echo x > src/new.txt
+echo x > docs/new.txt
+cd src && echo x > a.txt
+echo x > $wt/src/a.txt 2>&1
+echo x > /dev/null 2>&1; echo y >&2
+mkdir -p build/worker-scratch && echo x > build/worker-scratch/helper.sh
+cp docs/b.txt build/worker-scratch/ && cp docs/b.txt src
+scripts/heavy-run.sh ./build test > build/worker-logs/unit.log 2>&1; echo "exit \$?"; tail -n 20 build/worker-logs/unit.log
+sed -n 's/a>b/c/p' docs/b.txt
+sed 's/a/b/' docs/b.txt | grep -c x
+sed -i '' 's/a/b/' src/a.txt
+awk '\$1 > 3 { print }' docs/b.txt
+echo "a > docs/b.txt" # > docs/b.txt
+if [[ a > b ]]; then echo "\$((3 > 2))"; fi
+(( 3 > 2 )) && echo yes
+diff <(sort src/a.txt) <(sort docs/b.txt)
+echo x > "\$OUT/file"
+EOF
+    expect "shell write allowed: the text of a here-document" 0 "$repo" Bash "$(bash_in "$w cat > src/a.txt <<'END'"$'\n'"echo > docs/b.txt"$'\n'"END")"
+    expect "Write: the scratch folder" 0 "$repo" Write "$(file_in "$wt/build/worker-scratch/helper.py")"
+    expect "Write: the commit message file" 0 "$repo" Write "$(file_in "$wt/build/worker-logs/commit-msg.txt")"
+    expect "Write: another file of the log folder" 2 "$repo" Write "$(file_in "$wt/build/worker-logs/other.txt")" "not one of the allowed paths"
+    expect "a commit from the message file" 0 "$repo" Bash "$(bash_in "$w git add src/a.txt && git commit -F build/worker-logs/commit-msg.txt")"
+    mkdir -p "$wt/build" "$tmp/away"
+    ln -s "$tmp/away" "$wt/build/worker-scratch"
+    expect "shell write refused: a scratch folder that is a link" 2 "$repo" Bash "$(bash_in "$w echo x > build/worker-scratch/helper.sh")" "not one of the allowed paths"
+    expect "Write: a scratch folder that is a link" 2 "$repo" Write "$(file_in "$wt/build/worker-scratch/helper.sh")"
+    rm "$wt/build/worker-scratch"
+
     local wt2="$tmp/wts/impl2" blob
     (cd "$repo" && bash "$WORKTREE" create impl2 --from main --allow src) >/dev/null
     task_text() { # task_text <extra test line>: a task file with two tests (and a backticked line outside the section)
@@ -1064,7 +1207,7 @@ self_test() {
     if grep -q 'not a test' "$tmp/blocked/w1.assignment"; then echo "FAIL after-block: a backticked line outside Tests to run is a test" >&2; fails=$((fails + 1)); else echo "ok   after-block: only the Tests to run section counts"; fi
     if [ -e "$tmp/blocked/w1" ]; then echo "FAIL after-block: an allowed call wrote a block record" >&2; fails=$((fails + 1)); else echo "ok   after-block: no record before a block"; fi
     agent "before a block, w1 may run ls" 0 w1 Bash "$(bash_in "cd $wt && ls")"
-    # The worker edits its task file (a redirect is not judged before a block): the added test is not in the assignment.
+    # The task file changes, as through a script the guard does not see: the added test is not in the assignment.
     task_text '- `scripts/heavy-run.sh ./build evil`' > "$tmp/wts/impl.task.md"
     agent "w1's first block" 2 w1 Bash "$(bash_in "cd $wt && git push")" "pushes"
     if [ -f "$tmp/blocked/w1" ]; then echo "ok   after-block: the block is recorded"; else echo "FAIL after-block: no record of the block" >&2; fails=$((fails + 1)); fi
@@ -1128,6 +1271,18 @@ self_test() {
     AGENT_CWD="$wt" agent "cwd in its worktree: the own form still passes" 0 w1 Bash "$(bash_in "cd $wt && git add src/a.txt && git commit -q -m x")"
     AGENT_CWD="$wt" agent "cwd in its worktree: a '..' path that resolves to its own worktree passes" 0 w1 Bash "$(bash_in "cd $wt/src/.. && git status")"
     rm "$tmp/link-to-impl2"
+    # A commit message of several lines after a block (owner decision of 2026-12-30): one file, one form.
+    local msg="build/worker-logs/commit-msg.txt"
+    agent "Write: the commit message file" 0 w1 Write "$(file_in "$wt/$msg")"
+    agent "allowed: a commit from it" 0 w1 Bash "$(bash_in "cd $wt && git add src/a.txt && git commit -F $msg")"
+    for c in "git commit -q -F $msg" "git commit -F $msg -a" "git commit -F src/a.txt" "git commit -F ./$msg" "git commit -F '$msg'" \
+        "git commit --file=$msg" "git commit -F $msg --amend" "git commit -F $msg; ls" "echo x > $msg"; do
+        agent "refused: $c" 2 w1 Bash "$(bash_in "cd $wt && $c")" "$m"
+    done
+    ln -s "$tmp/outside.txt" "$wt/$msg"
+    agent "refused: Write to a message file that is a link" 2 w1 Write "$(file_in "$wt/$msg")" "$m"
+    agent "refused: a commit from a message file that is a link" 2 w1 Bash "$(bash_in "cd $wt && git commit -F $msg")" "$m"
+    rm "$wt/$msg"
     ln -s "$tmp/outside.txt" "$wt/build/worker-logs/link.log"
     agent "refused: a test's log through a link" 2 w1 Bash "$(bash_in "cd $wt && scripts/heavy-run.sh ./build test > build/worker-logs/link.log 2>&1")" "$m"
     agent "Read: its own allowed file" 0 w1 Read "$(file_in "$wt/src/a.txt")"
