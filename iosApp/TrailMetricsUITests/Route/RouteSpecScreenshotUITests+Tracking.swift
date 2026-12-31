@@ -6,7 +6,7 @@
 import XCTest
 
 // The screenshots of the eleven states of design/tracking/spec.md on iOS, light and dark, portrait and landscape, and
-// six of them at the largest accessibility text size (epic tracking-redesign S3, D13), written as
+// six of them at the largest accessibility text size (Tracking redesign epic S3, D13), written as
 // `ios-<theme>[-large][-landscape]-<state>.png` (the state as the spec's id, `tracking.paused`). They are in this class
 // because it is the on-demand one; its header explains the variable and the hidden probe. To run only these tests, from
 // the repository root, with one `--tests` for each test of this file:

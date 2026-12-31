@@ -932,7 +932,7 @@ run, and the jobs it hit are counted below.
 - Learned: a test that looks for its own notification's action in the shade depends on every other app's notification
   above it; another app's expanded notification collapses it. The test now taps the expand button of its own row only while
   it says "Expand", so it never collapses it again, and taps it again while it is still collapsed.
-- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (epic tracking-redesign, A3: Stop
+- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (the Tracking redesign epic, A3: Stop
   pauses and opens the stop sheet, it no longer ends the session).
 - Occurrences:
   - 2026-12-01, a measurement on the integration branch of the epic of the session-ended notification, with no change to the
@@ -953,7 +953,7 @@ run, and the jobs it hit are counted below.
   notification's Stop"
 - Count: 1
 - Status: open
-- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (epic tracking-redesign, A3: Stop
+- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (the Tracking redesign epic, A3: Stop
   pauses and opens the stop sheet, it no longer ends the session).
 - Occurrences:
   - 2026-12-01, the same 8-run measurement as `android-ui-notification-stop-action-hidden`, run 1 of 8, re-run: no.
@@ -1068,7 +1068,7 @@ run, and the jobs it hit are counted below.
   session is still Tracking after the notification's Stop"
 - Count: 1
 - Status: open
-- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (epic tracking-redesign, A3: Stop
+- Test replaced: `NotificationStopEndsSessionTest` is now `NotificationStopOpensStopSheetTest` (the Tracking redesign epic, A3: Stop
   pauses and opens the stop sheet, it no longer ends the session).
 - Occurrences:
   - 2026-12-07, local gate on commit 3debeff9 (#543, the smoke test without mock locations, which does not touch this test or
@@ -1087,13 +1087,13 @@ run, and the jobs it hit are counted below.
 - Status: fixed (unverified)
 - Fix: #739 (the markers are drawn without a view of their own)
 - Occurrences:
-  - 2026-12-26, local gate on commit e4f160e1 (epic tracking-redesign, A4, which does not touch the marker; failed 14:42:17Z, the
+  - 2026-12-26, local gate on commit e4f160e1 (the Tracking redesign epic, A4, which does not touch the marker; failed 14:42:17Z, the
     next gate run on the same commit passed the Android UI tests at 14:47:00Z), re-run: no (`scripts/ui-flake.sh` id
     `20261226-144700-android`).
 - Notes: a crash of the app, not of the test: maps-compose 8.3.0 (`rememberComposeBitmapDescriptor`) throws it when it draws
   Route's `StartFinishMarker` while the screen is being left. The app can end the same way for a user who leaves a map in the
   moment its marker is first drawn. Queue entry `marker-crash-when-leaving-a-map`. The kept logs are
-  `epics/tracking-redesign/keep-failed-A4-gate1/` in the workspace of the gate machine.
+  in `keep-failed-A4-gate1/`, in the Tracking redesign epic's folder in the workspace of the gate machine.
 
 ## ios-tracking-automatic-start-held-session-wait
 
@@ -1106,9 +1106,9 @@ run, and the jobs it hit are counted below.
 - Learned: a `StateFlow` sends nothing when it is back at the value its collector got last, so a value read beside the collector can
   stay for good. The test was right: the app had the defect.
 - Occurrences:
-  - 2026-12-26, local gate on commit 0ead72f5 (epic tracking-redesign, I6, which does not touch the test; failed 15:55 local time,
+  - 2026-12-26, local gate on commit 0ead72f5 (the Tracking redesign epic, I6, which does not touch the test; failed 15:55 local time,
     load average 77), re-run: no. The test had passed in the 5 earlier gates that ran it.
 - Notes: `syncWithManager()` could take Paused from the manager while the observer of `currentState` still held Idle, and a change
   back to Idle before the observer resumed was then never sent, so the view model stayed on Paused (21 of 400 rounds of a probe,
   0 of 400 with the fix). The epic's subtask S2 changed the test afterwards. The kept logs are
-  `epics/tracking-redesign/keep-failed-I6-gate1/` in the workspace of the gate machine.
+  in `keep-failed-I6-gate1/`, in the Tracking redesign epic's folder in the workspace of the gate machine.
