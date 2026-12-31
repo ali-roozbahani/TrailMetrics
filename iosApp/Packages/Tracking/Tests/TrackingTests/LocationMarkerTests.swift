@@ -24,7 +24,8 @@ final class LocationMarkerTests: XCTestCase {
         factor: MapSizeFactor = .one, colors: TrackingMapColors? = nil
     ) {
         arrow.colors = colors ?? light
-        arrow.show(at: here, direction: direction, mode: mode, bearing: bearing, factor: factor, on: nil)
+        arrow.factor = factor
+        arrow.show(at: here, direction: direction, mode: mode, bearing: bearing, on: nil)
     }
 
     // MARK: - The marker

@@ -99,10 +99,11 @@ extension TrackingMapView {
             // The picture's lines are as wide as on every other map, whatever its zoom, and its arrow goes with them.
             let factor = request.isSaving ? .one : glide.sizeFactor(atZoom: camera.zoom)
             lines.factor = factor
+            arrow.factor = factor
             guard request.location.isKnown else { return arrow.hide() }
             arrow.show(
                 at: glide.location.coordinates, direction: glide.direction.value, mode: request.arrowMode,
-                bearing: camera.bearing, factor: factor, on: mapView.markerMap
+                bearing: camera.bearing, on: mapView.markerMap
             )
         }
 

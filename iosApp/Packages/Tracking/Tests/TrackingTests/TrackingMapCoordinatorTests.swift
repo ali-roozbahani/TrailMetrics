@@ -14,7 +14,7 @@ import XCTest
 @MainActor
 final class TrackingMapCoordinatorTests: XCTestCase {
 
-    private let here = TrackingFixtures.startPoint
+    let here = TrackingFixtures.startPoint
     private let next = TrackingFixtures.movingPath[1]
     private let padding = UIEdgeInsets(top: 168, left: 0, bottom: 88, right: 0)
     private var movesByHand = 0
@@ -27,7 +27,7 @@ final class TrackingMapCoordinatorTests: XCTestCase {
         }
     }
 
-    private let zoomControl = MapZoomControl()
+    let zoomControl = MapZoomControl()
 
     // MARK: - Following
 
@@ -234,51 +234,6 @@ final class TrackingMapCoordinatorTests: XCTestCase {
         XCTAssertEqual(mapView.camera.zoom, mapView.maxZoom - 1)
     }
 
-    /// The width of the arrow's image and of the one line on the map.
-    private func shownWidths(_ coordinator: TrackingMapView.Coordinator) throws -> [CGFloat] {
-        [
-            try XCTUnwrap(coordinator.arrow.marker?.icon).size.width,
-            try XCTUnwrap(coordinator.lines.planned).strokeWidth
-        ]
-    }
-
-    private func drawLine(_ coordinator: TrackingMapView.Coordinator) {
-        let content = TrackingMapContent(
-            plannedRoutePoints: TrackingFixtures.plannedRoutePoints, traveledSegment: [], recordedLines: [],
-            colorScheme: .light
-        )
-        coordinator.lines.apply(
-            trackingMapChanges(from: nil, to: content), of: content,
-            colors: TrackingMapColors(colorScheme: .light), on: nil
-        )
-    }
-
-    func test_theArrowAndTheLines_haveTheSizeOfTheZoom_andOfNoZoomInThePicture() async throws {
-        let (coordinator, mapView) = makeMap()
-        drawLine(coordinator)
-        update(coordinator, mapView, request(at: here))
-        XCTAssertEqual(try shownWidths(coordinator), [26, 8])
-        zoomControl.zoom(by: 1)
-        await waitUntil { mapView.camera.zoom == 16 }
-        XCTAssertEqual(try shownWidths(coordinator)[1], 9.6, accuracy: 0.001)
-        XCTAssertEqual(try shownWidths(coordinator)[0], 32)
-
-        update(coordinator, mapView, request(at: here, mode: .threeD, isSaving: true))
-        XCTAssertEqual(try shownWidths(coordinator), [26, 8])
-    }
-
-    func test_theLines_followAPinch_alsoWhileThereIsNoLocation() throws {
-        let (coordinator, mapView) = makeMap()
-        drawLine(coordinator)
-        update(coordinator, mapView, request(at: here, isKnown: false), path: [])
-
-        coordinator.willMove(mapView, byHand: true)
-        mapView.camera = camera(at: here, zoom: 13)
-        coordinator.didChange(mapView, to: mapView.camera)
-
-        XCTAssertEqual(try XCTUnwrap(coordinator.lines.planned).strokeWidth, 4.8, accuracy: 0.001)
-    }
-
     // MARK: - A whole path and the picture
 
     func test_aRestoredPath_isShownWhole_andResumeFollowsTheLocation() async {
@@ -344,7 +299,7 @@ final class TrackingMapCoordinatorTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeMap() -> (TrackingMapView.Coordinator, FakeTrackingMap) {
+    func makeMap() -> (TrackingMapView.Coordinator, FakeTrackingMap) {
         let mapView = FakeTrackingMap(camera: camera(at: here, zoom: 15))
         let coordinator = TrackingMapView.Coordinator(startPoint: here, compass: compass, zoomControl: zoomControl)
         coordinator.mapView = mapView
@@ -357,7 +312,7 @@ final class TrackingMapCoordinatorTests: XCTestCase {
         return (coordinator, mapView)
     }
 
-    private func request(
+    func request(
         at location: Coordinates, isKnown: Bool = true, mode: MapViewMode = .twoD, isFollowing: Bool = true,
         isSaving: Bool = false, isRecording: Bool = true
     ) -> TrackingCameraRequest {
@@ -370,7 +325,7 @@ final class TrackingMapCoordinatorTests: XCTestCase {
     }
 
     /// One update of the screen, as `updateUIView` makes it.
-    private func update(
+    func update(
         _ coordinator: TrackingMapView.Coordinator, _ mapView: FakeTrackingMap, _ request: TrackingCameraRequest,
         path: [Coordinates]? = nil
     ) {
@@ -393,7 +348,7 @@ final class TrackingMapCoordinatorTests: XCTestCase {
         await compass.observe(near: here)
     }
 
-    private func camera(at target: Coordinates, zoom: Float) -> GMSCameraPosition {
+    func camera(at target: Coordinates, zoom: Float) -> GMSCameraPosition {
         GMSCameraPosition(TrackingCameraPosition(target: target, zoom: zoom, bearing: 0, viewingAngle: 0))
     }
 

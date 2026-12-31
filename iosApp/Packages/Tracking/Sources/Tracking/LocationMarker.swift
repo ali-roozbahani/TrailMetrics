@@ -29,8 +29,9 @@ final class LocationMarker {
 
     /// Fine enough for a map that is turned under the arrow, and a turning phone needs no new image in every frame.
     private static let degreesPerImage = 2
-    /// For the next `show`.
+    /// For the next `show`, as `factor` is.
     var colors = TrackingMapColors(colorScheme: .light)
+    var factor = MapSizeFactor.one
     private var look: Look?
     private var drawnColors: TrackingMapColors?
     /// Only as many as a turn by hand goes to and fro between: an image is up to about 0.3 MB.
@@ -42,8 +43,7 @@ final class LocationMarker {
 
     /// `direction` is in degrees clockwise from north, and so is `bearing`, the direction that is up on the map.
     func show(
-        at coordinates: Coordinates, direction: Double, mode: MapViewMode, bearing: Double, factor: MapSizeFactor,
-        on mapView: GMSMapView?
+        at coordinates: Coordinates, direction: Double, mode: MapViewMode, bearing: Double, on mapView: GMSMapView?
     ) {
         let marker = marker ?? makeMarker(on: mapView)
         let position = coordinates.locationCoordinate
