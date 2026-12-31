@@ -29,7 +29,9 @@ struct DetailsPanel: View {
         .frame(height: min(contentHeight, maxHeight))
         .clipShape(RoundedRectangle(cornerRadius: TrailRadius.radiusXl))
         .background {
-            RoundedRectangle(cornerRadius: TrailRadius.radiusXl).fill(TrailColor.surfaceContainer).elevation2()
+            RoundedRectangle(cornerRadius: TrailRadius.radiusXl)
+                .fill(TrailColor.surfaceContainer)
+                .trailElevation(.elevation2)
         }
         // The UI tests check the panel's frame against the map's logo.
         .accessibilityElement(children: .contain)

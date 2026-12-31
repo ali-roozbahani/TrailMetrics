@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,7 +30,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailElevation
+import dev.roozbahani.trailmetrics.core.designsystem.component.RoundMapButton
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.designsystem.theme.trailColors
@@ -132,26 +128,6 @@ internal fun MapViewButton(state: TrackingScreenState, actions: TrackingTopActio
             modifier = Modifier.clearAndSetSemantics { contentDescription = description }
         )
     }
-}
-
-@Composable
-private fun RoundMapButton(onClick: () -> Unit, enabled: Boolean = true, face: @Composable () -> Unit) {
-    FilledIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            // Opaque: Material's own disabled container would let the map through.
-            disabledContainerColor = MaterialTheme.colorScheme.surface,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
-        ),
-        modifier = Modifier
-            .shadow(elevation = TrailElevation.elevation1, shape = CircleShape)
-            .size(TrailSpacing.touchAndroid),
-        content = face
-    )
 }
 
 /** The chip of `design/tracking/spec.md#tracking.waiting` and `#tracking.paused`; none in the other states. */

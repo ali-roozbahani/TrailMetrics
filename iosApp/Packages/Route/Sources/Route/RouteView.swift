@@ -148,15 +148,13 @@ public struct RouteView: View {
     private var topBar: some View {
         // Top: a pill that grows with the text size leaves the profile button where it is.
         HStack(alignment: .top, spacing: TrailSpacing.space2) {
-            Button {
+            RoundMapButton(
+                face: .symbol("person"),
+                label: Text("User Profile", bundle: .module),
+                color: TrailColor.primary
+            ) {
                 showProfileSheet = true
-            } label: {
-                Image(systemName: "person")
-                    .foregroundStyle(TrailColor.primary)
-                    .padding(12)
-                    .background(TrailColor.surface, in: Circle())
             }
-            .accessibilityLabel(Text("User Profile", bundle: .module))
 
             if let streak = viewModel.streak {
                 StreakPill(streak: streak)

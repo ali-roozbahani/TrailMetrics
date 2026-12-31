@@ -5,15 +5,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -29,7 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -44,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.roozbahani.trailmetrics.core.designsystem.component.RoundMapButton
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
@@ -186,7 +182,7 @@ private fun coveredByScreen(bars: PaddingValues, panelHeight: Dp): PaddingValues
     )
 }
 
-/** A round button over a top corner of the map (`design/history/spec.md`, "Detail panel"). */
+/** [RoundMapButton] over a top corner of the map (`design/history/spec.md`, "Detail panel"). */
 @Composable
 private fun CornerButton(
     icon: ImageVector,
@@ -195,18 +191,12 @@ private fun CornerButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    FilledIconButton(
+    RoundMapButton(
         onClick = onClick,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = contentColor
-        ),
+        contentColor = contentColor,
         modifier = modifier
             .padding(horizontal = TrailSpacing.space4)
             .padding(top = CORNER_BUTTON_TOP)
-            // elevation-1 of design/tokens.json is Material 3's level 1.
-            .shadow(elevation = 1.dp, shape = CircleShape)
-            .size(TrailSpacing.touchAndroid)
     ) {
         Icon(imageVector = icon, contentDescription = contentDescription)
     }

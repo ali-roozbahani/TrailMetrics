@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailElevation
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.ui.format.MetricTexts
@@ -84,8 +85,7 @@ internal fun ActivityCard(
         shape = ActivityCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        // elevation-1 of design/tokens.json is Material 3's level 1.
-        shadowElevation = 1.dp
+        shadowElevation = TrailElevation.elevation1
     ) {
         Box {
             ActivityImage(path = activity.snapshotFilePath)

@@ -8,45 +8,6 @@
 import DesignSystem
 import SwiftUI
 
-/// A round button over the map: Back, and the 2D/3D button.
-struct RoundMapButton: View {
-    enum Face {
-        case symbol(String)
-        case text(Text)
-    }
-
-    let face: Face
-    let label: Text
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            faceView
-                // The button keeps its 44 pt; a long press shows it large instead.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .foregroundStyle(TrailColor.onSurface)
-                .frame(width: TrailSpacing.touchIOS, height: TrailSpacing.touchIOS)
-                .background { Circle().fill(TrailColor.surface).buttonElevation() }
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityShowsLargeContentViewer {
-            switch face {
-            case .symbol(let name): Label { label } icon: { Image(systemName: name) }
-            case .text: label
-            }
-        }
-    }
-
-    @ViewBuilder private var faceView: some View {
-        switch face {
-        case .symbol(let name): Image(systemName: name).font(TrailFont.titleMedium)
-        case .text(let text): text.font(TrailFont.labelLarge.weight(.bold))
-        }
-    }
-}
-
 /// "Re-center" (tracking.map-moved), at the right end of the space above the controls.
 struct RecenterButton: View {
     /// The map's Google logo is at the left end of the same line; large text gets smaller instead of covering it.
@@ -75,7 +36,7 @@ struct RecenterButton: View {
                 .foregroundStyle(TrailColor.primary)
                 .padding(.horizontal, TrailSpacing.space4)
                 .frame(minHeight: TrackingLayout.recenterHeight)
-                .background { Capsule().fill(TrailColor.surface).cardElevation() }
+                .background { Capsule().fill(TrailColor.surface).trailElevation(.elevation2) }
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
