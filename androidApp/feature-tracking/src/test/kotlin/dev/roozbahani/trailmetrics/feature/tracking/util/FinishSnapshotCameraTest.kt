@@ -1,9 +1,12 @@
 package dev.roozbahani.trailmetrics.feature.tracking.util
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.google.android.gms.dynamic.IObjectWrapper
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.internal.ICameraUpdateFactoryDelegate
+import com.google.android.gms.maps.model.CameraPosition
+import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import kotlinx.coroutines.launch
@@ -44,17 +47,22 @@ class FinishSnapshotCameraTest {
             fakeMap.map.finishSnapshot(
                 path = listOf(Coordinates(52.0, 13.0), Coordinates(52.1, 13.0)),
                 box = IntSize(width = 300, height = 70),
-                padding = MapPadding(left = 10, top = 200, right = 30, bottom = 100)
+                padding = MapPadding(left = 10, top = 200, right = 30, bottom = 100),
+                density = Density(2f)
             )
         }
         testScheduler.runCurrent()
 
-        val (fit, scroll) = updates
+        val (fit, move) = updates
         assertEquals("newLatLngBoundsWithSize", fit.first)
         // The SDK takes the padding off this size, which leaves the box.
         assertEquals(listOf<Any?>(340, 370, 0), fit.second.drop(1))
         // The free part's centre is 10 px left of the map's and 50 px under it; a camera moved down shows more below.
-        assertEquals("scrollBy" to listOf<Any?>(-10f, 50f), scroll)
+        assertEquals("newCameraPosition", move.first)
+        val target = (move.second.single() as CameraPosition).target.toMapWorldPoint()
+        // The fake map is at 0, 0 and zoom 0, where the world is 512 px wide at this density.
+        assertEquals(-10.0 / 512, target.x - 0.5, 1e-9)
+        assertEquals(50.0 / 512, target.y - 0.5, 1e-9)
         assertEquals(1, fakeMap.snapshotRequests)
         job.cancel()
     }

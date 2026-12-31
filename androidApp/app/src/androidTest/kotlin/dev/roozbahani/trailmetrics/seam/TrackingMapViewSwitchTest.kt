@@ -204,7 +204,7 @@ class RestoredTrackingMap(private val fakeEdges: FakeEdgesRule) {
     fun capture() =
         ScreenPixels(checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }, density)
 
-    private fun widthDp() = device.displayWidth / density
+    fun widthDp() = device.displayWidth / density
 
     fun heightDp() = device.displayHeight / density
 

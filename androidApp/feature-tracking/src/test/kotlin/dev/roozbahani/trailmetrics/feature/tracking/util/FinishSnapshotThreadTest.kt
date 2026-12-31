@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.feature.tracking.util
 
 import android.graphics.Bitmap
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.internal.IGoogleMapDelegate
@@ -92,6 +93,7 @@ class FinishSnapshotThreadTest {
         path = listOf(Coordinates(52.0, 13.0), Coordinates(52.1, 13.0)),
         box = IntSize(width = 300, height = 70),
         padding = MapPadding(left = 0, top = 0, right = 0, bottom = 0),
+        density = Density(1f),
         drawLimit = 50.milliseconds
     )
 
@@ -118,7 +120,8 @@ class FinishSnapshotThreadTest {
                 fakeMap.map.finishSnapshot(
                     path = listOf(Coordinates(52.0, 13.0)),
                     box = IntSize(width = 300, height = 70),
-                    padding = MapPadding(left = 0, top = 0, right = 0, bottom = 0)
+                    padding = MapPadding(left = 0, top = 0, right = 0, bottom = 0),
+                    density = Density(1f)
                 )
             }
             withTimeout(10.seconds) {
