@@ -28,7 +28,7 @@ struct HistoryCard: View {
         .background { HistoryCardImage(snapshotURL: snapshotURL) }
         .clipShape(Self.shape)
         // Outside the clip, which would cut the shadow, and on a plain shape, which is cheaper to cast one from.
-        .background { Self.shape.fill(TrailColor.surfaceContainerHighest).elevation1() }
+        .background { Self.shape.fill(TrailColor.surfaceContainerHighest).trailElevation(.elevation1) }
         .contentShape(Self.shape)
     }
 

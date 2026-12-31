@@ -43,22 +43,13 @@ struct StreakPill: View {
             // As the warning's background: fully round at the default height, not a tall capsule at large text.
             RoundedRectangle(cornerRadius: TrailRadius.radiusXl)
                 .fill(TrailColor.surface)
-                .pillElevation()
+                .trailElevation(.elevation1)
         }
         .accessibilityShowsLargeContentViewer {
             Text([streak.activeDaysText, streak.warningText].compactMap(\.self).joined(separator: "\n"))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("route.streakPill")
-    }
-}
-
-private extension View {
-    /// `elevation-1` of design/tokens.json ("0 1px 3px 1px" at 15 %, "0 1px 2px 0" at 30 %), converted as
-    /// `panelElevation` is.
-    func pillElevation() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 1.5, x: 0, y: 1)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
     }
 }
 

@@ -133,17 +133,16 @@ private struct DetailsTopBar: View {
     var body: some View {
         HStack {
             RoundMapButton(
+                face: .symbol("chevron.left"),
                 label: Text("Back", bundle: .module),
-                systemImage: "chevron.left",
-                iconColor: TrailColor.onSurface,
                 action: onBackClicked
             )
             Spacer()
             if let onDeleteClicked {
                 RoundMapButton(
+                    face: .symbol("trash"),
                     label: Text("delete_button", bundle: .module),
-                    systemImage: "trash",
-                    iconColor: TrailColor.error,
+                    color: TrailColor.error,
                     action: onDeleteClicked
                 )
                 .accessibilityIdentifier("details.deleteButton")

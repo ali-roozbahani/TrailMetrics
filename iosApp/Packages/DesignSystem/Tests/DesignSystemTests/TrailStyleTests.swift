@@ -2,11 +2,11 @@
 //  TrailStyleTests.swift
 //  DesignSystemTests
 //
-//  The system text style of each type token (owner decision of 2026-12-12), and the spacing and radius values of
-//  design/tokens.json.
+//  The system text style of each type token (owner decision of 2026-12-12), and the spacing, radius and shadow values
+//  of design/tokens.json.
 //
 
-import DesignSystem
+@testable import DesignSystem
 import SwiftUI
 import XCTest
 
@@ -55,5 +55,12 @@ final class TrailStyleTests: XCTestCase {
             ],
             [4, 8, 12, 16, 28, 9_999]
         )
+    }
+
+    func test_elevation_hasTheTokensValues() {
+        let key = TrailElevation.Layer(offsetY: 1, blur: 2, opacity: 0.3)
+        XCTAssertEqual(TrailElevation.elevation1.ambient, .init(offsetY: 1, blur: 3, opacity: 0.15))
+        XCTAssertEqual(TrailElevation.elevation2.ambient, .init(offsetY: 2, blur: 6, opacity: 0.15))
+        XCTAssertEqual([TrailElevation.elevation1.key, TrailElevation.elevation2.key], [key, key])
     }
 }

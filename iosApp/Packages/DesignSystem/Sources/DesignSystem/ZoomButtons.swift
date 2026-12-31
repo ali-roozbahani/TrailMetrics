@@ -28,7 +28,9 @@ public struct ZoomButtons: View {
                 .overlay(alignment: .top) { TrailColor.outline.frame(height: 1) }
         }
         .background {
-            RoundedRectangle(cornerRadius: TrailSpacing.touchIOS / 2).fill(TrailColor.surface).buttonElevation()
+            RoundedRectangle(cornerRadius: TrailSpacing.touchIOS / 2)
+                .fill(TrailColor.surface)
+                .trailElevation(.elevation1)
         }
     }
 
@@ -36,23 +38,12 @@ public struct ZoomButtons: View {
         Button { onZoom(levels) } label: {
             Image(systemName: symbol)
                 .font(TrailFont.titleMedium)
-                // The button keeps its 44 pt; a long press shows it large instead.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .foregroundStyle(TrailColor.onSurface)
-                .frame(width: TrailSpacing.touchIOS, height: TrailSpacing.touchIOS)
+                .mapButtonFace(color: TrailColor.onSurface)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label { label } icon: { Image(systemName: symbol) } }
-    }
-}
-
-extension View {
-    /// `elevation-1` of design/tokens.json: SwiftUI's radius is about half a CSS blur, and a shadow has no spread.
-    public func buttonElevation() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 1.5, x: 0, y: 1)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
     }
 }
 
