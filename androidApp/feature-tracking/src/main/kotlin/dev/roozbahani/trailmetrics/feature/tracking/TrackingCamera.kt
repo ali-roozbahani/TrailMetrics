@@ -238,15 +238,17 @@ internal class TrackingCamera(
      */
     fun onCameraChanged() {
         val request = request ?: return
-        val now = positionState.position
+        val told = positionState.position
         val isAtRest = !positionState.isMoving
         if (!isLastMoveByHand || request.isSaving) {
             cutOffAt = null
             gesture.end()
             return
         }
-        if (isAtRest || now != cutOffAt) cutOffAt = null
+        if (isAtRest || told != cutOffAt) cutOffAt = null
         if (cutOffAt != null) return
+        // Not [told]: a gesture can be told before the app's last step, which would then pass for a part of it.
+        val now = shownMap.camera
         if (!isAtRest) onMovedByHand(now)
         if (!gesture.isActive) return
 
@@ -287,9 +289,8 @@ internal class TrackingCamera(
      */
     fun endCutOffGesture() {
         if (!gesture.isActive && !(isLastMoveByHand && positionState.isMoving)) return
-        val now = positionState.position
-        cutOffAt = now
-        onGestureEnded(gesture.isZoomedAt(now))
+        cutOffAt = positionState.position
+        onGestureEnded(gesture.isZoomedAt(shownMap.camera))
     }
 
     companion object {
