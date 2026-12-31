@@ -57,7 +57,7 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-25)
+## Where we stand (2026-12-31)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
@@ -68,7 +68,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - The workflow epic `neutral-workflow` is merged (see W1). The rule "read this roadmap first, start a step only when the owner names it", the two-way links and the link check are in place (W2).
 - Dependency alerts are triaged: research only, no updates before the first release.
 - A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
-- The Tracking redesign (P5) is started: its design is delivered in `design/tracking/`.
+- Tracking matches its design on both apps, in 2D and 3D, portrait and landscape (P5, #736; last change #769). The owner accepted and closed P5 on 2026-12-31. Not checked on a device: the 2D versus 3D ride test with battery, and what P5 names below.
 - Not started: P7 to P9. No Google Play Developer account yet.
 
 ## Fixed decisions
@@ -129,12 +129,12 @@ Design: `design/repeat-route/` (delivered). Depends on P6. Board: `repeat-route`
 ### P5 Tracking redesign, 2D/3D, landscape
 Design: `design/tracking/` (delivered). Board: `tracking-redesign` (an epic); `android-tracking-service-restart-and-battery-killing` is related. Depends on P1.
 - [x] Design delivered and approved by owner, including landscape. (2026-12-25)
-- [ ] Tracking screen matches the design on both platforms, in portrait and landscape (the iOS portrait lock is lifted for it).
-- [ ] The user can finish and save a session, with or without a route, once it has at least 200 m of recorded distance; a completed planned route can be saved at any distance (owner decision of 2026-12-25, which replaces "save any session" of 2026-12-23; today only a completed route can be saved, and Stop discards the session).
-- [ ] Stop in the notification (Android) and in the Live Activity (iOS) pauses, opens the app and offers Save, Resume and Discard; it no longer discards (owner decision of 2026-12-25, which replaces the one of 2026-11-28).
-- [ ] 2D/3D switch works on both platforms, 3D is the default until the user has chosen (owner decision of 2026-12-31). In 3D the arrow and the map follow the compass, or the direction of travel when the compass is missing or unreliable; in 2D the arrow points along the current path and the phone's orientation has no effect (owner decisions of 2026-12-29, `design/tracking/spec.md`, "Behaviour").
-- [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here.
-- [ ] Both UI suites green.
+- [x] Tracking screen matches the design on both platforms, in portrait and landscape (the iOS portrait lock is lifted for it). (#736, 6f8ed648; later design deliveries in #758, #759, #768 and #769)
+- [x] The user can finish and save a session, with or without a route, once it has at least 200 m of recorded distance; a completed planned route can be saved at any distance (owner decision of 2026-12-25, which replaces "save any session" of 2026-12-23). (#736)
+- [x] Stop in the notification (Android) and in the Live Activity (iOS) pauses, opens the app and offers Save, Resume and Discard; it no longer discards (owner decision of 2026-12-25, which replaces the one of 2026-11-28). (#736; covered by automated tests, not checked on a device)
+- [x] 2D/3D switch works on both platforms, 3D is the default until the user has chosen (owner decision of 2026-12-31). In 3D the arrow and the map follow the compass, or the direction of travel when the compass is missing or unreliable; in 2D the arrow points along the current path and the phone's orientation has no effect (owner decisions of 2026-12-29, `design/tracking/spec.md`, "Behaviour"). (#736, #758, #768)
+- [ ] Real-phone ride test of 2D versus 3D (battery and smoothness) is done by the owner and recorded here. (Not done; the owner closed P5 without it on 2026-12-31. On a real phone, a POCO, the owner found the map smooth and the arrow following the compass. Not checked on a device: 2D versus 3D on a ride with battery, standing still, leaving the route, and Stop from the notification. The owner will report problems if they show up.)
+- [x] Both UI suites green. (The full run on `main` of 2026-12-31, on 79d08e37)
 - Note (owner, 2026-12-24): an open repeated line that is started midway may never count as completed, because route progress only looks 10 points ahead.
 
 ### P8 Notifications
