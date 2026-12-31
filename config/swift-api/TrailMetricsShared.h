@@ -2077,7 +2077,7 @@ __attribute__((swift_name("MapViewModeRepository")))
 - (void)setMapViewModeMode:(TMSMapViewMode *)mode completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("setMapViewMode(mode:completionHandler:)")));
 
 /**
- * The chosen view; null until the first read of this process is done. [MapViewMode.TwoD] when nothing was ever
+ * The chosen view; null until the first read of this process is done. [MapViewMode.ThreeD] when nothing was ever
  * chosen or the stored choice cannot be read.
  */
 @property (readonly) id<TMSKotlinx_coroutines_coreStateFlow> mapViewMode __attribute__((swift_name("mapViewMode")));
