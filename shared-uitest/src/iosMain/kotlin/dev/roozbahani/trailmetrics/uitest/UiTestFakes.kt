@@ -280,7 +280,7 @@ internal class UiTestThemeModeRepository(private val unstorableTheme: ThemeMode?
     }
 }
 
-/** Starts at [MapViewMode.TwoD], already read, and keeps a chosen view for this launch only. */
+/** Starts as if the user had chosen [MapViewMode.TwoD], already read, and keeps a chosen view for this launch only. */
 internal class UiTestMapViewModeRepository : MapViewModeRepository {
     private val _mapViewMode = MutableStateFlow<MapViewMode?>(MapViewMode.TwoD)
     override val mapViewMode: StateFlow<MapViewMode?> = _mapViewMode.asStateFlow()

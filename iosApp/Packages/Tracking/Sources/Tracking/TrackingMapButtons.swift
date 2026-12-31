@@ -83,41 +83,6 @@ struct RecenterButton: View {
     }
 }
 
-/// Zoom in and Zoom out, one group: as wide as one round button and as high as two.
-struct ZoomButtons: View {
-    let onZoom: (_ levels: Float) -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            // The Route screen below this one has buttons of the same names.
-            button("plus", label: Text("Zoom in", bundle: .module), levels: 1)
-                .accessibilityIdentifier("tracking.zoomInButton")
-            // The line is on the second button, so each has its whole height.
-            button("minus", label: Text("Zoom out", bundle: .module), levels: -1)
-                .accessibilityIdentifier("tracking.zoomOutButton")
-                .overlay(alignment: .top) { TrailColor.outline.frame(height: 1) }
-        }
-        .background {
-            RoundedRectangle(cornerRadius: TrailSpacing.touchIOS / 2).fill(TrailColor.surface).buttonElevation()
-        }
-    }
-
-    private func button(_ symbol: String, label: Text, levels: Float) -> some View {
-        Button { onZoom(levels) } label: {
-            Image(systemName: symbol)
-                .font(TrailFont.titleMedium)
-                // The button keeps its 44 pt; a long press shows it large instead.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .foregroundStyle(TrailColor.onSurface)
-                .frame(width: TrailSpacing.touchIOS, height: TrailSpacing.touchIOS)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityShowsLargeContentViewer { Label { label } icon: { Image(systemName: symbol) } }
-    }
-}
-
 /// Which buttons stand above the controls or the finish card, and what they do.
 struct MapButtons {
     /// Nil while the map follows.
@@ -127,7 +92,7 @@ struct MapButtons {
     let isZoomEnabled: Bool
 
     @ViewBuilder fileprivate var zoom: some View {
-        if let onZoom { ZoomButtons(onZoom: onZoom).disabled(!isZoomEnabled) }
+        if let onZoom { ZoomButtons(identifierPrefix: "tracking", onZoom: onZoom).disabled(!isZoomEnabled) }
     }
 }
 

@@ -81,6 +81,7 @@ import androidx.lifecycle.withStarted
 import com.google.android.gms.maps.GoogleMap
 import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapsComposeExperimentalApi
+import dev.roozbahani.trailmetrics.core.designsystem.component.ZoomButtons
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 import dev.roozbahani.trailmetrics.core.error.stringRes
@@ -319,7 +320,7 @@ fun TrackingScreen(
     val edges = landscapeEdges(cutouts)
     var landscapeCover by remember { mutableStateOf(LandscapeCover(0, 0, 0, 0, 0)) }
 
-    val camera = rememberTrackingCamera(initialStartPoint)
+    val camera = rememberTrackingCamera(initialStartPoint, state.mapViewMode)
     val mapSizeInDp = with(density) { DpSize(mapSize.width.toDp(), mapSize.height.toDp()) }
     val mapLayout = if (isLandscape) {
         landscapeCover.toMapLayout(mapSizeInDp, density)
@@ -367,14 +368,12 @@ fun TrackingScreen(
             camera.holdForPicture(paddingAtTap)
             snapshotScope.launch {
                 try {
-                    // The picture has the flat arrow in both views: it is put there first.
+                    // The picture has the flat arrow in both views, and the sizes of no zoom: they are put there first.
                     awaitMarkers()
                     val filePath = map.finishSnapshot(
                         path = state.currentPath,
                         box = finishSnapshotBox(mapSize, density),
-                        padding = MapPadding.of(paddingAtTap, density, direction),
-                        // The arrow has the size of the picture's zoom.
-                        onCameraMoved = ::awaitMarkers
+                        padding = MapPadding.of(paddingAtTap, density, direction)
                     )?.let { platformActions.saveSnapshot(it) }
                     // Before the flag is cleared, so the camera does not go back between the picture and the save.
                     onAction(TrackingAction.Finish(filePath))
@@ -580,6 +579,8 @@ private fun TrackingMap(
     val padding = contentPadding()
     // The picture is flat and the same in both views.
     val isSolid = state.mapViewMode == MapViewMode.ThreeD && !isSaving
+    // The picture's lines are as wide as on every other map, whatever its zoom, and its arrow goes with them.
+    val sizeFactor = remember(camera, isSaving) { { if (isSaving) 1f else camera.sizeFactor } }
     TrailGoogleMap(
         cameraPositionState = camera.positionState,
         modifier = Modifier.onSizeChanged(onSizeChanged),
@@ -600,21 +601,27 @@ private fun TrackingMap(
         if (state.plannedRoutePoints.isNotEmpty()) {
             RoutePolyline(
                 points = state.plannedRoutePoints,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.outline,
+                widthFactor = sizeFactor
             )
         }
 
         if (state.traveledSegmentToDraw.isNotEmpty()) {
-            RoutePolyline(points = state.traveledSegmentToDraw, color = MaterialTheme.colorScheme.primary)
+            RoutePolyline(
+                points = state.traveledSegmentToDraw,
+                color = MaterialTheme.colorScheme.primary,
+                widthFactor = sizeFactor
+            )
         }
 
         // Last, so the recorded lines are on top of the planned route.
-        RoutePolylines(lines = state.drawnPath.lines)
+        RoutePolylines(lines = state.drawnPath.lines, widthFactor = sizeFactor)
 
         state.drawnPath.location?.let { location ->
             ShownLocationMarker(
                 camera = camera,
                 last = ShownLocation(location, state.drawnPath.pathDirection ?: 0.0),
+                sizeFactor = sizeFactor,
                 isSolid = isSolid,
                 isInPicture = isSaving
             )
@@ -637,6 +644,7 @@ private fun TrackingMap(
 private fun ShownLocationMarker(
     camera: TrackingCamera,
     last: ShownLocation,
+    sizeFactor: () -> Float,
     isSolid: Boolean,
     isInPicture: Boolean
 ) {
@@ -644,7 +652,7 @@ private fun ShownLocationMarker(
     CurrentLocationMarker(
         coordinates = shown.coordinates,
         direction = if (isInPicture) last.direction else shown.direction,
-        zoom = camera.zoom,
+        sizeFactor = sizeFactor(),
         mapBearing = if (isSolid) camera.mapBearing else null
     )
 }

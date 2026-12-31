@@ -15,6 +15,15 @@ final class TrackingMapLines {
     private(set) var traveled: GMSPolyline?
     /// One line per drawn line of the recorded path, in order.
     private(set) var recorded: [GMSPolyline] = []
+    /// Of the lines' width. The lines are touched only for another one.
+    var factor = MapSizeFactor.one {
+        didSet {
+            guard factor != oldValue else { return }
+            ([planned, traveled].compactMap { $0 } + recorded).forEach { $0.strokeWidth = width }
+        }
+    }
+
+    private var width: CGFloat { TrailMapLine.width * factor.value }
 
     func apply(
         _ changes: TrackingMapChanges, of content: TrackingMapContent, colors: TrackingMapColors,
@@ -62,7 +71,7 @@ final class TrackingMapLines {
             return line
         }
         let new = GMSPolyline(path: path)
-        new.strokeWidth = TrailMapLine.width
+        new.strokeWidth = width
         new.strokeColor = color
         new.zIndex = layer
         new.map = mapView

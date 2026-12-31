@@ -20,7 +20,7 @@ class MapViewModeRepositoryImpl(
         setting = ChoiceSetting(
             key = "map_view_mode",
             entries = MapViewMode.entries,
-            default = MapViewMode.TwoD,
+            default = MapViewMode.ThreeD,
             logTag = "MapViewModeRepository",
             logName = "map view mode"
         ),

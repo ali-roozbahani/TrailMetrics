@@ -572,13 +572,28 @@ class TrackingScreenLandscapeTest {
             path = listOf(START, Coordinates(latitude = 52.523, longitude = 13.401)),
             currentSpeedMetersPerSecond = 2.9f
         )
-        private val RECORDING =
-            TrackingScreenState(trackingState = TrackingState.Tracking(METRICS), calories = 1_231.0)
-        private val WAITING =
-            TrackingScreenState(trackingState = TrackingState.Tracking(METRICS.copy(path = listOf(START))))
-        private val PAUSED = TrackingScreenState(trackingState = TrackingState.Paused(METRICS), calories = 1_231.0)
-        private val COMPLETED =
-            TrackingScreenState(trackingState = TrackingState.Finished(METRICS), calories = 1_231.0)
-        private val NOT_STARTED = TrackingScreenState(notStartedReason = NotStartedReason.PermissionRefused)
+        private val RECORDING = TrackingScreenState(
+            trackingState = TrackingState.Tracking(METRICS),
+            calories = 1_231.0,
+            knownMapViewMode = MapViewMode.TwoD
+        )
+        private val WAITING = TrackingScreenState(
+            trackingState = TrackingState.Tracking(METRICS.copy(path = listOf(START))),
+            knownMapViewMode = MapViewMode.TwoD
+        )
+        private val PAUSED = TrackingScreenState(
+            trackingState = TrackingState.Paused(METRICS),
+            calories = 1_231.0,
+            knownMapViewMode = MapViewMode.TwoD
+        )
+        private val COMPLETED = TrackingScreenState(
+            trackingState = TrackingState.Finished(METRICS),
+            calories = 1_231.0,
+            knownMapViewMode = MapViewMode.TwoD
+        )
+        private val NOT_STARTED = TrackingScreenState(
+            notStartedReason = NotStartedReason.PermissionRefused,
+            knownMapViewMode = MapViewMode.TwoD
+        )
     }
 }

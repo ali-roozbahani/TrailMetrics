@@ -32,14 +32,14 @@ class MapViewModeRepositoryImplTest {
     private val logger = FakeLogger()
 
     @Test
-    fun `mapViewMode is null until the first read ran and then 2D when nothing is stored`() = runTest {
+    fun `mapViewMode is null until the first read ran and then 3D when nothing is stored`() = runTest {
         val repository = createRepository()
         testScheduler.runCurrent()
         assertNull(repository.mapViewMode.value)
 
         io.runPending()
 
-        assertEquals(MapViewMode.TwoD, repository.mapViewMode.value)
+        assertEquals(MapViewMode.ThreeD, repository.mapViewMode.value)
         assertTrue(logger.errorMessages.isEmpty(), "nothing stored is not an error: ${logger.errorMessages}")
     }
 
@@ -71,24 +71,24 @@ class MapViewModeRepositoryImplTest {
     }
 
     @Test
-    fun `an unknown stored value is 2D and is logged without the value`() = runTest {
+    fun `an unknown stored value is 3D and is logged without the value`() = runTest {
         prefs.edit().putString(KEY, "Satellite").apply()
 
         val repository = createRepository()
         io.runPending()
 
-        assertEquals(MapViewMode.TwoD, repository.mapViewMode.value)
+        assertEquals(MapViewMode.ThreeD, repository.mapViewMode.value)
         assertEquals(listOf("The stored map view mode is unknown"), logger.errorMessages)
     }
 
     @Test
-    fun `storage that throws on the first read gives 2D and one log line with the exception's class only`() = runTest {
+    fun `storage that throws on the first read gives 3D and one log line with the exception's class only`() = runTest {
         storage.afterRead = { throw IllegalStateException("holds the stored text") }
 
         val repository = createRepository()
         io.runPending()
 
-        assertEquals(MapViewMode.TwoD, repository.mapViewMode.value)
+        assertEquals(MapViewMode.ThreeD, repository.mapViewMode.value)
         assertEquals(
             listOf("Reading the stored map view mode failed: IllegalStateException"),
             logger.errorMessages
@@ -102,12 +102,12 @@ class MapViewModeRepositoryImplTest {
         storage.beforeWrite = { throw IllegalStateException("test: the disk is full") }
 
         val outcome = async(start = CoroutineStart.UNDISPATCHED) {
-            runCatching { repository.setMapViewMode(MapViewMode.ThreeD) }
+            runCatching { repository.setMapViewMode(MapViewMode.TwoD) }
         }
         io.runPending()
 
         assertIs<IllegalStateException>(outcome.await().exceptionOrNull())
-        assertEquals(MapViewMode.TwoD, repository.mapViewMode.value)
+        assertEquals(MapViewMode.ThreeD, repository.mapViewMode.value)
         assertNull(prefs.getString(KEY, null))
     }
 

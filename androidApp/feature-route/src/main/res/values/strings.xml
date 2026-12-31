@@ -79,6 +79,4 @@
     <string name="cd_waypoint_marker">Waypoint, tap to remove</string>
     <!-- The number on a waypoint pin on the map, 1 for the first point. -->
     <string name="waypoint_pin_number" translatable="false">%1$d</string>
-    <string name="cd_zoom_in">Zoom in</string>
-    <string name="cd_zoom_out">Zoom out</string>
 </resources>

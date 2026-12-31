@@ -24,7 +24,7 @@ internal class MapViewChoice(
     val mode: Flow<MapViewMode?> = combine(chosen, repository.mapViewMode) { chosen, stored -> chosen ?: stored }
 
     fun switch() {
-        val newMode = (chosen.value ?: repository.mapViewMode.value ?: MapViewMode.TwoD).other
+        val newMode = (chosen.value ?: repository.mapViewMode.value ?: MapViewMode.ThreeD).other
         chosen.value = newMode
         scope.launch {
             try {

@@ -6,7 +6,7 @@
 import Foundation
 import SharedKit
 
-/// The view of the tracking map, 2D or 3D: the stored choice, 2D until it is read, and from the first tap on the button
+/// The view of the tracking map, 2D or 3D: the stored choice, 3D until it is read, and from the first tap on the button
 /// the one made here.
 @MainActor
 final class MapViewModeModel: ObservableObject {
@@ -20,7 +20,7 @@ final class MapViewModeModel: ObservableObject {
 
     private var known: MapViewMode? { chosen ?? stored ?? current() }
 
-    var mode: MapViewMode { known ?? .twoD }
+    var mode: MapViewMode { known ?? .threeD }
 
     /// False while `mode` only stands in for the stored choice.
     var isRead: Bool { known != nil }

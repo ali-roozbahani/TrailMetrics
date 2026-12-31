@@ -492,7 +492,7 @@ data class TrackingScreenState(
     val knownMapViewMode: MapViewMode? = null
 ) {
     val mapViewMode: MapViewMode
-        get() = knownMapViewMode ?: MapViewMode.TwoD
+        get() = knownMapViewMode ?: MapViewMode.ThreeD
 
     val currentPath: List<Coordinates>
         get() = trackingState.sessionMetrics()?.path.orEmpty()

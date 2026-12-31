@@ -50,11 +50,8 @@ struct TrackingMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> GMSMapView {
         let options = GMSMapViewOptions()
         options.frame = .zero
-        options.camera = GMSCameraPosition.camera(
-            withLatitude: startPoint.latitude,
-            longitude: startPoint.longitude,
-            zoom: TrackingZoom()[.twoD]
-        )
+        // In the view it opens in, so that the first frames do not show the other one.
+        options.camera = GMSCameraPosition(camera.position(target: startPoint, zoom: TrackingZoom(), compass: nil))
         let mapView = GMSMapView(options: options)
         // `padding` is measured from the map's own edges, so it holds the safe areas.
         mapView.paddingAdjustmentBehavior = .never
@@ -100,10 +97,8 @@ struct TrackingMapView: UIViewRepresentable {
         coordinator.snapshotRequests.handle(
             requestID: snapshotRequestID,
             // Neither closure keeps the map alive: the screen can close during the wait.
-            prepare: { [weak mapView, weak coordinator] in
+            prepare: { [weak mapView] in
                 guard let map = mapView, Self.showWholePath(path, on: map) else { return }
-                // At the size of the picture's zoom, before the map is drawn for it.
-                coordinator?.showArrow(on: map)
                 await drawnWait.wait(atMost: FinishSnapshotCamera.drawLimit)
             },
             render: { [weak mapView] in mapView.map { renderMapSnapshot($0) } },

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics.feature.tracking
 import android.animation.ValueAnimator
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,9 +78,14 @@ internal class TrackingCamera(
     val mapBearing: Double
         get() = following.cameraBearing ?: positionState.position.bearing.toDouble()
 
-    /** As [mapBearing]. */
-    val zoom: Float
-        get() = following.cameraZoom ?: positionState.position.zoom
+    /**
+     * The size of the arrow and the width of the lines ([mapSizeFactor]) in the frame of [shownLocation]. Whoever reads
+     * it is composed again only for another step of it, not for every zoom.
+     */
+    val sizeFactor: Float by derivedStateOf {
+        val zoom = following.cameraZoom ?: positionState.position.zoom
+        following.openingZoom?.let { mapSizeFactor(zoom, it) } ?: 1f
+    }
 
     /**
      * Null while there is none. A new one turns the arrow, and the map with it while that follows, at once and without
@@ -185,6 +191,7 @@ internal class TrackingCamera(
         if (isWholePath || move is TrackingCameraMove.Follow) isWholePathShown = isWholePath
         isTilted = request.mode == MapViewMode.ThreeD && !isWholePathShown
         isMoveAnimated = false
+        following.goToView(request.mode.openingZoom, move.isViewAnimated(isNear))
         when (move) {
             TrackingCameraMove.None -> Unit
             TrackingCameraMove.ShowWholePath, TrackingCameraMove.Restore -> {
@@ -321,10 +328,10 @@ internal class TrackingCamera(
 }
 
 @Composable
-internal fun rememberTrackingCamera(startPoint: Coordinates): TrackingCamera {
+internal fun rememberTrackingCamera(startPoint: Coordinates, mode: MapViewMode): TrackingCamera {
     val scope = rememberCoroutineScope()
     return rememberSaveable(saver = TrackingCamera.saver(scope)) {
-        TrackingCamera(scope, CameraPosition.fromLatLngZoom(startPoint.toLatLng(), DEFAULT_ZOOM))
+        TrackingCamera(scope, mode.openingPosition(startPoint.toLatLng()))
     }
 }
 

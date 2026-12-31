@@ -7,43 +7,43 @@ import GoogleMaps
 import SharedKit
 
 /// The arrow on the map. In 2D it lies on the map and the SDK turns it; in 3D it faces the screen and its image is
-/// drawn for the turn it has on the map. The size of both follows the zoom (`ArrowScale`).
+/// drawn for the turn it has on the map. The size of both follows the zoom (`MapSizeFactor`).
 @MainActor
 final class LocationMarker {
     /// Nil while there is no location to show.
     private(set) var marker: GMSMarker?
 
     private enum Look: Equatable {
-        case flat(ArrowScale)
+        case flat(MapSizeFactor)
         /// `turn` is the number of `degreesPerImage` steps.
-        case tilted(turn: Int, ArrowScale)
+        case tilted(turn: Int, MapSizeFactor)
 
         /// Different for every look.
         var key: NSNumber {
             switch self {
-            case .flat(let scale): return NSNumber(value: scale.step)
-            case .tilted(let turn, let scale): return NSNumber(value: (turn + 1) * 1000 + scale.step)
+            case .flat(let factor): return NSNumber(value: factor.step)
+            case .tilted(let turn, let factor): return NSNumber(value: (turn + 1) * 1000 + factor.step)
             }
         }
     }
 
     /// Fine enough for a map that is turned under the arrow, and a turning phone needs no new image in every frame.
     private static let degreesPerImage = 2
-    /// For the next `show`.
+    /// For the next `show`, as `factor` is.
     var colors = TrackingMapColors(colorScheme: .light)
+    var factor = MapSizeFactor.one
     private var look: Look?
     private var drawnColors: TrackingMapColors?
-    /// Only as many as a turn by hand goes to and fro between: an image is up to about 0.15 MB.
+    /// Only as many as a turn by hand goes to and fro between: an image is up to about 0.3 MB.
     private let images: NSCache<NSNumber, UIImage> = {
         let images = NSCache<NSNumber, UIImage>()
         images.countLimit = 24
         return images
     }()
 
-    /// `direction` is in degrees clockwise from north. `camera` is the map's: its bearing is the direction that is up.
+    /// `direction` is in degrees clockwise from north, and so is `bearing`, the direction that is up on the map.
     func show(
-        at coordinates: Coordinates, direction: Double, mode: MapViewMode, camera: TrackingCameraPosition,
-        on mapView: GMSMapView?
+        at coordinates: Coordinates, direction: Double, mode: MapViewMode, bearing: Double, on mapView: GMSMapView?
     ) {
         let marker = marker ?? makeMarker(on: mapView)
         let position = coordinates.locationCoordinate
@@ -52,9 +52,8 @@ final class LocationMarker {
         }
         let rotation = mode == .twoD ? normalizedDegrees(direction) : 0
         if marker.rotation != rotation { marker.rotation = rotation }
-        let scale = ArrowScale(zoom: camera.zoom)
-        let turn = Self.imageStep(of: direction - camera.bearing)
-        show(mode == .twoD ? .flat(scale) : .tilted(turn: turn, scale), on: marker)
+        let turn = Self.imageStep(of: direction - bearing)
+        show(mode == .twoD ? .flat(factor) : .tilted(turn: turn, factor), on: marker)
     }
 
     func hide() {
@@ -98,10 +97,10 @@ final class LocationMarker {
         if let known = images.object(forKey: look.key) { return known }
         let image: UIImage
         switch look {
-        case .flat(let scale):
-            image = flatArrowImage(scale: scale, colors: colors)
-        case .tilted(let turn, let scale):
-            image = tiltedArrowImage(turn: Double(turn * Self.degreesPerImage), scale: scale, colors: colors)
+        case .flat(let factor):
+            image = flatArrowImage(factor: factor, colors: colors)
+        case .tilted(let turn, let factor):
+            image = tiltedArrowImage(turn: Double(turn * Self.degreesPerImage), factor: factor, colors: colors)
         }
         images.setObject(image, forKey: look.key)
         return image

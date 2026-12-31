@@ -6,7 +6,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 interface MapViewModeRepository {
     /**
-     * The chosen view; null until the first read of this process is done. [MapViewMode.TwoD] when nothing was ever
+     * The chosen view; null until the first read of this process is done. [MapViewMode.ThreeD] when nothing was ever
      * chosen or the stored choice cannot be read.
      */
     val mapViewMode: StateFlow<MapViewMode?>

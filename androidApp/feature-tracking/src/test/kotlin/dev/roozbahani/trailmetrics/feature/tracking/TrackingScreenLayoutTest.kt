@@ -36,6 +36,7 @@ import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailMetricsTheme
 import dev.roozbahani.trailmetrics.core.testing.FakeGoogleMap
 import dev.roozbahani.trailmetrics.core.testing.ShadowMapView
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
+import dev.roozbahani.trailmetrics.domain.model.MapViewMode
 import dev.roozbahani.trailmetrics.domain.model.TrackingMetrics
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.route.DrawnPath
@@ -496,12 +497,23 @@ class TrackingScreenLayoutTest {
         val RECORDING = TrackingScreenState(
             trackingState = TrackingState.Tracking(METRICS),
             drawnPath = DRAWN_PATH,
-            calories = 1_231.0
+            calories = 1_231.0,
+            knownMapViewMode = MapViewMode.TwoD
         )
-        val WAITING =
-            TrackingScreenState(trackingState = TrackingState.Tracking(METRICS.copy(path = listOf(START))))
-        val PAUSED = TrackingScreenState(trackingState = TrackingState.Paused(METRICS), calories = 1_231.0)
-        val COMPLETED = TrackingScreenState(trackingState = TrackingState.Finished(METRICS), calories = 1_231.0)
+        val WAITING = TrackingScreenState(
+            trackingState = TrackingState.Tracking(METRICS.copy(path = listOf(START))),
+            knownMapViewMode = MapViewMode.TwoD
+        )
+        val PAUSED = TrackingScreenState(
+            trackingState = TrackingState.Paused(METRICS),
+            calories = 1_231.0,
+            knownMapViewMode = MapViewMode.TwoD
+        )
+        val COMPLETED = TrackingScreenState(
+            trackingState = TrackingState.Finished(METRICS),
+            calories = 1_231.0,
+            knownMapViewMode = MapViewMode.TwoD
+        )
         val PLATFORM_ACTIONS =
             TrackingPlatformActions(requestLocationAndStart = {}, saveSnapshot = { null }, navigateBack = {})
     }

@@ -188,12 +188,29 @@ struct TrackingGlide: Equatable {
     private(set) var direction = GlidingValue(0, stiffness: Stiffness.turn)
     /// Nil while the app leaves the map where it is.
     private(set) var camera: GlidingCamera?
+    /// The opening zoom of the view, on its way from one view's to the other's with the camera's zoom, so that the
+    /// arrow and the lines keep their size while the view changes. Nil before the first view.
+    private(set) var openingZoom: GlidingValue?
 
     init(location: Coordinates) {
         self.location = GlidingPlace(location)
     }
 
-    var isAtRest: Bool { location.isAtRest && direction.isAtRest && camera?.isAtRest != false }
+    var isAtRest: Bool {
+        location.isAtRest && direction.isAtRest && camera?.isAtRest != false && openingZoom?.isAtRest != false
+    }
+
+    mutating func moveOpeningZoom(to zoom: Float, isAnimated: Bool) {
+        var moved = openingZoom ?? GlidingValue(Double(zoom), stiffness: Stiffness.place)
+        moved.end = Double(zoom)
+        if !isAnimated { moved.finish() }
+        openingZoom = moved
+    }
+
+    /// `zoom` is the map's.
+    func sizeFactor(atZoom zoom: Float) -> MapSizeFactor {
+        openingZoom.map { MapSizeFactor(zoom: zoom, openingZoom: Float($0.value)) } ?? .one
+    }
 
     mutating func moveLocation(to coordinates: Coordinates, direction degrees: Double, isAnimated: Bool) {
         location.move(to: coordinates)
@@ -238,10 +255,11 @@ struct TrackingGlide: Equatable {
         camera = nil
     }
 
-    /// Leaves both where they are.
+    /// Leaves both where they are. The view does not stay between two.
     mutating func hold() {
         location.stop()
         direction.stop()
+        openingZoom?.finish()
         camera = nil
     }
 
@@ -249,6 +267,7 @@ struct TrackingGlide: Equatable {
         location.advance(seconds: seconds, zoom: camera?.zoom.value ?? Double(TrackingZoom()[.threeD]))
         direction.advance(seconds: seconds, tolerance: Rest.degrees)
         camera?.advance(seconds: seconds)
+        openingZoom?.advance(seconds: seconds, tolerance: Rest.zoom)
     }
 }
 

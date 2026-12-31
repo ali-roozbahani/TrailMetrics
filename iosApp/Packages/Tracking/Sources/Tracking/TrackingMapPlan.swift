@@ -146,6 +146,17 @@ enum TrackingCameraMove: Equatable {
     case turn(animated: Bool)
     /// Back to where the user had left the map before the picture was taken.
     case restore
+
+    /// Whether a change of the view that comes with this move glides as the camera does; `isNear` is the location's.
+    func isViewAnimated(isNear: Bool) -> Bool {
+        switch self {
+        case .follow(let animated): return animated && isNear
+        case .turn(let animated): return animated
+        // The map stays, and so does the way to its view.
+        case .none: return true
+        case .showWholePath, .restore: return false
+        }
+    }
 }
 
 /// What the camera does from the update `old` (nil at the first one) to `new`; `plan` is `cameraPlan`'s.

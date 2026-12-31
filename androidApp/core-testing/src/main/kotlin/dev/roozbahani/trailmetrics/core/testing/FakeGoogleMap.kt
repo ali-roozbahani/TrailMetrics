@@ -170,7 +170,13 @@ class FakeGoogleMap {
         val polyline = FakePolyline(options.color, options.zIndex, options.width)
         polylines += polyline
         return fakeDelegate(method.returnType) { setter, args ->
-            if (setter.name == SET_POLYLINE_COLOR) polyline.color = args?.firstOrNull() as Int
+            when (setter.name) {
+                SET_POLYLINE_COLOR -> polyline.color = args?.firstOrNull() as Int
+                SET_POLYLINE_WIDTH -> {
+                    polyline.width = args?.firstOrNull() as Float
+                    polyline.widthChanges++
+                }
+            }
             null
         }
     }
@@ -241,6 +247,9 @@ class FakeGoogleMap {
         // public setter it stands behind.
         private val SET_POLYLINE_COLOR: String by lazy {
             delegateMethodCalledBy("addPolyline") { it.addPolyline(PolylineOptions()).color = 0 }
+        }
+        private val SET_POLYLINE_WIDTH: String by lazy {
+            delegateMethodCalledBy("addPolyline") { it.addPolyline(PolylineOptions()).width = 1f }
         }
         private val SET_MARKER_ICON: String by lazy {
             delegateMethodCalledBy("addMarker") {
@@ -329,8 +338,14 @@ class FakeGoogleMap {
 data class CameraFit(val bounds: LatLngBounds, val width: Int, val height: Int, val padding: Int)
 
 /** A line on a [FakeGoogleMap]; [color] is an ARGB value, [zIndex] and [width] (in pixels) those it was added with. */
-class FakePolyline(color: Int, val zIndex: Float, val width: Float) {
+class FakePolyline(color: Int, val zIndex: Float, width: Float) {
     var color: Int = color
+        internal set
+    var width: Float = width
+        internal set
+
+    /** How often the width was set after the line was added. */
+    var widthChanges: Int = 0
         internal set
 }
 
