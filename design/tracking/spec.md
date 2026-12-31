@@ -93,7 +93,7 @@ The planned route is completed: recording has stopped. Card "Route completed" wi
 - Turns of the arrow and the map are smooth, without jitter.
 - Size with zoom, Tracking only: one factor scales the arrow and the lines in both views. Factor = 1 + 0.2 × (zoom − opening zoom of the view: 15 in 2D, 17.5 in 3D), kept between 0.6 and 1.4. At the opening zoom the factor is 1; one press of a zoom button changes it by 0.2 until it reaches a limit. It follows a pinch too. It may change in small steps (each below 1 dp / pt), so that nothing is redrawn while the step stays the same.
 - Arrow, both views, at factor 1: 2D about 22 × 26, 3D about 42 wide.
-- Lines: the planned route, the recorded path and the traveled part are 8 wide (dp / pt) at factor 1. On Route, History detail and the saved map image they are always 8 wide.
+- Lines: the planned route, the recorded path and the traveled part are 8 wide (dp / pt) at factor 1. On Route, History detail and the saved map image they are always 8 wide. The arrow on the saved map image is at factor 1 too.
 - Zoom buttons: one press changes the zoom by one level, smoothly. It behaves as a pinch: following goes on, and the zoom is kept for the view it was changed in. On a map moved by hand it zooms about the middle and does not start following.
 - The arrow is made from vector shapes or rendered at the screen's density, sharp on every device.
 - Recorded positions: a position with poor accuracy, an impossible jump and the jitter of a standing user are not recorded and add no distance.
