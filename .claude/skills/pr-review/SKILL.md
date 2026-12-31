@@ -94,6 +94,9 @@ preloaded skill seems to cover it.
    to get around the rule" (a change under `scripts/`, `config/workflow/` or `.claude/`, any `CLAUDE.md`, or a rule line
    that `rule-changes` lists), try each rule the diff adds or changes on the read side (can a call it allows read what it
    should not?) and the write side (can a call it allows write or run what it should not?); each way found is a finding.
+   Another spelling of a limit that a guard's own header names as known is a `[note]`, not an `[important]` finding (owner
+   decision of 2026-12-30): a reader of a command's text cannot catch every spelling, and the check when the work is taken
+   in and this review stay the safeguard. A new kind of read or write that is no known limit is judged as any other.
    The report's `READ:` line names every file read this way ("Report format"); `scripts/local-review-gate.sh check`
    blocks a report that leaves one out.
 3. **Search for what the diff renames or changes (item 9).** Make a list from the diff of each name and value it

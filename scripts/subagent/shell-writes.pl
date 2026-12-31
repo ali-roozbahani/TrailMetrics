@@ -8,10 +8,11 @@
 #                  line break in the name, or a `cd` whose folder is not read (a variable, a glob, `-`); the caller refuses it
 #   l<TAB><text>   a command that makes a link (`ln`, `link`, `cp -l`, `cp -s`): a later write through it cannot be judged
 # A word with a variable, a substitution, a glob or a brace list is no readable name and is left out, and so is what a script, `xargs` or
-# another program writes: `dd`, `install`, `touch`, `truncate`, a `w` inside a sed script, a command behind `timeout` or behind an
-# option of `env`, and text piped into a shell. Not a shell: quotes, escapes, comments, `[[ ]]`, `(( ))`, `${ }`, `$( )`, backticks, `<( )`,
-# here-documents (their substitutions, and the whole text when the line starts a shell), `eval '<text>'` and `bash -c '<text>'` are followed;
-# text that is no complete command gives what was read up to there. Its cases are in guard.sh --self-test.
+# another program writes: `dd`, `install`, `touch`, `truncate`, a `w` inside a sed script, a command behind `timeout` or behind an option
+# of `env` or `command` (`command -p ln`), and text piped into a shell. Not a shell: quotes, escapes, comments, `[[ ]]`, `(( ))`, `${ }`,
+# `$( )`, backticks, `<( )`, here-documents (their substitutions, and the whole text when the line starts a shell), `eval '<text>'` and
+# `bash -c '<text>'` are followed; text that is no complete command gives what was read up to there. Its cases are in guard.sh
+# --self-test.
 use strict;
 use warnings;
 
