@@ -2,6 +2,7 @@ package dev.roozbahani.trailmetrics.feature.tracking.util
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -11,6 +12,7 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import dev.roozbahani.trailmetrics.core.map.toMapWorldPoint
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,10 +34,11 @@ internal suspend fun GoogleMap.finishSnapshot(
     path: List<Coordinates>,
     box: IntSize,
     padding: MapPadding,
+    density: Density,
     drawLimit: Duration = MAP_DRAW_LIMIT
 ): Bitmap? {
     if (path.isNotEmpty() && box.width > 0 && box.height > 0) {
-        showWholePath(path, box, padding)
+        showWholePath(path, box, padding, density)
         withTimeoutOrNull(drawLimit) { awaitLoaded() }
     }
     return suspendCancellableCoroutine { continuation ->
@@ -43,7 +46,7 @@ internal suspend fun GoogleMap.finishSnapshot(
     }
 }
 
-private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize, padding: MapPadding) {
+private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize, padding: MapPadding, density: Density) {
     val bounds = LatLngBounds.builder().apply {
         path.forEach { include(LatLng(it.latitude, it.longitude)) }
     }.build()
@@ -57,10 +60,12 @@ private fun GoogleMap.showWholePath(path: List<Coordinates>, box: IntSize, paddi
     val height = box.height + padding.top + padding.bottom
     moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, width, height, 0))
     if (cameraPosition.zoom > MAX_ZOOM) moveCamera(CameraUpdateFactory.zoomTo(MAX_ZOOM))
-    // The path is now at the centre of the part the padding leaves free; the picture shows the whole map.
-    moveCamera(
-        CameraUpdateFactory.scrollBy((padding.left - padding.right) / 2f, (padding.top - padding.bottom) / 2f)
-    )
+    // The path is now at the centre of the part the padding leaves free; the picture shows the whole map. Not with
+    // `scrollBy`: in `moveCamera` it left the map where it was (measured with Google Play services' Maps on API 37).
+    val toPictureCentre = Offset((padding.left - padding.right) / 2f, (padding.top - padding.bottom) / 2f)
+    val fitted = cameraPosition
+    val target = fitted.target.toMapWorldPoint().movedBy(toPictureCentre, fitted.zoom, density).toLatLng()
+    moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.builder(fitted).target(target).build()))
 }
 
 /** The map's padding in pixels. */

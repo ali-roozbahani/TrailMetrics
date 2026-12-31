@@ -373,7 +373,8 @@ fun TrackingScreen(
                     val filePath = map.finishSnapshot(
                         path = state.currentPath,
                         box = finishSnapshotBox(mapSize, density),
-                        padding = MapPadding.of(paddingAtTap, density, direction)
+                        padding = MapPadding.of(paddingAtTap, density, direction),
+                        density = density
                     )?.let { platformActions.saveSnapshot(it) }
                     // Before the flag is cleared, so the camera does not go back between the picture and the save.
                     onAction(TrackingAction.Finish(filePath))
