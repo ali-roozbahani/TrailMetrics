@@ -109,6 +109,9 @@ final class RouteLargeTextUITests: XCTestCase {
                 pill.frame.intersects(other.frame), "The pill at \(pill.frame) covers \(name) at \(other.frame)"
             )
         }
+        let profileSize = app.buttons["User Profile"].frame.size
+        XCTAssertEqual(profileSize.width, 44, accuracy: 0.5, "The profile button grew with the text")
+        XCTAssertEqual(profileSize.height, 44, accuracy: 0.5, "The profile button grew with the text")
         app.assertRoutePanelLeavesMapControlsUncovered(state: "streak")
     }
 

@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailElevation
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailRadius
 import dev.roozbahani.trailmetrics.core.designsystem.theme.TrailSpacing
 
@@ -74,8 +74,7 @@ private fun RoutePanel(state: RouteState, onAction: (RouteAction) -> Unit, modif
             .testTag(ROUTE_PANEL_TAG),
         shape = RoundedCornerShape(TrailRadius.radiusXl),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        // elevation-2 of design/tokens.json is Material 3's level 2.
-        shadowElevation = 3.dp
+        shadowElevation = TrailElevation.elevation2
     ) {
         Column(
             modifier = Modifier

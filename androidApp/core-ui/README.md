@@ -24,6 +24,7 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
 - **`designsystem/component/ErrorSnackbarHost.kt`**: the error snackbar of Route, placed at
   the top so it does not cover the bottom controls. Tracking places its snackbars under its own Back row.
 - **`designsystem/component/ZoomButtons.kt`**: Zoom in and Zoom out as one group, on Route and Tracking.
+- **`designsystem/component/RoundMapButton.kt`**: the round button over a map, on Route, History detail and Tracking.
 - **`ui/format/`**: `MetricTexts` (the locale-aware texts of distance, speed, calories and elapsed time:
   ICU `NumberFormat` numbers, unit symbols and placeholders from `res/values/strings.xml`), `rememberMetricTexts()`
   for a composition's locale, and `UnitSystem.kt` (metric or imperial for a locale). `data`'s notifications use it

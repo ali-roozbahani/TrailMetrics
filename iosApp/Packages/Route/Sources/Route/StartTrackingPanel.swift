@@ -31,7 +31,7 @@ struct RoutePanel<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(height: min(contentHeight, maxHeight))
         .background(TrailColor.surfaceContainer, in: RoundedRectangle(cornerRadius: TrailRadius.radiusXl))
-        .panelElevation()
+        .trailElevation(.elevation2)
         // The UI tests check the panel's frame against the map's logo and the zoom buttons (D16).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route.panel")
@@ -185,15 +185,6 @@ private struct PanelButtonLabel: View {
         case .primary: return TrailColor.onPrimary
         case .tonal: return TrailColor.onSecondaryContainer
         }
-    }
-}
-
-private extension View {
-    /// `elevation-2` of design/tokens.json ("0 2px 6px 2px" at 15 %, "0 1px 2px 0" at 30 %). SwiftUI's radius is
-    /// about half a CSS blur, and a shadow has no spread.
-    func panelElevation() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 3, x: 0, y: 2)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
     }
 }
 

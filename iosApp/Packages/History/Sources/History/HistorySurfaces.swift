@@ -2,7 +2,7 @@
 //  HistorySurfaces.swift
 //  History
 //
-//  The surfaces History and Detail share: the chips, the round button, the primary pill and the elevations.
+//  The surfaces History and Detail share: the chips and the primary pill.
 //
 
 import DesignSystem
@@ -57,33 +57,6 @@ private enum ChipShape {
     static let shape = RoundedRectangle(cornerRadius: TrailRadius.radiusLg)
 }
 
-/// Back and Delete over Detail's map.
-struct RoundMapButton: View {
-    private static let iconSize: CGFloat = 20
-
-    let label: Text
-    let systemImage: String
-    let iconColor: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                // Fixed, as the system's bar buttons: with large text a long press shows it large instead.
-                .font(.system(size: Self.iconSize, weight: .medium))
-                .foregroundStyle(iconColor)
-                .frame(width: TrailSpacing.touchIOS, height: TrailSpacing.touchIOS)
-                .background { Circle().fill(TrailColor.surface).elevation1() }
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityShowsLargeContentViewer {
-            Label { label } icon: { Image(systemName: systemImage) }
-        }
-    }
-}
-
 /// The `primary` pill: "Go to Route", as wide as its text, and "Repeat route", as wide as the panel.
 struct PrimaryPillButtonStyle: ButtonStyle {
     enum Width {
@@ -130,20 +103,5 @@ private struct PrimaryPillLabel: View {
             )
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? Self.pressedOpacity : 1)
-    }
-}
-
-// The elevations of design/tokens.json. SwiftUI's radius is about half a CSS blur, and a shadow has no spread.
-extension View {
-    /// "0 1px 3px 1px" at 15 %, "0 1px 2px 0" at 30 %.
-    func elevation1() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 2, x: 0, y: 1)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
-    }
-
-    /// "0 2px 6px 2px" at 15 %, "0 1px 2px 0" at 30 %.
-    func elevation2() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 3, x: 0, y: 2)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
     }
 }

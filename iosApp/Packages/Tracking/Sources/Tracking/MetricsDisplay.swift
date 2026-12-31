@@ -50,7 +50,9 @@ struct MetricsDisplay: View {
         .padding(.horizontal, TrailSpacing.space1)
         .padding(.vertical, TrailSpacing.space2)
         .background {
-            RoundedRectangle(cornerRadius: TrailRadius.radiusLg).fill(TrailColor.surfaceContainer).cardElevation()
+            RoundedRectangle(cornerRadius: TrailRadius.radiusLg)
+                .fill(TrailColor.surfaceContainer)
+                .trailElevation(.elevation2)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tracking.metricsCard")
@@ -180,7 +182,9 @@ struct FinishCard: View {
         .frame(maxWidth: .infinity)
         .padding(TrailSpacing.space4)
         .background {
-            RoundedRectangle(cornerRadius: TrailRadius.radiusXl).fill(TrailColor.surfaceContainer).cardElevation()
+            RoundedRectangle(cornerRadius: TrailRadius.radiusXl)
+                .fill(TrailColor.surfaceContainer)
+                .trailElevation(.elevation2)
         }
     }
 }
@@ -209,7 +213,7 @@ struct TrackingButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: minHeight)
             .background {
                 let container = Capsule().fill(isOpaqueDisabled ? TrailColor.surfaceContainerHigh : containerColor)
-                if isRaised { container.buttonElevation() } else { container }
+                if isRaised { container.trailElevation(.elevation1) } else { container }
             }
             .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? Self.pressedOpacity : 1) : disabledOpacity)
@@ -236,14 +240,6 @@ struct TrackingButtonStyle: ButtonStyle {
         case .tonal: return TrailColor.onSecondaryContainer
         case .text: return TrailColor.error
         }
-    }
-}
-
-extension View {
-    /// `elevation-2` of design/tokens.json, converted as DesignSystem's `buttonElevation` is.
-    func cardElevation() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 3, x: 0, y: 2)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
     }
 }
 
