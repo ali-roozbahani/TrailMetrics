@@ -798,7 +798,7 @@ def check_edge_cases(text, byid, tree, rep):
 # the self-test compares the two).
 ONE_REVIEW_FILES = 40
 # Changed files per subtask of the epics up to 2026-12-27: 5 and 7 (route-redesign, route-completion-to-domain), 9 to 63 in the
-# other six. The paths a plan names do not tell the size: tracking-redesign named 19 files and changed 268.
+# other six. The paths a plan names do not tell the size: the Tracking redesign named 19 files and changed 268.
 FILES_PER_SUBTASK = 7
 
 

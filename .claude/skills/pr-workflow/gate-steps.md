@@ -71,7 +71,9 @@ project's steps are, with the tools they name, is in `project-profile`, `gate.md
   first the one that teaches the check the file, then the one that adds it (`epic-orchestration`, `plan-format.md`, "checker first").
   Another step of (a), in every gate and every `--static` too, keeps the method neutral (`scripts/check-neutral.sh`; in this project
   the step `neutral check`): it fails on a term of this project in a method file, and on a method script that the list of method files
-  (`config/workflow/neutral-files.txt`) lacks.
+  (`config/workflow/neutral-files.txt`) lacks. The agent may add a line to that list without asking, only for a new script that it
+  creates itself, and the PR description names every line added (`pr-description-extras.md`; owner decision of 2026-12-30). A line
+  for an existing script, a changed or removed line and a `term` or `excuse` line still need the owner's word.
   Group (w) holds the checks that only a change of certain files calls for (`gate_diff_has` in the engine): `gate wiring`
   (`scripts/checks/gate-wiring.sh`, which plants one violation per repo check and static check in a scratch copy and fails when the gate
   does not stop on it) runs when the branch's own diff has a file that can disconnect a check (`GATE_WIRING_PATHS` in

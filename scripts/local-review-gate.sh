@@ -236,7 +236,7 @@ must_read_record() {
 }
 
 # parts_of <sha> <base>: the parts of a split review (header), one line `<part><TAB><file>` per changed file.
-# MAX_FILES and MAX_LINES (changed lines) come from the reviews of the epic tracking-redesign: one reviewer read up to 47
+# MAX_FILES and MAX_LINES (changed lines) come from the reviews of the Tracking redesign epic: one reviewer read up to 47
 # files and 2611 lines in full, and three tries did not get through 244 files with 22337 lines.
 PARTS_PY='
 import re, sys

@@ -38,22 +38,23 @@ The map fills the screen. No navigation bar.
 
 - Metrics card: `surface-container`, `radius-lg`, `elevation-2`, centered horizontally at the top, one row of four cells (Distance, Time, Speed or Avg. speed, Calories): value 18 medium, under it a 12 icon and the label at 11. Icons: route (Distance), clock (Time), gauge (Speed), flame (Calories); Material Symbols on Android, SF Symbols on iOS. In portrait it is 12 from the sides and below the status bar.
 - Back button (48 dp / 44 pt, round, `surface`) under the card on the left; the 2D/3D button, same size, on the right. The 2D/3D button names the view it switches to.
+- Icons in the round map buttons, on every screen that has them: 24 dp on Android; 17 pt semibold on iOS, growing with the text size up to about 23 pt while the button stays 44 pt.
 - Zoom in and Zoom out, one vertical group of two buttons (48 dp / 44 pt each, `surface`, divided by an `outline` line) at the bottom end, directly above the bottom controls or card, its end edge level with theirs; "Re-center", when shown, is to its left, bottom edges level. Hidden only in tracking.not-started.
 - Paused chip (`warning-container`) centered under the card.
 - Controls at the bottom: two equal buttons, 56 high. Pause (`warning`) and Stop (`error`); when paused, Resume (`primary`) and Stop.
 - The Google logo sits above the controls on the left and is never covered.
 - Error messages (snackbar) appear under the Back button row.
 
-Landscape: the metrics card is centered at the top, at most 420 wide, still one row; the Back button is at the top left and the 2D/3D button at the top right, both level with the card; the paused chip stays centered under the card; the controls are at the bottom right, at most 320 wide; the Google logo is at the bottom left. The finish card and the sheets are centered, at most 420 wide.
+Landscape: the metrics card is centered at the top, at most 420 wide, still one row; the Back button is at the top left and the 2D/3D button at the top right, both level with the card; the paused chip stays centered under the card; the controls are at the bottom right, at most 320 wide; the Google logo is at the bottom left. The finish card and the sheets are centered, at most 420 wide. On Android the status bar is hidden in landscape.
 
 Margins, the same on both platforms: 12 at the sides and 24 at the bottom in portrait; 16 at the sides and bottom and 12 at the top in landscape. In landscape they are measured from the screen edges, not from the side safe areas; nothing may end up under the camera cutout or Dynamic Island.
 
-The iOS portrait lock is lifted for this screen only; other iOS screens stay portrait.
+Only this screen turns to landscape; all other screens stay portrait, on both platforms.
 
 ## States
 
 ### tracking.waiting
-The screen has opened and no fix has arrived: zeros in the card, Pause disabled, Stop enabled, the chip "Finding your location…".
+The screen has opened and no fix has arrived: the map is on the start point with no arrow, zeros in the card, Pause disabled, Stop enabled, the chip "Finding your location…".
 
 ### tracking.not-started
 Recording could not start (permission refused or location unavailable). Back, the error message and a primary Start button that tries again. No sheet on back.

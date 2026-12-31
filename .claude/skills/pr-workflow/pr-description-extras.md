@@ -26,6 +26,8 @@ Add these when they apply. Recent PRs use them consistently:
   none of them breaks rule 1.
 - **Doc links**: present when the PR adds a file under `docs/`: one line per new file, `<path>: linked from <skill file>`
   or `<path>: no link, <reason>` (`SKILL.md`, Boundaries, "A new doc is reachable from a skill").
+- **Method files list**: present when the PR adds a line to the list of method files (`gate-steps.md`, the neutral check): every
+  added line, word for word.
 - **Board**: always, as one line: `Board: +slug-a, +slug-b, -slug-c`, or `Board: no changes`.
 - **Corrections**: if an earlier PR stated something wrong, correct it explicitly (see
   #34's "Correction to #33").

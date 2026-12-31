@@ -107,7 +107,7 @@ they say, not only by a name the subtask removes ("Removed names"): search them 
 flow that the subtask changes. Each entry: the file and the start of the line, the subtask, and what the line will say. The file is
 in that subtask's `allowed_paths` (a protected one that only a wide `dir/**` entry reaches also in its `protected_edits`: "Protected
 edits"), and the worker changes the line with the code; its task file lists it (`subtask-prompt.md`). Why: in the epic
-tracking-redesign the review of a subtask found two such lines outside its paths, which cost a stop and an owner decision.
+of the Tracking redesign the review of a subtask found two such lines outside its paths, which cost a stop and an owner decision.
 
 ## Subtasks with an interim state
 

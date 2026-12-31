@@ -157,6 +157,11 @@ it does, or a doc comment that repeats its declaration's name: quote the comment
 finding: a comment that gives a reason, a constraint, a workaround or a trap; a doc comment that states a contract
 the signature cannot say; a comment the diff does not add or change. Why: owner decision of 2026-12-10.
 
+## Procedure, step 2a: the worker guard
+
+The guard of the rule about known limits is `scripts/subagent/guard.sh` with `scripts/subagent/shell-writes.pl`; their headers name
+the limits, and the check when the work is taken in is `scripts/subagent/worktree.sh take`.
+
 ## Verdict rules
 
 With this project's reasons, `@Throws/SKIE` and the `critical` cases of item 12, the method's two rules read as below;
