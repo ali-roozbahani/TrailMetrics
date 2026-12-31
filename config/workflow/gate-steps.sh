@@ -20,10 +20,11 @@
 #       all source sets, androidTest and androidHostTest included). Android lint before detekt because it is cheaper:
 #       median 4.4 s against 15.8 s over the gate logs of 2026-11-29 to 2026-12-03 (68 and 69 runs). A tie would put
 #       detekt first: it caught most of the late failures. Then `coverage verify (static)`: the coverage floors of the
-#       modules the diff changes (gate_static_kover, entry 424), so a missed floor stops --static, before the review.
+#       modules the diff changes (gate_static_kover, entry 424), so a missed floor stops --static, before the review. Last,
+#       for a change of shared code, `swift api dump (static)` (gate_static_swift_api), for the same reason.
 #   before the long steps, gate_pre_long_checks: the iOS secrets config and the stray UI emulator
 #   (w) gate_diff_checks: scripts/checks/gate-wiring.sh plants one violation per step of (a) and (b) in a scratch copy and
-#       fails when the gate does not stop on it. 1.5 to 2.5 minutes, so it runs only when the branch's own diff has a file
+#       fails when the gate does not stop on it. 3.5 to 4 minutes, so it runs only when the branch's own diff has a file
 #       that can disconnect a check (GATE_WIRING_PATHS), whatever the decision is. Then scripts/checks/second-project.sh
 #       runs the method's files in another project, only when the diff has a file of the method (SECOND_PROJECT_PATHS)
 #   (c) gate_unit_tests: Android/KMP allTests test, then the iOS package tests (after the test-only XCFramework they link)
@@ -463,6 +464,32 @@ gate_static_kover() {
     esac
 }
 
+# gate_swift_api_due: 0 when a changed file can change the API that Swift sees of the shared framework: production code or a
+# build file of domain, data, core or shared, the build files of IOS_PATHS outside iosApp/ and shared-uitest/, or the dump
+# itself. Also 0 when the changed files could not be read exactly (fail safe).
+gate_swift_api_due() {
+    local path
+    [ -z "${GATE_CHANGES_PROBLEM:-}" ] || return 0
+    while IFS= read -r path; do
+        case "$path" in
+            config/swift-api/*) return 0 ;;
+            iosApp/* | shared-uitest/* | config/* | */src/*Test/*) continue ;;
+        esac
+        if gate_ios_path "$path"; then return 0; fi
+    done <<< "${CHANGED_FILES:-}"
+    return 1
+}
+
+# gate_static_swift_api: the Swift API check in the static part (owner decision of 2026-12-31: #768 missed the dump only in
+# the full gate, after the local review). The full gate keeps its own `swift api dump`, on the framework the iOS build links.
+gate_static_swift_api() {
+    if gate_swift_api_due; then
+        run_step "swift api dump (static)" bash -c 'scripts/build-kmp-framework.sh && scripts/check-swift-api.sh'
+    else
+        gate_skip "swift api dump (static)" "no changed file can change the API of the shared framework"
+    fi
+}
+
 gate_static_checks() {
     # test-only keeps SwiftLint on whatever the test source is (D6: the steps that stay on).
     if [ "$RUN_IOS_STEPS" = true ] || [ "$DECISION" = test-only ]; then
@@ -484,6 +511,7 @@ gate_static_checks() {
         # All of detekt's source sets, androidTest and androidHostTest included (detektTyped is the type-resolution run).
         run_step "detekt"        ./gradlew detekt detektTyped --console=plain
         gate_static_kover
+        gate_static_swift_api
     elif [ "$DECISION" = test-only ]; then
         # The same clearing first (the test tasks run :data:copyRoomSchemas as well), then detekt, and Android lint
         # only for a Kotlin test change (D6; O2: KMP test sources count as Kotlin).
@@ -927,7 +955,7 @@ GATE_SELF_TEST_OWN_WORDS='trailmetrics|android|ios|iosApp|gradle|gradlew|xcode|x
 # gate_expected_steps <part>: the decided order (owner decision, chore/gate-stop-at-first-failure), each step followed by
 # `|`, when everything is due: `repo` (a), `static` (b), `machine` the checks before the long steps, `long` (c) to (e), and
 # `diff` (w) when its every check is due. (w) is not due in the scratch repository of the self-test unless a case says so,
-# and the triggers have cases of their own. A change of the order changes this list in the same diff. The self-tests are
+# and the triggers have cases of their own; nor is `swift api dump (static)`, last of (b), whose cases are P1c. A change of the order changes this list in the same diff. The self-tests are
 # the self-test's own: `fake <groups> self-test <n>`.
 gate_expected_steps() {
     case "$1" in
@@ -987,6 +1015,34 @@ gate_project_self_test() {
         st_ok "a floor that names no project runs every module's coverage step"
     else st_bad "a floor without a project: $(grep 'coverage verify' "$ST_ROOT/kover-all.args" | tr '\n' ' ')"; fi
     rm -rf "$st_repo/config" "$st_repo/settings.gradle.kts"
+    # P1c. The static Swift API check: a change of shared code builds the framework and compares it, last of the static part,
+    # and a difference stops --static there; a change that cannot reach the framework's API runs none and says so; a file list
+    # that could not be read runs it.
+    CHANGED_FILES="domain/src/commonMain/kotlin/A.kt" st_run static full true false false "swift api dump (static)" api-miss
+    if [ "$(st_last api-miss)" = "STATIC_EXIT 1 HEAD $st_sha" ] && [ "$(tail -n 1 "$ST_ROOT/api-miss.steps")" = "swift api dump (static)" ] \
+        && grep -qxF 'swift api dump (static): bash -c scripts/build-kmp-framework.sh && scripts/check-swift-api.sh' "$ST_ROOT/api-miss.args"; then
+        st_ok "--static on a change of shared code stops at the Swift API check when the API differs from the dump"
+    else st_bad "the static Swift API check: $(st_last api-miss); $(st_steps api-miss)"; fi
+    CHANGED_FILES="iosApp/TrailMetrics/A.swift" st_run static full true false false - api-none
+    case "$(st_steps api-none)" in
+        *'swift api dump (static)'*) st_bad "a Swift change ran the static Swift API check: $(st_steps api-none)" ;;
+        *) if grep -q '^  skip  swift api dump (static)' "$ST_ROOT/api-none.out"; then st_ok "a change of Swift code alone runs no static Swift API check"
+           else st_bad "the skip of the static Swift API check is not printed"; fi ;;
+    esac
+    rm -f "$st_repo/.git/.static-passed" # of the --static run above
+    local api_path
+    for api_path in shared/src/iosMain/kotlin/A.kt core/src/commonMain/kotlin/A.kt data/src/commonMain/kotlin/A.kt shared/build.gradle.kts \
+        gradle/libs.versions.toml scripts/build-kmp-framework.sh config/swift-api/TrailMetricsShared.h; do
+        if (GATE_CHANGES_PROBLEM=""; CHANGED_FILES="docs/a.md"$'\n'"$api_path"; gate_swift_api_due); then st_ok "the Swift API check is due for $api_path"
+        else st_bad "the Swift API check is not due for $api_path"; fi
+    done
+    for api_path in domain/src/commonTest/kotlin/A.kt domain/README.md shared-uitest/src/iosMain/kotlin/A.kt androidApp/app/src/main/kotlin/A.kt \
+        config/ios-package-coverage-floors.properties ""; do
+        if (GATE_CHANGES_PROBLEM=""; CHANGED_FILES="$api_path"; gate_swift_api_due); then st_bad "the Swift API check is due for '$api_path'"
+        else st_ok "the Swift API check is not due for '$api_path'"; fi
+    done
+    if (GATE_CHANGES_PROBLEM="unreadable"; CHANGED_FILES=""; gate_swift_api_due); then st_ok "an unreadable file list runs the Swift API check"
+    else st_bad "an unreadable file list left the Swift API check out"; fi
     st_run full full false false false - android-only-no-ui
     if [ "$(st_steps android-only-no-ui)" = "${a}android lint|detekt|coverage verify (static)|unit tests|coverage report|coverage verify|assembleDebug|no analytics (android)|room schema export fresh|" ]; then
         st_ok "without iOS and UI scope no iOS, emulator or UI step runs"
