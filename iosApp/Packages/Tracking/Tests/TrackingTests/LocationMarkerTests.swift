@@ -148,11 +148,11 @@ final class LocationMarkerTests: XCTestCase {
 
             XCTAssertEqual(image.scale, UITraitCollection.current.displayScale, "Sharp on this screen")
             XCTAssertEqual(pixel(of: image, at: origin), pixel(of: colors.location))
-            // The outline runs through the notch, 8 below the location, and nothing is under it.
+            // The outline runs through the notch, 6 below the location, and nothing is under it.
             XCTAssertEqual(
-                pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 8)), pixel(of: colors.locationOutline)
+                pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 6)), pixel(of: colors.locationOutline)
             )
-            XCTAssertEqual(pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 14)), pixel(of: .clear))
+            XCTAssertEqual(pixel(of: image, at: CGPoint(x: origin.x, y: origin.y + 11)), pixel(of: .clear))
         }
     }
 
