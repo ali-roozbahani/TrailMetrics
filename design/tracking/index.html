@@ -138,8 +138,8 @@ function frame(st,P,O){
  return `<div class="phone ${P} ${land?'land':''}" data-w="${W}" data-h="${H}" style="width:${W}px;height:${H}px">${mapSvg(W,H,st)}${sb}${card}${back}${view}${chip}${snack}${bottom}${over}</div>`;
 }
 const S=[
-['recording-2d','1 · Recording, 2D',{view:'2d',plan:true},'Default view. North up, the camera follows the blue arrow. The arrow points along the current path, not where the phone points. On the planned route the arrow and the green line sit on the route.'],
-['recording-3d','2 · Recording, 3D',{view:'3d',plan:true},'Closer and tilted; the map turns with the phone. Zoom buttons at the bottom end. Solid arrow, sharp at any screen density, buildings, and the route ahead.'],
+['recording-2d','1 · Recording, 2D',{view:'2d',plan:true},'North up, the camera follows the blue arrow. The arrow points along the current path, not where the phone points. On the planned route the arrow and the green line sit on the route.'],
+['recording-3d','2 · Recording, 3D',{view:'3d',plan:true},'Default view. Closer and tilted; the map turns with the phone. Zoom buttons at the bottom end. Solid arrow, sharp at any screen density, buildings, and the route ahead.'],
 ['off-route','2b · Away from the planned route',{view:'2d',plan:true,off:true},'More than about 20 m away: the arrow and the green line show the real position, and the arrow points the way you are walking.'],
 ['map-moved','3 · Map moved by hand',{view:'2d',plan:true,moved:true},'Following stops until Re-center.'],
 ['paused','4 · Paused',{view:'2d',plan:true,paused:true},'Average speed; Resume instead of Pause.'],

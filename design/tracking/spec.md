@@ -16,7 +16,7 @@ Record an activity while the map stays as large as possible, follow a route in 2
 - Save needs at least 200 m of recorded distance. Below that the sheet offers Resume and Discard and says why.
 - Stop in the notification (Android) and in the Live Activity (iOS) no longer discards: it pauses, opens the app and shows the same sheet.
 - A planned route that is completed ends the recording by itself and shows Finish and Discard. A session without a plan ends only through Stop.
-- 2D is the default. 3D tilts the map and turns it with the arrow.
+- 3D is the default (2026-12-31). 3D tilts the map and turns it with the arrow.
 - The live location on Tracking is a blue (`location`) arrow in both views: flat in 2D, solid-looking in 3D. The start pin on Route stays green.
 - In 3D the arrow and the map follow where the phone points (compass) and turn at once, without waiting for the next fix (2026-12-29).
 - In 2D the arrow does not follow the phone: it points along the current path (2026-12-29).
@@ -27,7 +27,7 @@ Record an activity while the map stays as large as possible, follow a route in 2
 - The screen stays on while the Tracking screen is open.
 - Recording starts when the screen opens; there is no second Start.
 - Metrics are compact and at the top, centered, in portrait and landscape; every label has a small icon.
-- The arrow is small and grows or shrinks a little with the map's zoom (2026-12-30).
+- On Tracking the arrow and the lines grow and shrink with the map's zoom (2026-12-31).
 - The planned route and the recorded path are thick lines (2026-12-30).
 - Zoom in and Zoom out buttons at the bottom end of the map (2026-12-30).
 - iOS uses the same margins as Android; buttons do not sit farther from the edges on iOS.
@@ -87,12 +87,13 @@ The planned route is completed: recording has stopped. Card "Route completed" wi
 
 ## Behaviour
 
-- The 2D/3D choice is remembered for the next sessions.
+- The 2D/3D choice is remembered for the next sessions. 3D is shown until the user has chosen.
 - Direction, 2D: the direction of travel; when the arrow is drawn on the planned route, the direction of the route there, in the direction of progress. The phone's orientation has no effect. Before a direction is known the arrow points north.
 - Direction, 3D: the direction the top of the screen points to (compass, relative to true north), in portrait and landscape. When the compass is missing or unreliable it is the direction of travel; before either is known, north.
 - Turns of the arrow and the map are smooth, without jitter.
-- Arrow size, both views: the size follows the zoom in a small range. Scale = 0.75 + 0.125 × (zoom − 15), kept between 0.6 and 1.0, so full size from zoom 17. Full size of the 2D arrow is 29 × 35 (about 22 × 26 at zoom 15). The 3D arrow is about 42 wide at full size.
-- Lines: the planned route, the recorded path and the traveled part are 8 wide (dp / pt) on every map that draws them (Route, Tracking, History detail, the saved map image). The width does not change with the zoom.
+- Size with zoom, Tracking only: one factor scales the arrow and the lines in both views. Factor = 1 + 0.2 × (zoom − opening zoom of the view: 15 in 2D, 17.5 in 3D), kept between 0.6 and 1.4. At the opening zoom the factor is 1; one press of a zoom button changes it by 0.2 until it reaches a limit. It follows a pinch too. It may change in small steps (each below 1 dp / pt), so that nothing is redrawn while the step stays the same.
+- Arrow, both views, at factor 1: 2D about 22 × 26, 3D about 42 wide.
+- Lines: the planned route, the recorded path and the traveled part are 8 wide (dp / pt) at factor 1. On Route, History detail and the saved map image they are always 8 wide.
 - Zoom buttons: one press changes the zoom by one level, smoothly. It behaves as a pinch: following goes on, and the zoom is kept for the view it was changed in. On a map moved by hand it zooms about the middle and does not start following.
 - The arrow is made from vector shapes or rendered at the screen's density, sharp on every device.
 - Recorded positions: a position with poor accuracy, an impossible jump and the jitter of a standing user are not recorded and add no distance.
