@@ -56,13 +56,8 @@ data class TrackingCameraRequest(
     } ?: 0.0
 
     /** The camera of the chosen view on [target]: 2D is north up, 3D is tilted and turned to [direction]. */
-    fun positionAt(target: LatLng, zoom: Float, direction: Double): CameraPosition {
-        val position = CameraPosition.builder().target(target).zoom(zoom)
-        return when (mode) {
-            MapViewMode.TwoD -> position.build()
-            MapViewMode.ThreeD -> position.tilt(TILT_3D).bearing(direction.toFloat()).build()
-        }
-    }
+    fun positionAt(target: LatLng, zoom: Float, direction: Double): CameraPosition =
+        mode.positionAt(target, zoom, direction)
 }
 
 /** The zoom to follow at, of each view on its own. */
@@ -88,6 +83,15 @@ sealed interface TrackingCameraMove {
 
     /** Back to where the user had left the map before the picture was taken. */
     data object Restore : TrackingCameraMove
+}
+
+/** Whether a change of the view that comes with this move glides as the camera does; [isNear] is the location's. */
+internal fun TrackingCameraMove.isViewAnimated(isNear: Boolean): Boolean = when (this) {
+    is TrackingCameraMove.Follow -> isAnimated && isNear
+    is TrackingCameraMove.Turn -> isAnimated
+    // The map stays, and so does the way to its view.
+    TrackingCameraMove.None -> true
+    TrackingCameraMove.ShowWholePath, TrackingCameraMove.Restore -> false
 }
 
 /**
@@ -217,8 +221,6 @@ internal const val DEFAULT_ZOOM = 15f
 internal const val DEFAULT_ZOOM_3D = 17.5f
 
 private const val MIN_POINTS_FOR_LINE = 2
-
-private const val TILT_3D = 60f
 
 private const val ALLOWED_DEGREES = 5f
 

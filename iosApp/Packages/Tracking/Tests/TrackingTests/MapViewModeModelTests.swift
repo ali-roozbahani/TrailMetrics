@@ -11,20 +11,20 @@ import XCTest
 @MainActor
 final class MapViewModeModelTests: XCTestCase {
 
-    func test_untilTheChoiceIsRead_itIs2D_andThenTheStoredOne() async {
+    func test_untilTheChoiceIsRead_itIs3D_andThenTheStoredOne() async {
         let (modes, gate) = AsyncStream.makeStream(of: MapViewMode?.self)
         let model = MapViewModeModel(modes: modes, store: { _ in })
-        XCTAssertEqual(model.mode, .twoD)
+        XCTAssertEqual(model.mode, .threeD)
         XCTAssertFalse(model.isRead)
 
         gate.yield(nil)
-        gate.yield(.threeD)
+        gate.yield(.twoD)
         gate.finish()
         await model.observe()
 
-        XCTAssertEqual(model.mode, .threeD)
+        XCTAssertEqual(model.mode, .twoD)
         XCTAssertTrue(model.isRead)
-        XCTAssertEqual(model.otherMode, .twoD)
+        XCTAssertEqual(model.otherMode, .threeD)
     }
 
     func test_aChoiceReadBeforeTheScreenOpened_isThereAtOnce() {
@@ -79,10 +79,10 @@ final class MapViewModeModelTests: XCTestCase {
         let model = MapViewModeModel(modes: modes, store: { _ in })
 
         model.onSwitchClicked {}
-        gate.yield(.twoD)
+        gate.yield(.threeD)
         gate.finish()
         await model.observe()
 
-        XCTAssertEqual(model.mode, .threeD)
+        XCTAssertEqual(model.mode, .twoD)
     }
 }

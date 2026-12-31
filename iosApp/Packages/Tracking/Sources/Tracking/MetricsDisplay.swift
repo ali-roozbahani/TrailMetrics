@@ -240,14 +240,7 @@ struct TrackingButtonStyle: ButtonStyle {
 }
 
 extension View {
-    /// `elevation-1` of design/tokens.json, converted as Route's `panelElevation` is: SwiftUI's radius is about half a
-    /// CSS blur, and a shadow has no spread.
-    func buttonElevation() -> some View {
-        shadow(color: TrailColor.scrim.opacity(0.15), radius: 1.5, x: 0, y: 1)
-            .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)
-    }
-
-    /// `elevation-2`, converted the same way.
+    /// `elevation-2` of design/tokens.json, converted as DesignSystem's `buttonElevation` is.
     func cardElevation() -> some View {
         shadow(color: TrailColor.scrim.opacity(0.15), radius: 3, x: 0, y: 2)
             .shadow(color: TrailColor.scrim.opacity(0.3), radius: 1, x: 0, y: 1)

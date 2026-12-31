@@ -102,15 +102,15 @@ class TrackingViewModelMapViewTest {
     }
 
     @Test
-    fun `the view is 2D until the stored one is read`() = runTest(testScheduler) {
+    fun `the view is 3D until the stored one is read`() = runTest(testScheduler) {
         val viewModel = createStartedViewModel()
         assertNull(viewModel.state.value.knownMapViewMode)
-        assertEquals(MapViewMode.TwoD, viewModel.state.value.mapViewMode)
+        assertEquals(MapViewMode.ThreeD, viewModel.state.value.mapViewMode)
 
-        mapViewModeRepository.finishFirstRead(MapViewMode.ThreeD)
+        mapViewModeRepository.finishFirstRead(MapViewMode.TwoD)
         testScheduler.runCurrent()
 
-        assertEquals(MapViewMode.ThreeD, viewModel.state.value.mapViewMode)
+        assertEquals(MapViewMode.TwoD, viewModel.state.value.mapViewMode)
     }
 
     @Test
@@ -121,14 +121,14 @@ class TrackingViewModelMapViewTest {
 
         viewModel.onAction(TrackingAction.SwitchMapView)
         testScheduler.runCurrent()
-        assertEquals(MapViewMode.ThreeD, viewModel.state.value.mapViewMode)
+        assertEquals(MapViewMode.TwoD, viewModel.state.value.mapViewMode)
         assertEquals(emptyList(), mapViewModeRepository.savedModes)
         viewModel.onAction(TrackingAction.SwitchMapView)
         gate.complete(Unit)
         testScheduler.runCurrent()
 
-        assertEquals(MapViewMode.TwoD, viewModel.state.value.mapViewMode)
-        assertEquals(listOf(MapViewMode.ThreeD, MapViewMode.TwoD), mapViewModeRepository.savedModes)
+        assertEquals(MapViewMode.ThreeD, viewModel.state.value.mapViewMode)
+        assertEquals(listOf(MapViewMode.TwoD, MapViewMode.ThreeD), mapViewModeRepository.savedModes)
         assertEquals(emptyList(), events)
     }
 
@@ -140,7 +140,7 @@ class TrackingViewModelMapViewTest {
         viewModel.onAction(TrackingAction.SwitchMapView)
         testScheduler.runCurrent()
 
-        assertEquals(MapViewMode.ThreeD, viewModel.state.value.mapViewMode)
+        assertEquals(MapViewMode.TwoD, viewModel.state.value.mapViewMode)
         assertEquals(listOf<TrackingEvent>(TrackingEvent.ShowError(RouteUiError.General)), events)
     }
 

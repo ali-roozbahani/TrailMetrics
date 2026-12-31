@@ -8,16 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -214,53 +207,6 @@ private val TypeHint.textRes: Int
         TypeHint.ChooseToStart -> R.string.hint_choose_activity_type_to_start
         TypeHint.ChooseFirst -> R.string.hint_choose_activity_type_first
     }
-
-/** Zoom in over zoom out, as one group on `surface` (`design/route/index.html`), each button 48 dp. */
-@Composable
-internal fun RouteZoomButtons(
-    isEnabled: Boolean,
-    onZoomIn: () -> Unit,
-    onZoomOut: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.testTag(ROUTE_ZOOM_BUTTONS_TAG),
-        shape = RoundedCornerShape(TrailRadius.radiusLg),
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        // elevation-1 of design/tokens.json is Material 3's level 1.
-        shadowElevation = 1.dp
-    ) {
-        Column {
-            IconButton(
-                onClick = onZoomIn,
-                enabled = isEnabled,
-                modifier = Modifier.size(TrailSpacing.touchAndroid)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.cd_zoom_in),
-                    modifier = Modifier.size(ROUTE_ICON_SIZE)
-                )
-            }
-            HorizontalDivider(
-                modifier = Modifier.width(TrailSpacing.touchAndroid),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-            IconButton(
-                onClick = onZoomOut,
-                enabled = isEnabled,
-                modifier = Modifier.size(TrailSpacing.touchAndroid)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Remove,
-                    contentDescription = stringResource(R.string.cd_zoom_out),
-                    modifier = Modifier.size(ROUTE_ICON_SIZE)
-                )
-            }
-        }
-    }
-}
 
 /** The opacity of the type selector while it is locked (`design/route/spec.md#route.generating`). */
 private const val LOCKED_SELECTOR_ALPHA = 0.5f

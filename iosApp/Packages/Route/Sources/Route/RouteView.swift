@@ -21,7 +21,6 @@ public struct RouteView: View {
     /// The map's height, the screen's: the panel is at most half of it (`RoutePanelLayout.maxHeight`).
     @State private var mapHeight: CGFloat = 0
     @State private var panelMinY: CGFloat = 0
-    @ScaledMetric private var zoomIconSize: CGFloat = 20
 
     private let onNavigateToTracking: (Coordinates, [Coordinates], ActivityType) -> Void
 
@@ -72,7 +71,7 @@ public struct RouteView: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    zoomControls
+                    ZoomButtons(identifierPrefix: "route", onZoom: zoom(by:))
                 }
                 bottomPanel
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelMinY = $0 }
@@ -169,26 +168,6 @@ public struct RouteView: View {
             // No Reset here: it lives in the panel (design/route/spec.md, "Layout (both platforms)").
             Spacer(minLength: 0)
         }
-    }
-
-    private var zoomControls: some View {
-        VStack(spacing: 12) {
-            zoomButton(systemName: "plus", delta: 1, label: Text("Zoom in", bundle: .module))
-            zoomButton(systemName: "minus", delta: -1, label: Text("Zoom out", bundle: .module))
-        }
-    }
-
-    private func zoomButton(systemName: String, delta: Float, label: Text) -> some View {
-        Button {
-            zoom(by: delta)
-        } label: {
-            Image(systemName: systemName)
-                .foregroundStyle(TrailColor.primary)
-                .frame(width: zoomIconSize, height: zoomIconSize)
-                .padding(12)
-                .background(TrailColor.surface, in: Circle())
-        }
-        .accessibilityLabel(label)
     }
 
     private func zoom(by delta: Float) {

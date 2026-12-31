@@ -7,24 +7,9 @@
 
 import UIKit
 
-/// The size of both arrows on a map, as a part of their full size (design/tracking/spec.md, "Map and camera"). In
-/// steps, each less than a point of the arrow's length: an image stands for all zooms of its step.
-struct ArrowScale: Equatable {
-    private static let stepsPerWhole: Float = 40
-
-    let step: Int
-
-    init(zoom: Float) {
-        let scale = min(max(0.75 + 0.125 * (zoom - 15), 0.6), 1)
-        step = Int((scale * Self.stepsPerWhole).rounded())
-    }
-
-    var value: CGFloat { CGFloat(step) / CGFloat(Self.stepsPerWhole) }
-}
-
 /// The arrow of the 2D view, pointing up (north, until the marker is turned). The location is at `flatArrowAnchor`.
-func flatArrowImage(scale: ArrowScale, colors: TrackingMapColors) -> UIImage {
-    arrowImage(canvas: flatArrowCanvas, anchor: flatArrowAnchor, pointsPerUnit: flatArrowUnit * scale.value) {
+func flatArrowImage(factor: MapSizeFactor, colors: TrackingMapColors) -> UIImage {
+    arrowImage(canvas: flatArrowCanvas, anchor: flatArrowAnchor, pointsPerUnit: flatArrowUnit * factor.value) {
         let arrow = closedPath([
             CGPoint(x: 0, y: -22), CGPoint(x: 16, y: 17), CGPoint(x: 0, y: 9), CGPoint(x: -16, y: 17)
         ])
@@ -36,10 +21,10 @@ func flatArrowImage(scale: ArrowScale, colors: TrackingMapColors) -> UIImage {
     }
 }
 
-/// The page's units, around the location. It draws this arrow at 0.68, on a map at zoom 15, where the scale is 0.75.
+/// The page's units, around the location. It draws this arrow at 0.68.
 private let flatArrowCanvas = CGSize(width: 38, height: 46)
 private let flatArrowOrigin = CGPoint(x: 19, y: 26)
-private let flatArrowUnit: CGFloat = 0.68 / 0.75
+private let flatArrowUnit: CGFloat = 0.68
 let flatArrowAnchor = CGPoint(
     x: flatArrowOrigin.x / flatArrowCanvas.width, y: flatArrowOrigin.y / flatArrowCanvas.height
 )
@@ -60,7 +45,7 @@ private func arrowImage(
 }
 
 /// The corners of the 3D arrow's upper face on the screen, from the location: as the tilted map would show it, at the
-/// arrow's full size.
+/// size factor 1.
 struct TiltedArrow: Equatable {
     private static let enlarged = 1.2
 
@@ -89,9 +74,9 @@ struct TiltedArrow: Equatable {
 
 /// The arrow of the 3D view, turned by `turn` from up. Drawn as it looks on the tilted map instead of being tilted by
 /// it, which would blur it. The location is at `tiltedArrowAnchor`.
-func tiltedArrowImage(turn: Double, scale: ArrowScale, colors: TrackingMapColors) -> UIImage {
+func tiltedArrowImage(turn: Double, factor: MapSizeFactor, colors: TrackingMapColors) -> UIImage {
     let arrow = TiltedArrow(turn: turn)
-    return arrowImage(canvas: tiltedArrowSize, anchor: tiltedArrowAnchor, pointsPerUnit: scale.value) {
+    return arrowImage(canvas: tiltedArrowSize, anchor: tiltedArrowAnchor, pointsPerUnit: factor.value) {
         func fill(_ points: [CGPoint], _ color: UIColor, lower offset: CGFloat = 0, isStroked: Bool = false) {
             let path = closedPath(points)
             path.apply(CGAffineTransform(translationX: 0, y: offset))

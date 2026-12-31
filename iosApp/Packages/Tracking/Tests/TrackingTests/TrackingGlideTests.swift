@@ -35,6 +35,24 @@ final class TrackingGlideTests: XCTestCase {
 
     private func bearing(of glide: TrackingGlide) -> Double { glide.camera?.position.bearing ?? .nan }
 
+    // MARK: - The size factor
+
+    func test_onTheWayToTheOtherView_theSizeStays_andAHeldGlideIsAtTheViewsOwn() {
+        var glide = following()
+        XCTAssertEqual(glide.sizeFactor(atZoom: 12), .one, "No view yet")
+        glide.moveOpeningZoom(to: 17.5, isAnimated: true)
+        XCTAssertTrue(glide.isAtRest, "The first view is there at once")
+
+        glide.moveOpeningZoom(to: 15, isAnimated: true)
+        glide.moveCamera(to: camera(here, zoom: 15, tilt: 0), padding: padding, from: camera(here), nowPadding: padding)
+        for _ in 0..<30 {
+            glide.advance(seconds: frame)
+            XCTAssertEqual(glide.sizeFactor(atZoom: glide.camera?.position.zoom ?? 0), .one)
+        }
+        glide.hold()
+        XCTAssertEqual(glide.sizeFactor(atZoom: 15), .one)
+    }
+
     // MARK: - Turns
 
     func test_aTurnOverNorth_takesTheShorterWay_andNeverPassesItsEnd() {

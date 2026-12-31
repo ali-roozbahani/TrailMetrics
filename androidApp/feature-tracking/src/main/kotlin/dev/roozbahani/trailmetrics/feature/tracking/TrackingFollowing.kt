@@ -58,6 +58,11 @@ internal class TrackingFollowing(
     var cameraZoom by mutableStateOf<Float?>(null)
         private set
 
+    /** The opening zoom of the view, on its way from one view's to the other's; null before the first [goToView]. */
+    var openingZoom by mutableStateOf<Float?>(null)
+        private set
+
+    private var openingZoomWay: GlidingValue? = null
     private var location: GlidingPlace? = null
 
     /** What [location] was sent to last; null once it was held on its way. */
@@ -91,6 +96,17 @@ internal class TrackingFollowing(
         runFrames()
     }
 
+    /**
+     * [openingZoom] goes to [end], in step with a camera that is sent to the view's zoom in the same frame: the arrow
+     * and the lines keep their size while the view changes.
+     */
+    fun goToView(end: Float, isAnimated: Boolean) {
+        val way = openingZoomWay ?: GlidingValue(end.toDouble()).also { openingZoomWay = it }
+        way.end = end.toDouble()
+        if (!isAnimated) way.finish()
+        runFrames()
+    }
+
     /** [now] is what the map shows, as a target in its place under [padding]. */
     fun moveCameraTo(end: CameraPosition, padding: PaddingValues, now: CameraPosition, isAnimated: Boolean) {
         val camera = camera?.takeIf { it.padding == padding } ?: GlidingCamera(now, padding).also { camera = it }
@@ -112,6 +128,7 @@ internal class TrackingFollowing(
     fun hold() {
         frames?.cancel()
         location?.stop()
+        finishView()
         sentTo = null
         releaseCamera()
     }
@@ -128,11 +145,18 @@ internal class TrackingFollowing(
     fun finishLocation() {
         releaseCamera()
         frames?.cancel()
+        finishView()
         location?.let {
             it.finishWay()
             it.finishTurn()
             shownLocation = it.toShownLocation()
         }
+    }
+
+    /** For an end of the frames: the way to the view does not stop half way. */
+    private fun finishView() {
+        openingZoomWay?.finish()
+        openingZoom = openingZoomWay?.value?.toFloat()
     }
 
     private fun runFrames() {
@@ -145,7 +169,7 @@ internal class TrackingFollowing(
                     show(seconds = (now - (last ?: now)) / NANOS_PER_SECOND)
                     last = now
                 }
-            } while (location?.isAtRest == false || isCameraDue)
+            } while (location?.isAtRest == false || openingZoomWay?.isAtRest == false || isCameraDue)
         }
     }
 
@@ -154,6 +178,10 @@ internal class TrackingFollowing(
         location?.let {
             it.advance(seconds, tolerance)
             shownLocation = it.toShownLocation()
+        }
+        openingZoomWay?.let {
+            it.advance(seconds, REST_ZOOM)
+            openingZoom = it.value.toFloat()
         }
         camera?.takeIf { isCameraDue }?.let {
             it.advance(seconds, tolerance)

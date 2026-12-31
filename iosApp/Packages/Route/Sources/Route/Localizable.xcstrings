@@ -281,26 +281,6 @@
         }
       }
     },
-    "Zoom in" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zoom in"
-          }
-        }
-      }
-    },
-    "Zoom out" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zoom out"
-          }
-        }
-      }
-    },
     "no_connection_message" : {
       "localizations" : {
         "en" : {

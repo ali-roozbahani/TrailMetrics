@@ -46,6 +46,27 @@ final class TrackingMapColorsTests: XCTestCase {
         XCTAssertEqual(lines.recorded.map(\.strokeWidth), [8])
     }
 
+    func test_anotherFactor_changesTheWidthOfEveryLine_andOfTheLinesToCome() {
+        let lines = TrackingMapLines()
+        let route = TrackingFixtures.plannedRoutePoints
+        func show(recorded: [PathLine]) {
+            let content = TrackingMapContent(
+                plannedRoutePoints: route, traveledSegment: route, recordedLines: recorded, colorScheme: .light
+            )
+            lines.apply(
+                trackingMapChanges(from: nil, to: content), of: content,
+                colors: TrackingMapColors(colorScheme: .light), on: nil
+            )
+        }
+        show(recorded: [])
+        lines.factor = MapSizeFactor(zoom: 20, openingZoom: 15)
+        show(recorded: TrackingFixtures.drawnLines(TrackingFixtures.movingPath))
+
+        let widths = ([lines.planned, lines.traveled].compactMap { $0 } + lines.recorded).map(\.strokeWidth)
+        XCTAssertEqual(widths.count, 3)
+        for width in widths { XCTAssertEqual(width, 11.2, accuracy: 0.001) }
+    }
+
     func test_recolor_changesTheLinesTheMapAlreadyShows() {
         let lines = TrackingMapLines()
         let route = TrackingFixtures.plannedRoutePoints

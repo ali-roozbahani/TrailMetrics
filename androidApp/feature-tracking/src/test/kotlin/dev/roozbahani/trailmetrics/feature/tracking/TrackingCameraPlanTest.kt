@@ -67,6 +67,30 @@ class TrackingCameraPlanTest {
     }
 
     @Test
+    fun `each view opens at its own zoom, and 3D tilted`() {
+        assertEquals(CameraPosition(TARGET, 15f, 0f, 0f), MapViewMode.TwoD.openingPosition(TARGET))
+        assertEquals(CameraPosition(TARGET, 17.5f, 60f, 0f), MapViewMode.ThreeD.openingPosition(TARGET))
+    }
+
+    @Test
+    fun `the size factor is 1 at the opening zoom, changes by a fifth a level and stays between 0_6 and 1_4`() {
+        val zooms = listOf(2f, 13f, 14f, 15f, 16f, 17f, 21f)
+
+        val factors = listOf(0.6f, 0.6f, 0.8f, 1f, 1.2f, 1.4f, 1.4f)
+        assertEquals(factors, zooms.map { mapSizeFactor(it, MapViewMode.TwoD.openingZoom) })
+        assertEquals(factors, zooms.map { mapSizeFactor(it + 2.5f, MapViewMode.ThreeD.openingZoom) })
+    }
+
+    @Test
+    fun `each step of the size factor is less than a dp of the widest arrow`() {
+        val factors = (1200..1800).map { mapSizeFactor(it / 100f, openingZoom = 15f) }.distinct()
+
+        val widestStep = factors.zipWithNext { smaller, larger -> larger - smaller }.max()
+        assertTrue(widestStep * 42 < 1, "$widestStep of 42 dp")
+        assertEquals(41, factors.size, "the sizes from the smallest to the largest: $factors")
+    }
+
+    @Test
     fun `3D points along the compass, without it along the way traveled, and north before that is known`() {
         val east = in3D.copy(pathDirection = 80.0, travelDirection = 90.0)
 

@@ -22,12 +22,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // The two arrows of `design/tracking/index.html`, in its own numbers: units around the location, x to the right, y
-// down. The sizes are those at scale 1 ([arrowScale]), and an image is drawn at the size it is shown with.
+// down. The sizes are those at the size factor 1, and an image is drawn at the size it is shown with.
 
 private const val FLAT_UNITS_WIDE = 38f
 
-/** The page draws the flat arrow at 0.68, on a map at zoom 15, where the scale is 0.75. */
-private const val FLAT_DP_PER_UNIT = 0.68f / 0.75f
+/** The page draws the flat arrow at 0.68. */
+private const val FLAT_DP_PER_UNIT = 0.68f
 internal val FlatArrowSize = DpSize(FLAT_UNITS_WIDE.dp, 46.dp) * FLAT_DP_PER_UNIT
 
 /** Where the location is in the image, as a fraction of its size. */
@@ -36,15 +36,6 @@ internal val FlatArrowAnchor = Offset(19f / FLAT_UNITS_WIDE, 26f / 46f)
 /** Holds the solid arrow at every turn. Its units are dp. */
 internal val SolidArrowSize = DpSize(64.dp, 66.dp)
 internal val SolidArrowAnchor = Offset(32f / 64f, 29f / 66f)
-
-/**
- * The size of both arrows on a map at [zoom], as a part of their full size (`design/tracking/spec.md`, "Map and
- * camera"). In steps, each less than a dp of the arrow's length: an image stands for all zooms of its step.
- */
-internal fun arrowScale(zoom: Float): Float {
-    val scale = (0.75f + 0.125f * (zoom - 15f)).coerceIn(0.6f, 1f)
-    return (scale * SCALE_STEPS).roundToInt() / SCALE_STEPS
-}
 
 /** The arrow of the 2D view, pointing up. */
 internal fun DrawScope.drawFlatArrow(color: Color) {
@@ -79,8 +70,8 @@ internal fun DrawScope.drawSolidArrow(color: Color, turn: Double) {
     drawPath(top, MapOutlineWhite, style = roundStroke(2 * unit))
 }
 
-/** One image of the solid arrow: its [solidArrowTurn] and its [arrowScale]. */
-internal data class SolidArrowLook(val turn: Int, val scale: Float)
+/** One image of the solid arrow: its [solidArrowTurn] and its size factor. */
+internal data class SolidArrowLook(val turn: Int, val sizeFactor: Float)
 
 /**
  * The images of the solid arrow. A few are kept: a phone that trembles in the hand goes to and fro
@@ -93,7 +84,7 @@ internal fun rememberSolidArrowIcons(color: Color): LruCache<SolidArrowLook, Bit
     return remember(color, density, direction) {
         object : LruCache<SolidArrowLook, BitmapDescriptor>(KEPT_IMAGES) {
             override fun create(look: SolidArrowLook): BitmapDescriptor = BitmapDescriptorFactory.fromBitmap(
-                drawMarker(SolidArrowSize * look.scale, density, direction) {
+                drawMarker(SolidArrowSize * look.sizeFactor, density, direction) {
                     drawSolidArrow(color, look.turn.toDouble())
                 }
             )
@@ -143,8 +134,5 @@ private const val SHADOW_DEPTH = 6
 /** Degrees; less than this is hardly seen. */
 private const val TURN_STEP = 2
 
-/** For each whole of the scale. */
-private const val SCALE_STEPS = 40f
-
-/** About a quarter of a megabyte each on the sharpest screens. */
+/** On the sharpest screens about a quarter of a megabyte each at the size factor 1, and half of one at 1.4. */
 private const val KEPT_IMAGES = 32

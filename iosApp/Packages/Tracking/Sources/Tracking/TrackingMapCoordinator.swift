@@ -89,14 +89,20 @@ extension TrackingMapView {
             showArrow(on: mapView)
         }
 
+        /// The arrow, and the width of the lines, which has the arrow's size factor.
         func showArrow(on mapView: any TrackingMap) {
-            guard let request, request.location.isKnown else { return arrow.hide() }
+            guard let request else { return }
             let glide = following.glide
             // On its way the camera is where the glide has it; the map can be a step behind.
             let steered = following.isCameraDue ? glide.camera?.position : nil
+            let camera = steered ?? TrackingCameraPosition(mapView.camera)
+            // The picture's lines are as wide as on every other map, whatever its zoom, and its arrow goes with them.
+            let factor = request.isSaving ? .one : glide.sizeFactor(atZoom: camera.zoom)
+            lines.factor = factor
+            guard request.location.isKnown else { return arrow.hide() }
             arrow.show(
                 at: glide.location.coordinates, direction: glide.direction.value, mode: request.arrowMode,
-                camera: steered ?? TrackingCameraPosition(mapView.camera), on: mapView.markerMap
+                bearing: camera.bearing, factor: factor, on: mapView.markerMap
             )
         }
 
@@ -172,6 +178,9 @@ extension TrackingMapView {
             case .follow: isShowingWholePath = false
             }
             let isNear = moveArrow(on: mapView)
+            following.update {
+                $0.moveOpeningZoom(to: TrackingZoom()[request.mode], isAnimated: move.isViewAnimated(isNear: isNear))
+            }
             let padding = request.cameraPadding(isWholePathShown: isShowingWholePath)
             defer { askedPadding = padding }
             switch move {
