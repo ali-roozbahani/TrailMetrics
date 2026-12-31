@@ -56,6 +56,12 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
     /** Set for a map whose animated moves take their time, as the SDK's do: none arrives while the test looks. */
     var holdsAnimations = false
 
+    /**
+     * Set for a map that has made the app's moves but not told of them yet: on a device a gesture that begins in the
+     * same frame is told first.
+     */
+    var isAppMoveUntold = false
+
     /** The app's moves, in order. */
     val moves = mutableListOf<CameraMove>()
 
@@ -114,6 +120,7 @@ class MovingCamera(private val fakeMap: FakeGoogleMap) {
         val target = update.from(position)
         look(target, targetFromMiddle(position))
         moves += CameraMove(position, isAnimated)
+        if (isAppMoveUntold) return null
         tell(STARTED, GoogleMap.OnCameraMoveStartedListener.REASON_DEVELOPER_ANIMATION)
         tell(MOVE)
         tell(IDLE)

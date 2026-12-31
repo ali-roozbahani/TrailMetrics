@@ -333,6 +333,34 @@ class TrackingScreenCameraTest {
     }
 
     @Test
+    fun `a pan that is told before the last step to 3D is no pinch`() {
+        showWalkedSession()
+        composeRule.mainClock.autoAdvance = false
+        robot.clickMapView(R.string.cd_switch_to_3d)
+        repeat(20) { composeRule.mainClock.advanceTimeByFrame() }
+        val told = composeRule.runOnIdle { camera.position }
+        camera.isAppMoveUntold = true
+        repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
+        val shown = composeRule.runOnIdle { camera.position }
+        assertTrue(shown.zoom > told.zoom + 0.05f, "told: $told, shown: $shown")
+
+        composeRule.runOnUiThread { camera.startByHand() }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.runOnUiThread {
+            // Some 70 dp.
+            val panned = LatLng(shown.target.latitude + 0.0005, shown.target.longitude)
+            camera.moveByHandTo(CameraPosition(panned, shown.zoom, shown.tilt, shown.bearing))
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.runOnUiThread { camera.comeToRest() }
+        camera.isAppMoveUntold = false
+        composeRule.mainClock.autoAdvance = true
+        robot.waitForIdle().assertRecenterShown(true).clickRecenter().waitForIdle()
+
+        assertEquals(17.5f, camera.position.zoom)
+    }
+
+    @Test
     fun `a location that comes during a pinch waits for its end`() {
         showWalkedSession()
         onMap { camera.startByHand() }
