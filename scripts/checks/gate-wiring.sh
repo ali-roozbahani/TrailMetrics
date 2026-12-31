@@ -19,7 +19,8 @@
 #
 # The gate is the copy's own scripts/pre-push-check.sh; only the body of gate_exec, the one place a step's command starts,
 # is replaced: it records the step and runs the command only for the steps asked for. The copy is in a temporary
-# directory, on a branch with a change on both platforms, so that the gate decides `full` and every static check is due.
+# directory, on a branch with a change on both platforms and in the shared code, so that the gate decides `full` and every
+# static check is due.
 # Runs under scripts/heavy-run.sh (it starts itself there unless the lock is held already), because the build tools run.
 # Git-ignored files the build tools need (LINKED_FILES) are linked into the copy, never read.
 #
@@ -68,10 +69,11 @@ swiftlint	fast	create	iosApp/TrailMetrics/Planted.swift	let planted = try! Strin
 android lint	build	create	androidApp/app/src/main/res/values-de/planted.xml	<resources><string name="planted">x</string></resources>\n	ExtraTranslation|MissingTranslation
 detekt	build	create	domain/src/commonMain/kotlin/Planted.kt	class Planted {\n    lateinit var planted: String\n}\n	LateinitUsage
 coverage verify (static)	build	replace	config/kover-floors.properties	(?m)^domain=\d+$=>domain=100	Rule violated: lines covered percentage is [0-9.]+, but expected minimum is 100
+swift api dump (static)	build	replace	config/swift-api/TrailMetricsShared.h	(?m)^@interface=>@planted	The Swift-visible API differs from config/swift-api/TrailMetricsShared\.h
 TABLE
 )"
-# The change that makes every static check due: one source file per platform.
-SCOPE_FILES="androidApp/app/src/main/kotlin/WiringScope.kt iosApp/TrailMetrics/WiringScope.swift"
+# The change that makes every static check due: one source file per platform and one of the shared code.
+SCOPE_FILES="androidApp/app/src/main/kotlin/WiringScope.kt iosApp/TrailMetrics/WiringScope.swift shared/src/commonMain/kotlin/WiringScope.kt"
 LINKED_FILES="local.properties"
 
 # Names of the gate's own interface.
@@ -122,7 +124,7 @@ make_copy() {
     for file in $SCOPE_FILES; do
         mkdir -p "$CLONE/$(dirname "$file")" && printf '// gate wiring\n' > "$CLONE/$file" || return 1
     done
-    commit_all "a change on both platforms" || return 1
+    commit_all "a change on both platforms and in the shared code" || return 1
     for file in $LINKED_FILES; do
         if [ -e "$ROOT/$file" ] && git -C "$ROOT" check-ignore -q "$file"; then ln -s "$ROOT/$file" "$CLONE/$file" || return 1; fi
     done

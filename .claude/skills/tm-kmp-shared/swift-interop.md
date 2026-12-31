@@ -62,7 +62,8 @@ looks safe even when the Kotlin side declares nothing.
 The committed dump `config/swift-api/` (the production framework's header and SKIE's generated Swift source, not the compiler-printed Swift interface) shows every
 Swift-visible change as a diff: a PR that changes what Swift sees runs `scripts/check-swift-api.sh --update` after the
 framework build and commits the result, and its `Swift-visible API` list names the change. The gate step "swift api
-dump" and CI's ios-build job fail when the built framework differs from the dump.
+dump" and CI's ios-build job fail when the built framework differs from the dump. For a change of shared code `--static`
+makes the same check (`swift api dump (static)`), so a missed dump shows before the local review.
 
 Today: `GenerateClosedRouteUseCase`, `GetCurrentLocationUseCase` follow rule 2 (their
 repositories return `RouteError` failures). `SaveActivityUseCase`, `UserProfileRepository` and

@@ -69,7 +69,8 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 - **Order: cheapest first, across both platforms** (the header of `scripts/pre-push-check.sh` has the
   groups, `config/workflow/gate-steps.sh` the steps of each, and its `gate_expected_steps` the exact list the gate's self-test pins): the repo checks and script self-tests, the static checks of both
   platforms (SwiftLint, Android lint, detekt, then the coverage floors of the modules the diff changes: `coverage verify
-  (static)`, every module when the floors or the settings cannot be read), the checks before the long steps, the diff checks of group (w)
+  (static)`, every module when the floors or the settings cannot be read; last, when a changed file can change the shared framework's
+  API, `swift api dump (static)`: that framework is built and compared with `config/swift-api/`), the checks before the long steps, the diff checks of group (w)
   (`gate wiring`, then `second project`), the unit tests of both, coverage verify and the builds, then
   the Android UI tests and the iOS UI tests. A step never runs before one it depends on. Before the long
   steps the gate stops on two problems of the machine: the missing iOS secrets config, and the dedicated
@@ -83,7 +84,7 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
   in every gate and every `--static`, light ones too, right before `self-test list check`: it fails on a term of this project in a
   method file and on a method script that `config/workflow/neutral-files.txt` lacks (`docs/epics/neutral-workflow.md`, V9); CI's
   tooling job runs its self-test. `gate wiring` (`scripts/checks/gate-wiring.sh`) plants one violation per repo check and static check
-  in a scratch copy and fails when the gate does not stop on it, 1.5 to 2.5 minutes. It is group (w) of the engine, after the checks
+  in a scratch copy and fails when the gate does not stop on it, 3.5 to 4 minutes. It is group (w) of the engine, after the checks
   before the long steps and before the unit tests, and it runs only when the branch's own diff has a file that can disconnect a check
   (`GATE_WIRING_PATHS` in `config/workflow/gate-steps.sh`: every script, `config/workflow/`, detekt's and SwiftLint's settings,
   SwiftLint's pin, the Gradle build files and the version catalog), whatever the decision is, in a light gate too; otherwise a `skip`
@@ -186,7 +187,8 @@ The lists and the reasons the first bullet names are in `config/workflow/scope.j
 - `--static` (the repo checks, the self-tests and the lint-type steps) takes about 5 minutes: 290 s on 2026-12-30, 244 s of it the
   78 self-tests (8 at once; 12 at once were no faster). It took 13 to 60 s in the gates of 2026-12-09, before
   `coverage verify (static)` (entry 424), which adds 10 to 13 s for a changed floored module whose unit tests rerun (core-ui,
-  warm daemon, 2026-12-19) and under 2 s when they are up to date.
+  warm daemon, 2026-12-19) and under 2 s when they are up to date. `swift api dump (static)` adds 37 s after a change of one
+  `domain` file (warm daemon, 2026-12-31) and under 1 s when the framework is up to date.
 - In the gate of #570 (iOS only) the iOS UI tests took 760 s of the 882 s its steps took, and in the gate of #568 (Android only)
   the Android UI tests took 255 s of 313 s.
 - Heavy runs: one at a time on this Mac (16 GB: two concurrent Gradle or `xcodebuild` runs took twice
