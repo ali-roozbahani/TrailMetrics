@@ -24,6 +24,11 @@ Fails (exit 1, one message per problem on stderr): an invalid floors file, a flo
 same key on the base, a module without an entry, an entry without a module, two modules with the
 same directory name, a root build.gradle.kts that reads the file, a base floor whose entry is gone
 while the base's build file that held it still exists (the module stopped reading the file).
+The coverage table of the root README.md, between its `coverage:start` and `coverage:end` comments, shows
+these floors and the iOS packages' (config/ios-package-coverage-floors.properties). It fails too when a
+number there differs from the two files, a name is missing, unknown or named twice, or the comments are
+gone, so the README cannot go stale unnoticed. It is checked here for both files because this check runs in
+every gate and CI run. A repository without a README.md has no table to check.
 Passes (exit 0, a report on stdout): every floor equal or higher, a new module with a floor, and
 a key that is gone together with its module (the base's build file that held it is gone too).
 Exit 2 for a usage or git error, never a pass.
@@ -43,9 +48,14 @@ USAGE = "usage: check-kover-floors.sh [--repo <dir>] --base <ref> | --self-test"
 
 FLOORS_FILE = "config/kover-floors.properties"
 BUILD_FILE = "build.gradle.kts"
+IOS_FLOORS_FILE = "config/ios-package-coverage-floors.properties"
+README_FILE = "README.md"
 
 ENTRY_RE = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)[ \t]*=[ \t]*(.*?)[ \t]*")
 VALUE_RE = re.compile(r"0|[1-9][0-9]?|100")
+IOS_ENTRY_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]*([0-9]+)[ \t]*$", re.MULTILINE)
+README_TABLE_RE = re.compile(r"<!-- coverage:start\b.*?-->(.*?)<!-- coverage:end -->", re.DOTALL)
+README_CELL_RE = re.compile(r"\| *`([^`|]+)` *\| *([^|\n]*?) *(?=\|)")
 MIN_BOUND_RE = re.compile(r"\bminBound\(\s*([0-9]+)\s*\)")
 
 
@@ -189,6 +199,36 @@ def base_floors(repo, ref, sha):
                       f"(the base has no {FLOORS_FILE})")
 
 
+def readme_problems(repo, floors):
+    """(problems, report lines) of the README's coverage table against `floors` and the iOS floors file,
+    whose own syntax scripts/check-ios-coverage.sh checks."""
+    readme = Path(repo) / README_FILE
+    if not readme.is_file():
+        return [], [f"  {README_FILE}: none, no coverage table to check"]
+    blocks = README_TABLE_RE.findall(readme.read_text(encoding="utf-8", errors="replace"))
+    if len(blocks) != 1:
+        return [f"{README_FILE} has {len(blocks)} coverage tables between `<!-- coverage:start ... -->` and "
+                "`<!-- coverage:end -->`, expected 1"], []
+    expected = {key: (value, FLOORS_FILE) for key, value in floors.items()}
+    ios = Path(repo) / IOS_FLOORS_FILE
+    if ios.is_file():
+        for key, value in IOS_ENTRY_RE.findall(ios.read_text(encoding="utf-8", errors="replace")):
+            expected[key] = (int(value), IOS_FLOORS_FILE)
+    problems, shown = [], set()
+    for key, value in README_CELL_RE.findall(blocks[0]):
+        if key in shown:
+            problems.append(f"{README_FILE}: the coverage table names `{key}` twice")
+        elif key not in expected:
+            problems.append(f"{README_FILE}: the coverage table names `{key}`, which has no floor")
+        elif value != f"{expected[key][0]} %":
+            problems.append(f"{README_FILE}: the coverage table says `{key}` {value or 'nothing'}, "
+                            f"{expected[key][1]} says {expected[key][0]} %")
+        shown.add(key)
+    for key in sorted(set(expected) - shown):
+        problems.append(f"{README_FILE}: the coverage table lacks `{key}` ({expected[key][0]} %, {expected[key][1]})")
+    return problems, [f"  {README_FILE}: the coverage table shows all {len(expected)} floors"]
+
+
 def check(repo, ref):
     """Returns the report lines, or raises Violation or GitError."""
     sha = resolve(repo, ref)
@@ -220,6 +260,9 @@ def check(repo, ref):
             problems.append(f"{key}: floor lowered from {old} (base) to {new} (new)")
         else:
             report.append(f"  {key}: {old} -> {new} ({'equal' if new == old else 'raised'})")
+    table_problems, table_report = readme_problems(repo, floors)
+    problems += table_problems
+    report += table_report
     if problems:
         raise Violation(problems)
     report.append(f"kover floors: ok ({len(floors)} modules, none lower than on the base)")
@@ -464,7 +507,8 @@ def main(argv):
         for problem in violation.problems:
             print(f"check-kover-floors: {problem}", file=sys.stderr)
         print(f"kover floors: FAILED ({len(violation.problems)} problem"
-              f"{'' if len(violation.problems) == 1 else 's'}; a floor can only go up)",
+              f"{'' if len(violation.problems) == 1 else 's'};"
+              " a floor can only go up, and README.md shows the floors)",
               file=sys.stderr)
         return 1
     print("\n".join(report))

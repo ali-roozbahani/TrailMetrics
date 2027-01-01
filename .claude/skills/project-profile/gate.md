@@ -218,6 +218,8 @@ Kover for the Gradle modules and one per iOS package:
   and CI's `ios-build`), its floors checked against the base by `--base`. A PR that adds Swift
   tests raises that floor the same way (the measured value is the gate's "iOS package coverage"
   line), and a PR that adds a view file adds it to its package's `exclude.` line.
+  The root `README.md` shows both files' floors in its coverage table: a PR that changes a floor changes its number there too, or
+  `scripts/check-kover-floors.sh` fails.
 
 ## The tools' rules of the retry budget and of the gate's environment
 
