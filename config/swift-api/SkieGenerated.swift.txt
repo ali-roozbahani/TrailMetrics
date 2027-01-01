@@ -1074,6 +1074,18 @@ extension TrailMetricsShared.TrackingSessionManager {
     }
 
     /**
+     [resumeFromNotification], also in a process the system has just launched for the button, where the session is only
+     in the store: while Idle, [TrackingSessionManager.restore] runs first. With nothing stored it does nothing. A failing
+     load is thrown, and the stored session stays for the next try.
+     */
+    @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+    public func resumeLiveOrStoredFromNotification() async throws -> Swift.Void {
+        return try await SwiftCoroutineDispatcher.dispatch {
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__28__resumeLiveOrStoredFromNotification(extensionReceiver: self, suspendHandler: $0)
+        }
+    }
+
+    /**
      Ends a session whose activity was saved. As [TrackingSessionManager.clearSession], but it takes a Paused session to
      Idle too, straight and never through Finished, and ends what [TrackingSessionManager.stop] ends for a live session.
      A Tracking session is not touched, in memory or in the store. Not cancelled with the caller: a session that stayed
@@ -1082,7 +1094,7 @@ extension TrailMetricsShared.TrackingSessionManager {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func clearSavedSession() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__28__clearSavedSession(extensionReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__29__clearSavedSession(extensionReceiver: self, suspendHandler: $0)
         }
     }
 
@@ -1095,7 +1107,7 @@ extension TrailMetricsShared.TrackingSessionManager {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func requestStopLiveOrStored() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__29__requestStopLiveOrStored(extensionReceiver: self, suspendHandler: $0)
+            TrailMetricsShared.__SkieSuspendWrappersKt.Skie_Suspend__30__requestStopLiveOrStored(extensionReceiver: self, suspendHandler: $0)
         }
     }
 
