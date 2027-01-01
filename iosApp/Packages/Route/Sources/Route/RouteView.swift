@@ -149,7 +149,7 @@ public struct RouteView: View {
         // Top: a pill that grows with the text size leaves the profile button where it is.
         HStack(alignment: .top, spacing: TrailSpacing.space2) {
             RoundMapButton(
-                face: .symbol("person"),
+                face: .symbol("person.fill"),
                 label: Text("User Profile", bundle: .module),
                 color: TrailColor.primary
             ) {

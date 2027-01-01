@@ -77,7 +77,7 @@ One sheet. Android: modal bottom sheet, title "Profile and settings", outlined W
 ## Platform notes
 
 - Android: Material 3. Colors from `tokens.json` through `lightColorScheme` and `darkColorScheme`. Navigation bar with the `secondary-container` indicator; the selected tab's label is in `on-surface`. Icons: Material Symbols rounded 24 dp.
-- iOS: floating tab bar (the system tab bar), SF Pro with Dynamic Type, native sheet. The designs use drawn stand-ins for icons; use SF Symbols: `figure.run`, `bicycle`, `figure.walk`, `map`, `clock.arrow.circlepath`, `person`, `plus`, `minus`, `arrow.counterclockwise`, `play.fill`, `chevron.right`.
+- iOS: floating tab bar (the system tab bar), SF Pro with Dynamic Type, native sheet. The designs use drawn stand-ins for icons; use SF Symbols: `figure.run`, `bicycle`, `figure.walk`, `map`, `clock.arrow.circlepath`, `person.fill` (the profile button, filled as on Android), `plus`, `minus`, `arrow.counterclockwise`, `play.fill`, `chevron.right`.
 - Text sizes in the design are in dp on Android and pt on iOS.
 
 ## Not in this design
