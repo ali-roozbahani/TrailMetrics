@@ -22,7 +22,7 @@ folder holds and the rules of its two platforms, word for word as `design-folder
 
 - The designer is the owner's chat Claude. It delivers a design as a zip with an md5 list; the agent checks the md5 values
   before the copy and after the commit, and the chat checks them again on `main`.
-- The roadmap is `docs/roadmap.md`. Its step ids are `P1` to `P9` (the product track) and `W1` to `W7` (the workflow
+- The roadmap is `docs/roadmap.md`. Its step ids are `P1` to `P10` (the product track) and `W1` to `W7` (the workflow
   track). A step's start and end follow `design-folder`, "A delivery for a roadmap step".
 - `design/route/spec.md` carries the link lines `design_id`, `roadmap_step` (P1) and `board_records` since the P1
   delivery of #653.
