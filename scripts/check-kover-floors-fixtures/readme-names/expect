@@ -1,0 +1,5 @@
+exit: 1
+stderr: the coverage table names `Gone`, which has no floor
+stderr: the coverage table names `domain` twice
+stderr: the coverage table lacks `data` (43 %
+stderr: the coverage table lacks `Route` (93 %

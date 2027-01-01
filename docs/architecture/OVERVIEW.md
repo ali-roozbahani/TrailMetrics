@@ -150,6 +150,7 @@ resistance, not a safety net.
 - `docs/architecture/ADR-001-no-compose-multiplatform.md`
 - `docs/architecture/ADR-002-shared-umbrella-module.md`
 - `docs/architecture/ADR-003-core-ui-split.md`
+- `docs/architecture/engineering-decisions.md` (the smaller decisions that shape the code, each with its reason)
 - `.claude/skills/` — the coding-standard and agent-workflow skills, one folder per skill
   (the "Skills" list in `CLAUDE.md` routes each task to its skill)
 - `LEARNINGS.md` (chronological gotchas log, complements this document)

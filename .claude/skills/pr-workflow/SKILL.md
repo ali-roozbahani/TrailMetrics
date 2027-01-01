@@ -240,6 +240,12 @@ The user-visible behavior of a change is validated by automated tests, not by a 
   says the answer under "Doc links" (`pr-description-extras.md`): the link added, or why none is needed (an epic plan
   reached through its board record, an image, a record of a past decision no task acts on). Why: the owner must not
   have to notice a doc that no skill points to (owner decision of 2026-12-09; three release checklists had no link).
+- **The workflow map follows the workflow.** A project can have a map of its workflow (this project's files and how to look at
+  them: `project-profile`, "Workflow map"). A PR that changes how the workflow works updates the map in the same PR: a step, its
+  order, who does it, where work goes back or stops, a limit the map names, or the file that holds a step's rule. This covers a change
+  of a skill, a hook, the gate, CI, the queue or the merge conditions. The update is part of the task, not a side effect, and the
+  bound of "Docs follow the code you changed" does not limit it. The PR description says the answer under "Workflow map"
+  (`pr-description-extras.md`). Why: the owner decides from the map what to change in the workflow (owner decision of 2026-12-31).
 - Never add a third-party dependency (of any package manager) unless the task's Scope names it. If the task can't be done without one,
   stop and say so (this project's precedent: `project-profile`, `history.md`).
 - A third-party project's build wrapper, scripts, build files and plugins are code. Run or build them only in a

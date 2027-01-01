@@ -205,6 +205,10 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
    "line <number>" pointing into a file); sizes such as "284 lines" are fine. Either is
    blocking.
    Which skills to open and what to search them for: "Procedure", steps 2 and 3.
+   **The workflow map** (`pr-workflow`, Boundaries, "The workflow map follows the workflow"): when the diff changes how the
+   workflow works, open the project's map (`project-profile`, "Workflow map") and compare its picture, its page and the short text
+   about it with the changed rule. A step, an arrow, an actor, a limit or a file name that the diff makes wrong there is blocking.
+   A missing or wrong "Workflow map" line in the description is `[important]`.
 10. **Rule lines in skills and `CLAUDE.md`** (`docs/epics/protected-paths-review.md`,
     Decision 3). `rule-changes` is `scripts/check-skill-rule-changes.sh BASE SHA` as the base
     branch's copy of the script prints it: `none`, `none (script not on the base)` (the base

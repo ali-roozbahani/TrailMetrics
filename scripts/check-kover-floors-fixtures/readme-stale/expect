@@ -1,0 +1,4 @@
+exit: 1
+stderr: README.md: the coverage table says `domain` 94 %, config/kover-floors.properties says 95 %
+stderr: README.md: the coverage table says `Route` 92 %, config/ios-package-coverage-floors.properties says 93 %
+stderr: FAILED (2 problems

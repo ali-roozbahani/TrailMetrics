@@ -60,6 +60,7 @@ named here.
   the owner's `GoogleService-Info.plist` (git-ignored) is in `iosApp/TrailMetrics/`; a Debug or Debug-UITest
   build also needs the launch argument `CrashReporting.debugOptInArgument` (`-crashReportingInDebug`, a local
   scheme change for a manual check); the gate and CI build without the plist.
+  How both apps report and how a Kotlin crash on iOS is read: `docs/release/crash-reporting.md`.
 - Privacy manifests: `iosApp/TrailMetrics/PrivacyInfo.xcprivacy` (app, also covering the Kotlin
   framework linked into it; crash data and other diagnostic data for Crashlytics, as Crashlytics' own manifest
   declares them) and `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` (the widget, which links no
