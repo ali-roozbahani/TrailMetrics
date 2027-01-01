@@ -7,7 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** The color tokens that are not Material roles. Read them as `MaterialTheme.trailColors`. */
-class TrailColors(
+data class TrailColors(
     val warning: Color,
     val onWarning: Color,
     val warningContainer: Color,
