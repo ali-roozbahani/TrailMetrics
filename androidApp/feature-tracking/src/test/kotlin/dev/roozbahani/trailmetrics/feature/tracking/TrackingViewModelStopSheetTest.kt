@@ -423,6 +423,17 @@ class TrackingViewModelStopSheetTest {
         assertIs<TrackingState.Tracking>(sessionManager.currentState.value)
     }
 
+    @Test
+    fun `a save whose screen is gone before it starts gives the notification's Resume back`() =
+        runTest(testScheduler) {
+            val viewModel = createStoppedSession()
+            viewModel.viewModelScope.cancel()
+
+            act(viewModel, TrackingAction.Finish(PICTURE))
+
+            assertFalse(sessionManager.sessionSave.isRunning.value)
+        }
+
     // endregion
 
     // region Discard

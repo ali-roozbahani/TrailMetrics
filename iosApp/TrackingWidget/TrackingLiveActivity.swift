@@ -234,7 +234,6 @@ private struct MetricCell<Value: View>: View {
     }
 }
 
-/// The activity's icon, or the pause icon while the session is paused.
 private struct StatusSymbol: View {
     let context: ActivityViewContext<TrackingActivityAttributes>
 

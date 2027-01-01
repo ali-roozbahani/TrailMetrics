@@ -363,6 +363,7 @@ class TrackingViewModel(
      * Saves the session as an activity: a finished one, or the paused one of the stop sheet as it is, which stays
      * Paused and stored until the activity is saved, so a failed save leaves the sheet open over it.
      */
+    @OptIn(DelicateCoroutinesApi::class) // ATOMIC is the point: see at the launch
     private fun finish(snapshotFilePath: String?) {
         val session = trackingSessionManager.currentState.value
         val metrics = session.takeIf { it.canBeSaved() && discardedPausedSession == null }?.sessionMetrics()
@@ -386,7 +387,8 @@ class TrackingViewModel(
         deleteIfUnreferenced(snapshotFilePath)
         // The notification's Resume does nothing meanwhile: it cannot see [isSessionSaved].
         trackingSessionManager.sessionSave.begin()
-        viewModelScope.launch {
+        // ATOMIC: the mark outlives this screen, so the launch must reach its end() even when the scope is cancelled.
+        viewModelScope.launch(start = CoroutineStart.ATOMIC) {
             try {
                 val userProfile = loadedProfile ?: readProfileAgain()
                 if (userProfile == null) {
