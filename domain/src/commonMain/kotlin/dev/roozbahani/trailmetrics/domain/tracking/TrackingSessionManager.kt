@@ -85,6 +85,9 @@ class TrackingSessionManager(
      */
     val unsavedSessionWarning = UnsavedSessionWarning()
 
+    /** Set by the screen while it saves the held session as an activity; see [SessionSaveMark]. */
+    val sessionSave = SessionSaveMark()
+
     private var consecutiveUnavailableCount = 0
     private var locationObservationJob: Job? = null
 
