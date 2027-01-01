@@ -194,6 +194,19 @@ internal class TrackingNotificationViewsAndroidHostTest : TrackingNotificationVi
     }
 
     @Test
+    fun `the Stop button opens the app with the authorized stop action in every state`() {
+        listOf(waiting(), TrackingState.Tracking(metrics()), TrackingState.Paused(metrics())).forEach { state ->
+            val stop = assertNotNull(views(state).tapPendingIntent(R.id.tracking_notification_stop), "$state")
+
+            val sent = shadowOf(stop)
+            assertTrue(sent.isActivity)
+            assertTrue(sent.isImmutable)
+            assertEquals(TrackingService.ACTION_STOP_TRACKING, sent.savedIntent.action)
+            assertTrue(StopTrackingAuthorization.isAuthorized(sent.savedIntent))
+        }
+    }
+
+    @Test
     fun `a finished session has no Pause and no Resume to tap`() {
         val views = views(TrackingState.Finished(metrics()))
 
