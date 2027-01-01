@@ -164,6 +164,16 @@ class TrackingViewModel(
         }
     }
 
+    init {
+        // Collected, not only done in [leavePause]: the notification's Resume records on without this screen.
+        viewModelScope.launch {
+            trackingSessionManager.currentState.filter { it is TrackingState.Tracking }.collect {
+                stopSheetError.value = null
+                deleteRetainedSnapshot()
+            }
+        }
+    }
+
     private val initialProfileLoad: Job = viewModelScope.launch {
         try {
             _userProfile.value = userProfileRepository.getUserProfile()
@@ -324,7 +334,6 @@ class TrackingViewModel(
         if (isSessionSaved.value || trackingSessionManager.currentState.value !is TrackingState.Paused) return
         trackingSessionManager.answer()
         stopSheetError.value = null
-        if (trackingSessionManager.currentState.value is TrackingState.Tracking) deleteRetainedSnapshot()
     }
 
     /**
@@ -375,6 +384,8 @@ class TrackingViewModel(
             // minus the time the session ran.
             ?: (clock.nowMillis() - metrics.elapsedMillis)
         deleteIfUnreferenced(snapshotFilePath)
+        // The notification's Resume does nothing meanwhile: it cannot see [isSessionSaved].
+        trackingSessionManager.sessionSave.begin()
         viewModelScope.launch {
             try {
                 val userProfile = loadedProfile ?: readProfileAgain()
@@ -397,6 +408,8 @@ class TrackingViewModel(
             } catch (_: Exception) {
                 keepForRetry(session, path)
                 return@launch
+            } finally {
+                trackingSessionManager.sessionSave.end()
             }
             _events.send(TrackingEvent.Saved)
         }

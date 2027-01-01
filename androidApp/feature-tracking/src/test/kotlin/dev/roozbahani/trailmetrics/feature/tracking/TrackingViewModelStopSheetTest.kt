@@ -1,6 +1,7 @@
 package dev.roozbahani.trailmetrics.feature.tracking
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import dev.roozbahani.trailmetrics.core.error.RouteUiError
 import dev.roozbahani.trailmetrics.core.testing.FakeActivityHistoryRepository
 import dev.roozbahani.trailmetrics.core.testing.FakeClock
@@ -19,6 +20,7 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.model.UserProfile
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionStore
+import dev.roozbahani.trailmetrics.domain.tracking.resumeFromNotification
 import dev.roozbahani.trailmetrics.domain.usecase.SaveActivityUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.TrackingMetricsUseCase
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
@@ -27,6 +29,7 @@ import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -353,6 +356,72 @@ class TrackingViewModelStopSheetTest {
             assertEquals(PICTURE, viewModel.state.value.retainedSnapshotPath)
             assertNull(viewModel.state.value.stopSheetError)
         }
+
+    // endregion
+
+    // region the notification's Resume
+
+    @Test
+    fun `the notification's Resume closes the sheet and records on`() = runTest(testScheduler) {
+        val viewModel = createStoppedSession()
+
+        sessionManager.resumeFromNotification()
+        testScheduler.runCurrent()
+
+        assertFalse(viewModel.state.value.isStopSheetShown)
+        assertIs<TrackingState.Tracking>(viewModel.state.value.trackingState)
+    }
+
+    @Test
+    fun `the notification's Resume after a failed save drops the kept picture and the error`() =
+        runTest(testScheduler) {
+            val viewModel = createStoppedSession()
+            activityHistoryRepository.saveActivityFailure = IllegalStateException("disk full")
+            act(viewModel, TrackingAction.Finish(PICTURE))
+            assertEquals(RouteUiError.General, viewModel.state.value.stopSheetError)
+
+            sessionManager.resumeFromNotification()
+            testScheduler.runCurrent()
+
+            assertIs<TrackingState.Tracking>(viewModel.state.value.trackingState)
+            assertEquals(listOf<String?>(PICTURE), snapshotFileDeleter.completedPaths)
+            assertNull(viewModel.state.value.retainedSnapshotPath)
+            assertNull(viewModel.state.value.stopSheetError)
+        }
+
+    @Test
+    fun `while a save runs the notification's Resume does nothing, and nothing is saved twice`() =
+        runTest(testScheduler) {
+            val viewModel = createStoppedSession()
+            val saveGate = CompletableDeferred<Unit>()
+            activityHistoryRepository.saveActivityGate = saveGate
+            act(viewModel, TrackingAction.Finish(PICTURE))
+
+            sessionManager.resumeFromNotification()
+            testScheduler.runCurrent()
+            assertSheetOpenOverStoredSession(viewModel)
+
+            saveGate.complete(Unit)
+            testScheduler.runCurrent()
+            assertEquals(1, activityHistoryRepository.savedActivities.size)
+            assertEquals(TrackingState.Idle, sessionManager.currentState.value)
+            assertFalse(sessionManager.sessionSave.isRunning.value)
+        }
+
+    @Test
+    fun `a save that is cancelled with its screen gives the notification's Resume back`() = runTest(testScheduler) {
+        val viewModel = createStoppedSession()
+        activityHistoryRepository.saveActivityGate = CompletableDeferred()
+        act(viewModel, TrackingAction.Finish(PICTURE))
+        assertTrue(sessionManager.sessionSave.isRunning.value)
+
+        viewModel.viewModelScope.cancel()
+        testScheduler.runCurrent()
+        assertFalse(sessionManager.sessionSave.isRunning.value)
+
+        sessionManager.resumeFromNotification()
+        assertIs<TrackingState.Tracking>(sessionManager.currentState.value)
+    }
 
     // endregion
 

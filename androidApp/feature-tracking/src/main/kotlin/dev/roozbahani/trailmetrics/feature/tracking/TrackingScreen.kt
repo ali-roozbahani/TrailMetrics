@@ -776,7 +776,7 @@ private const val TILT_PADDING_MILLIS = 300
 /**
  * Asks for the notification permission (API 33+) once [isDue], only when it is not granted at that moment. A refusal is
  * explained by a snackbar whose action opens the app's notification settings: without the permission, the
- * recording's notification and its Stop button are not shown.
+ * recording's notification and its buttons are not shown.
  */
 @Composable
 private fun AskForNotifications(isDue: Boolean, snackBarHostState: SnackbarHostState) {
