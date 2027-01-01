@@ -17,8 +17,8 @@ broke iOS builds even with zero `@Composable` usage on that target. See
   exist in the app and what data they carry. A plain `@Serializable` sealed
   interface — no dependency on `androidx.navigation` or `SwiftUI`'s
   `NavigationPath`. Android wires this into Navigation Compose's type-safe
-  `composable<T>()`; iOS is expected to consume it (via SKIE, exported as a
-  Swift enum) with `NavigationStack`.
+  `composable<T>()`; iOS pushes its payloads (`AppRouteTracking`,
+  `AppRouteActivityDetails` in Swift) onto a `NavigationStack`.
 - **`error/RouteUiError.kt`**: a platform-agnostic classification of a
   `domain.RouteError` for UI purposes (`LocationUnavailable`,
   `MissingLocationPermission`, `General`, `NoConnection`) plus the `RouteError?.toUiError()`

@@ -86,8 +86,9 @@ project — read this before touching any module.
   any navigation framework.
 - Android wires `AppRoute` into `androidx.navigation.compose`'s type-safe
   `composable<T>()` API directly (`androidApp/app/MainActivity.kt`).
-- iOS is expected to consume `AppRoute` (exported to Swift as an enum via
-  SKIE) with `NavigationStack`/`NavigationPath`.
+- iOS pushes `AppRoute`'s payloads (`AppRouteTracking`, `AppRouteActivityDetails`
+  in Swift) onto a `NavigationStack` with a `NavigationPath`, each wrapped in a
+  destination with its own id (`iosApp/TrailMetrics/ContentView.swift`).
 - Android-only navigation plumbing (`NavTypes.kt` — custom `NavType`s for
   `Coordinates` — depends on `android.os.Bundle`) stays in `androidApp/app`
   and is never shared.
