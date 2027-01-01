@@ -28,7 +28,7 @@ plugins {
 // Merged coverage report across these modules: `./gradlew koverHtmlReport koverXmlReport`
 // (Kover's total variant, i.e. all classes and all JVM/Android host tests of each module).
 // Report only: the root has no verification rules. The coverage gate is each module's own
-// koverVerify (a floor per module in config/kover-floors.properties; core has none, its build file
+// koverVerify (every module listed here has a floor, except core: its build file
 // says why). androidApp:core-testing
 // is left out on purpose, it holds shared test fakes, not code under test; so is androidApp:benchmark, a
 // test-only measurement APK with nothing to cover.
