@@ -18,7 +18,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
-import java.util.regex.Pattern
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -31,17 +30,14 @@ import dev.roozbahani.trailmetrics.feature.tracking.R as TrackingR
  * the real shade, the `PendingIntent` with the `StopTrackingAuthorization` secret, the Activity the system creates or
  * brings to the front, and the real service, whose notification stays until the sheet's Discard. A Stop on a session
  * that is only stored is `NotificationStopOnStoredSessionTest`, on the JVM.
- *
- * Another app's notification can rank above the service's one and be shown expanded (a Google Play Protect
- * notification on a freshly wiped emulator, `CI_FLAKES.md` `android-ui-notification-stop-action-hidden`), which
- * collapses the service's notification and hides its Stop. So the test expands its own notification (found by its
- * body text) when its Stop is not shown; it never touches another notification.
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationStopOpensStopSheetTest {
 
     @get:Rule
     val session = LiveSessionRule()
+
+    private val shade = TrackingNotificationShade(session)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -81,12 +77,8 @@ class NotificationStopOpensStopSheetTest {
 
     @Test
     fun withTheTrackingScreenOpenTheStopOpensNoSecondOne() {
-        session.device.openNotification()
-        assertNotNull(
-            session.device.wait(Until.findObject(OWN_BODY), LiveSessionRule.WAIT_MS),
-            "the service's notification never appeared"
-        )
-        session.clickInShade(OWN_BODY, "the notification body could not be tapped")
+        shade.open()
+        shade.tapBody()
         assertShown(text(TrackingR.string.btn_tracking_pause), "the Tracking screen after tapping the body")
 
         tapTheNotificationStop()
@@ -102,23 +94,8 @@ class NotificationStopOpensStopSheetTest {
     }
 
     private fun tapTheNotificationStop() {
-        val device = session.device
-        device.openNotification()
-        assertNotNull(
-            device.wait(Until.findObject(OWN_BODY), LiveSessionRule.WAIT_MS),
-            "the service's notification never appeared",
-        )
-        // Matched case-insensitively: a notification action label can render in capitals. Only the shade's own: the
-        // Tracking screen behind it has a Stop button too.
-        val stop = By.pkg(SYSTEM_UI).text(Pattern.compile("Stop", Pattern.CASE_INSENSITIVE))
-        // Collapsed under another app's expanded notification, the service's own one is expanded; its button says
-        // "Expand" only while collapsed, so an expanded notification is never collapsed again, and a tap lost to a
-        // re-post of the notification is followed by another.
-        session.eventually({ "the notification's Stop action never appeared. ${shade()}" }) {
-            device.hasObject(stop) || expandOwnNotificationIfCollapsed()
-        }
-
-        session.clickInShade(stop, "the notification's Stop action could not be tapped")
+        shade.open()
+        shade.tapButton("Stop")
     }
 
     private fun assertStopSheetOverThePausedSession() {
@@ -179,57 +156,8 @@ class NotificationStopOpensStopSheetTest {
         false
     }
 
-    /**
-     * Taps the expand button of the service's own notification while it is collapsed (its content description is
-     * "Expand"): the button inside the shade row (`expandableNotificationRow`) that holds the notification's body text,
-     * and only inside that row, so another app's notification is never touched. Always false, so the caller polls again
-     * and looks for Stop; a node replaced by a re-post of the notification is stale, which is "not yet" as well.
-     */
-    private fun expandOwnNotificationIfCollapsed(): Boolean {
-        try {
-            var node: UiObject2? = session.device.findObject(OWN_BODY)
-            repeat(MAX_ROW_DEPTH) {
-                val row = node ?: return false
-                if (row.resourceName == NOTIFICATION_ROW) {
-                    val expand = row.findObject(EXPAND_BUTTON) ?: return false
-                    if (expand.contentDescription == COLLAPSED) expand.click()
-                    return false
-                }
-                node = row.parent
-            }
-        } catch (_: StaleObjectException) {
-            return false
-        }
-        return false
-    }
-
-    /** The titles and texts the notification shade shows, for a failure message. */
-    private fun shade(): String {
-        val texts = session.device.findObjects(By.res("android", "title"))
-            .plus(session.device.findObjects(By.res("android", "text")))
-            .mapNotNull { node ->
-                try {
-                    node.text
-                } catch (_: StaleObjectException) {
-                    null
-                }
-            }
-        val expandButtons = session.device.findObjects(EXPAND_BUTTON).size
-        return "The shade shows $texts with $expandButtons expand buttons. ${session.screenState()}"
-    }
-
     private companion object {
-        val OWN_BODY: BySelector = By.textContains("Tracking ·")
-        val EXPAND_BUTTON: BySelector = By.res("android", "expand_button")
         const val ROUTE_TAB = "Route"
         const val HISTORY_TAB = "History"
-        const val SYSTEM_UI = "com.android.systemui"
-        const val NOTIFICATION_ROW = "$SYSTEM_UI:id/expandableNotificationRow"
-
-        /** The expand button's content description while its notification is collapsed (English, as on the AVD). */
-        const val COLLAPSED = "Expand"
-
-        /** How far up from the body text the notification's row can be (7 levels on the API 37 image). */
-        const val MAX_ROW_DEPTH = 10
     }
 }

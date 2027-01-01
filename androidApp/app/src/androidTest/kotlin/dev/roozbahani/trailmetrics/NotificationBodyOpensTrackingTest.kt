@@ -22,14 +22,10 @@ class NotificationBodyOpensTrackingTest {
     @Test
     fun tappingTheNotificationBodyOpensTheTrackingScreenOfTheLiveSession() {
         val device = session.device
-        device.openNotification()
-        val body = By.textContains("Tracking ·")
-        assertNotNull(
-            device.wait(Until.findObject(body), LiveSessionRule.WAIT_MS),
-            "the service's notification never appeared",
-        )
+        val shade = TrackingNotificationShade(session)
+        shade.open()
 
-        session.clickInShade(body, "the notification body could not be tapped")
+        shade.tapBody()
 
         assertNotNull(
             device.wait(Until.findObject(By.pkg(session.packageName).text("Pause")), LiveSessionRule.WAIT_MS),
