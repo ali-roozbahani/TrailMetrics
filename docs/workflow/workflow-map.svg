@@ -109,15 +109,15 @@
   <text class="label t-back" x="820" y="280">red: fix it, then all</text>
   <text class="label t-back" x="820" y="306">checks run again</text>
 
+  <path class="back" marker-end="url(#back)" d="M216 678V650Q216 640 226 640H260Q270 640 270 630V312Q270 302 280 302H505"/>
+  <text class="label t-back" x="380" y="319">the human asks for changes</text>
+
   <!-- Where work stops and waits for the human -->
   <path class="back" marker-end="url(#back)" d="M728 446H695"/>
   <path class="back" marker-end="url(#back)" d="M728 522H610Q600 522 600 512V477"/>
   <path class="ask" marker-end="url(#ask)" d="M508 446H255"/>
-  <path class="ask" marker-start="url(#ask)" marker-end="url(#ask)" d="M505 288H170Q160 288 160 298V415"/>
-  <text class="label t-ask" x="380" y="280">a question, its answer</text>
-  <path class="ask" marker-end="url(#ask)" d="M160 678V477"/>
-  <text class="label t-ask left" x="170" y="608">asks for</text>
-  <text class="label t-ask left" x="170" y="626">changes</text>
+  <path class="ask" marker-start="url(#ask)" marker-end="url(#ask)" d="M505 276H170Q160 276 160 286V415"/>
+  <text class="label t-ask" x="380" y="268">a question, its answer</text>
 
   <!-- Plan -->
   <g class="human" transform="translate(160 130)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Bring an idea</text><text class="sub" y="17">a wish, a bug, a next step</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">1</text></g>
@@ -131,7 +131,7 @@
   <!-- Verify -->
   <g class="check" transform="translate(820 370)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Quick checks</text><text class="sub" y="17">repo rules and lint</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">6</text></g>
   <g class="check" transform="translate(820 446)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Review</text><text class="sub" y="17">a separate AI, read-only</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">7</text></g>
-  <g class="check" transform="translate(820 522)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Full gate</text><text class="sub" y="17">the tests and builds</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">8</text></g>
+  <g class="check" transform="translate(820 522)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Full gate</text><text class="sub" y="17">tests, builds, UI tests</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">8</text></g>
   <g class="stop" transform="translate(600 446)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Stop and report</text><text class="sub" y="17">still red after 2 fixes</text></g>
   <g class="human" transform="translate(160 446)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Answer or decide</text><text class="sub" y="17">that work waits</text></g>
 
