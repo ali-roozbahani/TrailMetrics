@@ -20,11 +20,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowService
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** A tap on the notification's Pause or Resume, which reaches the service as a start with the button's action. */
@@ -123,8 +126,27 @@ class TrackingServiceButtonsAndroidHostTest : TrackingServiceButtonsFixture() {
         metricTexts.distancesAsked.clear()
 
         receiveFix()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
 
         assertEquals(1, metricTexts.distancesAsked.size, "one state must be drawn once")
+    }
+
+    @Test
+    fun `new metrics replace the notification at most every 10 s, and a button's answer at once`() {
+        val controller = recordingService()
+        val first = posted(NOTIFICATION_ID)
+
+        repeat(3) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+            receiveFix()
+        }
+        assertSame(first, posted(NOTIFICATION_ID), "replaced under the finger before 10 s")
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertNotSame(first, posted(NOTIFICATION_ID), "the metrics of the last fix never came")
+
+        controller.start(pause)
+        assertEquals("Running · Paused", posted(NOTIFICATION_ID)?.subText())
     }
 
     @Test

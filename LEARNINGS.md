@@ -1206,6 +1206,24 @@ rates with each other. Not tested on a device, where the system draws Live Activ
 of such a test: Pause and Resume update at once and start the 5 s again, so taps at a fixed time after Resume all
 come at the same distance from a redraw; a first run lost 0 of 95 that way and showed nothing.
 
+## An Android notification button's tap lost while the system swaps the custom views (2027-01-01)
+
+The Android counterpart of the entry above. Pause in the tracking notification sometimes did nothing. For a custom view
+in the decorated style, `Notification.java` sets `FLAG_REAPPLY_DISALLOWED`, so the system builds the views of every post
+anew, even of an unchanged one, and a button that is down when they are swapped in loses its press. The service posted
+on every location fix, each 3 s, and again two to four times around each button.
+
+Measured on the Android 17 emulator with a moving position (`adb emu geo fix`) and `input swipe` on one spot as the
+press; a delivered tap gives the service a new `lastStartId`. The swap comes about 300 ms after the post. Presses of
+200 ms that began 200 and 250 ms after a post were lost, those that began 300 and 350 ms after it were not, and none of
+the 7 presses far from a post, made in between, was lost. An earlier series of 8 presses of 340 ms that began up to
+170 ms after a post lost all 8. One press of 80 ms at such a moment opened the app instead.
+
+The app cannot see the press, so the loss can only be made rarer: `TrackingNotificationPace` posts new metrics at most
+every 10 s and a change of state or button at once. Traps of such a measurement: with a standing position nothing is
+posted and no tap is lost (0 of 8), and a press that opens the app closes the shade, so every later press fails: check
+before each press that the shade has the focus, and mix in presses far from a post.
+
 ## An unanswered location alert outlives its app and the reset (2026-12-08)
 
 The "use your location?" alert seen in the first Route UI test on CI (about 9 to 10 s into the test) came from an

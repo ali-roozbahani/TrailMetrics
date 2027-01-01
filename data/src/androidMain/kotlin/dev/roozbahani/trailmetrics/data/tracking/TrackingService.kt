@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dev.roozbahani.trailmetrics.data.R
@@ -15,6 +16,8 @@ import dev.roozbahani.trailmetrics.domain.tracking.pauseFromNotification
 import dev.roozbahani.trailmetrics.domain.tracking.resumeLiveOrStoredFromNotification
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +37,8 @@ class TrackingService : LifecycleService(), KoinComponent {
     private var trackingStateObservationJob: Job? = null
 
     private val startsInOrder = Mutex()
+
+    private val pace = TrackingNotificationPace()
 
     override fun onCreate() {
         super.onCreate()
@@ -115,8 +120,11 @@ class TrackingService : LifecycleService(), KoinComponent {
         // The notifier outlives this service, so the route's end can still be told once the service is gone. Started
         // here, with the manager built off the main thread; idempotent. Absent only where a test composes no notifier.
         getKoin().getOrNull<SessionEndedNotifier>()?.start(manager)
-        manager.currentState.collect { state ->
-            val notification = buildNotification(state, manager.sessionDetails.value?.activityType)
+        // A newer state takes the place of one that still waits for its turn.
+        manager.currentState.collectLatest { state ->
+            val activityType = manager.sessionDetails.value?.activityType
+            delay(pace.waitMillis(state, activityType, SystemClock.elapsedRealtime()))
+            val notification = buildNotification(state, activityType)
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.notify(NOTIFICATION_ID, notification)
         }
@@ -162,8 +170,11 @@ class TrackingService : LifecycleService(), KoinComponent {
         )
     }
 
-    private fun buildNotification(state: TrackingState, activityType: ActivityType?): Notification =
-        buildTrackingNotification(this, CHANNEL_ID, state, activityType, metricTexts)
+    /** For posting at once: [pace] counts from here. */
+    private fun buildNotification(state: TrackingState, activityType: ActivityType?): Notification {
+        pace.onPosted(state, activityType, SystemClock.elapsedRealtime())
+        return buildTrackingNotification(this, CHANNEL_ID, state, activityType, metricTexts)
+    }
 
     companion object {
         const val ACTION_STOP_TRACKING = "dev.roozbahani.trailmetrics.action.STOP_TRACKING"
