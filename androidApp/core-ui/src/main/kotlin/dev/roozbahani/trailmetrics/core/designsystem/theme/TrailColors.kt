@@ -12,6 +12,7 @@ class TrailColors(
     val onWarning: Color,
     val warningContainer: Color,
     val onWarningContainer: Color,
+    val warningText: Color,
     val waypoint: Color,
     val location: Color
 )

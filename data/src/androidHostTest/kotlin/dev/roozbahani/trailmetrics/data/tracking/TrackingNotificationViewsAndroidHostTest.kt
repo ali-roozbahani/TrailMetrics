@@ -306,7 +306,7 @@ internal class TrackingNotificationLookAndroidHostTest : TrackingNotificationVie
 
     @Test
     fun `the buttons have the light colors of the design tokens`() = assertButtonColors(
-        pause = 0xFF251A00,
+        pause = 0xFF7A5900,
         resume = 0xFF1B6D24,
         stop = 0xFFBA1A1A
     )

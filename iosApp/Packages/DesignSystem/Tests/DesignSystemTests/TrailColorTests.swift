@@ -39,6 +39,7 @@ final class TrailColorTests: XCTestCase {
             .surfaceContainer: ["#EEEEE8", "#1E201D"],
             .warning: ["#F4BF2A", "#F4BF2A"],
             .onWarning: ["#3F2E00", "#3F2E00"],
+            .warningText: ["#7A5900", "#FFDF99"],
             .location: ["#1A73E8", "#4F93FA"]
         ]
         for (role, lightAndDark) in expected {
@@ -109,6 +110,7 @@ final class TrailColorTests: XCTestCase {
         .onWarning: TrailColor.onWarning,
         .warningContainer: TrailColor.warningContainer,
         .onWarningContainer: TrailColor.onWarningContainer,
+        .warningText: TrailColor.warningText,
         .waypoint: TrailColor.waypoint,
         .location: TrailColor.location,
         .scrim: TrailColor.scrim

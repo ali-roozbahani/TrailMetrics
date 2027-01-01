@@ -64,7 +64,7 @@ private struct TrackingLockScreenView: View {
                 TrackingStoppedText()
             } else {
                 MetricsRow(state: context.state)
-                ControlsRow(status: context.state.status, pauseColor: TrailColor.onWarningContainer)
+                ControlsRow(status: context.state.status, pauseColor: TrailColor.warningText)
             }
         }
         .padding(.horizontal, TrailSpacing.space4)

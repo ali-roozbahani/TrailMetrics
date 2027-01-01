@@ -90,6 +90,7 @@ internal val LightTrailColors = TrailColors(
     onWarning = OnWarningLight,
     warningContainer = WarningContainerLight,
     onWarningContainer = OnWarningContainerLight,
+    warningText = WarningTextLight,
     waypoint = WaypointLight,
     location = LocationLight,
 )
@@ -99,6 +100,7 @@ internal val DarkTrailColors = TrailColors(
     onWarning = OnWarningDark,
     warningContainer = WarningContainerDark,
     onWarningContainer = OnWarningContainerDark,
+    warningText = WarningTextDark,
     waypoint = WaypointDark,
     location = LocationDark,
 )
