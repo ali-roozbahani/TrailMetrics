@@ -4,7 +4,7 @@ design_id: notification
 roadmap_step: P8
 board_records: notification-controls
 
-Source of the visuals: `design/notification/index.html` (Android notification and iOS Live Activity, light and dark). Colors, type, spacing and radii: `design/tokens.json`; no new token. Where `index.html` and this spec differ, this spec wins. State ids are stable: plans and reviews refer to `design/notification/spec.md#<state-id>`.
+Source of the visuals: `design/notification/index.html` (Android notification and iOS Live Activity, light and dark). Colors, type, spacing and radii: `design/tokens.json`, with one new token `warning-text` (light `#7a5900`, dark `#ffdf99`). Where `index.html` and this spec differ, this spec wins. State ids are stable: plans and reviews refer to `design/notification/spec.md#<state-id>`.
 
 ## Goal
 
@@ -24,7 +24,7 @@ Both platforms, top to bottom:
 
 1. Header: the activity type's name (Running, Cycling, Walking) and, when there is one, the state text. iOS: the activity icon and the name at the start, the state text at the end. Android: both in the system's header row, next to the app name (no row of their own).
 2. Metrics: three equal cells, Distance, Time, Speed: the value (16), under it a 12 icon and the label (11). Icons as on the Tracking screen (route, clock, gauge). Values use tabular digits and are formatted as in the app.
-3. Controls: on a row of their own, centered, two bold text buttons without fill, border or icon: Pause (`on-warning-container`) or Resume (`primary`), then Stop (`error`). In the Dynamic Island, which is always dark, the dark values are used, and Pause is `warning`.
+3. Controls: on a row of their own, centered, two bold text buttons without fill, border or icon: Pause (`warning-text`) or Resume (`primary`), then Stop (`error`). In the Dynamic Island, which is always dark, the dark values are used, and Pause is `warning`.
 
 Text and background come from the system (Android notification) or `surface-container` and `on-surface` (iOS, as today). The button colors come from the tokens.
 
