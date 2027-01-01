@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1020" role="img" aria-labelledby="map-title map-desc">
+  <title id="map-title">How TrailMetrics is built: who does what, from an idea to merged software</title>
+  <desc id="map-desc">Four columns (Human, Chat Claude, Agent, Checks) and five phases from top to bottom (plan, build, verify, ship, follow up). The same steps, with their rules, are in docs/workflow/workflow-map.md.</desc>
+
+  <!-- Edited by hand. Columns: centers x = 160, 380, 600, 820. Cards: 184 x 56, placed by their center with translate().
+       Arrows are drawn before the cards. Keep the numbers equal to the ones in workflow-map.md. -->
+  <style>
+    svg {
+      --bg: #ffffff; --card: #ffffff; --text: #1f2328; --muted: #57606a; --line: #6e7781; --rule: #d0d7de; --on: #ffffff; --tint: .09;
+      --human: #b35900; --chat: #8250df; --agent: #0969da; --check: #1a7f37; --back: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #a5afba; --line: #8b949e; --rule: #30363d; --on: #0d1117; --tint: .13;
+        --human: #f0a35e; --chat: #bc8cff; --agent: #58a6ff; --check: #3fb950; --back: #ff7b72;
+      }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: var(--text); text-anchor: middle; }
+    .name { font-size: 18px; font-weight: 700; }
+    .title { font-size: 16px; font-weight: 600; }
+    .sub { font-size: 13.5px; fill: var(--muted); }
+    .num { font-size: 12px; font-weight: 700; fill: var(--on); }
+    .phase { font-size: 12px; font-weight: 700; letter-spacing: 3px; fill: var(--muted); }
+    .label { font-size: 13px; fill: var(--muted); }
+    .left { text-anchor: start; }
+    .human { --c: var(--human); } .chat { --c: var(--chat); } .agent { --c: var(--agent); } .check { --c: var(--check); } .stop { --c: var(--back); }
+    .lane { fill: var(--c); opacity: var(--tint); }
+    .icon { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .card { fill: var(--card); stroke: var(--c); stroke-width: 2; }
+    .dot { fill: var(--c); }
+    .rule { stroke: var(--rule); stroke-dasharray: 2 5; }
+    .go, .back, .ask { fill: none; stroke: var(--line); stroke-width: 2; }
+    .back { stroke: var(--back); stroke-dasharray: 6 4; }
+    .ask { stroke: var(--human); stroke-dasharray: 6 4; }
+    .t-back { fill: var(--back); } .t-ask { fill: var(--human); }
+    .h-go { fill: var(--line); } .h-back { fill: var(--back); } .h-ask { fill: var(--human); }
+  </style>
+  <defs>
+    <marker id="go" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="h-go" d="M0 0L8 4L0 8z"/></marker>
+    <marker id="back" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="h-back" d="M0 0L8 4L0 8z"/></marker>
+    <marker id="ask" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="h-ask" d="M0 0L8 4L0 8z"/></marker>
+  </defs>
+
+  <rect width="1000" height="1020" rx="12" style="fill: var(--bg)"/>
+
+  <!-- Columns -->
+  <g class="human">
+    <rect class="lane" x="56" y="12" width="208" height="954" rx="14"/>
+    <g class="icon" transform="translate(98 43)"><circle cy="-5" r="5"/><path d="M-9 10c0-6 4-9 9-9s9 3 9 9"/></g>
+    <text class="name" x="172" y="42">Human</text><text class="sub" x="172" y="62">decides, approves</text>
+  </g>
+  <g class="chat">
+    <rect class="lane" x="276" y="12" width="208" height="954" rx="14"/>
+    <g class="icon" transform="translate(308 43)"><path d="M-10-9h20v14H-1l-5 5V5h-4z"/></g>
+    <text class="name" x="392" y="42">Chat Claude</text><text class="sub" x="392" y="62">designs, reads along</text>
+  </g>
+  <g class="agent">
+    <rect class="lane" x="496" y="12" width="208" height="954" rx="14"/>
+    <g class="icon" transform="translate(546 45)"><rect x="-10" y="-7" width="20" height="15" rx="4"/><path d="M0-7v-5M-4 0v1M4 0v1"/></g>
+    <text class="name" x="612" y="42">Agent</text><text class="sub" x="612" y="62">builds, ships</text>
+  </g>
+  <g class="check">
+    <rect class="lane" x="716" y="12" width="208" height="954" rx="14"/>
+    <g class="icon" transform="translate(762 43)"><path d="M0-11l9 4v6c0 6-4 9-9 11-5-2-9-5-9-11v-6z"/><path d="M-4 0l3 3 5-6"/></g>
+    <text class="name" x="832" y="42">Checks</text><text class="sub" x="832" y="62">stop bad work</text>
+  </g>
+
+  <!-- Phases -->
+  <path class="rule" d="M34 84H936M34 246H936M34 328H936M34 577H936M34 882H936"/>
+  <text class="phase" transform="translate(44 165) rotate(-90)">PLAN</text>
+  <text class="phase" transform="translate(44 287) rotate(-90)">BUILD</text>
+  <text class="phase" transform="translate(44 452) rotate(-90)">VERIFY</text>
+  <text class="phase" transform="translate(44 724) rotate(-90)">SHIP</text>
+  <text class="phase" transform="translate(44 924) rotate(-90)">LEARN</text>
+
+  <!-- The way forward -->
+  <g class="go" marker-end="url(#go)">
+    <path d="M252 130H285"/>
+    <path d="M380 158V188Q380 198 370 198H255"/>
+    <path d="M252 214H505"/>
+    <path d="M600 234V257"/>
+    <path d="M600 316V360Q600 370 610 370H725"/>
+    <path d="M820 398V415"/>
+    <path d="M820 474V491"/>
+    <path d="M820 550V553Q820 563 810 563H610Q600 563 600 573V593"/>
+    <path d="M692 624H725"/>
+    <path d="M820 652V696Q820 706 810 706H697"/>
+    <path d="M506 706H475"/>
+    <path d="M288 706H255"/>
+    <path d="M600 734V757"/>
+    <path d="M160 734V835"/>
+    <path d="M600 816V835"/>
+    <path d="M820 864V893"/>
+    <path d="M728 924H695"/>
+    <path d="M508 924H255"/>
+  </g>
+  <text class="label" x="490" y="695">no</text>
+  <text class="label left" x="608" y="751">yes</text>
+
+  <!-- The two loops: the next pull request, the next round -->
+  <path class="go" marker-end="url(#go)" d="M924 851H964Q974 851 974 841V216Q974 206 964 206H695"/>
+  <text class="label" x="820" y="198">follow-ups: the next</text>
+  <text class="label" x="820" y="224">pull request in the queue</text>
+  <path class="go" marker-end="url(#go)" d="M160 952V968Q160 978 150 978H28Q18 978 18 968V140Q18 130 28 130H65"/>
+
+  <!-- Where work goes back -->
+  <path class="back" d="M912 370H948M912 446H948M912 522H948M912 624H938Q948 624 948 614V298"/>
+  <path class="back" marker-end="url(#back)" d="M948 298Q948 288 938 288H695"/>
+  <text class="label t-back" x="820" y="280">red: fix it, then all</text>
+  <text class="label t-back" x="820" y="306">checks run again</text>
+
+  <path class="back" marker-end="url(#back)" d="M216 678V650Q216 640 226 640H260Q270 640 270 630V312Q270 302 280 302H505"/>
+  <text class="label t-back" x="380" y="319">the human asks for changes</text>
+
+  <!-- Where work stops and waits for the human -->
+  <path class="back" marker-end="url(#back)" d="M728 446H695"/>
+  <path class="back" marker-end="url(#back)" d="M728 522H610Q600 522 600 512V477"/>
+  <path class="ask" marker-end="url(#ask)" d="M508 446H255"/>
+  <path class="ask" marker-start="url(#ask)" marker-end="url(#ask)" d="M505 276H170Q160 276 160 286V415"/>
+  <text class="label t-ask" x="380" y="268">a question, its answer</text>
+
+  <!-- Plan -->
+  <g class="human" transform="translate(160 130)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Bring an idea</text><text class="sub" y="17">a wish, a bug, a next step</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">1</text></g>
+  <g class="chat" transform="translate(380 130)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Design it</text><text class="sub" y="17">questions, spec, mockup</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">2</text></g>
+  <g class="human" transform="translate(160 206)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Approve and start</text><text class="sub" y="17">what and why, not how</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">3</text></g>
+  <g class="agent" transform="translate(600 206)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Get ready</text><text class="sub" y="17">fresh main, nothing red</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">4</text></g>
+
+  <!-- Build -->
+  <g class="agent" transform="translate(600 288)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Build</text><text class="sub" y="17">code, tests and docs</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">5</text></g>
+
+  <!-- Verify -->
+  <g class="check" transform="translate(820 370)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Quick checks</text><text class="sub" y="17">repo rules and lint</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">6</text></g>
+  <g class="check" transform="translate(820 446)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Review</text><text class="sub" y="17">a separate AI, read-only</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">7</text></g>
+  <g class="check" transform="translate(820 522)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Full gate</text><text class="sub" y="17">tests, builds, UI tests</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">8</text></g>
+  <g class="stop" transform="translate(600 446)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Stop and report</text><text class="sub" y="17">still red after 2 fixes</text></g>
+  <g class="human" transform="translate(160 446)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Answer or decide</text><text class="sub" y="17">that work waits</text></g>
+
+  <!-- Ship -->
+  <g class="agent" transform="translate(600 624)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Open pull request</text><text class="sub" y="17">with proof of what ran</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">9</text></g>
+  <g class="check" transform="translate(820 624)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Checks on GitHub</text><text class="sub" y="17">the repo rules again</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">10</text></g>
+  <g class="agent" transform="translate(600 706)"><path class="card" d="M-94 0L-76-28H76L94 0L76 28H-76z"/><text class="title" y="-3">Merge it alone?</text><text class="sub" y="17">if 6 conditions hold</text><circle class="dot" cx="-82" cy="-24" r="11"/><text class="num" x="-82" y="-20">11</text></g>
+  <g class="chat" transform="translate(380 706)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Read the diff</text><text class="sub" y="17">before the human merges</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">12</text></g>
+  <g class="human" transform="translate(160 706)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Merge</text><text class="sub" y="17">protected files, big work</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">13</text></g>
+  <g class="agent" transform="translate(600 788)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Merge</text><text class="sub" y="17">everything else</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">14</text></g>
+  <rect x="56" y="838" width="868" height="26" rx="13" style="fill: var(--line)"/>
+  <text x="490" y="856" style="fill: var(--on); font-size: 14px; font-weight: 700">main: one pull request at a time</text>
+
+  <!-- Learn -->
+  <g class="check" transform="translate(820 924)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Test main</text><text class="sub" y="17">red stops all work</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">15</text></g>
+  <g class="agent" transform="translate(600 924)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Report</text><text class="sub" y="17">and ideas to improve</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">16</text></g>
+  <g class="human" transform="translate(160 924)"><rect class="card" x="-92" y="-28" width="184" height="56" rx="12"/><text class="title" y="-3">Try it and decide</text><text class="sub" y="17">accept, or a next round</text><circle class="dot" cx="-92" cy="-28" r="11"/><text class="num" x="-92" y="-24">17</text></g>
+
+  <!-- Legend -->
+  <path class="go" marker-end="url(#go)" d="M196 999H232"/><text class="label left" x="242" y="1003">goes on</text>
+  <path class="back" marker-end="url(#back)" d="M388 999H424"/><text class="label left" x="434" y="1003">goes back or stops</text>
+  <path class="ask" marker-end="url(#ask)" d="M650 999H686"/><text class="label left" x="696" y="1003">needs the human</text>
+</svg>

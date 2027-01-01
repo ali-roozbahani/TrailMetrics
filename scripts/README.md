@@ -34,7 +34,7 @@ a line names a file that does not exist. Each script's header says how to run it
 - `scripts/lib/project-config.sh`: the only reader of the project's settings, `config/workflow/project.json` (accounts, agents, required checks, platforms and their UI suites, secret files, shared daemons, open skill folders): sourced by the Bash scripts, or run with `--get <key>` and `--list <key>`; it finds the project from git and fails closed (non-zero, one line on stderr, nothing on stdout); `--self-test`.
 - `scripts/check-workflow-config.sh`: `--validate` fails when a file in `config/workflow/` has the wrong form or does not fit the repository; `--base <ref>` prints one `WEAKER <file>: <what>: <old> -> <new>` line per setting that became weaker since that commit (for the reviewer; it does not fail on them); `--root <dir>` judges another tree; a gate step runs both; `--self-test`.
 - `scripts/check-workflow-config.py`: the implementation behind `check-workflow-config.sh`.
-- `scripts/check-kover-floors.sh`: the Kover floors in `config/kover-floors.properties` only go up.
+- `scripts/check-kover-floors.sh`: the Kover floors in `config/kover-floors.properties` only go up, and the coverage table of `README.md` shows them and the iOS ones.
 - `scripts/check-kover-floors.py`: the implementation behind `check-kover-floors.sh`.
 - `scripts/check-ios-coverage.sh`: the iOS packages' logic-file line coverage against `config/ios-package-coverage-floors.properties` (`--results`, after the package tests), and that file's floors only go up (`--base`).
 - `scripts/check-ios-coverage.py`: the implementation behind `check-ios-coverage.sh`.

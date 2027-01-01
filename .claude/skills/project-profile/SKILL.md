@@ -135,6 +135,19 @@ The epic PR's description, with this project's run record folder, as `epic-orche
 - Today no record of `BOARD.md` is planned like an epic. The last one, the Figma design system record, was deleted at the
   owner's request on 2026-12-16.
 
+## Workflow map
+
+The map of the workflow has three parts, which say the same and change together (the rule: `pr-workflow`, Boundaries, "The workflow map
+follows the workflow"):
+
+- `docs/workflow/workflow-map.svg`: the picture, edited by hand as text. Its step numbers are those of the page.
+- `docs/workflow/workflow-map.md`: every step with what it does, where it goes back or stops, and the file that holds its rule.
+- `README.md`, "How it is built": the picture and a short text.
+
+It says "Human", never "You", and has no animation (owner decision of 2026-12-31). Chat Claude's reading of the diff before the owner merges
+(step 12) is the owner's practice: the map shows it although no rule says it. After a change of the picture, look at it rendered,
+light and dark (a browser follows `prefers-color-scheme`), and show the owner both.
+
 ## Performance
 
 `scripts/perf/measure-scope.sh --base <merge-base>` is this project's measurement check, and `docs/performance/README.md`, "When to
