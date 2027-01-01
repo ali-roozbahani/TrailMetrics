@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2026-12-25.
+Owner: Ali. Last updated: 2027-01-01.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -31,7 +31,7 @@ The same order for every step. A step with no design (for example P2) skips item
 
 Every link runs both ways and uses stable ids, so each side can be checked against the other.
 
-- **Step id**: `P1` to `P9`, `W1` to `W7` (this file).
+- **Step id**: `P1` to `P10`, `W1` to `W7` (this file).
 - **Design id**: the folder name under `design/` (`route`, `tracking`, ...). The first lines of its `spec.md` hold `design_id`, `roadmap_step` and `board_records`.
 - **Board record id**: the record name. Each record holds `roadmap_step`, `design_ids` and, once planned, `epic`.
 - **Epic id**: the plan file name under `docs/epics/`. Its header holds `roadmap_step`, `design_ids` and `board_records`.
@@ -57,7 +57,7 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2026-12-31)
+## Where we stand (2027-01-01)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
@@ -69,7 +69,8 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - Dependency alerts are triaged: research only, no updates before the first release.
 - A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
 - Tracking matches its design on both apps, in 2D and 3D, portrait and landscape (P5, #736; last change #769). The owner accepted and closed P5 on 2026-12-31. Not checked on a device: the 2D versus 3D ride test with battery, and what P5 names below.
-- Not started: P7 to P9. No Google Play Developer account yet.
+- Notifications (P8) is started: its design is delivered in `design/notification/`.
+- Not started: P7, P9 and P10. No Google Play Developer account yet.
 
 ## Fixed decisions
 
@@ -83,7 +84,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 
 ## Product track (phase 1)
 
-Suggested order: P1, P2, P3, P6, P4, P5, P8, P7, P9. Ids stay stable; the order may change by owner decision.
+Suggested order: P1, P2, P3, P6, P4, P5, P8, P10, P7, P9. Ids stay stable; the order may change by owner decision.
 P9 preparation items (Play account, privacy policy) start early because they take days.
 
 ### P1 Route redesign
@@ -138,10 +139,17 @@ Design: `design/tracking/` (delivered). Board: `tracking-redesign` (an epic); `a
 - Note (owner, 2026-12-24): an open repeated line that is started midway may never count as completed, because route progress only looks 10 points ahead.
 
 ### P8 Notifications
-Design: to be made (notification layout and states). Board: none yet.
+Design: `design/notification/` (delivered). Board: `notification-controls` (one task, no epic: owner decision of 2027-01-01).
 - [ ] On both platforms the tracking notification shows state-dependent buttons: recording shows Pause and Stop; paused shows Resume and Stop.
 - [ ] Buttons work with the app in the background and with the screen locked.
 - [ ] Tests for each state; owner checked it on real devices.
+
+### P10 APK on GitHub Releases
+Design: none needed. Board: none yet. Added by owner decision of 2027-01-01.
+- [ ] A signed release APK is attached to a GitHub release of this repository.
+- [ ] The README links to the latest release.
+- [ ] The Maps keys in that APK are restricted to the app and its release certificate.
+- [ ] The owner has installed it from the release page on a physical phone.
 
 ### P7 Statistics screen
 Design: to be made. Board: none yet.
