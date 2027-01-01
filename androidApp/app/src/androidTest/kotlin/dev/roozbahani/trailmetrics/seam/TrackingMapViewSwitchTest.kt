@@ -4,7 +4,6 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.graphics.PointF
 import android.graphics.Rect
-import android.os.Build
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -160,14 +159,7 @@ class RestoredTrackingMap(private val fakeEdges: FakeEdgesRule) {
     /** Whether the map offers Re-center. */
     fun isMovedByHand(): Boolean = isShown(By.text("Re-center"))
 
-    /**
-     * Read from the screen itself: Compose tells UiAutomator of no changed text or label (only a real accessibility
-     * service), so without the clearing an old one can stay in UiAutomator's cache for the whole wait.
-     */
-    private fun isShown(selector: BySelector): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) instrumentation.uiAutomation.clearCache()
-        return device.hasObject(selector.pkg(packageName))
-    }
+    private fun isShown(selector: BySelector): Boolean = device.findFresh(selector.pkg(packageName)) != null
 
     fun switchTo(view: String) {
         waitFor(By.desc("Switch to $view"), "no $view button").click()

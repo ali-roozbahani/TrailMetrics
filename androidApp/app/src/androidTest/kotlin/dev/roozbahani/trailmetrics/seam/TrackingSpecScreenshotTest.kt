@@ -9,7 +9,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import dev.roozbahani.trailmetrics.MainActivity
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.Coordinates
@@ -150,7 +149,7 @@ class TrackingSpecScreenshotTest {
                 awaitRelease()
                 repeat(UPDATES_OF_AN_ISSUE) { emit(LocationUpdate.Unavailable(RouteError.LocationUnavailable())) }
             },
-            { emit(fix(RECORDED_PATH.first())) }
+            { emit(fix(RECORDED_PATH.first(), accuracyMeters = 5f)) }
         )
         launchApp(look, location) {
             waitFor(By.text("Running"), "no activity type Running").click()
@@ -226,7 +225,7 @@ class TrackingSpecScreenshotTest {
         waitFor(By.text("Save"), "no tracking.stop-sheet")
         shot("tracking.stop-sheet")
         // Large text: Discard can be below the sheet's edge.
-        if (!device.hasObject(By.text("Discard"))) {
+        if (device.findFresh(By.text("Discard")) == null) {
             device.swipe(centerX(), device.displayHeight * 4 / 5, centerX(), device.displayHeight / 4, SWIPE_STEPS)
         }
         waitFor(By.text("Discard"), "no Discard in the sheet").click()
@@ -324,10 +323,10 @@ class TrackingSpecScreenshotTest {
         ScreenPixels(checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }, density)
 
     private fun waitFor(selector: BySelector, message: String): UiObject2 =
-        device.wait(Until.findObject(selector.pkg(packageName)), WAIT_MS) ?: failWithPicture(message)
+        device.waitForFresh(selector.pkg(packageName), WAIT_MS) ?: failWithPicture(message)
 
     private fun gone(selector: BySelector, message: String) {
-        if (!device.wait(Until.gone(selector.pkg(packageName)), WAIT_MS)) failWithPicture(message)
+        if (!device.waitUntilGoneFresh(selector.pkg(packageName), WAIT_MS)) failWithPicture(message)
     }
 
     private fun waitUntil(message: String, condition: () -> Boolean) {
@@ -384,7 +383,11 @@ class TrackingSpecScreenshotTest {
 
     private fun List<List<Coordinates>>.toScripts() =
         map<_, suspend FlowCollector<LocationUpdate>.(suspend () -> Unit) -> Unit> { fixes ->
-            { fixes.forEach { emit(fix(it)) } }
+            {
+                fixes.forEach { emit(fix(it)) }
+                // One more at the last place, whose accuracy lets the app show the speed it reports.
+                emit(fix(fixes.last(), accuracyMeters = 5f))
+            }
         }.toTypedArray()
 
     private class SavedProfile : UserProfileRepository {
@@ -420,9 +423,12 @@ class TrackingSpecScreenshotTest {
         val PORTRAIT_PAN = (0.3f to 0.5f) to (0.6f to 0.6f)
         val LANDSCAPE_PAN = (0.2f to 0.72f) to (0.38f to 0.66f)
 
-        /** Without an accuracy: the fixes of a script come at once, and with one they would be jumps, not steps. */
-        fun fix(at: Coordinates) =
-            LocationUpdate.Success(at, speedMetersPerSecond = 2.8f, accuracyMeters = null)
+        /**
+         * Without an accuracy: the fixes of a script come at once, and with one they would be jumps, not steps. The app
+         * then computes the speed from the time between them, which is next to none.
+         */
+        fun fix(at: Coordinates, accuracyMeters: Float? = null) =
+            LocationUpdate.Success(at, speedMetersPerSecond = 2.8f, accuracyMeters = accuracyMeters)
 
         // The same run as shared-uitest's `UiTestFixtures.plannedSession`, so both apps' pictures show the same.
         val PLANNED_ROUTE = listOf(

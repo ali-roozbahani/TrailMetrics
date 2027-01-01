@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,7 +12,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import dev.roozbahani.trailmetrics.MainActivity
 import dev.roozbahani.trailmetrics.domain.model.ActivityRecord
 import dev.roozbahani.trailmetrics.domain.model.ActivityType
@@ -209,10 +207,10 @@ class RouteSpecScreenshotTest {
     private fun repeatShots(dark: Boolean) {
         waitFor(By.text(LOCATING), "no repeat.locating panel")
         shot(dark, "repeat.locating")
-        fixUntil(TOO_FAR_LOCATION, "no repeat.too-far warning") { device.hasObject(By.text(TOO_FAR)) }
+        fixUntil(TOO_FAR_LOCATION, "no repeat.too-far warning") { device.findFresh(By.text(TOO_FAR)) != null }
         shot(dark, "repeat.too-far")
         fixUntil(REPEATED_LOOP.first(), "the warning stays near the line") {
-            !device.hasObject(By.text(TOO_FAR)) && !device.hasObject(By.text(LOCATING))
+            device.findFresh(By.text(TOO_FAR)) == null && device.findFresh(By.text(LOCATING)) == null
         }
         shot(dark, "repeat.near")
         waitFor(By.text("Walking"), "no activity type Walking").click()
@@ -221,8 +219,7 @@ class RouteSpecScreenshotTest {
     }
 
     /**
-     * Sends the fix until [isShown]: one sent before the screen listens is lost. Each look reads the accessibility tree
-     * anew: UiAutomation's cache has kept a panel that the screen no longer showed.
+     * Sends the fix until [isShown]: one sent before the screen listens is lost.
      */
     private fun fixUntil(location: Coordinates, message: String, isShown: () -> Boolean) {
         val deadline = System.currentTimeMillis() + WAIT_MS
@@ -232,7 +229,6 @@ class RouteSpecScreenshotTest {
                 LocationUpdate.Success(location, speedMetersPerSecond = null, accuracyMeters = 5f)
             )
             device.waitForIdle()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) instrumentation.uiAutomation.clearCache()
         }
     }
 
@@ -379,7 +375,7 @@ class RouteSpecScreenshotTest {
         val name = name(dark, "route.routed", large)
         val deadline = System.currentTimeMillis() + WAIT_MS
         var problem: String? = "not looked at yet"
-        while (problem != null && !device.hasObject(By.pkg(packageName).text("Start"))) {
+        while (problem != null && device.findFresh(By.pkg(packageName).text("Start")) == null) {
             if (System.currentTimeMillis() > deadline) fail("no route.routed panel after the release: $problem")
             problem = routeLineProblem(capture(), dark, name)
         }
@@ -490,7 +486,7 @@ class RouteSpecScreenshotTest {
 
     /** Waits for [selector]; if it never comes, keeps the screen as `failed-<message>.png` and fails with [message]. */
     private fun waitFor(selector: BySelector, message: String): UiObject2 =
-        device.wait(Until.findObject(selector), WAIT_MS) ?: failWithPicture(message)
+        device.waitForFresh(selector, WAIT_MS) ?: failWithPicture(message)
 
     private fun failWithPicture(message: String): Nothing {
         val folder = InstrumentationRegistry.getArguments().getString(OUTPUT_ARGUMENT)
