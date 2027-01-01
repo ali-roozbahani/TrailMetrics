@@ -32,6 +32,10 @@ class FakeLocationRepository(
     private val updates = MutableSharedFlow<LocationUpdate>(extraBufferCapacity = 64)
     override suspend fun getCurrentLocation(): Result<Coordinates> = current
     override fun observeLocationUpdates(): Flow<LocationUpdate> = updates
+
+    /** How many collections of [observeLocationUpdates] run now. */
+    val activeUpdateCollectors: Int get() = updates.subscriptionCount.value
+
     fun emit(update: LocationUpdate) = check(updates.tryEmit(update)) { "buffer is full" }
 }
 

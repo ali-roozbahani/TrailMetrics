@@ -15,4 +15,7 @@ class OffMainLazy<T>(
     private val ioDispatcher: CoroutineDispatcher
 ) {
     suspend fun get(): T = if (value.isInitialized()) value.value else withContext(ioDispatcher) { value.value }
+
+    /** The value when somebody has built it, for a caller that cannot wait; builds nothing. */
+    fun getIfBuilt(): T? = if (value.isInitialized()) value.value else null
 }

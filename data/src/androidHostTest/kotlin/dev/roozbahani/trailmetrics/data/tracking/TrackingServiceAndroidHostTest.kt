@@ -2,12 +2,10 @@ package dev.roozbahani.trailmetrics.data.tracking
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.ActivityInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import dev.roozbahani.trailmetrics.data.fakes.FakeClock
@@ -68,10 +66,12 @@ open class TrackingServiceHostFixture {
 
     protected val locationRepository = FakeLocationRepository()
 
+    protected val serviceLauncher = FakeTrackingServiceLauncher()
+
     protected val manager = TrackingSessionManager(
         locationRepository = locationRepository,
         updateTrackingStateUseCase = UpdateTrackingStateUseCase(),
-        trackingServiceLauncher = FakeTrackingServiceLauncher(),
+        trackingServiceLauncher = serviceLauncher,
         speedCalculator = SpeedCalculator(),
         clock = FakeClock(),
         logger = fakeLogger,
@@ -84,7 +84,7 @@ open class TrackingServiceHostFixture {
 
     @Before
     fun setUp() {
-        registerLauncherActivity()
+        TestLauncherActivity(context).register()
     }
 
     @After
@@ -94,11 +94,16 @@ open class TrackingServiceHostFixture {
         managerScope.cancel()
     }
 
-    protected fun startGraph(extra: Module = module {}) {
+    /** A [lazyManager] that is not built yet, with a dispatcher the test runs, is a new process. */
+    protected fun startGraph(
+        extra: Module = module {},
+        lazyManager: OffMainLazy<TrackingSessionManager> =
+            OffMainLazy(lazyOf(manager), UnconfinedTestDispatcher(scheduler))
+    ) {
         startKoin {
             modules(
                 module {
-                    single { OffMainLazy(lazyOf(manager), UnconfinedTestDispatcher(scheduler)) }
+                    single { lazyManager }
                     single<Logger> { fakeLogger }
                     single<NotificationMetricTexts> { metricTexts }
                 },
@@ -107,29 +112,12 @@ open class TrackingServiceHostFixture {
         }
     }
 
-    // The launcher Activity of the app module, which the notifications' intents target.
-    protected fun registerLauncherActivity() {
-        val launcherActivity = ComponentName(context.packageName, "${context.packageName}.MainActivity")
-        shadowOf(context.packageManager).run {
-            addOrUpdateActivity(
-                ActivityInfo().apply {
-                    packageName = launcherActivity.packageName
-                    name = launcherActivity.className
-                }
-            )
-            addIntentFilterForActivity(
-                launcherActivity,
-                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
-            )
-        }
-    }
-
     protected fun createdService(): ServiceController<TrackingService> =
         Robolectric.buildService(TrackingService::class.java).create().also { services += it }
 
     /** Starts the service as the launcher does (with an intent) or as the system restarts it (with none). */
-    protected fun ServiceController<TrackingService>.startCommand(intent: Intent?): Int {
-        val result = get().onStartCommand(intent, 0, 1)
+    protected fun ServiceController<TrackingService>.startCommand(intent: Intent?, startId: Int = 1): Int {
+        val result = get().onStartCommand(intent, 0, startId)
         shadowOf(Looper.getMainLooper()).idle()
         return result
     }
@@ -137,6 +125,16 @@ open class TrackingServiceHostFixture {
     protected fun posted(id: Int): Notification? = shadowOf(notificationManager).getNotification(id)
 
     protected fun Notification.text(): String? = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+
+    protected fun Notification.subText(): String? = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+
+    /** A location for the running session: its first one ends the wait. */
+    protected fun receiveFix() {
+        locationRepository.emit(
+            LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     protected fun postPlaceholder(id: Int) {
         notificationManager.notify(id, Notification.Builder(context, "placeholder").build())
@@ -196,37 +194,38 @@ class TrackingServiceAndroidHostTest : TrackingServiceHostFixture() {
         startGraph()
         val controller = createdService()
         controller.startCommand(Intent())
-        assertEquals("Setting up...", posted(NOTIFICATION_ID)?.text())
+        assertEquals("Finding your location…", posted(NOTIFICATION_ID)?.subText())
 
         manager.start(Coordinates(47.0, 8.0), ActivityType.Running)
-        // The recorded time, and with it the chronometer, starts at the first fix.
-        locationRepository.emit(
-            LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
-        )
         shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Running · Finding your location…", posted(NOTIFICATION_ID)?.subText())
 
+        receiveFix()
         val tracking = assertNotNull(posted(NOTIFICATION_ID))
-        assertEquals("Tracking · 850 m", tracking.text())
-        assertTrue(tracking.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals("Running", tracking.subText())
+        assertEquals("850 m · 01:00 · 10.1 km/h", tracking.text())
 
         manager.pause()
         shadowOf(Looper.getMainLooper()).idle()
-
         val paused = assertNotNull(posted(NOTIFICATION_ID))
-        assertEquals("Paused · 850 m · 01:00", paused.text())
-        assertFalse(paused.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals("Running · Paused", paused.subText())
     }
 
     @Test
-    fun `the Stop action opens the app with the authorized stop action, the body with the open action`() {
+    fun `Stop opens the app with the authorized stop action, the body with the open action`() {
         startGraph()
         val controller = createdService()
         controller.startCommand(Intent())
         val notification = assertNotNull(shadowOf(controller.get()).lastForegroundNotification)
 
-        val stop = notification.actions.single()
-        assertEquals("Stop", stop.title.toString())
-        val stopIntent = shadowOf(stop.actionIntent).savedIntent
+        // Asked for without creating it: the one the notification carries.
+        val stop = PendingIntent.getActivity(
+            context,
+            0,
+            launchIntent(context).setAction(TrackingService.ACTION_STOP_TRACKING),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = shadowOf(assertNotNull(stop, "no Stop")).savedIntent
         assertEquals(TrackingService.ACTION_STOP_TRACKING, stopIntent.action)
         assertTrue(StopTrackingAuthorization.isAuthorized(stopIntent))
         assertEquals("${context.packageName}.MainActivity", stopIntent.component?.className)
@@ -304,7 +303,7 @@ class TrackingServiceRestartAndroidHostTest : TrackingServiceHostFixture() {
 
         val notice = assertNotNull(posted(TrackingService.RESTORED_NOTIFICATION_ID))
         assertEquals("Paused - 850 m, tap to continue", notice.text())
-        assertEquals(listOf(850.0), metricTexts.distancesAsked)
+        assertEquals(850.0, metricTexts.distancesAsked.last())
         assertTrue(notice.flags and Notification.FLAG_AUTO_CANCEL != 0)
         val shadow = shadowOf(controller.get())
         assertTrue(shadow.isStoppedBySelf)
@@ -339,7 +338,7 @@ class TrackingServiceRestartAndroidHostTest : TrackingServiceHostFixture() {
         val shadow = shadowOf(controller.get())
         assertFalse(shadow.isStoppedBySelf)
         assertFalse(shadow.isForegroundStopped)
-        assertEquals("Tracking · 850 m", posted(NOTIFICATION_ID)?.text())
+        assertEquals("850 m · 01:00 · 10.1 km/h", posted(NOTIFICATION_ID)?.text())
         assertNull(posted(TrackingService.RESTORED_NOTIFICATION_ID))
     }
 }

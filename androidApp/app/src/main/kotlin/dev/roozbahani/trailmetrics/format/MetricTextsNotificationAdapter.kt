@@ -21,6 +21,8 @@ class MetricTextsNotificationAdapter(context: Context) : NotificationMetricTexts
 
     override fun elapsedTime(millis: Long): String = metricTexts().elapsedTime(millis)
 
+    override fun speed(metersPerSecond: Float?): String = metricTexts().speed(metersPerSecond)
+
     private fun metricTexts(): MetricTexts {
         val resources = appContext.resources
         return MetricTexts(resources.configuration.locales[0], resources)

@@ -4,7 +4,10 @@ import dev.roozbahani.trailmetrics.domain.model.TrackingState
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.CancellationException
 
-/** What [TrackingService] does once a restart with no intent has restored the stored session. */
+/**
+ * What [TrackingService] does once a restart with no intent has restored the stored session, or a button of its
+ * notification was answered.
+ */
 internal sealed interface RestartAction {
     /** Nothing to track or offer: remove the foreground notification and stop. */
     data object StopSilently : RestartAction
@@ -34,11 +37,21 @@ internal sealed interface RestartNotice {
     data object RestoreFailed : RestartNotice
 }
 
-internal fun restartActionFor(restored: TrackingState): RestartAction = when (restored) {
+/**
+ * What is left of a session in [state]. One the service [isFollowed] already is no restored one: paused, it keeps its
+ * notification with Resume, and finished, its end was told where it happened, so there is nothing to offer again.
+ */
+internal fun restartActionFor(state: TrackingState, isFollowed: Boolean): RestartAction = when (state) {
     TrackingState.Idle -> RestartAction.StopSilently
     is TrackingState.Tracking -> RestartAction.KeepTracking
-    is TrackingState.Paused -> RestartAction.ShowNotice(RestartNotice.Paused(restored.metrics.distanceMeters))
-    is TrackingState.Finished -> RestartAction.ShowNotice(RestartNotice.Finished)
+    is TrackingState.Paused ->
+        if (isFollowed) {
+            RestartAction.KeepTracking
+        } else {
+            RestartAction.ShowNotice(RestartNotice.Paused(state.metrics.distanceMeters))
+        }
+    is TrackingState.Finished ->
+        if (isFollowed) RestartAction.StopSilently else RestartAction.ShowNotice(RestartNotice.Finished)
 }
 
 /** What [TrackingService] does for each [RestartAction]; the service implements it, a test fakes it. */
@@ -49,18 +62,24 @@ internal interface RestartEffects {
     /** Removes the foreground notification, posts [notice] as a normal notification and stops the service. */
     fun leaveNotice(notice: RestartNotice)
 
-    /** Keeps the foreground service for the live session; returns only when the service is done. */
-    suspend fun keepTracking()
+    /** Keeps the foreground service for the live session, whose state its notification follows from now on. */
+    fun keepTracking()
 }
 
 /**
- * Restores the stored session after the system restarted the service with no intent, and does what
- * [restartActionFor] decides. A restore that throws is logged and leaves [RestartNotice.RestoreFailed]: the service
- * does not stay in the foreground with nothing to track, and the user learns that recording stopped.
+ * Restores the stored session after the system restarted the service with no intent, or answers a button of the
+ * notification ([restore] then does that too), and does what [restartActionFor] decides. A restore that throws is
+ * logged and leaves [RestartNotice.RestoreFailed]: the service does not stay in the foreground with nothing to track,
+ * and the user learns that recording stopped.
  */
-internal suspend fun handleRestart(restore: suspend () -> TrackingState, logger: Logger, effects: RestartEffects) {
+internal suspend fun handleRestart(
+    isFollowed: Boolean,
+    restore: suspend () -> TrackingState,
+    logger: Logger,
+    effects: RestartEffects
+) {
     val action = try {
-        restartActionFor(restore())
+        restartActionFor(restore(), isFollowed)
     } catch (e: CancellationException) {
         throw e
     } catch (expected: Exception) {

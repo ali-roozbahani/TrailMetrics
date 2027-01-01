@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tracking_notification_pause">#FFDF99</color>
+    <color name="tracking_notification_resume">#88D982</color>
+    <color name="tracking_notification_stop">#FFB4AB</color>
+    <color name="tracking_notification_icon">@android:color/white</color>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tracking notification's buttons: on-warning-container, primary and error of design/tokens.json. Copied, since
+         data cannot use core-ui's theme, and read by the system, which draws the notification in its own light or dark. -->
+    <color name="tracking_notification_pause">#251A00</color>
+    <color name="tracking_notification_resume">#1B6D24</color>
+    <color name="tracking_notification_stop">#BA1A1A</color>
+    <!-- As the system's notification text, whose color is not public. A theme attribute would stay light in the dark. -->
+    <color name="tracking_notification_icon">@android:color/black</color>
+</resources>

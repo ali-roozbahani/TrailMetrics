@@ -6,11 +6,13 @@ package dev.roozbahani.trailmetrics.data.tracking
  */
 class FakeNotificationMetricTexts(
     private val distanceText: String = "1.23 km",
-    private val elapsedTimeText: String = "01:00"
+    private val elapsedTimeText: String = "01:00",
+    private val speedText: String = "10.1 km/h"
 ) : NotificationMetricTexts {
 
     val distancesAsked = mutableListOf<Double>()
     val elapsedTimesAsked = mutableListOf<Long>()
+    val speedsAsked = mutableListOf<Float?>()
 
     override fun distance(meters: Double): String {
         distancesAsked += meters
@@ -20,5 +22,10 @@ class FakeNotificationMetricTexts(
     override fun elapsedTime(millis: Long): String {
         elapsedTimesAsked += millis
         return elapsedTimeText
+    }
+
+    override fun speed(metersPerSecond: Float?): String {
+        speedsAsked += metersPerSecond
+        return speedText
     }
 }
