@@ -29,6 +29,8 @@ class NotificationMetricTextsAdapterTest {
 
         assertEquals("0.77 mi", adapter.distance(1234.0))
         assertEquals("42:10", adapter.elapsedTime(2_530_000L))
+        assertEquals("6.3 mph", adapter.speed(2.8f))
+        assertEquals("-- mph", adapter.speed(null))
     }
 
     @Test

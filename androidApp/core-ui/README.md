@@ -12,8 +12,9 @@ breaking the iOS build. See `docs/architecture/ADR-003-core-ui-split.md`.
 ## What lives here
 
 - **`designsystem/theme/`**: the values of `design/tokens.json`. `Color.kt` has one color per token and theme,
-  `Theme.kt` (`TrailMetricsTheme`) the light and dark Material3 color schemes, `TrailColors.kt` the six roles that
-  Material does not have (`MaterialTheme.trailColors`: the warning colors, the waypoint pin and the live location),
+  `Theme.kt` (`TrailMetricsTheme`) the light and dark Material3 color schemes, `TrailColors.kt` the seven roles that
+  Material does not have (`MaterialTheme.trailColors`: the warning colors, the warning text without a fill, the waypoint
+  pin and the live location),
   `Type.kt` the type scale, `TrailSpacing.kt` and `TrailRadius.kt` the spacing and corner radii,
   `TrailElevation.kt` the shadows as Material 3 levels. Screens read the
   roles; the colors themselves are `internal`, except `MapOutlineWhite`, which has no token.

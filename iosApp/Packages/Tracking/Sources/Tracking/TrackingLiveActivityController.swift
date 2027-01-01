@@ -4,8 +4,8 @@
 //
 //  Owns the Live Activity's lifecycle (request/update/end). Kept out of
 //  TrackingViewModel so that class stays focused on tracking state itself.
-//  The Live Activity's Stop does not come through here: the app target's
-//  StopTrackingIntent pauses the session, and the Activity shows it as after Pause.
+//  The Live Activity's buttons do not come through here: the app target's intents
+//  change the session, and the Activity shows its new state (`LiveActivityControls.swift`).
 //
 
 import Foundation
@@ -21,14 +21,14 @@ final class TrackingLiveActivityController {
 
     /// What the timer of the Activity does: it runs while recording, and is held while paused and, at 0:00, while the
     /// session waits for its first fix. A waiting session is live all the same: it has a stale date and a heartbeat.
-    private enum Phase { case waitingForFirstFix, recording, paused }
+    typealias Phase = TrackingActivityAttributes.Status
 
     /// The numbers of one `update(...)`, with the moment they were right: the timer has run on since then when they
     /// are sent later.
     private struct Reading {
         let distanceMeters: Double
         let elapsedMillis: Int64
-        let currentSpeedMetersPerSecond: Double?
+        let speedMetersPerSecond: Double?
         let takenAt: ContinuousClock.Instant
     }
 
@@ -84,7 +84,12 @@ final class TrackingLiveActivityController {
         let orphanIDs = client.existingIDs
         let phase: Phase = isWaitingForFirstFix ? .waitingForFirstFix : .recording
         let initialState = contentState(
-            of: Reading(distanceMeters: 0, elapsedMillis: 0, currentSpeedMetersPerSecond: nil, takenAt: uptime()),
+            of: Reading(
+                distanceMeters: 0,
+                elapsedMillis: 0,
+                speedMetersPerSecond: isWaitingForFirstFix ? 0 : nil,
+                takenAt: uptime()
+            ),
             phase: phase
         )
         ownActivityID = client.request(
@@ -152,7 +157,7 @@ final class TrackingLiveActivityController {
     func update(
         distanceMeters: Double,
         elapsedMillis: Int64,
-        currentSpeedMetersPerSecond: Double?,
+        speedMetersPerSecond: Double?,
         isPaused: Bool,
         isWaitingForFirstFix: Bool = false
     ) {
@@ -165,7 +170,7 @@ final class TrackingLiveActivityController {
         let reading = Reading(
             distanceMeters: distanceMeters,
             elapsedMillis: elapsedMillis,
-            currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
+            speedMetersPerSecond: speedMetersPerSecond,
             takenAt: uptime()
         )
         let state = contentState(of: reading, phase: phase)
@@ -204,6 +209,12 @@ final class TrackingLiveActivityController {
         callAfterTheLast { [client] in
             await client.update(id: activityID, state: state, staleDate: staleDate)
         }
+    }
+
+    /// Returns once the system has every change made so far. The process can be suspended right after a button's intent
+    /// ends, so the intent waits for it.
+    func sendsAreDone() async {
+        await lastCall?.value
     }
 
     private func callAfterTheLast(_ call: @escaping @MainActor () async -> Void) {
@@ -245,7 +256,9 @@ final class TrackingLiveActivityController {
         keptSendTask = nil
     }
 
-    private func takeOverExistingActivity() {
+    /// Makes the Activity the system holds this controller's own, whatever the session does: for one that was resumed
+    /// or paused from that very Activity while no Tracking screen was open.
+    func takeOverExistingActivity() {
         let ids = client.existingIDs
         guard let takenID = ids.first else { return }
         canTakeOver = false
@@ -274,7 +287,8 @@ final class TrackingLiveActivityController {
         _ sent: TrackingActivityAttributes.ContentState,
         locale: Locale
     ) -> Bool {
-        guard state.shownDistance(locale: locale) == sent.shownDistance(locale: locale),
+        guard state.status == sent.status,
+              state.shownDistance(locale: locale) == sent.shownDistance(locale: locale),
               state.shownSpeed(locale: locale) == sent.shownSpeed(locale: locale) else { return false }
         switch (state.pausedAt, sent.pausedAt) {
         case (nil, nil):
@@ -314,8 +328,9 @@ final class TrackingLiveActivityController {
         let reference = now()
         let sinceReading = phase == .recording ? (uptime() - reading.takenAt) / .seconds(1) : 0
         return TrackingActivityAttributes.ContentState(
+            status: phase,
             distanceMeters: reading.distanceMeters,
-            currentSpeedMetersPerSecond: reading.currentSpeedMetersPerSecond,
+            speedMetersPerSecond: reading.speedMetersPerSecond,
             timerStart: reference.addingTimeInterval(-Double(reading.elapsedMillis) / 1000 - sinceReading),
             pausedAt: phase == .recording ? nil : reference
         )
@@ -332,7 +347,7 @@ final class TrackingLiveActivityController {
 
     // Called once per session (TrackingViewModel.endLiveActivity()): when it is saved or discarded from the stop
     // sheet, or finished at the route's end, with its totals, which the Live Activity shows last.
-    func end(distanceMeters: Double, elapsedMillis: Int64, currentSpeedMetersPerSecond: Double?) {
+    func end(distanceMeters: Double, elapsedMillis: Int64, speedMetersPerSecond: Double?) {
         stopHeartbeat()
         dropKeptReading()
         canTakeOver = false
@@ -344,7 +359,7 @@ final class TrackingLiveActivityController {
             of: Reading(
                 distanceMeters: distanceMeters,
                 elapsedMillis: elapsedMillis,
-                currentSpeedMetersPerSecond: currentSpeedMetersPerSecond,
+                speedMetersPerSecond: speedMetersPerSecond,
                 takenAt: uptime()
             ),
             phase: .paused

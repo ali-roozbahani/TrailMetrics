@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OffMainLazyTest {
@@ -39,5 +40,17 @@ class OffMainLazyTest {
 
         assertTrue(call.isCompleted, "get switched dispatchers for a value that was already built")
         assertEquals("manager", call.await())
+    }
+
+    @Test
+    fun `getIfBuilt returns the value once it exists and never builds it`() = runTest {
+        var builds = 0
+        val offMain = OffMainLazy(lazy { ++builds }, UnconfinedTestDispatcher(testScheduler))
+
+        assertNull(offMain.getIfBuilt())
+        assertEquals(0, builds)
+
+        offMain.get()
+        assertEquals(1, offMain.getIfBuilt())
     }
 }

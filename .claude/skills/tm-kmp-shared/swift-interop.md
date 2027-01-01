@@ -92,7 +92,8 @@ when-in-use authorization only, and `Info.plist` has no Always usage string.
   own App Review note.
 - While a session runs: `allowsBackgroundLocationUpdates` true, `pausesLocationUpdatesAutomatically`
   false, `activityType` fitness; all three are put back when it ends (`applyBackgroundTracking`,
-  proved by `BackgroundTrackingSettingsTest`).
+  proved by `BackgroundTrackingSettingsTest`). A `CLBackgroundActivitySession` is held for the same time, pauses
+  included (`BackgroundActivityHolder`), so Resume in the Live Activity can start the updates from the background.
 - The authorization status is read at the use site (`ensureLocationPermission`) and never cached; a
   refusal is `RouteError.MissingLocationPermission`, as on Android.
 - A simulator cannot show the behavior with the screen off, so no test proves it: a change here

@@ -2,8 +2,9 @@
 //  TrackingLiveActivity.swift
 //  TrackingWidgetExtension
 //
+//  The Live Activity of design/notification/spec.md: the lock screen and the Dynamic Island.
+//
 
-import AppIntents
 import DesignSystem
 import SwiftUI
 import WidgetKit
@@ -18,42 +19,22 @@ struct TrackingLiveActivity: Widget {
                 .activitySystemActionForegroundColor(TrailColor.onSurface)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    if !context.isStale {
-                        metricLabel(systemImage: "point.topleft.down.curvedto.point.bottomright.up") {
-                            Text(context.state.shownDistance())
-                        }
-                    }
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    if !context.isStale {
-                        metricLabel(systemImage: "speedometer") {
-                            Text(context.state.shownSpeed())
-                        }
-                    }
-                }
                 DynamicIslandExpandedRegion(.center) {
-                    if context.isStale {
-                        TrackingStoppedText()
-                    } else {
-                        metricLabel(systemImage: "timer") { ElapsedTimerText(state: context.state) }
-                    }
+                    if context.isStale { TrackingStoppedText() }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Link(destination: TrackingLiveActivityConstants.deepLinkURL) {
-                            Label { Text("Open", bundle: .main) } icon: { Image(systemName: "arrow.up.forward.app") }
-                        }
-                        Spacer()
-                        Button(intent: StopTrackingIntent()) {
-                            Label { Text("Stop", bundle: .main) } icon: { Image(systemName: "stop.fill") }
-                        }
-                        .tint(TrailColor.error)
+                    if context.isStale {
+                        StopButton()
+                    } else {
+                        // Not in the leading and trailing regions: next to a center as wide as the time they get so
+                        // little width that their text cannot be read (18 pt, iOS 26.5 simulator).
+                        MetricsRow(state: context.state)
+                        // `warning` is the Pause color on the island's black.
+                        ControlsRow(status: context.state.status, pauseColor: TrailColor.warning)
                     }
-                    .padding(.top, 4)
                 }
             } compactLeading: {
-                Image(systemName: activitySymbolName(for: context.attributes.activityType))
+                StatusSymbol(context: context)
             } compactTrailing: {
                 if context.isStale {
                     Image(systemName: "exclamationmark.circle")
@@ -63,23 +44,10 @@ struct TrackingLiveActivity: Widget {
                         .monospacedDigit()
                 }
             } minimal: {
-                Image(systemName: activitySymbolName(for: context.attributes.activityType))
+                StatusSymbol(context: context)
             }
             .widgetURL(TrackingLiveActivityConstants.deepLinkURL)
         }
-    }
-
-    private func metricLabel<Value: View>(systemImage: String, @ViewBuilder value: () -> Value) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: systemImage)
-                .font(.caption)
-                .foregroundStyle(TrailColor.onSurfaceVariant)
-                .accessibilityHidden(true)
-            value()
-                .font(.headline)
-                .monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -87,68 +55,196 @@ private struct TrackingLockScreenView: View {
     let context: ActivityViewContext<TrackingActivityAttributes>
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Label {
-                    Text(LocalizedStringKey(context.attributes.activityType), bundle: .main)
-                } icon: {
-                    Image(systemName: activitySymbolName(for: context.attributes.activityType))
-                }
-                .font(.headline)
-                .foregroundStyle(TrailColor.onSurface)
-                Spacer()
-                Button(intent: StopTrackingIntent()) {
-                    Label { Text("Stop", bundle: .main) } icon: { Image(systemName: "stop.fill") }
-                }
-                .tint(TrailColor.error)
-            }
-
+        VStack(spacing: TrailSpacing.space2) {
+            header
             if context.isStale {
                 // The app has not updated for longer than its heartbeat allows: its process is gone. The time
                 // and the numbers would be old, so only the way back is shown (a tap opens the app, which
                 // offers the restored session's Resume and Stop).
                 TrackingStoppedText()
             } else {
-                HStack(spacing: 16) {
-                    metric(
-                        label: Text("Distance", bundle: .main),
-                        systemImage: "point.topleft.down.curvedto.point.bottomright.up"
-                    ) {
-                        Text(context.state.shownDistance())
-                    }
-                    metric(label: Text("Time", bundle: .main), systemImage: "timer") {
-                        ElapsedTimerText(state: context.state)
-                    }
-                    metric(label: Text("Speed", bundle: .main), systemImage: "speedometer") {
-                        Text(context.state.shownSpeed())
-                    }
-                }
+                MetricsRow(state: context.state)
+                ControlsRow(status: context.state.status, pauseColor: TrailColor.warningText)
             }
         }
-        .padding()
+        .padding(.horizontal, TrailSpacing.space4)
+        .padding(.top, TrailSpacing.space3)
+        .padding(.bottom, context.isStale ? TrailSpacing.space3 : TrailSpacing.space1)
+        // The system cuts off what is higher than 160 pt, which would be the buttons.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .widgetURL(TrackingLiveActivityConstants.deepLinkURL)
     }
 
-    private func metric<Value: View>(
-        label: Text,
-        systemImage: String,
-        @ViewBuilder value: () -> Value
-    ) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 4) {
+    private var header: some View {
+        HStack {
+            Label {
+                Text(LocalizedStringKey(context.attributes.activityType), bundle: .main)
+            } icon: {
+                Image(systemName: activitySymbolName(for: context.attributes.activityType))
+            }
+            .font(TrailFont.titleMedium)
+            .foregroundStyle(TrailColor.onSurface)
+            Spacer()
+            if context.isStale {
+                Button(intent: StopTrackingIntent()) {
+                    Label { Text("Stop", bundle: .main) } icon: { Image(systemName: "stop.fill") }
+                }
+                .tint(TrailColor.error)
+            } else {
+                stateText
+                    .font(TrailFont.bodySmall)
+                    .foregroundStyle(TrailColor.onSurfaceVariant)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(minimumTextScale)
+    }
+
+    @ViewBuilder private var stateText: some View {
+        switch context.state.status {
+        case .waitingForFirstFix: Text("Finding your location…", bundle: .main)
+        case .recording: EmptyView()
+        case .paused: Text("Paused", bundle: .main)
+        }
+    }
+}
+
+/// Pause or Resume, then Stop: text buttons on a row of their own. Pause and Resume act without opening the app.
+private struct ControlsRow: View {
+    let status: TrackingActivityAttributes.Status
+    let pauseColor: Color
+
+    var body: some View {
+        HStack(spacing: TrailSpacing.space5) {
+            switch status {
+            case .waitingForFirstFix, .recording:
+                Button(intent: PauseTrackingIntent()) {
+                    ControlText(text: Text("Pause", bundle: .main), color: pauseColor)
+                }
+                .disabled(status == .waitingForFirstFix)
+                .opacity(status == .waitingForFirstFix ? disabledOpacity : 1)
+            case .paused:
+                Button(intent: ResumeTrackingIntent()) {
+                    ControlText(text: Text("Resume", bundle: .main), color: TrailColor.primary)
+                }
+            }
+            StopButton()
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct StopButton: View {
+    var body: some View {
+        Button(intent: StopTrackingIntent()) {
+            ControlText(text: Text("Stop", bundle: .main), color: TrailColor.error)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct ControlText: View {
+    let text: Text
+    let color: Color
+
+    var body: some View {
+        text
+            .font(TrailFont.labelLarge.bold())
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .padding(.horizontal, TrailSpacing.space3)
+            .frame(minWidth: TrailSpacing.touchIOS, minHeight: TrailSpacing.touchIOS)
+            .contentShape(Rectangle())
+    }
+}
+
+private struct MetricsRow: View {
+    let state: TrackingActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: TrailSpacing.space2) {
+            DistanceCell(state: state)
+            TimeCell(state: state)
+            SpeedCell(state: state)
+        }
+    }
+}
+
+private struct DistanceCell: View {
+    let state: TrackingActivityAttributes.ContentState
+
+    var body: some View {
+        MetricCell(
+            label: Text("Distance", bundle: .main),
+            systemImage: "point.topleft.down.curvedto.point.bottomright.up"
+        ) {
+            Text(state.shownDistance())
+        }
+    }
+}
+
+private struct TimeCell: View {
+    let state: TrackingActivityAttributes.ContentState
+
+    var body: some View {
+        MetricCell(label: Text("Time", bundle: .main), systemImage: "clock") {
+            ElapsedTimerText(state: state)
+        }
+    }
+}
+
+private struct SpeedCell: View {
+    let state: TrackingActivityAttributes.ContentState
+
+    var body: some View {
+        MetricCell(
+            label: state.status == .paused ? Text("Avg. speed", bundle: .main) : Text("Speed", bundle: .main),
+            systemImage: "gauge.with.needle"
+        ) {
+            Text(state.shownSpeed())
+        }
+    }
+}
+
+/// A value over its icon and label, in the system's colors: on the island that is white on black.
+private struct MetricCell<Value: View>: View {
+    let label: Text
+    let systemImage: String
+    @ViewBuilder let value: () -> Value
+
+    var body: some View {
+        VStack(spacing: 2) {
+            value()
+                .font(TrailFont.titleMedium)
+                .monospacedDigit()
+                .foregroundStyle(TrailColor.onSurface)
+            HStack(spacing: TrailSpacing.space1) {
                 Image(systemName: systemImage)
                     .accessibilityHidden(true)
                 label
-                    .font(.caption2)
-                    .foregroundStyle(TrailColor.onSurfaceVariant)
             }
-            value()
-                .font(.headline)
-                .monospacedDigit()
+            .font(TrailFont.labelSmall)
+            .foregroundStyle(TrailColor.onSurfaceVariant)
         }
-        .foregroundStyle(TrailColor.onSurface)
+        .lineLimit(1)
+        .minimumScaleFactor(minimumTextScale)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StatusSymbol: View {
+    let context: ActivityViewContext<TrackingActivityAttributes>
+
+    var body: some View {
+        if context.state.status == .paused, !context.isStale {
+            Image(systemName: "pause.fill")
+                .accessibilityLabel(Text("Paused", bundle: .main))
+        } else {
+            Image(systemName: activitySymbolName(for: context.attributes.activityType))
+                .accessibilityLabel(Text(LocalizedStringKey(context.attributes.activityType), bundle: .main))
+        }
     }
 }
 
@@ -163,7 +259,7 @@ private struct ElapsedTimerText: View {
             timerInterval: state.timerStart...state.timerStart.addingTimeInterval(12 * 60 * 60),
             pauseTime: state.pausedAt,
             countsDown: false,
-            showsHours: false
+            showsHours: true
         )
         .multilineTextAlignment(.center)
     }
@@ -185,6 +281,9 @@ private struct TrackingStoppedText: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+private let minimumTextScale: CGFloat = 0.5
+private let disabledOpacity = 0.38
 
 // Matches Route's StartTrackingPanel.swift (ActivityTypeControl.symbolName) —
 // same activity types, same icons. Keyed by the display-name String from

@@ -3,6 +3,7 @@ package dev.roozbahani.trailmetrics
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -24,6 +25,7 @@ import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
 import dev.roozbahani.trailmetrics.domain.usecase.UpdateTrackingStateUseCase
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import dev.roozbahani.trailmetrics.domain.util.SpeedCalculator
+import dev.roozbahani.trailmetrics.format.MetricTextsNotificationAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -135,26 +137,39 @@ class TrackingServiceNotificationTest {
 
     @Test
     fun `the Stop button still carries the Stop action and the secret`() {
-        val stop = foregroundNotification().actions.single { it.title == "Stop" }
-        val intent = shadowOf(stop.actionIntent).savedIntent
+        foregroundNotification()
+        // Asked for without creating it: the one the notification's button carries.
+        val launchIntent = assertNotNull(application.packageManager.getLaunchIntentForPackage(application.packageName))
+        val stop = PendingIntent.getActivity(
+            application,
+            0,
+            launchIntent.setAction(TrackingService.ACTION_STOP_TRACKING),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        val intent = shadowOf(assertNotNull(stop, "no Stop")).savedIntent
 
         assertEquals(TrackingService.ACTION_STOP_TRACKING, intent.action)
         assertTrue(StopTrackingAuthorization.isAuthorized(intent))
     }
 
     @Test
-    fun `the posted notification shows the title, the setting-up text and its channel's name`() {
+    @Config(qualifiers = "en-rIE")
+    fun `the posted notification shows the title, the waiting session and its channel's name`() {
         val notification = foregroundNotification()
 
         assertEquals("TrailMetrics", notification.extras.getString(Notification.EXTRA_TITLE))
-        // onStartCommand posts its first foreground notification for TrackingState.Idle: the setting-up text.
-        assertEquals("Setting up...", notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals("Running · Finding your location…", notification.subText())
+        assertEquals("0 m · 00:00 · 0.0 km/h", notification.text())
         val channel = application.getSystemService(NotificationManager::class.java)
             .getNotificationChannel(notification.channelId)
         assertEquals("Tracking", assertNotNull(channel).name.toString())
     }
 
-    // What the service posted while observing the session (not the first, setting-up, foreground one).
+    private fun Notification.text() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+
+    private fun Notification.subText() = extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString()
+
+    // What the service posted while observing the session (not the first, foreground one).
     private fun observedNotification(): Notification {
         val controller = Robolectric.buildService(TrackingService::class.java, Intent()).create()
         startedServices += controller
@@ -169,58 +184,38 @@ class TrackingServiceNotificationTest {
     }
 
     @Test
-    fun `tracking state uses the chronometer from the elapsed time`() {
-        // The first fix, where the recorded time starts, comes at elapsed-realtime 0 (FakeClock); the notification is
-        // read at a later time.
-        locationRepository.emit(
-            LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
-        )
-        SystemClock.setCurrentTimeMillis(1_000_000L) // the elapsed-realtime clock is frozen; the wall clock runs
-        val before = System.currentTimeMillis()
-        val notification = observedNotification()
-        val after = System.currentTimeMillis()
+    @Config(qualifiers = "en-rIE")
+    fun `the time starts at the first fix and is the app's elapsed time`() {
+        SystemClock.setCurrentTimeMillis(1_000_000L) // the wait: the clock runs, no fix has come
+        assertEquals("0 m · 00:00 · 0.0 km/h", observedNotification().text())
 
-        val elapsed = SystemClock.elapsedRealtime() // 0 recorded + the time since the last update at 0
-        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_WHEN, true))
-        assertTrue(notification.`when` in (before - elapsed)..(after - elapsed))
-        assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Tracking · "))
-    }
-
-    @Test
-    fun `the chronometer is not shown while the session waits for its first fix, and runs from that fix on`() {
-        SystemClock.setCurrentTimeMillis(1_000_000L) // the wait: the wall clock runs, no fix has come
-        val waiting = observedNotification()
-        assertFalse(waiting.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "a chronometer without a fix")
-        assertTrue(waiting.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Tracking · "))
-
+        // The first fix comes at elapsed-realtime 0 (FakeClock); the notification is posted at a later time.
         locationRepository.emit(
             LocationUpdate.Success(Coordinates(47.0, 8.0), speedMetersPerSecond = null, accuracyMeters = null)
         )
         shadowOf(android.os.Looper.getMainLooper()).idle()
 
         val recording = postedNotification()
-        assertTrue(recording.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "no chronometer after the fix")
+        assertEquals("Running", recording.subText())
+        val elapsed = MetricTextsNotificationAdapter(application).elapsedTime(SystemClock.elapsedRealtime())
+        assertEquals("0 m · $elapsed · -- km/h", recording.text())
+        assertFalse(recording.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), "a second time in the header")
     }
 
     @Test
-    fun `paused state has no chronometer`() {
+    fun `the paused notification says so`() {
         manager.pause()
-        val notification = observedNotification()
 
-        assertFalse(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Paused · "))
+        assertEquals("Running · Paused", observedNotification().subText())
     }
 
     @Test
     @Config(qualifiers = "en-rUS")
     fun `the paused notification shows miles in en-US`() {
         manager.pause()
-        val notification = observedNotification()
 
-        // No fix yet: the distance is zero, in miles with two decimals; the frozen clock gives no elapsed time.
-        val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-        assertEquals("Paused · 0.00 mi · 00:00", text)
+        // No fix yet: the distance is zero, in miles with two decimals, and there is no average speed.
+        assertEquals("0.00 mi · 00:00 · -- mph", observedNotification().text())
     }
 
     private companion object {

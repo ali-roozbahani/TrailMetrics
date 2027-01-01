@@ -12,4 +12,7 @@ package dev.roozbahani.trailmetrics.data.tracking
 interface NotificationMetricTexts {
     fun distance(meters: Double): String
     fun elapsedTime(millis: Long): String
+
+    /** Null for an unknown speed. */
+    fun speed(metersPerSecond: Float?): String
 }

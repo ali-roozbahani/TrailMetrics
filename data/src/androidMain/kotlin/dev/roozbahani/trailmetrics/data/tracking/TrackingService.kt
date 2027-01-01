@@ -3,21 +3,24 @@ package dev.roozbahani.trailmetrics.data.tracking
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Intent
 import android.os.IBinder
 import android.os.SystemClock
-import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dev.roozbahani.trailmetrics.data.R
+import dev.roozbahani.trailmetrics.domain.model.ActivityType
 import dev.roozbahani.trailmetrics.domain.model.TrackingState
-import dev.roozbahani.trailmetrics.domain.model.displayedElapsedMillis
-import dev.roozbahani.trailmetrics.domain.model.isWaitingForFirstFix
 import dev.roozbahani.trailmetrics.domain.tracking.TrackingSessionManager
+import dev.roozbahani.trailmetrics.domain.tracking.pauseFromNotification
+import dev.roozbahani.trailmetrics.domain.tracking.resumeLiveOrStoredFromNotification
 import dev.roozbahani.trailmetrics.domain.util.Logger
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -33,6 +36,10 @@ class TrackingService : LifecycleService(), KoinComponent {
 
     private var trackingStateObservationJob: Job? = null
 
+    private val startsInOrder = Mutex()
+
+    private val pace = TrackingNotificationPace()
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
@@ -43,46 +50,68 @@ class TrackingService : LifecycleService(), KoinComponent {
         // The two-argument form is enough at target 37: it passes FOREGROUND_SERVICE_TYPE_MANIFEST, so the service
         // runs with every type the manifest declares for it (`location`), and it is not deprecated. The typed form
         // is only needed to start with a subset of those types.
-        startForeground(NOTIFICATION_ID, buildNotification(TrackingState.Idle))
-        if (intent == null) {
+        startForeground(NOTIFICATION_ID, buildNotificationOfNow())
+        when {
             // The system restarted the service after the process died: there is nothing to observe until
             // the stored session is restored, and it may turn out there is nothing at all.
-            restoreAfterRestart()
-        } else {
-            getSystemService(NotificationManager::class.java).cancel(RESTORED_NOTIFICATION_ID)
-            observeTrackingState()
+            intent == null -> handleInOrder(startId) {}
+            intent.action == ACTION_PAUSE_TRACKING -> handleInOrder(startId) { pauseFromNotification() }
+            intent.action == ACTION_RESUME_TRACKING ->
+                handleInOrder(startId) { resumeLiveOrStoredFromNotification() }
+            else -> {
+                getSystemService(NotificationManager::class.java).cancel(RESTORED_NOTIFICATION_ID)
+                observeTrackingState()
+            }
         }
 
         return START_STICKY
     }
 
-    private fun restoreAfterRestart() {
-        trackingStateObservationJob?.cancel()
-        trackingStateObservationJob = lifecycleScope.launch {
-            handleRestart({ lazyTrackingSessionManager.get().restore() }, logger, restartEffects)
+    /**
+     * Restores the session if there is none in this process, lets [answer] change it, and keeps the service only for a
+     * live one. One start at a time, in the order they came: a button can be tapped while the manager is still built
+     * or the session restored.
+     */
+    private fun handleInOrder(startId: Int, answer: suspend TrackingSessionManager.() -> Unit) {
+        lifecycleScope.launch {
+            startsInOrder.withLock {
+                handleRestart(
+                    isFollowed = trackingStateObservationJob?.isActive == true,
+                    restore = {
+                        val manager = lazyTrackingSessionManager.get()
+                        manager.answer()
+                        manager.restore()
+                    },
+                    logger = logger,
+                    effects = StartEffects(startId)
+                )
+            }
         }
     }
 
-    private val restartEffects = object : RestartEffects {
+    /**
+     * The service ends only when the start [startId] is its latest: with a newer one, such as a second button tapped
+     * meanwhile, what becomes of the service is decided there, and ending it here would lose that tap.
+     */
+    private inner class StartEffects(private val startId: Int) : RestartEffects {
         override fun stopService() {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
         }
 
         override fun leaveNotice(notice: RestartNotice) {
+            if (!stopSelfResult(startId)) return
             stopForeground(STOP_FOREGROUND_REMOVE)
             val text = restartNoticeText(this@TrackingService, notice, metricTexts)
             val notification =
                 buildRestoredNotification(this@TrackingService, CHANNEL_ID, R.drawable.ic_notif_location, text)
             getSystemService(NotificationManager::class.java).notify(RESTORED_NOTIFICATION_ID, notification)
-            stopSelf()
         }
 
-        override suspend fun keepTracking() = collectTrackingState()
+        override fun keepTracking() = observeTrackingState()
     }
 
     private fun observeTrackingState() {
-        trackingStateObservationJob?.cancel()
+        if (trackingStateObservationJob?.isActive == true) return
         trackingStateObservationJob = lifecycleScope.launch { collectTrackingState() }
     }
 
@@ -91,8 +120,11 @@ class TrackingService : LifecycleService(), KoinComponent {
         // The notifier outlives this service, so the route's end can still be told once the service is gone. Started
         // here, with the manager built off the main thread; idempotent. Absent only where a test composes no notifier.
         getKoin().getOrNull<SessionEndedNotifier>()?.start(manager)
-        manager.currentState.collect { state ->
-            val notification = buildNotification(state)
+        // A newer state takes the place of one that still waits for its turn.
+        manager.currentState.collectLatest { state ->
+            val activityType = manager.sessionDetails.value?.activityType
+            delay(pace.waitMillis(state, activityType, SystemClock.elapsedRealtime()))
+            val notification = buildNotification(state, activityType)
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.notify(NOTIFICATION_ID, notification)
         }
@@ -126,53 +158,33 @@ class TrackingService : LifecycleService(), KoinComponent {
         notificationManager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(state: TrackingState): Notification {
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-        // Not while the session waits for its first fix, where the recorded time starts: the chronometer would run on.
-        if (state is TrackingState.Tracking && !state.isWaitingForFirstFix()) {
-            // The system chronometer counts from `when`, so the elapsed time advances with no notify(); the elapsed
-            // is the one the screens show, so a notification re-posted at each fix does not jump.
-            val elapsed = state.displayedElapsedMillis(SystemClock.elapsedRealtime())
-            builder.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis() - elapsed)
-        }
-        return builder
-            .setContentTitle(getString(R.string.tracking_notification_title))
-            .setContentText(trackingNotificationText(this, state, metricTexts))
-            .setSmallIcon(R.drawable.ic_notif_location)
-            .setContentIntent(buildOpenTrackingPendingIntent(this, OPEN_TRACKING_REQUEST_CODE))
-            .addAction(0, getString(R.string.tracking_notification_stop), buildStopPendingIntent())
-            .setOngoing(true)
-            .build()
+    /**
+     * The state the session is in at this moment: every start posts the notification first, and a live session must not
+     * look as if it were waiting until its state is collected. Without a manager there is no session yet.
+     */
+    private fun buildNotificationOfNow(): Notification {
+        val manager = lazyTrackingSessionManager.getIfBuilt()
+        return buildNotification(
+            state = manager?.currentState?.value ?: TrackingState.Idle,
+            activityType = manager?.sessionDetails?.value?.activityType
+        )
     }
 
-    // Targets the app's launcher Activity (MainActivity, in the androidApp/app module, which `data` cannot name), not
-    // this Service: Stop only pauses the session, and the stop sheet of the Tracking screen asks what becomes of it, so
-    // the app has to come to the front, whether it is in the foreground, in the background or not running at all.
-    // This service and its notification stay until the sheet is answered. That Activity is exported (it is the
-    // launcher), so the intent carries the secret of StopTrackingAuthorization: without it any app could send the same
-    // action.
-    private fun buildStopPendingIntent(): PendingIntent {
-        val stopIntent = launchIntent(this).apply {
-            action = ACTION_STOP_TRACKING
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        StopTrackingAuthorization.authorize(stopIntent)
-        return PendingIntent.getActivity(
-            this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+    /** For posting at once: [pace] counts from here. */
+    private fun buildNotification(state: TrackingState, activityType: ActivityType?): Notification {
+        pace.onPosted(state, activityType, SystemClock.elapsedRealtime())
+        return buildTrackingNotification(this, CHANNEL_ID, state, activityType, metricTexts)
     }
 
     companion object {
         const val ACTION_STOP_TRACKING = "dev.roozbahani.trailmetrics.action.STOP_TRACKING"
         const val ACTION_OPEN_TRACKING = "dev.roozbahani.trailmetrics.action.OPEN_TRACKING"
+        internal const val ACTION_PAUSE_TRACKING = "dev.roozbahani.trailmetrics.action.PAUSE_TRACKING"
+        internal const val ACTION_RESUME_TRACKING = "dev.roozbahani.trailmetrics.action.RESUME_TRACKING"
         private const val NOTIFICATION_ID: Int = 1
 
         // Different from NOTIFICATION_ID, so onDestroy's cancel of the foreground notification cannot remove it.
         internal const val RESTORED_NOTIFICATION_ID: Int = 2
-        // Not 0 (Stop) and not 1 (the restart notice's launcher intent).
-        private const val OPEN_TRACKING_REQUEST_CODE: Int = 2
         private const val CHANNEL_ID = "tracking_channel"
     }
 }

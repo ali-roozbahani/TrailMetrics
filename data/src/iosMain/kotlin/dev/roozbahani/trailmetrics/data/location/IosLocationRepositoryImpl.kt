@@ -18,6 +18,7 @@ import platform.CoreLocation.CLActivityType
 import platform.CoreLocation.CLActivityTypeFitness
 import platform.CoreLocation.CLActivityTypeOther
 import platform.CoreLocation.CLAuthorizationStatus
+import platform.CoreLocation.CLBackgroundActivitySession
 import platform.CoreLocation.CLLocation
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
@@ -163,7 +164,13 @@ class IosLocationRepositoryImpl : LocationRepository, BackgroundLocationUpdates 
         awaitClose { updateHub.removeCollector(collector) }
     }
 
+    private val backgroundActivity = BackgroundActivityHolder {
+        val session = CLBackgroundActivitySession.backgroundActivitySession()
+        BackgroundActivity { session.invalidate() }
+    }
+
     override fun setEnabled(enabled: Boolean) {
         applyBackgroundTracking(CLLocationManagerSettings(locationManager), enabled)
+        backgroundActivity.setHeld(enabled)
     }
 }

@@ -147,11 +147,11 @@ final class LiveActivityStopTests: TrackingTestCase {
 
         do {
             try await stopFromLiveActivity(trackingSessionManager: nil, client: client)
-            XCTFail("Expected StopTrackingIntentError.notStarted")
-        } catch StopTrackingIntentError.notStarted {
+            XCTFail("Expected LiveActivityButtonError.notStarted")
+        } catch LiveActivityButtonError.notStarted {
             // expected
         } catch {
-            XCTFail("Expected StopTrackingIntentError.notStarted, got \(error)")
+            XCTFail("Expected LiveActivityButtonError.notStarted, got \(error)")
         }
 
         XCTAssertEqual(client.endCalls.map(\.id), Self.existingActivities)

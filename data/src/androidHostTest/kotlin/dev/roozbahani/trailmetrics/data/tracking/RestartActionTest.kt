@@ -22,26 +22,43 @@ class RestartActionTest {
 
     @Test
     fun `no stored session stops silently`() {
-        assertEquals(RestartAction.StopSilently, restartActionFor(TrackingState.Idle))
+        assertEquals(RestartAction.StopSilently, restartActionFor(TrackingState.Idle, isFollowed = false))
     }
 
     @Test
     fun `a paused session leaves the paused notice with its distance`() {
-        val action = restartActionFor(TrackingState.Paused(metrics(850.4)))
+        val action = restartActionFor(TrackingState.Paused(metrics(850.4)), isFollowed = false)
 
         assertEquals(RestartAction.ShowNotice(RestartNotice.Paused(850.4)), action)
     }
 
     @Test
     fun `a finished session leaves the finished notice`() {
-        val action = restartActionFor(TrackingState.Finished(metrics(5000.0)))
+        val action = restartActionFor(TrackingState.Finished(metrics(5000.0)), isFollowed = false)
 
         assertEquals(RestartAction.ShowNotice(RestartNotice.Finished), action)
     }
 
     @Test
     fun `a session that is live in the process keeps the service`() {
-        assertEquals(RestartAction.KeepTracking, restartActionFor(TrackingState.Tracking(metrics(10.0))))
+        val live = TrackingState.Tracking(metrics(10.0))
+
+        assertEquals(RestartAction.KeepTracking, restartActionFor(live, isFollowed = false))
+        assertEquals(RestartAction.KeepTracking, restartActionFor(live, isFollowed = true))
+    }
+
+    @Test
+    fun `a session the service already follows keeps the service while paused and leaves no notice at its end`() {
+        val states = listOf(
+            TrackingState.Paused(metrics(850.4)),
+            TrackingState.Finished(metrics(5000.0)),
+            TrackingState.Idle
+        )
+
+        assertEquals(
+            listOf(RestartAction.KeepTracking, RestartAction.StopSilently, RestartAction.StopSilently),
+            states.map { restartActionFor(it, isFollowed = true) }
+        )
     }
 
     private class RecordingEffects : RestartEffects {
@@ -55,7 +72,7 @@ class RestartActionTest {
             calls += "notice: $notice"
         }
 
-        override suspend fun keepTracking() {
+        override fun keepTracking() {
             calls += "keep"
         }
     }
@@ -76,7 +93,7 @@ class RestartActionTest {
     fun `an empty restore stops the service`() = runTest {
         val effects = RecordingEffects()
 
-        handleRestart({ TrackingState.Idle }, RecordingLogger(), effects)
+        handleRestart(isFollowed = false, { TrackingState.Idle }, RecordingLogger(), effects)
 
         assertEquals(listOf("stop"), effects.calls)
     }
@@ -85,7 +102,7 @@ class RestartActionTest {
     fun `a paused restore leaves the one notice and nothing else`() = runTest {
         val effects = RecordingEffects()
 
-        handleRestart({ TrackingState.Paused(metrics(850.0)) }, RecordingLogger(), effects)
+        handleRestart(isFollowed = false, { TrackingState.Paused(metrics(850.0)) }, RecordingLogger(), effects)
 
         assertEquals(listOf("notice: ${RestartNotice.Paused(850.0)}"), effects.calls)
     }
@@ -94,7 +111,7 @@ class RestartActionTest {
     fun `a live restore keeps tracking`() = runTest {
         val effects = RecordingEffects()
 
-        handleRestart({ TrackingState.Tracking(metrics(10.0)) }, RecordingLogger(), effects)
+        handleRestart(isFollowed = false, { TrackingState.Tracking(metrics(10.0)) }, RecordingLogger(), effects)
 
         assertEquals(listOf("keep"), effects.calls)
     }
@@ -104,7 +121,7 @@ class RestartActionTest {
         val effects = RecordingEffects()
         val logger = RecordingLogger()
 
-        handleRestart({ error("unreadable") }, logger, effects)
+        handleRestart(isFollowed = false, { error("unreadable") }, logger, effects)
 
         assertEquals(listOf("notice: ${RestartNotice.RestoreFailed}"), effects.calls)
         assertTrue(
@@ -118,7 +135,7 @@ class RestartActionTest {
         val effects = RecordingEffects()
 
         assertFailsWith<CancellationException> {
-            handleRestart({ throw CancellationException("cancelled") }, RecordingLogger(), effects)
+            handleRestart(isFollowed = false, { throw CancellationException("cancelled") }, RecordingLogger(), effects)
         }
         assertEquals(emptyList(), effects.calls)
     }

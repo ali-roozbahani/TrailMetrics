@@ -112,6 +112,9 @@ internal val WarningContainerDark = Color(0xFF5A4300)
 internal val OnWarningContainerLight = Color(0xFF251A00)
 internal val OnWarningContainerDark = Color(0xFFFFDF99)
 
+internal val WarningTextLight = Color(0xFF7A5900)
+internal val WarningTextDark = Color(0xFFFFDF99)
+
 internal val WaypointLight = Color(0xFFC62828)
 internal val WaypointDark = Color(0xFFC62828)
 

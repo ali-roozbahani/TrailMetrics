@@ -57,13 +57,10 @@ class BackDuringLiveSessionConfirmsTest {
 
     private fun openTrackingScreenFromTheNotification() {
         val device = session.device
-        device.openNotification()
-        val body = By.textContains("Tracking ·")
-        assertNotNull(
-            device.wait(Until.findObject(body), LiveSessionRule.WAIT_MS),
-            "the service's notification never appeared"
-        )
-        session.clickInShade(body, "the notification body could not be tapped")
+        TrackingNotificationShade(session).run {
+            open()
+            tapBody()
+        }
         assertNotNull(
             device.wait(Until.findObject(By.pkg(session.packageName).text(pauseLabel())), LiveSessionRule.WAIT_MS),
             "the Tracking screen (its Pause button) is not shown after tapping the notification body"

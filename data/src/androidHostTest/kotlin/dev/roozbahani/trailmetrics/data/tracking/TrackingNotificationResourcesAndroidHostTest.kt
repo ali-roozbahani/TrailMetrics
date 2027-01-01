@@ -9,7 +9,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertTrue
 
 /**
- * The tracking service's notification texts (title, text, the Stop action label, the channel name) are string resources
+ * The tracking service's notification texts (title, state, line, button labels, the channel name) are string resources
  * of `data` (owner decision of 2026-11-25: no user-visible text in code). Looked up by name, so the test also compiles
  * against code that had them as Kotlin literals.
  */
@@ -23,9 +23,12 @@ class TrackingNotificationResourcesAndroidHostTest {
     fun `the tracking notification texts are string resources`() {
         val missing = listOf(
             "tracking_notification_title",
-            "tracking_notification_tracking",
-            "tracking_notification_paused",
-            "tracking_notification_setting_up",
+            "tracking_notification_activity_and_state",
+            "tracking_notification_state_waiting",
+            "tracking_notification_state_paused",
+            "tracking_notification_line",
+            "tracking_notification_pause",
+            "tracking_notification_resume",
             "tracking_notification_stop",
             "tracking_notification_channel"
         ).filter { name -> context.resources.getIdentifier(name, "string", context.packageName) == 0 }

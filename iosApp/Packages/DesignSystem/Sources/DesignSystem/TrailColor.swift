@@ -46,6 +46,7 @@ public enum TrailColorRole: String, CaseIterable {
     case onWarning = "on-warning"
     case warningContainer = "warning-container"
     case onWarningContainer = "on-warning-container"
+    case warningText = "warning-text"
     case waypoint
     case location
     case scrim
@@ -103,6 +104,7 @@ public enum TrailColor {
     public static let onWarning = TrailColorRole.onWarning.color
     public static let warningContainer = TrailColorRole.warningContainer.color
     public static let onWarningContainer = TrailColorRole.onWarningContainer.color
+    public static let warningText = TrailColorRole.warningText.color
     public static let waypoint = TrailColorRole.waypoint.color
     public static let location = TrailColorRole.location.color
     public static let scrim = TrailColorRole.scrim.color

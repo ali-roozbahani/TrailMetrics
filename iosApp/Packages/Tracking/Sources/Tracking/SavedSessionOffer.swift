@@ -9,7 +9,8 @@ import SharedKit
 /// What the app offers for the session that `TrackingSessionManager.restore()` returned, the same rule as
 /// Android's `SavedSessionOfferViewModel.offerFor`: a Paused or Finished session with a recorded path is
 /// offered as the Tracking route (start point = first path point, the planned route the session was started
-/// on); Idle and Tracking (a session that is live in this process) are never offered.
+/// on); Idle is never offered. A Tracking one is offered too, unlike on Android: at the launch's read only the Live
+/// Activity's Resume can have made it, in a process launched for that button, and no screen shows it yet.
 ///
 /// - Parameters:
 ///   - plannedRoute: the route the session was started on; empty for a session stored before it was kept.
@@ -24,7 +25,8 @@ func savedSessionOffer(
     switch onEnum(of: restored) {
     case .paused(let data): path = data.metrics.path
     case .finished(let data): path = data.metrics.path
-    case .idle, .tracking: return nil
+    case .tracking(let data): path = data.metrics.path
+    case .idle: return nil
     }
     guard let startPoint = path.first else { return nil }
     return AppRouteTracking(

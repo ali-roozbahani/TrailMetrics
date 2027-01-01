@@ -45,7 +45,10 @@ extension TrackingViewModel {
         let startedAtEpochMillis = trackingSessionManager.sessionDetails.value?.startedAtEpochMillis?.int64Value
             ?? clock.nowMillis() - metrics.elapsedMillis
         isSessionSaved = true
+        // The Live Activity's Resume does not see this ViewModel: the manager holds it back while the save runs.
+        trackingSessionManager.sessionSave.begin()
         Task {
+            defer { trackingSessionManager.sessionSave.end() }
             do {
                 var userProfile = loadedUserProfile
                 if userProfile == nil { userProfile = try await readUserProfileAgain() }

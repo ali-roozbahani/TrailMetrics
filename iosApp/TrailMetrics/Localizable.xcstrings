@@ -41,6 +41,46 @@
         }
       }
     },
+    "Pause Tracking" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Tracking"
+          }
+        }
+      }
+    },
+    "Pauses the current TrailMetrics tracking session." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauses the current TrailMetrics tracking session."
+          }
+        }
+      }
+    },
+    "Resume Tracking" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume Tracking"
+          }
+        }
+      }
+    },
+    "Resumes the current TrailMetrics tracking session." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumes the current TrailMetrics tracking session."
+          }
+        }
+      }
+    },
     "Route" : {
       "localizations" : {
         "en" : {

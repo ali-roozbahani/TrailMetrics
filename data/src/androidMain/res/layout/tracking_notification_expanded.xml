@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- design/notification/spec.md, "Layout", inside the system's decorated style. Only views and attributes that
+     RemoteViews allows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/tracking_notification_distance_cell"
+            style="@style/TrackingNotification.Cell"
+            android:screenReaderFocusable="true"
+            tools:targetApi="28">
+
+            <TextView
+                android:id="@+id/tracking_notification_distance"
+                style="@style/TrackingNotification.OneLine.Value" />
+
+            <LinearLayout style="@style/TrackingNotification.CellCaption">
+
+                <ImageView
+                    style="@style/TrackingNotification.Icon"
+                    android:src="@drawable/ic_notif_distance" />
+
+                <TextView
+                    style="@style/TrackingNotification.Label"
+                    android:text="@string/tracking_notification_label_distance" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tracking_notification_time_cell"
+            style="@style/TrackingNotification.Cell"
+            android:screenReaderFocusable="true"
+            tools:targetApi="28">
+
+            <!-- The one that runs, and the one that stands still (TrackingNotificationViews). -->
+            <Chronometer
+                android:id="@+id/tracking_notification_running_time"
+                style="@style/TrackingNotification.OneLine.Value"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tracking_notification_time"
+                style="@style/TrackingNotification.OneLine.Value" />
+
+            <LinearLayout style="@style/TrackingNotification.CellCaption">
+
+                <ImageView
+                    style="@style/TrackingNotification.Icon"
+                    android:src="@drawable/ic_notif_time" />
+
+                <TextView
+                    style="@style/TrackingNotification.Label"
+                    android:text="@string/tracking_notification_label_time" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tracking_notification_speed_cell"
+            style="@style/TrackingNotification.Cell"
+            android:screenReaderFocusable="true"
+            tools:targetApi="28">
+
+            <TextView
+                android:id="@+id/tracking_notification_speed"
+                style="@style/TrackingNotification.OneLine.Value" />
+
+            <LinearLayout style="@style/TrackingNotification.CellCaption">
+
+                <ImageView
+                    style="@style/TrackingNotification.Icon"
+                    android:src="@drawable/ic_notif_speed" />
+
+                <TextView
+                    android:id="@+id/tracking_notification_speed_label"
+                    style="@style/TrackingNotification.Label"
+                    android:text="@string/tracking_notification_label_speed" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/tracking_notification_pause"
+            style="@style/TrackingNotification.Button"
+            android:text="@string/tracking_notification_pause"
+            android:textColor="@color/tracking_notification_pause"
+            android:visibility="gone" />
+
+        <!-- A view of its own: RemoteViews cannot take a click listener off a view again without leaving it clickable. -->
+        <Button
+            android:id="@+id/tracking_notification_pause_disabled"
+            style="@style/TrackingNotification.Button"
+            android:alpha="0.38"
+            android:clickable="false"
+            android:enabled="false"
+            android:text="@string/tracking_notification_pause"
+            android:textColor="@color/tracking_notification_pause"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/tracking_notification_resume"
+            style="@style/TrackingNotification.Button"
+            android:text="@string/tracking_notification_resume"
+            android:textColor="@color/tracking_notification_resume"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/tracking_notification_stop"
+            style="@style/TrackingNotification.Button"
+            android:layout_marginStart="24dp"
+            android:text="@string/tracking_notification_stop"
+            android:textColor="@color/tracking_notification_stop" />
+    </LinearLayout>
+</LinearLayout>

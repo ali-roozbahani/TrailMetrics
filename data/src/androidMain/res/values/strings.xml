@@ -6,11 +6,25 @@
     <string name="restart_notice_restore_failed">Could not restore your saved session, tap to open</string>
     <!-- The tracking service's notifications (TrackingService, RestoredNotification). -->
     <string name="tracking_notification_title">TrailMetrics</string>
-    <!-- %1$s: the distance, e.g. "1.50 km". -->
-    <string name="tracking_notification_tracking">Tracking · %1$s</string>
-    <!-- %1$s: the distance, e.g. "850 m"; %2$s: the elapsed time, e.g. "12:05". -->
-    <string name="tracking_notification_paused">Paused · %1$s · %2$s</string>
-    <string name="tracking_notification_setting_up">Setting up...</string>
+    <!-- The system's header line: %1$s the activity, e.g. "Running"; %2$s the state, e.g. "Paused". -->
+    <string name="tracking_notification_activity_and_state">%1$s · %2$s</string>
+    <string name="tracking_notification_activity_running">Running</string>
+    <string name="tracking_notification_activity_cycling">Cycling</string>
+    <string name="tracking_notification_activity_walking">Walking</string>
+    <string name="tracking_notification_state_waiting">Finding your location…</string>
+    <string name="tracking_notification_state_paused">Paused</string>
+    <string name="tracking_notification_label_distance">Distance</string>
+    <string name="tracking_notification_label_time">Time</string>
+    <string name="tracking_notification_label_speed">Speed</string>
+    <string name="tracking_notification_label_average_speed">Avg. speed</string>
+    <!-- The collapsed notification: the distance, the time and the speed, e.g. "2.41 km · 14:32 · 10.1 km/h". -->
+    <string name="tracking_notification_line">%1$s · %2$s · %3$s</string>
+    <!-- Read out for one metric: %1$s its label, e.g. "Distance"; %2$s its value, e.g. "2.41 km". -->
+    <string name="tracking_notification_metric_description">%1$s: %2$s</string>
+    <!-- Read out next to the running time: %1$s and %2$s are two metric descriptions. -->
+    <string name="tracking_notification_metrics_description">%1$s, %2$s</string>
+    <string name="tracking_notification_pause">Pause</string>
+    <string name="tracking_notification_resume">Resume</string>
     <string name="tracking_notification_stop">Stop</string>
     <!-- The notification channel's name, shown in the system's notification settings. -->
     <string name="tracking_notification_channel">Tracking</string>

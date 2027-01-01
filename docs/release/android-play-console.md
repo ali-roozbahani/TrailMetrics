@@ -32,8 +32,8 @@ user impact if the task is deferred or interrupted, and a video link.
   While the session records, a foreground service of type location receives GPS fixes so the route, distance, speed
   and time keep being recorded with the screen off or another app in front. The service starts only when the user
   starts or resumes a session and stops when the user saves or discards it, or when its planned route is completed. A
-  notification is shown for the whole session, with a Stop action that pauses the recording and opens the app to save,
-  resume or discard it."
+  notification is shown for the whole session, with Pause and Resume, which act without opening the app, and a Stop
+  action that pauses the recording and opens the app to save, resume or discard it."
 - **Impact if deferred or interrupted (paste)**: "The part of the route walked or ridden while the service was not
   running is missing from the recording: distance, speed and the drawn path would be wrong, and a session the user
   is in the middle of would stop recording without the user knowing."

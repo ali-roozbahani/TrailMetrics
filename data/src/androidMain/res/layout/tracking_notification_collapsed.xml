@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one line of the collapsed notification (design/notification/spec.md, "Platform notes"). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <Chronometer
+        android:id="@+id/tracking_notification_running_line"
+        style="@style/TrackingNotification.OneLine.Collapsed"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tracking_notification_line"
+        style="@style/TrackingNotification.OneLine.Collapsed" />
+
+    <!-- Draws nothing: a Chronometer reads out its time only, so this says the rest of its line. -->
+    <ImageView
+        android:id="@+id/tracking_notification_line_description"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+</FrameLayout>
