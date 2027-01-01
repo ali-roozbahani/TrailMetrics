@@ -209,6 +209,12 @@ apply it with the item. Items 6, 12, 17 and 19 have their whole rule there and a
    workflow works, open the project's map (`project-profile`, "Workflow map") and compare its picture, its page and the short text
    about it with the changed rule. A step, an arrow, an actor, a limit or a file name that the diff makes wrong there is blocking.
    A missing or wrong "Workflow map" line in the description is `[important]`.
+   When the diff changes how the workflow works or changes a file of the map, also compare every arrow of the picture with the page
+   (owner decision of 2027-01-01): follow each arrow in the picture's source from the card it leaves to the card it reaches. An arrow
+   that goes back, stops or waits for the human must agree with the "Goes back or stops" column of the step it leaves, and an arrow
+   that goes on with the order of the steps and the page's text. An arrow that ends at another card than the page says is blocking. A
+   stop that only the page names is no finding: the picture is the short form. Why: in #776 an arrow ended at the wrong card while the
+   page was right, and the review did not see it.
 10. **Rule lines in skills and `CLAUDE.md`** (`docs/epics/protected-paths-review.md`,
     Decision 3). `rule-changes` is `scripts/check-skill-rule-changes.sh BASE SHA` as the base
     branch's copy of the script prints it: `none`, `none (script not on the base)` (the base
