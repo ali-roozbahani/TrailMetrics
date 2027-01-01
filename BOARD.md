@@ -55,17 +55,6 @@ deleting records: the "Board" section of `.claude/skills/pr-workflow/SKILL.md`.
 
 ## Tasks
 
-### notification-controls
-- Type: task
-- Area: domain, data, shared, androidApp, iosApp
-- Order: 50
-- Source: roadmap step P8, started by the owner on 2027-01-01
-- Problem: The tracking notification (Android) and the Live Activity (iOS) offer no Pause and no Resume, and their layouts differ. The design is `design/notification/spec.md` (states `notification.waiting`, `notification.recording`, `notification.paused`, `notification.island`, `notification.stale`). One task, no epic (owner decision of 2027-01-01).
-- Done when: pause, resume and stop work from the Android notification and the iOS Live Activity as the spec says, with the app in the background and the screen locked, with tests of each state, of a button that no longer fits the state, and of a paused session that does not turn into `notification.stale` while it can be resumed. The owner's check on real devices, the last item of P8's definition of done, stays with the step in `docs/roadmap.md`.
-- Refs: `design/notification/spec.md`; `design/notification/index.html`; `design/tracking/spec.md` (`tracking.stop-sheet`); `docs/roadmap.md` (P8).
-- Roadmap step: P8
-- Design ids: notification
-
 ### detekt-typed-rules-after-kotlin-2-4-support
 - Type: task
 - Area: config, scripts
