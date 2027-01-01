@@ -19,23 +19,16 @@ struct TrackingLiveActivity: Widget {
                 .activitySystemActionForegroundColor(TrailColor.onSurface)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    if !context.isStale { DistanceCell(state: context.state) }
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    if !context.isStale { SpeedCell(state: context.state) }
-                }
                 DynamicIslandExpandedRegion(.center) {
-                    if context.isStale {
-                        TrackingStoppedText()
-                    } else {
-                        TimeCell(state: context.state)
-                    }
+                    if context.isStale { TrackingStoppedText() }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     if context.isStale {
                         StopButton()
                     } else {
+                        // Not in the leading and trailing regions: next to a center as wide as the time they get so
+                        // little width that their text cannot be read (18 pt, iOS 26.5 simulator).
+                        MetricsRow(state: context.state)
                         // `warning` is the Pause color on the island's black.
                         ControlsRow(status: context.state.status, pauseColor: TrailColor.warning)
                     }
@@ -70,11 +63,7 @@ private struct TrackingLockScreenView: View {
                 // offers the restored session's Resume and Stop).
                 TrackingStoppedText()
             } else {
-                HStack(spacing: TrailSpacing.space2) {
-                    DistanceCell(state: context.state)
-                    TimeCell(state: context.state)
-                    SpeedCell(state: context.state)
-                }
+                MetricsRow(state: context.state)
                 ControlsRow(status: context.state.status, pauseColor: TrailColor.onWarningContainer)
             }
         }
@@ -167,6 +156,18 @@ private struct ControlText: View {
             .padding(.horizontal, TrailSpacing.space3)
             .frame(minWidth: TrailSpacing.touchIOS, minHeight: TrailSpacing.touchIOS)
             .contentShape(Rectangle())
+    }
+}
+
+private struct MetricsRow: View {
+    let state: TrackingActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: TrailSpacing.space2) {
+            DistanceCell(state: state)
+            TimeCell(state: state)
+            SpeedCell(state: state)
+        }
     }
 }
 

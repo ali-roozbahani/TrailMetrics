@@ -147,6 +147,23 @@ final class LiveActivityStopUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The island gives its regions a width of their own: a value shrunk until it fits is there, but cannot be read.
+    @MainActor
+    func test_expandedDynamicIsland_showsReadableValuesAndBothButtons() throws {
+        let app = XCUIApplication.launched(scenario: "RestoredPausedSession")
+        resumeRestoredSession(in: app)
+        XCUIDevice.shared.press(.home)
+
+        let island = try Springboard().snapshotWithExpandedIsland()
+
+        XCTAssertNotNil(island.first(.button, "Pause"))
+        for value in ["400 m", "-- km/h"] {
+            let text = try XCTUnwrap(island.first(.staticText, value), "The island does not show \(value)")
+            XCTAssertGreaterThan(text.frame.width, 35, "\(value) is too small to read")
+        }
+        app.terminate()
+    }
+
     /// The process that recorded is gone. Pause shows what is left, the stored session, paused; Resume records on; and
     /// the app, opened after that, shows the recording session.
     @MainActor
@@ -208,6 +225,19 @@ private extension Springboard {
         liveActivityStop.tap()
     }
 
+    /// Holds the compact island on the home screen until it expands, and reads it in one snapshot: it folds up again
+    /// by itself after about 3 seconds. Springboard has no element for the compact one, so the press goes to its
+    /// place, and is repeated because the island is there only some time after the app has left the screen.
+    func snapshotWithExpandedIsland() throws -> XCUIElementSnapshot {
+        let island = app.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.037))
+        for _ in 1...4 {
+            island.press(forDuration: 2)
+            let snapshot = try app.snapshot()
+            if snapshot.first(.button, "Stop") != nil { return snapshot }
+        }
+        throw IslandDidNotExpand()
+    }
+
     /// Taps a button of the app's Live Activity in the open Notification Center and waits for the one that replaces it.
     func tapLiveActivityButton(_ label: String, thenShows next: String) {
         let button = app.buttons[label]
@@ -230,5 +260,17 @@ private extension Springboard {
         )
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "The Live Activity was not ended")
         XCUIDevice.shared.press(.home)
+    }
+}
+
+private struct IslandDidNotExpand: Error {}
+
+private extension XCUIElementSnapshot {
+    func first(_ type: XCUIElement.ElementType, _ label: String) -> XCUIElementSnapshot? {
+        if elementType == type, self.label == label { return self }
+        for child in children {
+            if let match = child.first(type, label) { return match }
+        }
+        return nil
     }
 }
