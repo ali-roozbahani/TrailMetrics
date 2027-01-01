@@ -68,7 +68,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         let client = FakeLiveActivityClient()
         let controller = makeController(client)
         controller.start(activityType: "Running")
-        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: 2, isPaused: false)
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, speedMetersPerSecond: 2, isPaused: false)
         await settle { client.updates.count == 1 }
         let sentWithTheFix = client.updates[0].state
 
@@ -122,7 +122,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         controller.start(activityType: "Running")
         await settle { sleeper.waiting > 0 }
 
-        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, speedMetersPerSecond: nil, isPaused: true)
         await settle { client.updates.count == 1 }
         await settle { sleeper.cancelled > 0 }
         pass(seconds: 5)
@@ -141,12 +141,12 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         let stale = TrackingLiveActivityController.staleInterval
 
         pass(seconds: 2)
-        controller.update(distanceMeters: 10, elapsedMillis: 2_000, currentSpeedMetersPerSecond: 5, isPaused: false)
+        controller.update(distanceMeters: 10, elapsedMillis: 2_000, speedMetersPerSecond: 5, isPaused: false)
         let trackingAt = clockNow
         pass(seconds: 2)
-        controller.update(distanceMeters: 10, elapsedMillis: 4_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        controller.update(distanceMeters: 10, elapsedMillis: 4_000, speedMetersPerSecond: nil, isPaused: true)
         pass(seconds: 2)
-        controller.update(distanceMeters: 10, elapsedMillis: 4_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        controller.update(distanceMeters: 10, elapsedMillis: 4_000, speedMetersPerSecond: nil, isPaused: false)
         let resumedAt = clockNow
         await settle { client.updates.count == 3 }
 
@@ -162,11 +162,11 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         let client = FakeLiveActivityClient()
         let controller = makeController(client)
         controller.start(activityType: "Running")
-        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, speedMetersPerSecond: nil, isPaused: true)
         await settle { sleeper.cancelled > 0 }
 
         pass(seconds: 2)
-        controller.update(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil, isPaused: false)
+        controller.update(distanceMeters: 400, elapsedMillis: 60_000, speedMetersPerSecond: nil, isPaused: false)
         await settle { sleeper.waiting > 0 }
         pass(seconds: 5)
         sleeper.wakeAll()
@@ -181,7 +181,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         controller.start(activityType: "Running")
         await settle { sleeper.waiting > 0 }
 
-        controller.end(distanceMeters: 400, elapsedMillis: 60_000, currentSpeedMetersPerSecond: nil)
+        controller.end(distanceMeters: 400, elapsedMillis: 60_000, speedMetersPerSecond: nil)
         await settle { sleeper.cancelled > 0 }
         controller.sendHeartbeat()
         await settle { !client.updates.isEmpty }
@@ -195,7 +195,7 @@ final class TrackingLiveActivityHeartbeatTests: XCTestCase {
         let controller = makeController(client)
         controller.start(activityType: "Running")
         pass(seconds: 2)
-        controller.update(distanceMeters: 10, elapsedMillis: 2_000, currentSpeedMetersPerSecond: 5, isPaused: false)
+        controller.update(distanceMeters: 10, elapsedMillis: 2_000, speedMetersPerSecond: 5, isPaused: false)
         await settle { client.updates.count == 1 }
 
         controller.sendHeartbeat()

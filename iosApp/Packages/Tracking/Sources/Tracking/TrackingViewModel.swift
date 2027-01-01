@@ -7,7 +7,7 @@ import Foundation
 import SharedKit
 
 @MainActor
-public class TrackingViewModel: ObservableObject {
+public class TrackingViewModel: ObservableObject, LiveActivityScreen {
     @Published public private(set) var trackingState: TrackingState = TrackingStateIdle.shared {
         didSet {
             drawnPath = trackingState.sessionMetrics().map { drawnPath.after(metrics: $0) }
@@ -165,6 +165,7 @@ public class TrackingViewModel: ObservableObject {
         getCurrentLocationUseCase: GetCurrentLocationUseCase,
         clock: Clock,
         liveActivityClient: LiveActivityClient,
+        liveActivityOwner: LiveActivityOwner = .shared,
         notificationCenter: any NotificationCenterClient = UserNotificationCenterClient()
     ) {
         self.activityType = activityType
@@ -189,7 +190,9 @@ public class TrackingViewModel: ObservableObject {
         let showSaveWarning: @MainActor () -> Void = { [weak self] in self?.emit(.sessionNotSaved) }
         observationTasks.append(observeUnsavedSessionWarning(of: trackingSessionManager, onRaised: showSaveWarning))
 
-        liveActivityController = TrackingLiveActivityController(client: liveActivityClient)
+        let liveActivityController = TrackingLiveActivityController(client: liveActivityClient)
+        self.liveActivityController = liveActivityController
+        if liveActivityOwner.screenOpened(self) { liveActivityController.takeOverExistingActivity() }
     }
 
     public func makeEventsStream() -> AsyncStream<TrackingUiEvent> {
@@ -263,15 +266,9 @@ public class TrackingViewModel: ObservableObject {
     private func adopt(_ state: TrackingState) {
         trackingState = state
         recomputeCalories()
-        if let metrics = currentMetrics {
-            liveActivityController?.update(
-                distanceMeters: metrics.distanceMeters,
-                elapsedMillis: metrics.elapsedMillis,
-                currentSpeedMetersPerSecond: metrics.currentSpeedMetersPerSecond.map { Double(truncating: $0) },
-                isPaused: isPaused,
-                isWaitingForFirstFix: isWaitingForFirstFix
-            )
-        }
+        // Resumed, from the Live Activity too: a picture of the session so far is no longer its picture.
+        if isRecording, pictureForRetry != nil { dropPictureForRetry() }
+        liveActivityController?.show(state)
         // The manager finished the session by itself (the route's end).
         if case .finished = onEnum(of: state) { endLiveActivity() }
     }
@@ -348,8 +345,6 @@ public class TrackingViewModel: ObservableObject {
     /// the session is saved or discarded: it must not change under a save.
     public func onResumeClicked() {
         guard !isStopSheetBusy else { return }
-        // The session goes on: a picture of it so far is no longer its picture.
-        dropPictureForRetry()
         trackingSessionManager.resume()
         isLiveActivityEnded = false
         // A session restored after the app was terminated may have no Live Activity (the swipe-kill ends it), and none
@@ -361,16 +356,16 @@ public class TrackingViewModel: ObservableObject {
         syncWithManager()
     }
 
+    func showSessionInLiveActivity() async {
+        syncWithManager()
+        await liveActivityController?.sendsAreDone()
+    }
+
     /// Ends the Live Activity with the totals of the current state, once per session.
     func endLiveActivity() {
         guard !isLiveActivityEnded else { return }
         isLiveActivityEnded = true
-        let finalMetrics = currentMetrics
-        liveActivityController?.end(
-            distanceMeters: finalMetrics?.distanceMeters ?? 0,
-            elapsedMillis: finalMetrics?.elapsedMillis ?? 0,
-            currentSpeedMetersPerSecond: finalMetrics?.currentSpeedMetersPerSecond.map { Double(truncating: $0) }
-        )
+        liveActivityController?.end(with: trackingState)
     }
 
     /// The manager's `discard()`: it ends the session and clears the stored one, and the clear runs

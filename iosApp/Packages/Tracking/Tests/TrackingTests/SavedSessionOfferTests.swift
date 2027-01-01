@@ -21,9 +21,12 @@ final class SavedSessionOfferTests: TrackingTestCase {
         XCTAssertNil(savedSessionOffer(for: TrackingStateIdle.shared, activityType: .cycling))
     }
 
-    func test_offer_tracking_isNeverOffered() {
+    /// Resumed from the Live Activity in a process launched for it: no screen shows it yet.
+    func test_offer_tracking_isTheTrackingRouteFromTheFirstPoint() {
         let tracking = TrackingStateTracking(metrics: TrackingFixtures.metrics(path: twoPoints))
-        XCTAssertNil(savedSessionOffer(for: tracking, activityType: .cycling))
+        let offer = savedSessionOffer(for: tracking, activityType: .cycling)
+        XCTAssertEqual(offer?.startPoint, twoPoints.first)
+        XCTAssertEqual(offer?.selectedActivityType, .cycling)
     }
 
     func test_offer_pausedWithPath_isTheTrackingRouteFromTheFirstPoint() {

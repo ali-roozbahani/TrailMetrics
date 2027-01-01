@@ -18,9 +18,16 @@ import DesignSystem
 import Foundation
 
 public struct TrackingActivityAttributes: ActivityAttributes {
+    /// What the session does, which decides the state text and the buttons.
+    public enum Status: String, Codable, Hashable {
+        case waitingForFirstFix, recording, paused
+    }
+
     public struct ContentState: Codable, Hashable {
+        public var status: Status
         public var distanceMeters: Double
-        public var currentSpeedMetersPerSecond: Double?
+        /// The speed of the third cell: the last fix's, or the session's average while `status` is `paused`.
+        public var speedMetersPerSecond: Double?
         /// The elapsed time is drawn by the system from this date, with no update needed: the date the
         /// timer would have started at had it never been paused (now minus the elapsed time).
         public var timerStart: Date
@@ -29,13 +36,15 @@ public struct TrackingActivityAttributes: ActivityAttributes {
         public var pausedAt: Date?
 
         public init(
+            status: Status,
             distanceMeters: Double,
-            currentSpeedMetersPerSecond: Double?,
+            speedMetersPerSecond: Double?,
             timerStart: Date,
             pausedAt: Date?
         ) {
+            self.status = status
             self.distanceMeters = distanceMeters
-            self.currentSpeedMetersPerSecond = currentSpeedMetersPerSecond
+            self.speedMetersPerSecond = speedMetersPerSecond
             self.timerStart = timerStart
             self.pausedAt = pausedAt
         }
@@ -58,7 +67,7 @@ public extension TrackingActivityAttributes.ContentState {
     }
 
     func shownSpeed(locale: Locale = .current) -> String {
-        MetricsFormat(locale: locale).speed(metersPerSecond: currentSpeedMetersPerSecond)
+        MetricsFormat(locale: locale).speed(metersPerSecond: speedMetersPerSecond)
     }
 }
 

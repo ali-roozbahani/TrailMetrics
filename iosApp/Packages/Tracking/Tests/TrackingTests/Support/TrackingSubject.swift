@@ -27,6 +27,8 @@ struct TrackingSubject {
     let savedSessionOffer: SavedSessionOfferModel
     /// The ViewModel's Live Activity: what the controller sends is read here, ActivityKit is not touched.
     let liveActivityClient: FakeLiveActivityClient
+    /// Who updates the Live Activity: the ViewModel's screen is registered here.
+    let liveActivityOwner: LiveActivityOwner
     /// The ViewModel's notification center: the system's is never reached.
     let notificationCenter: FakeNotificationCenterClient
 
@@ -80,6 +82,8 @@ struct TrackingSubject {
             isRestoring: isRestoring
         )
         let liveActivityClient = FakeLiveActivityClient()
+        let liveActivityOwner = LiveActivityOwner()
+        self.liveActivityOwner = liveActivityOwner
         let getCurrentLocationUseCase = GetCurrentLocationUseCase(locationRepository: managerLocationRepository)
         self.getCurrentLocationUseCase = getCurrentLocationUseCase
         self.liveActivityClient = liveActivityClient
@@ -101,6 +105,7 @@ struct TrackingSubject {
             getCurrentLocationUseCase: getCurrentLocationUseCase,
             clock: clock,
             liveActivityClient: liveActivityClient,
+            liveActivityOwner: liveActivityOwner,
             notificationCenter: notificationCenter
         )
         self.locationRepository = locationRepository
@@ -111,5 +116,32 @@ struct TrackingSubject {
         self.sessionStore = sessionStore
         self.trackingSessionManager = trackingSessionManager
         self.savedSessionOffer = savedSessionOffer
+    }
+}
+
+extension TrackingSubject {
+    /// A second Tracking screen's model on the same manager, for the session the app offers.
+    func makeAnotherScreen(client: LiveActivityClient, owner: LiveActivityOwner) -> TrackingViewModel {
+        let calorieCalculator = CalorieCalculator()
+        return TrackingViewModel(
+            activityType: .running,
+            plannedRoutePoints: [],
+            startPoint: TrackingFixtures.startPoint,
+            storedSessionReadState: savedSessionOffer,
+            opensRestoredSession: true,
+            trackingSessionManager: trackingSessionManager,
+            userProfileRepository: userProfileRepository,
+            trackingMetricsUseCase: TrackingMetricsUseCase(calorieCalculator: calorieCalculator),
+            saveActivityUseCase: SaveActivityUseCase(
+                activityHistoryRepository: activityHistoryRepository,
+                calorieCalculator: calorieCalculator,
+                clock: clock
+            ),
+            getCurrentLocationUseCase: getCurrentLocationUseCase,
+            clock: clock,
+            liveActivityClient: client,
+            liveActivityOwner: owner,
+            notificationCenter: notificationCenter
+        )
     }
 }

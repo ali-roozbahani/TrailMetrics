@@ -9,9 +9,9 @@
 
 import SharedKit
 
-/// The Live Activity's Stop could not run: the app's composition root had not set the manager when the intent
+/// A button of the Live Activity could not run: the app's composition root had not set the manager when the intent
 /// was performed. `TrailMetricsApp.init` always runs first, so this is not expected.
-public enum StopTrackingIntentError: Error {
+public enum LiveActivityButtonError: Error {
     case notStarted
 }
 
@@ -31,18 +31,33 @@ public func stopFromLiveActivity(trackingSessionManager: TrackingSessionManager?
 /// As `stopFromLiveActivity(trackingSessionManager:)`, through `client`.
 @MainActor
 func stopFromLiveActivity(trackingSessionManager: TrackingSessionManager?, client: LiveActivityClient) async throws {
+    _ = try await performFromLiveActivity(on: trackingSessionManager, client: client) { manager in
+        try await manager.requestStopLiveOrStored()
+    }
+}
+
+/// Runs `action` of a Live Activity button and returns the manager when a live session is held after it. Otherwise, and
+/// when a failed read leaves none, the app's Live Activities are ended.
+@MainActor
+func performFromLiveActivity(
+    on trackingSessionManager: TrackingSessionManager?,
+    client: LiveActivityClient,
+    action: (TrackingSessionManager) async throws -> Void
+) async throws -> TrackingSessionManager? {
     guard let trackingSessionManager else {
         await endAllLiveActivities(client: client)
-        throw StopTrackingIntentError.notStarted
+        throw LiveActivityButtonError.notStarted
     }
     do {
-        try await trackingSessionManager.requestStopLiveOrStored()
+        try await action(trackingSessionManager)
     } catch {
         // The launch's own read may have restored the session all the same.
         if !trackingSessionManager.currentState.value.isLive { await endAllLiveActivities(client: client) }
         throw error
     }
-    if !trackingSessionManager.currentState.value.isLive { await endAllLiveActivities(client: client) }
+    if trackingSessionManager.currentState.value.isLive { return trackingSessionManager }
+    await endAllLiveActivities(client: client)
+    return nil
 }
 
 extension TrackingState {

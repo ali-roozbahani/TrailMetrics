@@ -23,7 +23,7 @@ at the step. The build side is in `ios-release-build.md` in this folder; the And
 | Crash reports: Firebase Crashlytics, Release only, with the owner's `GoogleService-Info.plist`; no Analytics; no location or route data in a report (rule E5) | `CrashReporting.swift`, `tm-robustness` E5 |
 | Privacy manifests: the app declares Precise Location, Crash Data and Other Diagnostic Data (App Functionality, not linked, not tracking) and the reasons CA92.1 (user defaults) and C617.1 (file timestamps); the widget declares nothing | `iosApp/TrailMetrics/PrivacyInfo.xcprivacy`, `iosApp/TrackingWidget/PrivacyInfo.xcprivacy` |
 | `ITSAppUsesNonExemptEncryption` = NO: HTTPS through the system only | `Info.plist` (#551) |
-| Live Activity while a session records, with Stop, which pauses the session and opens the app to save, resume or discard it; ended when the session is saved or discarded or its planned route is completed | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
+| Live Activity while a session records, with Pause or Resume, which act without opening the app, and Stop, which pauses the session and opens the app to save, resume or discard it; ended when the session is saved or discarded or its planned route is completed | `TrackingLiveActivityController`, `iosApp/TrackingWidget/` |
 | No account, no sign-in, no ads, no in-app purchases, no tracking (no IDFA, no App Tracking Transparency prompt) | (none in the code) |
 | The privacy policy is linked inside the app: "Privacy Policy" in the Route screen's profile sheet opens it in the browser (owner decision of 2026-12-10) | `UserProfileSheet`, `PrivacyPolicy` (Route package) |
 | Version `MARKETING_VERSION` (three integers), build `CURRENT_PROJECT_VERSION` (+1 per upload) | `ios-release-build.md` |
@@ -192,7 +192,8 @@ for the quota was not tried. A proxy server, which Google recommends for unrestr
   or stops, or when the planned route is completed. It asks for location only while in use and shows its own
   disclosure first." (Guideline 2.5.4: background location used for its intended purpose.)
 - Live Activity: "While a session records, a Live Activity shows its distance, time and speed on the Lock Screen,
-  with a Stop button, which pauses the recording and opens the app to save, resume or discard it; it ends with the
+  with Pause or Resume, which act without opening the app, and a Stop button, which pauses the recording and opens
+  the app to save, resume or discard it; it ends with the
   session." (4.5.3: Live Activities are not used for messages.)
 - How to see it: plan a route on the Route screen (choose an activity type, tap three points, Generate route), tap
   Start (the Tracking screen opens and records by itself), and lock the device. No account is needed.

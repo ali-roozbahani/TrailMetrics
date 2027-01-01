@@ -24,8 +24,9 @@ final class TrackingActivityDisplayTests: XCTestCase {
         pausedAt: Date? = nil
     ) -> TrackingActivityAttributes.ContentState {
         .init(
+            status: pausedAt == nil ? .recording : .paused,
             distanceMeters: meters,
-            currentSpeedMetersPerSecond: speed,
+            speedMetersPerSecond: speed,
             timerStart: timerStart ?? anchor,
             pausedAt: pausedAt
         )

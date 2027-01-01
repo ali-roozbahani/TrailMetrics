@@ -46,7 +46,7 @@ final class TrackingLiveActivityUpdateIntervalTests: XCTestCase {
         controller.update(
             distanceMeters: metres,
             elapsedMillis: Int64((clockNow.timeIntervalSince(origin) * 1_000).rounded()),
-            currentSpeedMetersPerSecond: 2,
+            speedMetersPerSecond: 2,
             isPaused: isPaused
         )
     }
@@ -173,7 +173,7 @@ final class TrackingLiveActivityUpdateIntervalTests: XCTestCase {
         let controller = await controllerWithOneUpdate()
         pass(milliseconds: 2_000)
         // Kept for its anchor alone, which the wall clock moved; the clock is right again when the send is due.
-        controller.update(distanceMeters: 100, elapsedMillis: 62_000, currentSpeedMetersPerSecond: 2, isPaused: false)
+        controller.update(distanceMeters: 100, elapsedMillis: 62_000, speedMetersPerSecond: 2, isPaused: false)
         await settleTasks()
         XCTAssertEqual(Set(sleeper.waitingDurations), [heartbeat, .seconds(3)])
 
@@ -243,13 +243,13 @@ final class TrackingLiveActivityUpdateIntervalTests: XCTestCase {
     func test_aPausedSession_sendsAndKeepsNothingWhileItShowsTheSame() async {
         let controller = await controllerWithOneUpdate()
         pass(milliseconds: 1_000)
-        controller.update(distanceMeters: 102, elapsedMillis: 1_000, currentSpeedMetersPerSecond: nil, isPaused: true)
+        controller.update(distanceMeters: 102, elapsedMillis: 1_000, speedMetersPerSecond: nil, isPaused: true)
         await settleTasks()
 
         for _ in 0..<2 {
             pass(milliseconds: 3_000)
             controller.update(
-                distanceMeters: 102, elapsedMillis: 1_000, currentSpeedMetersPerSecond: nil, isPaused: true
+                distanceMeters: 102, elapsedMillis: 1_000, speedMetersPerSecond: nil, isPaused: true
             )
             await settleTasks()
         }
@@ -266,7 +266,7 @@ final class TrackingLiveActivityUpdateIntervalTests: XCTestCase {
 
         pass(milliseconds: 3_000)
         sleeper.wake(.seconds(3))
-        controller.end(distanceMeters: 105, elapsedMillis: 5_000, currentSpeedMetersPerSecond: nil)
+        controller.end(distanceMeters: 105, elapsedMillis: 5_000, speedMetersPerSecond: nil)
         fix(controller, metres: 106)
         await settleTasks()
 
@@ -316,7 +316,7 @@ final class TrackingLiveActivityUpdateIntervalTests: XCTestCase {
         fix(controller, metres: 100)
         await waitUntil { client.heldUpdateCount == 1 }
 
-        controller.end(distanceMeters: 101, elapsedMillis: 0, currentSpeedMetersPerSecond: nil)
+        controller.end(distanceMeters: 101, elapsedMillis: 0, speedMetersPerSecond: nil)
         await settleTasks()
         XCTAssertEqual(client.endCalls, [], "The update is not through yet")
 

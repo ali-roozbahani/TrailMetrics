@@ -697,6 +697,16 @@ Tracking but apply to any pushed screen fed by a Kotlin-side stream or value.
    owner's device check of 2026-11-29 the Darwin notification and its observer
    are removed; the widget's copy stays, with an empty `perform()`, only so
    its `Button(intent:)` compiles.
+   Pause and Resume (`PauseTrackingIntent`, `ResumeTrackingIntent`) work the
+   same way with `supportedModes` `.background`: the app stays where it is. A
+   process launched for them has no Tracking screen and so no ViewModel, so
+   `LiveActivityOwner` keeps the Live Activity up to date until a screen opens,
+   and the intent waits for the update, because the process can be suspended
+   right after it. With when-in-use authorization, location updates may start in
+   the background only while the app counts as in use, so the recording holds a
+   `CLBackgroundActivitySession` from its start to its end, pauses included:
+   the system starts a new one only while the app is in the foreground
+   (`CLBackgroundActivitySession.h`, iOS 27.3 SDK).
 
 3. **A full-system hang on Stop was very likely the point-1 update burst,
    not a same-turn `end()` hazard.** Calling `Activity.end()` directly from

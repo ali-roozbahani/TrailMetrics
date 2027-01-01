@@ -119,7 +119,12 @@ final class TrackingViewModelLiveActivityTests: TrackingTestCase {
               let pausedAt = finalState.pausedAt else {
             return XCTFail("The Live Activity did not end with held final totals")
         }
-        XCTAssertNil(finalState.currentSpeedMetersPerSecond, "An ended session shows no current speed")
+        XCTAssertEqual(
+            finalState.speedMetersPerSecond ?? 0,
+            finalState.distanceMeters / (Double(elapsedAtLastFix + 10_000) / 1000),
+            accuracy: 0.01,
+            "The session's average, not the speed of the last fix"
+        )
         let shownElapsedMillis = pausedAt.timeIntervalSince(finalState.timerStart) * 1000
         XCTAssertEqual(shownElapsedMillis, Double(elapsedAtLastFix + 10_000), accuracy: 1,
                        "The final time counts up to the Stop, not to the last fix")
