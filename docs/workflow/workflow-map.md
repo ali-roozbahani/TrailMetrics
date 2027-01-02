@@ -46,7 +46,7 @@ Always in this order, on a committed state. Every fix is a new commit, and a new
 | 10 | **Checks on GitHub** | The repository checks run again. The app builds do not, except for an epic. | A defect: back to step 5, at most 2 rounds. A flaky or broken runner: one re-run. Then it stops. | [`watching-ci.md`](../../.claude/skills/agent-loop/watching-ci.md) |
 | 11 | **Agent** asks: may I merge it alone? | Six conditions: GitHub's check is green; the branch is in this repository; the author is the bot; the review says APPROVE and every important finding is answered; no protected file is touched; the gate passed on this commit. | One "no": the pull request goes to the human. | [`merge.md`](../../.claude/skills/agent-loop/merge.md), section 8; protected files: [`CODEOWNERS`](../../.github/CODEOWNERS) |
 | 12 | **Chat Claude** reads the diff | A second look for the human, before the merge of a protected change. | | Practice, no rule |
-| 13 | **Human** merges | Protected files, epics, and whatever failed a condition. | Changes wanted: back to step 5, as a new commit. | [`after-pr-open.md`](../../.claude/skills/pr-workflow/after-pr-open.md); [`queue.md`](../../.claude/skills/agent-loop/queue.md), "The owner wait" |
+| 13 | **Human** merges | Protected files, epics, whatever failed a condition, and what the human wants to try or merge in person. | Changes wanted: back to step 5, as a new commit. | [`after-pr-open.md`](../../.claude/skills/pr-workflow/after-pr-open.md); [`queue.md`](../../.claude/skills/agent-loop/queue.md), "The owner wait" |
 | 14 | **Agent** merges | Everything else, right after one more look at `main`. | A red run of `main` nobody has looked at: no merge. | [`merge.md`](../../.claude/skills/agent-loop/merge.md), "Auto-merge" |
 
 **The queue.** What the agent finds on the way becomes a pull request of its own. They are pushed one at a time: while one waits for the
@@ -56,7 +56,7 @@ human, the agent builds the next ones but pushes none. Rule: [`queue.md`](../../
 
 | | Step | What happens | Goes back or stops | Rule |
 |---|---|---|---|---|
-| 15 | **Checks** test `main` | GitHub builds and tests the platforms the merge can affect. When the queue is empty, all UI tests run on the Mac if they are due. | Red on GitHub: all work stops until the human says go on; then the fix or the revert comes first. Red UI tests: the fix is the next pull request. | [`pr-workflow`](../../.claude/skills/pr-workflow/SKILL.md), "Before starting"; [`queue.md`](../../.claude/skills/agent-loop/queue.md), "The full UI run on main" |
+| 15 | **Checks** test `main` | GitHub builds and tests the platforms the merge can affect. When the queue is empty, all UI tests run on the Mac if they are due; a suite that passed in step 8 is not repeated when only texts changed since. | Red on GitHub: all work stops until the human says go on; then the fix or the revert comes first. Red UI tests: the fix is the next pull request. | [`pr-workflow`](../../.claude/skills/pr-workflow/SKILL.md), "Before starting"; [`queue.md`](../../.claude/skills/agent-loop/queue.md), "The full UI run on main" |
 | 16 | **Agent** reports | Done, not done, not verified, and what to improve in the workflow. | A proposal changes nothing until the human says yes. | [`agent-loop`](../../.claude/skills/agent-loop/SKILL.md), "Report" |
 | 17 | **Human** tries it and decides | Does the few checks no test can do, such as a real ride, then accepts or starts the next round. | | [`tier2.md`](../../.claude/skills/pr-workflow/tier2.md) |
 

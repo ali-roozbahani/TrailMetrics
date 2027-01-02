@@ -30,12 +30,19 @@
 # `state_dir`, and `workspace`, where the logs go.
 #
 # What is not run again (owner decision of 2026-12-25): the first suite of a platform, when the gate of the last merged pull
-# request ran the whole of it and passed, and main's files are identical to the files it tested. The script decides it from
-# the gate's own records, and every one of these must hold, or the suite runs:
+# request with a file off the list below ran the whole of it and passed, and main's files are identical to the files it tested,
+# but for files of that list. The script decides it from the gate's own records, and every one of these must hold, or the suite runs:
 #   - the last record of the suite (`scripts/ui-flake.sh --last`) is a pass of the gate, of the full suite, not of a selection;
-#   - the tree in that record is the tree of main's commit, and of the commit the record names;
-#   - that commit contains main's previous commit, so it is the last merged change and not an older one with the same files;
+#   - the tree in that record is the tree of the commit it names, and of main's commit or of an earlier commit of main (the
+#     first parents) after which every commit changed files of the list only, each commit read by itself: a code file that came
+#     and went again counts, and so does the old name of a moved one;
+#   - the commit in the record contains the commit before that one on main, so it is that merged change and not an older one
+#     with the same files;
 #   - the whole gate passed on that commit (`.gate-passed-heads` in the git dir, which scripts/pre-push-check.sh writes).
+# The list is config/main-ui-reuse-paths.txt (owner decision of 2027-01-02): the paths that cannot affect the build or any test.
+# It is its own list and narrower than the classifier's `light`, which has scripts and settings. One pattern per line, `*` for
+# any characters, `/` too; an empty line and a line that starts with `#` are not read. No list, an empty one, or a name that git
+# writes in quotes: nothing matches, and the suite runs.
 # A platform's later suites (the Release smoke test) are not in the gate, so they always run. It holds for every option that
 # runs. A suite that is not run again counts as pass; the output says so, and so does the last field of the state line,
 # `by-gate=<platform id>[,<platform id>]@<short sha>`, which is there only then.
@@ -71,6 +78,7 @@ set -uo pipefail
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname "$SELF")"
 READER="$SCRIPT_DIR/lib/project-config.sh"
+REUSE_LIST=config/main-ui-reuse-paths.txt
 STATE="${WF_MAIN_UI_STATE:-}"
 LOG_DIR="${WF_MAIN_UI_LOG_DIR:-}"
 # Set by read_settings:
@@ -183,21 +191,41 @@ failure_kind() {
     if [ -n "$n" ]; then echo "time limit after all $n tests passed"; else echo "time limit, tests still running or not known"; fi
 }
 
+# listed_path <path>: 0 when a pattern of the project's list has the path.
+listed_path() {
+    local pattern
+    while IFS= read -r pattern || [ -n "$pattern" ]; do
+        case "$pattern" in '' | '#'*) continue ;; esac
+        # shellcheck disable=SC2254  # a pattern, on purpose
+        case "$1" in $pattern) return 0 ;; esac
+    done 2>/dev/null < "$ROOT/$REUSE_LIST"
+    return 1
+}
+
 # gate_covers <platform id>: 0 with COVERED_SHA set when the gate's recorded pass covers the platform's first suite on main's
-# HEAD (the conditions are in the header). Anything missing, unreadable or different is a no.
+# HEAD (the conditions are in the header), and COVERED_SINCE to the number of listed files that changed since. Anything
+# missing, unreadable or different is a no.
 gate_covers() {
-    local line sha platform result context scope suite tree passed _
-    COVERED_SHA=""
+    local line sha platform result context scope suite tree passed merged=HEAD files file since="" _
+    COVERED_SHA=""; COVERED_SINCE=0
     line="$(cd "$ROOT" && "$SCRIPT_DIR/ui-flake.sh" --last --platform "$1" 2>/dev/null)" && [ -n "$line" ] || return 1
     IFS=$'\t' read -r _ sha platform result context _ scope suite tree <<< "$line"
     [ "$platform $result $context $scope $suite" = "$1 pass gate full -" ] || return 1
     [[ "$sha" =~ ^[0-9a-f]{40}$ && "$tree" =~ ^[0-9a-f]{40}$ ]] || return 1
-    [ "$(git -C "$ROOT" rev-parse --verify -q 'HEAD^{tree}')" = "$tree" ] || return 1
+    while [ "$(git -C "$ROOT" rev-parse --verify -q "$merged^{tree}")" != "$tree" ]; do
+        files="$(git -C "$ROOT" diff --name-only --no-renames "$merged^1" "$merged" 2>/dev/null)" || return 1
+        while IFS= read -r file; do
+            [ -z "$file" ] || listed_path "$file" || return 1
+        done <<< "$files"
+        since="$since$files"$'\n'
+        merged="$(git -C "$ROOT" rev-parse --verify -q "$merged^1")" || return 1
+    done
     [ "$(git -C "$ROOT" rev-parse --verify -q "$sha^{tree}" 2>/dev/null)" = "$tree" ] || return 1
-    git -C "$ROOT" merge-base --is-ancestor 'HEAD^1' "$sha" 2>/dev/null || return 1
+    git -C "$ROOT" merge-base --is-ancestor "$merged^1" "$sha" 2>/dev/null || return 1
     passed="$(git -C "$ROOT" rev-parse --path-format=absolute --git-path .gate-passed-heads 2>/dev/null)" || return 1
     grep -qxF -- "$sha" "$passed" 2>/dev/null || return 1
     COVERED_SHA="$sha"
+    COVERED_SINCE="$(printf '%s' "$since" | sort -u | awk 'NF { n++ } END { print n + 0 }')"
 }
 
 run_suite() { # <platform id> <label> <limit> <logfile> <suite name, or - for the platform's first> <command> [<argument>...]: prints pass or fail (<kind>)
@@ -271,7 +299,7 @@ missing_limits() {
 
 do_run() {
     local sha started result tmpstate keys row id label rest prefix state_line="" said=""
-    local covered="" covered_sha="" note
+    local covered="" covered_sha="" same="same files" note
     local missed="" failing="" results="" failed_logs="" kinds="" seen=" " suite passed one i n=0
     local -a suites words ids outcomes logs
     [ -z "$SETTINGS_PROBLEM" ] || die "$SETTINGS_PROBLEM: no run"
@@ -299,8 +327,10 @@ do_run() {
             outcomes[i]=pass
             covered="$covered${covered:+,}${words[0]}"
             covered_sha="$COVERED_SHA"
-            note=" (in the gate of $(short "$covered_sha"), same files)"
-            echo "main-ui-run: $label: not run again, the whole suite passed in the gate of $(short "$covered_sha") on the same files"
+            same="same files"
+            [ "$COVERED_SINCE" = 0 ] || same="same files but for $COVERED_SINCE changed since, on the list $REUSE_LIST"
+            note=" (in the gate of $(short "$covered_sha"), $same)"
+            echo "main-ui-run: $label: not run again, the whole suite passed in the gate of $(short "$covered_sha") on the $same"
         else
             outcomes[i]="$(run_suite "${words[0]}" "$label" "$(ui_test_limit "${words[2]}")" "${logs[i]}" "$suite" "${words[@]:4}")"
         fi
@@ -328,7 +358,7 @@ do_run() {
     mkdir -p "$(dirname "$STATE")" && tmpstate="$STATE.tmp.$$" \
         && printf '%s %s %s%s\n' "$sha" "$result" "$started" "$state_line" > "$tmpstate" \
         && mv "$tmpstate" "$STATE" || die "cannot write the state file $STATE"
-    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}${covered:+; not run again, passed in the gate on the same files: $covered}"
+    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}${covered:+; not run again, passed in the gate on the $same: $covered}"
     if [ "$result" = green ]; then
         rm -f "${logs[@]}"
         echo "$sha" > "$STATE.green" || die "cannot write $STATE.green"
@@ -472,6 +502,69 @@ gate_covers_cases() {
     commit androidApp/Later.kt later
     git -C "$clone" rm -q androidApp/Later.kt && git -C "$clone" commit -q -m "back again" && git -C "$clone" push -q origin main 2>/dev/null
     covered_run "the same files as an older merged change: all run" "$all"
+    reuse_list_cases
+}
+
+# The self-test's cases of the list config/main-ui-reuse-paths.txt. They use what gate_covers_cases has.
+reuse_list_cases() {
+    local file bad
+    covered() { pull_request android:pass ios:pass gate-passed; squash; }
+    push_all() { git -C "$clone" add -A && git -C "$clone" commit -q -m "$1" && git -C "$clone" push -q origin main 2>/dev/null; }
+    mkdir -p "$clone/design/route" "$clone/.claude/skills/one"
+
+    covered; commit docs/after.md "a doc after the merge"
+    covered_run "reuse: a listed file merged after the tested change: the smoke test only" "$smoke" --auto
+    grep -q " android=pass ios=pass by-gate=android,ios@${gated:0:8}$" "$WF_MAIN_UI_STATE" && echo "ok   reuse: the state names the gate's commit" \
+        || { echo "FAIL reuse: the state is $(cat "$WF_MAIN_UI_STATE")"; fails=$((fails + 1)); }
+    t "reuse: the output says how many files changed since, and where the list is" 0 \
+        "iOS UI tests: not run again, the whole suite passed in the gate of ${gated:0:8} on the same files but for 1 changed since, on the list $REUSE_LIST" "$run" --run
+    covered; commit design/route/spec.md one; commit .claude/skills/one/SKILL.md two; commit BOARD.md three; commit design/route/spec.md four
+    covered_run "reuse: several commits of listed files: the smoke test only" "$smoke"
+    t "reuse: a file changed twice counts once" 0 "but for 3 changed since" "$run" --run
+
+    covered; commit docs/a.md doc; commit scripts/tool.sh "not listed"; commit docs/b.md doc
+    covered_run "reuse: one file that is not on the list, between listed ones: all run" "$all"
+    covered; commit design/tokens.json '{}'
+    covered_run "reuse: design/tokens.json: all run" "$all"
+    covered; commit .github/workflows/ci.yml "# x"
+    covered_run "reuse: a workflow file, light for the gate: all run" "$all"
+    covered; commit androidApp/README.md "a text next to the code"
+    covered_run "reuse: a Markdown file in an app's folder: all run" "$all"
+    covered; commit docs/café.md "a name that git quotes"
+    covered_run "reuse: a name that git quotes matches nothing: all run" "$all"
+    covered; commit androidApp/Undone.kt code; git -C "$clone" rm -q androidApp/Undone.kt; push_all undone; commit docs/after.md "after it"
+    covered_run "reuse: code that came and went after the tested change: all run" "$all"
+    commit androidApp/Moved.kt code; covered; git -C "$clone" mv androidApp/Moved.kt docs/moved.md; push_all moved
+    covered_run "reuse: a code file moved to a listed name: all run" "$all"
+
+    git -C "$clone" rm -q "$REUSE_LIST"; push_all "no list"
+    covered; covered_run "reuse: without the list, identical files still count" "$smoke"
+    covered; commit docs/after.md "a doc without a list"
+    covered_run "reuse: without the list, a doc after the merge: all run" "$all"
+    printf '# only a comment\n\n' > "$clone/$REUSE_LIST"; push_all "an empty list"
+    covered; commit docs/after.md "a doc with an empty list"
+    covered_run "reuse: an empty list: all run" "$all"
+
+    # The project's own list: each tracked file it has is a text or a picture, at the root or in a folder of texts, and the
+    # classifier says of all of them together that no build and no UI test can depend on them.
+    bad=""
+    local -a listed=()
+    while IFS= read -r file; do
+        (ROOT="$here"; listed_path "$file") || continue
+        listed+=("$file")
+        case "$file" in *.md | *.html | *.png | *.svg) ;; *) bad="$bad $file" ;; esac
+        case "$file" in docs/* | design/* | .claude/skills/*) ;; */*) bad="$bad $file" ;; esac
+    done < <(git -C "$here" ls-files)
+    if [ "${#listed[@]}" -gt 0 ] && [ -z "$bad" ]; then echo "ok   reuse: the project's list has ${#listed[@]} tracked files, all texts and pictures in their folders"
+    else echo "FAIL reuse: the project's list has ${#listed[@]} tracked files, wrong:$bad"; fails=$((fails + 1)); fi
+    t "reuse: the classifier calls them all light" 0 "light" "$here/scripts/classify-changes.sh" --root "$here" --files ${listed[@]+"${listed[@]}"}
+    t "reuse: and without an effect on a UI test" 0 "ui-scope: none" "$here/scripts/classify-changes.sh" --root "$here" --ui-scope --files ${listed[@]+"${listed[@]}"}
+    for file in "$REUSE_LIST" config/ui-test-limits.properties scripts/a.sh scripts/README.md .github/CODEOWNERS .claude/settings.json .claude/agents/a.md \
+        .gitignore docs/a.sh design/tokens.json .claude/skills/a/b.sh; do
+        (ROOT="$here"; listed_path "$file") && bad="$bad $file"
+    done
+    if [ -z "$bad" ]; then echo "ok   reuse: the project's list has no script, setting or workflow file"
+    else echo "FAIL reuse: the project's list has$bad"; fails=$((fails + 1)); fi
 }
 
 # The self-test's cases in another project: the platform `web` with two suites (one with an argument of two words), `desk` with none, state and
@@ -559,6 +652,7 @@ self_test() {
     mkdir -p "$clone/scripts/queue" "$clone/androidApp" "$clone/docs" "$clone/config"
     cp "$SELF" "$clone/scripts/main-ui-run.sh"
     cp "$here/config/ui-test-limits.properties" "$clone/config/ui-test-limits.properties"
+    cp "$here/$REUSE_LIST" "$clone/$REUSE_LIST"
     cp "$here/scripts/classify-changes.sh" "$clone/scripts/classify-changes.sh"
     # What this script and the classifier read: the project's settings, its rules and their reader.
     mkdir -p "$clone/scripts/lib" "$clone/config/workflow"

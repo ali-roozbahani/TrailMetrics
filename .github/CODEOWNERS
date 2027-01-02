@@ -90,6 +90,7 @@ CLAUDE.local.md                             @ali-roozbahani
 /scripts/swiftlint-pin.sh                  @ali-roozbahani
 /config/swiftlint.pin                       @ali-roozbahani
 /config/ui-test-limits.properties           @ali-roozbahani
+/config/main-ui-reuse-paths.txt             @ali-roozbahani
 /scripts/check-no-println.sh                @ali-roozbahani
 /scripts/check-swiftlint-disable-reason.sh  @ali-roozbahani
 /scripts/check-ios-version-settings.sh     @ali-roozbahani
