@@ -1220,9 +1220,10 @@ the 7 presses far from a post, made in between, was lost. An earlier series of 8
 170 ms after a post lost all 8. One press of 80 ms at such a moment opened the app instead.
 
 The app cannot see the press, so the loss can only be made rarer: `TrackingNotificationPace` posts new metrics at most
-every 10 s and a change of state or button at once. Traps of such a measurement: with a standing position nothing is
-posted and no tap is lost (0 of 8), and a press that opens the app closes the shade, so every later press fails: check
-before each press that the shade has the focus, and mix in presses far from a post.
+every 5 s and a change of state or button at once. It was 10 s at first; the owner chose fresher numbers and accepted a
+few more lost taps (2027-01-01). How many are lost was measured at neither interval. Traps of such a measurement: with a
+standing position nothing is posted and no tap is lost (0 of 8), and a press that opens the app closes the shade, so
+every later press fails: check before each press that the shade has the focus, and mix in presses far from a post.
 
 ## An unanswered location alert outlives its app and the reset (2026-12-08)
 

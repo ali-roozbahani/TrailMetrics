@@ -1,6 +1,6 @@
 # TrailMetrics roadmap
 
-Owner: Ali. Last updated: 2027-01-01.
+Owner: Ali. Last updated: 2027-01-02.
 
 This file answers three questions: what is the finished product, where do we stand, and where do we go next.
 It has two tracks: the **product track** (what ships to users) and the **workflow track** (the reusable way of working, later packaged as a Claude Code plugin).
@@ -57,7 +57,7 @@ A user can:
 
 Not in phase 1: LLM features, server sync, accounts, subscription, calorie intake, units setting (km/mi), GPX export, HealthKit / Health Connect, iPad, Persian or any other language.
 
-## Where we stand (2027-01-01)
+## Where we stand (2027-01-02)
 
 - Gate, hooks, local reviewer, epic orchestration, performance scripts and the iOS release smoke test are in place and green on `main`.
 - Design system tokens are in `design/tokens.json` and implemented (theme-tokens epic). The Route design is delivered in `design/route/`.
@@ -69,7 +69,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - Dependency alerts are triaged: research only, no updates before the first release.
 - A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
 - Tracking matches its design on both apps, in 2D and 3D, portrait and landscape (P5, #736; last change #769). The owner accepted and closed P5 on 2026-12-31. Not checked on a device: the 2D versus 3D ride test with battery, and what P5 names below.
-- Notifications (P8) is started: its design is delivered in `design/notification/`.
+- Pause and Resume in the tracking notification and the Live Activity work without opening the app, and Stop opens it with the stop sheet (P8, #780; on Android the numbers follow every 5 s, #782). The owner checked it on an iPhone and an Android phone.
 - Not started: P7, P9 and P10. No Google Play Developer account yet.
 
 ## Fixed decisions
@@ -140,9 +140,9 @@ Design: `design/tracking/` (delivered). Board: `tracking-redesign` (an epic); `a
 
 ### P8 Notifications
 Design: `design/notification/` (delivered). Board: `notification-controls` (one task, no epic: owner decision of 2027-01-01).
-- [ ] On both platforms the tracking notification shows state-dependent buttons: recording shows Pause and Stop; paused shows Resume and Stop.
-- [ ] Buttons work with the app in the background and with the screen locked.
-- [ ] Tests for each state; owner checked it on real devices.
+- [x] On both platforms the tracking notification shows state-dependent buttons: recording shows Pause and Stop; paused shows Resume and Stop. (#780, b02ecd8a)
+- [x] Buttons work with the app in the background and with the screen locked. (#780, b02ecd8a)
+- [x] Tests for each state; owner checked it on real devices. (#780, b02ecd8a; the owner's checks of 2027-01-01 and 2027-01-02 on an iPhone and a POCO X5: Resume after about 8 minutes paused and locked, and Stop, work on both)
 
 ### P10 APK on GitHub Releases
 Design: none needed. Board: none yet. Added by owner decision of 2027-01-01.
