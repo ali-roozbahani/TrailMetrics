@@ -1,0 +1,19 @@
+# The paths that cannot affect the build or any test (owner decision of 2027-01-02). scripts/main-ui-run.sh reads this list: when
+# only files of it changed on main since the gate of a merged pull request passed a platform's whole UI suite, that suite is not
+# run again. Any other file, this one included, means the full UI run.
+#
+# One pattern per line; `*` is any characters, `/` too. Before a line is added: no build file, source set, test or script that
+# builds or runs the tests reads such a file. Not here on purpose: design/tokens.json (the colors of both apps), a text next to
+# code (androidApp/, iosApp/, a module), scripts/, config/, .github/, and the settings and agents under .claude/.
+docs/*.md
+docs/*.html
+docs/*.png
+docs/*.svg
+design/*/spec.md
+design/*/index.html
+.claude/skills/*.md
+BOARD.md
+CI_FLAKES.md
+CLAUDE.md
+LEARNINGS.md
+README.md

@@ -41,7 +41,8 @@ have no board record until then.
   lint's fatal checks on the release variant.
 - **Instrumented tests in CI** (item 7): the gate runs the full Android UI suite (process death and the minified
   smoke test included) on a pinned emulator for every Android change, and the full UI run of `main`
-  repeats it unless that gate tested the same files.
+  repeats it unless that gate tested the same files (a change of texts that no build or test reads does not count,
+  `config/main-ui-reuse-paths.txt`).
 - **In-app updates, review prompts, remote config, a kill switch** (item 8): each is a new third-party dependency,
   and Play updates the testers of the internal track itself.
 - **Scheduled background work** (item 9): nothing in the app needs it; a sync feature would bring its own task.

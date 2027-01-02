@@ -50,17 +50,26 @@
 # `kind=agent` is refused while it waits, so an agent entry is never in it. `waiting` prints the slugs of the waiting
 # entries in queue order, one per line (the epic start report lists them).
 #
+# Reserved by the owner (owner decision of 2027-01-02): when the owner wants to test or merge an entry's PR in person, the
+# agent entry becomes an owner entry, and the agent does not merge it:
+#   set <slug> kind=owner owner_word=<the owner's sentence, or its date and source>
+# It is for any open entry, a pushed one included, and goes with status=waiting in one command when the owner also holds it.
+# The entry keeps its order, status, PR and branch, and sorts with the owner entries, so the agent entries behind it do not
+# wait for it. The word is in the entry's log, and from then on `kind=agent` needs the owner's word too.
+#
 # add refuses: no task text (no --task, a file that is not there, an empty or blank text), a slug
 #   already in the file, --first together with --after, an --after slug that is not in the file or is dropped, an agent entry after an owner entry, a branch already in the file, a branch
 #   without a feature/, bugfix/ or chore/ prefix. A new entry is `planned` with PR `-`.
 # set refuses: an unknown slug, field or status, a PR that is not a number or `-`; status `pushed`
 #   without a PR number, for an entry that is not `ready`, while another entry is pushed, for an
 #   entry that is not the first open one in queue order (waiting entries and the entries after them not counted), or whose
-#   parent is not merged; status `waiting` and the way back as "Waiting for the owner" says; `owner_word` with any other change; status
+#   parent is not merged; status `waiting` and the way back as "Waiting for the owner" says; `owner_word` with any other change
+#   than these and a change of kind; status
 #   `merged` without a PR number, or for an entry that is not `pushed`, and status `dropped` for an entry
 #   that an open entry comes after (it would hold that entry; `set <slug> --force status=dropped` overrides);
-#   kind other than `agent`, kind for an entry that is already `agent`, is merged or dropped, or whose parent is an
-#   open owner entry (an agent entry never comes after one). `kind=agent` turns an owner entry into an ordinary
+#   a kind that the entry already has, and any kind for an entry that is merged or dropped; `kind=owner` without `owner_word`, or for
+#   an entry that an open agent entry comes after; `kind=agent` for an entry whose parent is an open owner entry (an agent entry
+#   never comes after one), and, without `owner_word`, for one that the owner reserved. `kind=agent` turns an owner entry into an ordinary
 #   entry once the owner has answered the question that was its only reason to be `owner`, or once its pushed diff
 #   touches no protected path and no reviewer escalated it (`agent-loop`, `queue.md`); it keeps the entry's order,
 #   status, PR and branch.
@@ -129,7 +138,7 @@ QUEUE_FROM_SETTINGS=0
 TAB="$(printf '\t')"
 USAGE="usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]
        scripts/queue/queue.sh task <slug>
-       scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch, kind=agent, owner_word)
+       scripts/queue/queue.sh set <slug> <field>=<value>...   (status, pr, branch, kind, owner_word)
        scripts/queue/queue.sh may-push <branch>
        scripts/queue/queue.sh show | next | waiting | --self-test"
 
@@ -336,6 +345,11 @@ log_owner_word() {
     rm -f -- "$tmp"
 }
 
+# reserved <slug>: 0 when the last change of kind in the entry's log is the owner's word that made it an owner entry.
+reserved() {
+    [ "$(sed -nE 's/^- [0-9-]+T[0-9:]+Z kind ([a-z]+ -> [a-z]+), .*$/\1/p' "$(task_file "$1")" 2>/dev/null | tail -n 1)" = "agent -> owner" ]
+}
+
 # main_red_report: the unacknowledged red push runs of main, read once with scripts/main-ci-status.sh --recent 5 (entry
 # 425), as report lines: `MAIN_RED <run line>` for each (the newest `unacknowledged-red=<n>` red lines: the acknowledged id
 # is a highest id, so the unacknowledged runs are the newest red ones) and one `MAIN_RED_HINT ...` line; `MAIN_UNKNOWN
@@ -359,7 +373,7 @@ main_red_report() {
 print_next() { echo "next: $(cmd_next)"; }
 
 cmd_set() {
-    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0 word="" wordset=0
+    local slug="${1:-}" kv key val status pr branch kind oldkind kindset=0 tmp first other parent old force=0 word="" wordset=0 change
     [ -n "$slug" ] && [ "$#" -ge 2 ] || usage
     shift
     entries > /dev/null
@@ -381,8 +395,7 @@ cmd_set() {
                 [ -z "$other" ] || refuse "branch '$val' belongs to '$other'"
                 branch="$val" ;;
             kind)
-                [ "$val" = agent ] || refuse "kind '$val': set changes an owner entry to agent only (kind owner is given by add)"
-                kind="$val"; kindset=1 ;;
+                case "$val" in agent | owner) kind="$val"; kindset=1 ;; *) refuse "kind '$val' is not agent or owner" ;; esac ;;
             owner_word)
                 [ -n "$(printf '%s' "$val" | tr -d '[:space:]')" ] || refuse "owner_word is empty: give the owner's sentence, or its date and source"
                 case "$val" in *"$TAB"* | *$'\n'* | *$'\r'*) refuse "owner_word is one line, with no tab" ;; esac
@@ -391,8 +404,20 @@ cmd_set() {
         esac
     done
     if [ "$kindset" = 1 ]; then
-        [ "$oldkind" = owner ] || refuse "'$slug' is already an agent entry"
+        if [ "$oldkind" = "$kind" ]; then
+            if [ "$kind" = agent ]; then refuse "'$slug' is already an agent entry"; else refuse "'$slug' is already an owner entry"; fi
+        fi
         case "$old" in merged | dropped) refuse "'$slug' is $old; only an open entry changes its kind" ;; esac
+    fi
+    if [ "$kindset" = 1 ] && [ "$kind" = owner ]; then
+        [ "$wordset" = 1 ] || refuse "kind owner is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>"
+        other="$(entries | awk -F '\t' -v s="$slug" '$4 == s && $5 == "agent" && $6 != "merged" && $6 != "dropped" { print $2; exit }')"
+        [ -z "$other" ] || refuse "the agent entry '$other' comes after '$slug' and is open; an agent entry cannot come after an owner entry (owner entries are pushed last)"
+    fi
+    if [ "$kindset" = 1 ] && [ "$kind" = agent ]; then
+        if [ "$wordset" != 1 ] && reserved "$slug"; then
+            refuse "'$slug' is reserved by the owner (its log says so); it becomes an agent entry only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>"
+        fi
         parent="$(field "$slug" 4)"
         if [ "$parent" != - ] && [ "$(field "$parent" 5)" = owner ]; then
             case "$(field "$parent" 6)" in merged | dropped) ;;
@@ -412,9 +437,9 @@ cmd_set() {
             refuse "'$slug' goes back to planned only on the owner's word: add owner_word=<the owner's answer or go>"
         fi
     fi
-    if [ "$status" = waiting ] && [ "$kindset" = 1 ]; then refuse "'$slug' is waiting; an agent entry never waits (set it planned first)"; fi
-    if [ "$wordset" = 1 ] && ! { [ "$status" = waiting ] && [ "$old" != waiting ]; } && ! { [ "$old" = waiting ] && [ "$status" = planned ]; }; then
-        refuse "owner_word goes with status=waiting, or with status=planned for a waiting entry"
+    if [ "$status" = waiting ] && [ "$kindset" = 1 ] && [ "$kind" = agent ]; then refuse "'$slug' is waiting; an agent entry never waits (set it planned first)"; fi
+    if [ "$wordset" = 1 ] && [ "$kindset" != 1 ] && ! { [ "$status" = waiting ] && [ "$old" != waiting ]; } && ! { [ "$old" = waiting ] && [ "$status" = planned ]; }; then
+        refuse "owner_word goes with status=waiting, with status=planned for a waiting entry, or with a change of kind"
     fi
     if [ "$status" = dropped ] && [ "$old" != dropped ] && [ "$force" != 1 ]; then
         other="$(entries | awk -F '\t' -v s="$slug" '$4 == s && $6 != "merged" && $6 != "dropped" { print $2; exit }')"
@@ -453,7 +478,12 @@ cmd_set() {
         rm -f -- "$tmp"
         refuse "'$slug' has no task text ($(task_file "$slug") is missing), so its log cannot be written"
     fi
-    if [ "$wordset" = 1 ]; then log_owner_word "$slug" "$old -> $status" "$word"; fi
+    if [ "$wordset" = 1 ]; then
+        change=""
+        if [ "$kind" != "$oldkind" ]; then change="kind $oldkind -> $kind"; fi
+        if [ "$status" != "$old" ]; then change="$change${change:+, }$old -> $status"; fi
+        log_owner_word "$slug" "$change" "$word"
+    fi
     write_file "$tmp"
     rm -f -- "$tmp"
     [ "$kind" = "$oldkind" ] || echo "set $slug: kind $oldkind -> $kind"
@@ -641,7 +671,7 @@ waiting_cases() {
     sed -i.bak 's/^3\tc\tchore\/c\t-/3\tc\tchore\/c\to1/' "$QF" && rm -f "$QF.bak"
     check "waiting: only on the owner's word" "queue: refused: status waiting is set only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>" 1 q set o1 status=waiting
     check "waiting: an empty owner_word is refused" "queue: refused: owner_word is empty: give the owner's sentence, or its date and source" 1 q set o1 status=waiting "owner_word= "
-    check "waiting: owner_word with another change is refused" "queue: refused: owner_word goes with status=waiting, or with status=planned for a waiting entry" 1 q set o1 status=building owner_word=x
+    check "waiting: owner_word with another change is refused" "queue: refused: owner_word goes with status=waiting, with status=planned for a waiting entry, or with a change of kind" 1 q set o1 status=building owner_word=x
     check "waiting: set on the owner's word" "set o1: status waiting, pr -, branch chore/o1" 0 q set o1 status=waiting "owner_word=owner, 2026-12-19 chat: hold it"
     check "waiting: the owner's word is in the entry's log, dated" "1" 0 sh -c "grep -cx -- '- [0-9]*-[0-9]*-[0-9]*T[0-9:]*Z planned -> waiting, the owner.s word: owner, 2026-12-19 chat: hold it' '$(dirname "$QF")/tasks/o1.md'"
     check "waiting: the log has its heading" "## Queue log" 0 cat "$(dirname "$QF")/tasks/o1.md"
@@ -684,6 +714,38 @@ waiting_cases() {
     check "may-push: so its push is allowed" "ALLOW r PUSH" 0 q may-push chore/r
     check "set: and it can be recorded as pushed" "set r: status pushed, pr 20, branch chore/r" 0 q set r status=pushed pr=20
     check "waiting: a waiting entry can be dropped" "set o: status dropped, pr -, branch chore/o" 0 q set o status=dropped
+}
+
+# The cases of `kind=owner`, an agent entry that the owner reserves (see the header, "Reserved by the owner"). They use
+# self_test's `tmp`, `check`, `q`, `fresh` and `line`, and `wtask` of waiting_cases.
+reserved_cases() {
+    local need="only on the owner's explicit word: add owner_word=<the owner's sentence, or its date and source>"
+    # The case of 2027-01-01: two built entries, the owner tests the first one and the second does not wait for it.
+    fresh rs1; line 1 a - agent ready -; line 2 b - agent ready -; wtask a; wtask b
+    check "reserved: only on the owner's word" "queue: refused: kind owner is set $need" 1 q set a kind=owner
+    check "reserved: the kind changes" "set b: kind agent -> owner" 0 q set b kind=owner owner_word=x
+    check "reserved: a second time is refused" "queue: refused: 'b' is already an owner entry" 1 q set b kind=owner owner_word=x
+    check "reserved: back to agent needs the owner's word too" "queue: refused: 'b' is reserved by the owner (its log says so); it becomes an agent entry $need" 1 q set b kind=agent
+    check "reserved: back to agent on the owner's word" "set b: kind owner -> agent" 0 q set b kind=agent owner_word=merge-it
+    check "reserved: the entry behind it is pushed first" "next: PUSH b" 0 q set a kind=owner "owner_word=owner, 2027-01-01 chat: I test it first"
+    check "reserved: the owner's word is in the entry's log, dated" "1" 0 sh -c "grep -cx -- '- [0-9]*-[0-9]*-[0-9]*T[0-9:]*Z kind agent -> owner, the owner.s word: owner, 2027-01-01 chat: I test it first' '$(dirname "$QF")/tasks/a.md'"
+    check "reserved: order, status, PR and branch are kept" "1      a     chore/a  -      owner  ready   -" 0 sh -c "QUEUE_FILE='$QF' bash '$SELF' show | tail -1"
+    check "reserved: its own push waits" "REFUSE a is ready and the queue says 'PUSH b', not 'PUSH a'" 1 q may-push chore/a
+
+    fresh rs2; line 1 p - agent pushed 7; line 2 m - agent merged 3; line 3 c - agent planned -; line 4 d c agent planned -; line 5 n - agent ready -; line 6 w - agent ready -
+    wtask p; wtask m; wtask c; wtask w
+    check "reserved: a merged entry is refused" "queue: refused: 'm' is merged; only an open entry changes its kind" 1 q set m kind=owner owner_word=x
+    check "reserved: an entry that an open agent entry comes after is refused" "queue: refused: the agent entry 'd' comes after 'c' and is open; an agent entry cannot come after an owner entry (owner entries are pushed last)" 1 q set c kind=owner owner_word=x
+    check "reserved: no task text, no log, so it is refused" "queue: refused: 'n' has no task text ($(dirname "$QF")/tasks/n.md is missing), so its log cannot be written" 1 q set n kind=owner owner_word=x
+    check "reserved: the refused entry is unchanged" "agent ready" 0 sh -c "awk '\$2 == \"n\" { print \$5, \$6 }' '$QF'"
+    check "reserved: a PR that is already pushed" "set p: kind agent -> owner" 0 q set p kind=owner owner_word=x
+    check "reserved: a fix can still be pushed to it" "ALLOW p pushed #7" 0 q may-push chore/p
+    check "reserved: reserved and held in one step" "set w: status waiting, pr -, branch chore/w" 0 q set w kind=owner status=waiting owner_word=hold
+    check "reserved: the log has both changes in one line" "1" 0 sh -c "grep -c 'Z kind agent -> owner, ready -> waiting, the owner.s word: hold' '$(dirname "$QF")/tasks/w.md'"
+
+    # An owner entry that `add` made and nobody reserved: its answered question needs no owner_word, as before.
+    fresh rs3; line 1 o - owner planned -; wtask o
+    check "not reserved: an owner entry becomes an agent entry as before" "set o: kind owner -> agent" 0 q set o kind=agent
 }
 
 # The cases of the report of main's red runs (entry 425). They use self_test's `tmp`, `fails`, `q`, `fresh` and `line`.
@@ -791,7 +853,7 @@ self_test() {
     check "set bad status" "queue: refused: status 'done' is not planned, building, ready, pushed, waiting, merged or dropped" 1 q set a status=done
     check "set bad pr" "queue: refused: pr 'x1' is not a number or -" 1 q set a pr=x1
     check "set bad field" "queue: refused: unknown field 'after' (status, pr, branch, kind, owner_word)" 1 q set a after=b
-    check "set kind owner refused" "queue: refused: kind 'owner': set changes an owner entry to agent only (kind owner is given by add)" 1 q set a kind=owner
+    check "set a bad kind" "queue: refused: kind 'human' is not agent or owner" 1 q set a kind=human
     check "set kind agent on an agent entry refused" "queue: refused: 'a' is already an agent entry" 1 q set a kind=agent
     check "an owner entry after an open owner entry stays owner" "queue: refused: the parent 'o' is an open owner entry; an agent entry cannot come after it (owner entries are pushed last)" 1 q set o2 kind=agent
     check "pushed needs a PR" "queue: refused: status pushed needs pr=<number>" 1 q set a status=pushed
@@ -1013,6 +1075,7 @@ self_test() {
     check "may-push without a branch is a usage error" "usage: scripts/queue/queue.sh add <slug> --branch <branch> --task <file|-> [--after <slug> | --first] [--kind agent|owner]" 2 q may-push
 
     waiting_cases
+    reserved_cases
     main_red_cases
     settings_cases
     two_projects_cases

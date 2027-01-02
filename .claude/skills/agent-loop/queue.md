@@ -60,6 +60,14 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   whose PR touches a protected path keeps `kind owner`, and a PR whose local review is not `APPROVE` has a "no"
   in its Merge check; both are handed to the owner as before. Why: #445 waited for the owner after the
   owner's answer, with all six conditions "yes", because its entry still said `owner`.
+- **Reserved by the owner** (owner decision of 2027-01-02): when the owner wants to test or merge the PR of an agent entry in
+  person, run `queue.sh set <slug> kind=owner owner_word='<the owner's sentence, or its date and source>'` at once. It works for
+  any open entry, a pushed one included, but for one that an open agent entry comes after, and the word goes into the entry's log. The entry keeps its branch and its state and
+  sorts behind the agent entries, so they do not wait for the owner's test. The agent never merges it: its PR is handed over like
+  that of any owner entry, and when all six conditions hold, the last line of its Merge check says "no" with the owner's word. It
+  becomes an agent entry again only on the owner's word (`kind=agent owner_word='...'`; `queue.sh` refuses it without), so neither
+  the rule above nor the one on the final diff below applies to it. Why: on 2027-01-01 such an entry had to be dropped and added
+  again under another name.
 - **Not in the queue:** an owner decision or design the owner opened, an epic, a finding of an
   owner-opened sweep, a flake escalated at count 3 and the records of a roadmap step. Those get a `BOARD.md` record
   instead. An epic run
@@ -75,8 +83,8 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   reviewer's verdict for the head is not `ESCALATE_TO_HUMAN`, an owner entry whose owner question (if it had one) is
   answered becomes an agent entry (`queue.sh set <slug> kind=agent`), and the agent merges it when the six conditions of
   section 8 hold. Why: #578 was queued as an owner entry for an expected Gradle change, ended as Markdown only, and
-  waited for the owner for no reason (owner decision of 2026-12-09). The other change after `add` is `kind=agent` for an
-  answered question (above). A pushed agent entry whose Merge check has a "no"
+  waited for the owner for no reason (owner decision of 2026-12-09). The other changes after `add` are `kind=agent` for an
+  answered question and `kind=owner` for an entry that the owner reserves (both above). A pushed agent entry whose Merge check has a "no"
   (an `ESCALATE_TO_HUMAN`, a protected path found late) is handed to the owner like an owner entry;
   nothing else is pushed until the owner merges or closes it.
 
@@ -277,7 +285,9 @@ Moved word for word from `SKILL.md`, section 9 (the bullet that was there). The 
   has code changes since (the classifier's `--ui-scope` is not `none`) or no run is recorded; a docs-only
   history prints `NOT_DUE`. It does not run a platform's whole suite again that already passed on the same files (owner
   decision of 2026-12-25): the gate of the last merged PR ran all of it, not a selection, and passed, and `main`'s files are
-  identical to the files it tested. The script decides that from the gate's records, never you; on any doubt the suite runs, and a
+  identical to the files it tested, but for files on the list `config/main-ui-reuse-paths.txt`, the paths that cannot affect the
+  build or any test (owner decision of 2027-01-02): one other file changed since, and the full run is made. The script decides that
+  from the gate's records, never you; on any doubt the suite runs, and a
   suite the gate does not run (a Release smoke test) always runs. Its output says what did not run again: the report repeats it. It
   runs the suites like the gate does (same runners, pins, limits, no retry),
   records the result, and on a red keeps the logs and adds the queue entry `main-ui-red-<sha>`: that entry is

@@ -223,6 +223,8 @@ How, with the commands: `queue.md`; the queue's rules: the header of `scripts/qu
   from browsing for work.
   A follow-up that needs the owner is an entry too (`--kind owner`, its question in the report); once the owner
   has answered a question that was its only reason, it becomes an agent entry (`queue.sh set <slug> kind=agent`).
+  When the owner wants to test or merge an entry's PR in person, it becomes an owner entry: `queue.sh set <slug> kind=owner
+  owner_word='<the owner's sentence>'` (`queue.md`, "Reserved by the owner").
   Board instead: an owner-opened decision or design, an epic, an owner-opened sweep finding, a flake at count 3, the
   records of a roadmap step.
 - Do what the first line of `scripts/queue/queue.sh next` says (a `MAIN_RED` line after it is a red run of `main`:
