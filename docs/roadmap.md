@@ -69,7 +69,7 @@ Not in phase 1: LLM features, server sync, accounts, subscription, calorie intak
 - Dependency alerts are triaged: research only, no updates before the first release.
 - A saved activity's route can be repeated from Detail on both apps, with Start only within 200 m of it (P4, #719). Open in P4: the owner's check of the green pin and of the 200 m limit outdoors.
 - Tracking matches its design on both apps, in 2D and 3D, portrait and landscape (P5, #736; last change #769). The owner accepted and closed P5 on 2026-12-31. Not checked on a device: the 2D versus 3D ride test with battery, and what P5 names below.
-- The tracking notification and the Live Activity pause, resume and stop a session without a visit to the app first (P8, #780; on Android the numbers follow every 5 s, #782). The owner checked it on an iPhone and an Android phone.
+- Pause and Resume in the tracking notification and the Live Activity work without opening the app, and Stop opens it with the stop sheet (P8, #780; on Android the numbers follow every 5 s, #782). The owner checked it on an iPhone and an Android phone.
 - Not started: P7, P9 and P10. No Google Play Developer account yet.
 
 ## Fixed decisions
