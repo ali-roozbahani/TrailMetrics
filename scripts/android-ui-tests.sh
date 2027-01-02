@@ -2,7 +2,7 @@
 # Runs the Android instrumented tests (androidApp/app/src/androidTest) on a dedicated emulator.
 #
 #   scripts/android-ui-tests.sh [--tests <class-or-method>] [--keep-emulator] [--logcat <file>]
-#   scripts/android-ui-tests.sh --self-test    the device log's keep rule, with a fake adb, and the Maps key check
+#   scripts/android-ui-tests.sh --self-test    the device log's keep rule, with a fake adb, the Maps key check, the emulator's start
 #
 # It stops before the emulator starts when MAPS_API_KEY in local.properties is empty or missing (owner decision of
 # 2026-12-23): the app is then built without a Maps key, and the tests that need the map fail minutes later with nothing
@@ -37,7 +37,7 @@
 # 15 MB, 107,510 lines, on 2026-12-04). The dump never changes the run's result: an adb that fails is a warning.
 # A dump after a reboot holds nothing from before it, so with the same file the run also streams the device log from the
 # emulator's start (`<file without .log>-stream.log`, attaching again after a reboot), and a run that does not pass also
-# keeps the emulator's own log (`-emulator.log`) and the device's boot reason and crash records (`-boot.log`); a passing
+# keeps the emulator's own log with the kernel's messages (`-emulator.log`) and the device's boot reason and crash records (`-boot.log`); a passing
 # run deletes them ("The device log from the start of the run", below). None of it changes the result either.
 # No retries: the emulator is started once and the tests run once. Exit status is the tests' (1 for a failure of
 # either run), 2 for an environment problem (no Maps key, no SDK, the emulator did not boot).
@@ -90,7 +90,7 @@ keep_logcat_if_failed() {
 #   <dump without .log>-stream.log    `adb logcat -v threadtime -b all`, streamed from the emulator's start to the run's end;
 #                                     when the device goes away (a reboot) the stream waits for it and attaches again, each
 #                                     attach under its own header line, so the lines from before the reboot stay
-#   <dump without .log>-emulator.log  on a failure only: the emulator's own log of this run
+#   <dump without .log>-emulator.log  on a failure only: the emulator's own log of this run, with the kernel's messages (-show-kernel)
 #   <dump without .log>-boot.log      on a failure only: the device's state, its boot-reason properties, the kernel's crash
 #                                     records (/sys/fs/pstore, readable or not), the dropbox entries of a boot, restart, kernel
 #                                     message or crash, and the crash buffer; each read bounded by scripts/run-limited.sh
@@ -336,6 +336,18 @@ esac
     key_run "an empty key after one with a value: the run stops" no-key "MAPS_API_KEY=$value\nMAPS_API_KEY=\n"
     key_run "a key: the run goes on" key "sdk.dir=/x\nMAPS_API_KEY=$value\n"
     key_run "a key with spaces around it: the run goes on" key " MAPS_API_KEY : $value"
+
+    # How the emulator is started: a made-up SDK whose emulator writes its arguments and ends, so the run stops there.
+    mkdir -p "$tmp/sdk/emulator" "$tmp/sdk/$SYSTEM_IMAGE" "$tmp/avd" "$tmp/run"
+    printf '#!/bin/sh\necho "arguments: $*"\n' > "$tmp/sdk/emulator/emulator"
+    printf '#!/bin/sh\nexit 0\n' > "$tmp/adb-quiet"
+    chmod +x "$tmp/sdk/emulator/emulator" "$tmp/adb-quiet"
+    printf 'MAPS_API_KEY=%s\n' "$value" > "$props"
+    out="$(ANDROID_HOME="$tmp/sdk" ANDROID_AVD_HOME="$tmp/avd" TM_ADB="$tmp/adb-quiet" TMPDIR="$tmp/run" TM_UI_STEP_LOG="" \
+        bash "$tmp/tree/scripts/android-ui-tests.sh" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" = 2 ] && grep -q '^arguments: .*-avd TrailMetrics_UITest .*-show-kernel' "$tmp/run/android-ui-tests/emulator.log"; then
+        ok "the emulator's own log gets the kernel's messages"
+    else bad "the emulator's start: exit $rc, $out, $(cat "$tmp/run/android-ui-tests/emulator.log" 2>&1)"; fi
     rm -rf -- "$tmp"
     if [ $fails -eq 0 ]; then echo "android-ui-tests self-test: all passed"; return 0; fi
     echo "android-ui-tests self-test: $fails failed"; return 1
@@ -430,7 +442,7 @@ trap 'cleanup $?' EXIT
 LOG_DIR="${TMPDIR:-/tmp}/android-ui-tests"
 mkdir -p "$LOG_DIR"
 EMULATOR_LOG="$LOG_DIR/emulator.log"
-"$EMULATOR" -avd "$AVD_NAME" -port "$PORT" -no-window -no-audio -no-snapshot -wipe-data -no-boot-anim \
+"$EMULATOR" -avd "$AVD_NAME" -port "$PORT" -no-window -no-audio -no-snapshot -wipe-data -no-boot-anim -show-kernel \
     > "$EMULATOR_LOG" 2>&1 &
 emulator_pid=$!
 # The device log from its first line: the stream waits for the device and attaches as soon as adb sees it.
