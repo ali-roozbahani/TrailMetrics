@@ -62,7 +62,7 @@ Only the orchestrator (the main agent) runs `queue.sh`, the watch and the review
   owner's answer, with all six conditions "yes", because its entry still said `owner`.
 - **Reserved by the owner** (owner decision of 2027-01-02): when the owner wants to test or merge the PR of an agent entry in
   person, run `queue.sh set <slug> kind=owner owner_word='<the owner's sentence, or its date and source>'` at once. It works for
-  any open entry, a pushed one included, and the word goes into the entry's log. The entry keeps its branch and its state and
+  any open entry, a pushed one included, but for one that an open agent entry comes after, and the word goes into the entry's log. The entry keeps its branch and its state and
   sorts behind the agent entries, so they do not wait for the owner's test. The agent never merges it: its PR is handed over like
   that of any owner entry, and when all six conditions hold, the last line of its Merge check says "no" with the owner's word. It
   becomes an agent entry again only on the owner's word (`kind=agent owner_word='...'`; `queue.sh` refuses it without), so neither

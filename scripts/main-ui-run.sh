@@ -191,9 +191,11 @@ failure_kind() {
     if [ -n "$n" ]; then echo "time limit after all $n tests passed"; else echo "time limit, tests still running or not known"; fi
 }
 
-# listed_path <path>: 0 when a pattern of the project's list has the path.
+# listed_path <path>: 0 when a pattern of the project's list has the path. Never the list itself: a commit that widens it would
+# otherwise be judged by its own new pattern.
 listed_path() {
     local pattern
+    [ "$1" != "$REUSE_LIST" ] || return 1
     while IFS= read -r pattern || [ -n "$pattern" ]; do
         case "$pattern" in '' | '#'*) continue ;; esac
         # shellcheck disable=SC2254  # a pattern, on purpose
@@ -358,7 +360,7 @@ do_run() {
     mkdir -p "$(dirname "$STATE")" && tmpstate="$STATE.tmp.$$" \
         && printf '%s %s %s%s\n' "$sha" "$result" "$started" "$state_line" > "$tmpstate" \
         && mv "$tmpstate" "$STATE" || die "cannot write the state file $STATE"
-    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}${covered:+; not run again, passed in the gate on the $same: $covered}"
+    echo "main-ui-run: ${said#, }: $result at $(short "$sha")${kinds:+ (${kinds#, })}${covered:+; not run again, passed in the gate: $covered}"
     if [ "$result" = green ]; then
         rm -f "${logs[@]}"
         echo "$sha" > "$STATE.green" || die "cannot write $STATE.green"
@@ -537,6 +539,8 @@ reuse_list_cases() {
     commit androidApp/Moved.kt code; covered; git -C "$clone" mv androidApp/Moved.kt docs/moved.md; push_all moved
     covered_run "reuse: a code file moved to a listed name: all run" "$all"
 
+    covered; commit "$REUSE_LIST" '*'
+    covered_run "reuse: a commit that widens the list does not count itself as listed: all run" "$all"
     git -C "$clone" rm -q "$REUSE_LIST"; push_all "no list"
     covered; covered_run "reuse: without the list, identical files still count" "$smoke"
     covered; commit docs/after.md "a doc without a list"
