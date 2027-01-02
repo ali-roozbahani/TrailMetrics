@@ -10,6 +10,10 @@ folder holds and the rules of its two platforms, word for word as `design-folder
   `config/workflow/scope.json`, owner decision of 2026-12-12), and `scripts/check-design-tokens.sh` checks in every run, light ones
   too, that the code of both apps has the file's colors, light and dark, and that no production Kotlin under `androidApp/` reads a
   Material color role without a token. The epic that brought the tokens into both apps: `docs/epics/theme-tokens.md`.
+- A change that adds, removes or changes a color token, in `design/tokens.json` or in the code of an app, runs the tests of the
+  DesignSystem package before the local review: `scripts/heavy-run.sh scripts/ios-package-tests.sh DesignSystem`, green on the commit
+  that is reviewed (owner decision of 2027-01-01). It replaces no step of the gate. Why: in #780 a new token left the count in
+  `TrailColorTests` wrong, `--static` does not run that test, and only the full gate found it: a second review and a second gate run.
 
 ## The features
 
