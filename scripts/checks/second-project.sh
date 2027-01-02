@@ -109,12 +109,13 @@ method_files() {
     done < "$root/$LIST"
 }
 
-# copy_method <root> <dest>: the method files of <root> as they are in its working tree, modes kept.
+# copy_method <root> <dest>: the method files of <root> as they are in its working tree, modes kept, dates not: macOS cleans
+# the temporary folder daily at 03:35 of files over 3 days old, and a copy with its source's old dates looks like one.
 copy_method() {
     local root="$1" dest="$2" path n=0
     while IFS= read -r path; do
         [ -n "$path" ] && [ -f "$root/$path" ] || continue
-        mkdir -p "$dest/$(dirname "$path")" && cp -p "$root/$path" "$dest/$path" || return 1
+        mkdir -p "$dest/$(dirname "$path")" && cp "$root/$path" "$dest/$path" || return 1
         n=$((n + 1))
     done < <(method_files "$root" | sort -u)
     [ "$n" -gt 0 ] || { echo "!! no method file was copied" >&2; return 1; }
@@ -153,7 +154,7 @@ isolate() {
 make_project() {
     P="$TMP/lantern"
     git init -q --bare "$TMP/origin.git" && git init -q "$P" || return 1
-    (cd "$FIXTURE" && tar -cf - .) | (cd "$P" && tar -xf -) || return 1
+    (cd "$FIXTURE" && tar -cf - .) | (cd "$P" && tar -xmf -) || return 1
     mv "$P/dot-github" "$P/.github" && mv "$P/dot-claude" "$P/.claude" || return 1
     chmod +x "$P/scripts/check-lantern.sh" "$P/tests/run.sh" || return 1
     printf '%s\n' '.claude/worktrees/' 'web/keys.local' > "$P/.gitignore"
@@ -448,18 +449,31 @@ second_project() {
 # A broken copy of the method has to be found: a push hook that lets everything pass, a gate that is green without running
 # a step, a name of this repository left in a script. Each one in a small project of its own, with the real copy first.
 self_test() {
-    local source fails=0 hook rc
+    local source fails=0 hook rc old
     source="$(cd "$SELF_DIR/../.." && pwd)"
     TMP="$(mktemp -d)" && TMP="$(cd "$TMP" && pwd -P)" || { echo "second-project self-test: no temporary folder"; return 1; }
     M="$TMP/method"
     st_ok() { echo "ok   $1"; }
     st_bad() { echo "FAIL $1"; fails=$((fails + 1)); }
+    old_files() { find "$1" -type f -mtime +1; }
     copy_method "$source" "$M" >/dev/null || { echo "second-project self-test: the method cannot be copied"; return 1; }
     [ -x "$M/scripts/pre-push-check.sh" ] && [ -f "$M/scripts/claude-hooks/block-git-push.sh" ] && [ ! -e "$M/scripts/check-design-tokens.sh" ] \
         && [ ! -e "$M/config/workflow/project.json" ] && st_ok "the method's files are copied, the project's are not" \
         || st_bad "the copy of the method: $(cd "$M" && find . -type f | head -n 5 | tr '\n' ' ')"
+
+    # Files last written years ago, in the clone and in the fixture: their copies get the current time.
+    old="$TMP/old-clone"
+    mkdir -p "$old/scripts" "$old/$(dirname "$LIST")" && git init -q "$old" && printf 'scripts/old.sh\n' > "$old/$LIST" \
+        && printf '#!/bin/bash\n' > "$old/scripts/old.sh" && chmod 755 "$old/scripts/old.sh" && touch -t 202001010000 "$old/scripts/old.sh" \
+        && copy_method "$old" "$TMP/old-copy" || { echo "second-project self-test: no old clone"; return 1; }
+    if [ -x "$TMP/old-copy/scripts/old.sh" ] && [ -z "$(old_files "$TMP/old-copy")" ]; then st_ok "the copy of an old method file has the current time and its mode"
+    else st_bad "the copy of an old method file: $(ls -l "$TMP/old-copy/scripts/old.sh")"; fi
+    cp -R "$FIXTURE" "$TMP/old-fixture" && find "$TMP/old-fixture" -type f -exec touch -t 202001010000 {} + || return 1
+    FIXTURE="$TMP/old-fixture"
     REAL_HOME="$HOME"
     isolate && make_project || { echo "second-project self-test: no scratch project"; return 1; }
+    if [ -z "$(old_files "$P")" ]; then st_ok "the project made from an old fixture has files of the current time"
+    else st_bad "the project has files with an old date: $(old_files "$P" | head -n 2)"; fi
     commit_on feature/lantern-ok main src/lamp.js '// x' || return 1
 
     # A push hook that lets everything pass: the push before the review is not blocked.

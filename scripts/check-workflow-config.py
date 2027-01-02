@@ -708,7 +708,7 @@ def other_rules(folder):
     """A copy of the check in a folder that is no repository, with one rule more: another name is a weakening too."""
     (folder / "lib").mkdir(parents=True)
     for part in ("check-workflow-config.sh", "check-workflow-config.py", "lib/project-config.sh"):
-        shutil.copy2(SCRIPTS / part, folder / part)
+        shutil.copy(SCRIPTS / part, folder / part)  # not the old dates: macOS cleans old temporary files
     rules = (folder / "check-workflow-config.py").read_text(encoding="utf-8")
     changed = rules.replace('for key in ("owner_login",', 'for key in ("name", "owner_login",', 1)
     if changed == rules:
