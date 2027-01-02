@@ -13,12 +13,12 @@ class TrackingNotificationPaceTest {
     private val recording = TrackingState.Tracking(metrics(distanceMeters = 10.0))
 
     @Test
-    fun `new metrics wait until the last post is 10 s old`() {
+    fun `new metrics wait until the last post is 5 s old`() {
         pace.onPosted(recording, ActivityType.Running, nowMillis = 1_000L)
 
         val moved = TrackingState.Tracking(metrics(distanceMeters = 20.0))
-        assertEquals(7_000L, pace.waitMillis(moved, ActivityType.Running, nowMillis = 4_000L))
-        assertEquals(0L, pace.waitMillis(moved, ActivityType.Running, nowMillis = 11_000L))
+        assertEquals(2_000L, pace.waitMillis(moved, ActivityType.Running, nowMillis = 4_000L))
+        assertEquals(0L, pace.waitMillis(moved, ActivityType.Running, nowMillis = 6_000L))
         assertEquals(0L, pace.waitMillis(moved, ActivityType.Running, nowMillis = 60_000L))
     }
 

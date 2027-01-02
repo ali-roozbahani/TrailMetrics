@@ -126,21 +126,21 @@ class TrackingServiceButtonsAndroidHostTest : TrackingServiceButtonsFixture() {
         metricTexts.distancesAsked.clear()
 
         receiveFix()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
 
         assertEquals(1, metricTexts.distancesAsked.size, "one state must be drawn once")
     }
 
     @Test
-    fun `new metrics replace the notification at most every 10 s, and a button's answer at once`() {
+    fun `new metrics replace the notification at most every 5 s, and a button's answer at once`() {
         val controller = recordingService()
         val first = posted(NOTIFICATION_ID)
 
-        repeat(3) {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        repeat(2) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             receiveFix()
         }
-        assertSame(first, posted(NOTIFICATION_ID), "replaced under the finger before 10 s")
+        assertSame(first, posted(NOTIFICATION_ID), "replaced under the finger before 5 s")
 
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
         assertNotSame(first, posted(NOTIFICATION_ID), "the metrics of the last fix never came")

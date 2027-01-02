@@ -42,6 +42,6 @@ internal class TrackingNotificationPace {
         Form(state::class, state.isWaitingForFirstFix(), activityType)
 
     companion object {
-        const val METRICS_INTERVAL_MILLIS = 10_000L
+        const val METRICS_INTERVAL_MILLIS = 5_000L
     }
 }
