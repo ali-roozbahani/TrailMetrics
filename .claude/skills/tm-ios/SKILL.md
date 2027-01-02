@@ -229,9 +229,9 @@ fails, so observe through a use case that turns the failure into a value on the 
 - Colors come from `DesignSystem` (`TrailColor.primary`); no ad-hoc RGB literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), of History and
   Detail `design/history/spec.md` (visuals: `design/history/index.html`), of Tracking `design/tracking/spec.md` (visuals:
-  `design/tracking/index.html`), of the Live Activity `design/notification/spec.md`, the palette and type scale
-  `design/tokens.json`. The colors follow the tokens (`scripts/check-design-tokens.sh` compares them), and the
-  Route, History, Detail and Tracking layouts follow their specs.
+  `design/tracking/index.html`), of the Live Activity `design/notification/spec.md`, of the app icon
+  `design/app-icon/spec.md`, the palette and type scale `design/tokens.json`. The colors follow the tokens
+  (`scripts/check-design-tokens.sh` compares them), and the Route, History, Detail and Tracking layouts follow their specs.
 - No `accessibilityIdentifier` for UI tests where text finds the element; only where it cannot
   (image-only buttons, rows, changing labels), named `<screen>.<element>` (`tm-testing`, "XCUITest", `xcuitest-rules.md`).
 - Add a `#Preview` for new screens and reusable components. Today `ContentView` and

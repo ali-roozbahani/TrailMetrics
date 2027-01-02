@@ -185,9 +185,9 @@ ViewModel via `koinViewModel()`, observes events), `<Screen>Screen` (pure `state
   literals in features.
 - The approved design of the Route screen is `design/route/spec.md` (visuals: `design/route/index.html`), of History and
   Detail `design/history/spec.md` (visuals: `design/history/index.html`), of Tracking `design/tracking/spec.md` (visuals:
-  `design/tracking/index.html`), of the tracking notification `design/notification/spec.md`, the palette and type scale
-  `design/tokens.json`. The colors and the type scale follow the tokens (`scripts/check-design-tokens.sh` compares
-  the colors), and the Route, History, Detail and Tracking layouts follow their specs.
+  `design/tracking/index.html`), of the tracking notification `design/notification/spec.md`, of the app icon
+  `design/app-icon/spec.md`, the palette and type scale `design/tokens.json`. The colors and the type scale follow the
+  tokens (`scripts/check-design-tokens.sh` compares the colors), and the Route, History, Detail and Tracking layouts follow their specs.
 
 ## Module boundaries
 
