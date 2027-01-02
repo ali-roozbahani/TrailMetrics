@@ -520,7 +520,7 @@ def self_test(script_dir):
         errors = []
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "tree"
-            shutil.copytree(fixtures / "base", tree)
+            shutil.copytree(fixtures / "base", tree, copy_function=shutil.copy)  # not the old dates: macOS cleans old temporary files
             for source in sorted(p for p in case.rglob("*") if p.is_file() and p.name != "expect"):
                 rel = source.relative_to(case)
                 if rel.name.endswith(".append"):
@@ -589,7 +589,7 @@ def load_self_test(script_dir):
             if board_source is not None:
                 (scripts / "check-board.py").write_text(board_source, encoding="utf-8")
             tree = Path(tmp) / "tree"
-            shutil.copytree(script_dir / "check-roadmap-links-fixtures" / "base", tree)
+            shutil.copytree(script_dir / "check-roadmap-links-fixtures" / "base", tree, copy_function=shutil.copy)
             result = subprocess.run(["bash", str(scripts / "check-roadmap-links.sh"), "--root", str(tree)],
                                     capture_output=True, text=True)
         output = result.stdout + result.stderr

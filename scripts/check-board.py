@@ -546,7 +546,7 @@ def self_test(script_dir):
                 absent.append(value)
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / fixture.name
-            shutil.copytree(fixture, tree)
+            shutil.copytree(fixture, tree, copy_function=shutil.copy)  # not the old dates: macOS cleans old temporary files
             if (tree / "dot-claude").is_dir():
                 (tree / "dot-claude").rename(tree / ".claude")
             # The old BOARD.md and `expect` are not part of the tree under check.

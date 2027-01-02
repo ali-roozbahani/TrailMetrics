@@ -1035,7 +1035,7 @@ run, and the jobs it hit are counted below.
 - Signature: job `local gate: Android UI tests`, step the minified app's smoke test (`androidApp:benchmark`
   `connectedBenchmarkAndroidTest`), test `MinifiedAppSmokeTest.theMinifiedAppStartsAndOpensRouteAndHistory` FAILED, first error
   line "com.android.ddmlib.AdbCommandRejectedException: device offline"; the kept device log starts at a fresh boot, no app crash
-- Count: 3
+- Count: 4
 - Status: open
 - escalated: flake-android-ui-minified-smoke-emulator-reboot
 - Occurrences:
@@ -1053,6 +1053,15 @@ run, and the jobs it hit are counted below.
     passed the Android UI tests at 11:55:48Z), re-run: no (`scripts/ui-flake.sh` id
     `20261221-115548-android`). The kept device log is `gate-logs/20261221-124414-87283/14-Android-UI-tests-logcat.log` on the
     gate machine.
+  - 2027-01-02, local gate on commit 52bbf9ff (#785, queue-owner-word-and-ui-reuse, a change of tooling scripts and docs that does
+    not touch the test; failed 02:57:18Z in the smoke step with "com.android.ddmlib.AdbCommandRejectedException: device offline"
+    after "Starting 1 tests"; the next gate run on the same commit passed the Android UI tests at 03:16:28Z), re-run: no
+    (`scripts/ui-flake.sh` id `20270102-031628-android`). The first occurrence with the device log from the emulator's start
+    (`gate-logs/20270102-033632-35279/16-Android-UI-tests-logcat-stream.log`, `-emulator.log` and `-boot.log` on the gate
+    machine): its last line before the gap is Android force-stopping the app (`am_kill`, 03:57:02.419 local time), no shutdown is
+    logged, the next boot begins in the same second, the emulator's process stayed the same ("Boot completed" twice), and the
+    boot reason is `reboot`. So the device was reset at once, not shut down; what reset it is not in these logs (the kernel's
+    crash records cannot be read on this image).
 - Notes: the emulator rebooted during the test. A hand run of the same test on 2026-12-07 (about 19:46Z, before the test was in
   the gate) saw the same reboot ("Instrumentation did not complete", system_server's boot phases in the log). Both times the test
   added and removed the shell's `fused` and `gps` test location providers, the only system-level change it made. The fix
